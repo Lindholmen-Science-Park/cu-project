@@ -1,0 +1,107 @@
+# SPDX-FileCopyrightText: Copyright (c) 2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: LicenseRef-NvidiaProprietary
+#
+# NVIDIA CORPORATION, its affiliates and licensors retain all intellectual
+# property and proprietary rights in and to this material, related
+# documentation and any modifications thereto. Any use, reproduction,
+# disclosure or distribution of this material and related documentation
+# without an express license agreement from NVIDIA CORPORATION or
+# its affiliates is strictly prohibited.
+
+[package]
+title = "Younite USD Viewer Streaming"
+version = "0.1.0"
+description = "Configuration for streaming deployments of Younite USD Viewer"
+keywords = ["experience", "app", "dev", "streaming"]
+template_name = "omni.streaming_configuration"
+
+[dependencies]
+"younite.usd_viewer" = {}  # Application kit file
+"omni.kit.livestream.app" = {}  # Livestream extension
+
+[settings.app]
+auto_load_usd = "C:/Dev/kit-project/kit-app-template-main/source/assets/simple_cube.usd"  # Auto-load the simple cube USD file
+content.emptyStageOnStart = false  # Don't create empty stage, we'll load our USD file
+fastShutdown = true
+name = "Younite USD Viewer Streaming"  # Application Display Name
+renderer.resolution.height = 1080
+renderer.resolution.width = 1920
+window.height = 1080
+window.width = 1920
+livestream.allowResize = 1
+livestream.skipCapture = 1
+
+[settings.app.livestream]
+maxPushStreamDataAttempts = 1  # Number of attempts to push stream data
+webrtcEtli = true  # Only log error or critical level issues
+webrtc.enabled = true  # Enable WebRTC streaming
+webrtc.port = 49100  # WebRTC signaling port
+webrtc.mediaPort = 49101  # WebRTC media port
+webrtc.iceServers = []  # Use default ICE servers
+webrtc.iceTransportPolicy = "all"  # Allow all ICE transport types
+webrtc.timeout = 30  # WebRTC connection timeout
+
+[settings.app.rendergraph]
+maxFramesInFlight = 2
+
+[settings.exts."omni.kit.renderer.core"]
+present.enabled = true  # Enable the present thread
+present.presentAfterRendering = true  # Ensure the present thread waits for the rendering to complete
+
+[settings]
+rtx.post.aa.op = 3
+rtx.verifyDriverVersion.enabled = false
+
+[settings.app.extensions]
+registryEnabled = true
+supportedTargets.platform = []  # Skip checking supported platform/config when building
+excluded = [
+    "omni.kit.developer.bundle",
+]
+
+[settings.app.file]
+ignoreUnsavedOnExit = true
+
+[template]
+type = "ApplicationLayerTemplate" # Repo Template Metadata
+
+
+########################################################################################################################
+# BEGIN GENERATED PART (Remove from 'BEGIN' to 'END' to regenerate)
+########################################################################################################################
+
+# Kit SDK Version: 108.0.0+feature.221586.5941509b.gl
+
+# Version lock for all dependencies:
+[settings.app.exts]
+folders.'++' = [  # Search paths for extensions.
+    "${app}/../exts",
+    "${app}/../apps",
+    "${app}/../extscache"
+]
+enabled = [
+	"omni.anim.curve.core-1.4.2",
+	"omni.anim.timeline-108.0.0",
+	"omni.graph.action-1.140.0",
+	"omni.graph.action_nodes-1.61.0",
+	"omni.graph.action_nodes_core-1.10.0",
+	"omni.graph.nodes-1.180.0",
+	"omni.graph.nodes_core-1.10.0",
+	"omni.graph.scriptnode-1.60.0",
+	"omni.graph.ui_nodes-1.60.2",
+	"omni.kit.data2ui.core-1.1.3",
+	"omni.kit.data2ui.usd-1.1.3",
+	"omni.kit.livestream.app-8.0.4",
+	"omni.kit.livestream.core-8.0.2",
+	"omni.kit.livestream.messaging-1.1.1",
+	"omni.kit.livestream.webrtc-8.0.7",
+	"omni.kit.sequencer.core-108.1.0",
+	"omni.kit.sequencer.usd-108.1.0",
+	"omni.no_code_ui.bundle-1.1.3",
+	"omni.usd.schema.sequence-3.1.0",
+	"omni.usd_viewer.samples-106.3.3",
+]
+
+########################################################################################################################
+# END GENERATED PART
+########################################################################################################################
