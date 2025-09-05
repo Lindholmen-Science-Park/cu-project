@@ -17,7 +17,7 @@ import StreamConfig from '../stream.config.json';
 const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [streamReady, setStreamReady] = useState(false);
     const [loadingText, setLoadingText] = useState(
-        StreamConfig.source === "local" ? "Connecting to local stream..." : "Connecting to stream..."
+        StreamConfig.source === "local" ? "Connecting to local stream..." : `User ${props.userId} connecting to stream...`
     );
     const [appStreamKey, setAppStreamKey] = useState(Date.now());
     const timeoutRef = useRef<number | null>(null);
@@ -33,23 +33,14 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         }
         
         setStreamReady(true);
-        setLoadingText("Stream connected!");
-    }, []);
+        setLoadingText(`User ${props.userId} stream connected!`);
+    }, [props.userId]);
 
     // Handle custom events
     const handleCustomEvent = useCallback((event: any) => {
         console.log(event);
     }, []);
 
-    // Handle stream focus
-    const handleAppStreamFocus = useCallback(() => {
-        console.log('User is interacting in streamed viewer');
-    }, []);
-
-    // Handle stream blur
-    const handleAppStreamBlur = useCallback(() => {
-        console.log('User is not interacting in streamed viewer');
-    }, []);
 
     // Handle stream failed
     const handleStreamFailed = useCallback(() => {
@@ -62,7 +53,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         }
         
         setStreamReady(false);
-        setLoadingText("Connection failed. Cleaning up...");
+        setLoadingText(`User ${props.userId} connection failed. Cleaning up...`);
         
         // Call the parent cleanup function first
         if (props.onStreamFailed) {
@@ -71,7 +62,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         
         // Wait a bit for cleanup, then show retry option
         setTimeout(() => {
-            setLoadingText("Connection failed. Click retry to try again.");
+            setLoadingText(`User ${props.userId} connection failed. Click retry to try again.`);
         }, 1000);
     }, [props]);
 
@@ -87,12 +78,12 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         
         // Reset state and restart connection with new key to force remount
         setStreamReady(false);
-        setLoadingText(StreamConfig.source === "local" ? "Retrying connection to local stream..." : "Retrying connection to stream...");
+        setLoadingText(StreamConfig.source === "local" ? "Retrying connection to local stream..." : `User ${props.userId} retrying connection to stream...`);
         setAppStreamKey(prev => prev + 1);
         
         // Set a new timeout
         timeoutRef.current = window.setTimeout(() => {
-            setLoadingText("Connection timeout. Please check if the stream server is running.");
+            setLoadingText(`User ${props.userId} connection timeout. Please check if the stream server is running.`);
         }, 10000);
     }, []);
 
@@ -100,7 +91,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     useEffect(() => {
         timeoutRef.current = window.setTimeout(() => {
             if (!streamReady) {
-                setLoadingText("Connection timeout. Please check if the stream server is running.");
+                setLoadingText(`User ${props.userId} connection timeout. Please check if the stream server is running.`);
             }
         }, 10000);
 
@@ -199,8 +190,6 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     mediaport={StreamConfig.source === "local" ? (StreamConfig.local.mediaPort || 0) : props.mediaport}
                     accessToken={props.accessToken}
                     onStarted={handleStreamStarted}
-                    onFocus={handleAppStreamFocus}
-                    onBlur={handleAppStreamBlur}
                     style={{
                         width: '100%',
                         height: '100%',

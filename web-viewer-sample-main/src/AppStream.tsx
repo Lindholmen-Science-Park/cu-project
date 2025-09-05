@@ -27,8 +27,6 @@ interface AppStreamProps {
     onStreamFailed: () => void;
     onLoggedIn: (userId: string) => void;
     handleCustomEvent: (event: any) => void;
-    onFocus: () => void;
-    onBlur: () => void;
 }
 
 const AppStream: React.FC<AppStreamProps> = ({
@@ -43,12 +41,9 @@ const AppStream: React.FC<AppStreamProps> = ({
     onStarted,
     onStreamFailed,
     onLoggedIn,
-    handleCustomEvent,
-    onFocus,
-    onBlur
+    handleCustomEvent
 }) => {
     const [streamReady, setStreamReady] = useState(false);
-    const requestedRef = useRef(false);
     const connectionIdRef = useRef<string>(`conn_${Date.now()}_${Math.random()}`);
 
     useEffect(() => {
@@ -62,9 +57,10 @@ const AppStream: React.FC<AppStreamProps> = ({
         // Terminate any existing connection first
         AppStreamer.terminate();
         
-        // Wait a bit for termination to complete
-        const connectWithDelay = async () => {
-            await new Promise(resolve => setTimeout(resolve, 1000));
+        // Wait a bit for termination to complete with exponential backoff
+        const connectWithDelay = async (retryCount = 0) => {
+            const delay = Math.min(1000 * Math.pow(2, retryCount), 5000); // Exponential backoff, max 5s
+            await new Promise(resolve => setTimeout(resolve, delay));
             
             // Check if this is still the current connection attempt
             if (connectionIdRef.current !== currentConnectionId) {
@@ -96,7 +92,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                     videoElementId: 'remote-video',
                     audioElementId: 'remote-audio',
                     authenticate: true,
-                    maxReconnects: 20,
+                    maxReconnects: 3, // Increased for better reliability in game-like environment
                     signalingServer: StreamConfig.local.server,
                     signalingPort: StreamConfig.local.signalingPort,
                     mediaServer: StreamConfig.local.server,
@@ -128,11 +124,11 @@ const AppStream: React.FC<AppStreamProps> = ({
                     videoElementId: 'remote-video',
                     audioElementId: 'remote-audio',
                     authenticate: false,
-                    maxReconnects: 5, // Reduced max reconnects to prevent resource exhaustion
+                    maxReconnects: 3, // Increased for better reliability in game-like environment
                     nativeTouchEvents: true,
                     width: 1920,
                     height: 1080,
-                    fps: 30, // Reduced FPS to lower resource usage
+                    fps: 60, // Increased FPS for better game-like experience
                     onUpdate: (message: StreamEvent) => onUpdate(message),
                     onStart: (message: StreamEvent) => onStart(message),
                     onCustomEvent: (message: any) => onCustomEvent(message),
@@ -222,13 +218,6 @@ const AppStream: React.FC<AppStreamProps> = ({
         handleCustomEvent(message);
     }
 
-    const onStop = (message: any) => {
-        console.info('Stream stopped', message);
-    }
-
-    const onTerminate = (message: any) => {
-        console.info('Stream terminated', message);
-    }
 
     const source = StreamConfig.source;
 

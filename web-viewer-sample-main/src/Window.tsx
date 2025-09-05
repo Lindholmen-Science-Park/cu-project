@@ -39,6 +39,7 @@ export interface AppProps {
     mediaserver: string
     mediaport: number
     accessToken: string
+    userId?: string
     onStreamFailed: () => void;
 }
 
@@ -414,23 +415,6 @@ const App: React.FC<AppProps> = (props) => {
         }
     }, [isKitReady, selectedUSDAsset, loadingText, queryLoadingState, getAsset, openSelectedAsset, getChildren, findUSDPrimByPath, makePickable]);
 
-    /**
-    * @function handleAppStreamFocus
-    *
-    * Update state when AppStream is in focus.
-    */
-    const handleAppStreamFocus = useCallback((): void => {
-        console.log('User is interacting in streamed viewer');
-    }, []);
-
-    /**
-    * @function handleAppStreamBlur
-    *
-    * Update state when AppStream is not in focus.
-    */
-    const handleAppStreamBlur = useCallback((): void => {
-        console.log('User is not interacting in streamed viewer');
-    }, []);
     
     const sidebarWidth = 300;
     return (
@@ -466,8 +450,6 @@ const App: React.FC<AppProps> = (props) => {
                 mediaport={props.mediaport}
                 accessToken={props.accessToken}
                 onStarted={onStreamStarted}
-                onFocus={handleAppStreamFocus}
-                onBlur={handleAppStreamBlur}
                 style={{
                     position: 'relative',
                     visibility: showStream? 'visible' : 'hidden'

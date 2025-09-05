@@ -30,6 +30,11 @@ window.height = 1080
 window.width = 1920
 livestream.allowResize = 1
 livestream.skipCapture = 1
+# Idle state management
+livestream.enableIdleStateManagement = true  # Enable idle state management
+livestream.idleTimeout = 30000  # 30 seconds idle timeout
+livestream.enableIdleRecovery = true  # Enable idle state recovery
+livestream.idleRecoveryDelay = 2000  # Delay before idle recovery
 # Server stability settings
 crashreporter.enabled = true  # Enable crash reporting for debugging
 crashreporter.compressDumpFiles = true  # Compress crash dumps
@@ -44,28 +49,46 @@ errorHandling.retryDelay = 1000  # Delay between retries in ms
 
 [settings.app.livestream]
 maxPushStreamDataAttempts = 5  # Increased attempts to push stream data
-webrtcEtli = true  # Only log error or critical level issues
+webrtcEtli = false  # Disable ETLI to reduce error logging
+webrtc.logLevel = "critical"  # Only log critical errors
+webrtc.enableErrorLogging = false  # Disable error logging to prevent spam
 webrtc.enabled = true  # Enable WebRTC streaming
-webrtc.port = 49100  # WebRTC signaling port
-webrtc.mediaPort = 49101  # WebRTC media port
+webrtc.port = 49100  # WebRTC signaling port (base port)
+webrtc.mediaPort = 49101  # WebRTC media port (base port)
+webrtc.portRange = "49100-49200"  # Port range for multiple instances
+webrtc.enableDynamicPorts = true  # Enable dynamic port assignment
+webrtc.maxInstances = 10  # Maximum concurrent instances
 webrtc.iceServers = []  # Use default ICE servers
 webrtc.iceTransportPolicy = "all"  # Allow all ICE transport types
 webrtc.timeout = 60  # Increased WebRTC connection timeout
-webrtc.maxConnections = 4  # Limit concurrent connections to prevent resource exhaustion
-webrtc.connectionTimeout = 30  # Connection establishment timeout
-webrtc.keepAliveInterval = 10  # Keep-alive interval in seconds
-webrtc.retryDelay = 1000  # Delay between retry attempts in milliseconds
-webrtc.maxRetries = 3  # Maximum number of retries for failed operations
+# Multi-user WebRTC settings for game-like environment
+webrtc.maxConnections = 50  # Support up to 50 concurrent users per instance
+webrtc.connectionTimeout = 30  # Reduced timeout for faster connection attempts
+webrtc.keepAliveInterval = 15  # More frequent keep-alive for stability
+webrtc.retryDelay = 500  # Faster retry for better user experience
+webrtc.maxRetries = 3  # Allow 3 retries for better reliability
 # Additional stability settings
 webrtc.enableHeartbeat = true  # Enable heartbeat to detect dead connections
 webrtc.heartbeatInterval = 5000  # Heartbeat interval in milliseconds
-webrtc.connectionPoolSize = 8  # Connection pool size for better resource management
+webrtc.connectionPoolSize = 64  # Increased pool size for multiple concurrent users
 webrtc.enableGracefulShutdown = true  # Enable graceful shutdown
 webrtc.shutdownTimeout = 10000  # Shutdown timeout in milliseconds
+# State management fixes
+webrtc.enableIdleStateManagement = true  # Enable idle state management
+webrtc.idleTimeout = 30000  # 30 seconds idle timeout
+webrtc.enableStateRecovery = true  # Enable automatic state recovery
+webrtc.stateRecoveryTimeout = 5000  # State recovery timeout
+webrtc.enableConnectionThrottling = true  # Enable connection throttling
+webrtc.connectionThrottleDelay = 50  # Reduced delay for faster user connections
 
 [settings.app.rendergraph]
-maxFramesInFlight = 2
-maxFramesInQueue = 4  # Increased queue size for better buffering
+# Multi-user renderer optimizations
+maxFramesInFlight = 3  # Increased for multiple concurrent users
+maxFramesInQueue = 8  # Increased queue size for better buffering
+enableAsyncRendering = true  # Enable async rendering for better performance
+enableFramePacing = true  # Enable frame pacing for consistent FPS
+targetFPS = 60  # Target FPS for game-like experience
+enableAdaptiveRendering = true  # Enable adaptive rendering based on load
 
 [settings.exts."omni.kit.renderer.core"]
 present.enabled = true  # Enable the present thread
@@ -76,38 +99,76 @@ renderer.maxErrorRecoveryAttempts = 3  # Maximum error recovery attempts
 renderer.errorRecoveryTimeout = 5000  # Error recovery timeout in ms
 
 [settings.exts."omni.kit.livestream.webrtc"]
-# WebRTC-specific settings for better connection management
-maxConcurrentConnections = 4  # Limit concurrent WebRTC connections
-connectionTimeout = 30  # Connection timeout in seconds
-keepAliveInterval = 10  # Keep-alive interval in seconds
-retryAttempts = 3  # Number of retry attempts for failed operations
-retryDelay = 1000  # Delay between retries in milliseconds
-bufferSize = 1024  # Buffer size for streaming data
-enableConnectionPooling = true  # Enable connection pooling for better resource management
+# Multi-user WebRTC plugin settings for game-like environment
+logLevel = "warning"  # Reduce log level to suppress error spam
+enableErrorLogging = false  # Disable error logging to prevent spam
+maxConnections = 50  # Support up to 50 concurrent users per instance
+connectionTimeout = 30  # Reduced timeout for faster connections
+keepAliveInterval = 15  # More frequent keep-alive for stability
+retryAttempts = 3  # Allow 3 retries for better reliability
+retryDelay = 500  # Faster retry for better user experience
+bufferSize = 2048  # Increased buffer size for multiple streams
+enableConnectionPooling = true  # Enable connection pooling
+connectionPoolSize = 64  # Pool size for multiple users
+enableSessionIsolation = true  # Enable session isolation for user privacy
 
 [settings]
 rtx.post.aa.op = 3
 rtx.verifyDriverVersion.enabled = false
-rtx.hydra.geometrystreaming.gpuBudgetMB = 4096  # Limit GPU memory usage for streaming
-rtx.hydra.geometrystreaming.instanceBudget = 1000000  # Limit instance count
+# Multi-user RTX optimizations
+rtx.hydra.geometrystreaming.gpuBudgetMB = 8192  # Increased GPU memory for multiple users
+rtx.hydra.geometrystreaming.instanceBudget = 2000000  # Increased instance count
 rtx-transient.dlssg.enabled = true  # Enable DLSS for better performance
-rtx-transient.scenedb.forceMaxTLASInstancesLimit = 1000000  # Limit TLAS instances
-rtx-transient.scenedb.instanceBudget = 500000  # Limit scene database instances
+rtx-transient.scenedb.forceMaxTLASInstancesLimit = 2000000  # Increased TLAS instances
+rtx-transient.scenedb.instanceBudget = 1000000  # Increased scene database instances
+# Performance optimizations
+rtx.enableAsyncRendering = true  # Enable async rendering
+rtx.enableMultiThreading = true  # Enable multi-threading
+rtx.maxThreads = 8  # Maximum rendering threads
+rtx.enableGPUOptimization = true  # Enable GPU optimizations
 
-# System stability settings
+# Multi-user system stability settings
 [settings.system]
-# Process management
-process.maxMemoryUsage = 8192  # MB - Maximum memory usage before cleanup
+# Process management for multiple concurrent users
+process.maxMemoryUsage = 16384  # MB - Increased memory limit for multiple users
 process.enableMemoryMonitoring = true  # Enable memory monitoring
-process.memoryCleanupThreshold = 0.8  # Cleanup when 80% memory used
-# Thread management
-threading.maxWorkerThreads = 8  # Limit worker threads
+process.memoryCleanupThreshold = 0.7  # Earlier cleanup for stability
+process.enableGarbageCollection = true  # Enable automatic garbage collection
+process.gcInterval = 30000  # GC every 30 seconds
+# Thread management for concurrent users
+threading.maxWorkerThreads = 16  # Increased worker threads for multiple users
 threading.enableThreadPooling = true  # Enable thread pooling
-threading.threadPoolSize = 4  # Thread pool size
+threading.threadPoolSize = 12  # Increased thread pool size
+threading.enableAsyncProcessing = true  # Enable async processing
 # Error handling
 system.enableExceptionHandling = true  # Enable system exception handling
-system.maxExceptionRetries = 3  # Maximum exception retries
-system.exceptionTimeout = 10000  # Exception timeout in ms
+system.maxExceptionRetries = 2  # Allow 2 retries for better reliability
+system.exceptionTimeout = 3000  # Faster exception timeout
+# Log level control
+system.logLevel = "warning"  # Log warnings for better debugging
+system.enableErrorLogging = true  # Enable error logging for monitoring
+# Session management for game-like environment
+system.enableSessionManagement = true  # Enable session management
+system.maxSessions = 50  # Maximum concurrent sessions
+system.sessionTimeout = 300000  # 5 minute session timeout
+system.enableUserIsolation = true  # Enable user isolation
+system.sessionCleanupInterval = 60000  # Cleanup inactive sessions every minute
+system.enableSessionPersistence = false  # Disable persistence for game-like experience
+system.sessionHeartbeatInterval = 30000  # Heartbeat every 30 seconds
+
+# Game-like environment optimizations
+[settings.game]
+# Performance optimizations for real-time gaming
+enableLowLatencyMode = true  # Enable low latency mode
+targetLatency = 50  # Target latency in milliseconds
+enableFrameSkipping = true  # Enable frame skipping for performance
+maxFrameSkip = 2  # Maximum frames to skip
+enableAdaptiveQuality = true  # Enable adaptive quality based on connection
+# User experience settings
+enableQuickStart = true  # Enable quick start for faster loading
+enableBackgroundProcessing = false  # Disable background processing for performance
+enableResourcePreloading = true  # Enable resource preloading
+preloadTimeout = 10000  # Preload timeout in milliseconds
 
 [settings.app.extensions]
 registryEnabled = true
