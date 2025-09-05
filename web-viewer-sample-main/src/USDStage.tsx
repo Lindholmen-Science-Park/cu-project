@@ -9,7 +9,7 @@
  * without an express license agreement from NVIDIA CORPORATION or
  * its affiliates is strictly prohibited.
  */
-import React from "react";
+import React, { useState, useImperativeHandle, forwardRef } from "react";
 import './App.css';
 import './USDStage.css';
 
@@ -29,80 +29,81 @@ interface USDStageProps {
     onReset: () => void;
 }
 
-export default class USDStage extends React.Component<USDStageProps, { expandedIds: Set<string> }> {
-    constructor(props: USDStageProps) {
-        super(props);
-        this.state = { expandedIds: new Set<string>() };
-    }
+const USDStage = forwardRef<{ resetExpandedIds: () => void }, USDStageProps>((props, ref) => {
+    const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set<string>());
     
     /**
     * @function resetExpandedIds
     *
     * Public function for resetting the expanded state of the list.
     */
-    public resetExpandedIds (): void {
-        this.setState({ expandedIds: new Set<string>() });
-    }
+    const resetExpandedIds = (): void => {
+        setExpandedIds(new Set<string>());
+    };
+
+    useImperativeHandle(ref, () => ({
+        resetExpandedIds
+    }));
     
     /**
-    * @function _toggleExpand
+    * @function toggleExpand
     *
     * Toggle the expanded states in the list.
     */
-    private _toggleExpand(obj: USDPrimType, event: React.MouseEvent<HTMLSpanElement, MouseEvent>): void {
+    const toggleExpand = (obj: USDPrimType, event: React.MouseEvent<HTMLSpanElement, MouseEvent>): void => {
         event.stopPropagation(); // Prevents the click from bubbling up to parent elements
-        this.props.fillUSDPrim(obj);
-        this.setState(prevState => {
-            const newExpandedIds = new Set(prevState.expandedIds); // Create a copy of the current Set
+        props.fillUSDPrim(obj);
+        setExpandedIds(prevState => {
+            const newExpandedIds = new Set(prevState); // Create a copy of the current Set
             if (newExpandedIds.has(obj.path)) {
                 newExpandedIds.delete(obj.path); // Remove id if it's already expanded
             } else {
                 newExpandedIds.add(obj.path); // Add id if it's not expanded
             }
-            return { expandedIds: newExpandedIds };
+            return newExpandedIds;
         });
     }
     
     /**
-    * @function _handleListClick
+    * @function handleListClick
     *
     * Change state when list selection changes.
     */
-    private _handleListClick(obj: USDPrimType, event: React.MouseEvent<HTMLDivElement, MouseEvent>): void {
+    const handleListClick = (obj: USDPrimType, event: React.MouseEvent<HTMLDivElement, MouseEvent>): void => {
         event.stopPropagation();
-        const newSelectedItems = new Set(this.props.selectedUSDPrims);
+        const newSelectedItems = new Set(props.selectedUSDPrims);
         if (newSelectedItems.has(obj)) {
             newSelectedItems.delete(obj); // Deselect if already selected
         } else {
             newSelectedItems.add(obj); // Add to selection if not already selected
         }
-        this.props.onSelectUSDPrims(newSelectedItems);
+        props.onSelectUSDPrims(newSelectedItems);
     }
     
     /**
-    * @function _renderList
+    * @function renderList
     *
     * Render the list.
     */
-    private _renderList(usdPrims: USDPrimType[]): JSX.Element[] | undefined {
+    const renderList = (usdPrims: USDPrimType[]): JSX.Element[] | undefined => {
         if (usdPrims === null || !Array.isArray(usdPrims)) {
             return;
         }
         return usdPrims.map((obj, index) => {
             const isLeaf = !obj.children || obj.children.length === 0;
-            const isOpen = this.state.expandedIds.has(obj.path);
-            const isSelected = this.props.selectedUSDPrims.has(obj);
+            const isOpen = expandedIds.has(obj.path);
+            const isSelected = props.selectedUSDPrims.has(obj);
             const listItemClass = `list-item ${isLeaf ? 'leaf' : 'parent'} ${isOpen ? 'open' : ''} ${isSelected ? 'selected' : ''}`;
             const itemContentClass = `item-content ${isLeaf ? 'leaf' : 'parent'} ${isOpen ? 'open' : ''} ${isSelected ? 'selected' : ''}`;
             const expandToggleClass = `expand-toggle ${isSelected ? 'selected' : 'deselected'}`;
 
             return (
                 <li key={obj.name || index} className={listItemClass}>
-                    <div className={itemContentClass} onClick={(e) => this._handleListClick(obj, e)}
+                    <div className={itemContentClass} onClick={(e) => handleListClick(obj, e)}
                         tabIndex={0}
                     >
                         {!isLeaf && (
-                            <span onClick={(e) => this._toggleExpand(obj, e)} className={expandToggleClass}>
+                            <span onClick={(e) => toggleExpand(obj, e)} className={expandToggleClass}>
                                 {isOpen ? '▼' : '▶'}
                             </span>
                         )}
@@ -110,7 +111,7 @@ export default class USDStage extends React.Component<USDStageProps, { expandedI
                     </div>
                     {isOpen && !isLeaf && obj.children && (
                         <ul className="nested-list">
-                            {this._renderList(obj.children)}
+                            {renderList(obj.children)}
                         </ul>
                     )}
                 </li>
@@ -118,21 +119,23 @@ export default class USDStage extends React.Component<USDStageProps, { expandedI
         });
     }
 
-    _onReset = () => {
-        this.props.onReset();
+    const handleReset = () => {
+        props.onReset();
     };
 
-    render() {
-        return (
-            <div className="usdStageContainer" style={{ width: this.props.width }}>
-                <div className="usdStageHeader">
-                    {'USD Stage'}
-                    <button className="nvidia-button" onClick={this._onReset}>Reset</button>
-                </div>
-                <ul className="list-container">
-                    {this._renderList(this.props.usdPrims)}
-                </ul>
+    return (
+        <div className="usdStageContainer" style={{ width: props.width }}>
+            <div className="usdStageHeader">
+                {'USD Stage'}
+                <button className="nvidia-button" onClick={handleReset}>Reset</button>
             </div>
-        );
-    }
-}
+            <ul className="list-container">
+                {renderList(props.usdPrims)}
+            </ul>
+        </div>
+    );
+});
+
+USDStage.displayName = 'USDStage';
+
+export default USDStage;

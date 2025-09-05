@@ -9,90 +9,211 @@
  * without an express license agreement from NVIDIA CORPORATION or
  * its affiliates is strictly prohibited.
  */
-import React from 'react';
-import AppStream from './AppStream'; // Ensure .tsx extension if needed
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import AppStream from './AppStream';
 import { AppProps } from './Window';
-import { headerHeight } from './App';
+import StreamConfig from '../stream.config.json';
 
-export default class StreamOnly extends React.Component<AppProps> {
+const StreamOnlyWindow: React.FC<AppProps> = (props) => {
+    const [streamReady, setStreamReady] = useState(false);
+    const [loadingText, setLoadingText] = useState(
+        StreamConfig.source === "local" ? "Connecting to local stream..." : "Connecting to stream..."
+    );
+    const [appStreamKey, setAppStreamKey] = useState(Date.now());
+    const timeoutRef = useRef<number | null>(null);
+
+    // Handle stream started
+    const handleStreamStarted = useCallback(() => {
+        console.log("The streaming session has started!");
         
-    constructor(props: AppProps) {
-        super(props);
-    }
-    
-    /**
-    * @function _onStreamStarted
-    *
-    * Handle for post-stream start.
-    */
-    private _onStreamStarted (): void {
-        console.log("The streaming session has started!")
-    }
-    
-    /**
-    * @function _handleCustomEvent
-    *
-    * Handle message from stream.
-    */
-    private _handleCustomEvent (event: any): void {
+        // Clear the connection timeout
+        if (timeoutRef.current) {
+            clearTimeout(timeoutRef.current);
+            timeoutRef.current = null;
+        }
+        
+        setStreamReady(true);
+        setLoadingText("Stream connected!");
+    }, []);
+
+    // Handle custom events
+    const handleCustomEvent = useCallback((event: any) => {
         console.log(event);
-    }
+    }, []);
 
-    /**
-     * @function _handleAppStreamFocus
-     *
-     * Triggered when user is interacting with the viewport.
-     */
-    private _handleAppStreamFocus (): void {
+    // Handle stream focus
+    const handleAppStreamFocus = useCallback(() => {
         console.log('User is interacting in streamed viewer');
-    }
+    }, []);
 
-    /**
-     * @function _handleAppStreamFocus
-     *
-     * Triggered when user is no longer interacting with the viewport.
-     */
-    private _handleAppStreamBlur (): void {
+    // Handle stream blur
+    const handleAppStreamBlur = useCallback(() => {
         console.log('User is not interacting in streamed viewer');
-    }
+    }, []);
 
-    render() {
-        return (
-            <div
-                style={{
+    // Handle stream failed
+    const handleStreamFailed = useCallback(() => {
+        console.log('Stream connection failed');
+        
+        // Clear the existing timeout
+        if (timeoutRef.current) {
+            clearTimeout(timeoutRef.current);
+            timeoutRef.current = null;
+        }
+        
+        setStreamReady(false);
+        setLoadingText("Connection failed. Retrying...");
+        setAppStreamKey(prev => prev + 1);
+        
+        // Set a new timeout for retry
+        timeoutRef.current = window.setTimeout(() => {
+            setLoadingText("Retrying connection...");
+        }, 2000);
+        
+        if (props.onStreamFailed) {
+            props.onStreamFailed();
+        }
+    }, [props]);
+
+    // Manual retry connection
+    const retryConnection = useCallback(() => {
+        console.log('Manual retry connection');
+        
+        // Clear any existing timeout
+        if (timeoutRef.current) {
+            clearTimeout(timeoutRef.current);
+            timeoutRef.current = null;
+        }
+        
+        // Reset state and restart connection with new key to force remount
+        setStreamReady(false);
+        setLoadingText(StreamConfig.source === "local" ? "Retrying connection to local stream..." : "Retrying connection to stream...");
+        setAppStreamKey(prev => prev + 1);
+        
+        // Set a new timeout
+        timeoutRef.current = window.setTimeout(() => {
+            setLoadingText("Connection timeout. Please check if the stream server is running.");
+        }, 10000);
+    }, []);
+
+    // Setup timeout on mount
+    useEffect(() => {
+        timeoutRef.current = window.setTimeout(() => {
+            if (!streamReady) {
+                setLoadingText("Connection timeout. Please check if the stream server is running.");
+            }
+        }, 10000);
+
+        // Cleanup on unmount
+        return () => {
+            if (timeoutRef.current) {
+                clearTimeout(timeoutRef.current);
+                timeoutRef.current = null;
+            }
+        };
+    }, [streamReady]);
+
+    return (
+        <div
+            style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                padding: 0,
+                margin: 0
+            }}
+        >
+            {/* Loading indicator */}
+            {!streamReady && (
+                <div style={{
                     position: 'absolute',
-                    top: headerHeight,
+                    top: 0,
                     left: 0,
                     right: 0,
                     bottom: 0,
-                    padding: 0,
-                    margin: 0
-                }}
-            >
-                <div id="streamonly-wrapper">
-                    <AppStream
-                        sessionId={this.props.sessionId}
-                        backendUrl={this.props.backendUrl}
-                        signalingserver={this.props.signalingserver}
-                        signalingport={this.props.signalingport}
-                        mediaserver={this.props.mediaserver}
-                        mediaport={this.props.mediaport}
-                        accessToken={this.props.accessToken}
-                        onStarted={() => this._onStreamStarted()}
-                        onFocus={() => this._handleAppStreamFocus()}
-                        onBlur={() => this._handleAppStreamBlur()}
-                        style={{
-                            width: '100%',
-                            height: '100%',
-                            padding: 0,
-                            margin: 0
-                        }}
-                        onLoggedIn={(userId) => console.log(`User logged in: ${userId}`)}
-                        handleCustomEvent={(event) => this._handleCustomEvent(event)}
-                        onStreamFailed={this.props.onStreamFailed}
-                    />
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    backgroundColor: '#1a1a1a',
+                    color: '#ffffff',
+                    zIndex: 1000
+                }}>
+                    <div style={{
+                        width: '50px',
+                        height: '50px',
+                        border: '4px solid #333',
+                        borderTop: '4px solid #76b900',
+                        borderRadius: '50%',
+                        animation: 'spin 1s linear infinite',
+                        marginBottom: '20px'
+                    }}></div>
+                    <div style={{
+                        fontSize: '18px',
+                        fontWeight: '500',
+                        textAlign: 'center',
+                        marginBottom: '20px'
+                    }}>
+                        {loadingText}
+                    </div>
+                    {(loadingText.includes('timeout') || loadingText.includes('failed')) && (
+                        <button 
+                            onClick={retryConnection}
+                            style={{
+                                padding: '10px 20px',
+                                backgroundColor: '#76b900',
+                                color: 'white',
+                                border: 'none',
+                                borderRadius: '4px',
+                                fontSize: '16px',
+                                cursor: 'pointer',
+                                fontWeight: '500'
+                            }}
+                        >
+                            Retry Connection
+                        </button>
+                    )}
+                    <style>{`
+                        @keyframes spin {
+                            0% { transform: rotate(0deg); }
+                            100% { transform: rotate(360deg); }
+                        }
+                    `}</style>
                 </div>
+            )}
+
+            <div id="streamonly-wrapper" style={{
+                width: '100%',
+                height: '100%',
+                visibility: streamReady ? 'visible' : 'hidden'
+            }}>
+                <AppStream
+                    key={appStreamKey}
+                    sessionId={StreamConfig.source === "local" ? "" : props.sessionId}
+                    backendUrl={StreamConfig.source === "local" ? "" : props.backendUrl}
+                    signalingserver={StreamConfig.source === "local" ? StreamConfig.local.server : props.signalingserver}
+                    signalingport={StreamConfig.source === "local" ? StreamConfig.local.signalingPort : props.signalingport}
+                    mediaserver={StreamConfig.source === "local" ? StreamConfig.local.server : props.mediaserver}
+                    mediaport={StreamConfig.source === "local" ? (StreamConfig.local.mediaPort || 0) : props.mediaport}
+                    accessToken={props.accessToken}
+                    onStarted={handleStreamStarted}
+                    onFocus={handleAppStreamFocus}
+                    onBlur={handleAppStreamBlur}
+                    style={{
+                        width: '100%',
+                        height: '100%',
+                        padding: 0,
+                        margin: 0
+                    }}
+                    onLoggedIn={(userId) => console.log(`User logged in: ${userId}`)}
+                    handleCustomEvent={handleCustomEvent}
+                    onStreamFailed={handleStreamFailed}
+                />
             </div>
-        );
-    }
-}
+        </div>
+    );
+};
+
+export default StreamOnlyWindow;

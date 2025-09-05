@@ -17,12 +17,10 @@
  */
 import 'bootstrap/dist/css/bootstrap.min.css';
 import { AppStreamer } from '@nvidia/omniverse-webrtc-streaming-library';
-import { Component } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import "./App.css";
-import Window from './Window';
 import StreamOnlyWindow from './StreamOnlyWindow';
-import { Application, AppOnlyForm, ServerURLsForm, ApplicationsForm, VersionsForm, ProfilesForm } from "./Forms"
-import LogoImage from './assets/nvidia_logo.png';
+import { Application, ServerURLsForm, ApplicationsForm, VersionsForm, ProfilesForm } from "./Forms"
 import StreamConfig from '../stream.config.json';
 import {
     getStreamingSessionInfo,
@@ -31,7 +29,6 @@ import {
     StreamItem
 } from './Endpoints';
 
-export const headerHeight: number = 60;
 
 enum StreamStatus {
     IDLE,
@@ -50,142 +47,99 @@ export enum Forms {
     StreamOnly
 }
 
-interface AppState {
-    currentForm: Forms,
-    useWebUI: boolean 
-    streamServer: string,
-    appServer: string,
-    applications: Application[];
-    applicationVersions: string[];
-    applicationProfiles: string[];
-    selectedApplicationId: string;
-    selectedApplicationVersion: string;
-    selectedApplicationProfile: string;
-    streamStatus: StreamStatus;
-    connectionText: string;
-    backendUrl: string;
-    signalingserver: string;
-    signalingport: number;
-    mediaserver: string;
-    mediaport: number;
-    accessToken: string;
-    sessionId: string;
-}
 
-class App extends Component<{}, AppState>{
-    constructor(props: {}) {
-        super(props);
-        this.state = {
-            currentForm: Forms.AppOnly,
-            useWebUI: true,
-            streamServer: StreamConfig.stream.streamServer,
-            appServer: StreamConfig.stream.appServer,
-            applications: [],
-            applicationVersions: [],
-            applicationProfiles: [],
-            selectedApplicationId: '',
-            selectedApplicationVersion: '',
-            selectedApplicationProfile: '',
-            streamStatus: StreamStatus.IDLE,
-            connectionText: '',
-            backendUrl: '',
-            signalingserver: '',
-            signalingport: 0,
-            mediaserver: '',
-            mediaport: 0,
-            accessToken: '',
-            sessionId: '',
-        };
+const App: React.FC = () => {
+    const [currentForm, setCurrentForm] = useState<Forms>(
+        StreamConfig.source === "local" ? Forms.Stream : Forms.StreamURLs
+    );
+    const [streamServer, setStreamServer] = useState(StreamConfig.stream.streamServer);
+    const [appServer, setAppServer] = useState(StreamConfig.stream.appServer);
+    const [applications, setApplications] = useState<Application[]>([]);
+    const [applicationVersions, setApplicationVersions] = useState<string[]>([]);
+    const [applicationProfiles, setApplicationProfiles] = useState<string[]>([]);
+    const [selectedApplicationId, setSelectedApplicationId] = useState('');
+    const [selectedApplicationVersion, setSelectedApplicationVersion] = useState('');
+    const [, setSelectedApplicationProfile] = useState('');
+    const [streamStatus, setStreamStatus] = useState<StreamStatus>(StreamStatus.IDLE);
+    const [connectionText, setConnectionText] = useState('');
+    const [backendUrl, setBackendUrl] = useState('');
+    const [signalingserver, setSignalingserver] = useState(
+        StreamConfig.source === "local" ? StreamConfig.local.server : ''
+    );
+    const [signalingport, setSignalingport] = useState(
+        StreamConfig.source === "local" ? StreamConfig.local.signalingPort : 0
+    );
+    const [mediaserver, setMediaserver] = useState(
+        StreamConfig.source === "local" ? StreamConfig.local.server : ''
+    );
+    const [mediaport, setMediaport] = useState(
+        StreamConfig.source === "local" ? (StreamConfig.local.mediaPort || 0) : 0
+    );
+    const [accessToken, setAccessToken] = useState('');
+    const [sessionId, setSessionId] = useState('');
 
-        this._resetStream = this._resetStream.bind(this);
-    }
+    useEffect(() => {
+        // For local configuration, automatically start the stream
+        if (StreamConfig.source === "local") {
+            setStreamStatus(StreamStatus.INITIALIZED);
+            setCurrentForm(Forms.Stream);
+        }
+    }, []);
 
     /**
      * Resets application state to default values
-    */
-    private _resetState() {
-        this.setState({
-            currentForm: Forms.AppOnly,
-            useWebUI: true,
-            streamServer: StreamConfig.stream.streamServer,
-            appServer: StreamConfig.stream.appServer,
-            applications: [],
-            applicationVersions: [],
-            applicationProfiles: [],
-            selectedApplicationId: '',
-            selectedApplicationVersion: '',
-            selectedApplicationProfile: '',
-            streamStatus: StreamStatus.IDLE,
-            connectionText: '',
-            backendUrl: '',
-            signalingserver: '',
-            signalingport: 0,
-            mediaserver: '',
-            mediaport: 0,
-            accessToken: '',
-            sessionId: '',
-        });
-    }
+     */
+    const resetState = useCallback(() => {
+        setCurrentForm(StreamConfig.source === "local" ? Forms.Stream : Forms.StreamURLs);
+        setStreamServer(StreamConfig.stream.streamServer);
+        setAppServer(StreamConfig.stream.appServer);
+        setApplications([]);
+        setApplicationVersions([]);
+        setApplicationProfiles([]);
+        setSelectedApplicationId('');
+        setSelectedApplicationVersion('');
+        setSelectedApplicationProfile('');
+        setStreamStatus(StreamStatus.IDLE);
+        setConnectionText('');
+        setBackendUrl('');
+        setSignalingserver(StreamConfig.source === "local" ? StreamConfig.local.server : '');
+        setSignalingport(StreamConfig.source === "local" ? StreamConfig.local.signalingPort : 0);
+        setMediaserver(StreamConfig.source === "local" ? StreamConfig.local.server : '');
+        setMediaport(StreamConfig.source === "local" ? (StreamConfig.local.mediaPort || 0) : 0);
+        setAccessToken('');
+        setSessionId('');
+    }, []);
 
     /**
      * Polls for the session to be ready
      * 
      * @param sessionId - The ID of the session
      */
-    async pollForSessionReady(sessionId: string) {
+    const pollForSessionReady = useCallback(async (sessionId: string) => {
         try {
             console.info("polling for session");
-            const response = await getStreamingSessionInfo(this.state.streamServer, sessionId);
+            const response = await getStreamingSessionInfo(streamServer, sessionId);
             if (response.status === 200) {
                 console.info("Session is ready. Waiting before setup...");
                 //await this.sleep(30000); // 5 seconds delay, hardcoded for testing
                 console.info("Delay complete. Setting up stream...");
-                this.setupStream(response.data as StreamItem);
+                setupStream(response.data as StreamItem);
             }
             else {
-                setTimeout(() => this.pollForSessionReady(sessionId), 10000);
+                setTimeout(() => pollForSessionReady(sessionId), 10000);
                 console.log( `Waiting for session ${sessionId} to be ready... Last checked at ${new Date().toLocaleTimeString()}`)
             }
         } catch (error) {
             console.error('Error polling session info:', error);
         }
-    }
+    }, [streamServer]);
 
-    /**
-     * Creates and sets up a new streaming session
-     * 
-     * @param appId - The ID of the Kit application
-     * @param version - The version of the Kit application
-     * @param profile - The profile of the Kit application
-     * @returns 
-     */
-   async _startStream(appId: string, version: string, profile: string) {
-        this.setState({ currentForm: Forms.IDLE, selectedApplicationProfile: profile})
-        console.log(`Creating Session for ${appId} ${version}. Errors are expected as the stream updates.`);
-        this.setState({ connectionText: "Attempting to create streaming session..." })
-        const createdStreamResponse = await createStreamingSession(this.state.streamServer, appId, version, profile);
-        if (createdStreamResponse.status > 400) {
-                console.log(`Failed to create a new streaming session for ${appId} ${version}. Error code ${createdStreamResponse.status}`);
-                alert(`Failed to create a new streaming session for ${appId} ${version}. Error code ${createdStreamResponse.status}`)
-                this._resetState()
-                return;
-            }
-        
-        this.setState({ sessionId: (createdStreamResponse.data as StreamItem).id, streamStatus: StreamStatus.INITIALIZING, connectionText: "Attempting to load stream..." })
-        if (createdStreamResponse.status === 202) {
-            this.pollForSessionReady((createdStreamResponse.data as StreamItem).id);
-            return;
-        }
-
-        this.setupStream((createdStreamResponse.data as StreamItem));
-    }
-        
     /**
      * Sets up the stream with the created stream data
      * 
      * @param createdStream - The created stream data
      */
-    setupStream(createdStream: StreamItem) {
+    const setupStream = useCallback((createdStream: StreamItem) => {
         console.info("createdStream", createdStream);
         
         const sessionId = createdStream.id;
@@ -200,55 +154,81 @@ class App extends Component<{}, AppState>{
             return;
         }
                     
-        this.setState({
-            backendUrl: `${this.state.streamServer}/streaming/stream`,
-            signalingserver: serverIP,
-            signalingport: signalingData.source_port,
-            mediaserver: serverIP,
-            mediaport: mediaData.source_port,
-            accessToken: '',
-            sessionId: sessionId,
-            currentForm: Forms.Stream,
-            streamStatus: StreamStatus.INITIALIZED
-        });
-    }
+        setBackendUrl(`${streamServer}/streaming/stream`);
+        setSignalingserver(serverIP);
+        setSignalingport(signalingData.source_port);
+        setMediaserver(serverIP);
+        setMediaport(mediaData.source_port);
+        setAccessToken('');
+        setSessionId(sessionId);
+        setCurrentForm(Forms.Stream);
+        setStreamStatus(StreamStatus.INITIALIZED);
+    }, [streamServer]);
+
+    /**
+     * Creates and sets up a new streaming session
+     * 
+     * @param appId - The ID of the Kit application
+     * @param version - The version of the Kit application
+     * @param profile - The profile of the Kit application
+     * @returns 
+     */
+    const startStream = useCallback(async (appId: string, version: string, profile: string) => {
+        setCurrentForm(Forms.IDLE);
+        setSelectedApplicationProfile(profile);
+        console.log(`Creating Session for ${appId} ${version}. Errors are expected as the stream updates.`);
+        setConnectionText("Attempting to create streaming session...");
+        const createdStreamResponse = await createStreamingSession(streamServer, appId, version, profile);
+        if (createdStreamResponse.status > 400) {
+                console.log(`Failed to create a new streaming session for ${appId} ${version}. Error code ${createdStreamResponse.status}`);
+                alert(`Failed to create a new streaming session for ${appId} ${version}. Error code ${createdStreamResponse.status}`)
+                resetState();
+                return;
+            }
+        
+        setSessionId((createdStreamResponse.data as StreamItem).id);
+        setStreamStatus(StreamStatus.INITIALIZING);
+        setConnectionText("Attempting to load stream...");
+        if (createdStreamResponse.status === 202) {
+            pollForSessionReady((createdStreamResponse.data as StreamItem).id);
+            return;
+        }
+
+        setupStream((createdStreamResponse.data as StreamItem));
+    }, [streamServer, resetState, pollForSessionReady, setupStream]);
     
     /**
-     * Button press for ending stream
-    */
-    private async _resetStream() {
-        await this._endStream()
-        this._resetState()
-        AppStreamer.terminate()
-    }
-
-
-    /**
      * Ends the currently running stream by the unique ID
-    */
-    private async _endStream() {
-        const sessionId = this.state.sessionId;
+     */
+    const endStream = useCallback(async () => {
         if (!sessionId) {
             return;
         }
 
-        const response = await getStreamingSessionInfo(this.state.streamServer, sessionId);
+        const response = await getStreamingSessionInfo(streamServer, sessionId);
         if (response.status !== 200) {
             return;
         }
         
-        const destroyResponse = await destroyStreamingSession(this.state.streamServer, sessionId);
+        const destroyResponse = await destroyStreamingSession(streamServer, sessionId);
         if ('detail' in destroyResponse) {
             alert(destroyResponse.detail);
             return;
         }
 
         console.info(`Streaming Session ${sessionId} Destroyed`);
-    }
-            
-    render() {
+    }, [sessionId, streamServer]);
 
-        return (
+    /**
+     * Button press for ending stream
+     */
+    const resetStream = useCallback(async () => {
+        await endStream();
+        resetState();
+        AppStreamer.terminate();
+    }, [resetState, endStream]);
+            
+    return (
             <div
             style={{
                 position: 'absolute',
@@ -259,111 +239,112 @@ class App extends Component<{}, AppState>{
             }}
             >
 
-            {/* Header */}
-            <div className="header-bar">
-                <img src={LogoImage} alt="Logo" className="header-logo" />
-                    <span className="header-title">Omniverse Embedded Web Viewer Example</span>
-                </div>
 
             { /* End Stream button */}
             {StreamConfig.source === "stream" &&
                 <button className="nvidia-button"
-                onClick={() => this._resetStream()}
-                style={{ position: "absolute", right: "15px", top:"8px", width: "250px", visibility: this.state.streamStatus === StreamStatus.INITIALIZING || this.state.streamStatus === StreamStatus.INITIALIZED? "visible": "hidden" }}
+                onClick={resetStream}
+                style={{ position: "absolute", right: "15px", top:"8px", width: "250px", visibility: streamStatus === StreamStatus.INITIALIZING || streamStatus === StreamStatus.INITIALIZED? "visible": "hidden" }}
                 >
                 End Stream
                 </button>
             }
             
             { /* Idle Form */}
-            {this.state.currentForm === Forms.IDLE &&
+            {currentForm === Forms.IDLE &&
                 <div>
                     <div className="loading-indicator-label">
-                        {this.state.connectionText}          
-                        <div className="spinner-border" role="status" style={{ marginTop: 10, visibility: this.state.streamStatus === (StreamStatus.INITIALIZING) ? 'visible': 'hidden'}} />
+                        {connectionText}          
+                        <div className="spinner-border" role="status" style={{ marginTop: 10, visibility: streamStatus === (StreamStatus.INITIALIZING) ? 'visible': 'hidden'}} />
                     </div>
                 </div>
             }
 
-            { /* App Only Form  */}
-            {(this.state.currentForm === Forms.AppOnly) &&
-                <AppOnlyForm
-                onNext={(state) => this.setState(StreamConfig.source === "stream" ?
-                    { currentForm: Forms.StreamURLs, useWebUI: state.useWebUI } :
-                    { currentForm: Forms.Stream, useWebUI: state.useWebUI })}
-                    />        
-                }
 
             { /* Stream URLs Form  */}
-            {(this.state.currentForm === Forms.StreamURLs) &&
+            {(currentForm === Forms.StreamURLs) &&
                 <ServerURLsForm
-                    appServer={this.state.appServer}
-                    streamServer={this.state.streamServer}
-                    onNext={(appServer, streamServer, applications) => this.setState({currentForm: Forms.Applications, appServer: appServer, streamServer: streamServer, applications: applications })}
-                    onBack={(appServer, streamServer) => this.setState({currentForm: Forms.AppOnly, appServer: appServer, streamServer: streamServer })}
+                    appServer={appServer}
+                    streamServer={streamServer}
+                    onNext={(appServer, streamServer, applications) => {
+                        setCurrentForm(Forms.Applications);
+                        setAppServer(appServer);
+                        setStreamServer(streamServer);
+                        setApplications(applications);
+                    }}
+                    onBack={(appServer, streamServer) => {
+                        setCurrentForm(Forms.StreamURLs);
+                        setAppServer(appServer);
+                        setStreamServer(streamServer);
+                    }}
                 />         
             }
                 
             { /* Applications Form  */}
-            {(this.state.currentForm === Forms.Applications) &&
+            {(currentForm === Forms.Applications) &&
                 <ApplicationsForm
-                appServer={this.state.appServer}
-                applications={this.state.applications}
-                onNext={(applicationId, versions) => this.setState({currentForm: Forms.Versions, selectedApplicationId: applicationId, applicationVersions: versions})}
-                onBack={() => this.setState({currentForm: Forms.StreamURLs, selectedApplicationId: '', applicationVersions: []})}
+                appServer={appServer}
+                applications={applications}
+                onNext={(applicationId, versions) => {
+                    setCurrentForm(Forms.Versions);
+                    setSelectedApplicationId(applicationId);
+                    setApplicationVersions(versions);
+                }}
+                onBack={() => {
+                    setCurrentForm(Forms.StreamURLs);
+                    setSelectedApplicationId('');
+                    setApplicationVersions([]);
+                }}
                 />           
             }
                 
             { /* Application Versions Form  */}
-            {(this.state.currentForm === Forms.Versions) &&
+            {(currentForm === Forms.Versions) &&
                 <VersionsForm
-                appServer={this.state.appServer}
-                applicationId={this.state.selectedApplicationId}
-                versions={this.state.applicationVersions}
-                onNext={(selectedVersion, profiles) => this.setState({ currentForm: Forms.Profiles, selectedApplicationVersion: selectedVersion, applicationProfiles: profiles })}
-                onBack={() => this.setState({currentForm: Forms.Applications,  selectedApplicationVersion: '', applicationProfiles: []})}
+                appServer={appServer}
+                applicationId={selectedApplicationId}
+                versions={applicationVersions}
+                onNext={(selectedVersion, profiles) => {
+                    setCurrentForm(Forms.Profiles);
+                    setSelectedApplicationVersion(selectedVersion);
+                    setApplicationProfiles(profiles);
+                }}
+                onBack={() => {
+                    setCurrentForm(Forms.Applications);
+                    setSelectedApplicationVersion('');
+                    setApplicationProfiles([]);
+                }}
                 />   
             }
                 
             { /* Application Profiles Form  */}
-            {(this.state.currentForm === Forms.Profiles) &&
+            {(currentForm === Forms.Profiles) &&
                 <ProfilesForm
-                profiles={this.state.applicationProfiles}
-                onNext={(selectedApplicationProfile) => this._startStream(this.state.selectedApplicationId, this.state.selectedApplicationVersion, selectedApplicationProfile)}
-                onBack={() => this.setState({currentForm: Forms.Versions, selectedApplicationProfile: '', applicationProfiles: [] })}
+                profiles={applicationProfiles}
+                onNext={(selectedApplicationProfile) => startStream(selectedApplicationId, selectedApplicationVersion, selectedApplicationProfile)}
+                onBack={() => {
+                    setCurrentForm(Forms.Versions);
+                    setSelectedApplicationProfile('');
+                    setApplicationProfiles([]);
+                }}
                 />       
             }
                 
-            { /* Stream with UI Form  */}
-            {(this.state.currentForm === Forms.Stream) && this.state.useWebUI &&
-                <Window
-                    sessionId={this.state.sessionId}
-                    backendUrl={this.state.backendUrl}
-                    signalingserver={this.state.signalingserver}
-                    signalingport={this.state.signalingport}
-                    mediaserver={this.state.mediaserver}
-                    mediaport={this.state.mediaport}
-                    accessToken={this.state.accessToken}
-                    onStreamFailed={this._resetStream}
-                />    
-                }
-                
             { /* Stream without UI Form  */}
-            {(this.state.currentForm === Forms.Stream) && (!this.state.useWebUI) &&
+            {(currentForm === Forms.Stream) &&
                 <StreamOnlyWindow
-                    sessionId={this.state.sessionId}
-                    backendUrl={this.state.backendUrl}
-                    signalingserver={this.state.signalingserver}
-                    signalingport={this.state.signalingport}
-                    mediaserver={this.state.mediaserver}
-                    mediaport={this.state.mediaport}
-                    accessToken={this.state.accessToken}
-                    onStreamFailed={this._resetStream}
+                    sessionId={StreamConfig.source === "local" ? "" : sessionId}
+                    backendUrl={StreamConfig.source === "local" ? "" : backendUrl}
+                    signalingserver={signalingserver}
+                    signalingport={signalingport}
+                    mediaserver={mediaserver}
+                    mediaport={mediaport}
+                    accessToken={accessToken}
+                    onStreamFailed={resetStream}
                 />    
             }  
         </div>
-    )
-}    
-}
+    );
+};
 
 export default App;
