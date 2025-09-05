@@ -26,6 +26,7 @@ import {
     getStreamingSessionInfo,
     createStreamingSession,
     destroyStreamingSession,
+    getStreamingSessions,
     StreamItem
 } from './Endpoints';
 
@@ -78,13 +79,76 @@ const App: React.FC = () => {
     const [accessToken, setAccessToken] = useState('');
     const [sessionId, setSessionId] = useState('');
 
+    /**
+     * Ends the currently running stream by the unique ID
+     */
+    const endStream = useCallback(async () => {
+        if (!sessionId) {
+            return;
+        }
+
+        try {
+            const response = await getStreamingSessionInfo(streamServer, sessionId);
+            if (response.status !== 200) {
+                return;
+            }
+            
+            const destroyResponse = await destroyStreamingSession(streamServer, sessionId);
+            if ('detail' in destroyResponse) {
+                console.warn(`Failed to destroy session: ${destroyResponse.detail}`);
+                return;
+            }
+
+            console.info(`Streaming Session ${sessionId} Destroyed`);
+        } catch (error) {
+            console.warn(`Error destroying session ${sessionId}:`, error);
+        }
+    }, [sessionId, streamServer]);
+
     useEffect(() => {
         // For local configuration, automatically start the stream
         if (StreamConfig.source === "local") {
             setStreamStatus(StreamStatus.INITIALIZED);
             setCurrentForm(Forms.Stream);
         }
-    }, []);
+        
+        // Cleanup on unmount
+        return () => {
+            if (sessionId) {
+                endStream().catch(error => {
+                    console.warn('Failed to cleanup session on unmount:', error);
+                });
+            }
+            AppStreamer.terminate();
+        };
+    }, [sessionId, endStream]);
+
+    /**
+     * Clean up any existing sessions on app startup
+     */
+    const cleanupExistingSessions = useCallback(async () => {
+        if (StreamConfig.source === "stream" && streamServer) {
+            try {
+                const sessionsResponse = await getStreamingSessions(streamServer);
+                if (sessionsResponse.status === 200 && sessionsResponse.data.items.length > 0) {
+                    for (const session of sessionsResponse.data.items) {
+                        try {
+                            await destroyStreamingSession(streamServer, session.id);
+                        } catch (error) {
+                            console.warn(`Failed to cleanup session ${session.id}:`, error);
+                        }
+                    }
+                }
+            } catch (error) {
+                console.warn('Failed to check for existing sessions:', error);
+            }
+        }
+    }, [streamServer]);
+
+    // Clean up existing sessions on mount
+    useEffect(() => {
+        cleanupExistingSessions();
+    }, [cleanupExistingSessions]);
 
     /**
      * Resets application state to default values
@@ -174,11 +238,28 @@ const App: React.FC = () => {
      * @returns 
      */
     const startStream = useCallback(async (appId: string, version: string, profile: string) => {
+        // Clean up ALL existing sessions first (aggressive cleanup)
+        try {
+            await cleanupExistingSessions();
+        } catch (error) {
+            console.warn('Failed to cleanup existing sessions:', error);
+        }
+        
+        // Clean up any existing session in state
+        if (sessionId) {
+            try {
+                await endStream();
+            } catch (error) {
+                console.warn('Failed to cleanup existing session:', error);
+            }
+        }
+        
         setCurrentForm(Forms.IDLE);
         setSelectedApplicationProfile(profile);
         console.log(`Creating Session for ${appId} ${version}. Errors are expected as the stream updates.`);
         setConnectionText("Attempting to create streaming session...");
         const createdStreamResponse = await createStreamingSession(streamServer, appId, version, profile);
+        
         if (createdStreamResponse.status > 400) {
                 console.log(`Failed to create a new streaming session for ${appId} ${version}. Error code ${createdStreamResponse.status}`);
                 alert(`Failed to create a new streaming session for ${appId} ${version}. Error code ${createdStreamResponse.status}`)
@@ -186,38 +267,17 @@ const App: React.FC = () => {
                 return;
             }
         
-        setSessionId((createdStreamResponse.data as StreamItem).id);
+        const newSessionId = (createdStreamResponse.data as StreamItem).id;
+        setSessionId(newSessionId);
         setStreamStatus(StreamStatus.INITIALIZING);
         setConnectionText("Attempting to load stream...");
         if (createdStreamResponse.status === 202) {
-            pollForSessionReady((createdStreamResponse.data as StreamItem).id);
+            pollForSessionReady(newSessionId);
             return;
         }
 
         setupStream((createdStreamResponse.data as StreamItem));
-    }, [streamServer, resetState, pollForSessionReady, setupStream]);
-    
-    /**
-     * Ends the currently running stream by the unique ID
-     */
-    const endStream = useCallback(async () => {
-        if (!sessionId) {
-            return;
-        }
-
-        const response = await getStreamingSessionInfo(streamServer, sessionId);
-        if (response.status !== 200) {
-            return;
-        }
-        
-        const destroyResponse = await destroyStreamingSession(streamServer, sessionId);
-        if ('detail' in destroyResponse) {
-            alert(destroyResponse.detail);
-            return;
-        }
-
-        console.info(`Streaming Session ${sessionId} Destroyed`);
-    }, [sessionId, streamServer]);
+    }, [streamServer, resetState, pollForSessionReady, setupStream, sessionId, endStream, cleanupExistingSessions]);
 
     /**
      * Button press for ending stream
@@ -227,6 +287,22 @@ const App: React.FC = () => {
         resetState();
         AppStreamer.terminate();
     }, [resetState, endStream]);
+
+    /**
+     * Clean up session when stream fails
+     */
+    const cleanupSession = useCallback(async () => {
+        if (sessionId) {
+            try {
+                await endStream();
+                // Clear the session ID after successful cleanup
+                setSessionId('');
+            } catch (error) {
+                console.warn('Failed to cleanup session:', error);
+            }
+        }
+        AppStreamer.terminate();
+    }, [sessionId, endStream]);
             
     return (
             <div
@@ -340,7 +416,7 @@ const App: React.FC = () => {
                     mediaserver={mediaserver}
                     mediaport={mediaport}
                     accessToken={accessToken}
-                    onStreamFailed={resetStream}
+                    onStreamFailed={cleanupSession}
                 />    
             }  
         </div>

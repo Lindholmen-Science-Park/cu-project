@@ -49,103 +49,133 @@ const AppStream: React.FC<AppStreamProps> = ({
 }) => {
     const [streamReady, setStreamReady] = useState(false);
     const requestedRef = useRef(false);
+    const connectionIdRef = useRef<string>(`conn_${Date.now()}_${Math.random()}`);
 
     useEffect(() => {
+        // Generate a new unique connection ID for this attempt
+        const currentConnectionId = `conn_${Date.now()}_${Math.random()}`;
+        connectionIdRef.current = currentConnectionId;
+        
         // Reset stream ready state when connection parameters change
         setStreamReady(false);
         
-        // Always attempt connection on effect run
-        let streamProps: StreamProps;
-        let streamConfig: DirectConfig | GFNConfig;
-        let streamSource: StreamType.DIRECT | StreamType.GFN;
+        // Terminate any existing connection first
+        AppStreamer.terminate();
+        
+        // Wait a bit for termination to complete
+        const connectWithDelay = async () => {
+            await new Promise(resolve => setTimeout(resolve, 1000));
+            
+            // Check if this is still the current connection attempt
+            if (connectionIdRef.current !== currentConnectionId) {
+                return;
+            }
+            
+            // Always attempt connection on effect run
+            let streamProps: StreamProps;
+            let streamConfig: DirectConfig | GFNConfig;
+            let streamSource: StreamType.DIRECT | StreamType.GFN;
 
-        if (StreamConfig.source === 'gfn') {
-                streamSource = StreamType.GFN;
+            if (StreamConfig.source === 'gfn') {
+                    streamSource = StreamType.GFN;
+                    streamConfig = {
+                        //@ts-ignore
+                        GFN             : GFN,
+                        catalogClientId : StreamConfig.gfn.catalogClientId,
+                        clientId        : StreamConfig.gfn.clientId,
+                        cmsId           : StreamConfig.gfn.cmsId,
+                        onUpdate        : (message: StreamEvent) => onUpdate(message),
+                        onStart         : (message: StreamEvent) => onStart(message),
+                        onCustomEvent   : (message: any) => onCustomEvent(message)
+                    }
+            }
+
+            else if (StreamConfig.source === 'local') {
+                streamSource = StreamType.DIRECT;
                 streamConfig = {
-                    //@ts-ignore
-                    GFN             : GFN,
-                    catalogClientId : StreamConfig.gfn.catalogClientId,
-                    clientId        : StreamConfig.gfn.clientId,
-                    cmsId           : StreamConfig.gfn.cmsId,
-                    onUpdate        : (message: StreamEvent) => onUpdate(message),
-                    onStart         : (message: StreamEvent) => onStart(message),
-                    onCustomEvent   : (message: any) => onCustomEvent(message)
-                }
-        }
+                    videoElementId: 'remote-video',
+                    audioElementId: 'remote-audio',
+                    authenticate: true,
+                    maxReconnects: 20,
+                    signalingServer: StreamConfig.local.server,
+                    signalingPort: StreamConfig.local.signalingPort,
+                    mediaServer: StreamConfig.local.server,
+                    ...(StreamConfig.local.mediaPort != null && { mediaPort: StreamConfig.local.mediaPort }),
+                    nativeTouchEvents: true,
+                    width: 1920,
+                    height: 1080,
+                    fps: 60,
+                    onUpdate: (message: StreamEvent) => onUpdate(message),
+                    onStart: (message: StreamEvent) => onStart(message),
+                    onCustomEvent: (message: any) => onCustomEvent(message),
+                    onStop: (message: StreamEvent) => { console.log(message) },
+                    onTerminate: (message: StreamEvent) => { console.log(message) }
+                };
+            }
+                
+            else if (StreamConfig.source === 'stream') {
+                streamSource =  StreamType.DIRECT;
+                streamConfig = {
+                    signalingServer: signalingserver,
+                    signalingPort: signalingport,
+                    mediaServer: mediaserver,
+                    mediaPort: mediaport,
+                    backendUrl: backendUrl,
+                    sessionId: sessionId,
+                    autoLaunch: true,
+                    cursor: 'free',
+                    mic: false,
+                    videoElementId: 'remote-video',
+                    audioElementId: 'remote-audio',
+                    authenticate: false,
+                    maxReconnects: 20,
+                    nativeTouchEvents: true,
+                    width: 1920,
+                    height: 1080,
+                    fps: 60,
+                    onUpdate: (message: StreamEvent) => onUpdate(message),
+                    onStart: (message: StreamEvent) => onStart(message),
+                    onCustomEvent: (message: any) => onCustomEvent(message),
+                    onStop: (message: StreamEvent) => { console.log(message) },
+                    onTerminate: (message: StreamEvent) => { console.log(message) },
+                };
+            }
+                
+            else {
+                console.error(`Unknown stream source: ${StreamConfig.source}`);
+                return;
+            }
 
-        else if (StreamConfig.source === 'local') {
-            streamSource = StreamType.DIRECT;
-            streamConfig = {
-                videoElementId: 'remote-video',
-                audioElementId: 'remote-audio',
-                authenticate: true,
-                maxReconnects: 20,
-                signalingServer: StreamConfig.local.server,
-                signalingPort: StreamConfig.local.signalingPort,
-                mediaServer: StreamConfig.local.server,
-                ...(StreamConfig.local.mediaPort != null && { mediaPort: StreamConfig.local.mediaPort }),
-                nativeTouchEvents: true,
-                width: 1920,
-                height: 1080,
-                fps: 60,
-                onUpdate: (message: StreamEvent) => onUpdate(message),
-                onStart: (message: StreamEvent) => onStart(message),
-                onCustomEvent: (message: any) => onCustomEvent(message),
-                onStop: (message: StreamEvent) => { console.log(message) },
-                onTerminate: (message: StreamEvent) => { console.log(message) }
-            };
-        }
-            
-        else if (StreamConfig.source === 'stream') {
-            streamSource =  StreamType.DIRECT;
-            streamConfig = {
-                signalingServer: signalingserver,
-                signalingPort: signalingport,
-                mediaServer: mediaserver,
-                mediaPort: mediaport,
-                backendUrl: backendUrl,
-                sessionId: sessionId,
-                autoLaunch: true,
-                cursor: 'free',
-                mic: false,
-                videoElementId: 'remote-video',
-                audioElementId: 'remote-audio',
-                authenticate: false,
-                maxReconnects: 20,
-                nativeTouchEvents: true,
-                width: 1920,
-                height: 1080,
-                fps: 60,
-                onUpdate: (message: StreamEvent) => onUpdate(message),
-                onStart: (message: StreamEvent) => onStart(message),
-                onCustomEvent: (message: any) => onCustomEvent(message),
-                onStop: (message: StreamEvent) => { console.log(message) },
-                onTerminate: (message: StreamEvent) => { console.log(message) },
-            };
-        }
-            
-        else {
-            console.error(`Unknown stream source: ${StreamConfig.source}`);
-            return
-        }
-
-        try {
-            streamProps = {streamConfig, streamSource}
-            AppStreamer.connect(streamProps)
-            .then((result: StreamEvent) => {
-                console.info(result);
-            })
-            .catch((error: StreamEvent) => {
-                console.error(error);
-            });
-        }
-        catch (error) {
-            console.error(error);
-        }
+            try {
+                streamProps = {streamConfig, streamSource}
+                AppStreamer.connect(streamProps)
+                .then((result: StreamEvent) => {
+                    // Only process if this is still the current connection
+                    if (connectionIdRef.current === currentConnectionId) {
+                        console.info('Connection successful:', result);
+                    }
+                })
+                .catch((error: StreamEvent) => {
+                    // Only process if this is still the current connection
+                    if (connectionIdRef.current === currentConnectionId) {
+                        console.error('Connection failed:', error);
+                    }
+                });
+            }
+            catch (error) {
+                console.error('Connection setup error:', error);
+            }
+        };
+        
+        // Start the delayed connection
+        connectWithDelay();
 
         // Cleanup function to disconnect when component unmounts or dependencies change
         return () => {
-            console.log('Cleaning up stream connection...');
+            // Mark this connection as cancelled
+            if (connectionIdRef.current === currentConnectionId) {
+                connectionIdRef.current = `cancelled_${currentConnectionId}`;
+            }
             AppStreamer.terminate();
         };
     }, [sessionId, backendUrl, signalingserver, signalingport, mediaserver, mediaport, accessToken]);

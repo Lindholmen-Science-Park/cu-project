@@ -62,17 +62,17 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         }
         
         setStreamReady(false);
-        setLoadingText("Connection failed. Retrying...");
-        setAppStreamKey(prev => prev + 1);
+        setLoadingText("Connection failed. Cleaning up...");
         
-        // Set a new timeout for retry
-        timeoutRef.current = window.setTimeout(() => {
-            setLoadingText("Retrying connection...");
-        }, 2000);
-        
+        // Call the parent cleanup function first
         if (props.onStreamFailed) {
             props.onStreamFailed();
         }
+        
+        // Wait a bit for cleanup, then show retry option
+        setTimeout(() => {
+            setLoadingText("Connection failed. Click retry to try again.");
+        }, 1000);
     }, [props]);
 
     // Manual retry connection
