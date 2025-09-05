@@ -128,11 +128,11 @@ const AppStream: React.FC<AppStreamProps> = ({
                     videoElementId: 'remote-video',
                     audioElementId: 'remote-audio',
                     authenticate: false,
-                    maxReconnects: 20,
+                    maxReconnects: 5, // Reduced max reconnects to prevent resource exhaustion
                     nativeTouchEvents: true,
                     width: 1920,
                     height: 1080,
-                    fps: 60,
+                    fps: 30, // Reduced FPS to lower resource usage
                     onUpdate: (message: StreamEvent) => onUpdate(message),
                     onStart: (message: StreamEvent) => onStart(message),
                     onCustomEvent: (message: any) => onCustomEvent(message),

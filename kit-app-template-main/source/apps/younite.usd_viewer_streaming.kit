@@ -30,27 +30,84 @@ window.height = 1080
 window.width = 1920
 livestream.allowResize = 1
 livestream.skipCapture = 1
+# Server stability settings
+crashreporter.enabled = true  # Enable crash reporting for debugging
+crashreporter.compressDumpFiles = true  # Compress crash dumps
+crashreporter.data.experience = "Younite USD Viewer Streaming"  # Crash report identifier
+# Memory management
+memory.poolSize = 1024  # MB - Increase memory pool size
+memory.maxAllocations = 10000  # Limit maximum allocations
+# Error handling
+errorHandling.enabled = true  # Enable error handling
+errorHandling.maxRetries = 3  # Maximum retries for failed operations
+errorHandling.retryDelay = 1000  # Delay between retries in ms
 
 [settings.app.livestream]
-maxPushStreamDataAttempts = 1  # Number of attempts to push stream data
+maxPushStreamDataAttempts = 5  # Increased attempts to push stream data
 webrtcEtli = true  # Only log error or critical level issues
 webrtc.enabled = true  # Enable WebRTC streaming
 webrtc.port = 49100  # WebRTC signaling port
 webrtc.mediaPort = 49101  # WebRTC media port
 webrtc.iceServers = []  # Use default ICE servers
 webrtc.iceTransportPolicy = "all"  # Allow all ICE transport types
-webrtc.timeout = 30  # WebRTC connection timeout
+webrtc.timeout = 60  # Increased WebRTC connection timeout
+webrtc.maxConnections = 4  # Limit concurrent connections to prevent resource exhaustion
+webrtc.connectionTimeout = 30  # Connection establishment timeout
+webrtc.keepAliveInterval = 10  # Keep-alive interval in seconds
+webrtc.retryDelay = 1000  # Delay between retry attempts in milliseconds
+webrtc.maxRetries = 3  # Maximum number of retries for failed operations
+# Additional stability settings
+webrtc.enableHeartbeat = true  # Enable heartbeat to detect dead connections
+webrtc.heartbeatInterval = 5000  # Heartbeat interval in milliseconds
+webrtc.connectionPoolSize = 8  # Connection pool size for better resource management
+webrtc.enableGracefulShutdown = true  # Enable graceful shutdown
+webrtc.shutdownTimeout = 10000  # Shutdown timeout in milliseconds
 
 [settings.app.rendergraph]
 maxFramesInFlight = 2
+maxFramesInQueue = 4  # Increased queue size for better buffering
 
 [settings.exts."omni.kit.renderer.core"]
 present.enabled = true  # Enable the present thread
 present.presentAfterRendering = true  # Ensure the present thread waits for the rendering to complete
+# Renderer stability settings
+renderer.enableErrorRecovery = true  # Enable error recovery for renderer
+renderer.maxErrorRecoveryAttempts = 3  # Maximum error recovery attempts
+renderer.errorRecoveryTimeout = 5000  # Error recovery timeout in ms
+
+[settings.exts."omni.kit.livestream.webrtc"]
+# WebRTC-specific settings for better connection management
+maxConcurrentConnections = 4  # Limit concurrent WebRTC connections
+connectionTimeout = 30  # Connection timeout in seconds
+keepAliveInterval = 10  # Keep-alive interval in seconds
+retryAttempts = 3  # Number of retry attempts for failed operations
+retryDelay = 1000  # Delay between retries in milliseconds
+bufferSize = 1024  # Buffer size for streaming data
+enableConnectionPooling = true  # Enable connection pooling for better resource management
 
 [settings]
 rtx.post.aa.op = 3
 rtx.verifyDriverVersion.enabled = false
+rtx.hydra.geometrystreaming.gpuBudgetMB = 4096  # Limit GPU memory usage for streaming
+rtx.hydra.geometrystreaming.instanceBudget = 1000000  # Limit instance count
+rtx-transient.dlssg.enabled = true  # Enable DLSS for better performance
+rtx-transient.scenedb.forceMaxTLASInstancesLimit = 1000000  # Limit TLAS instances
+rtx-transient.scenedb.instanceBudget = 500000  # Limit scene database instances
+
+# System stability settings
+[settings.system]
+# Process management
+process.maxMemoryUsage = 8192  # MB - Maximum memory usage before cleanup
+process.enableMemoryMonitoring = true  # Enable memory monitoring
+process.memoryCleanupThreshold = 0.8  # Cleanup when 80% memory used
+# Thread management
+threading.maxWorkerThreads = 8  # Limit worker threads
+threading.enableThreadPooling = true  # Enable thread pooling
+threading.threadPoolSize = 4  # Thread pool size
+# Error handling
+system.enableExceptionHandling = true  # Enable system exception handling
+system.maxExceptionRetries = 3  # Maximum exception retries
+system.exceptionTimeout = 10000  # Exception timeout in ms
 
 [settings.app.extensions]
 registryEnabled = true
