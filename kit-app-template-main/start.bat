@@ -1,5 +1,5 @@
 @echo off
-echo 🚀 Starting Younite USD Viewer...
+echo 🚀 Starting Younite USD Composer...
 echo ==================================
 
 REM Check if we're in the right directory
@@ -37,7 +37,7 @@ set MAX_RETRIES=3
 
 :launch_retry
 echo Attempt %RETRY_COUNT% of %MAX_RETRIES%...
-call repo.bat launch younite.usd_viewer_streaming.kit -- --no-window --enable-crash-reporter --enable-memory-monitoring
+call repo.bat launch younite.usd_composer_streaming.kit -- --enable-crash-reporter --enable-memory-monitoring
 
 set LAUNCH_EXIT_CODE=%ERRORLEVEL%
 
@@ -57,7 +57,7 @@ if %LAUNCH_EXIT_CODE% equ 0 (
         
         REM Clean up any remaining processes
         taskkill /f /im kit.exe 2>nul
-        taskkill /f /im younite.usd_viewer_streaming.kit.bat 2>nul
+        taskkill /f /im younite.usd_composer_streaming.kit.bat 2>nul
         
         REM Wait a moment before retry
         timeout /t 5 /nobreak >nul
