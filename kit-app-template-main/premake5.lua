@@ -18,3 +18,5 @@ repo_build.prebuild_copy {
 
 define_app("younite.usd_composer.kit")
 define_app("younite.usd_composer_streaming.kit")
+define_app("younite.usd_viewer.kit")
+define_app("younite.usd_viewer_streaming.kit")
