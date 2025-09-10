@@ -195,8 +195,8 @@ compatibility_mode = false
 legacy_mode = false
 
 [settings.app.renderer]
-resolution.width = 2560
-resolution.height = 1440
+resolution.width = 1920
+resolution.height = 1080
 skipWhileMinimized = true
 
 [settings.app.settings]
@@ -210,8 +210,8 @@ mergeMaterials = false
 title = "Younite USD Composer"
 iconPath = "${younite.usd_composer_setup_extension}/data/nvidia-omniverse-usd_composer.png"
 saveSizeOnExit = false
-width = 1920
-height = 1080
+width = 1600
+height = 900
 x = -1
 y = -1
 
@@ -331,6 +331,18 @@ mdltranslator.distillMaterial = true  # Render Preferences - Material Distilling
 [settings.rtx]
 ecoMode.enabled = true
 hydra.readTransformsFromFabricInRenderDelegate = false
+# GPU resource sharing settings for UE5 compatibility
+hydra.geometrystreaming.gpuBudgetMB = 1024  # Further reduced to 1GB for UE5 sharing
+hydra.geometrystreaming.instanceBudget = 250000  # Reduced instance budget
+transient.scenedb.forceMaxTLASInstancesLimit = 250000  # Reduced TLAS instances
+transient.scenedb.instanceBudget = 125000  # Reduced scene database instances
+transient.dlssg.enabled = false  # Disable DLSS to save memory
+# GPU sharing optimizations
+hydra.enableGPUSharing = true  # Enable GPU resource sharing
+hydra.gpuSharingMode = "cooperative"  # Cooperative sharing with other apps
+hydra.maxGPUMemoryUsage = 0.3  # Limit to 30% of total GPU memory
+hydra.enableAsyncGPU = true  # Enable async GPU operations
+hydra.gpuContextSharing = true  # Share GPU context with other applications
 
 
 [settings]
@@ -342,6 +354,12 @@ privacy.externalBuild = true
 renderer.active = "rtx" # RTX As the default renderer always
 renderer.enabled = "rtx"  # iray, pxr
 structuredLog.enable = true
+# GPU sharing settings for UE5 compatibility
+gpu.sharing.enabled = true  # Enable GPU sharing with other applications
+gpu.sharing.mode = "cooperative"  # Cooperative sharing mode
+gpu.sharing.maxMemoryUsage = 0.3  # Limit to 30% of GPU memory
+gpu.contextSharing = true  # Enable GPU context sharing
+gpu.asyncOperations = true  # Enable async GPU operations
 
 
 [settings.telemetry]

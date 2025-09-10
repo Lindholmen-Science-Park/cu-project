@@ -39,6 +39,12 @@ defaultLighting = false  # Don't add default lighting
 [settings]
 rtx.post.aa.op = 3
 rtx.verifyDriverVersion.enabled = false
+# GPU sharing settings for UE5 compatibility
+gpu.sharing.enabled = true  # Enable GPU sharing with UE5
+gpu.sharing.mode = "cooperative"  # Cooperative sharing mode
+gpu.sharing.maxMemoryUsage = 0.2  # Limit to 20% of GPU memory
+gpu.contextSharing = true  # Enable GPU context sharing
+gpu.asyncOperations = true  # Enable async GPU operations
 # Idle state management
 livestream.enableIdleStateManagement = true  # Enable idle state management
 livestream.idleTimeout = 30000  # 30 seconds idle timeout
@@ -48,9 +54,9 @@ livestream.idleRecoveryDelay = 2000  # Delay before idle recovery
 crashreporter.enabled = true  # Enable crash reporting for debugging
 crashreporter.compressDumpFiles = true  # Compress crash dumps
 crashreporter.data.experience = "Younite USD Viewer Streaming"  # Crash report identifier
-# Memory management
-memory.poolSize = 1024  # MB - Increase memory pool size
-memory.maxAllocations = 10000  # Limit maximum allocations
+# Memory management - Optimized for UE5 coexistence
+memory.poolSize = 512  # MB - Reduced memory pool size
+memory.maxAllocations = 5000  # Reduced maximum allocations
 # Error handling
 errorHandling.enabled = true  # Enable error handling
 errorHandling.maxRetries = 3  # Maximum retries for failed operations
@@ -121,30 +127,36 @@ enableConnectionPooling = true  # Enable connection pooling
 connectionPoolSize = 64  # Pool size for multiple users
 enableSessionIsolation = true  # Enable session isolation for user privacy
 
-# Multi-user RTX optimizations
-rtx.hydra.geometrystreaming.gpuBudgetMB = 8192  # Increased GPU memory for multiple users
-rtx.hydra.geometrystreaming.instanceBudget = 2000000  # Increased instance count
-rtx-transient.dlssg.enabled = true  # Enable DLSS for better performance
-rtx-transient.scenedb.forceMaxTLASInstancesLimit = 2000000  # Increased TLAS instances
-rtx-transient.scenedb.instanceBudget = 1000000  # Increased scene database instances
+# RTX optimizations - GPU sharing for UE5 compatibility
+rtx.hydra.geometrystreaming.gpuBudgetMB = 768  # Further reduced to 768MB for UE5 sharing
+rtx.hydra.geometrystreaming.instanceBudget = 125000  # Reduced instance count
+rtx-transient.dlssg.enabled = false  # Disable DLSS to save memory
+rtx-transient.scenedb.forceMaxTLASInstancesLimit = 125000  # Reduced TLAS instances
+rtx-transient.scenedb.instanceBudget = 62500  # Reduced scene database instances
+# GPU sharing optimizations
+rtx.hydra.enableGPUSharing = true  # Enable GPU resource sharing
+rtx.hydra.gpuSharingMode = "cooperative"  # Cooperative sharing with UE5
+rtx.hydra.maxGPUMemoryUsage = 0.2  # Limit to 20% of total GPU memory
+rtx.hydra.enableAsyncGPU = true  # Enable async GPU operations
+rtx.hydra.gpuContextSharing = true  # Share GPU context with UE5
 # Performance optimizations
 rtx.enableAsyncRendering = true  # Enable async rendering
 rtx.enableMultiThreading = true  # Enable multi-threading
 rtx.maxThreads = 8  # Maximum rendering threads
 rtx.enableGPUOptimization = true  # Enable GPU optimizations
 
-# Multi-user system stability settings
+# System stability settings - Optimized for UE5 coexistence
 [settings.system]
-# Process management for multiple concurrent users
-process.maxMemoryUsage = 16384  # MB - Increased memory limit for multiple users
+# Process management - Reduced for UE5 coexistence
+process.maxMemoryUsage = 4096  # MB - Reduced to 4GB to leave room for UE5
 process.enableMemoryMonitoring = true  # Enable memory monitoring
-process.memoryCleanupThreshold = 0.7  # Earlier cleanup for stability
+process.memoryCleanupThreshold = 0.6  # Earlier cleanup for stability
 process.enableGarbageCollection = true  # Enable automatic garbage collection
-process.gcInterval = 30000  # GC every 30 seconds
-# Thread management for concurrent users
-threading.maxWorkerThreads = 16  # Increased worker threads for multiple users
+process.gcInterval = 15000  # More frequent GC every 15 seconds
+# Thread management - Reduced for UE5 coexistence
+threading.maxWorkerThreads = 8  # Reduced worker threads to leave room for UE5
 threading.enableThreadPooling = true  # Enable thread pooling
-threading.threadPoolSize = 12  # Increased thread pool size
+threading.threadPoolSize = 6  # Reduced thread pool size
 threading.enableAsyncProcessing = true  # Enable async processing
 # Error handling
 system.enableExceptionHandling = true  # Enable system exception handling
