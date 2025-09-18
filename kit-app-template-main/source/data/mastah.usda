@@ -7,8 +7,8 @@
                 double radius = 500
             }
             dictionary Perspective = {
-                double3 position = (500, 500, 500)
-                double3 target = (-0.00000397803842133726, 0.000007956076785831101, -0.000003978038307650422)
+                double3 position = (4000, 100, 1000)
+                double3 target = (2000, 100, 1000)
             }
             dictionary Right = {
                 double3 position = (-50000, 0, 0)
@@ -20,15 +20,28 @@
             }
             string boundCamera = "/OmniverseKit_Persp"
         }
+        dictionary metricsAssembler = {
+            dictionary "/World/restaurant" = {
+            }
+            int version = 1
+        }
         dictionary omni_layer = {
+            string authoring_layer = "./mastah.usda"
             dictionary locked = {
             }
             dictionary muteness = {
             }
         }
         dictionary renderSettings = {
+            double "rtx:directLighting:sampledLighting:maxRayUnexposedIntensity" = 6399.9990234375
+            double "rtx:indirectDiffuse:maxRayUnexposedIntensity" = 6399.9990234375
+            double "rtx:pathtracing:fireflyFilter:maxPerEmissiveUnexposedIntensity" = 3199.99951171875
+            double "rtx:pathtracing:fireflyFilter:maxUnexposedIntensityPerSample" = 3199.99951171875
+            double "rtx:pathtracing:fireflyFilter:maxUnexposedIntensityPerSampleDiffuse" = 3199.99951171875
             double "rtx:post:lensFlares:flareScale" = 0.075
+            double "rtx:raytracing:inscattering:maxRTSampleUnexposedIntensity" = 204799.96875
             float3 "rtx:sceneDb:ambientLightColor" = (0, 0, 0)
+            double "rtx:translucency:maxRayUnexposedIntensity" = 19199.998046875
         }
     }
     defaultPrim = "World"
@@ -41,6 +54,16 @@
 
 def Xform "World"
 {
+    def "restaurant" (
+        prepend payload = @restaurant/restaurant.usdc@
+    )
+    {
+        double xformOp:rotateX:unitsResolve = -90
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (5847.635507818358, -1524.2284084206208, -0.55206298828125)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
+    }
 }
 
 def Xform "Environment"
@@ -56,6 +79,7 @@ def Xform "Environment"
         prepend apiSchemas = ["ShapingAPI"]
     )
     {
+        color3f inputs:color = (0.5, 0.5, 0.5)
         float inputs:colorTemperature = 6250
         bool inputs:enableColorTemperature = 1
         float inputs:exposure = 9
@@ -65,8 +89,6 @@ def Xform "Environment"
         float inputs:shaping:focus
         color3f inputs:shaping:focusTint
         asset inputs:shaping:ies:file
-        # asset inputs:texture:file = @./../../_build/windows-x86_64/release/extscache/omni.kit.stage_templates-2.0.1+5941509b/data/CarLight_512x256.hdr@
-        color3f inputs:color = (0.5, 0.5, 0.5)  # Default gray color for environment
         token inputs:texture:format = "latlong"
         token visibility = "inherited"
         double3 xformOp:rotateXYZ = (0, -90, -90)
@@ -112,13 +134,7 @@ def Xform "Environment"
                 float inputs:albedo_add = 0
                 float inputs:albedo_brightness = 0.52
                 float inputs:albedo_desaturation = 1
-                # asset inputs:diffuse_texture = @./../../_build/windows-x86_64/release/extscache/omni.kit.stage_templates-2.0.1+5941509b/data/ov_uv_grids_basecolor_1024.png@ (
-                #     colorSpace = "sRGB"
-                #     customData = {
-                #         asset default = @@
-                #     }
-                # )
-                color3f inputs:albedo_displayColor = (0.8, 0.8, 0.8)  # Default light gray color for grid
+                color3f inputs:albedo_displayColor = (0.8, 0.8, 0.8)
                 bool inputs:project_uvw = 0
                 float inputs:reflection_roughness_constant = 0.333
                 float inputs:texture_rotate = 0 (
@@ -167,7 +183,7 @@ def Xform "Environment"
         )
         uniform token subdivisionScheme = "none"
         double3 xformOp:rotateXYZ = (0, -90, -90)
-        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:scale = (10, 10, 1)
         double3 xformOp:translate = (0, 0, 0)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
