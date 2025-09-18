@@ -21,6 +21,8 @@
             string boundCamera = "/OmniverseKit_Persp"
         }
         dictionary metricsAssembler = {
+            dictionary "/World/Skandinavium" = {
+            }
             dictionary "/World/restaurant" = {
             }
             int version = 1
@@ -61,7 +63,18 @@ def Xform "World"
         double xformOp:rotateX:unitsResolve = -90
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (5847.635507818358, -1524.2284084206208, -0.55206298828125)
+        double3 xformOp:translate = (4876.689340422159, -1380.7655475929346, -0.55206298828125)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
+    }
+
+    def "Skandinavium" (
+        prepend payload = @SkandinaviumStadium/Skandinavium.usdc@
+    )
+    {
+        double xformOp:rotateX:unitsResolve = -90
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (4867.232257297336, -1351.4882484309371, -1.1102230246251565e-14)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
     }
 }
@@ -93,7 +106,7 @@ def Xform "Environment"
         token visibility = "inherited"
         double3 xformOp:rotateXYZ = (0, -90, -90)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (0, 305, 0)
+        double3 xformOp:translate = (4035.0912695928373, 305, 0)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -114,7 +127,7 @@ def Xform "Environment"
         token visibility = "inherited"
         double3 xformOp:rotateXYZ = (-105, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (0, 305, 0)
+        double3 xformOp:translate = (4035.0912695928373, 305, 0)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -183,8 +196,8 @@ def Xform "Environment"
         )
         uniform token subdivisionScheme = "none"
         double3 xformOp:rotateXYZ = (0, -90, -90)
-        double3 xformOp:scale = (10, 10, 1)
-        double3 xformOp:translate = (0, 0, 0)
+        double3 xformOp:scale = (15, 15, 1)
+        double3 xformOp:translate = (4035.0912695928373, 0, 0)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -194,6 +207,10 @@ def Xform "Environment"
     {
         uniform token axis = "Y"
         uniform token purpose = "guide"
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (4035.0912695928373, 0, 0)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 }
 
