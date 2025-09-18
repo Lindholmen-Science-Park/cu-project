@@ -7,8 +7,8 @@
                 double radius = 500
             }
             dictionary Perspective = {
-                double3 position = (4000, 100, 1000)
-                double3 target = (2000, 100, 1000)
+                double3 position = (-2434.395584061599, 515.5079529342756, 5114.2572316440455)
+                double3 target = (-1039.2912637333322, 631.1163726022016, 4607.969338081168)
             }
             dictionary Right = {
                 double3 position = (-50000, 0, 0)
@@ -76,6 +76,32 @@ def Xform "World"
         float3 xformOp:scale = (1, 1, 1)
         double3 xformOp:translate = (4867.232257297336, -1351.4882484309371, -1.1102230246251565e-14)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
+
+        over "GotEvent_Scandinavium_Virtual_3D_tour_Main_Scene_03"
+        {
+            over "Group001"
+            {
+                over "Betong_Takkant_Konstruktion002"
+                {
+                    matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (2795.559204, -2777.3720700001677, 3603.2910329657643, 1) )
+                }
+
+                over "Betong_Takkant_Konstruktion004"
+                {
+                    matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (2795.559204, 2777.372070999832, 3603.2910329657025, 1) )
+                }
+
+                over "Betong_Takkant_Konstruktion001"
+                {
+                    matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (-2795.55896, -2777.3720700001677, 3603.2910329657643, 1) )
+                }
+
+                over "Betong_Takkant_Konstruktion003"
+                {
+                    matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (-2795.55896, 2777.372070999832, 3603.2910329657025, 1) )
+                }
+            }
+        }
     }
 }
 
