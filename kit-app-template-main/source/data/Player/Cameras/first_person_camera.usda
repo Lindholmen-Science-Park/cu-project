@@ -1,11 +1,11 @@
 #usda 1.0
 (
-    defaultPrim = "Camera"
+    defaultPrim = "first_person_camera"
     metersPerUnit = 0.01
     upAxis = "Y"
 )
 
-def Camera "Camera"
+def Camera "first_person_camera"
 {
     float2 clippingRange = (1, 10000000)
     float focalLength = 18.147562

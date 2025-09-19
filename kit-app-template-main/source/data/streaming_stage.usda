@@ -5,7 +5,7 @@
     ]
     customLayerData = {
         dictionary cameraSettings = {
-            string boundCamera = "/World/Player/Camera"
+            string boundCamera = "/World/Player/first_person_camera"
         }
     }
     defaultPrim = "World"
@@ -18,7 +18,7 @@ over "World"
 {
     over "Player"
     {
-        over "Camera"
+        over "first_person_camera"
         {
             # Ensure this camera is properly recognized
         }
@@ -30,5 +30,5 @@ def "RenderSettings" (
     kind = "component"
 )
 {
-    rel camera = </World/Player/Camera>
+    rel camera = </World/Player/first_person_camera>
 }
