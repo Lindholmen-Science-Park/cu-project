@@ -13,6 +13,14 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import AppStream from './AppStream';
 import { AppProps } from './Window';
 import StreamConfig from '../stream.config.json';
+import CameraControls, { CameraType } from './CameraControls';
+
+// Extend the Window interface to include AppStreamer
+declare global {
+    interface Window {
+        AppStreamer?: any;
+    }
+}
 
 const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [streamReady, setStreamReady] = useState(false);
@@ -20,6 +28,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         StreamConfig.source === "local" ? "Connecting to local stream..." : `User ${props.userId} connecting to stream...`
     );
     const [appStreamKey, setAppStreamKey] = useState(Date.now());
+    const [currentCamera, setCurrentCamera] = useState<CameraType>('first_person');
     const timeoutRef = useRef<number | null>(null);
 
     // Handle stream started
@@ -39,6 +48,36 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     // Handle custom events
     const handleCustomEvent = useCallback((event: any) => {
         console.log(event);
+        // Handle camera switch response
+        if (event.event_type === 'cameraViewSwitchResponse') {
+            if (event.payload.result === 'success') {
+                console.log(`Camera switch successful: ${event.payload.error || 'No error message'}`);
+            } else {
+                console.error(`Camera switch failed: ${event.payload.error}`);
+            }
+        }
+    }, []);
+
+    // Handle camera switching
+    const handleCameraChange = useCallback((cameraType: CameraType) => {
+        console.log(`Switching to ${cameraType} camera`);
+        setCurrentCamera(cameraType);
+        
+        // Send camera view switch message to the USD Viewer
+        const message = {
+            event_type: 'cameraViewSwitchRequest',
+            payload: { 
+                viewType: cameraType === 'first_person' ? 'firstPerson' : 'birdEye'
+            }
+        };
+        
+        // Use the AppStreamer to send the message
+        if (window.AppStreamer) {
+            window.AppStreamer.sendMessage(JSON.stringify(message));
+            console.log(`Camera switch message sent:`, message);
+        } else {
+            console.warn('AppStreamer not available for camera switching');
+        }
     }, []);
 
 
@@ -180,6 +219,13 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 height: '100%',
                 visibility: streamReady ? 'visible' : 'hidden'
             }}>
+                {/* Camera Controls */}
+                <CameraControls
+                    currentCamera={currentCamera}
+                    onCameraChange={handleCameraChange}
+                    isVisible={streamReady}
+                />
+                
                 <AppStream
                     key={appStreamKey}
                     sessionId={StreamConfig.source === "local" ? "" : props.sessionId}

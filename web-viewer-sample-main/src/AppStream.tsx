@@ -192,6 +192,8 @@ const AppStream: React.FC<AppStreamProps> = ({
         if (message.action === 'start' && message.status === 'success' && !streamReady) {
             console.info('streamReady');
             setStreamReady(true);
+            // Make AppStreamer globally available for camera switching
+            (window as any).AppStreamer = AppStreamer;
             onStarted();
         }
 

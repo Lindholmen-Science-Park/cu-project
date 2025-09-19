@@ -41,6 +41,8 @@ class StageManager:
             "makePrimsPickableResponse",
             # response to the request to reset camera attributes
             "resetStageResponse",
+            # response to camera view switch request
+            "cameraViewSwitchResponse",
         ]
 
         for o in outgoing:
@@ -56,6 +58,8 @@ class StageManager:
             'makePrimsPickable': self._on_make_pickable,
             # request to make primitives pickable
             'resetStage': self._on_reset_camera,
+            # request to switch camera view
+            'cameraViewSwitchRequest': self._on_camera_view_switch,
         }
 
         for event_type, handler in incoming.items():
@@ -266,6 +270,88 @@ class StageManager:
                 payload = {"result": "success", "error": ""}
             message_bus.dispatch(event_type, payload=payload)
             message_bus.pump()
+
+    def _on_camera_view_switch(self, event: carb.events.IEvent):
+        """
+        Handler for `cameraViewSwitchRequest` event.
+        
+        Switches camera view between first person and bird's eye cameras.
+        Sends 'cameraViewSwitchResponse' back to streamer with success status.
+        """
+        if event.type == carb.events.type_from_string("cameraViewSwitchRequest"):
+            try:
+                view_type = event.payload.get("viewType", "firstPerson")
+                carb.log_info(f"Camera view switch request: {view_type}")
+                
+                # Switch camera view based on type
+                success = self._switch_camera_view(view_type)
+                
+                # Send response
+                self._send_camera_view_response(success, "")
+                
+            except Exception as e:
+                carb.log_error(f"Camera view switch error: {e}")
+                self._send_camera_view_response(False, str(e))
+
+    def _switch_camera_view(self, view_type):
+        """Switch camera view between first person and bird's eye"""
+        try:
+            from omni.kit.viewport.utility import get_active_viewport
+            import omni.usd
+            
+            # Get the USD context and stage
+            usd_context = omni.usd.get_context()
+            stage = usd_context.get_stage()
+            if not stage:
+                carb.log_warn("No USD stage found")
+                return False
+            
+            if view_type == "firstPerson":
+                # Switch to first person view (player camera)
+                camera_path = "/World/Player/first_person_camera"
+                carb.log_info("Switching to first person view (player camera)")
+                
+            elif view_type == "birdEye":
+                # Switch to bird's eye view
+                camera_path = "/World/Player/bird_eye_camera"
+                carb.log_info("Switching to bird's eye view")
+                
+            else:
+                carb.log_warn(f"Unknown view type: {view_type}")
+                return False
+            
+            # Check if camera exists
+            camera_prim = stage.GetPrimAtPath(camera_path)
+            if not camera_prim:
+                carb.log_warn(f"Camera not found at {camera_path}")
+                return False
+            
+            # Get the active viewport and set the camera
+            viewport = get_active_viewport()
+            if not viewport:
+                carb.log_warn("No active viewport found")
+                return False
+            
+            # Set the active camera on the viewport
+            viewport.set_active_camera(camera_path)
+            
+            carb.log_info(f"Successfully switched to {view_type} view")
+            return True
+            
+        except Exception as e:
+            carb.log_error(f"Switch camera view error: {e}")
+            return False
+
+    def _send_camera_view_response(self, success, error_msg):
+        """Send camera view switch response message"""
+        try:
+            message_bus = omni.kit.app.get_app().get_message_bus_event_stream()
+            event_type = carb.events.type_from_string("cameraViewSwitchResponse")
+            payload = {"result": "success" if success else "error", "error": error_msg}
+            message_bus.dispatch(event_type, payload=payload)
+            message_bus.pump()
+        except Exception as e:
+            carb.log_error(f"Send camera view response error: {e}")
 
     def on_shutdown(self):
         """This is called every time the extension is deactivated. It is used
