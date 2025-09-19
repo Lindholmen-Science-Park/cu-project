@@ -1,0 +1,20 @@
+#usda 1.0
+(
+    defaultPrim = "Player"
+    metersPerUnit = 0.01
+    upAxis = "Y"
+)
+
+def Xform "Player"
+{
+    double3 xformOp:rotateXYZ = (0, -94.87598439868077, 0)
+    double3 xformOp:scale = (1, 1, 1)
+    double3 xformOp:translate = (-2004.4154934550886, 325.0459516097893, 4946.88718075462)
+    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+
+    def "Camera" (
+        prepend references = @Camera/camera.usda@
+    )
+    {
+    }
+}

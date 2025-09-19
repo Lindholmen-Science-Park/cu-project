@@ -7,8 +7,8 @@
                 double radius = 500
             }
             dictionary Perspective = {
-                double3 position = (-2434.395584061599, 515.5079529342756, 5114.2572316440455)
-                double3 target = (-1039.2912637333322, 631.1163726022016, 4607.969338081168)
+                double3 position = (-12845.638975606242, 4834.743970142312, -910.7983013730313)
+                double3 target = (845.7653739432044, 537.0513159274269, 3367.047718250233)
             }
             dictionary Right = {
                 double3 position = (-50000, 0, 0)
@@ -102,6 +102,12 @@ def Xform "World"
                 }
             }
         }
+    }
+
+    def "Player" (
+        prepend references = @Player/player.usda@
+    )
+    {
     }
 }
 
