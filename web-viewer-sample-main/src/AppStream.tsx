@@ -104,8 +104,18 @@ const AppStream: React.FC<AppStreamProps> = ({
                     onUpdate: (message: StreamEvent) => onUpdate(message),
                     onStart: (message: StreamEvent) => onStart(message),
                     onCustomEvent: (message: any) => onCustomEvent(message),
-                    onStop: (message: StreamEvent) => { console.log(message) },
-                    onTerminate: (message: StreamEvent) => { console.log(message) }
+                    onStop: (message: StreamEvent) => { 
+                        // Only log important stop events
+                        if ((message as any).type === 'error' || (message as any).action === 'stop') {
+                            console.log('Stream stopped:', message);
+                        }
+                    },
+                    onTerminate: (message: StreamEvent) => { 
+                        // Only log important terminate events
+                        if ((message as any).type === 'error' || (message as any).action === 'terminate') {
+                            console.log('Stream terminated:', message);
+                        }
+                    }
                 };
             }
                 
@@ -132,8 +142,18 @@ const AppStream: React.FC<AppStreamProps> = ({
                     onUpdate: (message: StreamEvent) => onUpdate(message),
                     onStart: (message: StreamEvent) => onStart(message),
                     onCustomEvent: (message: any) => onCustomEvent(message),
-                    onStop: (message: StreamEvent) => { console.log(message) },
-                    onTerminate: (message: StreamEvent) => { console.log(message) },
+                    onStop: (message: StreamEvent) => { 
+                        // Only log important stop events
+                        if ((message as any).type === 'error' || (message as any).action === 'stop') {
+                            console.log('Stream stopped:', message);
+                        }
+                    },
+                    onTerminate: (message: StreamEvent) => { 
+                        // Only log important terminate events
+                        if ((message as any).type === 'error' || (message as any).action === 'terminate') {
+                            console.log('Stream terminated:', message);
+                        }
+                    },
                 };
             }
                 

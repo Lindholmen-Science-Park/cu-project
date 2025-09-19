@@ -22,6 +22,33 @@ declare global {
     }
 }
 
+// Debug flag to control logging verbosity
+const DEBUG_VERBOSE = false; // Set to true for full debug logging
+
+// Utility function to filter out verbose streaming messages
+const shouldLogEvent = (event: any): boolean => {
+    if (!event || typeof event !== 'object') return false;
+    
+    // If debug verbose is enabled, log everything
+    if (DEBUG_VERBOSE) return true;
+    
+    // Skip verbose streaming library debug messages
+    if (event.type === 'info' && event.title === 'unknown' && event.status === 100) {
+        return false;
+    }
+    
+    // Skip other verbose streaming messages
+    if (event.type === 'info' && event.detail && typeof event.detail === 'string') {
+        // Skip messages with streaming library debug patterns
+        if (event.detail.includes('##[') || (event.detail.includes('{') && event.detail.includes('}'))) {
+            return false;
+        }
+    }
+    
+    // Only log important events
+    return !!(event.event_type || event.action || event.type === 'error');
+};
+
 const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [streamReady, setStreamReady] = useState(false);
     const [loadingText, setLoadingText] = useState(
@@ -47,7 +74,11 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
 
     // Handle custom events
     const handleCustomEvent = useCallback((event: any) => {
-        console.log(event);
+        // Use utility function to filter verbose messages
+        if (shouldLogEvent(event)) {
+            console.log('Custom Event:', event);
+        }
+        
         // Handle camera switch response
         if (event.event_type === 'cameraViewSwitchResponse') {
             if (event.payload.result === 'success') {
