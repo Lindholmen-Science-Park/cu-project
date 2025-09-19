@@ -17,7 +17,7 @@ REM Launch directly
 echo Launching USD Composer...
 echo.
 
-call repo.bat launch younite.usd_composer.kit -- --enable-crash-reporter --enable-memory-monitoring
+call repo.bat launch younite.usd_composer.kit -- --enable-crash-reporter --enable-memory-monitoring --exec "auto_load_mastah.py"
 
 set LAUNCH_EXIT_CODE=%ERRORLEVEL%
 
