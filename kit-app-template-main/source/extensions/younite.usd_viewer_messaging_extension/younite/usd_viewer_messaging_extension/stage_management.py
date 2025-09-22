@@ -156,20 +156,9 @@ class StageManager:
     def _on_select_prims(self, event: carb.events.IEvent) -> None:
         """
         Handler for `selectPrimsRequest` event.
-
-        Selects the given primitives.
+        Disabled to prevent object highlighting.
         """
-        if event.type == carb.events.type_from_string("selectPrimsRequest"):
-            new_selection = []
-            if "paths" in event.payload:
-                new_selection = list(event.payload["paths"])
-                carb.log_info(f"Received message to select '{new_selection}'")
-            # Flagging this as an external event because it
-            # was initiated by the client.
-            self._is_external_update = True
-            sel = omni.usd.get_context().get_selection()
-            sel.clear_selected_prim_paths()
-            sel.set_selected_prim_paths(new_selection, True)
+        pass
 
     def _on_stage_event(self, event):
         """
@@ -184,25 +173,8 @@ class StageManager:
             On stage opened, we collect some of the camera properties
             to allow for them to be reset.
         """
-        if event.type == int(omni.usd.StageEventType.SELECTION_CHANGED):
-            # If the selection changed came from an external event,
-            # we don't need to let the streaming client know because it
-            # initiated the change and is already aware.
-            if self._is_external_update:
-                self._is_external_update = False
-            else:
-                message_bus = omni.kit.app.get_app()\
-                    .get_message_bus_event_stream()
-                event_type = carb.events.type_from_string(
-                    "stageSelectionChanged"
-                )
-                payload = {"prims": omni.usd.get_context().get_selection().
-                           get_selected_prim_paths()}
-                message_bus.dispatch(event_type, payload=payload)
-                message_bus.pump()
-                carb.log_info(f"Selection changed: Path to USD prims currently selected = {omni.usd.get_context().get_selection().get_selected_prim_paths()}")
-
-        elif event.type == int(omni.usd.StageEventType.OPENED):
+        # Selection changed events disabled to prevent highlighting
+        if event.type == int(omni.usd.StageEventType.OPENED):
             stage = omni.usd.get_context().get_stage()
             stage_url = stage.GetRootLayer().identifier if stage else ''
 
@@ -256,28 +228,18 @@ class StageManager:
     def _on_make_pickable(self, event: carb.events.IEvent):
         """
         Handler for `makePrimsPickable` event.
-
-        Enables viewport selection for the provided primitives.
-        Sends 'makePrimsPickableResponse' back to streamer with
-        current success status.
+        Disabled to prevent object highlighting.
         """
         if event.type == carb.events.type_from_string("makePrimsPickable"):
             message_bus = omni.kit.app.get_app().get_message_bus_event_stream()
-            event_type = carb.events.type_from_string(
-                "makePrimsPickableResponse"
-            )
-            # Reset the stage to not be pickable.
+            event_type = carb.events.type_from_string("makePrimsPickableResponse")
+            
+            # Ensure nothing is pickable
             ctx = omni.usd.get_context()
             ctx.set_pickable("/", False)
-            # Set the provided paths to be pickable.
-            try:
-                paths = event.payload['paths'] or []
-                for path in paths:
-                    ctx.set_pickable(path, True)
-            except Exception as e:
-                payload = {"result": "error", "error": str(e)}
-            else:
-                payload = {"result": "success", "error": ""}
+            
+            # Return success without making anything pickable
+            payload = {"result": "success", "error": ""}
             message_bus.dispatch(event_type, payload=payload)
             message_bus.pump()
 
