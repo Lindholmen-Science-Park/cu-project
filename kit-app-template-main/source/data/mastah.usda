@@ -7,8 +7,8 @@
                 double radius = 500
             }
             dictionary Perspective = {
-                double3 position = (-12845.638975606242, 4834.743970142312, -910.7983013730313)
-                double3 target = (845.7653739432044, 537.0513159274269, 3367.047718250233)
+                double3 position = (-19975.825800538725, 15488.891210507905, -1203.7504559398922)
+                double3 target = (-16830.770734950922, 12558.116474371167, -1195.1317482282354)
             }
             dictionary Right = {
                 double3 position = (-50000, 0, 0)
@@ -56,15 +56,23 @@
 
 def Xform "World"
 {
-    def "restaurant" (
-        prepend payload = @restaurant/restaurant.usdc@
+    def "Player" (
+        prepend references = @Player/player.usda@
     )
     {
-        double xformOp:rotateX:unitsResolve = -90
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (4876.689340422159, -1380.7655475929346, -0.55206298828125)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
+        double3 xformOp:rotateXYZ = (0, -94.87598439868077, 0)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-7493.865803438909, 1635.0459516097872, 1330.1990141830947)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+
+        over "bird_eye_camera"
+        {
+            custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -5279.481153175081)
+            double3 xformOp:rotateYXZ = (-89.99999999999994, 0, 0)
+            double3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (-3479.7756341595923, 54279.481153175046, -121.48102636131807)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateYXZ", "xformOp:scale"]
+        }
     }
 
     def "Skandinavium" (
@@ -74,40 +82,55 @@ def Xform "World"
         double xformOp:rotateX:unitsResolve = -90
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (4867.232257297336, -1351.4882484309371, -1.1102230246251565e-14)
+        double3 xformOp:translate = (-839.1267700195312, -0.000540891895070672, -3696.77099609375)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
 
         over "GotEvent_Scandinavium_Virtual_3D_tour_Main_Scene_03"
         {
             over "Group001"
             {
-                over "Betong_Takkant_Konstruktion002"
-                {
-                    matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (2795.559204, -2777.3720700001677, 3603.2910329657643, 1) )
-                }
-
-                over "Betong_Takkant_Konstruktion004"
-                {
-                    matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (2795.559204, 2777.372070999832, 3603.2910329657025, 1) )
-                }
-
                 over "Betong_Takkant_Konstruktion001"
                 {
-                    matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (-2795.55896, -2777.3720700001677, 3603.2910329657643, 1) )
+                    matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (-2795.55896, -2777.372069999936, 3583.9999999999845, 1) )
+                }
+
+                over "Betong_Takkant_Konstruktion002"
+                {
+                    matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (2795.5592039999997, -2777.372069999936, 3583.9999999999845, 1) )
                 }
 
                 over "Betong_Takkant_Konstruktion003"
                 {
-                    matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (-2795.55896, 2777.372070999832, 3603.2910329657025, 1) )
+                    matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (-2795.55896, 2777.372070999998, 3583.9999999999986, 1) )
+                }
+
+                over "Betong_Takkant_Konstruktion004"
+                {
+                    matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (2795.5592039999997, 2777.372070999998, 3583.9999999999986, 1) )
                 }
             }
         }
     }
 
-    def "Player" (
-        prepend references = @Player/player.usda@
+    def "restaurant" (
+        prepend payload = @restaurant/restaurant.usdc@
     )
     {
+        double xformOp:rotateX:unitsResolve = -90
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-839.1267700195312, -0.000540891895070672, -3696.77099609375)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
+    }
+
+    def "lighting_2" (
+        prepend payload = @./lighting_2/lighting_2.usda@
+    )
+    {
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-839.1267700195312, -0.000540891895070672, -3696.77099609375)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 }
 
@@ -117,7 +140,7 @@ def Xform "Environment"
     string ground:type = "On"
     double3 xformOp:rotateXYZ = (0, 0, 0)
     double3 xformOp:scale = (1, 1, 1)
-    double3 xformOp:translate = (0, 0, 0)
+    double3 xformOp:translate = (-3533, 1398, -5337)
     uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 
     def DomeLight "Sky" (
