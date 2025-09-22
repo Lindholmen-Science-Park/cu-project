@@ -127,23 +127,43 @@ enableConnectionPooling = true  # Enable connection pooling
 connectionPoolSize = 64  # Pool size for multiple users
 enableSessionIsolation = true  # Enable session isolation for user privacy
 
-# RTX optimizations - GPU sharing for UE5 compatibility
-rtx.hydra.geometrystreaming.gpuBudgetMB = 768  # Further reduced to 768MB for UE5 sharing
-rtx.hydra.geometrystreaming.instanceBudget = 125000  # Reduced instance count
-rtx-transient.dlssg.enabled = false  # Disable DLSS to save memory
-rtx-transient.scenedb.forceMaxTLASInstancesLimit = 125000  # Reduced TLAS instances
-rtx-transient.scenedb.instanceBudget = 62500  # Reduced scene database instances
-# GPU sharing optimizations
-rtx.hydra.enableGPUSharing = true  # Enable GPU resource sharing
-rtx.hydra.gpuSharingMode = "cooperative"  # Cooperative sharing with UE5
-rtx.hydra.maxGPUMemoryUsage = 0.2  # Limit to 20% of total GPU memory
+# High-quality RTX settings for better model quality
+rtx.hydra.geometrystreaming.gpuBudgetMB = 2048  # Increased to 2GB for better quality
+rtx.hydra.geometrystreaming.instanceBudget = 500000  # 4x more instances for better detail
+rtx-transient.dlssg.enabled = true  # Enable DLSS for better performance and quality
+rtx-transient.scenedb.forceMaxTLASInstancesLimit = 500000  # Increased TLAS instances
+rtx-transient.scenedb.instanceBudget = 250000  # Increased scene database instances
+# Quality-focused GPU settings
+rtx.hydra.enableGPUSharing = false  # Disable GPU sharing for better quality
+rtx.hydra.gpuSharingMode = "exclusive"  # Exclusive GPU access for better quality
+rtx.hydra.maxGPUMemoryUsage = 0.6  # Increased to 60% of total GPU memory
 rtx.hydra.enableAsyncGPU = true  # Enable async GPU operations
-rtx.hydra.gpuContextSharing = true  # Share GPU context with UE5
+rtx.hydra.gpuContextSharing = false  # Disable context sharing for better quality
 # Performance optimizations
 rtx.enableAsyncRendering = true  # Enable async rendering
 rtx.enableMultiThreading = true  # Enable multi-threading
 rtx.maxThreads = 8  # Maximum rendering threads
 rtx.enableGPUOptimization = true  # Enable GPU optimizations
+
+# High-quality RTX rendering settings for streaming
+rtx.pathtracing.maxSamples = 1024  # Higher sample count for better quality
+rtx.pathtracing.maxBounces = 8  # More light bounces for realistic lighting
+rtx.pathtracing.fireflyFilter.enabled = true  # Enable firefly filtering
+rtx.pathtracing.fireflyFilter.maxUnexposedIntensityPerSample = 1000.0
+rtx.newDenoiser.enabled = true  # Enable advanced denoising
+rtx.newDenoiser.quality = 2  # High quality denoising
+rtx.post.aa.op = 3  # Better anti-aliasing
+rtx.post.aa.samples = 8  # More AA samples
+rtx.reflections.maxRoughness = 0.3  # Better reflection quality
+rtx.reflections.maxBounces = 4  # More reflection bounces
+rtx.directLighting.sampledLighting.enabled = true  # Enable sampled lighting
+rtx.directLighting.sampledLighting.maxRayUnexposedIntensity = 5000.0  # Balanced intensity for quality
+rtx.indirectDiffuse.enabled = true  # Enable indirect diffuse lighting
+rtx.indirectDiffuse.maxRayUnexposedIntensity = 5000.0  # Balanced intensity for quality
+rtx.translucency.enabled = true  # Enable translucency effects
+rtx.translucency.maxRayUnexposedIntensity = 2500.0  # Balanced intensity for quality
+rtx.sceneDb.ambientLightIntensity = 0.1  # Balanced ambient lighting
+rtx.sceneDb.ambientLightColor = [0.5, 0.5, 0.5]  # Neutral ambient color
 
 # System stability settings - Optimized for UE5 coexistence
 [settings.system]

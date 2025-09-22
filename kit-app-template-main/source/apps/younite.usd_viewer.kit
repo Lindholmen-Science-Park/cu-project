@@ -50,7 +50,7 @@ viewport.noPadding = true  # Remove default frame around viewport
 metricsAssembler.showUnitsOverlay = false
 omnigraph.useSchemaPrims = true
 omnigraph.disablePrimNodes = false
-rtx.mdltranslator.distillMaterial = true  # Render Preferences - Material Distilling ON
+rtx.mdltranslator.distillMaterial = false  # Render Preferences - Material Distilling OFF for better quality
 rtx-transient.resourcemanager.enableTextureStreaming = true  # Texture Streaming
 
 [settings.app]
@@ -60,8 +60,8 @@ fastShutdown = true  # Skip long full shutdown and exit quickly
 livestream.allowResize = 1
 livestream.skipCapture = 1  # livestream skipCapture ON for local streaming
 name = "Younite USD Viewer"
-renderer.resolution.width = 1600
-renderer.resolution.height = 900
+renderer.resolution.width = 1920
+renderer.resolution.height = 1080
 useFabricSceneDelegate = true  # Turn on the Fabric scene delegate by default
 
 [settings.app.environment]
@@ -100,8 +100,8 @@ opt_in = true
 
 [settings.app.window]
 title = "Younite USD Viewer"
-width = 1600
-height = 900
+width = 1920
+height = 1080
 x = -1
 y = -1
 
@@ -120,24 +120,44 @@ renderer.enabled = "rtx"  # enable rtx renderer
 # a single gpu if so set this setting to false
 renderer.multiGpu.enabled = true
 rendergraph.maxFramesInFlight = 2
-rtx-transient.dlssg.enabled=false  # Disable DLSS otherwise it can push the framerate above the locked limit
+rtx-transient.dlssg.enabled=true  # Enable DLSS for better performance and quality
 # GPU sharing settings for UE5 compatibility
 gpu.sharing.enabled = true  # Enable GPU sharing with UE5
 gpu.sharing.mode = "cooperative"  # Cooperative sharing mode
 gpu.sharing.maxMemoryUsage = 0.15  # Limit to 15% of GPU memory
 gpu.contextSharing = true  # Enable GPU context sharing
 gpu.asyncOperations = true  # Enable async GPU operations
-# GPU sharing settings for UE5 compatibility
-rtx.hydra.geometrystreaming.gpuBudgetMB = 512  # Reduced GPU memory to 512MB for UE5 sharing
-rtx.hydra.geometrystreaming.instanceBudget = 100000  # Reduced instance budget
-rtx-transient.scenedb.forceMaxTLASInstancesLimit = 100000  # Reduced TLAS instances
-rtx-transient.scenedb.instanceBudget = 50000  # Reduced scene database instances
-# GPU sharing optimizations
-rtx.hydra.enableGPUSharing = true  # Enable GPU resource sharing
-rtx.hydra.gpuSharingMode = "cooperative"  # Cooperative sharing with UE5
-rtx.hydra.maxGPUMemoryUsage = 0.15  # Limit to 15% of total GPU memory
+# High-quality GPU settings for better model quality
+rtx.hydra.geometrystreaming.gpuBudgetMB = 2048  # Increased to 2GB for better quality
+rtx.hydra.geometrystreaming.instanceBudget = 500000  # 5x more instances for better detail
+rtx-transient.scenedb.forceMaxTLASInstancesLimit = 500000  # Increased TLAS instances
+rtx-transient.scenedb.instanceBudget = 250000  # Increased scene database instances
+# Quality-focused GPU settings
+rtx.hydra.enableGPUSharing = false  # Disable GPU sharing for better quality
+rtx.hydra.gpuSharingMode = "exclusive"  # Exclusive GPU access for better quality
+rtx.hydra.maxGPUMemoryUsage = 0.6  # Increased to 60% of total GPU memory
 rtx.hydra.enableAsyncGPU = true  # Enable async GPU operations
-rtx.hydra.gpuContextSharing = true  # Share GPU context with UE5
+rtx.hydra.gpuContextSharing = false  # Disable context sharing for better quality
+
+# High-quality RTX rendering settings
+rtx.pathtracing.maxSamples = 1024  # Higher sample count for better quality
+rtx.pathtracing.maxBounces = 8  # More light bounces for realistic lighting
+rtx.pathtracing.fireflyFilter.enabled = true  # Enable firefly filtering
+rtx.pathtracing.fireflyFilter.maxUnexposedIntensityPerSample = 1000.0
+rtx.newDenoiser.enabled = true  # Enable advanced denoising
+rtx.newDenoiser.quality = 2  # High quality denoising
+rtx.post.aa.op = 3  # Better anti-aliasing
+rtx.post.aa.samples = 8  # More AA samples
+rtx.reflections.maxRoughness = 0.3  # Better reflection quality
+rtx.reflections.maxBounces = 4  # More reflection bounces
+rtx.directLighting.sampledLighting.enabled = true  # Enable sampled lighting
+rtx.directLighting.sampledLighting.maxRayUnexposedIntensity = 5000.0  # Balanced intensity for quality
+rtx.indirectDiffuse.enabled = true  # Enable indirect diffuse lighting
+rtx.indirectDiffuse.maxRayUnexposedIntensity = 5000.0  # Balanced intensity for quality
+rtx.translucency.enabled = true  # Enable translucency effects
+rtx.translucency.maxRayUnexposedIntensity = 2500.0  # Balanced intensity for quality
+rtx.sceneDb.ambientLightIntensity = 0.1  # Balanced ambient lighting
+rtx.sceneDb.ambientLightColor = [0.5, 0.5, 0.5]  # Neutral ambient color
 
 [settings.exts."omni.appwindow"]
 listenF11 = false
