@@ -22,7 +22,6 @@ class Extension(omni.ext.IExt):
     messaging managers"""
     def on_startup(self):
         """This is called every time the extension is activated."""
-        # Internal messaging state
         self._loading_manager: LoadingManager = LoadingManager()
         self._stage_manager: StageManager = StageManager()
 

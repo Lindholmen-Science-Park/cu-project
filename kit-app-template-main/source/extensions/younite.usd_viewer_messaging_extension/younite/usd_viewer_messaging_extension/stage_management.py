@@ -21,7 +21,7 @@ import omni.usd
 import omni.kit.app
 import omni.kit.livestream.messaging as messaging
 from omni.kit.viewport.utility import get_active_viewport_camera_string
-
+from .movement_handler import MovementHandler
 
 class StageManager:
     """This class manages the stage and its related events."""
@@ -30,6 +30,9 @@ class StageManager:
         self._is_external_update: bool = False
         self._camera_attrs = {}
         self._subscriptions = []
+        
+        # Initialize movement handler
+        self._movement_handler = MovementHandler()
 
         # -- register outgoing events/messages
         outgoing = [
@@ -47,6 +50,7 @@ class StageManager:
 
         for o in outgoing:
             messaging.register_event_type_to_send(o)
+            
 
         # -- register incoming events/messages
         incoming = {
@@ -60,6 +64,10 @@ class StageManager:
             'resetStage': self._on_reset_camera,
             # request to switch camera view
             'cameraViewSwitchRequest': self._on_camera_view_switch,
+            # movement commands
+            'movement': self._on_movement_command,
+            # mouse look commands
+            'mouseLook': self._on_mouse_look_command,
         }
 
         for event_type, handler in incoming.items():
@@ -75,6 +83,8 @@ class StageManager:
         self._subscriptions.append(
             event_stream.create_subscription_to_pop(self._on_stage_event)
         )
+        
+        
 
     def get_children(self, prim_path, filters=None):
         """
@@ -352,6 +362,52 @@ class StageManager:
             message_bus.pump()
         except Exception as e:
             carb.log_error(f"Send camera view response error: {e}")
+
+
+    def _on_movement_command(self, event: carb.events.IEvent):
+        """Handle movement command from web viewer"""
+        try:
+            # Extract movement data from payload
+            movement_data = {
+                'forward': event.payload.get('forward', False),
+                'backward': event.payload.get('backward', False),
+                'left': event.payload.get('left', False),
+                'right': event.payload.get('right', False),
+                'up': event.payload.get('up', False),
+                'down': event.payload.get('down', False),
+                'speed': event.payload.get('speed', 0.1)
+            }
+            
+            # Initialize movement handler if not already done
+            if not self._movement_handler.stage:
+                if not self._movement_handler.initialize():
+                    carb.log_error("Failed to initialize movement handler")
+                    return
+            
+            # Handle the movement command
+            self._movement_handler.handle_movement_command(movement_data)
+                
+        except Exception as e:
+            carb.log_error(f"Error handling movement command: {e}")
+
+    def _on_mouse_look_command(self, event: carb.events.IEvent):
+        """Handle mouse look command from web viewer"""
+        try:
+            # Extract mouse data from payload
+            delta_x = event.payload.get('deltaX', 0)
+            delta_y = event.payload.get('deltaY', 0)
+            
+            # Initialize movement handler if not already done
+            if not self._movement_handler.stage:
+                if not self._movement_handler.initialize():
+                    carb.log_error("Failed to initialize movement handler")
+                    return
+            
+            # Handle the mouse look command
+            self._movement_handler.handle_mouse_look_command(delta_x, delta_y)
+            
+        except Exception as e:
+            carb.log_error(f"Error handling mouse look command: {e}")
 
     def on_shutdown(self):
         """This is called every time the extension is deactivated. It is used

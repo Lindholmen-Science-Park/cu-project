@@ -12,6 +12,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { AppStreamer, StreamEvent, StreamProps, DirectConfig, GFNConfig, StreamType } from '@nvidia/omniverse-webrtc-streaming-library';
 import StreamConfig from '../stream.config.json';
+import MovementControls from './MovementControls';
 
 
 interface AppStreamProps {
@@ -240,6 +241,33 @@ const AppStream: React.FC<AppStreamProps> = ({
         handleCustomEvent(message);
     }
 
+    // Handle movement commands
+    const handleMovement = (movement: any) => {
+        try {
+            // Send movement command to the streaming application
+            const message = {
+                event_type: 'movement',
+                payload: {
+                    forward: movement.forward,
+                    backward: movement.backward,
+                    left: movement.left,
+                    right: movement.right,
+                    up: movement.up,
+                    down: movement.down,
+                    speed: movement.speed
+                }
+            };
+            AppStreamer.sendMessage(JSON.stringify(message));
+        } catch (error) {
+            console.warn('Failed to send movement command:', error);
+        }
+    };
+
+    // Mouse look functionality disabled
+    const handleMouseLook = (deltaX: number, deltaY: number) => {
+        // Mouse look disabled to prevent cursor capture
+    };
+
 
     const source = StreamConfig.source;
 
@@ -282,6 +310,11 @@ const AppStream: React.FC<AppStreamProps> = ({
                 />
                 <audio id="remote-audio" muted></audio>
                 <h3 style={{ visibility: 'hidden' }} id="message-display">...</h3>
+                   <MovementControls
+                       isActive={streamReady}
+                       onMovement={handleMovement}
+                       onMouseLook={handleMouseLook}
+                   />
             </div>
         );
     }
