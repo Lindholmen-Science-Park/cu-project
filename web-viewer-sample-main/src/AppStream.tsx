@@ -254,6 +254,8 @@ const AppStream: React.FC<AppStreamProps> = ({
                     right: movement.right,
                     up: movement.up,
                     down: movement.down,
+                    rotateLeft: movement.rotateLeft,
+                    rotateRight: movement.rotateRight,
                     speed: movement.speed
                 }
             };

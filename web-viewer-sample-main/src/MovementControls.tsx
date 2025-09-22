@@ -20,6 +20,8 @@ interface MovementState {
   right: boolean;
   up: boolean;
   down: boolean;
+  rotateLeft: boolean;
+  rotateRight: boolean;
   speed?: number;
 }
 
@@ -41,7 +43,9 @@ const MovementControls: React.FC<MovementControlsProps> = ({
     left: false,
     right: false,
     up: false,
-    down: false
+    down: false,
+    rotateLeft: false,
+    rotateRight: false
   });
 
   const [isMouseDown, setIsMouseDown] = useState(false);
@@ -62,7 +66,7 @@ const MovementControls: React.FC<MovementControlsProps> = ({
       const key = event.key.toLowerCase();
 
       // Prevent default for movement keys
-      if (['w', 'a', 's', 'd', ' '].includes(key)) {
+      if (['w', 'a', 's', 'd', ' ', 'q', 'e'].includes(key)) {
         event.preventDefault();
       }
 
@@ -87,6 +91,12 @@ const MovementControls: React.FC<MovementControlsProps> = ({
             break;
           case 'shift':
             newKeys.down = true;
+            break;
+          case 'q':
+            newKeys.rotateLeft = true;
+            break;
+          case 'e':
+            newKeys.rotateRight = true;
             break;
         }
 
@@ -118,6 +128,12 @@ const MovementControls: React.FC<MovementControlsProps> = ({
             break;
           case 'shift':
             newKeys.down = false;
+            break;
+          case 'q':
+            newKeys.rotateLeft = false;
+            break;
+          case 'e':
+            newKeys.rotateRight = false;
             break;
         }
         
