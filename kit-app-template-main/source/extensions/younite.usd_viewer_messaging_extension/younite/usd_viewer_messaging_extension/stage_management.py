@@ -337,6 +337,8 @@ class StageManager:
                 'right': event.payload.get('right', False),
                 'up': event.payload.get('up', False),
                 'down': event.payload.get('down', False),
+                'rotateLeft': event.payload.get('rotateLeft', False),
+                'rotateRight': event.payload.get('rotateRight', False),
                 'speed': event.payload.get('speed', 0.1)
             }
             
