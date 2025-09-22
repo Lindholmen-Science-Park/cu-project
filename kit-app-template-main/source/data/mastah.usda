@@ -44,6 +44,21 @@
             double "rtx:raytracing:inscattering:maxRTSampleUnexposedIntensity" = 204799.96875
             float3 "rtx:sceneDb:ambientLightColor" = (0, 0, 0)
             double "rtx:translucency:maxRayUnexposedIntensity" = 19199.998046875
+            # Enhanced reflection settings for realistic reflections
+            int "rtx:reflections:maxBounces" = 4
+            float "rtx:reflections:maxRoughness" = 1.0
+            int "rtx:reflections:maxSpecularBounces" = 4
+            bool "rtx:reflections:enabled" = 1
+            # Global illumination settings for better light bouncing
+            int "rtx:indirectDiffuse:maxBounces" = 3
+            bool "rtx:indirectDiffuse:enabled" = 1
+            # Path tracing quality settings
+            int "rtx:pathtracing:maxBounces" = 4
+            int "rtx:pathtracing:maxSpecularBounces" = 4
+            int "rtx:pathtracing:maxDiffuseBounces" = 3
+            # Screen space reflections as fallback
+            bool "rtx:screenSpaceReflections:enabled" = 1
+            float "rtx:screenSpaceReflections:maxRoughness" = 0.8
         }
     }
     defaultPrim = "World"
@@ -131,6 +146,37 @@ def Xform "World"
         float3 xformOp:scale = (1, 1, 1)
         double3 xformOp:translate = (-839.1267700195312, -0.000540891895070672, -3696.77099609375)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    # Reflection capture probes for better reflections
+    def SphereLight "ReflectionProbe_Center" (
+        prepend apiSchemas = ["ShapingAPI"]
+    )
+    {
+        color3f inputs:color = (1, 1, 1)
+        float inputs:intensity = 0
+        float inputs:radius = 5000
+        bool inputs:shaping:enabled = 1
+        float inputs:shaping:cone:angle = 180
+        float inputs:shaping:cone:softness = 0
+        token visibility = "invisible"
+        double3 xformOp:translate = (0, 2000, 0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def SphereLight "ReflectionProbe_Stadium" (
+        prepend apiSchemas = ["ShapingAPI"]
+    )
+    {
+        color3f inputs:color = (1, 1, 1)
+        float inputs:intensity = 0
+        float inputs:radius = 3000
+        bool inputs:shaping:enabled = 1
+        float inputs:shaping:cone:angle = 180
+        float inputs:shaping:cone:softness = 0
+        token visibility = "invisible"
+        double3 xformOp:translate = (-839.1267700195312, 1500, -3696.77099609375)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
     }
 }
 
