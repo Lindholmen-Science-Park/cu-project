@@ -128,7 +128,7 @@ def Xform "World"
     }
 
     def "restaurant" (
-        prepend payload = @restaurant/restaurant.usdc@
+        prepend references = @./restaurant/restaurant.usda@
     )
     {
         double xformOp:rotateX:unitsResolve = -90
