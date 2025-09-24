@@ -13,7 +13,7 @@ def Xform "World"
     {
         double3 xformOp:rotateXYZ = (0, -94.87598439868077, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-7493.865803438909, 1635.0459516097872, 1330.1990141830947)
+        double3 xformOp:translate = (-8554.033146148504, 1605.3071168763931, 3952.4868120776027)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 
         over "first_person_camera"
@@ -23,10 +23,10 @@ def Xform "World"
 
         over "bird_eye_camera"
         {
-            custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -5279.481153175081)
-            double3 xformOp:rotateYXZ = (-89.99999999999994, 0, 0)
+            custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -23331.216911360003)
+            double3 xformOp:rotateYXZ = (-30.258633808293354, 44.367664342378504, 26.23880752569889)
             double3 xformOp:scale = (1, 1, 1)
-            double3 xformOp:translate = (-3479.7756341595923, 54279.481153175046, -121.48102636131807)
+            double3 xformOp:translate = (26381.085954945447, 41695.89687330092, 36812.01920525292)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateYXZ", "xformOp:scale"]
         }
     }
@@ -43,8 +43,9 @@ def Xform "World"
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
     }
 
-    def "Skandinavium" (
-        prepend references = @../Assets/Skandinavium/Skandinavium.usda@
+
+    def "Restaurant" (
+        prepend references = @../Assets/Restaurant/Restaurant.usda@
     )
     {
         double xformOp:rotateX:unitsResolve = 0.0
@@ -55,8 +56,8 @@ def Xform "World"
     }
 
 
-    def "Restaurant" (
-        prepend references = @../Assets/Restaurant/Restaurant.usda@
+    def "Skandinavium" (
+        prepend references = @../Assets/Skandinavium/Skandinavium.usda@
     )
     {
         double xformOp:rotateX:unitsResolve = 0.0

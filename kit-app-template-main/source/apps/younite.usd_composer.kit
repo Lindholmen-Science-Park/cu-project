@@ -331,18 +331,34 @@ mdltranslator.distillMaterial = true  # Render Preferences - Material Distilling
 [settings.rtx]
 ecoMode.enabled = true
 hydra.readTransformsFromFabricInRenderDelegate = false
-# GPU resource sharing settings for UE5 compatibility
-hydra.geometrystreaming.gpuBudgetMB = 1024  # Further reduced to 1GB for UE5 sharing
-hydra.geometrystreaming.instanceBudget = 250000  # Reduced instance budget
-transient.scenedb.forceMaxTLASInstancesLimit = 250000  # Reduced TLAS instances
-transient.scenedb.instanceBudget = 125000  # Reduced scene database instances
+# Conservative GPU memory settings to prevent crashes with complex materials like cloudy sky
+hydra.geometrystreaming.gpuBudgetMB = 512  # Reduced to 512MB to prevent GPU crashes
+hydra.geometrystreaming.instanceBudget = 100000  # Further reduced instance budget
+transient.scenedb.forceMaxTLASInstancesLimit = 100000  # Reduced TLAS instances
+transient.scenedb.instanceBudget = 50000  # Reduced scene database instances
 transient.dlssg.enabled = false  # Disable DLSS to save memory
-# GPU sharing optimizations
+# Conservative GPU sharing settings
 hydra.enableGPUSharing = true  # Enable GPU resource sharing
 hydra.gpuSharingMode = "cooperative"  # Cooperative sharing with other apps
-hydra.maxGPUMemoryUsage = 0.3  # Limit to 30% of total GPU memory
-hydra.enableAsyncGPU = true  # Enable async GPU operations
-hydra.gpuContextSharing = true  # Share GPU context with other applications
+hydra.maxGPUMemoryUsage = 0.2  # Limit to 20% of total GPU memory for stability
+hydra.enableAsyncGPU = false  # Disable async GPU operations for stability
+hydra.gpuContextSharing = false  # Disable context sharing for better stability
+# Additional stability settings for complex materials
+hydra.minFreeDeviceMemory = 2000  # Require 2GB free GPU memory
+hydra.conservativeMemoryLimits = true  # Enable conservative memory limits
+# RTX raytracing stability settings
+pathtracing.maxSamples = 256  # Reduced sample count for stability
+pathtracing.maxBounces = 4  # Reduced bounces for stability
+pathtracing.fireflyFilter.enabled = true  # Enable firefly filtering
+pathtracing.fireflyFilter.maxUnexposedIntensityPerSample = 100.0  # Lower intensity threshold
+# Disable complex raytracing features that can cause crashes
+reflections.maxRoughness = 0.5  # Reduce reflection complexity
+reflections.maxBounces = 2  # Reduce reflection bounces
+indirectDiffuse.enabled = false  # Disable indirect diffuse for stability
+translucency.enabled = false  # Disable translucency for stability
+# Material distilling for better performance
+mdltranslator.distillMaterial = true  # Enable material distilling
+mdltranslator.distillComplexMaterials = true  # Distill complex materials
 
 
 [settings]
@@ -354,12 +370,16 @@ privacy.externalBuild = true
 renderer.active = "rtx" # RTX As the default renderer always
 renderer.enabled = "rtx"  # iray, pxr
 structuredLog.enable = true
-# GPU sharing settings for UE5 compatibility
+# Conservative GPU sharing settings for stability
 gpu.sharing.enabled = true  # Enable GPU sharing with other applications
 gpu.sharing.mode = "cooperative"  # Cooperative sharing mode
-gpu.sharing.maxMemoryUsage = 0.3  # Limit to 30% of GPU memory
-gpu.contextSharing = true  # Enable GPU context sharing
-gpu.asyncOperations = true  # Enable async GPU operations
+gpu.sharing.maxMemoryUsage = 0.2  # Limit to 20% of GPU memory for stability
+gpu.contextSharing = false  # Disable context sharing for better stability
+gpu.asyncOperations = false  # Disable async operations for stability
+# Fallback settings for low GPU memory scenarios
+gpu.memoryThreshold = 0.8  # Trigger cleanup at 80% GPU memory usage
+gpu.enableMemoryMonitoring = true  # Enable GPU memory monitoring
+gpu.cleanupOnThreshold = true  # Cleanup resources when memory threshold is reached
 
 
 [settings.telemetry]

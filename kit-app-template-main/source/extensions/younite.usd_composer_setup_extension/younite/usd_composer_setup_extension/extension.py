@@ -219,10 +219,13 @@ class AssetGenerator:
     upAxis = "Y"
 )
 
-def Xform "{asset_name.title()}" (
-    prepend payload = @{usdc_file}@
-)
+def Xform "{asset_name.title()}"
 {{
+    over "{asset_name.title()}" (
+        prepend payload = @{usdc_file}@
+    )
+    {{
+    }}
 }}
 '''
         
@@ -279,7 +282,7 @@ def Xform "{asset_name.title()}" (
         
         return usda_path
 
-    def update_mastah_usda(self, asset_name, usda_relative_path, transforms):
+    def update_main_scene_usda(self, asset_name, usda_relative_path, transforms):
         """Update main_scene.usda to include the new asset reference."""
         main_scene_path = os.path.join(self.data_dir, "scenes", "main_scene.usda")
         print(f"Looking for main_scene.usda at: {main_scene_path}")
@@ -386,7 +389,7 @@ def Xform "{asset_name.title()}" (
         usda_relative_path = f"../Assets/{asset_name}/{asset_name}.usda"
         
         # Update main_scene.usda
-        self.update_mastah_usda(asset_name, usda_relative_path, transforms)
+        self.update_main_scene_usda(asset_name, usda_relative_path, transforms)
         
         return usda_path
 
