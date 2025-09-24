@@ -280,21 +280,21 @@ def Xform "{asset_name.title()}" (
         return usda_path
 
     def update_mastah_usda(self, asset_name, usda_relative_path, transforms):
-        """Update mastah.usda to include the new asset reference."""
-        mastah_path = os.path.join(self.data_dir, "mastah.usda")
-        print(f"Looking for mastah.usda at: {mastah_path}")
+        """Update main_scene.usda to include the new asset reference."""
+        main_scene_path = os.path.join(self.data_dir, "scenes", "main_scene.usda")
+        print(f"Looking for main_scene.usda at: {main_scene_path}")
         
-        if not os.path.exists(mastah_path):
-            print(f"Warning: {mastah_path} not found. Skipping mastah.usda update.")
+        if not os.path.exists(main_scene_path):
+            print(f"Warning: {main_scene_path} not found. Skipping main_scene.usda update.")
             return
         
-        # Read the current mastah.usda content
-        with open(mastah_path, 'r') as f:
+        # Read the current main_scene.usda content
+        with open(main_scene_path, 'r') as f:
             content = f.read()
         
         # Check if the asset is already referenced
         if f'def "{asset_name}"' in content:
-            print(f"Asset '{asset_name}' already exists in mastah.usda. Skipping.")
+            print(f"Asset '{asset_name}' already exists in main_scene.usda. Skipping.")
             return
         
         # Find the insertion point (after the last asset definition in World)
@@ -336,12 +336,12 @@ def Xform "{asset_name.title()}" (
             new_content = content[:insertion_point] + new_asset_def + content[insertion_point:]
             
             # Write the updated content
-            with open(mastah_path, 'w') as f:
+            with open(main_scene_path, 'w') as f:
                 f.write(new_content)
             
-            print(f"Added '{asset_name}' to mastah.usda")
+            print(f"Added '{asset_name}' to main_scene.usda")
         else:
-            print(f"Could not find insertion point in mastah.usda for '{asset_name}'")
+            print(f"Could not find insertion point in main_scene.usda for '{asset_name}'")
 
     def process_asset_folder(self, asset_folder_path):
         """Process a single asset folder and generate the appropriate USD file."""
@@ -382,10 +382,10 @@ def Xform "{asset_name.title()}" (
         if not transforms:
             print(f"  Warning: No transforms found for {asset_name}, asset will be placed at origin")
         
-        # Calculate relative path from mastah.usda to the generated .usda file
-        usda_relative_path = f"./Assets/{asset_name}/{asset_name}.usda"
+        # Calculate relative path from main_scene.usda to the generated .usda file
+        usda_relative_path = f"../Assets/{asset_name}/{asset_name}.usda"
         
-        # Update mastah.usda
+        # Update main_scene.usda
         self.update_mastah_usda(asset_name, usda_relative_path, transforms)
         
         return usda_path

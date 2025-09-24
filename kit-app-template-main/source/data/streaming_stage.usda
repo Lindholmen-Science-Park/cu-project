@@ -5,7 +5,7 @@
     ]
     customLayerData = {
         dictionary cameraSettings = {
-            string boundCamera = "/World/Player/first_person_camera"
+            string boundCamera = "/main_scene/Player/first_person_camera"
         }
     }
     defaultPrim = "World"
@@ -14,7 +14,7 @@
 )
 
 # Override the camera settings to use Player camera for streaming
-over "World"
+over "main_scene"
 {
     over "Player"
     {
@@ -30,5 +30,5 @@ def "RenderSettings" (
     kind = "component"
 )
 {
-    rel camera = </World/Player/first_person_camera>
+    rel camera = </main_scene/Player/first_person_camera>
 }

@@ -280,12 +280,12 @@ class StageManager:
             
             if view_type == "firstPerson":
                 # Switch to first person view (player camera)
-                camera_path = "/World/Player/first_person_camera"
+                camera_path = "/main_scene/Player/first_person_camera"
                 carb.log_info("Switching to first person view (player camera)")
                 
             elif view_type == "birdEye":
                 # Switch to bird's eye view
-                camera_path = "/World/Player/bird_eye_camera"
+                camera_path = "/main_scene/Player/bird_eye_camera"
                 carb.log_info("Switching to bird's eye view")
                 
             else:
@@ -296,7 +296,31 @@ class StageManager:
             camera_prim = stage.GetPrimAtPath(camera_path)
             if not camera_prim:
                 carb.log_warn(f"Camera not found at {camera_path}")
-                return False
+                
+                # Debug: List all available prims to help diagnose the issue
+                carb.log_info("Available prims in stage:")
+                for prim in stage.Traverse():
+                    if "camera" in prim.GetName().lower() or "player" in prim.GetName().lower():
+                        carb.log_info(f"  Found prim: {prim.GetPath()}")
+                
+                # Try alternative paths
+                alternative_paths = [
+                    "/World/Player/bird_eye_camera",
+                    "/World/Player/first_person_camera", 
+                    "/main_scene/Player/bird_eye_camera",
+                    "/main_scene/Player/first_person_camera"
+                ]
+                
+                for alt_path in alternative_paths:
+                    alt_prim = stage.GetPrimAtPath(alt_path)
+                    if alt_prim:
+                        carb.log_info(f"Found camera at alternative path: {alt_path}")
+                        camera_path = alt_path
+                        camera_prim = alt_prim
+                        break
+                
+                if not camera_prim:
+                    return False
             
             # Get the active viewport and set the camera
             viewport = get_active_viewport()

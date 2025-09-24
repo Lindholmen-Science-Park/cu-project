@@ -2,7 +2,7 @@
 (
     customLayerData = {
         dictionary cameraSettings = {
-            string boundCamera = "/World/Player/first_person_camera"
+            string boundCamera = "/main_scene/Player/first_person_camera"
         }
     }
     defaultPrim = "RenderSettings"

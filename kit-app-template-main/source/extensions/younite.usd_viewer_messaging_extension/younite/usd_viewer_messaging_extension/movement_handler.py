@@ -44,7 +44,7 @@ class MovementHandler:
             return None
 
         # Look for the Player object at the correct path
-        player_path = "/World/Player"
+        player_path = "/main_scene/Player"
         player_prim = self.stage.GetPrimAtPath(player_path)
         if player_prim and player_prim.IsValid():
             return player_prim
