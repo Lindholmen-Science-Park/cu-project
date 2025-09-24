@@ -1,0 +1,12 @@
+#usda 1.0
+(
+    defaultPrim = "Restaurant_Usdc"
+    metersPerUnit = 0.01
+    upAxis = "Y"
+)
+
+def Xform "Restaurant_Usdc" (
+    prepend payload = @Restaurant.usdc@
+)
+{
+}

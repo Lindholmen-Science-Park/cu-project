@@ -36,29 +36,16 @@
         }
         dictionary renderSettings = {
             double "rtx:directLighting:sampledLighting:maxRayUnexposedIntensity" = 6399.9990234375
+            int "rtx:indirectDiffuse:maxBounces" = 3
             double "rtx:indirectDiffuse:maxRayUnexposedIntensity" = 6399.9990234375
             double "rtx:pathtracing:fireflyFilter:maxPerEmissiveUnexposedIntensity" = 3199.99951171875
             double "rtx:pathtracing:fireflyFilter:maxUnexposedIntensityPerSample" = 3199.99951171875
             double "rtx:pathtracing:fireflyFilter:maxUnexposedIntensityPerSampleDiffuse" = 3199.99951171875
             double "rtx:post:lensFlares:flareScale" = 0.075
             double "rtx:raytracing:inscattering:maxRTSampleUnexposedIntensity" = 204799.96875
+            double "rtx:reflections:maxRoughness" = 1
             float3 "rtx:sceneDb:ambientLightColor" = (0, 0, 0)
             double "rtx:translucency:maxRayUnexposedIntensity" = 19199.998046875
-            # Enhanced reflection settings for realistic reflections
-            int "rtx:reflections:maxBounces" = 4
-            float "rtx:reflections:maxRoughness" = 1.0
-            int "rtx:reflections:maxSpecularBounces" = 4
-            bool "rtx:reflections:enabled" = 1
-            # Global illumination settings for better light bouncing
-            int "rtx:indirectDiffuse:maxBounces" = 3
-            bool "rtx:indirectDiffuse:enabled" = 1
-            # Path tracing quality settings
-            int "rtx:pathtracing:maxBounces" = 4
-            int "rtx:pathtracing:maxSpecularBounces" = 4
-            int "rtx:pathtracing:maxDiffuseBounces" = 3
-            # Screen space reflections as fallback
-            bool "rtx:screenSpaceReflections:enabled" = 1
-            float "rtx:screenSpaceReflections:maxRoughness" = 0.8
         }
     }
     defaultPrim = "World"
@@ -90,55 +77,43 @@ def Xform "World"
         }
     }
 
-    def "Skandinavium" (
-        prepend payload = @SkandinaviumStadium/Skandinavium.usdc@
+
+    def "ground_asset" (
+        prepend references = @./Assets/ground_asset/ground_asset.usda@
     )
     {
-        double xformOp:rotateX:unitsResolve = -90
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-839.1267700195312, -0.000540891895070672, -3696.77099609375)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
-
-        over "GotEvent_Scandinavium_Virtual_3D_tour_Main_Scene_03"
-        {
-            over "Group001"
-            {
-                over "Betong_Takkant_Konstruktion001"
-                {
-                    matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (-2795.55896, -2777.372069999936, 3583.9999999999845, 1) )
-                }
-
-                over "Betong_Takkant_Konstruktion002"
-                {
-                    matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (2795.5592039999997, -2777.372069999936, 3583.9999999999845, 1) )
-                }
-
-                over "Betong_Takkant_Konstruktion003"
-                {
-                    matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (-2795.55896, 2777.372070999998, 3583.9999999999986, 1) )
-                }
-
-                over "Betong_Takkant_Konstruktion004"
-                {
-                    matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (2795.5592039999997, 2777.372070999998, 3583.9999999999986, 1) )
-                }
-            }
-        }
-    }
-
-    def "restaurant" (
-        prepend references = @./restaurant/restaurant.usda@
-    )
-    {
-        double xformOp:rotateX:unitsResolve = -90
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-839.1267700195312, -0.000540891895070672, -3696.77099609375)
+        double xformOp:rotateX:unitsResolve = 0.0
+        float3 xformOp:rotateXYZ = (0.0, 0.0, 0.0)
+        float3 xformOp:scale = (1.0, 1.0, 1.0)
+        double3 xformOp:translate = (0.0, 0.0, 0.0)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
     }
 
-    def "lighting_2" (
+
+    def "restaurant_usdc" (
+        prepend references = @./Assets/restaurant_usdc/restaurant_usdc.usda@
+    )
+    {
+        double xformOp:rotateX:unitsResolve = 0.0
+        float3 xformOp:rotateXYZ = (0.0, 0.0, 0.0)
+        float3 xformOp:scale = (1.0, 1.0, 1.0)
+        double3 xformOp:translate = (0.0, 0.0, 0.0)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
+    }
+
+
+    def "skandinavium_usdc" (
+        prepend references = @./Assets/skandinavium_usdc/skandinavium_usdc.usda@
+    )
+    {
+        double xformOp:rotateX:unitsResolve = 0.0
+        float3 xformOp:rotateXYZ = (0.0, 0.0, 0.0)
+        float3 xformOp:scale = (1.0, 1.0, 1.0)
+        double3 xformOp:translate = (0.0, 0.0, 0.0)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
+    }
+
+def "lighting_2" (
         prepend payload = @./lighting_2/lighting_2.usda@
     )
     {
@@ -148,7 +123,6 @@ def Xform "World"
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
-    # Reflection capture probes for better reflections
     def SphereLight "ReflectionProbe_Center" (
         prepend apiSchemas = ["ShapingAPI"]
     )
@@ -156,9 +130,9 @@ def Xform "World"
         color3f inputs:color = (1, 1, 1)
         float inputs:intensity = 0
         float inputs:radius = 5000
-        bool inputs:shaping:enabled = 1
         float inputs:shaping:cone:angle = 180
         float inputs:shaping:cone:softness = 0
+        bool inputs:shaping:enabled = 1
         token visibility = "invisible"
         double3 xformOp:translate = (0, 2000, 0)
         uniform token[] xformOpOrder = ["xformOp:translate"]
@@ -171,9 +145,9 @@ def Xform "World"
         color3f inputs:color = (1, 1, 1)
         float inputs:intensity = 0
         float inputs:radius = 3000
-        bool inputs:shaping:enabled = 1
         float inputs:shaping:cone:angle = 180
         float inputs:shaping:cone:softness = 0
+        bool inputs:shaping:enabled = 1
         token visibility = "invisible"
         double3 xformOp:translate = (-839.1267700195312, 1500, -3696.77099609375)
         uniform token[] xformOpOrder = ["xformOp:translate"]
