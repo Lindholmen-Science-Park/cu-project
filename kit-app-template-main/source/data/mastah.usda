@@ -8,7 +8,7 @@
             }
             dictionary Perspective = {
                 double3 position = (-11078.624864975012, 3954.0605317475306, 7182.918488189528)
-                double3 target = (-6649.284791871991, 1087.0439352977428, 3515.930011034239)
+                double3 target = (-6649.284791871992, 1087.0439352977437, 3515.93001103424)
             }
             dictionary Right = {
                 double3 position = (-50000, 0, 0)
@@ -18,7 +18,7 @@
                 double3 position = (0, 50000, 0)
                 double radius = 500
             }
-            string boundCamera = "/main_scene/Player/bird_eye_camera"
+            string boundCamera = "/OmniverseKit_Persp"
         }
         dictionary metricsAssembler = {
             dictionary "/World/Skandinavium" = {

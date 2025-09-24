@@ -18,7 +18,6 @@ def Xform "World"
 
         over "first_person_camera"
         {
-            # First person camera settings
         }
 
         over "bird_eye_camera"
@@ -31,43 +30,51 @@ def Xform "World"
         }
     }
 
-
     def "ground_asset" (
         prepend references = @../Assets/ground_asset/ground_asset.usda@
     )
     {
-        double xformOp:rotateX:unitsResolve = 0.0
-        float3 xformOp:rotateXYZ = (0.0, 0.0, 0.0)
-        float3 xformOp:scale = (1.0, 1.0, 1.0)
-        double3 xformOp:translate = (0.0, 0.0, 0.0)
+        double xformOp:rotateX:unitsResolve = 0
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (0, 0, 0)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
     }
-
 
     def "Restaurant" (
         prepend references = @../Assets/Restaurant/Restaurant.usda@
     )
     {
-        double xformOp:rotateX:unitsResolve = 0.0
-        float3 xformOp:rotateXYZ = (0.0, 0.0, 0.0)
-        float3 xformOp:scale = (1.0, 1.0, 1.0)
-        double3 xformOp:translate = (0.0, 0.0, 0.0)
+        double xformOp:rotateX:unitsResolve = 0
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (0, 0, 0)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
     }
-
 
     def "Skandinavium" (
         prepend references = @../Assets/Skandinavium/Skandinavium.usda@
     )
     {
-        double xformOp:rotateX:unitsResolve = 0.0
-        float3 xformOp:rotateXYZ = (0.0, 0.0, 0.0)
-        float3 xformOp:scale = (1.0, 1.0, 1.0)
-        double3 xformOp:translate = (0.0, 0.0, 0.0)
+        double xformOp:rotateX:unitsResolve = 0
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (0, 0, 0)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
     }
 
-def "lighting_2" (
+    def "Asset_465" (
+        prepend references = @../Assets/465/465.usda@
+    )
+    {
+        double xformOp:rotateX:unitsResolve = 0
+        float3 xformOp:rotateXYZ = (0, -90, 0)
+        float3 xformOp:scale = (100, 100, 100)
+        double3 xformOp:translate = (-8383.73974734924, 1549.4552692175912, 4746.466818390255)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
+    }
+
+    def "lighting_2" (
         prepend payload = @../lighting/lighting_2.usda@
     )
     {
