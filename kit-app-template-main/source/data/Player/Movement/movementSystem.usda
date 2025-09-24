@@ -39,7 +39,7 @@ def Xform "MovementSystem"
 
     # Camera reference for first-person movement
     def "camera" (
-        prepend references = @../Cameras/first_person_camera.usda@
+        prepend references = @../../cameras/player/first_person_camera.usda@
     )
     {
         # Camera will be controlled by the movement system

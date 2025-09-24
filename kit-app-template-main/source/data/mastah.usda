@@ -114,7 +114,7 @@ def Xform "World"
     }
 
 def "lighting_2" (
-        prepend payload = @./lighting_2/lighting_2.usda@
+        prepend payload = @./lighting/lighting_2.usda@
     )
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)

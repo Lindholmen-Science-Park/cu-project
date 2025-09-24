@@ -13,13 +13,13 @@ def Xform "Player"
     uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 
     def "first_person_camera" (
-        prepend references = @Cameras/first_person_camera.usda@
+        prepend references = @../cameras/player/first_person_camera.usda@
     )
     {
     }
 
     def "bird_eye_camera" (
-        prepend references = @Cameras/bird_eye_camera.usda@
+        prepend references = @../cameras/player/bird_eye_camera.usda@
     )
     {
     }
