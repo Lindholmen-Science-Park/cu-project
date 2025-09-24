@@ -90,8 +90,8 @@ def Xform "World"
     }
 
 
-    def "restaurant_usdc" (
-        prepend references = @./Assets/restaurant_usdc/restaurant_usdc.usda@
+    def "Restaurant" (
+        prepend references = @./Assets/Restaurant/Restaurant.usda@
     )
     {
         double xformOp:rotateX:unitsResolve = 0.0
@@ -102,8 +102,8 @@ def Xform "World"
     }
 
 
-    def "skandinavium_usdc" (
-        prepend references = @./Assets/skandinavium_usdc/skandinavium_usdc.usda@
+    def "Skandinavium" (
+        prepend references = @./Assets/Skandinavium/Skandinavium.usda@
     )
     {
         double xformOp:rotateX:unitsResolve = 0.0

@@ -241,23 +241,31 @@ def Xform "{asset_name.title()}" (
     upAxis = "Y"
 )
 
-def Xform "{asset_name.title()}"
+def Xform "{asset_name.title()}" (
+    variants = {{
+        string LOD = "LOD0"
+    }}
+    prepend variantSets = "LOD"
+)
 {{
-    variantSet "LOD" = "LOD0"
-    {{
-        variant "LOD0" (
-            prepend payload = @{lod_files[0][1]}@
-        )
-        {{
+    variantSet "LOD" = {{
+        "LOD0" {{
+            over "{asset_name.title()}" (
+                prepend payload = @{lod_files[0][1]}@
+            )
+            {{
+            }}
         }}
 '''
         
         # Add additional LOD variants
         for lod_level, lod_file in lod_files[1:]:
-            usda_content += f'''        variant "LOD{lod_level}" (
-            prepend payload = @{lod_file}@
-        )
-        {{
+            usda_content += f'''        "LOD{lod_level}" {{
+            over "{asset_name.title()}" (
+                prepend payload = @{lod_file}@
+            )
+            {{
+            }}
         }}
 '''
         
