@@ -210,18 +210,39 @@ class AssetGenerator:
         """Return None to indicate no transforms should be applied."""
         return None
 
+    def _sanitize_prim_name(self, asset_name):
+        """Sanitize asset name to be a valid USD prim name."""
+        import re
+        
+        # If the name starts with a number, prefix it with "Asset_"
+        if asset_name[0].isdigit():
+            sanitized = f"Asset_{asset_name}"
+        else:
+            sanitized = asset_name
+        
+        # Replace any invalid characters with underscores
+        # USD prim names can contain letters, numbers, and underscores, but not start with numbers
+        sanitized = re.sub(r'[^a-zA-Z0-9_]', '_', sanitized)
+        
+        # Ensure it doesn't start with a number after sanitization
+        if sanitized[0].isdigit():
+            sanitized = f"Asset_{sanitized}"
+        
+        return sanitized
+
     def generate_simple_asset_usda(self, asset_name, usdc_file, asset_folder):
         """Generate a simple USD file for an asset with a single .usdc file."""
+        sanitized_name = self._sanitize_prim_name(asset_name)
         usda_content = f'''#usda 1.0
 (
-    defaultPrim = "{asset_name.title()}"
+    defaultPrim = "{sanitized_name}"
     metersPerUnit = 0.01
     upAxis = "Y"
 )
 
-def Xform "{asset_name.title()}"
+def Xform "{sanitized_name}"
 {{
-    over "{asset_name.title()}" (
+    over "{sanitized_name}" (
         prepend payload = @{usdc_file}@
     )
     {{
@@ -237,14 +258,15 @@ def Xform "{asset_name.title()}"
 
     def generate_lod_asset_usda(self, asset_name, lod_files, asset_folder):
         """Generate a USD file for an asset with LOD variants."""
+        sanitized_name = self._sanitize_prim_name(asset_name)
         usda_content = f'''#usda 1.0
 (
-    defaultPrim = "{asset_name.title()}"
+    defaultPrim = "{sanitized_name}"
     metersPerUnit = 0.01
     upAxis = "Y"
 )
 
-def Xform "{asset_name.title()}" (
+def Xform "{sanitized_name}" (
     variants = {{
         string LOD = "LOD0"
     }}
@@ -253,7 +275,7 @@ def Xform "{asset_name.title()}" (
 {{
     variantSet "LOD" = {{
         "LOD0" {{
-            over "{asset_name.title()}" (
+            over "{sanitized_name}" (
                 prepend payload = @{lod_files[0][1]}@
             )
             {{
@@ -264,7 +286,7 @@ def Xform "{asset_name.title()}" (
         # Add additional LOD variants
         for lod_level, lod_file in lod_files[1:]:
             usda_content += f'''        "LOD{lod_level}" {{
-            over "{asset_name.title()}" (
+            over "{sanitized_name}" (
                 prepend payload = @{lod_file}@
             )
             {{
@@ -291,13 +313,17 @@ def Xform "{asset_name.title()}" (
             print(f"Warning: {main_scene_path} not found. Skipping main_scene.usda update.")
             return
         
+        # Sanitize the asset name for USD prim names
+        sanitized_name = self._sanitize_prim_name(asset_name)
+        print(f"Using sanitized prim name: '{sanitized_name}' for asset '{asset_name}'")
+        
         # Read the current main_scene.usda content
         with open(main_scene_path, 'r') as f:
             content = f.read()
         
-        # Check if the asset is already referenced
-        if f'def "{asset_name}"' in content:
-            print(f"Asset '{asset_name}' already exists in main_scene.usda. Skipping.")
+        # Check if the asset is already referenced (check both original and sanitized names)
+        if f'def "{asset_name}"' in content or f'def "{sanitized_name}"' in content:
+            print(f"Asset '{asset_name}' (sanitized: '{sanitized_name}') already exists in main_scene.usda. Skipping.")
             return
         
         # Find the insertion point (after the last asset definition in World)
@@ -312,7 +338,7 @@ def Xform "{asset_name.title()}" (
             if transforms:
                 # Asset has transforms, include them
                 new_asset_def = f'''
-    def "{asset_name}" (
+    def "{sanitized_name}" (
         prepend references = @{usda_relative_path}@
     )
     {{
@@ -327,7 +353,7 @@ def Xform "{asset_name.title()}" (
             else:
                 # Asset has no transforms, just reference it
                 new_asset_def = f'''
-    def "{asset_name}" (
+    def "{sanitized_name}" (
         prepend references = @{usda_relative_path}@
     )
     {{
@@ -342,7 +368,7 @@ def Xform "{asset_name.title()}" (
             with open(main_scene_path, 'w') as f:
                 f.write(new_content)
             
-            print(f"Added '{asset_name}' to main_scene.usda")
+            print(f"Added '{sanitized_name}' to main_scene.usda (original name: '{asset_name}')")
         else:
             print(f"Could not find insertion point in main_scene.usda for '{asset_name}'")
 
