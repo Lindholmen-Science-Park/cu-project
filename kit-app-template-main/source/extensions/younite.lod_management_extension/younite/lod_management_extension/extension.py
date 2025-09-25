@@ -15,7 +15,6 @@ class LODManager:
     
     def __init__(self):
         self.stage = None
-        self.camera_prim = None
         self.lod_objects = {}  # Dictionary to store LOD objects and their configurations
         self.update_task = None
         self.is_running = False
@@ -65,9 +64,9 @@ class LODManager:
                 carb.log_warn("LOD Manager: No USD stage available")
                 return False
             
-            # Find the camera
-            self.camera_prim = self._find_camera()
-            if not self.camera_prim:
+            # Test camera access
+            test_camera = self._get_active_camera()
+            if not test_camera:
                 carb.log_warn("LOD Manager: No camera found")
                 return False
             
@@ -85,24 +84,28 @@ class LODManager:
             carb.log_error(f"LOD Manager: Error during initialization: {e}")
             return False
     
-    def _find_camera(self) -> Optional[Usd.Prim]:
-        """Find the active camera in the scene"""
+    def _get_active_camera(self) -> Optional[Usd.Prim]:
+        """Get the currently active camera in the scene"""
         try:
-            # Primary target: first person camera (this is what the streaming app uses)
-            first_person_path = "/main_scene/Player/first_person_camera"
-            camera_prim = self.stage.GetPrimAtPath(first_person_path)
+            # Try to get the active camera from the viewport
+            import omni.kit.viewport.utility
+            viewport = omni.kit.viewport.utility.get_active_viewport()
+            if viewport:
+                camera_path = viewport.camera_path
+                if camera_path:
+                    camera_prim = self.stage.GetPrimAtPath(camera_path)
+                    if camera_prim and camera_prim.IsValid():
+                        return camera_prim
             
-            if camera_prim and camera_prim.IsValid():
-                return camera_prim
-            
-            # Fallback: try other possible paths
-            fallback_paths = [
-                "/main_scene/Player/bird_eye_camera",
+            # Fallback: try common camera paths in order of preference
+            camera_paths = [
+                "/main_scene/Player/first_person_camera",
+                "/main_scene/Player/bird_eye_camera", 
                 "/Player/first_person_camera",
                 "/Player/bird_eye_camera"
             ]
             
-            for path in fallback_paths:
+            for path in camera_paths:
                 camera_prim = self.stage.GetPrimAtPath(path)
                 if camera_prim and camera_prim.IsValid():
                     return camera_prim
@@ -115,7 +118,7 @@ class LODManager:
             return None
             
         except Exception as e:
-            carb.log_error(f"Error finding camera: {e}")
+            carb.log_error(f"Error getting active camera: {e}")
             return None
     
     def _register_lod_objects(self):
@@ -177,7 +180,7 @@ class LODManager:
     async def _update_lod_levels(self):
         """Update LOD levels based on camera distance"""
         try:
-            if not self.camera_prim or not self.lod_objects:
+            if not self.lod_objects:
                 return
             
             # Get camera position
@@ -195,11 +198,13 @@ class LODManager:
     def _get_camera_position(self) -> Optional[Gf.Vec3d]:
         """Get the current camera position"""
         try:
-            if not self.camera_prim:
+            # Get the currently active camera
+            camera_prim = self._get_active_camera()
+            if not camera_prim:
                 return None
             
             # Get camera transform
-            xform = UsdGeom.Xformable(self.camera_prim)
+            xform = UsdGeom.Xformable(camera_prim)
             if not xform:
                 return None
             
