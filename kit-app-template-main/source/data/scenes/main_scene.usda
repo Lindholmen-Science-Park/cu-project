@@ -63,17 +63,6 @@ def Xform "World"
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
     }
 
-    def "Asset_465" (
-        prepend references = @../Assets/465/465.usda@
-    )
-    {
-        double xformOp:rotateX:unitsResolve = 0
-        float3 xformOp:rotateXYZ = (0, -90, 0)
-        float3 xformOp:scale = (100, 100, 100)
-        double3 xformOp:translate = (-8383.73974734924, 1549.4552692175912, 4746.466818390255)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
-    }
-
     def "lighting_2" (
         prepend payload = @../lighting/lighting_2.usda@
     )

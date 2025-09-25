@@ -1,0 +1,30 @@
+[package]
+title = "LOD Management Extension"
+description = "Manages Level of Detail (LOD) switching based on camera distance"
+version = "1.0.0"
+authors = ["Younite"]
+repository = ""
+keywords = ["USD", "LOD", "Performance", "Camera"]
+changelog = "CHANGELOG.md"
+readme = "README.md"
+icon = "data/icon.png"
+preview = "data/preview.png"
+category = "3D"
+testable = true
+
+[dependencies]
+"omni.kit.uiapp" = {}
+"omni.usd" = {}
+"omni.kit.commands" = {}
+
+[[python.module]]  # Main python module this extension provides
+name = "younite.lod_management_extension"
+
+[build]
+include = [
+    "younite/**/*.py",
+    "data/**/*",
+    "docs/**/*",
+    "*.md",
+    "*.toml"
+]

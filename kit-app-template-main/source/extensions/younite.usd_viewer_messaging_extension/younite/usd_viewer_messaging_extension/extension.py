@@ -10,7 +10,9 @@
 
 from .stage_loading import LoadingManager
 from .stage_management import StageManager
+from .movement_handler import MovementHandler
 import omni.ext
+import carb
 
 
 # Any class derived from `omni.ext.IExt` in top level module (defined in
@@ -24,6 +26,26 @@ class Extension(omni.ext.IExt):
         """This is called every time the extension is activated."""
         self._loading_manager: LoadingManager = LoadingManager()
         self._stage_manager: StageManager = StageManager()
+        self._movement_handler: MovementHandler = MovementHandler()
+        
+        # Initialize movement handler
+        if self._movement_handler.initialize():
+            carb.log_info("Movement handler initialized successfully")
+        else:
+            carb.log_warn("Failed to initialize movement handler")
+        
+        # Try to initialize LOD management if available
+        self._lod_manager = None
+        try:
+            # Check if LOD management extension is available
+            app = omni.kit.app.get_app()
+            if hasattr(app, 'get_extension'):
+                lod_ext = app.get_extension("younite.lod_management_extension")
+                if lod_ext:
+                    self._lod_manager = lod_ext.get_lod_manager()
+                    carb.log_info("LOD manager integrated with messaging extension")
+        except Exception as e:
+            carb.log_info(f"LOD management extension not available: {e}")
 
     def on_shutdown(self):
         """This is called every time the extension is deactivated. It is used to
@@ -35,3 +57,15 @@ class Extension(omni.ext.IExt):
         if self._stage_manager:
             self._stage_manager.on_shutdown()
             self._stage_manager = None
+        if self._movement_handler:
+            self._movement_handler = None
+        if self._lod_manager:
+            self._lod_manager = None
+    
+    def get_movement_handler(self):
+        """Get the movement handler instance"""
+        return self._movement_handler
+    
+    def get_lod_manager(self):
+        """Get the LOD manager instance if available"""
+        return self._lod_manager
