@@ -377,6 +377,12 @@ def Xform "{sanitized_name}" (
         asset_name = os.path.basename(asset_folder_path)
         print(f"Processing asset: {asset_name}")
         
+        # Check if .usda file already exists - if so, skip to preserve manual modifications
+        usda_path = os.path.join(asset_folder_path, f"{asset_name}.usda")
+        if os.path.exists(usda_path):
+            print(f"  Skipping {asset_name} - .usda file already exists (preserving manual modifications)")
+            return usda_path
+        
         # Check for LOD files first
         lod_files = self.get_lod_files(asset_folder_path)
         

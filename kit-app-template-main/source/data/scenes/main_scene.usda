@@ -63,7 +63,19 @@ def Xform "World"
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
     }
 
-    def "lighting_2" (
+
+    def "Gothia_towers" (
+        prepend references = @../Assets/Gothia_towers/Gothia_towers.usda@
+    )
+    {
+        double xformOp:rotateX:unitsResolve = 0.0
+        float3 xformOp:rotateXYZ = (0.0, 0.0, 0.0)
+        float3 xformOp:scale = (1.0, 1.0, 1.0)
+        double3 xformOp:translate = (0.0, 0.0, 0.0)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
+    }
+
+def "lighting_2" (
         prepend payload = @../lighting/lighting_2.usda@
     )
     {
