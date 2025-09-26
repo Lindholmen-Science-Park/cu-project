@@ -56,8 +56,8 @@ culling_manager = ext.get_culling_manager()
 # Set global cull distance
 culling_manager.set_cull_distance(75000.0)
 
-# Set cull distance for specific object
-culling_manager.set_object_cull_distance("/main_scene/Restaurant", 60000.0)
+# Set cull distance for specific object (now in city blocks)
+culling_manager.set_object_cull_distance("/main_scene/city_block_01/Restaurant", 60000.0)
 ```
 
 ## Supported Objects

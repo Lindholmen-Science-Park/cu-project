@@ -50,7 +50,7 @@ lod_manager.set_lod_distances(500.0, 1500.0, 5000.0)
 
 Currently supports objects with LOD variant sets. The extension automatically detects and manages:
 
-- **Restaurant Object**: Located at `/main_scene/Restaurant` with LOD0, LOD1, and LOD2 variants
+- **Restaurant Objects**: Located in city blocks (e.g., `/main_scene/city_block_01/Restaurant`) with LOD0, LOD1, and LOD2 variants
 
 ## Integration
 

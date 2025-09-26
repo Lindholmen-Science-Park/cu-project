@@ -1,0 +1,600 @@
+#usda 1.0
+(
+    defaultPrim = "Root"
+    upAxis = "Y"
+)
+
+def Xform "Root"
+{
+    def OmniGraph "ActionGraph"
+    {
+        token evaluationMode = "Automatic"
+        token evaluator:type = "execution"
+        token fabricCacheBacking = "StageWithoutHistory"
+        int2 fileFormatVersion = (1, 9)
+        custom float graph:variable:max = 89 (
+            customData = {
+                token scope = "private"
+            }
+            displayName = "max"
+        )
+        custom float graph:variable:min = -89 (
+            customData = {
+                token scope = "private"
+            }
+            displayName = "min"
+        )
+        custom float graph:variable:pitch (
+            customData = {
+                token scope = "private"
+            }
+            displayName = "pitch"
+        )
+        custom float graph:variable:pitchWrite (
+            customData = {
+                token scope = "private"
+            }
+            displayName = "pitchWrite"
+        )
+        custom float graph:variable:sensitivity = 0.2 (
+            customData = {
+                token scope = "private"
+            }
+            displayName = "sensitivity"
+            doc = "sensitivity"
+        )
+        custom float graph:variable:yaw (
+            customData = {
+                token scope = "private"
+            }
+            displayName = "yaw"
+        )
+        custom float graph:variable:yawWrite (
+            customData = {
+                token scope = "private"
+            }
+            displayName = "yawWrite"
+        )
+        token pipelineStage = "pipelineStageSimulation"
+        token ui:displayGroup = "Material Graphs"
+        token ui:displayName = "ActionGraph"
+        int ui:order = 1024
+        uniform token[] xformOpOrder = []
+
+        def OmniGraphNode "on_mouse_input" (
+            apiSchemas = ["NodeGraphNodeAPI"]
+        )
+        {
+            custom token inputs:mouseElement (
+                allowedTokens = ["Left Button", "Middle Button", "Right Button", "Normalized Move", "Pixel Move", "Scroll"]
+            )
+            custom bool inputs:onlyPlayback
+            token node:type = "omni.graph.action.OnMouseInput"
+            int node:typeVersion = 2
+            custom bool outputs:isPressed
+            custom uint outputs:pressed (
+                customData = {
+                    bool isExecution = 1
+                }
+            )
+            custom uint outputs:released (
+                customData = {
+                    bool isExecution = 1
+                }
+            )
+            custom float2 outputs:value
+            custom uint outputs:valueChanged (
+                customData = {
+                    bool isExecution = 1
+                }
+            )
+            uniform token ui:nodegraph:node:expansionState = "open"
+            uniform float2 ui:nodegraph:node:pos = (45.924606, 91.79044)
+        }
+
+        def OmniGraphNode "on_playback_tick" (
+            apiSchemas = ["NodeGraphNodeAPI"]
+        )
+        {
+            token node:type = "omni.graph.action.OnPlaybackTick"
+            int node:typeVersion = 2
+            custom double outputs:deltaSeconds
+            custom double outputs:frame
+            custom uint outputs:tick (
+                customData = {
+                    bool isExecution = 1
+                }
+            )
+            custom double outputs:time
+            uniform token ui:nodegraph:node:expansionState = "open"
+            uniform float2 ui:nodegraph:node:pos = (947.33105, -232.62778)
+        }
+
+        def OmniGraphNode "read_variable" (
+            apiSchemas = ["NodeGraphNodeAPI"]
+        )
+        {
+            custom rel inputs:graph = </Root/ActionGraph> (
+                customData = {
+                    dictionary omni = {
+                        dictionary graph = {
+                            string relType = "target"
+                        }
+                    }
+                }
+            )
+            custom token inputs:targetPath
+            custom token inputs:variableName = "sensitivity"
+            token node:type = "omni.graph.core.ReadVariable"
+            int node:typeVersion = 2
+            custom token outputs:value
+            uniform token ui:nodegraph:node:expansionState = "open"
+            uniform float2 ui:nodegraph:node:pos = (133.61433, 267.73035)
+        }
+
+        def OmniGraphNode "multiply" (
+            apiSchemas = ["NodeGraphNodeAPI"]
+        )
+        {
+            custom token inputs:a
+            token inputs:a.connect = </Root/ActionGraph/on_mouse_input.outputs:value>
+            custom token inputs:b
+            token inputs:b.connect = </Root/ActionGraph/read_variable.outputs:value>
+            token node:type = "omni.graph.nodes.Multiply"
+            int node:typeVersion = 2
+            custom token outputs:product
+            uniform token ui:nodegraph:node:expansionState = "open"
+            uniform float2 ui:nodegraph:node:pos = (247.48271, 176.23473)
+        }
+
+        def OmniGraphNode "read_variable_01" (
+            apiSchemas = ["NodeGraphNodeAPI"]
+        )
+        {
+            custom rel inputs:graph = </Root/ActionGraph> (
+                customData = {
+                    dictionary omni = {
+                        dictionary graph = {
+                            string relType = "target"
+                        }
+                    }
+                }
+            )
+            custom token inputs:targetPath
+            custom token inputs:variableName = "yaw"
+            token node:type = "omni.graph.core.ReadVariable"
+            int node:typeVersion = 2
+            custom token outputs:value
+            uniform token ui:nodegraph:node:expansionState = "open"
+            uniform float2 ui:nodegraph:node:pos = (555.7689, 154.96945)
+        }
+
+        def OmniGraphNode "read_variable_02" (
+            apiSchemas = ["NodeGraphNodeAPI"]
+        )
+        {
+            custom rel inputs:graph = </Root/ActionGraph> (
+                customData = {
+                    dictionary omni = {
+                        dictionary graph = {
+                            string relType = "target"
+                        }
+                    }
+                }
+            )
+            custom token inputs:targetPath
+            custom token inputs:variableName = "pitch"
+            token node:type = "omni.graph.core.ReadVariable"
+            int node:typeVersion = 2
+            custom token outputs:value
+            uniform token ui:nodegraph:node:expansionState = "open"
+            uniform float2 ui:nodegraph:node:pos = (870.7169, 278.91876)
+        }
+
+        def OmniGraphNode "write_variable" (
+            apiSchemas = ["NodeGraphNodeAPI"]
+        )
+        {
+            custom uint inputs:execIn (
+                customData = {
+                    bool isExecution = 1
+                }
+            )
+            custom rel inputs:graph = </Root/ActionGraph> (
+                customData = {
+                    dictionary omni = {
+                        dictionary graph = {
+                            string relType = "target"
+                        }
+                    }
+                }
+            )
+            custom token inputs:targetPath
+            custom token inputs:value
+            token inputs:value.connect = </Root/ActionGraph/add.outputs:sum>
+            custom token inputs:variableName = "yawWrite"
+            token node:type = "omni.graph.core.WriteVariable"
+            int node:typeVersion = 2
+            custom uint outputs:execOut (
+                customData = {
+                    bool isExecution = 1
+                }
+            )
+            custom token outputs:value
+            uniform token ui:nodegraph:node:expansionState = "open"
+            uniform float2 ui:nodegraph:node:pos = (873.08374, 112.59546)
+        }
+
+        def OmniGraphNode "write_variable_01" (
+            apiSchemas = ["NodeGraphNodeAPI"]
+        )
+        {
+            custom uint inputs:execIn (
+                customData = {
+                    bool isExecution = 1
+                }
+            )
+            custom rel inputs:graph = </Root/ActionGraph> (
+                customData = {
+                    dictionary omni = {
+                        dictionary graph = {
+                            string relType = "target"
+                        }
+                    }
+                }
+            )
+            custom token inputs:targetPath
+            custom token inputs:value (
+                customData = {
+                    dictionary omni = {
+                        dictionary graph = {
+                            float attrValue = 0
+                            string resolvedType = "float"
+                        }
+                    }
+                }
+            )
+            token inputs:value.connect = </Root/ActionGraph/clamp.outputs:result>
+            custom token inputs:variableName = "pitchWrite"
+            token node:type = "omni.graph.core.WriteVariable"
+            int node:typeVersion = 2
+            custom uint outputs:execOut (
+                customData = {
+                    bool isExecution = 1
+                }
+            )
+            custom token outputs:value
+            uniform token ui:nodegraph:node:expansionState = "open"
+            uniform float2 ui:nodegraph:node:pos = (1400.1913, 366.63916)
+        }
+
+        def OmniGraphNode "break_2_vector" (
+            apiSchemas = ["NodeGraphNodeAPI"]
+        )
+        {
+            custom token inputs:tuple
+            token inputs:tuple.connect = </Root/ActionGraph/multiply.outputs:product>
+            token node:type = "omni.graph.nodes.BreakVector2"
+            int node:typeVersion = 1
+            custom token outputs:x
+            custom token outputs:y
+            uniform token ui:nodegraph:node:expansionState = "open"
+            uniform float2 ui:nodegraph:node:pos = (454.6706, 222.58055)
+        }
+
+        def OmniGraphNode "add" (
+            apiSchemas = ["NodeGraphNodeAPI"]
+        )
+        {
+            custom token inputs:a
+            token inputs:a.connect = </Root/ActionGraph/read_variable_01.outputs:value>
+            custom token inputs:b
+            token inputs:b.connect = </Root/ActionGraph/break_2_vector.outputs:x>
+            token node:type = "omni.graph.nodes.Add"
+            int node:typeVersion = 2
+            custom token outputs:sum
+            uniform token ui:nodegraph:node:expansionState = "open"
+            uniform float2 ui:nodegraph:node:pos = (658.5442, 113.124695)
+        }
+
+        def OmniGraphNode "add_01" (
+            apiSchemas = ["NodeGraphNodeAPI"]
+        )
+        {
+            custom token inputs:a
+            token inputs:a.connect = </Root/ActionGraph/read_variable_02.outputs:value>
+            custom token inputs:b
+            token inputs:b.connect = </Root/ActionGraph/negate.outputs:output>
+            token node:type = "omni.graph.nodes.Add"
+            int node:typeVersion = 2
+            custom token outputs:sum
+            uniform token ui:nodegraph:node:expansionState = "open"
+            uniform float2 ui:nodegraph:node:pos = (962.7823, 286.9404)
+        }
+
+        def OmniGraphNode "negate" (
+            apiSchemas = ["NodeGraphNodeAPI"]
+        )
+        {
+            custom token inputs:input
+            token inputs:input.connect = </Root/ActionGraph/break_2_vector.outputs:y>
+            token node:type = "omni.graph.nodes.Negate"
+            int node:typeVersion = 1
+            custom token outputs:output
+            uniform token ui:nodegraph:node:expansionState = "open"
+            uniform float2 ui:nodegraph:node:pos = (659.194, 300.2956)
+        }
+
+        def OmniGraphNode "clamp" (
+            apiSchemas = ["NodeGraphNodeAPI"]
+        )
+        {
+            custom token inputs:input
+            token inputs:input.connect = </Root/ActionGraph/add_01.outputs:sum>
+            custom token inputs:lower
+            token inputs:lower.connect = </Root/ActionGraph/read_variable_03.outputs:value>
+            custom token inputs:upper (
+                customData = {
+                    dictionary omni = {
+                        dictionary graph = {
+                            float attrValue = 0
+                            string resolvedType = "float"
+                        }
+                    }
+                }
+            )
+            token inputs:upper.connect = </Root/ActionGraph/read_variable_04.outputs:value>
+            token node:type = "omni.graph.nodes.Clamp"
+            int node:typeVersion = 1
+            custom token outputs:result
+            uniform token ui:nodegraph:node:expansionState = "open"
+            uniform float2 ui:nodegraph:node:pos = (1184.3153, 328.40155)
+        }
+
+        def OmniGraphNode "read_variable_03" (
+            apiSchemas = ["NodeGraphNodeAPI"]
+        )
+        {
+            custom rel inputs:graph = </Root/ActionGraph> (
+                customData = {
+                    dictionary omni = {
+                        dictionary graph = {
+                            string relType = "target"
+                        }
+                    }
+                }
+            )
+            custom token inputs:targetPath
+            custom token inputs:variableName = "min"
+            token node:type = "omni.graph.core.ReadVariable"
+            int node:typeVersion = 2
+            custom token outputs:value
+            uniform token ui:nodegraph:node:expansionState = "open"
+            uniform float2 ui:nodegraph:node:pos = (1074.6334, 429.4941)
+        }
+
+        def OmniGraphNode "read_variable_04" (
+            apiSchemas = ["NodeGraphNodeAPI"]
+        )
+        {
+            custom rel inputs:graph = </Root/ActionGraph> (
+                customData = {
+                    dictionary omni = {
+                        dictionary graph = {
+                            string relType = "target"
+                        }
+                    }
+                }
+            )
+            custom token inputs:targetPath
+            custom token inputs:variableName = "max"
+            token node:type = "omni.graph.core.ReadVariable"
+            int node:typeVersion = 2
+            custom token outputs:value
+            uniform token ui:nodegraph:node:expansionState = "open"
+            uniform float2 ui:nodegraph:node:pos = (1078.8679, 485.6111)
+        }
+
+        def OmniGraphNode "make_3_vector" (
+            apiSchemas = ["NodeGraphNodeAPI"]
+        )
+        {
+            custom token inputs:x (
+                customData = {
+                    dictionary omni = {
+                        dictionary graph = {
+                            string resolvedType = "float"
+                        }
+                    }
+                }
+            )
+            custom token inputs:y
+            token inputs:y.connect = </Root/ActionGraph/read_variable_05.outputs:value>
+            custom token inputs:z (
+                customData = {
+                    dictionary omni = {
+                        dictionary graph = {
+                            string resolvedType = "float"
+                        }
+                    }
+                }
+            )
+            token node:type = "omni.graph.nodes.MakeVector3"
+            int node:typeVersion = 1
+            custom token outputs:tuple
+            uniform token ui:nodegraph:node:expansionState = "open"
+            uniform float2 ui:nodegraph:node:pos = (813.5195, -72.231445)
+        }
+
+        def OmniGraphNode "read_variable_05" (
+            apiSchemas = ["NodeGraphNodeAPI"]
+        )
+        {
+            custom rel inputs:graph = </Root/ActionGraph> (
+                customData = {
+                    dictionary omni = {
+                        dictionary graph = {
+                            string relType = "target"
+                        }
+                    }
+                }
+            )
+            custom token inputs:targetPath
+            custom token inputs:variableName = "yaw"
+            token node:type = "omni.graph.core.ReadVariable"
+            int node:typeVersion = 2
+            custom token outputs:value
+            uniform token ui:nodegraph:node:expansionState = "open"
+            uniform float2 ui:nodegraph:node:pos = (698.001, -3.8405418)
+        }
+
+        def OmniGraphNode "writePrimPitch" (
+            apiSchemas = ["NodeGraphNodeAPI"]
+        )
+        {
+            custom uint inputs:execIn (
+                customData = {
+                    bool isExecution = 1
+                }
+            )
+            uint inputs:execIn.connect = </Root/ActionGraph/on_playback_tick.outputs:tick>
+            custom token inputs:layerIdentifier
+            custom token inputs:name = "xformOp:rotateYXZ"
+            custom rel inputs:prim = </main_scene/Player/first_person_camera> (
+                customData = {
+                    dictionary omni = {
+                        dictionary graph = {
+                            string relType = "target"
+                        }
+                    }
+                }
+            )
+            custom token inputs:primPath
+            custom bool inputs:usdWriteBack = 0
+            custom bool inputs:usePath
+            custom token inputs:value (
+                customData = {
+                    dictionary omni = {
+                        dictionary graph = {
+                            double3 attrValue = (0, 0, 0)
+                            string resolvedType = "double[3]"
+                        }
+                    }
+                }
+            )
+            token inputs:value.connect = </Root/ActionGraph/make_3_vector_01.outputs:tuple>
+            token node:type = "omni.graph.nodes.WritePrimAttribute"
+            int node:typeVersion = 3
+            custom uint outputs:execOut (
+                customData = {
+                    bool isExecution = 1
+                }
+            )
+            custom bool state:correctlySetup
+            custom uint64 state:destAttrib
+            custom uint64 state:destPath
+            custom uint64 state:destPathToken
+            custom token state:layerIdentifier
+            custom token state:resolvedLayerIdentifier
+            uniform token ui:nodegraph:node:expansionState = "open"
+            uniform float2 ui:nodegraph:node:pos = (1790.436, 360.27478)
+        }
+
+        def OmniGraphNode "writePrimYaw" (
+            apiSchemas = ["NodeGraphNodeAPI"]
+        )
+        {
+            custom uint inputs:execIn (
+                customData = {
+                    bool isExecution = 1
+                }
+            )
+            uint inputs:execIn.connect = </Root/ActionGraph/on_playback_tick.outputs:tick>
+            custom token inputs:layerIdentifier
+            custom token inputs:name = "xformOp:rotateXYZ"
+            custom rel inputs:prim = </main_scene/Player> (
+                customData = {
+                    dictionary omni = {
+                        dictionary graph = {
+                            string relType = "target"
+                        }
+                    }
+                }
+            )
+            custom token inputs:primPath
+            custom bool inputs:usdWriteBack = 0
+            custom bool inputs:usePath = 0
+            custom token inputs:value
+            token inputs:value.connect = </Root/ActionGraph/make_3_vector.outputs:tuple>
+            token node:type = "omni.graph.nodes.WritePrimAttribute"
+            int node:typeVersion = 3
+            custom uint outputs:execOut (
+                customData = {
+                    bool isExecution = 1
+                }
+            )
+            custom bool state:correctlySetup
+            custom uint64 state:destAttrib
+            custom uint64 state:destPath
+            custom uint64 state:destPathToken
+            custom token state:layerIdentifier
+            custom token state:resolvedLayerIdentifier
+            uniform token ui:nodegraph:node:expansionState = "open"
+            uniform float2 ui:nodegraph:node:pos = (1263.5178, -107.92521)
+        }
+
+        def OmniGraphNode "make_3_vector_01" (
+            apiSchemas = ["NodeGraphNodeAPI"]
+        )
+        {
+            custom token inputs:x
+            token inputs:x.connect = </Root/ActionGraph/read_variable_06.outputs:value>
+            custom token inputs:y (
+                customData = {
+                    dictionary omni = {
+                        dictionary graph = {
+                            string resolvedType = "float"
+                        }
+                    }
+                }
+            )
+            custom token inputs:z (
+                customData = {
+                    dictionary omni = {
+                        dictionary graph = {
+                            string resolvedType = "float"
+                        }
+                    }
+                }
+            )
+            token node:type = "omni.graph.nodes.MakeVector3"
+            int node:typeVersion = 1
+            custom token outputs:tuple
+            uniform token ui:nodegraph:node:expansionState = "open"
+            uniform float2 ui:nodegraph:node:pos = (1538.0459, 535.4336)
+        }
+
+        def OmniGraphNode "read_variable_06" (
+            apiSchemas = ["NodeGraphNodeAPI"]
+        )
+        {
+            custom rel inputs:graph = </Root/ActionGraph> (
+                customData = {
+                    dictionary omni = {
+                        dictionary graph = {
+                            string relType = "target"
+                        }
+                    }
+                }
+            )
+            custom token inputs:targetPath
+            custom token inputs:variableName = "pitch"
+            token node:type = "omni.graph.core.ReadVariable"
+            int node:typeVersion = 2
+            custom token outputs:value
+            uniform token ui:nodegraph:node:expansionState = "open"
+            uniform float2 ui:nodegraph:node:pos = (1387.9626, 594.47614)
+        }
+    }
+}
+

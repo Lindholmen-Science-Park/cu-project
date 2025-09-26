@@ -124,25 +124,41 @@ class LODManager:
     def _register_lod_objects(self):
         """Register objects that have LOD variants"""
         try:
-            # Look for the Restaurant object
-            restaurant_path = "/main_scene/Restaurant"
-            restaurant_prim = self.stage.GetPrimAtPath(restaurant_path)
+            # Look for Restaurant objects in city blocks
+            city_block_paths = [
+                "/main_scene/city_block_01",
+                "/main_scene/city_block_02", 
+                "/main_scene/city_block_03",
+                "/main_scene/city_block_04",
+                "/main_scene/city_block_05"
+            ]
             
-            if restaurant_prim and restaurant_prim.IsValid() and restaurant_prim.HasVariantSets():
-                variant_sets = restaurant_prim.GetVariantSets()
-                if "LOD" in variant_sets.GetNames():
-                    lod_variant_set = variant_sets.GetVariantSet("LOD")
-                    current_variant = lod_variant_set.GetVariantSelection()
-                    
-                    # Get LOD distances for this specific object
-                    lod_distances = self._get_lod_distances_for_object(restaurant_path)
-                    
-                    self.lod_objects[restaurant_path] = {
-                        "prim": restaurant_prim,
-                        "current_lod": current_variant or "LOD0",
-                        "variant_set": lod_variant_set,
-                        "lod_distances": lod_distances
-                    }
+            for city_block_path in city_block_paths:
+                # Check if city block exists
+                city_block_prim = self.stage.GetPrimAtPath(city_block_path)
+                if not city_block_prim or not city_block_prim.IsValid():
+                    continue
+                
+                # Look for Restaurant in this city block
+                restaurant_path = f"{city_block_path}/Restaurant"
+                restaurant_prim = self.stage.GetPrimAtPath(restaurant_path)
+                
+                if restaurant_prim and restaurant_prim.IsValid() and restaurant_prim.HasVariantSets():
+                    variant_sets = restaurant_prim.GetVariantSets()
+                    if "LOD" in variant_sets.GetNames():
+                        lod_variant_set = variant_sets.GetVariantSet("LOD")
+                        current_variant = lod_variant_set.GetVariantSelection()
+                        
+                        # Get LOD distances for this specific object
+                        lod_distances = self._get_lod_distances_for_object(restaurant_path)
+                        
+                        self.lod_objects[restaurant_path] = {
+                            "prim": restaurant_prim,
+                            "current_lod": current_variant or "LOD0",
+                            "variant_set": lod_variant_set,
+                            "lod_distances": lod_distances
+                        }
+                        carb.log_info(f"LOD Manager: Registered {restaurant_path}")
             
         except Exception as e:
             carb.log_error(f"Error registering LOD objects: {e}")

@@ -185,5 +185,5 @@ culling_manager.force_hide_all_objects()
 culling_manager.set_cull_distance(50000.0)  # 50km
 
 # Set custom distance for specific object
-culling_manager.set_object_cull_distance("/main_scene/Restaurant", 30000.0)
+culling_manager.set_object_cull_distance("/main_scene/city_block_01/Restaurant", 30000.0)
 ```
