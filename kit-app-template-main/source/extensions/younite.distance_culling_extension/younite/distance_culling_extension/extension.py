@@ -301,6 +301,12 @@ class DistanceCullingManager:
                 pass
                 
             try:
+                if prim.IsA(UsdGeom.PointInstancer):
+                    return True
+            except:
+                pass
+                
+            try:
                 if prim.IsA(UsdGeom.Camera):
                     return False
             except:

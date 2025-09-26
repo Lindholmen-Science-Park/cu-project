@@ -71,7 +71,7 @@ The extension automatically manages culling for:
 ### Automatic Detection Rules
 
 The extension automatically culls objects that are:
-- **Geometry Objects**: Meshes and Xforms that represent buildings, props, or large objects
+- **Geometry Objects**: Meshes, Xforms, and PointInstancers that represent buildings, props, or large objects
 - **Not System Objects**: Excludes cameras, lights, materials, and shaders
 - **Not Ground Objects**: Excludes objects with names/paths containing: ground, terrain, floor, base, player, camera, light, lighting, ui, hud, sky, skybox, environment
 - **Not Deep Hierarchy**: Excludes objects deeper than 4 levels in the hierarchy (likely detailed sub-objects)
