@@ -21,13 +21,11 @@ def PointInstancer "PineForest" (
         (0, 0, 1284.5467204439765),   # Pine_eastern_white_02
         (0, 0, -2572.804777870981),   # Pine_eastern_white_03
         (0, 0, -3951.132279587623),   # Pine_eastern_white_04
-        (0 ,0, -5334.340755222262),
-        (-8506.35447,  1483.43949, -2935.77437)   
+        (0 ,0, -5334.340755222262)
     ]
     
     # Orientations (quaternions) - all identity for now
     quath[] orientations = [
-        (1, 0, 0, 0),
         (1, 0, 0, 0),
         (1, 0, 0, 0),
         (1, 0, 0, 0),
@@ -43,12 +41,11 @@ def PointInstancer "PineForest" (
         (1, 1, 1),
         (1, 1, 1),
         (1, 1, 1),
-        (1, 1, 1),
         (1, 1, 1)
     ]
     
     # Prototype indices (all point to prototype 0)
-    int[] protoIndices = [0, 0, 0, 0, 0, 0, 0]
+    int[] protoIndices = [0, 0, 0, 0, 0, 0]
     
     # The prototype definition
     def "Pine_eastern_white" (
