@@ -7,6 +7,9 @@
 
 def Xform "World"
 {
+    # Distance Culling Configuration
+    custom bool app:cull:enabled = true        # Enable/disable culling globally
+    custom double app:cull:distance = 50000.0  # Default cull distance (50km)
     def "Player" (
         prepend references = @../Player/player.usda@
     )
@@ -56,6 +59,9 @@ def Xform "World"
         prepend references = @../Assets/Skandinavium/Skandinavium.usda@
     )
     {
+        # Never cull the stadium - always keep it visible
+        custom bool app:cull:disabled = true
+        
         double xformOp:rotateX:unitsResolve = 0
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)

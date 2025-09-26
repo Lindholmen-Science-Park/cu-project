@@ -1,0 +1,30 @@
+[package]
+title = "Distance Culling Extension"
+description = "Culls distant objects based on camera distance for performance optimization"
+version = "1.0.0"
+authors = ["Younite"]
+repository = ""
+keywords = ["USD", "Culling", "Performance", "Camera", "Distance"]
+changelog = "CHANGELOG.md"
+readme = "README.md"
+icon = "data/icon.png"
+preview = "data/preview.png"
+category = "3D"
+testable = true
+
+[dependencies]
+"omni.kit.uiapp" = {}
+"omni.usd" = {}
+"omni.kit.commands" = {}
+
+[[python.module]]  # Main python module this extension provides
+name = "younite.distance_culling_extension"
+
+[build]
+include = [
+    "younite/**/*.py",
+    "data/**/*",
+    "docs/**/*",
+    "*.md",
+    "*.toml"
+]

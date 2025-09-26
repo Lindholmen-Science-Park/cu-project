@@ -182,8 +182,8 @@ threading.enableAsyncProcessing = true  # Enable async processing
 system.enableExceptionHandling = true  # Enable system exception handling
 system.maxExceptionRetries = 2  # Allow 2 retries for better reliability
 system.exceptionTimeout = 3000  # Faster exception timeout
-# Log level control
-system.logLevel = "warning"  # Log warnings for better debugging
+# Log level control - Enable verbose logging for debugging
+system.logLevel = "verbose"  # Enable verbose logging for debugging
 system.enableErrorLogging = true  # Enable error logging for monitoring
 # Session management for game-like environment
 system.enableSessionManagement = true  # Enable session management
@@ -260,6 +260,7 @@ enabled = [
 	"omni.usd.schema.sequence-3.1.0",
 	"omni.usd_viewer.samples-106.3.3",
 	"younite.lod_management_extension",
+	"younite.distance_culling_extension",
 	"younite.usd_viewer_setup_extension",
 ]
 
