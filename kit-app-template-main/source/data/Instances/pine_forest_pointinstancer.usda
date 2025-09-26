@@ -1,0 +1,68 @@
+#usda 1.0
+(
+    defaultPrim = "PineForest"
+    metersPerUnit = 0.01
+    upAxis = "Y"
+)
+
+def PointInstancer "PineForest" (
+    prepend apiSchemas = ["MaterialBindingAPI"]
+)
+{
+    # Define the prototype (the tree model to instance)
+    rel prototypes = [
+        </PineForest/Pine_eastern_white>
+    ]
+    
+    # Positions for each instance (extracted from your current scene)
+    point3f[] positions = [
+        (0, 0, 0),                    # Pine_eastern_white
+        (0, 0, -1331.859666858095),   # Pine_eastern_white_01
+        (0, 0, 1284.5467204439765),   # Pine_eastern_white_02
+        (0, 0, -2572.804777870981),   # Pine_eastern_white_03
+        (0, 0, -3951.132279587623),   # Pine_eastern_white_04
+        (0 ,0, -5334.340755222262),
+        (-8506.35447,  1483.43949, -2935.77437)   
+    ]
+    
+    # Orientations (quaternions) - all identity for now
+    quath[] orientations = [
+        (1, 0, 0, 0),
+        (1, 0, 0, 0),
+        (1, 0, 0, 0),
+        (1, 0, 0, 0),
+        (1, 0, 0, 0),
+        (1, 0, 0, 0),
+        (1, 0, 0, 0)
+    ]
+    
+    # Scales - all uniform scale of 1 for now
+    float3[] scales = [
+        (1, 1, 1),
+        (1, 1, 1),
+        (1, 1, 1),
+        (1, 1, 1),
+        (1, 1, 1),
+        (1, 1, 1),
+        (1, 1, 1)
+    ]
+    
+    # Prototype indices (all point to prototype 0)
+    int[] protoIndices = [0, 0, 0, 0, 0, 0, 0]
+    
+    # The prototype definition
+    def "Pine_eastern_white" (
+        instanceable = true
+        prepend references = @../Assets/Pine_eastern_white/Pine_eastern_white.usda@
+    )
+    {
+        over "Pine_eastern_white"
+        {
+            over "Pine_Eastern_White_Desktop_Field_Pinus_Silvetris" (
+                instanceable = false
+            )
+            {
+            }
+        }
+    }
+}

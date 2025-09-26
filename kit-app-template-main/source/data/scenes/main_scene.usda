@@ -69,7 +69,6 @@ def Xform "World"
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
     }
 
-
     def "Gothia_towers" (
         prepend references = @../Assets/Gothia_towers/Gothia_towers.usda@
     )
@@ -81,7 +80,13 @@ def Xform "World"
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
     }
 
-def "lighting_2" (
+    def "PineForest" (
+        prepend references = @../Instances/pine_forest_pointinstancer.usda@
+    )
+    {
+    }
+
+    def "lighting_2" (
         prepend payload = @../lighting/lighting_2.usda@
     )
     {
@@ -256,3 +261,4 @@ def Xform "Environment"
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 }
+
