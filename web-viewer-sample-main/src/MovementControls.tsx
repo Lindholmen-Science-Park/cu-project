@@ -168,7 +168,7 @@ const MovementControls: React.FC<MovementControlsProps> = ({
       if (isMoving && onMovement) {
         onMovement({
           ...currentKeys,
-          speed: 0.1 // Base movement speed
+          speed: 0.2 // Base movement speed
         });
       }
 

@@ -85,5 +85,16 @@ def Xform "World"
         double3 xformOp:translate = (-74151.23812273603, 0, 36327.77985967537)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
+
+    # Global sky environment with natural lighting
+    def "SkyEnvironment" (
+        prepend references = @../environment/sky_environment.usda@
+    )
+    {
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (0, 0, 0)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
 }
 

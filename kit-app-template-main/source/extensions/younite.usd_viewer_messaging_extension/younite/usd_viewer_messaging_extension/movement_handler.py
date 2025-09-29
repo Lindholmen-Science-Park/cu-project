@@ -16,7 +16,7 @@ class MovementHandler:
     def __init__(self):
         self.stage = None
         self.player_prim = None
-        self.movement_speed = 60.0
+        self.movement_speed = 120.0
         self.current_yaw = 0.0
         
     def initialize(self):

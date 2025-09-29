@@ -13,8 +13,8 @@ def Xform "MovementSystem"
     uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 
     # Movement configuration attributes
-    float movement:baseSpeed = 1.0
-    float movement:mouseSensitivity = 0.002
+    float movement:baseSpeed = 8.0
+    float movement:mouseSensitivity = 0.008
     bool movement:enableMouseLook = true
     bool movement:enableSprint = true
     float movement:sprintMultiplier = 2.0
