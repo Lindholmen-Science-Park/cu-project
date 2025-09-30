@@ -13,6 +13,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { AppStreamer, StreamEvent, StreamProps, DirectConfig, GFNConfig, StreamType } from '@nvidia/omniverse-webrtc-streaming-library';
 import StreamConfig from '../stream.config.json';
 import MovementControls from './MovementControls';
+import InteractionButtons from './InteractionButtons';
 
 
 interface AppStreamProps {
@@ -238,7 +239,14 @@ const AppStream: React.FC<AppStreamProps> = ({
     }
 
     const onCustomEvent = (message: any) => {
+        // Pass the event to the parent handler
         handleCustomEvent(message);
+        
+        // Also dispatch a custom event for InteractionButtons to listen to
+        const customEvent = new CustomEvent('playerInteraction', { 
+            detail: message 
+        });
+        window.dispatchEvent(customEvent);
     }
 
     // Handle movement commands
@@ -316,6 +324,10 @@ const AppStream: React.FC<AppStreamProps> = ({
                        isActive={streamReady}
                        onMovement={handleMovement}
                        onMouseLook={handleMouseLook}
+                   />
+                   <InteractionButtons
+                       isActive={streamReady}
+                       onCustomEvent={handleCustomEvent}
                    />
             </div>
         );

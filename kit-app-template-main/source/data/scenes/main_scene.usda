@@ -1,5 +1,31 @@
 #usda 1.0
 (
+    customLayerData = {
+        dictionary cameraSettings = {
+            dictionary Front = {
+                double3 position = (0, 0, 50000)
+                double radius = 500
+            }
+            dictionary Perspective = {
+                double3 position = (-5152.011688852602, 5782.767664778929, 8848.717020221093)
+                double3 target = (-8311.836025173205, 2622.9434038777404, 5688.89268390049)
+            }
+            dictionary Right = {
+                double3 position = (-50000, 0, 0)
+                double radius = 500
+            }
+            dictionary Top = {
+                double3 position = (0, 50000, 0)
+                double radius = 500
+            }
+            string boundCamera = "/OmniverseKit_Persp"
+        }
+        dictionary omni_layer = {
+            string authoring_layer = "./main_scene.usda"
+        }
+        dictionary renderSettings = {
+        }
+    }
     defaultPrim = "World"
     metersPerUnit = 0.01
     upAxis = "Y"
@@ -7,11 +33,9 @@
 
 def Xform "World"
 {
-    # Distance Culling Configuration
-    custom bool app:cull:enabled = true        # Enable/disable culling globally
-    custom double app:cull:distance = 50000.0  # Default cull distance (50km)
-    
-    # Player logic - this is the main scene's responsibility
+    custom double app:cull:distance = 50000
+    custom bool app:cull:enabled = 1
+
     def "Player" (
         prepend references = @../Player/player.usda@
     )
@@ -35,7 +59,16 @@ def Xform "World"
         }
     }
 
-    # City blocks - each contains their own assets, lighting, and environment
+    def "InteractionBox" (
+        prepend references = @../Player/interaction_box.usda@
+    )
+    {
+        double3 xformOp:rotateXYZ = (0, 0, 0)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-8349.98609427355, 1930.3530684861823, 5907.7590008845855)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
     def "city_block_01" (
         prepend references = @../environment/city/city_block_01.usda@
     )
@@ -86,7 +119,6 @@ def Xform "World"
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
-    # Global sky environment with natural lighting
     def "SkyEnvironment" (
         prepend references = @../environment/sky_environment.usda@
     )

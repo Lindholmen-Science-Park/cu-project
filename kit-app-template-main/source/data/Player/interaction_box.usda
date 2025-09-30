@@ -1,0 +1,23 @@
+#usda 1.0
+(
+    defaultPrim = "InteractionBox"
+    metersPerUnit = 0.01
+    upAxis = "Y"
+)
+
+def Xform "InteractionBox"
+{
+    # Semi-big square box - approximately 4x4x4 meters (400x400x400 cm) for better visibility
+    def Cube "Box"
+    {
+        double size = 400.0  # 4 meters in centimeters for better visibility
+        double3 xformOp:translate = (0, -200, 0)  # Place the box below ground level
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        
+        # Make it very visible with a bright color for debugging
+        color3f[] primvars:displayColor = [(1.0, 0.0, 0.0)]  # Bright red color
+        
+        # Add some transparency to make it more visible
+        float primvars:displayOpacity = 0.8
+    }
+}

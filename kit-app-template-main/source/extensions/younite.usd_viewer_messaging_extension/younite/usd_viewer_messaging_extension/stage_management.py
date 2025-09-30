@@ -46,6 +46,8 @@ class StageManager:
             "resetStageResponse",
             # response to camera view switch request
             "cameraViewSwitchResponse",
+            # player interaction events
+            "playerInteractionEvent",
         ]
 
         for o in outgoing:
@@ -367,7 +369,7 @@ class StageManager:
             }
             
             # Initialize movement handler if not already done
-            if not self._movement_handler.stage:
+            if not self._movement_handler.is_initialized():
                 if not self._movement_handler.initialize():
                     carb.log_error("Failed to initialize movement handler")
                     return

@@ -58,8 +58,13 @@ class LODManager:
     def initialize(self) -> bool:
         """Initialize the LOD manager"""
         try:
-            # Get the current stage
-            self.stage = omni.usd.get_context().get_stage()
+            # Get the current stage with better error handling
+            context = omni.usd.get_context()
+            if not context:
+                carb.log_warn("LOD Manager: No USD context available")
+                return False
+                
+            self.stage = context.get_stage()
             if not self.stage:
                 carb.log_warn("LOD Manager: No USD stage available")
                 return False
@@ -74,10 +79,12 @@ class LODManager:
             self._register_lod_objects()
             
             if not self.lod_objects:
-                carb.log_warn("LOD Manager: No LOD objects found")
-                return False
+                carb.log_info("LOD Manager: No LOD objects found - running in monitoring mode")
+                # Don't return False - allow the manager to start even without LOD objects
+                # This maintains compatibility with scenes that don't have LOD-enabled objects
+            else:
+                carb.log_info(f"LOD Manager: Initialized with {len(self.lod_objects)} objects")
             
-            carb.log_info(f"LOD Manager: Initialized with {len(self.lod_objects)} objects")
             return True
             
         except Exception as e:
@@ -323,16 +330,18 @@ class LODManagementExtension(omni.ext.IExt):
 
     async def _delayed_initialize(self):
         """Delayed initialization to allow stage to load"""
-        # Wait for the stage to be ready
-        max_attempts = 10
+        # Wait for the stage to be ready with more attempts and better logging
+        max_attempts = 20  # Increased from 10 to 20
         for attempt in range(max_attempts):
+            carb.log_info(f"LOD Manager: Initialization attempt {attempt + 1}/{max_attempts}")
             if self._lod_manager.initialize():
                 # Start LOD updates
                 self._lod_manager.start_lod_updates()
                 carb.log_info("LOD Management Extension started successfully")
                 return
             else:
-                await asyncio.sleep(2.0)  # Wait 2 seconds before retry
+                # Wait longer between attempts for stage to load
+                await asyncio.sleep(3.0)  # Increased from 2.0 to 3.0 seconds
         
         carb.log_error("LOD Management Extension failed to initialize after all retry attempts")
     
