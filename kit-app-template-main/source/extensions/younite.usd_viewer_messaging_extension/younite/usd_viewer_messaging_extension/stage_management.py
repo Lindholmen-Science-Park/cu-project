@@ -70,6 +70,12 @@ class StageManager:
             'movement': self._on_movement_command,
             # mouse look commands
             'mouseLook': self._on_mouse_look_command,
+            # teleport confirmation
+            'teleportConfirmation': self._on_teleport_confirmation,
+            # test button click
+            'test_button_clicked': self._on_test_button_clicked,
+            # UI interaction events
+            'ui_interaction': self._on_ui_interaction,
         }
 
         for event_type, handler in incoming.items():
@@ -398,6 +404,81 @@ class StageManager:
             
         except Exception as e:
             carb.log_error(f"Error handling mouse look command: {e}")
+
+    def _on_teleport_confirmation(self, event: carb.events.IEvent):
+        """Handle teleport confirmation from web viewer"""
+        try:
+            # Extract teleport data from payload
+            teleport_data = {
+                'target_position': event.payload.get('target_position', (0, 0, 0)),
+                'target_rotation': event.payload.get('target_rotation', (0, 0, 0))
+            }
+            
+            # Initialize movement handler if not already done
+            if not self._movement_handler.stage:
+                if not self._movement_handler.initialize():
+                    carb.log_error("Failed to initialize movement handler")
+                    return
+            
+            # Handle the teleport confirmation
+            self._movement_handler.handle_teleport_confirmation(teleport_data)
+            
+        except Exception as e:
+            carb.log_error(f"Error handling teleport confirmation: {e}")
+
+    def _on_test_button_clicked(self, event: carb.events.IEvent):
+        """Handle test button click from web viewer"""
+        try:
+            carb.log_info("Test button clicked - handling teleport to arena")
+            
+            # Initialize movement handler if not already done
+            if not self._movement_handler.stage:
+                if not self._movement_handler.initialize():
+                    carb.log_error("Failed to initialize movement handler")
+                    return
+            
+            # Teleport player to arena center
+            arena_position = (0, 100, 0)  # Arena center, elevated
+            arena_rotation = (0, 0, 0)    # Face forward
+            
+            self._movement_handler._teleport_player_to_location(arena_position, arena_rotation)
+            carb.log_info(f"Player teleported to arena center: {arena_position}")
+            
+        except Exception as e:
+            carb.log_error(f"Error handling test button click: {e}")
+
+    def _on_ui_interaction(self, event: carb.events.IEvent):
+        """Handle UI interaction events from web viewer"""
+        try:
+            # Check if this is a test button click by looking at the message content
+            message = event.payload.get('message', '')
+            if 'Test button clicked' in message:
+                # Initialize movement handler if not already done
+                if not self._movement_handler.stage:
+                    if not self._movement_handler.initialize():
+                        carb.log_error("Failed to initialize movement handler")
+                        return
+                
+                # Teleport player to arena center
+                arena_position = (0, 1500, 0)  # Arena center, elevated by 15 meters (1500cm)
+                arena_rotation = (0, 0, 0)    # Face forward
+                
+                self._movement_handler._teleport_player_to_location(arena_position, arena_rotation)
+            else:
+                # Try to extract action from payload
+                action = event.payload.get('action', '')
+                if not action:
+                    # Try to get action from nested payload
+                    payload = event.payload.get('payload', {})
+                    if isinstance(payload, dict):
+                        action = payload.get('action', '')
+                
+                carb.log_warn(f"Unknown UI interaction action: {action}")
+            
+        except Exception as e:
+            carb.log_error(f"Error handling UI interaction: {e}")
+            import traceback
+            carb.log_error(f"Traceback: {traceback.format_exc()}")
 
     def on_shutdown(self):
         """This is called every time the extension is deactivated. It is used

@@ -110,9 +110,11 @@ class MovementHandler:
             carb.log_info(f"Scene-aware interaction system initialized. Found {len(self.interaction_boxes)} interaction boxes")
             
             # Debug: List all found interaction boxes
-            for i, box in enumerate(self.interaction_boxes):
-                print(f"  Box {i+1}: {box.GetPath()}")
-                carb.log_info(f"  Box {i+1}: {box.GetPath()}")
+            for i, box_data in enumerate(self.interaction_boxes):
+                box_prim = box_data['prim']
+                box_type = box_data['metadata'].get('type', 'unknown')
+                print(f"  Box {i+1}: {box_prim.GetPath()} (type: {box_type})")
+                carb.log_info(f"  Box {i+1}: {box_prim.GetPath()} (type: {box_type})")
             
         except Exception as e:
             print(f"Error initializing scene interactions: {e}")
@@ -152,7 +154,7 @@ class MovementHandler:
         carb.log_info("Using stage root as current scene")
     
     def _find_all_interaction_boxes(self):
-        """Find all interaction boxes in the current scene"""
+        """Find all interaction boxes in the current scene with metadata"""
         self.interaction_boxes = []
         
         if not self.current_scene_prim:
@@ -162,16 +164,24 @@ class MovementHandler:
         # Search for all prims with "InteractionBox" in the name within the current scene
         for prim in self.current_scene_prim.GetAllChildren():
             if "InteractionBox" in prim.GetName():
-                self.interaction_boxes.append(prim)
-                carb.log_info(f"Found interaction box: {prim.GetPath()}")
+                metadata = self._extract_interaction_metadata(prim)
+                self.interaction_boxes.append({
+                    'prim': prim,
+                    'metadata': metadata
+                })
+                carb.log_info(f"Found interaction box: {prim.GetPath()} (type: {metadata.get('type', 'unknown')})")
         
         # Also search recursively for nested interaction boxes using stage traversal
         for prim in self.stage.Traverse():
-            if "InteractionBox" in prim.GetName() and prim not in self.interaction_boxes:
-                # Check if this prim is within our current scene
-                if self._is_prim_in_scene(prim):
-                    self.interaction_boxes.append(prim)
-                    carb.log_info(f"Found nested interaction box: {prim.GetPath()}")
+            if "InteractionBox" in prim.GetName():
+                # Check if this prim is within our current scene and not already added
+                if self._is_prim_in_scene(prim) and not any(box['prim'] == prim for box in self.interaction_boxes):
+                    metadata = self._extract_interaction_metadata(prim)
+                    self.interaction_boxes.append({
+                        'prim': prim,
+                        'metadata': metadata
+                    })
+                    carb.log_info(f"Found nested interaction box: {prim.GetPath()} (type: {metadata.get('type', 'unknown')})")
         
         if not self.interaction_boxes:
             carb.log_warn("No interaction boxes found in current scene")
@@ -207,14 +217,104 @@ class MovementHandler:
         except Exception as e:
             carb.log_error(f"Error initializing yaw from player: {e}")
     
+    def _extract_interaction_metadata(self, prim):
+        """Extract interaction metadata from a prim"""
+        metadata = {
+            'type': 'basic',  # Default type
+            'display_name': prim.GetName(),
+            'message': f"You entered {prim.GetName()}",
+            'ui_type': 'default',
+            'requires_confirmation': False
+        }
+        
+        try:
+            # Get interaction type
+            type_attr = prim.GetAttribute("interaction:type")
+            if type_attr and type_attr.HasValue():
+                metadata['type'] = type_attr.Get()
+                carb.log_info(f"Found interaction type: {metadata['type']} for {prim.GetPath()}")
+            
+            # Get display name
+            name_attr = prim.GetAttribute("interaction:display_name")
+            if name_attr and name_attr.HasValue():
+                metadata['display_name'] = name_attr.Get()
+            
+            # Get custom message
+            message_attr = prim.GetAttribute("interaction:message")
+            if message_attr and message_attr.HasValue():
+                metadata['message'] = message_attr.Get()
+            
+            # Get UI type
+            ui_type_attr = prim.GetAttribute("interaction:ui_type")
+            if ui_type_attr and ui_type_attr.HasValue():
+                metadata['ui_type'] = ui_type_attr.Get()
+            
+            # Get confirmation requirement
+            confirm_attr = prim.GetAttribute("interaction:requires_confirmation")
+            if confirm_attr and confirm_attr.HasValue():
+                metadata['requires_confirmation'] = confirm_attr.Get()
+            
+            # Get teleport-specific metadata
+            if metadata['type'] == 'teleport':
+                self._extract_teleport_metadata(prim, metadata)
+                carb.log_info(f"Extracted teleport metadata: {metadata}")
+                
+        except Exception as e:
+            carb.log_warn(f"Error extracting metadata from {prim.GetPath()}: {e}")
+        
+        return metadata
+
+    def _extract_teleport_metadata(self, prim, metadata):
+        """Extract teleport-specific metadata"""
+        try:
+            carb.log_info(f"Extracting teleport metadata from {prim.GetPath()}")
+            
+            # Target location name
+            target_location_attr = prim.GetAttribute("interaction:target_location")
+            if target_location_attr and target_location_attr.HasValue():
+                metadata['target_location'] = target_location_attr.Get()
+                carb.log_info(f"Found target location: {metadata['target_location']}")
+            else:
+                carb.log_warn("No target_location attribute found")
+            
+            # Target position
+            target_position_attr = prim.GetAttribute("interaction:target_position")
+            if target_position_attr and target_position_attr.HasValue():
+                metadata['target_position'] = target_position_attr.Get()
+                carb.log_info(f"Found target position: {metadata['target_position']}")
+            else:
+                carb.log_warn("No target_position attribute found")
+            
+            # Target rotation
+            target_rotation_attr = prim.GetAttribute("interaction:target_rotation")
+            if target_rotation_attr and target_rotation_attr.HasValue():
+                metadata['target_rotation'] = target_rotation_attr.Get()
+                carb.log_info(f"Found target rotation: {metadata['target_rotation']}")
+            else:
+                carb.log_warn("No target_rotation attribute found")
+            
+            # Set teleport-specific UI
+            metadata['ui_type'] = 'teleport'
+            metadata['buttons'] = [
+                {"text": "Move to Arena", "action": "teleport", "style": "primary"},
+                {"text": "Cancel", "action": "cancel", "style": "secondary"}
+            ]
+            
+            carb.log_info(f"Teleport metadata extracted successfully: {metadata}")
+            
+        except Exception as e:
+            carb.log_warn(f"Error extracting teleport metadata: {e}")
+            import traceback
+            carb.log_error(f"Traceback: {traceback.format_exc()}")
+
     def _check_interaction(self):
-        """Check if player is inside any interaction box"""
+        """Enhanced interaction checking with type-specific handling"""
         # Retry initialization if needed
         if not self.player_prim or not self.stage:
             if not self.retry_initialization():
                 carb.log_warn("Failed to initialize in interaction check")
                 return
-            
+        
         if not self.interaction_boxes:
             return
             
@@ -224,29 +324,49 @@ class MovementHandler:
             player_transform = player_xform.ComputeLocalToWorldTransform(0)
             player_position = player_transform.ExtractTranslation()
             
-            
             # Check against all interaction boxes
             currently_inside = False
             closest_box = None
             closest_distance = float('inf')
             
-            for box_prim in self.interaction_boxes:
+            for box_data in self.interaction_boxes:
+                box_prim = box_data['prim']
                 try:
                     # Get interaction box position
                     box_xform = UsdGeom.Xformable(box_prim)
                     box_transform = box_xform.ComputeLocalToWorldTransform(0)
                     box_position = box_transform.ExtractTranslation()
                     
-                    # Calculate distance between player and box center
-                    distance = self._calculate_distance(player_position, box_position)
+                    # Get the actual cube prim and its position
+                    cube_prim = box_prim.GetChild("Box")
+                    if cube_prim and cube_prim.IsValid():
+                        cube_xform = UsdGeom.Xformable(cube_prim)
+                        cube_transform = cube_xform.ComputeLocalToWorldTransform(0)
+                        cube_position = cube_transform.ExtractTranslation()
+                    else:
+                        cube_position = box_position
                     
+                    # Calculate distance between player and cube center
+                    distance = self._calculate_distance(player_position, cube_position)
                     
-                    # Check if player is inside this box
-                    if distance <= self.box_half_size:
+                    # Get the actual cube size from the USD file
+                    cube_size = 400.0  # Default size
+                    if cube_prim and cube_prim.IsValid():
+                        size_attr = cube_prim.GetAttribute("size")
+                        if size_attr and size_attr.HasValue():
+                            cube_size = size_attr.Get()
+                    
+                    cube_half_size = cube_size / 2.0
+                    
+                    # Check if player is inside this box - use a more generous detection
+                    # Add some tolerance to make it easier to trigger
+                    detection_radius = cube_half_size + 100  # Add 1 meter tolerance
+                    if distance <= detection_radius:
                         currently_inside = True
                         if distance < closest_distance:
                             closest_distance = distance
-                            closest_box = box_prim
+                            closest_box = box_data
+                            carb.log_info(f"Player entered interaction box: {box_prim.GetName()}")
                             
                 except Exception as e:
                     carb.log_warn(f"Error checking interaction with box {box_prim.GetPath()}: {e}")
@@ -257,16 +377,119 @@ class MovementHandler:
                 self.is_player_inside = currently_inside
                 self.last_inside_state = currently_inside
                 
-                if self.is_player_inside:
-                    box_name = closest_box.GetName() if closest_box else "interaction box"
-                    self._send_interaction_message("entered_box", box_name)
-                    carb.log_info(f"Player entered {box_name}")
+                if self.is_player_inside and closest_box:
+                    self._handle_interaction_by_type(closest_box)
                 else:
                     self._send_interaction_message("exited_box")
-                    carb.log_info("Player exited interaction box")
                     
         except Exception as e:
             carb.log_error(f"Error checking interaction: {e}")
+
+    def _handle_interaction_by_type(self, box_data):
+        """Handle interaction based on box type"""
+        metadata = box_data['metadata']
+        box_type = metadata.get('type', 'basic')
+        
+        try:
+            if box_type == 'teleport':
+                self._handle_teleport_interaction(box_data)
+                # Also send basic interaction as fallback
+                box_name = metadata.get('display_name', 'interaction area')
+                self._send_interaction_message("entered_box", box_name)
+            else:
+                # Default basic interaction - fallback to original behavior
+                box_name = metadata.get('display_name', 'interaction area')
+                self._send_interaction_message("entered_box", box_name)
+        except Exception as e:
+            carb.log_error(f"Error handling interaction by type: {e}")
+            # Fallback to basic interaction
+            box_name = metadata.get('display_name', 'interaction area')
+            self._send_interaction_message("entered_box", box_name)
+
+    def _handle_teleport_interaction(self, box_data):
+        """Handle teleport interaction"""
+        metadata = box_data['metadata']
+        
+        # Check if we have the required teleport data
+        if 'target_position' not in metadata:
+            metadata['target_position'] = (0, 100, 0)
+        
+        if 'target_rotation' not in metadata:
+            metadata['target_rotation'] = (0, 0, 0)
+        
+        message = {
+            "event_type": "player_interaction",
+            "action": "entered_teleport",
+            "payload": {
+                "ui_type": "teleport",
+                "display_name": metadata.get('display_name', 'Teleporter'),
+                "message": metadata.get('message', 'Teleport available'),
+                "target_location": metadata.get('target_location', 'unknown'),
+                "target_position": metadata.get('target_position', (0, 0, 0)),
+                "target_rotation": metadata.get('target_rotation', (0, 0, 0)),
+                "buttons": metadata.get('buttons', []),
+                "requires_confirmation": metadata.get('requires_confirmation', True)
+            }
+        }
+        
+        self._send_custom_interaction_message(message)
+
+    def _send_custom_interaction_message(self, message):
+        """Send custom interaction message to web UI"""
+        try:
+            # Send the message using the message bus dispatch system
+            message_bus = omni.kit.app.get_app().get_message_bus_event_stream()
+            event_type = carb.events.type_from_string("playerInteractionEvent")
+            message_bus.dispatch(event_type, payload=message)
+            message_bus.pump()  # Ensure the message is processed
+            
+        except Exception as e:
+            carb.log_error(f"Error sending custom interaction message: {e}")
+            import traceback
+            carb.log_error(f"Traceback: {traceback.format_exc()}")
+
+    def handle_teleport_confirmation(self, teleport_data):
+        """Handle teleport confirmation from web UI"""
+        try:
+            target_position = teleport_data.get('target_position', (0, 0, 0))
+            target_rotation = teleport_data.get('target_rotation', (0, 0, 0))
+            
+            if target_position and target_rotation:
+                # Teleport player to target location
+                self._teleport_player_to_location(target_position, target_rotation)
+                
+        except Exception as e:
+            carb.log_error(f"Error handling teleport confirmation: {e}")
+
+    def _teleport_player_to_location(self, position, rotation):
+        """Teleport player to a specific location"""
+        try:
+            if not self.player_prim:
+                carb.log_error("No player prim found for teleportation")
+                return
+            
+            # Set position
+            xform = UsdGeom.Xformable(self.player_prim)
+            translate_op = xform.GetTranslateOp()
+            if not translate_op:
+                translate_op = xform.AddTranslateOp()
+            
+            translate_op.Set(Gf.Vec3d(position))
+            
+            # Set rotation
+            rotate_op = xform.GetRotateXYZOp()
+            if not rotate_op:
+                rotate_op = xform.AddRotateXYZOp()
+            
+            rotate_op.Set(Gf.Vec3d(rotation))
+            
+            # Update our tracked yaw
+            self.current_yaw = rotation[1]
+            
+        except Exception as e:
+            carb.log_error(f"Error teleporting player: {e}")
+            import traceback
+            carb.log_error(f"Traceback: {traceback.format_exc()}")
     
     def _calculate_distance(self, pos1: Gf.Vec3d, pos2: Gf.Vec3d) -> float:
         """Calculate 3D distance between two points"""
@@ -278,6 +501,8 @@ class MovementHandler:
     def _send_interaction_message(self, action, box_name=None):
         """Send interaction message to web UI"""
         try:
+            carb.log_info(f"Sending basic interaction message: {action} - {box_name}")
+            
             message = {
                 "event_type": "player_interaction",
                 "action": action,
@@ -292,10 +517,14 @@ class MovementHandler:
             message_bus = omni.kit.app.get_app().get_message_bus_event_stream()
             event_type = carb.events.type_from_string("playerInteractionEvent")
             message_bus.dispatch(event_type, payload=message)
-            carb.log_info(f"Sent interaction message: {action} - {box_name}")
+            message_bus.pump()  # Ensure the message is processed
+            
+            carb.log_info(f"Successfully sent interaction message: {action} - {box_name}")
             
         except Exception as e:
             carb.log_error(f"Error sending interaction message: {e}")
+            import traceback
+            carb.log_error(f"Traceback: {traceback.format_exc()}")
     
     def _refresh_scene_interactions(self):
         """Refresh scene interactions when scene might have changed"""
