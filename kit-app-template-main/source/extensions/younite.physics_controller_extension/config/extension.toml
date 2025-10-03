@@ -1,0 +1,22 @@
+[package]
+title = "Younite Physics Controller Extension"
+description = "Modular physics controller for first-person movement using USD Physics"
+version = "0.1.0"
+authors = ["Younite Team"]
+repository = "https://github.com/NVIDIA-Omniverse/kit-app-template"
+keywords = ["physics", "controller", "usd", "movement"]
+changelog = "CHANGELOG.md"
+category = "Physics"
+# preview_image = "data/preview.png"  # No preview image needed
+readme = "docs/README.md"
+
+[dependencies]
+"omni.usd" = {}
+"omni.kit.viewport.utility" = {}
+"omni.physx" = {}
+
+[settings]
+
+[[python.module]]  # Main python module this extension provides
+name = "younite.physics_controller_extension"
+class = "PhysicsControllerExtension"

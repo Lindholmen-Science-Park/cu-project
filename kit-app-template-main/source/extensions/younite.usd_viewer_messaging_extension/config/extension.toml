@@ -22,9 +22,11 @@ repository = "https://github.com/NVIDIA-Omniverse/kit-app-template"  # URL of th
 
 
 [dependencies]
+"younite.physics_controller_extension" = {}
 "omni.kit.livestream.messaging" = {}
 "omni.usd" = {}
 "omni.kit.viewport.utility" = {}
+"omni.physx" = {}
 
 [settings]
 

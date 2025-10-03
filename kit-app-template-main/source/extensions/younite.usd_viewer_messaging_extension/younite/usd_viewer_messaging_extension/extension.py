@@ -24,6 +24,31 @@ class Extension(omni.ext.IExt):
     messaging managers"""
     def on_startup(self):
         """This is called every time the extension is activated."""
+        carb.log_info("=== MESSAGING EXTENSION STARTING UP ===")
+        
+        # Check if physics extension is loaded
+        try:
+            import omni.kit.app
+            app = omni.kit.app.get_app()
+            # Try to get the extension using the correct method
+            ext_manager = app.get_extension_manager()
+            # Try different methods to get the extension
+            try:
+                physics_ext = ext_manager.get_extension("younite.physics_controller_extension")
+            except AttributeError:
+                # Try alternative method
+                physics_ext = ext_manager.get_extension_by_name("younite.physics_controller_extension")
+            
+            if physics_ext:
+                print(f"Physics extension found: {physics_ext}")
+                carb.log_info(f"Physics extension found: {physics_ext}")
+            else:
+                print("Physics extension not found in app")
+                carb.log_warn("Physics extension not found in app")
+        except Exception as e:
+            print(f"Could not check physics extension status: {e}")
+            carb.log_warn(f"Could not check physics extension status: {e}")
+        
         self._loading_manager: LoadingManager = LoadingManager()
         self._stage_manager: StageManager = StageManager()
         self._movement_handler: MovementHandler = MovementHandler()

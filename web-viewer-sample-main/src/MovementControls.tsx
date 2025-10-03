@@ -48,8 +48,6 @@ const MovementControls: React.FC<MovementControlsProps> = ({
     rotateRight: false
   });
 
-  const [isMouseDown, setIsMouseDown] = useState(false);
-  const [previousMousePosition, setPreviousMousePosition] = useState({ x: 0, y: 0 });
   const animationIdRef = useRef<number | null>(null);
   const keysRef = useRef<MovementState>(keys);
 
@@ -150,12 +148,8 @@ const MovementControls: React.FC<MovementControlsProps> = ({
     };
   }, [isActive]);
 
-  // Mouse look functionality disabled - only WASD movement
-  // useEffect(() => {
-  //   // Mouse look code removed to prevent cursor capture
-  // }, []);
 
-  // Animation loop for movement
+  // Animation loop for continuous movement - send commands at 30 FPS for smooth movement
   useEffect(() => {
     if (!isActive) return;
 
@@ -166,13 +160,17 @@ const MovementControls: React.FC<MovementControlsProps> = ({
       const isMoving = Object.values(currentKeys).some(key => key);
       
       if (isMoving && onMovement) {
+        // Use the onMovement callback for continuous movement
         onMovement({
           ...currentKeys,
           speed: 0.2 // Base movement speed
         });
       }
 
-      animationIdRef.current = requestAnimationFrame(animate);
+      // Run at 30 FPS for smooth movement
+      setTimeout(() => {
+        animationIdRef.current = requestAnimationFrame(animate);
+      }, 33); // ~30 FPS
     };
 
     animationIdRef.current = requestAnimationFrame(animate);
@@ -183,44 +181,6 @@ const MovementControls: React.FC<MovementControlsProps> = ({
       }
     };
   }, [isActive, onMovement]);
-
-  // Send movement commands to the streaming application
-  useEffect(() => {
-    if (!isActive) return;
-
-    const sendMovementCommand = (movement: MovementState) => {
-      try {
-        // Send movement command to the streaming application
-        const message = {
-          event_type: 'movement',
-          payload: {
-            forward: movement.forward,
-            backward: movement.backward,
-            left: movement.left,
-            right: movement.right,
-            up: movement.up,
-            down: movement.down,
-            speed: movement.speed || 0.1
-          }
-        };
-
-        // Use AppStreamer to send the message
-        if (window.AppStreamer && typeof (window.AppStreamer as any).sendMessage === 'function') {
-          (window.AppStreamer as any).sendMessage(JSON.stringify(message));
-        } else {
-          console.warn('AppStreamer not available for movement commands');
-        }
-      } catch (error) {
-        console.warn('Failed to send movement command:', error);
-      }
-    };
-
-    // Send movement commands when keys change
-    const isMoving = Object.values(keys).some(key => key);
-    if (isMoving) {
-      sendMovementCommand(keys);
-    }
-  }, [keys, isActive]);
 
   // This component doesn't render anything visible
   return null;

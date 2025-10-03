@@ -9,6 +9,16 @@ import omni.kit.commands
 from pxr import Usd, UsdGeom, Gf, Sdf
 import carb
 import math
+# Physics controller is now in separate extension
+# from .physx_controller import PhysXController
+
+# Import physics API from separate extension
+try:
+    from younite.physics_controller_extension import get_physics_api
+    PHYSICS_API_AVAILABLE = True
+except ImportError:
+    PHYSICS_API_AVAILABLE = False
+    carb.log_warn("Physics API not available - physics features disabled")
 
 class MovementHandler:
     """Handles movement commands from the web viewer"""
@@ -19,6 +29,10 @@ class MovementHandler:
         self.movement_speed = 120.0
         self.current_yaw = 0.0
         
+        # Physics API for jumping
+        self.physics_api = None
+        self._physics_api_connected = False
+        
         # Interaction detection - scene-aware system
         self.interaction_boxes = []  # List of all interaction boxes in current scene
         self.current_scene_prim = None  # Current scene container
@@ -27,6 +41,23 @@ class MovementHandler:
         self.box_size = 400.0  # 4 meters in centimeters
         self.box_half_size = self.box_size / 2.0  # 200.0 units
         
+    def _connect_to_physics_api(self):
+        """Connect to physics API for jumping"""
+        if self._physics_api_connected:
+            return True
+        
+        if not PHYSICS_API_AVAILABLE:
+            return False
+        
+        try:
+            self.physics_api = get_physics_api()
+            if hasattr(self.physics_api, 'physics_controller') and self.physics_api.physics_controller:
+                self._physics_api_connected = True
+                return True
+        except Exception as e:
+            carb.log_error(f"Error connecting to physics API: {e}")
+        return False
+    
     def initialize(self):
         """Initialize the movement handler"""
         # Get the current stage
@@ -42,6 +73,9 @@ class MovementHandler:
             carb.log_warn("No Player object found for movement - will retry when stage loads")
             # Don't return False - we'll retry when stage loads
             return True
+
+        # Try to connect to physics API
+        self._connect_to_physics_api()
 
         # Initialize scene-aware interaction system
         self._initialize_scene_interactions()
@@ -96,28 +130,16 @@ class MovementHandler:
     
     def _initialize_scene_interactions(self):
         """Initialize scene-aware interaction system"""
-        print("Initializing scene interactions...")
         try:
             # Detect current scene
-            print("Detecting current scene...")
             self._detect_current_scene()
             
             # Find all interaction boxes in current scene
-            print("Finding interaction boxes...")
             self._find_all_interaction_boxes()
             
-            print(f"Scene-aware interaction system initialized. Found {len(self.interaction_boxes)} interaction boxes")
             carb.log_info(f"Scene-aware interaction system initialized. Found {len(self.interaction_boxes)} interaction boxes")
             
-            # Debug: List all found interaction boxes
-            for i, box_data in enumerate(self.interaction_boxes):
-                box_prim = box_data['prim']
-                box_type = box_data['metadata'].get('type', 'unknown')
-                print(f"  Box {i+1}: {box_prim.GetPath()} (type: {box_type})")
-                carb.log_info(f"  Box {i+1}: {box_prim.GetPath()} (type: {box_type})")
-            
         except Exception as e:
-            print(f"Error initializing scene interactions: {e}")
             carb.log_error(f"Error initializing scene interactions: {e}")
     
     def _detect_current_scene(self):
@@ -184,7 +206,8 @@ class MovementHandler:
                     carb.log_info(f"Found nested interaction box: {prim.GetPath()} (type: {metadata.get('type', 'unknown')})")
         
         if not self.interaction_boxes:
-            carb.log_warn("No interaction boxes found in current scene")
+            # Silently handle no interaction boxes - this is normal
+            pass
         else:
             carb.log_info(f"Found {len(self.interaction_boxes)} interaction boxes in current scene")
     
@@ -550,13 +573,10 @@ class MovementHandler:
     
     
     def handle_movement_command(self, movement_data):
-        """Handle movement command from web viewer"""
+        """Handle movement command from web viewer - FPS-style controls"""
         # Retry initialization if needed
         if not self.player_prim or not self.stage:
-            if self.retry_initialization():
-                carb.log_info("Movement handler initialized on retry")
-            else:
-                carb.log_warn("Movement handler not properly initialized - skipping movement")
+            if not self.retry_initialization():
                 return
             
         try:
@@ -571,7 +591,7 @@ class MovementHandler:
             rotate_right = movement_data.get('rotateRight', False)
             speed = movement_data.get('speed', 1.0)
             
-            # Calculate movement vector relative to camera orientation
+            # Calculate movement vector relative to player orientation
             movement = Gf.Vec3d(0, 0, 0)
             
             # Forward/backward movement (relative to player direction)
@@ -590,18 +610,21 @@ class MovementHandler:
                 right_direction = self._get_right_direction_from_yaw(self.current_yaw)
                 movement += right_direction * speed * self.movement_speed
                 
-            # Up/down movement (always in world Y direction)
+            # Up/down movement (jump/crouch) - use physics for jumping
             if up:
-                movement += Gf.Vec3d(0, speed * self.movement_speed, 0)
+                if self.physics_api and self.physics_api.is_initialized():
+                    self.physics_api.apply_jump()
+                else:
+                    movement += Gf.Vec3d(0, speed * self.movement_speed, 0)
             if down:
                 movement += Gf.Vec3d(0, -speed * self.movement_speed, 0)
             
             # Handle rotation
             rotation_delta = 0.0
             if rotate_left:
-                rotation_delta += 2.0  # Rotate left (positive Y rotation)
+                rotation_delta += 2.0
             if rotate_right:
-                rotation_delta -= 2.0  # Rotate right (negative Y rotation)
+                rotation_delta -= 2.0
             
             # Apply movement
             if movement != Gf.Vec3d(0, 0, 0):
@@ -611,20 +634,11 @@ class MovementHandler:
             if rotation_delta != 0.0:
                 self._apply_rotation_delta(rotation_delta)
             
-            # Check for interactions after any movement
+            # Check for interactions
             self._check_interaction()
-            
-            # Periodically refresh scene interactions (every 50 movements to reduce polling)
-            if not hasattr(self, '_movement_count'):
-                self._movement_count = 0
-            self._movement_count += 1
-            if self._movement_count % 50 == 0:
-                self._refresh_scene_interactions()
                 
         except Exception as e:
             carb.log_error(f"Error handling movement command: {e}")
-            import traceback
-            carb.log_error(f"Traceback: {traceback.format_exc()}")
     
     def handle_mouse_look_command(self, delta_x, delta_y):
         """Handle mouse look command from web viewer"""
@@ -632,7 +646,7 @@ class MovementHandler:
         pass
     
     def _apply_movement(self, movement):
-        """Apply movement to the player"""
+        """Apply movement to the player - simple direct approach"""
         if not self.player_prim:
             return
             
@@ -656,6 +670,7 @@ class MovementHandler:
             carb.log_error(f"Error applying movement: {e}")
     
     
+    
     def _apply_rotation_delta(self, rotation_delta):
         """Apply rotation delta to both player and camera"""
         try:
@@ -676,12 +691,34 @@ class MovementHandler:
                 # Set new rotation (X=0, Y=yaw, Z=0) for simple yaw rotation
                 new_rotation = Gf.Vec3d(0, self.current_yaw, 0)  # X=0, Y=yaw, Z=0
                 rotate_op.Set(new_rotation)
+                
+                # Force immediate update by setting the time
+                rotate_op.Set(new_rotation, 0.0)  # Set at time 0
+                
+                # Also update the physics controller if it's available
+                if self.physics_api and self.physics_api.is_initialized():
+                    # Update physics controller rotation as well
+                    self._update_physics_rotation()
             
             # Camera is a child of player, so it should inherit the rotation automatically
             # No need to explicitly rotate the camera
             
         except Exception as e:
             carb.log_error(f"Error applying rotation delta: {e}")
+    
+    def _update_physics_rotation(self):
+        """Update physics controller rotation to match player rotation"""
+        try:
+            if not self.physics_api or not self.physics_api.is_initialized():
+                return
+            
+            # Get the physics controller and update its rotation
+            physics_controller = self.physics_api.physics_controller
+            if physics_controller and hasattr(physics_controller, '_set_player_rotation'):
+                physics_controller._set_player_rotation(self.current_yaw)
+            
+        except Exception as e:
+            carb.log_error(f"Error updating physics rotation: {e}")
     
     
     
@@ -718,4 +755,6 @@ class MovementHandler:
     def set_movement_speed(self, speed):
         """Set the movement speed"""
         self.movement_speed = speed
+    
+    
         

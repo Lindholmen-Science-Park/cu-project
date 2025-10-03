@@ -1,0 +1,2 @@
+# This file ensures the data directory is included in the build
+# The physics extension doesn't require any data files currently
