@@ -411,14 +411,21 @@ class DistanceCullingManager:
                 carb.log_warn(f"Object {obj_path} is not valid")
                 return
             
-            # Get object position
+            # Get object position - handle pivot transforms correctly
             obj_xform = UsdGeom.Xformable(obj_prim)
             if not obj_xform:
                 carb.log_warn(f"Object {obj_path} has no transform")
                 return
             
-            obj_transform = obj_xform.ComputeLocalToWorldTransform(0)
-            obj_pos = obj_transform.ExtractTranslation()
+            # Try to get the pivot point if it exists
+            pivot_attr = obj_prim.GetAttribute("xformOp:translate:pivot")
+            if pivot_attr and pivot_attr.HasValue():
+                # Use the pivot point as the center for distance calculation
+                obj_pos = Gf.Vec3d(pivot_attr.Get())
+            else:
+                # Fallback to transform origin
+                obj_transform = obj_xform.ComputeLocalToWorldTransform(0)
+                obj_pos = obj_transform.ExtractTranslation()
             
             # Calculate distance
             distance = (camera_pos - obj_pos).GetLength()

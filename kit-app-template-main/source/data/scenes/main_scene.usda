@@ -7,8 +7,8 @@
                 double radius = 500
             }
             dictionary Perspective = {
-                double3 position = (-5152.011688852602, 5782.767664778929, 8848.717020221093)
-                double3 target = (-8311.836025173205, 2622.9434038777404, 5688.89268390049)
+                double3 position = (391854.64160947193, 11470.91746549832, 205775.06920702866)
+                double3 target = (409026.51027302013, 843.0144187447604, 217958.96407847066)
             }
             dictionary Right = {
                 double3 position = (-50000, 0, 0)
@@ -40,13 +40,18 @@ def Xform "World"
         prepend references = @../Player/player.usda@
     )
     {
-        double3 xformOp:rotateXYZ = (0, -94.87598439868077, 0)
+        double3 xformOp:rotateXYZ = (0, -189.37427542261202, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-8554.033146148504, 1605.3071168763931, 3952.4868120776027)
+        double3 xformOp:translate = (409026.5102730202, 843.0144187447202, 217958.96407847072)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 
         over "first_person_camera"
         {
+            custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -400)
+            double3 xformOp:rotateYXZ = (0, 9.550912349526044, 0)
+            double3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (0, 0, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateYXZ", "xformOp:scale"]
         }
 
         over "bird_eye_camera"
@@ -65,57 +70,7 @@ def Xform "World"
     {
         double3 xformOp:rotateXYZ = (0, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-8349.98609427355, 1930.3530684861823, 5907.7590008845855)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-    }
-
-    def "city_block_01" (
-        prepend references = @../environment/city/city_block_01.usda@
-    )
-    {
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (0, 0, 0)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-    }
-
-    def "city_block_02" (
-        prepend references = @../environment/city/city_block_02.usda@
-    )
-    {
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-35350.47497808002, 0, 0)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-    }
-
-    def "city_block_03" (
-        prepend references = @../environment/city/city_block_03.usda@
-    )
-    {
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-35350.47497808002, 0, 31636.223543688822)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-    }
-
-    def "city_block_04" (
-        prepend references = @../environment/city/city_block_04.usda@
-    )
-    {
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (3802.257044056212, 0, 36327.77985967537)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-    }
-
-    def "city_block_05" (
-        prepend references = @../environment/city/city_block_05.usda@
-    )
-    {
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-74151.23812273603, 0, 36327.77985967537)
+        double3 xformOp:translate = (408546.8220075091, 1006.0550241652893, 218531.8651883885)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -127,6 +82,69 @@ def Xform "World"
         float3 xformOp:scale = (1, 1, 1)
         double3 xformOp:translate = (0, 0, 0)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def "City_tile_01" (
+        prepend payload = @../environment/city/City_tile_01/City_tile_01.usda@
+    )
+    {
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-10934.779491655936, 0, 3065.949217417685)
+        double3 xformOp:translate:pivot = (414015.82176544715, 1731.6122973632812, 212315.378125)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+    }
+
+    def "City_tile_02" (
+        prepend payload = @../environment/city/City_tile_02/City_tile_02.usda@
+    )
+    {
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-10934.779491655936, 0, 3065.949217417685)
+        double3 xformOp:translate:pivot = (437497.27893386956, 971.6825561523438, 212320.5625)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+    }
+
+    def "City_tile_03" (
+        prepend payload = @../environment/city/City_tile_03/City_tile_03.usda@
+    )
+    {
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-10934.779491655936, 0, 3065.949217417685)
+        double3 xformOp:translate:pivot = (435909.02, 4785.855457763672, 237552.953125)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+    }
+
+    def "City_tile_04" (
+        prepend payload = @../environment/city/City_tile_04/City_tile_04.usda@
+    )
+    {
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-10934.779491655936, 0, 3065.949217417685)
+        double3 xformOp:translate:pivot = (412487.3876098103, 972.3499755859375, 239066.7734375)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+    }
+
+    def "Skandinavium_simple" (
+        prepend payload = @../Assets/Skandinavium_simple/Skandinavium_simple.usda@
+    )
+    {
+        custom bool app:cull:disabled = 1
+        token visibility = "inherited"
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (0.01, 0.01, 0.01)
+        double3 xformOp:translate = (-42219925.45313434, -176758.1321984719, -21874899.531448007)
+        double3 xformOp:translate:pivot = (42635200.00000001, 178436.95410156253, 22098931.000000004)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+
+        over "Untitled_Scandinavium_001"
+        {
+            matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1) )
+            uniform token[] xformOpOrder = ["xformOp:transform"]
+        }
     }
 }
 
