@@ -13,11 +13,14 @@ REM Skip build step - assume project is already built
 echo Skipping build step (assuming project is already built)...
 echo.
 
+REM Load UJITSO Configuration
+call ujitso_config.bat
+
 REM Launch directly
 echo Launching USD Viewer Streaming...
 echo.
 
-call repo.bat launch younite.usd_viewer_streaming.kit -- --no-window --enable-crash-reporter --enable-memory-monitoring
+call repo.bat launch younite.usd_viewer_streaming.kit -- --no-window --enable-crash-reporter --enable-memory-monitoring --enable omni.ujitso.client %UJITSO_FLAGS%
 
 set LAUNCH_EXIT_CODE=%ERRORLEVEL%
 

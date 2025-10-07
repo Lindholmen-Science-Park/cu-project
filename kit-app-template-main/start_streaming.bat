@@ -22,11 +22,14 @@ if %ERRORLEVEL% neq 0 (
 echo Build completed successfully!
 echo.
 
-REM Step 2: Launch
+REM Step 2: Load UJITSO Configuration
+call ujitso_config.bat
+
+REM Step 3: Launch
 echo Launching USD Viewer Streaming...
 echo.
 
-call repo.bat launch younite.usd_viewer_streaming.kit -- --no-window --enable-crash-reporter --enable-memory-monitoring
+call repo.bat launch younite.usd_viewer_streaming.kit -- --no-window --enable-crash-reporter --enable-memory-monitoring --enable omni.ujitso.client %UJITSO_FLAGS%
 
 set LAUNCH_EXIT_CODE=%ERRORLEVEL%
 

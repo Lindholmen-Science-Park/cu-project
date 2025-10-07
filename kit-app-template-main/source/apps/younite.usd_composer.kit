@@ -144,6 +144,7 @@ template_name = "omni.usd_composer"
 "omni.usd.schema.metrics.assembler" = {}
 "omni.warp" = {}
 "omni.videoencoding" = {}
+"omni.ujitso.client" = {}  # UJITSO client for geometry streaming
 "younite.usd_composer_setup_extension" = { order = 1000 } # we are running that at the end
 
 
@@ -218,6 +219,10 @@ y = -1
 [settings.app.viewport]
 autoFrame.mode = "first_open"  # Auto frame the first time the viewport is opened
 defaults.fillViewport = true
+# Viewport culling settings - enabled with reasonable defaults for large scenes
+defaults.culling.enabled = true  # Enable viewport culling for large scenes
+defaults.culling.frustumCulling = true  # Enable frustum culling (objects outside camera view)
+defaults.culling.occlusionCulling = false  # Keep occlusion culling disabled (can be too aggressive for authoring)
 
 [settings.crashreporter.data]
 experience = "Younite USD Composer"
@@ -331,9 +336,24 @@ mdltranslator.distillMaterial = true  # Render Preferences - Material Distilling
 [settings.rtx]
 ecoMode.enabled = true
 hydra.readTransformsFromFabricInRenderDelegate = false
-# Conservative GPU memory settings to prevent crashes with complex materials like cloudy sky
-hydra.geometrystreaming.gpuBudgetMB = 512  # Reduced to 512MB to prevent GPU crashes
-hydra.geometrystreaming.instanceBudget = 100000  # Further reduced instance budget
+# UJITSO Geometry Streaming Settings for Composer
+/UJITSO/enabled = true  # Enable UJITSO client
+/persistent/UJITSO/geometry = true  # Enable geometry streaming
+/UJITSO/geometrystreaming/LODAutogenerate = true  # Auto-generate LODs
+/UJITSO/geometrystreaming/LODReductionPerLevel = 0.01  # 1% reduction per LOD level (conservative)
+/UJITSO/geometrystreaming/LODStopAtVertexCount = 10000  # Stop LOD generation at 10k vertices
+
+# GPU Budget Priority Settings (balance textures vs geometry)
+/rtx/resourcemanager/gpuBudgetPriority = 0.7  # 70% priority for textures (higher for authoring)
+/rtx/hydra/geometrystreaming/gpuBudgetPriority = 0.3  # 30% priority for geometry
+
+# Increased GPU memory settings to prevent viewport culling issues
+hydra.geometrystreaming.gpuBudgetMB = 1024  # Increased to 1GB to prevent culling
+hydra.geometrystreaming.instanceBudget = 200000  # Increased instance budget
+# RTX viewport settings - enabled with reasonable defaults for large scenes
+hydra.viewport.culling.enabled = true  # Enable RTX viewport culling for large scenes
+hydra.viewport.frustumCulling = true  # Enable RTX frustum culling (objects outside camera view)
+hydra.viewport.occlusionCulling = false  # Keep RTX occlusion culling disabled (can be too aggressive for authoring)
 transient.scenedb.forceMaxTLASInstancesLimit = 100000  # Reduced TLAS instances
 transient.scenedb.instanceBudget = 50000  # Reduced scene database instances
 transient.dlssg.enabled = false  # Disable DLSS to save memory

@@ -18,19 +18,19 @@ cd ..
 echo.
 
 REM Step 2: Start composer
-echo Step 2: Starting USD Composer...
+echo Step 2: Starting USD Composer with Geometry Streaming...
 cd kit-app-template-main
 start "USD Composer" cmd /k "start_composer_nobuild.bat"
 cd ..
-echo SUCCESS: USD Composer starting...
+echo SUCCESS: USD Composer with Geometry Streaming starting...
 echo.
 
 REM Step 3: Start USD viewer
-echo Step 3: Starting USD Viewer Streaming...
+echo Step 3: Starting USD Viewer Streaming with Geometry Streaming...
 cd kit-app-template-main
 start "USD Viewer Streaming" cmd /k "start_streaming_nobuild.bat"
 cd ..
-echo SUCCESS: USD Viewer Streaming starting...
+echo SUCCESS: USD Viewer Streaming with Geometry Streaming starting...
 echo.
 
 REM Step 4: Build web-app
@@ -57,9 +57,11 @@ echo SUCCESS: All services started successfully!
 echo ========================================
 echo.
 echo Check the new command windows that opened:
-echo USD Composer: Development environment for creating/editing USD files
-echo USD Viewer Streaming: Lightweight streaming server with mastah.usda auto-loaded
+echo USD Composer: Development environment with Geometry Streaming enabled
+echo USD Viewer Streaming: Lightweight streaming server with Geometry Streaming enabled
 echo Web Viewer: Browser interface to view the streaming content
+echo.
+echo Geometry Streaming is now enabled by default for optimal performance
 echo.
 echo Press any key to exit...
 pause >nul
