@@ -453,9 +453,16 @@ class CityTileManager:
                     
                     # Load the reference if it has one
                     references = child_prim.GetReferences()
-                    if references and len(references.GetAddedOrExplicitItems()) > 0:
-                        child_prim.Load()
-                        print(f"LOADED building reference: {child_name}")
+                    if references:
+                        # Check if references exist using a different method
+                        ref_items = []
+                        for ref in references.GetAddedOrExplicitItems():
+                            ref_items.append(ref)
+                        if ref_items:
+                            child_prim.Load()
+                            print(f"LOADED building reference: {child_name}")
+                        else:
+                            print(f"Building {child_name} has no references to load")
                     else:
                         print(f"Building {child_name} has no references to load")
                         
@@ -475,9 +482,14 @@ class CityTileManager:
                     
                     # Unload the reference if it has one
                     references = child_prim.GetReferences()
-                    if references and len(references.GetAddedOrExplicitItems()) > 0:
-                        child_prim.Unload()
-                        print(f"UNLOADED building reference: {child_name}")
+                    if references:
+                        # Check if references exist using a different method
+                        ref_items = []
+                        for ref in references.GetAddedOrExplicitItems():
+                            ref_items.append(ref)
+                        if ref_items:
+                            child_prim.Unload()
+                            print(f"UNLOADED building reference: {child_name}")
                         
         except Exception as e:
             print(f"Error unloading building references: {e}")
