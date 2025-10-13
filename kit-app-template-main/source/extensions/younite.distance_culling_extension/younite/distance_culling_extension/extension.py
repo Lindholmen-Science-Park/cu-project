@@ -9,6 +9,7 @@ import carb
 from pxr import Usd, UsdGeom, UsdLux, Gf
 import asyncio
 from typing import Dict, Optional, Set
+from .city_tile_manager import CityTileManager
 
 class DistanceCullingManager:
     """Manages object culling based on camera distance"""
@@ -20,7 +21,7 @@ class DistanceCullingManager:
         self.is_running = False
 
         # Default cull distance (in world units) - can be overridden by scene attributes
-        self.default_cull_distance = 100000.0  # 100km default
+        self.default_cull_distance = 40000.0  # 400m default (400m = 40,000 USD units)
 
         # Update frequency (seconds)
         self.update_interval = 0.2  # Less frequent than LOD updates
@@ -76,6 +77,8 @@ class DistanceCullingManager:
             
             if not self.cullable_objects:
                 return False
+            
+            print(f"Distance Culling Manager initialized with {len(self.cullable_objects)} cullable objects")
             
             
             return True
@@ -133,6 +136,19 @@ class DistanceCullingManager:
             for prim in self.stage.Traverse():
                 obj_path = str(prim.GetPath())
                 
+                # Skip city tiles - they're managed by City Tile Manager
+                if "City_tile_" in obj_path:
+                    continue
+                
+                # Debug: print all objects being considered (reduced frequency)
+                if "CU_DT_8km2_modules_buildings" in obj_path or "modules_buildings" in obj_path:
+                    if hasattr(self, '_building_debug_count'):
+                        self._building_debug_count += 1
+                    else:
+                        self._building_debug_count = 1
+                    if self._building_debug_count % 10 == 1:  # Print every 10th building
+                        print(f"Considering building for registration: {obj_path}")
+                
                 if self._should_register_for_culling(prim):
                     
                     # Get cull distance for this specific object
@@ -150,6 +166,17 @@ class DistanceCullingManager:
                         "is_visible": True,  # Track current visibility state
                         "visibility_attr": visibility_attr
                     }
+                    
+                    # Debug: print what we're registering (reduced frequency)
+                    if "CU_DT_8km2_modules_buildings" in obj_path or "modules_buildings" in obj_path:
+                        if hasattr(self, '_registered_building_count'):
+                            self._registered_building_count += 1
+                        else:
+                            self._registered_building_count = 1
+                        if self._registered_building_count % 5 == 1:  # Print every 5th building
+                            print(f"REGISTERED BUILDING: {obj_path}")
+                    else:
+                        print(f"REGISTERED OBJECT: {obj_path}")
                     
             
             
@@ -277,13 +304,27 @@ class DistanceCullingManager:
                 "/sky", "/environment", "/ground", "/terrain"
             ]
             
+            # Never cull city tile containers (they're managed by city tile manager)
+            if "City_tile_" in obj_path:
+                return False
+            
+            # Debug: print why buildings are rejected (reduced frequency)
+            if "CU_DT_8km2_modules_buildings" in obj_path or "modules_buildings" in obj_path:
+                if hasattr(self, '_building_check_count'):
+                    self._building_check_count += 1
+                else:
+                    self._building_check_count = 1
+                if self._building_check_count % 20 == 1:  # Print every 20th building
+                    print(f"Building {obj_path} passed initial checks")
+            
             for path_pattern in never_cull_paths:
                 if obj_path.startswith(path_pattern):
                     return False
             
             # Skip very deep hierarchy (likely detailed sub-objects)
+            # But allow city tile buildings (they're at depth 4-5)
             path_depth = len(obj_path.split('/'))
-            if path_depth > 4:
+            if path_depth > 6:  # Increased from 4 to 6 to allow city tile buildings
                 return False
             
             # Check for common USD object types that should be culled
@@ -318,6 +359,17 @@ class DistanceCullingManager:
             except:
                 pass
             
+            # Special handling for city tile buildings
+            # These are the individual building modules within city tiles
+            if "CU_DT_8km2_modules_buildings" in obj_name or "modules_buildings" in obj_name:
+                if hasattr(self, '_building_accepted_count'):
+                    self._building_accepted_count += 1
+                else:
+                    self._building_accepted_count = 1
+                if self._building_accepted_count % 10 == 1:  # Print every 10th building
+                    print(f"Building {obj_path} ACCEPTED for culling")
+                return True
+            
             # If we can't determine the type, use name-based heuristics
             # Look for objects that are likely buildings or large props
             building_keywords = [
@@ -330,6 +382,13 @@ class DistanceCullingManager:
                     return True
             
             # Default to not culling if we can't determine the type
+            if "CU_DT_8km2_modules_buildings" in obj_path or "modules_buildings" in obj_path:
+                if hasattr(self, '_building_rejected_count'):
+                    self._building_rejected_count += 1
+                else:
+                    self._building_rejected_count = 1
+                if self._building_rejected_count % 20 == 1:  # Print every 20th building
+                    print(f"Building {obj_path} REJECTED - default case")
             return False
             
         except Exception as e:
@@ -442,10 +501,24 @@ class DistanceCullingManager:
                 if visibility_attr:
                     if should_be_visible:
                         visibility_attr.Set(UsdGeom.Tokens.inherited)
+                        if "CU_DT_8km2_modules_buildings" in obj_path or "modules_buildings" in obj_path:
+                            if hasattr(self, '_building_show_count'):
+                                self._building_show_count += 1
+                            else:
+                                self._building_show_count = 1
+                            if self._building_show_count % 10 == 1:  # Print every 10th building
+                                print(f"SHOWING BUILDING: {obj_path}")
                     else:
                         visibility_attr.Set(UsdGeom.Tokens.invisible)
-                
-                obj_data["is_visible"] = should_be_visible
+                        if "CU_DT_8km2_modules_buildings" in obj_path or "modules_buildings" in obj_path:
+                            if hasattr(self, '_building_hide_count'):
+                                self._building_hide_count += 1
+                            else:
+                                self._building_hide_count = 1
+                            if self._building_hide_count % 10 == 1:  # Print every 10th building
+                                print(f"HIDING BUILDING: {obj_path}")
+                    
+                    obj_data["is_visible"] = should_be_visible
                 
         except Exception as e:
             carb.log_error(f"Error updating object visibility for {obj_path}: {e}")
@@ -465,6 +538,8 @@ class DistanceCullingExtension(omni.ext.IExt):
         
         self._ext_id = ext_id
         self._culling_manager = DistanceCullingManager()
+        self._city_tile_manager = CityTileManager()
+        self._city_tile_manager.set_tile_loaded_callback(self._on_tile_loaded)
         self._initialized = False
         
         
@@ -519,6 +594,14 @@ class DistanceCullingExtension(omni.ext.IExt):
             if self._culling_manager.initialize():
                 # Start culling updates
                 self._culling_manager.start_culling_updates()
+                
+                # Initialize and start city tile management
+                if self._city_tile_manager.initialize():
+                    self._city_tile_manager.start_tile_management()
+                    print("City Tile Manager started successfully")
+                else:
+                    print("City Tile Manager failed to initialize")
+                
                 self._initialized = True
                 return
             else:
@@ -555,3 +638,25 @@ class DistanceCullingExtension(omni.ext.IExt):
             self._stage_event_sub = None
         if hasattr(self, '_culling_manager'):
             self._culling_manager.stop_culling_updates()
+        if hasattr(self, '_city_tile_manager'):
+            self._city_tile_manager.stop_tile_management()
+    
+    def get_culling_manager(self):
+        """Get the distance culling manager"""
+        return self._culling_manager
+    
+    def get_city_tile_manager(self):
+        """Get the city tile manager"""
+        return self._city_tile_manager
+    
+    def _on_tile_loaded(self, tile_path: str, is_loaded: bool):
+        """Callback when a city tile is loaded/unloaded"""
+        if is_loaded:
+            print(f"Tile loaded: {tile_path} - re-registering objects for culling")
+            # Re-register objects for culling when tile is loaded
+            old_count = len(self._culling_manager.cullable_objects)
+            self._culling_manager._register_cullable_objects()
+            new_count = len(self._culling_manager.cullable_objects)
+            print(f"Object registration: {old_count} -> {new_count} objects")
+        else:
+            print(f"Tile unloaded: {tile_path}")
