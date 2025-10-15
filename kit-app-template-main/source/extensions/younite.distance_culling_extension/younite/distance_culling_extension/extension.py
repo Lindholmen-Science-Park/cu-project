@@ -494,7 +494,7 @@ class DistanceCullingManager:
         
         return usdc_files
     
-    def extract_building_world_position(self, building_prim_path: str, payload_path: str) -> dict:
+    def extract_building_world_position(self, building_prim_path: str, payload_path: str) -> Optional[dict]:
         """Extract building world position and dimensions from payload file"""
         try:
             # Get the building prim from the main stage to get its world position
