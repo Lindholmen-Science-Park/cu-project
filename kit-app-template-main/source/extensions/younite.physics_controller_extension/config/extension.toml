@@ -14,6 +14,10 @@ readme = "docs/README.md"
 "omni.usd" = {}
 "omni.kit.viewport.utility" = {}
 "omni.physx" = {}
+"omni.physx.foundation" = {}
+"omni.physx.cooking" = {}
+"omni.timeline" = {}
+"omni.kit.stage_templates" = { version = "2.0.1" }
 
 [settings]
 

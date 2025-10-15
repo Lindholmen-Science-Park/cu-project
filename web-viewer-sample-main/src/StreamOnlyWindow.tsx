@@ -13,7 +13,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import AppStream from './AppStream';
 import { AppProps } from './Window';
 import StreamConfig from '../stream.config.json';
-import CameraControls, { CameraType } from './CameraControls';
+import CameraControls, { CameraType, PhysicsState } from './CameraControls';
 
 // Extend the Window interface to include AppStreamer
 declare global {
@@ -56,6 +56,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     );
     const [appStreamKey, setAppStreamKey] = useState(Date.now());
     const [currentCamera, setCurrentCamera] = useState<CameraType>('first_person');
+    const [currentPhysics, setCurrentPhysics] = useState<PhysicsState>('disabled');
     const timeoutRef = useRef<number | null>(null);
 
     // Handle stream started
@@ -111,6 +112,37 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         }
     }, []);
 
+    // Handle physics change
+    const handlePhysicsChange = useCallback(async (physicsState: PhysicsState) => {
+        if (!streamReady) {
+            console.warn('Stream not ready, cannot change physics');
+            return;
+        }
+
+        try {
+            console.log(`Physics state changed to: ${physicsState}`);
+            
+            // Send physics control message to Kit application
+            const message = {
+                event_type: 'physicsControlRequest',
+                payload: { 
+                    action: physicsState === 'enabled' ? 'start' : 'stop'
+                }
+            };
+
+            if (window.AppStreamer) {
+                window.AppStreamer.sendMessage(JSON.stringify(message));
+                console.log('Physics control message sent:', message);
+                
+                // Update local state
+                setCurrentPhysics(physicsState);
+            } else {
+                console.error('AppStreamer not available');
+            }
+        } catch (error) {
+            console.error('Error controlling physics:', error);
+        }
+    }, [streamReady]);
 
     // Handle stream failed
     const handleStreamFailed = useCallback(() => {
@@ -254,6 +286,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 <CameraControls
                     currentCamera={currentCamera}
                     onCameraChange={handleCameraChange}
+                    currentPhysics={currentPhysics}
+                    onPhysicsChange={handlePhysicsChange}
                     isVisible={streamReady}
                 />
                 

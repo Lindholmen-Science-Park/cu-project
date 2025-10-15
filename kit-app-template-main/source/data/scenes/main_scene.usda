@@ -36,6 +36,21 @@ def Xform "World"
     custom double app:cull:distance = 50000
     custom bool app:cull:enabled = 1
 
+    # Physics Scene (like USD Composer)
+    def PhysicsScene "physicsScene"
+    {
+        float3 physics:gravityDirection = (0, -1, 0)
+        float physics:gravityMagnitude = 981.0
+        float physics:timeStepsPerSecond = 60.0
+        
+        # Add Player and terrain collisions to physics scene (use local World-scoped paths)
+        rel physics:rigidBodies = [</World/Player>, </World/City_tile_01/_0071_CU_DT_8km2_Terrain_Generation>, </World/City_tile_02/_0071_CU_DT_8km2_Terrain_Generation>, </World/City_tile_03/_0071_CU_DT_8km2_Terrain_Generation>, </World/City_tile_04/_0071_CU_DT_8km2_Terrain_Generation>]
+        
+        # Ensure physics scene is properly configured for collision detection
+        bool physics:enableCCD = true
+        float physics:maxDepenetrationVelocity = 10.0
+    }
+
     def "Player" (
         prepend references = @../Player/player.usda@
     )
@@ -44,6 +59,31 @@ def Xform "World"
         double3 xformOp:scale = (1, 1, 1)
         double3 xformOp:translate = (409026.5102730202, 843.0144187447202, 217958.96407847072)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+
+        # USD Physics attributes for player (like USD Composer)
+        def PhysicsRigidBodyAPI "PhysicsRigidBodyAPI"
+        {
+            float physics:mass = 70.0
+        }
+        
+        def PhysicsMassAPI "PhysicsMassAPI"
+        {
+            float physics:mass = 70.0
+        }
+        
+        def PhysicsCollisionAPI "PhysicsCollisionAPI"
+        {
+        }
+        
+        def PhysicsMaterialAPI "PhysicsMaterialAPI"
+        {
+            float physics:staticFriction = 0.5
+            float physics:dynamicFriction = 0.5
+            float physics:restitution = 0.1
+        }
+        
+        # Physics scene relationship - bind player to physics scene
+        rel physics:simulationOwner = </World/physicsScene>
 
         over "first_person_camera"
         {
@@ -93,6 +133,34 @@ def Xform "World"
         double3 xformOp:translate = (-10934.779491655936, 0, 3065.949217417685)
         double3 xformOp:translate:pivot = (414015.82176544715, 1731.6122973632812, 212315.378125)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+
+        # Physics collision for terrain generation
+        over "_0071_CU_DT_8km2_Terrain_Generation"
+        {
+            def PhysicsCollisionAPI "PhysicsCollisionAPI"
+            {
+                # Enable collision detection for terrain
+                bool physics:collisionEnabled = true
+            }
+            
+            def PhysicsRigidBodyAPI "PhysicsRigidBodyAPI"
+            {
+                bool physics:kinematicEnabled = true
+                # Ensure terrain is static and doesn't move
+                bool physics:staticEnabled = true
+            }
+            
+            def PhysicsMaterialAPI "PhysicsMaterialAPI"
+            {
+                # Ground material properties
+                float physics:staticFriction = 0.8
+                float physics:dynamicFriction = 0.8
+                float physics:restitution = 0.0
+            }
+            
+            # Bind terrain to physics scene
+            rel physics:simulationOwner = </World/physicsScene>
+        }
     }
 
     def "City_tile_02" (
@@ -104,6 +172,34 @@ def Xform "World"
         double3 xformOp:translate = (-10934.779491655936, 0, 3065.949217417685)
         double3 xformOp:translate:pivot = (437497.27893386956, 971.6825561523438, 212320.5625)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+
+        # Physics collision for terrain generation
+        over "_0071_CU_DT_8km2_Terrain_Generation"
+        {
+            def PhysicsCollisionAPI "PhysicsCollisionAPI"
+            {
+                # Enable collision detection for terrain
+                bool physics:collisionEnabled = true
+            }
+            
+            def PhysicsRigidBodyAPI "PhysicsRigidBodyAPI"
+            {
+                bool physics:kinematicEnabled = true
+                # Ensure terrain is static and doesn't move
+                bool physics:staticEnabled = true
+            }
+            
+            def PhysicsMaterialAPI "PhysicsMaterialAPI"
+            {
+                # Ground material properties
+                float physics:staticFriction = 0.8
+                float physics:dynamicFriction = 0.8
+                float physics:restitution = 0.0
+            }
+            
+            # Bind terrain to physics scene
+            rel physics:simulationOwner = </World/physicsScene>
+        }
     }
 
     def "City_tile_03" (
@@ -115,6 +211,34 @@ def Xform "World"
         double3 xformOp:translate = (-10934.779491655936, 0, 3065.949217417685)
         double3 xformOp:translate:pivot = (435909.02, 4785.855457763672, 237552.953125)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+
+        # Physics collision for terrain generation
+        over "_0071_CU_DT_8km2_Terrain_Generation"
+        {
+            def PhysicsCollisionAPI "PhysicsCollisionAPI"
+            {
+                # Enable collision detection for terrain
+                bool physics:collisionEnabled = true
+            }
+            
+            def PhysicsRigidBodyAPI "PhysicsRigidBodyAPI"
+            {
+                bool physics:kinematicEnabled = true
+                # Ensure terrain is static and doesn't move
+                bool physics:staticEnabled = true
+            }
+            
+            def PhysicsMaterialAPI "PhysicsMaterialAPI"
+            {
+                # Ground material properties
+                float physics:staticFriction = 0.8
+                float physics:dynamicFriction = 0.8
+                float physics:restitution = 0.0
+            }
+            
+            # Bind terrain to physics scene
+            rel physics:simulationOwner = </World/physicsScene>
+        }
     }
 
     def "City_tile_04" (
@@ -126,6 +250,34 @@ def Xform "World"
         double3 xformOp:translate = (-10934.779491655936, 0, 3065.949217417685)
         double3 xformOp:translate:pivot = (412487.3876098103, 972.3499755859375, 239066.7734375)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+
+        # Physics collision for terrain generation
+        over "_0071_CU_DT_8km2_Terrain_Generation"
+        {
+            def PhysicsCollisionAPI "PhysicsCollisionAPI"
+            {
+                # Enable collision detection for terrain
+                bool physics:collisionEnabled = true
+            }
+            
+            def PhysicsRigidBodyAPI "PhysicsRigidBodyAPI"
+            {
+                bool physics:kinematicEnabled = true
+                # Ensure terrain is static and doesn't move
+                bool physics:staticEnabled = true
+            }
+            
+            def PhysicsMaterialAPI "PhysicsMaterialAPI"
+            {
+                # Ground material properties
+                float physics:staticFriction = 0.8
+                float physics:dynamicFriction = 0.8
+                float physics:restitution = 0.0
+            }
+            
+            # Bind terrain to physics scene
+            rel physics:simulationOwner = </World/physicsScene>
+        }
     }
 
     def "Skandinavium_simple" (

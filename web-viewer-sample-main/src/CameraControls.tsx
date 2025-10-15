@@ -10,22 +10,42 @@
  * its affiliates is strictly prohibited.
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import './CameraControls.css';
 
 export type CameraType = 'first_person' | 'bird_eye';
+export type PhysicsState = 'disabled' | 'enabled';
 
 interface CameraControlsProps {
     currentCamera: CameraType;
     onCameraChange: (cameraType: CameraType) => void;
+    currentPhysics: PhysicsState;
+    onPhysicsChange: (physicsState: PhysicsState) => void;
     isVisible: boolean;
 }
 
 const CameraControls: React.FC<CameraControlsProps> = ({ 
     currentCamera, 
-    onCameraChange, 
+    onCameraChange,
+    currentPhysics,
+    onPhysicsChange,
     isVisible 
 }) => {
+    const [isPhysicsLoading, setIsPhysicsLoading] = useState(false);
+
+    const handlePhysicsToggle = async () => {
+        if (isPhysicsLoading) return;
+        
+        setIsPhysicsLoading(true);
+        
+        try {
+            const newState = currentPhysics === 'disabled' ? 'enabled' : 'disabled';
+            await onPhysicsChange(newState);
+        } finally {
+            setIsPhysicsLoading(false);
+        }
+    };
+
     if (!isVisible) {
         return null;
     }
@@ -53,6 +73,27 @@ const CameraControls: React.FC<CameraControlsProps> = ({
                     <div className="camera-icon">🦅</div>
                     <span>Bird's Eye</span>
                 </button>
+            </div>
+            
+            <div className="physics-controls-section">
+                <div className="physics-controls-header">
+                    <h3>Physics</h3>
+                </div>
+                <div className="physics-buttons">
+                    <button
+                        className={`physics-button ${currentPhysics === 'enabled' ? 'active' : ''} ${isPhysicsLoading ? 'loading' : ''}`}
+                        onClick={handlePhysicsToggle}
+                        disabled={isPhysicsLoading}
+                        title={currentPhysics === 'disabled' ? 'Start Physics Simulation' : 'Stop Physics Simulation'}
+                    >
+                        <div className="physics-icon">
+                            {isPhysicsLoading ? '⏳' : (currentPhysics === 'enabled' ? '🛑' : '▶️')}
+                        </div>
+                        <span>
+                            {isPhysicsLoading ? 'Loading...' : (currentPhysics === 'enabled' ? 'Stop Physics' : 'Start Physics')}
+                        </span>
+                    </button>
+                </div>
             </div>
         </div>
     );

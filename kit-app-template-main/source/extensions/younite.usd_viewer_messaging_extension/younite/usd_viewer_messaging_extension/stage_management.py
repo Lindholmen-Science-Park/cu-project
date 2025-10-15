@@ -66,6 +66,8 @@ class StageManager:
             'resetStage': self._on_reset_camera,
             # request to switch camera view
             'cameraViewSwitchRequest': self._on_camera_view_switch,
+            # physics control request
+            'physicsControlRequest': self._on_physics_control,
             # movement commands
             'movement': self._on_movement_command,
             # mouse look commands
@@ -99,6 +101,8 @@ class StageManager:
         Collect any children of the given `prim_path`, potentially filtered by `filters`
         """
         stage = omni.usd.get_context().get_stage()
+        if not stage:
+            return []
         prim = stage.GetPrimAtPath(prim_path)
         if not prim:
             return []
@@ -184,7 +188,9 @@ class StageManager:
         # Selection changed events disabled to prevent highlighting
         if event.type == int(omni.usd.StageEventType.OPENED):
             stage = omni.usd.get_context().get_stage()
-            stage_url = stage.GetRootLayer().identifier if stage else ''
+            if not stage:
+                return
+            stage_url = stage.GetRootLayer().identifier
 
             if stage_url:
                 # Set the entire stage to not be pickable.
@@ -195,8 +201,9 @@ class StageManager:
                 self._camera_attrs.clear()
                 # Capture the active camera's camera data, used to reset
                 # the scene to a known good state.
-                if (prim := ctx.get_stage().GetPrimAtPath(get_active_viewport_camera_string())):
-                    for attr in prim.GetAttributes():
+                camera_prim = stage.GetPrimAtPath(get_active_viewport_camera_string())
+                if camera_prim:
+                    for attr in camera_prim.GetAttributes():
                         self._camera_attrs[attr.GetName()] = attr.Get()
 
     def _on_reset_camera(self, event: carb.events.IEvent):
@@ -210,13 +217,19 @@ class StageManager:
             ctx = omni.usd.get_context()
             stage = ctx.get_stage()
             try:
+                if not stage:
+                    raise RuntimeError("No stage available for camera reset")
+
                 # Reset the camera.
                 # The camera lives on the session layer, which has a higher
                 # opinion than the root stage. So we need to explicitly target
                 # the session layer when resetting the camera's attributes.
-                camera_prim = ctx.get_stage().GetPrimAtPath(
+                camera_prim = stage.GetPrimAtPath(
                     get_active_viewport_camera_string()
                 )
+                if not camera_prim:
+                    raise RuntimeError("Active camera prim not found")
+
                 edit_context = Usd.EditContext(
                     stage, Usd.EditTarget(stage.GetSessionLayer())
                 )
@@ -357,6 +370,52 @@ class StageManager:
         except Exception as e:
             carb.log_error(f"Send camera view response error: {e}")
 
+    def _on_physics_control(self, event: carb.events.IEvent):
+        """
+        Handler for `physicsControlRequest` event.
+        Controls physics simulation start/stop.
+        """
+        if event.type == carb.events.type_from_string("physicsControlRequest"):
+            try:
+                payload = event.payload
+                action = payload.get('action', 'start')
+                
+                carb.log_info(f"Physics control request: {action}")
+                
+                # Use simple physics handler
+                try:
+                    from younite.physics_controller_extension.physics_handler import handle_physics_request
+                    
+                    result = handle_physics_request(action)
+                    if result:
+                        carb.log_info(f"Physics {action} successful")
+                        self._send_physics_response(True, f"Physics {action} successful")
+                    else:
+                        carb.log_error(f"Physics {action} failed")
+                        self._send_physics_response(False, f"Physics {action} failed")
+                        
+                except ImportError:
+                    carb.log_error("Simple physics handler not available")
+                    self._send_physics_response(False, "Simple physics handler not available")
+                except Exception as e:
+                    carb.log_error(f"Error in physics control: {e}")
+                    self._send_physics_response(False, f"Error in physics control: {e}")
+                    
+            except Exception as e:
+                carb.log_error(f"Error handling physics control request: {e}")
+
+    def _send_physics_response(self, success, message):
+        """Send physics control response back to web viewer"""
+        try:
+            # Use message bus like camera response
+            message_bus = omni.kit.app.get_app().get_message_bus_event_stream()
+            event_type = carb.events.type_from_string("physicsControlResponse")
+            payload = {"result": "success" if success else "error", "message": message}
+            message_bus.dispatch(event_type, payload=payload)
+            message_bus.pump()
+            carb.log_info(f"Physics response sent: {payload}")
+        except Exception as e:
+            carb.log_error(f"Error sending physics response: {e}")
 
     def _on_movement_command(self, event: carb.events.IEvent):
         """Handle movement command from web viewer"""
@@ -485,5 +544,5 @@ class StageManager:
         to clean up the extension state."""
         # Reseting the state.
         self._subscriptions.clear()
-        self._is_external_update: bool = False
+        self._is_external_update = False
         self._camera_attrs.clear()

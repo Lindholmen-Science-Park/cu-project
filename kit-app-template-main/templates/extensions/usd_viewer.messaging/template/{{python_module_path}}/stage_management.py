@@ -272,5 +272,5 @@ class StageManager:
         to clean up the extension state."""
         # Reseting the state.
         self._subscriptions.clear()
-        self._is_external_update: bool = False
+        self._is_external_update = False
         self._camera_attrs.clear()

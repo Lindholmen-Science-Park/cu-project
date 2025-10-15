@@ -12,6 +12,13 @@ def Xform "Player"
     double3 xformOp:translate = (-2004.4154934550886, 325.0459516097893, 4946.88718075462)
     uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 
+    # Player model (3D mesh + physics collision)
+    def "model" (
+        prepend references = @./model/player_model.usda@
+    )
+    {
+    }
+
     def "first_person_camera" (
         prepend references = @../cameras/player/first_person_camera.usda@
     )

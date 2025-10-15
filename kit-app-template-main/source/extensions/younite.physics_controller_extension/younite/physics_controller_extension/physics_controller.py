@@ -1,555 +1,993 @@
 """
-USD Physics Controller
-Professional physics controller for first-person movement using USD Physics API
+USD Physics Controller (orchestrator)
+
+Central coordinator that owns stage, timeline, PhysX, and the player prim.
+Delegates movement to MovementManager and timeline/stepping to TimelineManager.
+Public API remains stable and is accessed via PhysicsAPI.
 """
 
 import omni.kit.app
 import omni.usd
-import omni.kit.commands
+import omni.timeline
+import omni.physx
 from pxr import Usd, UsdGeom, Gf, Sdf, UsdPhysics
-import carb
-import math
+import time
+from .movement_direct import apply_move as direct_move
+from .movement_physx import apply_move as physx_move, apply_jump as physx_jump
+from .movement_manager import MovementManager
+from .timeline_manager import TimelineManager
 
+# Try to import character controller
+try:
+    from .character_controller import CharacterController
+    CHARACTER_CONTROLLER_AVAILABLE = True
+except ImportError:
+    CHARACTER_CONTROLLER_AVAILABLE = False
+    print("⚠️ Character controller not available - using fallback approach")
 
 class PhysicsController:
-    """USD Physics Controller for first-person movement"""
+    """Minimal USD Physics Controller using timeline-driven approach"""
     
     def __init__(self):
         self.stage = None
         self.player_prim = None
-        self.ground_prim = None
+        self.body_prim = None
         
         # Physics parameters
         self.gravity = -9.81  # m/s²
-        self.jump_velocity = 8.0  # m/s
-        self.movement_speed = 5.0  # m/s
-        self.player_height = 1.8  # meters (for capsule height)
-        self.player_radius = 0.3  # meters (for capsule radius)
+        self.jump_velocity = 15.0  # m/s
+        self.movement_speed = 20.0  # m/s
         
         # Physics state
-        self.velocity = Gf.Vec3d(0, 0, 0)
-        self.is_grounded = False
-        self.ground_height = 0.0
         self.physics_enabled = False
+        self._physics_requested = False
         
-        # USD Physics Controller
-        self.physics_controller = None
-        self.physics_controller_enabled = False
+        # Timeline interface
+        self.timeline = None
+        
+        # PhysX interface
+        self.physx_interface = None
+        
+        # Timeline-PhysX bridge subscriptions
+        self._timeline_events = None
+        self._sub_timeline = None
+        self._sub_physx = None
+        
+        # Character controller (if available)
+        self.character_controller = None
+        if CHARACTER_CONTROLLER_AVAILABLE:
+            self.character_controller = CharacterController()
+        # Movement manager delegates routing; preserves existing behavior
+        self._movement_manager = MovementManager(self)
+        # Timeline manager encapsulates timeline/physx stepping; behavior preserved
+        self._timeline_manager = TimelineManager(self)
         
     def initialize(self):
-        """Initialize USD Physics Controller"""
+        """Initialize using minimal Kit approach"""
         try:
-            print("=== INITIALIZING USD PHYSICS CONTROLLER ===")
-            carb.log_info("Initializing USD Physics Controller...")
-            self.stage = omni.usd.get_context().get_stage()
+            # Check if already initialized to prevent multiple initializations
+            if self.physics_enabled:
+                print("🔧 Physics already initialized - skipping")
+                return True
+                
+            print("=== INITIALIZING USD PHYSICS (MINIMAL KIT APPROACH) ===")
+            
+            # Get USD stage
+            usd_context = omni.usd.get_context()
+            self.stage = usd_context.get_stage()
+            
             if not self.stage:
-                print("ERROR: No USD stage available")
-                carb.log_error("No USD stage available")
+                print("❌ No USD stage available")
                 return False
             
-            print(f"USD stage found: {self.stage}")
-            carb.log_info(f"USD stage found: {self.stage}")
-            print(f"Stage root path: {self.stage.GetPseudoRoot().GetPath()}")
-            carb.log_info(f"Stage root path: {self.stage.GetPseudoRoot().GetPath()}")
+            print(f"✅ USD stage found: {self.stage}")
             
-            # Debug: List all prims in the stage (only first 10 to avoid spam)
-            print("Listing first 10 prims in stage:")
-            carb.log_info("Listing first 10 prims in stage:")
-            count = 0
-            for prim in self.stage.Traverse():
-                if count < 10:
-                    print(f"  Prim: {prim.GetPath()} (name: {prim.GetName()})")
-                    carb.log_info(f"  Prim: {prim.GetPath()} (name: {prim.GetName()})")
-                    count += 1
-                else:
-                    break
-            
-            # Find player and ground objects
-            print("Looking for Player object...")
-            carb.log_info("Looking for Player object...")
-            self.player_prim = self._find_player_object()
-            if self.player_prim:
-                print(f"Player object found: {self.player_prim.GetPath()}")
-                carb.log_info(f"Player object found: {self.player_prim.GetPath()}")
-            else:
-                print("ERROR: No Player object found for Physics Controller")
-                carb.log_error("No Player object found for Physics Controller")
+            # Get timeline interface
+            self.timeline = omni.timeline.get_timeline_interface()
+            if not self.timeline:
+                print("❌ Timeline interface not available")
                 return False
             
-            print("Looking for ground asset...")
-            carb.log_info("Looking for ground asset...")
-            self.ground_prim = self._find_ground_asset()
-            if self.ground_prim:
-                print(f"Ground asset found: {self.ground_prim.GetPath()}")
-                carb.log_info(f"Ground asset found: {self.ground_prim.GetPath()}")
+            print("✅ Timeline interface found")
+            
+            # Get timeline events for proper PhysX integration
+            self._timeline_events = self.timeline.get_timeline_event_stream()
+            if not self._timeline_events:
+                print("❌ Timeline events not available")
+                return False
+            
+            print("✅ Timeline events found")
+            
+            # Get PhysX interface
+            self.physx_interface = omni.physx.get_physx_interface()
+            if not self.physx_interface:
+                print("❌ PhysX interface not available")
+                return False
+            
+            print("✅ PhysX interface found")
+            # Bind timeline manager interfaces once timeline/events/physx are available
+            try:
+                self._timeline_manager.bind_interfaces(self.timeline, self._timeline_events, self.physx_interface)
+            except Exception:
+                pass
+            
+            # Find player prim
+            self.player_prim = self._find_player_prim()
+            if not self.player_prim:
+                print("❌ Player prim not found")
+                return False
+            
+            print(f"✅ Player prim found: {self.player_prim.GetPath()}")
+            
+            # Setup USD Physics
+            if self._setup_usd_physics():
+                print("✅ USD Physics setup completed")
+                
+                # Verify terrain collision configuration during initialization
+                print("🔧 Verifying terrain collision configuration during initialization...")
+                self._verify_terrain_collision()
+                
+                return True
             else:
-                print("WARNING: No ground asset found - physics may not work properly")
-                carb.log_warn("No ground asset found - physics may not work properly")
-            
-            # Set up physics scene using USD Physics
-            print("Setting up physics scene...")
-            carb.log_info("Setting up physics scene...")
-            self._setup_physics_scene()
-            
-            # Set up player as capsule for physics
-            print("Setting up player capsule...")
-            carb.log_info("Setting up player capsule...")
-            self._setup_player_capsule()
-            
-            # Set up ground physics
-            if self.ground_prim:
-                print("Setting up ground physics...")
-                carb.log_info("Setting up ground physics...")
-                self._setup_ground_physics()
-            
-            # Enable USD Physics Controller
-            print("Enabling physics controller...")
-            carb.log_info("Enabling physics controller...")
-            self._enable_physics_controller()
-            
-            self.physics_enabled = True
-            print("USD Physics Controller initialized successfully")
-            carb.log_info("USD Physics Controller initialized successfully")
-            return True
-            
+                print("❌ Failed to setup USD Physics")
+                return False
+                
         except Exception as e:
-            carb.log_error(f"Error initializing USD Physics Controller: {e}")
+            print(f"❌ Error initializing USD Physics: {e}")
             import traceback
-            carb.log_error(f"Traceback: {traceback.format_exc()}")
+            traceback.print_exc()
             return False
     
-    def cleanup(self):
-        """Cleanup physics controller"""
-        try:
-            self.physics_enabled = False
-            self.physics_controller_enabled = False
-            self.physics_controller = None
-            carb.log_info("Physics Controller cleaned up")
-            
-        except Exception as e:
-            carb.log_error(f"Error cleaning up Physics Controller: {e}")
+    def _find_player_prim(self):
+        """Find the player prim in the stage"""
+        possible_paths = [
+            "/World/Player",
+            "/main_scene/Player", 
+            "/Player",
+            "/World/main_scene/Player"
+        ]
+        
+        for path in possible_paths:
+            prim = self.stage.GetPrimAtPath(path)
+            if prim and prim.IsValid():
+                print(f"✅ Found player at: {path}")
+                return prim
+        
+        print("❌ Player prim not found in stage")
+        return None
     
-    def _setup_physics_scene(self):
-        """Set up physics scene using USD Physics"""
-        try:
-            # Create physics scene
-            scene_path = "/World/physicsScene"
-            if not self.stage.GetPrimAtPath(scene_path):
-                UsdGeom.Xform.Define(self.stage, scene_path)
+    def _find_player_collision_prim(self):
+        """Find the player collision capsule prim for physics"""
+        if not self.player_prim:
+            return None
             
-            # Create physics scene using USD Physics API
-            physics = UsdPhysics.Scene.Define(self.stage, scene_path)
-            physics.CreateGravityDirectionAttr().Set(Gf.Vec3f(0, -1, 0))
-            physics.CreateGravityMagnitudeAttr().Set(981.0)  # cm/s^2 if stage metersPerUnit=0.01
-            
-            self.physics_scene = self.stage.GetPrimAtPath(scene_path)
-            carb.log_info("USD Physics scene setup complete")
-            
-        except Exception as e:
-            carb.log_error(f"Error setting up physics scene: {e}")
+        # Try to find the collision capsule
+        collision_paths = [
+            f"{self.player_prim.GetPath()}/model/collision_capsule",
+            f"{self.player_prim.GetPath()}/model/player_model/collision_capsule",
+            f"{self.player_prim.GetPath()}/collision_capsule"
+        ]
+        
+        for path in collision_paths:
+            prim = self.stage.GetPrimAtPath(path)
+            if prim and prim.IsValid():
+                print(f"✅ Found player collision capsule at: {path}")
+                return prim
+        
+        print("❌ Player collision capsule not found")
+        return None
     
-    def _setup_player_capsule(self):
-        """Set up player as capsule for physics"""
+    def _setup_usd_physics(self):
+        """Setup USD Physics using standard Kit approach"""
         try:
-            if not self.player_prim:
-                return
+            print("🔧 Setting up USD Physics attributes on player...")
             
-            carb.log_info(f"Setting up player capsule for: {self.player_prim.GetPath()}")
+            # Ensure we have the collision prim (for shape), but use Player as the rigid body
+            collision_prim = self._find_player_collision_prim()
+            if not collision_prim:
+                print("❌ No collision geometry found for player - physics won't work!")
+                return False
             
-            # Create capsule geometry
-            capsule_path = f"{self.player_prim.GetPath()}/Capsule"
-            capsule_prim = self.stage.GetPrimAtPath(capsule_path)
-            if not capsule_prim or not capsule_prim.IsValid():
-                # Create capsule geometry
-                omni.kit.commands.execute(
-                    "CreatePrimWithDefaultXform",
-                    prim_type="Capsule",
-                    prim_path=capsule_path
-                )
-                capsule_prim = self.stage.GetPrimAtPath(capsule_path)
+            # The rigid body should be the Player Xform
+            self.body_prim = self.player_prim
             
-            if capsule_prim:
-                # Set capsule dimensions
-                capsule_prim.CreateAttribute("radius", Sdf.ValueTypeNames.Float).Set(self.player_radius)
-                capsule_prim.CreateAttribute("height", Sdf.ValueTypeNames.Float).Set(self.player_height)
-                
-                # Create collision API for capsule
-                UsdPhysics.CollisionAPI.Apply(capsule_prim)
-                
-                carb.log_info("Player capsule setup complete")
+            # Apply CollisionAPI on the collision prim
+            coll_api = UsdPhysics.CollisionAPI.Apply(collision_prim)
+            if coll_api:
+                print("✅ CollisionAPI applied on collision prim")
             
-        except Exception as e:
-            carb.log_error(f"Error setting up player capsule: {e}")
-    
-    def _setup_ground_physics(self):
-        """Set up ground physics"""
-        try:
-            if not self.ground_prim:
-                return
+            # Apply RigidBodyAPI on Player
+            rigid_body_api = UsdPhysics.RigidBodyAPI.Apply(self.body_prim)
+            if not rigid_body_api:
+                print("❌ Failed to apply RigidBodyAPI to Player")
+                return False
+            print("✅ RigidBodyAPI applied to Player")
             
-            # Create collision API for ground
-            UsdPhysics.CollisionAPI.Apply(self.ground_prim)
+            # Enable and configure
+            rigid_body_api.CreateRigidBodyEnabledAttr().Set(True)
+            rigid_body_api.CreateKinematicEnabledAttr().Set(False)  # Dynamic body for gravity response
+            rigid_body_api.CreateStartsAsleepAttr().Set(False)
+            print("✅ Rigid body enabled, kinematic=False, startsAsleep=False")
             
-            carb.log_info("Ground physics setup complete")
+            # Mass/Material on Player
+            mass_api = UsdPhysics.MassAPI.Apply(self.body_prim)
+            if mass_api:
+                mass_api.CreateMassAttr().Set(70.0)
+                print("✅ MassAPI applied (70kg)")
             
-        except Exception as e:
-            carb.log_error(f"Error setting up ground physics: {e}")
-    
-    def _enable_physics_controller(self):
-        """Enable USD Physics Controller"""
-        try:
-            # Enable physics on player capsule
-            capsule_path = f"{self.player_prim.GetPath()}/Capsule"
-            capsule_prim = self.stage.GetPrimAtPath(capsule_path)
-            
-            if capsule_prim:
-                # Apply rigid body physics to the player capsule
-                rigid_body_api = UsdPhysics.RigidBodyAPI.Apply(capsule_prim)
-                
-                # Set mass for dynamic body
-                mass_api = UsdPhysics.MassAPI.Apply(capsule_prim)
-                mass_attr = mass_api.GetMassAttr()
-                if mass_attr:
-                    mass_attr.Set(70.0)  # 70kg player
-                else:
-                    capsule_prim.CreateAttribute("physics:mass", Sdf.ValueTypeNames.Float).Set(70.0)
-                
-                # Create collision API for capsule
-                collision_api = UsdPhysics.CollisionAPI.Apply(capsule_prim)
-                
-                # Set physics material
-                material_api = UsdPhysics.MaterialAPI.Apply(capsule_prim)
+            material_api = UsdPhysics.MaterialAPI.Apply(self.body_prim)
+            if material_api:
                 material_api.CreateStaticFrictionAttr().Set(0.5)
                 material_api.CreateDynamicFrictionAttr().Set(0.5)
                 material_api.CreateRestitutionAttr().Set(0.1)
-                
-                # Set up physics scene reference
-                if hasattr(self, 'physics_scene') and self.physics_scene:
-                    # Add the rigid body to the physics scene
-                    scene_prim = self.physics_scene
-                    if scene_prim:
-                        # Create a reference to the rigid body in the physics scene
-                        scene_prim.CreateRelationship("physics:rigidBodies").AddTarget(capsule_prim.GetPath())
-                
-                # Mark as USD Physics rigid body
-                self.physics_controller = "usd_physics"
-                self.physics_controller_enabled = True
-                carb.log_info("USD Physics rigid body enabled successfully")
-                
-                # Verify the setup
-                if rigid_body_api:
-                    carb.log_info("RigidBodyAPI applied successfully")
-                if mass_api:
-                    carb.log_info("MassAPI applied successfully")
-                if collision_api:
-                    carb.log_info("CollisionAPI applied successfully")
-                
-            else:
-                carb.log_error("Player capsule not found for Physics Controller")
-                
+                print("✅ MaterialAPI applied (friction: 0.5, restitution: 0.1)")
+            
+            # Hybrid approach - dynamic body with rotation constraints for FPS movement
+            print("✅ Hybrid approach - dynamic body with rotation constraints")
+            
+            # Add rotation constraints to prevent rolling
+            try:
+                rigid_body_api.CreateAngularVelocityAttr().Set((0, 0, 0))  # Lock rotation
+                print("✅ Angular velocity locked to prevent rolling")
+            except Exception as e:
+                print(f"⚠️ Could not set angular velocity: {e}")
+            
+            # Try to add angular damping (if available)
+            try:
+                # Note: CreateAngularDampingAttr might not exist in all USD Physics versions
+                if hasattr(rigid_body_api, 'CreateAngularDampingAttr'):
+                    rigid_body_api.CreateAngularDampingAttr().Set(1.0)  # High damping
+                    print("✅ Angular damping set to prevent rolling")
+                else:
+                    print("⚠️ Angular damping not available in this USD Physics version")
+            except Exception as e:
+                print(f"⚠️ Could not set angular damping: {e}")
+            
+            # Debug: Check what collision shape is actually being used
+            if self.body_prim:
+                collision_prim = self.stage.GetPrimAtPath(f"{self.body_prim.GetPath()}/model/collision_capsule")
+                if collision_prim:
+                    print(f"🔧 Collision prim type: {collision_prim.GetTypeName()}")
+                    if collision_prim.IsA(UsdGeom.Cube):
+                        print("✅ Using Cube collision shape")
+                        # Check if the cube has the right dimensions
+                        if hasattr(collision_prim, 'GetSizeAttr'):
+                            size_attr = collision_prim.GetSizeAttr()
+                            if size_attr:
+                                size = size_attr.Get()
+                                print(f"🔧 Cube size: {size}")
+                        if hasattr(collision_prim, 'GetHeightAttr'):
+                            height_attr = collision_prim.GetHeightAttr()
+                            if height_attr:
+                                height = height_attr.Get()
+                                print(f"🔧 Cube height: {height}")
+                    elif collision_prim.IsA(UsdGeom.Capsule):
+                        print("⚠️ Still using Capsule collision shape - box change not applied")
+                    else:
+                        print(f"🔧 Unknown collision shape: {collision_prim.GetTypeName()}")
+                else:
+                    print("❌ Collision prim not found")
+            
+            return True
+            
         except Exception as e:
-            carb.log_error(f"Error enabling Physics Controller: {e}")
+            print(f"❌ Error setting up USD Physics: {e}")
             import traceback
-            carb.log_error(f"Traceback: {traceback.format_exc()}")
+            traceback.print_exc()
+            return False
     
     def apply_movement(self, direction, speed_multiplier=1.0):
-        """Apply movement using USD Physics Controller"""
+        """Apply movement: delegate to movement manager (behavior preserved)."""
+        self._movement_manager.apply_movement(direction, speed_multiplier)
+    
+    def initialize_physics_manually(self):
+        """Manually initialize physics (for button control)"""
         try:
-            if not self.physics_enabled or not self.physics_controller_enabled:
-                carb.log_warn("USD Physics Controller not enabled - cannot apply movement")
+            print("🔧 Manually initializing physics...")
+            if self.initialize():
+                print("✅ Physics initialized manually")
+                
+                # Try to initialize character controller if available
+                if self.character_controller:
+                    print("🔧 Initializing character controller...")
+                    if self.character_controller.initialize():
+                        print("✅ Character controller initialized successfully")
+                    else:
+                        print("⚠️ Character controller initialization failed - using fallback approach")
+                        self.character_controller = None
+                
+                return True
+            else:
+                print("❌ Failed to initialize physics manually")
+                return False
+        except Exception as e:
+            print(f"❌ Error initializing physics manually: {e}")
+            return False
+    
+    def _apply_direct_movement(self, direction, speed_multiplier):
+        """Apply movement using direct position manipulation (pre-physics only)."""
+        try:
+            if not self.player_prim:
+                print("❌ Player prim not found for direct movement")
                 return
             
-            # Calculate movement velocity
-            movement_velocity = direction * self.movement_speed * speed_multiplier
-            
-            # Apply movement using USD Physics Controller
-            self._apply_physics_movement(movement_velocity)
+            direct_move(self.player_prim, direction, self.movement_speed, 1.0/60.0, speed_multiplier)
+            print("✅ Direct position movement applied")
             
         except Exception as e:
-            carb.log_error(f"Error applying movement: {e}")
-            import traceback
-            carb.log_error(f"Traceback: {traceback.format_exc()}")
+            print(f"❌ Error applying direct movement: {e}")
+    
+    def _apply_direct_jump(self):
+        """Apply jump using direct position manipulation (when physics is stopped)"""
+        try:
+            if not self.player_prim:
+                print("❌ Player prim not found for direct jump")
+                return
+            
+            # Get current position
+            import omni.usd
+            from pxr import UsdGeom
+            xform = UsdGeom.Xformable(self.player_prim)
+            translate_op = xform.GetTranslateOp()
+            if translate_op:
+                current_pos = translate_op.Get()
+                # Apply jump by moving up (jump_velocity is a float, not a tuple)
+                jump_height = 50.0  # Fixed jump height for direct movement
+                new_pos = (current_pos[0], current_pos[1] + jump_height, current_pos[2])
+                translate_op.Set(new_pos)
+                print("✅ Direct jump applied (position moved up)")
+            else:
+                print("❌ No translate operation found for direct jump")
+            
+        except Exception as e:
+            print(f"❌ Error applying direct jump: {e}")
+    
+    def _reset_character_position(self):
+        """Reset character to safe position when physics is stopped"""
+        try:
+            if not self.player_prim:
+                print("❌ Player prim not found for position reset")
+                return
+            
+            # Get the original position from the USD file
+            from pxr import UsdGeom
+            xform = UsdGeom.Xformable(self.player_prim)
+            translate_op = xform.GetTranslateOp()
+            
+            if translate_op:
+                # Reset to a safe ground level position
+                # You can adjust these coordinates as needed
+                safe_position = (409026.5102730202, 1000.0, 217958.96407847072)  # Above ground level
+                translate_op.Set(safe_position)
+                print("✅ Character position reset to safe location")
+            else:
+                print("❌ No translate operation found for position reset")
+                
+        except Exception as e:
+            print(f"❌ Error resetting character position: {e}")
+    
+    def _apply_usd_physics_movement(self, direction, speed_multiplier):
+        """Apply movement using Character Controller approach"""
+        try:
+            # Use Player prim for movement
+            target_prim = self.player_prim
+            if not target_prim:
+                print("❌ No Player prim for physics movement")
+                return
+            
+            rigid_body_api = UsdPhysics.RigidBodyAPI.Get(self.stage, target_prim.GetPath())
+            if not rigid_body_api:
+                print("❌ RigidBodyAPI not found on Player")
+                return
+            
+            # Check if this is a kinematic body (character controller)
+            is_kinematic = rigid_body_api.GetKinematicEnabledAttr().Get()
+            
+            if is_kinematic:
+                # Character Controller: Use direct position control for smooth FPS movement
+                print("🔧 Character controller - using direct position movement")
+                self._apply_direct_movement(direction, speed_multiplier)
+            else:
+                # Dynamic body: Use physics velocity control with rotation constraints
+                print("🔧 Dynamic body - using physics velocity control with rotation constraints")
+                if not self.timeline.is_playing():
+                    print("⚠️ Timeline not playing - starting timeline (movement)")
+                    self.timeline.play()
+                    time.sleep(0.05)
+                
+                # Apply movement with rotation constraints
+                self._apply_physics_movement_with_constraints(target_prim, direction, speed_multiplier)
+                print("✅ USD Physics velocity set with rotation constraints")
+            
+        except Exception as e:
+            print(f"❌ Error applying USD Physics movement: {e}")
+    
+    def _apply_physics_movement_with_constraints(self, target_prim, direction, speed_multiplier):
+        """Apply physics movement with rotation constraints to prevent rolling"""
+        try:
+            # Apply movement using physics velocity
+            physx_move(self.stage, target_prim, direction, self.movement_speed, speed_multiplier)
+            
+            # Constantly lock rotation to prevent rolling
+            rigid_body_api = UsdPhysics.RigidBodyAPI.Get(self.stage, target_prim.GetPath())
+            if rigid_body_api:
+                try:
+                    # Lock angular velocity to prevent rolling
+                    rigid_body_api.CreateAngularVelocityAttr().Set((0, 0, 0))
+                except Exception as e:
+                    print(f"⚠️ Could not lock angular velocity: {e}")
+            
+        except Exception as e:
+            print(f"❌ Error applying physics movement with constraints: {e}")
     
     def apply_jump(self):
-        """Apply jump using USD Physics Controller"""
-        try:
-            if not self.physics_enabled or not self.physics_controller_enabled:
-                carb.log_warn("USD Physics Controller not enabled - cannot apply jump")
-                return
-            
-            if not self.is_grounded:
-                carb.log_info("Player not grounded - cannot jump")
-                return
-            
-            # Apply jump using USD Physics Controller
-            self._apply_physics_jump()
-            carb.log_info("Player jumped with USD Physics!")
-            
-        except Exception as e:
-            carb.log_error(f"Error applying jump: {e}")
+        """Apply jump: delegate to movement manager (behavior preserved)."""
+        self._movement_manager.apply_jump()
     
-    def update_physics(self, delta_time=1.0/60.0):
-        """Update USD Physics Controller physics"""
+    def start_physics_simulation(self):
+        """Start physics simulation using character controller > timeline-driven approach"""
         try:
-            if not self.physics_enabled or not self.physics_controller_enabled:
-                return
+            print("🔧 Starting physics simulation (character controller > timeline-driven approach)")
+            self._physics_requested = True
+            self.physics_enabled = True  # Set physics as enabled when starting simulation
             
-            # USD Physics handles physics automatically
-            # We just need to check ground collision state
-            self._check_ground_collision()
+            # Try character controller first if available
+            if self.character_controller:
+                print("🔧 Attempting character controller physics simulation...")
+                if self.character_controller.start_physics_simulation():
+                    print("✅ Character controller physics simulation started successfully")
+                    return True
+                else:
+                    print("⚠️ Character controller physics simulation failed - using fallback approach")
             
-        except Exception as e:
-            carb.log_error(f"Error updating physics: {e}")
-    
-    def _apply_physics_movement(self, velocity):
-        """Apply movement using USD Physics Controller"""
-        try:
-            if not self.physics_controller:
-                carb.log_warn("USD Physics Controller not available")
-                return
+            # Fallback to timeline-driven approach
             
-            # Use USD Physics only - no fallbacks
-            if self.physics_controller == "usd_physics":
-                # Apply forces to USD Physics rigid body
-                self._apply_usd_physics_movement(velocity)
+            # Setup timeline-PhysX bridge
+            if self._setup_timeline_physx_bridge():
+                # Delegate timeline configuration & play to TimelineManager
+                return self._timeline_manager.configure_and_play(self.stage)
             else:
-                carb.log_error("USD Physics not properly initialized")
-            
-        except Exception as e:
-            carb.log_error(f"Error applying Physics Controller movement: {e}")
-    
-    def _apply_physics_jump(self):
-        """Apply jump using USD Physics Controller"""
-        try:
-            if not self.physics_controller:
-                carb.log_warn("USD Physics Controller not available")
-                return
-            
-            # Use USD Physics only - no fallbacks
-            if self.physics_controller == "usd_physics":
-                # Apply impulse to USD Physics rigid body
-                self._apply_usd_physics_jump()
-            else:
-                carb.log_error("USD Physics not properly initialized")
-            
-            self.is_grounded = False
-            
-        except Exception as e:
-            carb.log_error(f"Error applying Physics Controller jump: {e}")
-    
-    def _check_ground_collision(self):
-        """Check ground collision using USD Physics Controller"""
-        try:
-            if not self.physics_controller_enabled or not self.physics_controller:
-                self.is_grounded = False
-                return
-            
-            # Use USD Physics only - no fallbacks
-            if self.physics_controller == "usd_physics":
-                # Check ground collision for USD Physics
-                self._check_usd_physics_ground_collision()
-            else:
-                carb.log_error("USD Physics not properly initialized")
-                self.is_grounded = False
+                print("❌ Failed to setup timeline-PhysX bridge")
+                return False
                 
         except Exception as e:
-            carb.log_error(f"Error checking ground collision: {e}")
-            self.is_grounded = False
+            print(f"❌ Error starting physics simulation: {e}")
+            import traceback
+            traceback.print_exc()
+            return False
     
-    def _apply_usd_physics_movement(self, velocity):
-        """Apply movement to USD Physics rigid body"""
+    def _setup_timeline_physx_bridge(self):
+        """Setup timeline-PhysX bridge for proper integration (delegated)."""
+        return self._timeline_manager.setup_bridge()
+    
+    # --- helpers to be robust across enum/payload variants ---
+    def _is(self, event, name: str) -> bool:
+        import omni.timeline as tl
+        et = getattr(tl.TimelineEventType, name, None)
+        if et is None:
+            return False
+        val = getattr(et, "value", et)  # handle int-valued enums
+        return event.type == val
+
+    def _dt_from(self, event) -> float:
+        # newer builds: event.payload.get("dt"); older: event.data (float)
         try:
-            # For now, skip USD Physics and use direct movement
-            # USD Physics integration is complex and not working properly
-            carb.log_info("Using direct movement instead of USD Physics")
-            self._apply_direct_player_movement(velocity)
-            return
+            payload = getattr(event, "payload", None) or {}
+            return float(payload.get("dt", 0.0))
+        except Exception:
+            try:
+                return float(getattr(event, "data", 0.0))
+            except Exception:
+                return 0.0
+    
+    def _on_timeline_event(self, event):
+        """Delegate to TimelineManager for timeline event handling."""
+        return self._timeline_manager._on_timeline_event(event)
+    
+    def _on_physx_step(self, dt):
+        """Delegate to TimelineManager for PhysX step handling."""
+        return self._timeline_manager._on_physx_step(dt)
+    
+    def _verify_physics_scene(self):
+        """Verify and fix PhysicsScene configuration and gravity settings"""
+        try:
+            print("🔧 Verifying and fixing PhysicsScene configuration...")
             
-            # Apply forces to the player USD Physics rigid body
-            capsule_path = f"{self.player_prim.GetPath()}/Capsule"
-            capsule_prim = self.stage.GetPrimAtPath(capsule_path)
-            
-            if capsule_prim:
-                # Get current player position for debugging
-                player_xform = UsdGeom.Xformable(self.player_prim)
-                if player_xform:
-                    translate_op = player_xform.GetTranslateOp()
-                    if translate_op:
-                        current_pos = translate_op.Get()
-                        print(f"Player position before: {current_pos}")
+            # Check if PhysicsScene exists - try both possible paths
+            if self.stage:
+                from pxr import UsdPhysics
+                physics_scene = UsdPhysics.Scene.Get(self.stage, "/World/physicsScene")
+                if not physics_scene:
+                    physics_scene = UsdPhysics.Scene.Get(self.stage, "/main_scene/physicsScene")
+                    if physics_scene:
+                        print("✅ PhysicsScene found at /main_scene/physicsScene")
+                    else:
+                        print("❌ PhysicsScene not found at /World/physicsScene or /main_scene/physicsScene")
+                        return
+                else:
+                    print("✅ PhysicsScene found at /World/physicsScene")
+                    
+                    # Check and fix gravity direction
+                    gravity_attr = physics_scene.GetGravityDirectionAttr()
+                    if gravity_attr:
+                        gravity = gravity_attr.Get()
+                        print(f"🔧 Current gravity direction: {gravity}")
+                        
+                        # Fix gravity if it's (0, 0, 0)
+                        if gravity == (0, 0, 0):
+                            print("🔧 Fixing gravity direction to (0, -1, 0)")
+                            gravity_attr.Set((0, -1, 0))
+                            print("✅ Gravity direction set to (0, -1, 0)")
+                        else:
+                            print(f"✅ Gravity direction is already set: {gravity}")
+                    
+                    # Try to use Fabric API for physics scene binding
+                    try:
+                        import omni.fabric
+                        fabric = omni.fabric.get_fabric_interface()
+                        if fabric:
+                            print("🔧 Using Fabric API for physics scene binding")
+                            # Try to bind player to physics scene via Fabric
+                            player_path = "/main_scene/Player"
+                            physics_scene_path = "/World/physicsScene"
+                            
+                            # Check if player is in physics scene via Fabric
+                            if hasattr(fabric, 'get_physics_scene'):
+                                scene = fabric.get_physics_scene(physics_scene_path)
+                                if scene:
+                                    print(f"✅ Fabric physics scene found: {scene}")
+                                else:
+                                    print("⚠️ Fabric physics scene not found")
+                            
+                            # Try to add player to physics scene via Fabric
+                            if hasattr(fabric, 'add_rigid_body'):
+                                try:
+                                    fabric.add_rigid_body(player_path, physics_scene_path)
+                                    print("✅ Added player to physics scene via Fabric")
+                                except Exception as e:
+                                    print(f"⚠️ Could not add player via Fabric: {e}")
+                        else:
+                            print("⚠️ Fabric interface not available")
+                    except Exception as e:
+                        print(f"⚠️ Fabric API not available: {e}")
+                    
+                    # Alternative approach: Force player to be recognized by physics system
+                    try:
+                        print("🔧 Attempting to force player recognition by physics system...")
+                        
+                        # Try to get the player's rigid body directly from PhysX
+                        if hasattr(self.physx_interface, 'get_rigid_body'):
+                            try:
+                                rigid_body = self.physx_interface.get_rigid_body("/main_scene/Player")
+                                if rigid_body:
+                                    print("✅ Player rigid body found in PhysX")
+                                else:
+                                    print("⚠️ Player rigid body not found in PhysX")
+                            except Exception as e:
+                                print(f"⚠️ Could not get player rigid body: {e}")
+                        
+                        # Try to force the player to be active in physics
+                        if hasattr(self.physx_interface, 'set_rigid_body_active'):
+                            try:
+                                self.physx_interface.set_rigid_body_active("/main_scene/Player", True)
+                                print("✅ Player set as active in PhysX")
+                            except Exception as e:
+                                print(f"⚠️ Could not set player active: {e}")
+                        
+                        # Try to force the player to wake up
+                        if hasattr(self.physx_interface, 'wake_up_rigid_body'):
+                            try:
+                                self.physx_interface.wake_up_rigid_body("/main_scene/Player")
+                                print("✅ Player woken up in PhysX")
+                            except Exception as e:
+                                print(f"⚠️ Could not wake up player: {e}")
+                                
+                    except Exception as e:
+                        print(f"⚠️ Error forcing player recognition: {e}")
+                    
+                    # Direct PhysX object creation approach
+                    try:
+                        print("🔧 Attempting direct PhysX object creation...")
+                        
+                        # Try to create a rigid body directly in PhysX
+                        if hasattr(self.physx_interface, 'create_rigid_body'):
+                            try:
+                                # Create rigid body with physics properties
+                                rigid_body = self.physx_interface.create_rigid_body(
+                                    "/main_scene/Player",
+                                    mass=70.0,
+                                    kinematic=False,
+                                    starts_asleep=False
+                                )
+                                print("✅ Player rigid body created directly in PhysX")
+                            except Exception as e:
+                                print(f"⚠️ Could not create rigid body directly: {e}")
+                        
+                        # Try to add rigid body to physics scene
+                        if hasattr(self.physx_interface, 'add_rigid_body_to_scene'):
+                            try:
+                                self.physx_interface.add_rigid_body_to_scene("/main_scene/Player", "/World/physicsScene")
+                                print("✅ Player added to physics scene directly")
+                            except Exception as e:
+                                print(f"⚠️ Could not add player to scene directly: {e}")
+                        
+                        # Try to force physics scene to recognize the player
+                        if hasattr(self.physx_interface, 'force_physics_scene_update'):
+                            try:
+                                self.physx_interface.force_physics_scene_update("/World/physicsScene")
+                                print("✅ Physics scene forced to update")
+                            except Exception as e:
+                                print(f"⚠️ Could not force physics scene update: {e}")
+                                
+                    except Exception as e:
+                        print(f"⚠️ Error in direct PhysX object creation: {e}")
+                    
+                    # Set time steps per second
+                    try:
+                        physics_scene.CreateTimeStepsPerSecondAttr(60.0)
+                        print("✅ Physics time steps per second set to 60")
+                    except Exception as e:
+                        print(f"⚠️ Could not set time steps per second: {e}")
+                    
+                    # Check if player is bound to physics scene
+                    player_prim = self.stage.GetPrimAtPath("/main_scene/Player")
+                    if player_prim:
+                        # Check if player has physics scene relationship
+                        physics_scene_rel = player_prim.GetRelationship("physics:simulationOwner")
+                        if physics_scene_rel:
+                            targets = physics_scene_rel.GetTargets()
+                            print(f"🔧 Player physics scene targets: {targets}")
+                            
+                            # If targets are empty, add the physics scene
+                            if not targets:
+                                print("🔧 Player has empty physics scene targets - fixing this!")
+                                try:
+                                    physics_scene_rel.AddTarget("/World/physicsScene")
+                                    print("✅ Added /World/physicsScene to player targets")
+                                except Exception as e:
+                                    print(f"⚠️ Could not add physics scene target: {e}")
+                        else:
+                            print("⚠️ Player has no physics:simulationOwner relationship")
+                            # Try to create the relationship
+                            try:
+                                physics_scene_rel = player_prim.CreateRelationship("physics:simulationOwner")
+                                physics_scene_rel.AddTarget("/World/physicsScene")
+                                print("✅ Created physics:simulationOwner relationship")
+                            except Exception as e:
+                                print(f"⚠️ Could not create physics scene relationship: {e}")
+                    
+                    # Verify terrain collision configuration
+                    self._verify_terrain_collision()
+                    
+                    # Also ensure the player has the correct physics APIs
+                    try:
+                        from pxr import UsdPhysics
+                        # Ensure RigidBodyAPI is applied
+                        rigid_body_api = UsdPhysics.RigidBodyAPI.Apply(player_prim)
+                        print("✅ Ensured RigidBodyAPI is applied to player")
+                        
+                        # Ensure CollisionAPI is applied to collision prim
+                        collision_prim = self.stage.GetPrimAtPath("/main_scene/Player/model/collision_capsule")
+                        if collision_prim:
+                            collision_api = UsdPhysics.CollisionAPI.Apply(collision_prim)
+                            print("✅ Ensured CollisionAPI is applied to collision prim")
+                    except Exception as e:
+                        print(f"⚠️ Could not ensure physics APIs: {e}")
+            else:
+                print("❌ No USD stage available for PhysicsScene verification")
                 
-                # Check if the capsule has proper physics setup
-                rigid_body_api = UsdPhysics.RigidBodyAPI.Get(self.stage, capsule_path)
-                if not rigid_body_api:
-                    carb.log_error("Capsule does not have RigidBodyAPI - physics not properly set up")
-                    # Try to apply movement directly to player prim as fallback
-                    self._apply_direct_player_movement(velocity)
+        except Exception as e:
+            print(f"❌ Error verifying PhysicsScene: {e}")
+
+    def _verify_terrain_collision(self):
+        """Dynamic collision discovery for complex USD structures"""
+        try:
+            print("🔧 Dynamic collision discovery for complex USD structures...")
+            
+            # Find physics scene dynamically
+            physics_scene_prim = self._find_physics_scene()
+            if not physics_scene_prim:
+                print("❌ No physics scene found")
+                return
+            
+            print(f"✅ Physics scene found at: {physics_scene_prim.GetPath()}")
+            
+            # Discover all collision objects dynamically
+            collision_objects = self._discover_collision_objects()
+            print(f"🔧 Found {len(collision_objects)} potential collision objects")
+            
+            # Configure collision objects for physics
+            configured_count = 0
+            for obj_path, obj_prim in collision_objects.items():
+                if self._configure_collision_object(obj_prim, physics_scene_prim):
+                    configured_count += 1
+                    print(f"✅ Configured collision object: {obj_path}")
+                else:
+                    print(f"⚠️ Failed to configure collision object: {obj_path}")
+            
+            print(f"✅ Successfully configured {configured_count}/{len(collision_objects)} collision objects")
+            
+        except Exception as e:
+            print(f"❌ Error in dynamic collision discovery: {e}")
+    
+    def _find_physics_scene(self):
+        """Dynamically find physics scene in the USD stage"""
+        try:
+            # Search for physics scene recursively
+            def find_physics_scene_recursive(prim, depth=0):
+                if depth > 10:  # Limit recursion depth
+                    return None
+                
+                # Check if this prim is a physics scene
+                if prim.GetTypeName() == "PhysicsScene":
+                    return prim
+                
+                # Search children
+                for child in prim.GetChildren():
+                    result = find_physics_scene_recursive(child, depth + 1)
+                    if result:
+                        return result
+                
+                return None
+            
+            # Start from root
+            root_prim = self.stage.GetPseudoRoot()
+            return find_physics_scene_recursive(root_prim)
+            
+        except Exception as e:
+            print(f"❌ Error finding physics scene: {e}")
+            return None
+    
+    def _discover_collision_objects(self):
+        """Dynamically discover all potential collision objects in the USD stage"""
+        collision_objects = {}
+        
+        try:
+            def discover_recursive(prim, depth=0):
+                if depth > 5:  # Limit recursion depth to avoid spam
                     return
                 
-                # Apply movement using USD Physics linear velocity
-                # This is the correct way to move a USD Physics rigid body
-                linear_velocity_attr = capsule_prim.CreateAttribute("physics:linearVelocity", Sdf.ValueTypeNames.Vector3f)
-                if linear_velocity_attr:
-                    # Set the linear velocity directly (this moves the rigid body)
-                    velocity_vector = Gf.Vec3f(velocity)
-                    linear_velocity_attr.Set(velocity_vector)
-                    print(f"Set linear velocity: {velocity_vector}")
-                    
-                    # Also apply a small force to maintain movement
-                    force_attr = capsule_prim.CreateAttribute("physics:force", Sdf.ValueTypeNames.Vector3f)
-                    if force_attr:
-                        # Apply a small force to help maintain movement
-                        force_vector = Gf.Vec3f(velocity) * 10.0  # Smaller force multiplier
-                        force_attr.Set(force_vector)
-                        print(f"Applied force: {force_vector}")
-                else:
-                    carb.log_error("Failed to create linear velocity attribute")
-                    # Try to apply movement directly to player prim as fallback
-                    self._apply_direct_player_movement(velocity)
+                # Check if this prim could be a collision object
+                if self._is_potential_collision_object(prim):
+                    collision_objects[str(prim.GetPath())] = prim
                 
-            else:
-                carb.log_error(f"Capsule not found at {capsule_path}")
-                # Try to create the capsule if it doesn't exist
-                self._setup_player_capsule()
-                # Apply movement directly to player prim as fallback
-                self._apply_direct_player_movement(velocity)
-                
+                # Search children
+                for child in prim.GetChildren():
+                    discover_recursive(child, depth + 1)
+            
+            # Start from root
+            root_prim = self.stage.GetPseudoRoot()
+            print(f"🔧 Starting collision discovery from root: {root_prim.GetPath()}")
+            discover_recursive(root_prim)
+            
+            # If no objects found, it might be because they're already configured
+            if len(collision_objects) == 0:
+                print("🔧 No collision objects found - they may already be configured")
+                # Check if we can find already configured collision objects
+                configured_count = self._count_configured_collision_objects()
+                print(f"🔧 Found {configured_count} already configured collision objects")
+            
         except Exception as e:
-            carb.log_error(f"Error applying USD Physics movement: {e}")
-            import traceback
-            carb.log_error(f"Traceback: {traceback.format_exc()}")
-            # Try to apply movement directly to player prim as fallback
-            self._apply_direct_player_movement(velocity)
+            print(f"❌ Error discovering collision objects: {e}")
+        
+        return collision_objects
     
-    def _apply_direct_player_movement(self, velocity):
-        """Apply movement directly to the player prim as fallback"""
+    def _count_configured_collision_objects(self):
+        """Count already configured collision objects"""
         try:
-            if not self.player_prim:
-                return
+            count = 0
+            def count_recursive(prim, depth=0):
+                nonlocal count
+                if depth > 5:  # Limit recursion depth
+                    return
+                
+                # Check if this prim has RigidBodyAPI (already configured)
+                if prim.HasAPI(UsdPhysics.RigidBodyAPI):
+                    count += 1
+                
+                # Search children
+                for child in prim.GetChildren():
+                    count_recursive(child, depth + 1)
             
-            # Get current position and add movement
-            xform = UsdGeom.Xformable(self.player_prim)
-            if xform:
-                translate_op = xform.GetTranslateOp()
-                if not translate_op:
-                    translate_op = xform.AddTranslateOp()
-                
-                # Get current position and add movement
-                current_position = translate_op.Get()
-                new_position = current_position + Gf.Vec3d(velocity)
-                
-                # Set the new position
-                translate_op.Set(new_position)
-                print(f"Direct player movement applied: {current_position} -> {new_position}")
-                
+            # Start from root
+            root_prim = self.stage.GetPseudoRoot()
+            count_recursive(root_prim)
+            return count
+            
         except Exception as e:
-            carb.log_error(f"Error applying direct player movement: {e}")
+            print(f"❌ Error counting configured collision objects: {e}")
+            return 0
     
-    def _apply_usd_physics_jump(self):
-        """Apply jump to USD Physics rigid body"""
+    def _is_potential_collision_object(self, prim):
+        """Check if a prim could be a collision object - FILTERED to reduce spam"""
         try:
-            # Apply impulse to the player USD Physics rigid body
-            capsule_path = f"{self.player_prim.GetPath()}/Capsule"
-            capsule_prim = self.stage.GetPrimAtPath(capsule_path)
+            # Skip certain types
+            skip_types = ["Camera", "Light", "Material", "Shader", "Scope", "Scope"]
+            if prim.GetTypeName() in skip_types:
+                return False
             
-            if capsule_prim:
-                # Apply upward impulse for jumping
-                carb.log_info(f"Applied USD Physics jump: {self.jump_velocity}")
-                
+            # Skip if already has RigidBodyAPI to avoid hierarchy conflicts
+            if prim.HasAPI(UsdPhysics.RigidBodyAPI):
+                return False
+            
+            # Only consider xformable primitives
+            if not prim.IsA(UsdGeom.Xformable):
+                return False
+            
+            # Get prim name and path for analysis
+            name = str(prim.GetName()).lower()
+            path = str(prim.GetPath()).lower()
+            
+            # PRIORITY 1: Look for main terrain objects (City_tile_01 level)
+            if "city_tile_01" in path and "_0071_cu_dt_8km2_terrain_generation" in path:
+                return True
+            
+            # PRIORITY 2: Look for terrain-related names (filtered)
+            terrain_keywords = [
+                "terrain_generation", "ground_plane", "landscape"
+            ]
+            if any(keyword in name or keyword in path for keyword in terrain_keywords):
+                return True
+            
+            # PRIORITY 3: Look for main building objects (not individual sections)
+            if "city_tile_01" in path and "_0071_cu_dt_8km2_modules_buildings" in path:
+                # Only include main building objects, not individual sections
+                if not any(section in name for section in ["section0", "section1", "section2", "section3"]):
+                    return True
+            
+            # Skip individual building sections to avoid hierarchy conflicts
+            if any(section in name for section in ["section0", "section1", "section2", "section3"]):
+                return False
+            
+            return False
+            
         except Exception as e:
-            carb.log_error(f"Error applying USD Physics jump: {e}")
+            return False
     
-    def _check_usd_physics_ground_collision(self):
-        """Check ground collision for USD Physics"""
+    def _has_geometry(self, prim):
+        """Check if a prim has geometry data"""
         try:
-            # Simple ground check - assume grounded if Y position is above ground level
-            current_pos = self._get_player_position()
-            self.is_grounded = current_pos[1] <= self.ground_height + 0.1  # 10cm tolerance
+            # Check for mesh data
+            if prim.GetTypeName() == "Mesh":
+                return True
             
-        except Exception as e:
-            carb.log_error(f"Error checking USD Physics ground collision: {e}")
-            self.is_grounded = False
+            # Check for other geometry types
+            geometry_types = ["Mesh", "Capsule", "Sphere", "Box", "Cylinder", "Cone"]
+            if prim.GetTypeName() in geometry_types:
+                return True
+            
+            # Check for geometry in children (recursive)
+            for child in prim.GetChildren():
+                if child.GetTypeName() in geometry_types:
+                    return True
+                if self._has_geometry(child):
+                    return True
+            
+            # Check for references and payloads that might contain geometry
+            if prim.HasAuthoredReferences() or prim.HasAuthoredPayloads():
+                return True
+            
+            return False
+        except:
+            return False
     
-    def _find_player_object(self):
-        """Find the player object in the scene"""
+    def _configure_collision_object(self, prim, physics_scene_prim):
+        """Configure a prim as a collision object"""
         try:
-            # First try the expected path
-            player_path = "/main_scene/Player"
-            player_prim = self.stage.GetPrimAtPath(player_path)
-            if player_prim and player_prim.IsValid():
-                carb.log_info(f"Player found at expected path: {player_path}")
-                return player_prim
+            from pxr import UsdPhysics
             
-            # Search for any prim with "Player" in the name
-            for prim in self.stage.Traverse():
-                if "Player" in prim.GetName():
-                    carb.log_info(f"Player found at: {prim.GetPath()}")
-                    return prim
+            # Skip if already has RigidBodyAPI to avoid hierarchy conflicts
+            if prim.HasAPI(UsdPhysics.RigidBodyAPI):
+                return False
             
-            carb.log_warn("No Player object found in scene")
-            return None
+            # Only apply to xformable primitives
+            if not prim.IsA(UsdGeom.Xformable):
+                return False
+            
+            # Apply CollisionAPI if missing
+            if not prim.HasAPI(UsdPhysics.CollisionAPI):
+                collision_api = UsdPhysics.CollisionAPI.Apply(prim)
+                # Set collision approximation for buildings/terrain
+                if collision_api:
+                    # Try to set approximation - may not be available on all CollisionAPI types
+                    try:
+                        collision_api.GetApproximationAttr().Set(UsdPhysics.Tokens.convexHull)
+                    except:
+                        # Approximation not available on this CollisionAPI type
+                        pass
+            
+            # Apply RigidBodyAPI
+            rigid_body_api = UsdPhysics.RigidBodyAPI.Apply(prim)
+            if rigid_body_api:
+                # Set as static for terrain/buildings (correct API methods)
+                rigid_body_api.CreateRigidBodyEnabledAttr().Set(True)
+                rigid_body_api.CreateKinematicEnabledAttr().Set(True)
+            
+            # Bind to physics scene
+            sim_owner_rel = prim.GetRelationship("physics:simulationOwner")
+            if not sim_owner_rel:
+                sim_owner_rel = prim.CreateRelationship("physics:simulationOwner")
+            
+            if sim_owner_rel:
+                targets = sim_owner_rel.GetTargets()
+                if physics_scene_prim.GetPath() not in targets:
+                    sim_owner_rel.AddTarget(physics_scene_prim.GetPath())
+            
+            return True
+            
         except Exception as e:
-            carb.log_error(f"Error finding player object: {e}")
-            return None
+            # Only print errors for important objects (terrain)
+            if "terrain" in str(prim.GetPath()).lower():
+                print(f"❌ Error configuring terrain collision: {e}")
+            return False
 
-    def _find_ground_asset(self):
-        """Find the ground asset in the scene"""
-        try:
-            for prim in self.stage.Traverse():
-                if "ground" in prim.GetName().lower():
-                    return prim
-            return None
-        except Exception as e:
-            carb.log_error(f"Error finding ground asset: {e}")
-            return None
+    def _on_update(self, event):
+        """Delegate to TimelineManager for app update handling."""
+        return self._timeline_manager._on_update(event)
 
-    def _get_player_position(self):
-        """Get current player position"""
+    def stop_physics_simulation(self):
+        """Stop physics simulation"""
         try:
-            if not self.player_prim:
-                return Gf.Vec3d(0, 0, 0)
+            print("🔧 Stopping physics simulation")
             
-            xform = UsdGeom.Xformable(self.player_prim)
-            translate_op = xform.GetTranslateOp()
-            if not translate_op:
-                return Gf.Vec3d(0, 0, 0)
+            self._physics_requested = False
+            self.physics_enabled = False
             
-            return translate_op.Get()
+            # Stop timeline via manager
+            self._timeline_manager.stop_all()
             
+            # (subscriptions cleaned by manager)
+            
+            # Reset character to safe position and disable physics
+            self._reset_character_position()
+            
+            # Force disable all physics interfaces
+            if self.physx_interface:
+                try:
+                    # Try to stop PhysX simulation
+                    if hasattr(self.physx_interface, 'stop_simulation'):
+                        self.physx_interface.stop_simulation()
+                        print("🔧 PhysX simulation stopped")
+                except Exception as e:
+                    print(f"⚠️ Could not stop PhysX simulation: {e}")
+            
+            # Clear all physics state
+            self._physics_requested = False
+            self.physics_enabled = False
+            
+            # Force reset all physics interfaces
+            self.physx_interface = None
+            self.timeline = None
+            self.stage = None
+            self.player_prim = None
+            
+            print("✅ Physics simulation stopped successfully")
+            return True
         except Exception as e:
-            carb.log_error(f"Error getting player position: {e}")
-            return Gf.Vec3d(0, 0, 0)
-
-    def _set_player_position(self, position):
-        """Set player position"""
-        try:
-            if not self.player_prim:
-                return
-            
-            xform = UsdGeom.Xformable(self.player_prim)
-            translate_op = xform.GetTranslateOp()
-            if not translate_op:
-                translate_op = xform.AddTranslateOp()
-            
-            translate_op.Set(position)
-            
-        except Exception as e:
-            carb.log_error(f"Error setting player position: {e}")
+            print(f"❌ Error stopping physics simulation: {e}")
+            return False
     
-    def _set_player_rotation(self, yaw_degrees):
-        """Set player rotation (yaw only)"""
-        try:
-            if not self.player_prim:
-                return
-            
-            xform = UsdGeom.Xformable(self.player_prim)
-            rotate_op = xform.GetRotateXYZOp()
-            if not rotate_op:
-                rotate_op = xform.AddRotateXYZOp()
-            
-            # Set rotation (X=0, Y=yaw, Z=0) for simple yaw rotation
-            new_rotation = Gf.Vec3d(0, yaw_degrees, 0)
-            rotate_op.Set(new_rotation)
-            
-        except Exception as e:
-            carb.log_error(f"Error setting player rotation: {e}")
+    def is_initialized(self):
+        """Check if physics controller is initialized"""
+        # Only return True if physics is explicitly enabled and PhysX is running
+        return self.physics_enabled and self.physx_interface is not None and self.physx_interface.is_running()
+    
+    def setup_physics_for_viewer(self):
+        """Set up physics for viewer (automatic)"""
+        print("Setting up physics for viewer")
+        
+        if not self.initialize():
+            print("❌ Failed to initialize physics")
+            return False
+        
+        if not self.start_physics_simulation():
+            print("❌ Failed to start physics simulation")
+            return False
+        
+        print("✅ Physics for viewer setup complete")
+        return True
+    
+    def setup_physics_for_composer(self):
+        """Set up physics for composer (manual play button)"""
+        print("Setting up physics for composer")
+        return self.initialize()

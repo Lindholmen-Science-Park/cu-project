@@ -41,6 +41,10 @@ class MovementHandler:
         self.box_size = 400.0  # 4 meters in centimeters
         self.box_half_size = self.box_size / 2.0  # 200.0 units
         
+        # Movement throttling to prevent continuous movement issues
+        self.last_movement_time = 0.0
+        self.movement_throttle_interval = 0.016  # ~60 FPS
+        
     def _connect_to_physics_api(self):
         """Connect to physics API for jumping"""
         if self._physics_api_connected:
@@ -51,10 +55,35 @@ class MovementHandler:
         
         try:
             self.physics_api = get_physics_api()
+            print(f"🔧 Physics API obtained: {self.physics_api}")
+            carb.log_info(f"Physics API obtained: {self.physics_api}")
+            
             if hasattr(self.physics_api, 'physics_controller') and self.physics_api.physics_controller:
+                print(f"🔧 Physics controller found: {self.physics_api.physics_controller}")
+                carb.log_info(f"Physics controller found: {self.physics_api.physics_controller}")
+                
+                if hasattr(self.physics_api, 'is_initialized'):
+                    is_init = self.physics_api.is_initialized()
+                    print(f"🔧 Physics API initialized: {is_init}")
+                    carb.log_info(f"Physics API initialized: {is_init}")
+                    
+                    # Debug: Check what's in the physics controller
+                    if hasattr(self.physics_api, 'physics_controller') and self.physics_api.physics_controller:
+                        pc = self.physics_api.physics_controller
+                        print(f"🔧 Physics controller stage: {hasattr(pc, 'stage') and pc.stage}")
+                        print(f"🔧 Physics controller player_prim: {hasattr(pc, 'player_prim') and pc.player_prim}")
+                        print(f"🔧 Physics controller physics_enabled: {hasattr(pc, 'physics_enabled') and pc.physics_enabled}")
+                        carb.log_info(f"Physics controller stage: {hasattr(pc, 'stage') and pc.stage}")
+                        carb.log_info(f"Physics controller player_prim: {hasattr(pc, 'player_prim') and pc.player_prim}")
+                        carb.log_info(f"Physics controller physics_enabled: {hasattr(pc, 'physics_enabled') and pc.physics_enabled}")
+                
                 self._physics_api_connected = True
                 return True
+            else:
+                print("❌ No physics controller found in API")
+                carb.log_error("No physics controller found in API")
         except Exception as e:
+            print(f"❌ Error connecting to physics API: {e}")
             carb.log_error(f"Error connecting to physics API: {e}")
         return False
     
@@ -82,6 +111,9 @@ class MovementHandler:
 
         # Initialize our yaw with the current player rotation
         self._initialize_yaw_from_player()
+        
+        # Control player capsule visibility for viewer/streamer
+        self._control_player_visibility()
         
         return True
     
@@ -578,7 +610,17 @@ class MovementHandler:
         if not self.player_prim or not self.stage:
             if not self.retry_initialization():
                 return
-            
+        
+        # Always try to reconnect to physics API to get latest controller/flags
+        self._connect_to_physics_api()
+        
+        # Throttle movement to prevent continuous movement issues
+        import time
+        current_time = time.time()
+        if current_time - self.last_movement_time < self.movement_throttle_interval:
+            return
+        self.last_movement_time = current_time
+        
         try:
             # Extract movement data
             forward = movement_data.get('forward', False)
@@ -601,7 +643,7 @@ class MovementHandler:
             if backward:
                 forward_direction = self._get_forward_direction_from_yaw(self.current_yaw)
                 movement -= forward_direction * speed * self.movement_speed
-                
+            
             # Left/right strafe (relative to player direction)
             if left:
                 right_direction = self._get_right_direction_from_yaw(self.current_yaw)
@@ -609,15 +651,33 @@ class MovementHandler:
             if right:
                 right_direction = self._get_right_direction_from_yaw(self.current_yaw)
                 movement += right_direction * speed * self.movement_speed
-                
+            
             # Up/down movement (jump/crouch) - use physics for jumping
             if up:
+                # Debug: Check physics API connection for jump
+                print(f"🔧 Jump debug - physics_api: {self.physics_api is not None}")
+                if self.physics_api:
+                    print(f"🔧 Jump debug - is_initialized: {self.physics_api.is_initialized()}")
+                    if hasattr(self.physics_api, 'physics_controller'):
+                        pc = self.physics_api.physics_controller
+                        print(f"🔧 Jump debug - physics_controller: {pc is not None}")
+                        if pc:
+                            print(f"🔧 Jump debug - physics_enabled: {getattr(pc, 'physics_enabled', 'N/A')}")
+                            print(f"🔧 Jump debug - physx_interface: {getattr(pc, 'physx_interface', 'N/A')}")
+                            if hasattr(pc, 'physx_interface') and pc.physx_interface:
+                                print(f"🔧 Jump debug - physx_running: {pc.physx_interface.is_running()}")
+                
                 if self.physics_api and self.physics_api.is_initialized():
                     self.physics_api.apply_jump()
                 else:
                     movement += Gf.Vec3d(0, speed * self.movement_speed, 0)
             if down:
-                movement += Gf.Vec3d(0, -speed * self.movement_speed, 0)
+                if self.physics_api and self.physics_api.is_initialized():
+                    # In physics mode, down movement should be handled by physics (gravity)
+                    print("🔧 Physics active - ignoring manual down movement (gravity will handle it)")
+                    carb.log_info("Physics active - ignoring manual down movement (gravity will handle it)")
+                else:
+                    movement += Gf.Vec3d(0, -speed * self.movement_speed, 0)
             
             # Handle rotation
             rotation_delta = 0.0
@@ -628,7 +688,41 @@ class MovementHandler:
             
             # Apply movement
             if movement != Gf.Vec3d(0, 0, 0):
-                self._apply_movement(movement)
+                # Debug: Check physics API connection
+                print(f"🔧 Movement debug - physics_api: {self.physics_api is not None}")
+                if self.physics_api:
+                    print(f"🔧 Movement debug - is_initialized: {self.physics_api.is_initialized()}")
+                    if hasattr(self.physics_api, 'physics_controller'):
+                        pc = self.physics_api.physics_controller
+                        print(f"🔧 Movement debug - physics_controller: {pc is not None}")
+                        if pc:
+                            print(f"🔧 Movement debug - physics_enabled: {getattr(pc, 'physics_enabled', 'N/A')}")
+                            print(f"🔧 Movement debug - physx_interface: {getattr(pc, 'physx_interface', 'N/A')}")
+                            if hasattr(pc, 'physx_interface') and pc.physx_interface:
+                                print(f"🔧 Movement debug - physx_running: {pc.physx_interface.is_running()}")
+                
+                # Check if physics is active and use physics-based movement
+                if self.physics_api and self.physics_api.is_initialized():
+                    print(f"🔧 Using physics-based movement: {movement}")
+                    carb.log_info(f"Using physics-based movement: {movement}")
+                    self.physics_api.apply_movement(movement)
+                else:
+                    # If physics has been requested (Start Physics clicked), do NOT fallback
+                    requested = False
+                    try:
+                        settings = carb.settings.get_settings()
+                        requested = settings.get_as_bool("/younite/physics/requested")
+                    except Exception:
+                        requested = False
+                    if requested:
+                        print("❌ Physics requested but not initialized - movement ignored (no fallback)")
+                        carb.log_warn("Physics requested but not initialized - movement ignored (no fallback)")
+                        return
+                    
+                    # Physics not requested yet → allow direct movement
+                    print(f"🔧 Using direct position movement: {movement}")
+                    carb.log_info(f"Using direct position movement: {movement}")
+                    self._apply_movement(movement)
             
             # Apply rotation
             if rotation_delta != 0.0:
@@ -636,7 +730,6 @@ class MovementHandler:
             
             # Check for interactions
             self._check_interaction()
-                
         except Exception as e:
             carb.log_error(f"Error handling movement command: {e}")
     
@@ -646,12 +739,21 @@ class MovementHandler:
         pass
     
     def _apply_movement(self, movement):
-        """Apply movement to the player - simple direct approach"""
+        """Apply movement to the player - direct transform movement only here"""
         if not self.player_prim:
             return
-            
+        
         try:
-            # Get current position and add movement
+            # If physics has been requested, do NOT move directly
+            if self.physics_api and hasattr(self.physics_api, 'physics_controller') and self.physics_api.physics_controller:
+                pc = self.physics_api.physics_controller
+                if hasattr(pc, '_physics_requested') and pc._physics_requested and not self.physics_api.is_initialized():
+                    print("❌ Physics requested - direct movement disabled (no fallback)")
+                    carb.log_warn("Physics requested - direct movement disabled (no fallback)")
+                    return
+            
+            # Direct position manipulation
+            print(f"🔧 Using direct position movement: {movement}")
             xform = UsdGeom.Xformable(self.player_prim)
             if xform:
                 # Get existing translate operation or create if it doesn't exist
@@ -756,5 +858,31 @@ class MovementHandler:
         """Set the movement speed"""
         self.movement_speed = speed
     
-    
+    def _control_player_visibility(self):
+        """Control player capsule visibility for viewer/streamer context"""
+        try:
+            if not self.stage or not self.player_prim:
+                return False
+            
+            # Find the player capsule
+            model_prim = self.player_prim.GetChild("model")
+            if not model_prim:
+                carb.log_warn("Player model not found")
+                return False
+                
+            capsule_prim = model_prim.GetChild("collision_capsule")
+            if not capsule_prim:
+                carb.log_warn("Player capsule not found")
+                return False
+            
+            # In viewer/streamer context, make capsule invisible
+            # This gives a clean first-person view
+            capsule_prim.GetAttribute("visibility").Set("invisible")
+            carb.log_info("Player capsule set to invisible (viewer/streamer context)")
+            
+            return True
+            
+        except Exception as e:
+            carb.log_error(f"Error controlling player visibility: {e}")
+            return False
         
