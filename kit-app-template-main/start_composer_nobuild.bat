@@ -13,11 +13,14 @@ REM Skip build step - assume project is already built
 echo Skipping build step (assuming project is already built)...
 echo.
 
+REM Load UJITSO Composer Configuration
+call ujitso_composer_config.bat
+
 REM Launch directly
 echo Launching USD Composer...
 echo.
 
-call repo.bat launch younite.usd_composer.kit -- --enable-crash-reporter --enable-memory-monitoring --exec "auto_load_mastah.py"
+call repo.bat launch younite.usd_composer.kit -- --enable-crash-reporter --enable-memory-monitoring --enable omni.ujitso.client %UJITSO_FLAGS% --exec "auto_load_mastah.py"
 
 set LAUNCH_EXIT_CODE=%ERRORLEVEL%
 

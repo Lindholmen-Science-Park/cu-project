@@ -18,6 +18,7 @@ template_name = "omni.streaming_configuration"
 [dependencies]
 "younite.usd_viewer" = {}  # Application kit file
 "omni.kit.livestream.app" = {}  # Livestream extension
+"omni.ujitso.client" = {}  # UJITSO client for geometry streaming
 
 [settings.app]
 auto_load_usd = "./source/data/streaming_stage.usda"  # Auto-load the streaming stage with Player camera settings
@@ -47,6 +48,19 @@ gpu.contextSharing = true  # Enable GPU context sharing
 gpu.asyncOperations = true  # Enable async GPU operations
 # Idle state management
 livestream.enableIdleStateManagement = true  # Enable idle state management
+
+# UJITSO Geometry Streaming Settings - BALANCED AGGRESSIVE TEST MODE
+UJITSO.enabled = true  # Enable UJITSO client
+persistent.UJITSO.geometry = true  # Enable geometry streaming
+UJITSO.geometrystreaming.LODAutogenerate = true  # Auto-generate LODs
+UJITSO.geometrystreaming.LODReductionPerLevel = 0.3  # 30% reduction per LOD level (balanced aggressive)
+UJITSO.geometrystreaming.LODStopAtVertexCount = 1000  # Stop LOD generation at 1000 vertices (reasonable threshold)
+UJITSO.geometrystreaming.forceLODGeneration = true  # Force LOD generation even for simple objects
+UJITSO.geometrystreaming.minLODDistance = 15.0  # Start LOD at 15 units distance (moderate)
+UJITSO.geometrystreaming.maxLODDistance = 200.0  # Maximum LOD distance (reasonable range)
+UJITSO.geometrystreaming.LODMaxLevels = 5  # Reasonable number of LOD levels
+UJITSO.geometrystreaming.LODBias = -1.0  # Slight bias towards lower quality LODs
+
 livestream.idleTimeout = 30000  # 30 seconds idle timeout
 livestream.enableIdleRecovery = true  # Enable idle state recovery
 livestream.idleRecoveryDelay = 2000  # Delay before idle recovery
@@ -96,6 +110,8 @@ webrtc.stateRecoveryTimeout = 5000  # State recovery timeout
 webrtc.enableConnectionThrottling = true  # Enable connection throttling
 webrtc.connectionThrottleDelay = 50  # Reduced delay for faster user connections
 
+[settings.rtx]
+
 [settings.app.rendergraph]
 # Multi-user renderer optimizations
 maxFramesInFlight = 3  # Increased for multiple concurrent users
@@ -127,9 +143,14 @@ enableConnectionPooling = true  # Enable connection pooling
 connectionPoolSize = 64  # Pool size for multiple users
 enableSessionIsolation = true  # Enable session isolation for user privacy
 
-# High-quality RTX settings for better model quality
-rtx.hydra.geometrystreaming.gpuBudgetMB = 2048  # Increased to 2GB for better quality
-rtx.hydra.geometrystreaming.instanceBudget = 500000  # 4x more instances for better detail
+
+# GPU Budget Priority Settings (balance textures vs geometry)
+/rtx/resourcemanager/gpuBudgetPriority = 0.6  # 60% priority for textures
+/rtx/hydra/geometrystreaming/gpuBudgetPriority = 0.4  # 40% priority for geometry
+
+# BALANCED AGGRESSIVE RTX settings for testing - moderate GPU budget to force visible LOD
+rtx.hydra.geometrystreaming.gpuBudgetMB = 1024  # Moderate budget to allow LOD generation
+rtx.hydra.geometrystreaming.instanceBudget = 100000  # Reasonable instance budget for testing
 rtx-transient.dlssg.enabled = true  # Enable DLSS for better performance and quality
 rtx-transient.scenedb.forceMaxTLASInstancesLimit = 500000  # Increased TLAS instances
 rtx-transient.scenedb.instanceBudget = 250000  # Increased scene database instances
