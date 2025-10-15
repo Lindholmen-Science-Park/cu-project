@@ -140,6 +140,9 @@ class PhysicsController:
     
     def _find_player_prim(self):
         """Find the player prim in the stage"""
+        stage = self.stage
+        if stage is None:
+            return None
         possible_paths = [
             "/World/Player",
             "/main_scene/Player", 
@@ -148,7 +151,7 @@ class PhysicsController:
         ]
         
         for path in possible_paths:
-            prim = self.stage.GetPrimAtPath(path)
+            prim = stage.GetPrimAtPath(path)
             if prim and prim.IsValid():
                 print(f"✅ Found player at: {path}")
                 return prim
@@ -160,6 +163,9 @@ class PhysicsController:
         """Find the player collision capsule prim for physics"""
         if not self.player_prim:
             return None
+        stage = self.stage
+        if stage is None:
+            return None
             
         # Try to find the collision capsule
         collision_paths = [
@@ -169,7 +175,7 @@ class PhysicsController:
         ]
         
         for path in collision_paths:
-            prim = self.stage.GetPrimAtPath(path)
+            prim = stage.GetPrimAtPath(path)
             if prim and prim.IsValid():
                 print(f"✅ Found player collision capsule at: {path}")
                 return prim
@@ -369,13 +375,17 @@ class PhysicsController:
     def _apply_usd_physics_movement(self, direction, speed_multiplier):
         """Apply movement using Character Controller approach"""
         try:
+            stage = self.stage
+            if stage is None:
+                print("❌ No USD stage for physics movement")
+                return
             # Use Player prim for movement
             target_prim = self.player_prim
             if not target_prim:
                 print("❌ No Player prim for physics movement")
                 return
             
-            rigid_body_api = UsdPhysics.RigidBodyAPI.Get(self.stage, target_prim.GetPath())
+            rigid_body_api = UsdPhysics.RigidBodyAPI.Get(stage, target_prim.GetPath())
             if not rigid_body_api:
                 print("❌ RigidBodyAPI not found on Player")
                 return
@@ -390,9 +400,13 @@ class PhysicsController:
             else:
                 # Dynamic body: Use physics velocity control with rotation constraints
                 print("🔧 Dynamic body - using physics velocity control with rotation constraints")
-                if not self.timeline.is_playing():
+                timeline = self.timeline
+                if timeline is None:
+                    print("❌ Timeline interface not available")
+                    return
+                if not timeline.is_playing():
                     print("⚠️ Timeline not playing - starting timeline (movement)")
-                    self.timeline.play()
+                    timeline.play()
                     time.sleep(0.05)
                 
                 # Apply movement with rotation constraints
@@ -405,11 +419,15 @@ class PhysicsController:
     def _apply_physics_movement_with_constraints(self, target_prim, direction, speed_multiplier):
         """Apply physics movement with rotation constraints to prevent rolling"""
         try:
+            stage = self.stage
+            if stage is None:
+                print("❌ No USD stage for physics movement with constraints")
+                return
             # Apply movement using physics velocity
-            physx_move(self.stage, target_prim, direction, self.movement_speed, speed_multiplier)
+            physx_move(stage, target_prim, direction, self.movement_speed, speed_multiplier)
             
             # Constantly lock rotation to prevent rolling
-            rigid_body_api = UsdPhysics.RigidBodyAPI.Get(self.stage, target_prim.GetPath())
+            rigid_body_api = UsdPhysics.RigidBodyAPI.Get(stage, target_prim.GetPath())
             if rigid_body_api:
                 try:
                     # Lock angular velocity to prevent rolling
@@ -713,6 +731,9 @@ class PhysicsController:
     def _find_physics_scene(self):
         """Dynamically find physics scene in the USD stage"""
         try:
+            stage = self.stage
+            if stage is None:
+                return None
             # Search for physics scene recursively
             def find_physics_scene_recursive(prim, depth=0):
                 if depth > 10:  # Limit recursion depth
@@ -731,7 +752,7 @@ class PhysicsController:
                 return None
             
             # Start from root
-            root_prim = self.stage.GetPseudoRoot()
+            root_prim = stage.GetPseudoRoot()
             return find_physics_scene_recursive(root_prim)
             
         except Exception as e:
@@ -743,6 +764,9 @@ class PhysicsController:
         collision_objects = {}
         
         try:
+            stage = self.stage
+            if stage is None:
+                return collision_objects
             def discover_recursive(prim, depth=0):
                 if depth > 5:  # Limit recursion depth to avoid spam
                     return
@@ -756,7 +780,7 @@ class PhysicsController:
                     discover_recursive(child, depth + 1)
             
             # Start from root
-            root_prim = self.stage.GetPseudoRoot()
+            root_prim = stage.GetPseudoRoot()
             print(f"🔧 Starting collision discovery from root: {root_prim.GetPath()}")
             discover_recursive(root_prim)
             
@@ -775,6 +799,9 @@ class PhysicsController:
     def _count_configured_collision_objects(self):
         """Count already configured collision objects"""
         try:
+            stage = self.stage
+            if stage is None:
+                return 0
             count = 0
             def count_recursive(prim, depth=0):
                 nonlocal count
@@ -790,7 +817,7 @@ class PhysicsController:
                     count_recursive(child, depth + 1)
             
             # Start from root
-            root_prim = self.stage.GetPseudoRoot()
+            root_prim = stage.GetPseudoRoot()
             count_recursive(root_prim)
             return count
             
@@ -970,7 +997,8 @@ class PhysicsController:
     def is_initialized(self):
         """Check if physics controller is initialized"""
         # Only return True if physics is explicitly enabled and PhysX is running
-        return self.physics_enabled and self.physx_interface is not None and self.physx_interface.is_running()
+        phys = self.physx_interface
+        return self.physics_enabled and phys is not None and phys.is_running()
     
     def setup_physics_for_viewer(self):
         """Set up physics for viewer (automatic)"""

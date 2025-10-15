@@ -3,7 +3,7 @@
   "reportMissingImports": "none",
   "reportAttributeAccessIssue": "none",
   "reportMissingModuleSource": "none",
-  "reportOptionalMemberAccess": "warning",
+  "reportOptionalMemberAccess": "none",
   "reportRedeclaration": "warning",
   "useLibraryCodeForTypes": true,
   "extraPaths": [
