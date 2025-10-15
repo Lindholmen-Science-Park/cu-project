@@ -185,7 +185,7 @@ class TimelineManager:
                     self.physx_interface.start_simulation()
                     self._controller.physics_enabled = True
                     print(f"✅ PhysX started via timeline event {event.type}")
-                    self._controller._verify_physics_scene()
+                    self._controller._collision_manager.verify_physics_scene()
 
             elif self._is(event, "PLAY"):
                 if self.physx_interface and not self.physx_interface.is_running():
