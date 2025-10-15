@@ -1,0 +1,27 @@
+#usda 1.0
+(
+    defaultPrim = "player_capsule"
+    metersPerUnit = 0.01
+    upAxis = "Y"
+)
+
+def Cube "player_capsule"
+{
+    double3 xformOp:rotateXYZ = (0, 0, 0)
+    double3 xformOp:scale = (1, 1, 1)
+    double3 xformOp:translate = (0, 0, 0)
+    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    
+    # Visibility control - invisible in viewer/streamer, visible in Composer
+    # This will be controlled by the physics controller extension
+    token visibility = "invisible"
+    
+    # Physics collision attributes
+    def PhysicsCollisionAPI "PhysicsCollisionAPI"
+    {
+    }
+    
+    # Box dimensions (in centimeters) - similar to capsule but rectangular
+    double size = 60.0  # 0.6m width/depth (similar to capsule diameter)
+    double height = 180.0  # 1.8m height (same as capsule)
+}

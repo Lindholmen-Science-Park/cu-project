@@ -1,6 +1,9 @@
 """
-Physics API Interface
-Provides a clean API for other extensions to interact with the physics controller
+PhysicsAPI (facade/singleton)
+
+Thin facade over PhysicsController used by other extensions (e.g., messaging) to
+initialize/start/stop physics and forward movement/jump calls without exposing the
+controller directly. Keeps public contracts stable.
 """
 
 import carb
@@ -17,8 +20,8 @@ class PhysicsAPI:
     def set_physics_controller(self, physics_controller):
         """Set the physics controller instance"""
         self.physics_controller = physics_controller
-        carb.log_info(f"Physics API connected to physics controller: {self.physics_controller}")
-        carb.log_info(f"Physics controller type: {type(self.physics_controller)}")
+        print(f"🔧 Physics API connected to physics controller: {self.physics_controller}")
+        print(f"🔧 Physics controller type: {type(self.physics_controller)}")
     
     def set_extension_instance(self, extension_instance):
         """Set the extension instance for cleanup"""
@@ -27,110 +30,158 @@ class PhysicsAPI:
     def is_initialized(self):
         """Check if physics controller is initialized"""
         if not self.physics_controller:
-            carb.log_warn("Physics controller not available in API")
+            print("⚠️ Physics controller not available in API")
             return False
-        return self.physics_controller.physics_enabled
+        
+        # Check if physics controller has been properly initialized
+        is_init = self.physics_controller.is_initialized()
+        print(f"🔧 Physics API is_initialized check: {is_init}")
+        return is_init
+    
+    def initialize(self):
+        """Initialize the physics controller"""
+        try:
+            if not self.physics_controller:
+                print("❌ Physics controller not available for initialization")
+                return False
+            
+            if self.physics_controller.physics_enabled:
+                print("🔧 Physics controller already initialized")
+                return True
+            
+            print("🔧 Initializing physics controller...")
+            result = self.physics_controller.initialize()
+            if result:
+                print("✅ Physics controller initialized successfully")
+            else:
+                print("❌ Physics controller initialization failed")
+            return result
+            
+        except Exception as e:
+            print(f"❌ Error initializing physics controller: {e}")
+            import traceback
+            traceback.print_exc()
+            return False
     
     def apply_movement(self, direction, speed_multiplier=1.0):
         """Apply movement to the physics controller"""
         try:
             if not self.physics_controller:
-                carb.log_warn("Physics controller not available")
+                print("⚠️ Physics controller not available")
                 return False
             
             self.physics_controller.apply_movement(direction, speed_multiplier)
             return True
             
         except Exception as e:
-            carb.log_error(f"Error applying movement via API: {e}")
+            print(f"❌ Error applying movement via API: {e}")
+            import traceback
+            traceback.print_exc()
             return False
     
     def apply_jump(self):
         """Apply jump to the physics controller"""
         try:
             if not self.physics_controller:
-                carb.log_warn("Physics controller not available")
+                print("⚠️ Physics controller not available")
                 return False
             
             self.physics_controller.apply_jump()
             return True
             
         except Exception as e:
-            carb.log_error(f"Error applying jump via API: {e}")
-            return False
-    
-    def update_physics(self, delta_time=1.0/60.0):
-        """Update physics simulation"""
-        try:
-            if not self.physics_controller:
-                carb.log_warn("Physics controller not available")
-                return False
-            
-            self.physics_controller.update_physics(delta_time)
-            return True
-            
-        except Exception as e:
-            carb.log_error(f"Error updating physics via API: {e}")
-            return False
-    
-    def is_grounded(self):
-        """Check if player is grounded"""
-        try:
-            if not self.physics_controller:
-                return False
-            
-            return self.physics_controller.is_grounded
-            
-        except Exception as e:
-            carb.log_error(f"Error checking grounded state via API: {e}")
-            return False
-    
-    def get_player_position(self):
-        """Get current player position"""
-        try:
-            if not self.physics_controller:
-                return None
-            
-            return self.physics_controller._get_player_position()
-            
-        except Exception as e:
-            carb.log_error(f"Error getting player position via API: {e}")
-            return None
-    
-    def set_player_position(self, position):
-        """Set player position"""
-        try:
-            if not self.physics_controller:
-                return False
-            
-            self.physics_controller._set_player_position(position)
-            return True
-            
-        except Exception as e:
-            carb.log_error(f"Error setting player position via API: {e}")
+            print(f"❌ Error applying jump via API: {e}")
+            import traceback
+            traceback.print_exc()
             return False
     
     def initialize_physics(self):
         """Manually initialize the physics controller"""
         try:
             if not self.physics_controller:
-                carb.log_error("Physics controller not available for initialization")
+                print("❌ Physics controller not available for initialization")
                 return False
             
             if self.physics_controller.physics_enabled:
-                carb.log_info("Physics controller already initialized")
+                print("🔧 Physics controller already initialized")
                 return True
             
-            carb.log_info("Manually initializing physics controller...")
+            print("🔧 Manually initializing physics controller...")
             result = self.physics_controller.initialize()
             if result:
-                carb.log_info("Physics controller manually initialized successfully")
+                print("✅ Physics controller manually initialized successfully")
             else:
-                carb.log_error("Physics controller manual initialization failed")
+                print("❌ Physics controller manual initialization failed")
             return result
             
         except Exception as e:
-            carb.log_error(f"Error manually initializing physics controller: {e}")
+            print(f"❌ Error manually initializing physics controller: {e}")
+            return False
+    
+    def initialize_physics_manually(self):
+        """Manually initialize physics (for button control)"""
+        try:
+            if not self.physics_controller:
+                print("❌ Physics controller not available for manual initialization")
+                return False
+            
+            print("🔧 Manually initializing physics controller via button...")
+            result = self.physics_controller.initialize_physics_manually()
+            if result:
+                print("✅ Physics controller initialized manually via button")
+            else:
+                print("❌ Physics controller manual initialization failed")
+            return result
+            
+        except Exception as e:
+            print(f"❌ Error manually initializing physics controller via button: {e}")
+            import traceback
+            traceback.print_exc()
+            return False
+    
+    def start_physics_simulation(self):
+        """Start physics simulation automatically (like clicking Play in Composer)"""
+        try:
+            if not self.physics_controller:
+                print("⚠️ Physics controller not available")
+                return False
+            
+            return self.physics_controller.start_physics_simulation()
+            
+        except Exception as e:
+            print(f"❌ Error starting physics simulation via API: {e}")
+            import traceback
+            traceback.print_exc()
+            return False
+    
+    def stop_physics_simulation(self):
+        """Stop physics simulation"""
+        try:
+            if not self.physics_controller:
+                print("⚠️ Physics controller not available")
+                return False
+            
+            return self.physics_controller.stop_physics_simulation()
+            
+        except Exception as e:
+            print(f"❌ Error stopping physics simulation via API: {e}")
+            import traceback
+            traceback.print_exc()
+            return False
+    
+    def setup_physics_for_viewer(self):
+        """Complete physics setup for viewer - call this when stage is loaded"""
+        try:
+            if not self.physics_controller:
+                print("⚠️ Physics controller not available")
+                return False
+            
+            return self.physics_controller.setup_physics_for_viewer()
+            
+        except Exception as e:
+            print(f"❌ Error setting up physics for viewer via API: {e}")
+            import traceback
+            traceback.print_exc()
             return False
 
 
