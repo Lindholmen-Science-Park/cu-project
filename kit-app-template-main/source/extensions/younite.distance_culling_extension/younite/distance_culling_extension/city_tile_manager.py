@@ -44,7 +44,7 @@ class CityTileManager:
                 carb.log_warn("No city tiles found for management")
                 return False
             
-            print(f"City Tile Manager initialized with {len(self.loaded_tiles)} tiles")
+            # City Tile Manager initialized
             return True
             
         except Exception as e:
@@ -84,12 +84,12 @@ class CityTileManager:
                         pivot_value = pivot_attr.Get()
                         if pivot_value:
                             position = Gf.Vec3d(pivot_value)
-                            print(f"Using pivot translate for {tile_name}: {position}")
+                            # Using pivot translate for tile
                         else:
                             # Fallback to world transform
                             world_transform = xform.ComputeLocalToWorldTransform(0)
                             position = world_transform.ExtractTranslation()
-                            print(f"Using world transform fallback for {tile_name}: {position}")
+                            # Using world transform fallback for tile
                     else:
                         # Fallback to world transform
                         world_transform = xform.ComputeLocalToWorldTransform(0)
@@ -99,7 +99,7 @@ class CityTileManager:
                     # Fallback to world transform
                     world_transform = xform.ComputeLocalToWorldTransform(0)
                     position = world_transform.ExtractTranslation()
-                    print(f"Using world transform fallback for {tile_name}: {position} (error: {e})")
+                    # Using world transform fallback for tile (error)
                 
                 # Check if tile is already loaded
                 is_loaded = prim.IsLoaded() if prim.HasPayload() else True
@@ -117,7 +117,7 @@ class CityTileManager:
                 grid_z = int(position[2] / self.tile_size)
                 self.tile_positions[tile_path] = (grid_x, grid_z)
                 
-                print(f"Registered city tile: {tile_name} at position {position}, initially loaded: {is_loaded}")
+                # Registered city tile
                 
         except Exception as e:
             carb.log_error(f"Error registering tile {prim.GetName()}: {e}")
@@ -156,13 +156,13 @@ class CityTileManager:
         """Update tile loading based on camera distance"""
         try:
             if not self.loaded_tiles:
-                print("City Tile Manager: No tiles to update")
+                # City Tile Manager: No tiles to update
                 return
             
             # Get camera position
             camera_pos = self._get_camera_position()
             if not camera_pos:
-                print("City Tile Manager: No camera position available")
+                # City Tile Manager: No camera position available
                 return
             
             # Debug: print camera position occasionally
@@ -172,7 +172,7 @@ class CityTileManager:
                 self._camera_debug_count = 1
             
             if self._camera_debug_count % 30 == 1:  # Print every 30th update (reduced frequency)
-                print(f"City Tile Manager: Camera position: {camera_pos}")
+                # City Tile Manager: Camera position
                 # Show which tiles are within 1km
                 tiles_within_1km = []
                 for tile_path, tile_data in self.loaded_tiles.items():
@@ -184,9 +184,11 @@ class CityTileManager:
                     if distance <= 1000.0:
                         tiles_within_1km.append(f"{tile_data['tile_name']} ({distance:.1f}m)")
                 if tiles_within_1km:
-                    print(f"Tiles within 1km: {', '.join(tiles_within_1km)}")
+                    # Tiles within 1km of camera
+                    pass
                 else:
-                    print("No tiles within 1km of camera")
+                    # No tiles within 1km of camera
+                    pass
             
             # Only print camera position occasionally
             if hasattr(self, '_update_count'):
@@ -195,7 +197,8 @@ class CityTileManager:
                 self._update_count = 1
             
             if self._update_count % 30 == 1:  # Print every 30th update (reduced frequency)
-                print(f"City Tile Manager: Updating {len(self.loaded_tiles)} tiles, camera at {camera_pos}")
+                # City Tile Manager: Updating tiles
+                pass
             
             # Update loading for each tile
             for tile_path, tile_data in self.loaded_tiles.items():
@@ -214,7 +217,7 @@ class CityTileManager:
                 if xform:
                     world_transform = xform.ComputeLocalToWorldTransform(0)
                     player_pos = world_transform.ExtractTranslation()
-                    print(f"Using Player position: {player_pos}")
+                    # Using Player position
                     return player_pos
             
             # Fallback: try to get the active camera from the viewport
@@ -229,7 +232,7 @@ class CityTileManager:
                         if xform:
                             world_transform = xform.ComputeLocalToWorldTransform(0)
                             camera_pos = world_transform.ExtractTranslation()
-                            print(f"Using Camera position: {camera_pos}")
+                            # Using Camera position
                             return camera_pos
             
             # Fallback: try common camera paths
@@ -264,8 +267,9 @@ class CityTileManager:
             
             # Debug: Show detailed position info for first update only
             if self._camera_debug_count == 1:
-                print(f"DEBUG POSITION: Camera: {camera_pos}, Tile: {tile_position}")
-                print(f"DEBUG DISTANCE: dx={camera_pos[0] - tile_position[0]:.1f}, dy={camera_pos[1] - tile_position[1]:.1f}, dz={camera_pos[2] - tile_position[2]:.1f}, total={distance:.1f}m")
+                # DEBUG POSITION: Camera and Tile positions
+                # DEBUG DISTANCE: Camera to tile distance calculation
+                pass
             
             # Determine if tile should be loaded
             should_be_loaded = distance <= self.load_distance
@@ -276,7 +280,8 @@ class CityTileManager:
             
             # Debug: print distance info (only when state changes)
             if should_be_loaded != tile_data['is_loaded']:
-                print(f"City Tile Manager: {tile_name} distance: {distance:.1f}m, load_distance: {self.load_distance}m, should_load: {should_be_loaded}, currently_loaded: {tile_data['is_loaded']}")
+                # City Tile Manager: Tile distance and load status
+                pass
             
             # Debug: print distance info for all tiles occasionally (reduced frequency)
             if hasattr(self, '_debug_count'):
@@ -285,19 +290,21 @@ class CityTileManager:
                 self._debug_count = 1
             
             if self._debug_count % 50 == 1:  # Print every 50th update (reduced from 20)
-                print(f"City Tile Manager: {tile_name} distance: {distance:.1f}m, load_distance: {self.load_distance}m, should_load: {should_be_loaded}, currently_loaded: {tile_data['is_loaded']}")
+                # City Tile Manager: Tile distance and load status
+                pass
             
             # Always print when should_load changes to True
             if should_be_loaded and not tile_data['is_loaded']:
-                print(f"City Tile Manager: SHOULD LOAD {tile_name} - distance: {distance:.1f}m <= load_distance: {self.load_distance}m")
+                # City Tile Manager: SHOULD LOAD tile
+                pass
             
             # Update loading state if different
             if should_be_loaded != tile_data["is_loaded"]:
                 if should_be_loaded:
-                    print(f"City Tile Manager: Loading {tile_name} (distance: {distance:.1f}m)")
+                    # City Tile Manager: Loading tile
                     await self._load_tile(tile_path, tile_data)
                 else:
-                    print(f"City Tile Manager: Unloading {tile_name} (distance: {distance:.1f}m)")
+                    # City Tile Manager: Unloading tile
                     await self._unload_tile(tile_path, tile_data)
                 
                 tile_data["is_loaded"] = should_be_loaded
@@ -324,13 +331,13 @@ class CityTileManager:
             # Load the tile payload
             if prim.HasPayload():
                 prim.Load()
-                print(f"LOADED city tile payload: {tile_name}")
+                # LOADED city tile payload
             else:
                 # If no payload, just make it visible
                 visibility_attr = prim.GetAttribute("visibility")
                 if visibility_attr:
                     visibility_attr.Set(UsdGeom.Tokens.inherited)
-                print(f"Made city tile visible (no payload): {tile_name}")
+                # Made city tile visible (no payload)
             
             # Load all building references within this tile
             self._load_building_references(prim)
@@ -350,13 +357,13 @@ class CityTileManager:
             # Unload the tile payload
             if prim.HasPayload():
                 prim.Unload()
-                print(f"UNLOADED city tile payload: {tile_name}")
+                # UNLOADED city tile payload
             else:
                 # If no payload, just hide it
                 visibility_attr = prim.GetAttribute("visibility")
                 if visibility_attr:
                     visibility_attr.Set(UsdGeom.Tokens.invisible)
-                print(f"Made city tile invisible (no payload): {tile_name}")
+                # Made city tile invisible (no payload)
                 
         except Exception as e:
             carb.log_error(f"Error unloading tile {tile_path}: {e}")
@@ -441,55 +448,52 @@ class CityTileManager:
         carb.log_info(f"Maximum loaded tiles set to {max_tiles}")
     
     def _load_building_references(self, tile_prim):
-        """Load all building references within a city tile"""
+        """Load all building references within a city tile using dynamic detection"""
         try:
             # Traverse all children of the tile
             for child_prim in tile_prim.GetChildren():
                 child_name = child_prim.GetName()
                 
-                # Check if this is a building reference
-                if ("CU_DT_8km2_modules_buildings" in child_name or 
-                    "modules_buildings" in child_name):
-                    
-                    # Load the reference if it has one
-                    references = child_prim.GetReferences()
-                    if references:
-                        # Check if references exist using a different method
-                        ref_items = []
-                        for ref in references.GetAddedOrExplicitItems():
-                            ref_items.append(ref)
-                        if ref_items:
-                            child_prim.Load()
-                            print(f"LOADED building reference: {child_name}")
-                        else:
-                            print(f"Building {child_name} has no references to load")
+                # Check if this is a building by looking for references
+                # For USD 5.0.7, use a simplified approach
+                references = child_prim.GetReferences()
+                if references:
+                    # Skip terrain objects
+                    if 'terrain' not in child_name.lower():
+                        # This is a building - load it
+                        child_prim.Load()
+                        # LOADED building reference
                     else:
-                        print(f"Building {child_name} has no references to load")
+                        # Skipping terrain object
+                        pass
+                else:
+                    # Object has no references
+                    pass
                         
         except Exception as e:
-            print(f"Error loading building references: {e}")
+            # Error loading building references
+            pass
     
     def _unload_building_references(self, tile_prim):
-        """Unload all building references within a city tile"""
+        """Unload all building references within a city tile using dynamic detection"""
         try:
             # Traverse all children of the tile
             for child_prim in tile_prim.GetChildren():
                 child_name = child_prim.GetName()
                 
-                # Check if this is a building reference
-                if ("CU_DT_8km2_modules_buildings" in child_name or 
-                    "modules_buildings" in child_name):
-                    
-                    # Unload the reference if it has one
-                    references = child_prim.GetReferences()
-                    if references:
-                        # Check if references exist using a different method
-                        ref_items = []
-                        for ref in references.GetAddedOrExplicitItems():
-                            ref_items.append(ref)
-                        if ref_items:
-                            child_prim.Unload()
-                            print(f"UNLOADED building reference: {child_name}")
+                # Check if this is a building by looking for references
+                # For USD 5.0.7, use a simplified approach
+                references = child_prim.GetReferences()
+                if references:
+                    # Skip terrain objects
+                    if 'terrain' not in child_name.lower():
+                        # This is a building - unload it
+                        child_prim.Unload()
+                        # UNLOADED building reference
+                    else:
+                        # Skipping terrain object
+                        pass
                         
         except Exception as e:
-            print(f"Error unloading building references: {e}")
+            # Error unloading building references
+            pass

@@ -6,8 +6,9 @@ Culls distant objects based on camera distance for performance optimization
 import omni.ext
 import omni.usd
 import carb
-from pxr import Usd, UsdGeom, UsdLux, Gf
+from pxr import Usd, UsdGeom, UsdLux, Gf, Sdf
 import asyncio
+import os
 from typing import Dict, Optional, Set
 from .city_tile_manager import CityTileManager
 
@@ -83,7 +84,7 @@ class DistanceCullingManager:
             if not self.cullable_objects:
                 return False
             
-            print(f"Distance Culling Manager initialized with {len(self.cullable_objects)} cullable objects")
+            # Distance Culling Manager initialized
             
             
             return True
@@ -129,7 +130,7 @@ class DistanceCullingManager:
             return None
     
     def _register_cullable_objects(self):
-        """Register objects that can be culled based on distance - dynamic detection"""
+        """Register objects that can be culled based on distance - using colleague's recursive approach"""
         try:
             # Get scene-level culling settings
             scene_cull_enabled = self._get_scene_cull_enabled()
@@ -137,25 +138,19 @@ class DistanceCullingManager:
             if not scene_cull_enabled:
                 return
             
-            # Traverse all prims in the stage and register cullable objects
-            for prim in self.stage.Traverse():
-                obj_path = str(prim.GetPath())
-                
-                # Skip city tiles - they're managed by City Tile Manager
-                if "City_tile_" in obj_path:
-                    continue
-                
-                # Debug: print all objects being considered (reduced frequency)
-                if "CU_DT_8km2_modules_buildings" in obj_path or "modules_buildings" in obj_path:
-                    if hasattr(self, '_building_debug_count'):
-                        self._building_debug_count += 1
-                    else:
-                        self._building_debug_count = 1
-                    if self._building_debug_count % 10 == 1:  # Print every 10th building
-                        print(f"Considering building for registration: {obj_path}")
-                
-                if self._should_register_for_culling(prim):
-                    
+            # Use recursive discovery approach from colleague's method
+            culling_objects = self._discover_culling_objects()
+            
+            # Discovered potential culling objects
+            
+            # Register each discovered object
+            for obj_path, prim in culling_objects.items():
+                # Check if this is a building in a city tile (special handling)
+                if self.is_building_in_city_tile(prim):
+                    # Register as a building with world position data
+                    self.register_building_for_culling(prim)
+                else:
+                    # Register as a regular cullable object
                     # Get cull distance for this specific object
                     cull_distance = self._get_cull_distance_for_object(obj_path)
                     
@@ -172,21 +167,77 @@ class DistanceCullingManager:
                         "visibility_attr": visibility_attr
                     }
                     
-                    # Debug: print what we're registering (reduced frequency)
-                    if "CU_DT_8km2_modules_buildings" in obj_path or "modules_buildings" in obj_path:
-                        if hasattr(self, '_registered_building_count'):
-                            self._registered_building_count += 1
-                        else:
-                            self._registered_building_count = 1
-                        if self._registered_building_count % 5 == 1:  # Print every 5th building
-                            print(f"REGISTERED BUILDING: {obj_path}")
-                    else:
-                        print(f"REGISTERED OBJECT: {obj_path}")
+                    # Registered object
                     
-            
-            
         except Exception as e:
             carb.log_error(f"Error registering cullable objects: {e}")
+    
+    def _discover_culling_objects(self):
+        """Dynamically discover all potential culling objects in the USD stage - following colleague's approach"""
+        culling_objects = {}
+        
+        try:
+            def discover_recursive(prim, depth=0):
+                if depth > 5:  # Limit recursion depth to avoid infinite loops
+                    return
+                
+                # Check if this prim matches our culling criteria
+                if self._is_potential_culling_object(prim):
+                    culling_objects[str(prim.GetPath())] = prim
+                
+                # Search children recursively
+                for child in prim.GetChildren():
+                    discover_recursive(child, depth + 1)
+            
+            # Start from root
+            root_prim = self.stage.GetPseudoRoot()
+            # Starting culling discovery
+            discover_recursive(root_prim)
+            
+        except Exception as e:
+            print(f"❌ Error discovering culling objects: {e}")
+        
+        return culling_objects
+    
+    def _is_potential_culling_object(self, prim):
+        """Check if a prim could be a culling object - following colleague's approach"""
+        try:
+            # Skip certain types that don't need culling
+            skip_types = ["Camera", "Light", "Material", "Shader", "Scope"]
+            if prim.GetTypeName() in skip_types:
+                return False
+            
+            # Only consider xformable primitives (objects that can be transformed)
+            if not prim.IsA(UsdGeom.Xformable):
+                return False
+            
+            # Get prim name and path for analysis
+            name = str(prim.GetName()).lower()
+            path = str(prim.GetPath()).lower()
+            
+            # PRIORITY 1: Look for main terrain objects
+            if "city_tile_" in path and "terrain_generation" in path:
+                return True
+            
+            # PRIORITY 2: Look for building objects
+            if "city_tile_" in path and "modules_buildings" in path:
+                # Only include main building objects, not individual sections
+                if not any(section in name for section in ["section0", "section1", "section2", "section3"]):
+                    return True
+            
+            # PRIORITY 3: Look for other city tiles
+            if "city_tile_" in path:
+                return True
+            
+            # PRIORITY 4: Look for terrain-related names
+            terrain_keywords = ["terrain_generation", "ground_plane", "landscape"]
+            if any(keyword in name or keyword in path for keyword in terrain_keywords):
+                return True
+            
+            return False
+            
+        except Exception as e:
+            return False
     
     def _get_scene_cull_enabled(self) -> bool:
         """Get scene-level culling enabled setting"""
@@ -229,9 +280,241 @@ class DistanceCullingManager:
         except Exception as e:
             return self.default_cull_distance
     
+    def is_building_in_city_tile(self, prim) -> bool:
+        """Check if a prim is a building within a city tile using USD references"""
+        try:
+            obj_path = str(prim.GetPath())
+            
+            # Check if this prim is inside a city tile
+            if "City_tile_" not in obj_path:
+                return False
+            
+            # Check for custom object_type attribute first - this is the most reliable method
+            object_type_attr = prim.GetAttribute("app:object_type")
+            if object_type_attr and object_type_attr.HasValue():
+                object_type = object_type_attr.Get()
+                if object_type == "terrain":
+                    return False  # Terrain objects are NOT buildings
+                elif object_type == "building":
+                    return True
+            
+            # Fallback: Check prim name and path for terrain patterns
+            prim_name = prim.GetName()
+            prim_name_lower = prim_name.lower()
+            
+            # Skip terrain objects - check both case-sensitive and case-insensitive
+            terrain_patterns = ['terrain', 'Terrain', 'TERRAIN']
+            for pattern in terrain_patterns:
+                if pattern in prim_name:
+                    return False  # Terrain objects are NOT buildings
+            
+            # Also check for terrain in the path
+            if 'terrain' in obj_path.lower():
+                return False  # Terrain objects are NOT buildings
+            
+            # Check if this prim has references (indicating it's a building)
+            references = prim.GetReferences()
+            if not references:
+                return False
+            
+            # For USD 5.0.7, if references exist and it's not terrain, assume it's a building
+            return True
+            
+        except Exception as e:
+            carb.log_warn(f"Error checking if prim is building in city tile: {e}")
+            return False
+    
+    def get_building_payload_path(self, building_prim) -> Optional[str]:
+        """Get the payload path using USD's native API methods - following colleague's approach"""
+        try:
+            # Use USD's native methods to find endpoint USDC files
+            usdc_files = self._find_endpoint_usdc_files(building_prim)
+            
+            if usdc_files:
+                # Return the first USDC file found
+                usdc_file = usdc_files[0]
+                return usdc_file
+            else:
+                return None
+                
+        except Exception as e:
+            print(f"Error getting payload path: {e}")
+            return None
+    
+    def _find_endpoint_usdc_files(self, prim):
+        """Find the actual USDC files that are referenced/payloaded - simplified for USD 5.0.7"""
+        usdc_files = []
+        
+        try:
+            # For USD 5.0.7, we need to use a different approach
+            # Since the References API is problematic, we'll use file parsing
+            
+            # Get the stage and find the reference in the USD file
+            stage = prim.GetStage()
+            stage_path = str(stage.GetRootLayer().realPath)
+            
+            # Read the USD file to find the reference for this prim
+            prim_name = prim.GetName()
+            referenced_file_path = self._find_reference_in_usd_file(stage_path, prim_name)
+            
+            if referenced_file_path:
+                # Found referenced file
+                
+                # Check if it's a USDC file directly
+                if referenced_file_path.endswith('.usdc'):
+                    usdc_files.append(referenced_file_path)
+                elif referenced_file_path.endswith('.usda'):
+                    # USDA files might reference USDC files
+                    usdc_files.extend(self._find_usdc_in_usda(referenced_file_path))
+            
+        except Exception as e:
+            print(f"Error finding USDC files for {prim.GetPath()}: {e}")
+        
+        return usdc_files
+
+    def _find_reference_in_usd_file(self, stage_path, prim_name):
+        """Find the reference path for a prim by parsing the USD file"""
+        try:
+            # The issue is that we're in streaming mode, but the buildings are defined in city tile files
+            # We need to find the actual city tile file that contains this prim
+            
+            # First, try to find the city tile file that contains this prim
+            city_tile_path = self._find_city_tile_file_for_prim(prim_name)
+            if not city_tile_path:
+                # Could not find city tile file for prim
+                return None
+            
+            # Found city tile file
+            
+            # Read the city tile file to find the reference line for this prim
+            with open(city_tile_path, 'r') as f:
+                content = f.read()
+            
+            lines = content.split('\n')
+            
+            for i, line in enumerate(lines):
+                # Look for the prim definition
+                if f'def "{prim_name}"' in line or f'"{prim_name}"' in line:
+                    # Look for the reference line in the next few lines
+                    for j in range(i, min(i + 10, len(lines))):
+                        ref_line = lines[j]
+                        if 'prepend references = @' in ref_line:
+                            # Extract the reference path
+                            # Format: prepend references = @Assets/filename.usda@
+                            start = ref_line.find('@') + 1
+                            end = ref_line.rfind('@')
+                            if start > 0 and end > start:
+                                ref_path = ref_line[start:end]
+                                
+                                # Construct the full path
+                                city_tile_dir = os.path.dirname(city_tile_path)
+                                full_ref_path = os.path.join(city_tile_dir, ref_path)
+                                
+                                # Normalize path separators
+                                full_ref_path = full_ref_path.replace('/', os.sep)
+                                
+                                return full_ref_path
+            
+            return None
+            
+        except Exception as e:
+            print(f"Error finding reference in USD file: {e}")
+            return None
+
+    def _find_city_tile_file_for_prim(self, prim_name):
+        """Find the city tile file that contains a specific prim"""
+        try:
+            # Search for city tile files in the data directory
+            data_dir = os.path.join(os.getcwd(), "source", "data", "environment", "city")
+            
+            if not os.path.exists(data_dir):
+                print(f"Data directory not found: {data_dir}")
+                return None
+            
+            # Look for city tile directories
+            for item in os.listdir(data_dir):
+                if item.startswith("City_tile_"):
+                    city_tile_dir = os.path.join(data_dir, item)
+                    if os.path.isdir(city_tile_dir):
+                        # Look for the city tile USD file
+                        city_tile_file = os.path.join(city_tile_dir, f"{item}.usda")
+                        if os.path.exists(city_tile_file):
+                            # Check if this file contains the prim
+                            try:
+                                with open(city_tile_file, 'r') as f:
+                                    content = f.read()
+                                    if f'def "{prim_name}"' in content or f'"{prim_name}"' in content:
+                                        return city_tile_file
+                            except Exception as e:
+                                print(f"Error reading city tile file {city_tile_file}: {e}")
+                                continue
+            
+            return None
+            
+        except Exception as e:
+            print(f"Error finding city tile file for prim {prim_name}: {e}")
+            return None
+
+    def _find_usdc_in_usda(self, usda_path):
+        """Find USDC files referenced within a USDA file - simplified for USD 5.0.7"""
+        usdc_files = []
+        try:
+            # Searching for USDC files in USDA
+            
+            # For USD 5.0.7, use file parsing instead of USD API
+            with open(usda_path, 'r') as f:
+                content = f.read()
+            
+            lines = content.split('\n')
+            
+            for line in lines:
+                # Look for payload references
+                if 'payload = @' in line:
+                    # Extract the payload path
+                    # Format: payload = @filename.usdc@
+                    start = line.find('@') + 1
+                    end = line.rfind('@')
+                    if start > 0 and end > start:
+                        payload_path = line[start:end]
+                        
+                        # Check if it's a USDC file
+                        if payload_path.endswith('.usdc'):
+                            # Construct the full path
+                            usda_dir = os.path.dirname(usda_path)
+                            full_payload_path = os.path.join(usda_dir, payload_path)
+                            
+                            # Normalize path separators
+                            full_payload_path = full_payload_path.replace('/', os.sep)
+                            
+                            # Found USDC payload in USDA
+                            usdc_files.append(full_payload_path)
+                
+        except Exception as e:
+            print(f"Error reading USDA file {usda_path}: {e}")
+        
+        return usdc_files
+    
     def extract_building_world_position(self, building_prim_path: str, payload_path: str) -> dict:
         """Extract building world position and dimensions from payload file"""
         try:
+            # Get the building prim from the main stage to get its world position
+            building_prim = self.stage.GetPrimAtPath(building_prim_path)
+            if not building_prim or not building_prim.IsValid():
+                print(f"Building prim not found: {building_prim_path}")
+                return None
+            
+            # Get the building's world transform in the main stage
+            building_xform = UsdGeom.Xformable(building_prim)
+            if not building_xform:
+                print(f"Building has no transform: {building_prim_path}")
+                return None
+            
+            # Get the building's world transform matrix in the main stage
+            building_world_transform = building_xform.ComputeLocalToWorldTransform(0)
+            building_world_pos = building_world_transform.ExtractTranslation()
+            
+            # Building world position in main stage
+            
             # Open the payload file as a separate stage
             payload_stage = Usd.Stage.Open(payload_path)
             if not payload_stage:
@@ -242,38 +525,73 @@ class DistanceCullingManager:
             if not default_prim:
                 return None
             
-            # Get the extent attribute which contains the bounding box in world coordinates
+            # Get the extent attribute which contains the bounding box in local coordinates
             extent_attr = default_prim.GetAttribute('extent')
             if not extent_attr or not extent_attr.HasValue():
                 return None
             
             extent = extent_attr.Get()
             
-            # Calculate building center position
-            center_x = (extent[0][0] + extent[1][0]) / 2.0
-            center_y = (extent[0][1] + extent[1][1]) / 2.0
-            center_z = (extent[0][2] + extent[1][2]) / 2.0
+            # Calculate building center position in local coordinates
+            local_center_x = (extent[0][0] + extent[1][0]) / 2.0
+            local_center_y = (extent[0][1] + extent[1][1]) / 2.0
+            local_center_z = (extent[0][2] + extent[1][2]) / 2.0
             
             # Calculate building dimensions
             width = abs(extent[1][0] - extent[0][0])
             height = abs(extent[1][1] - extent[0][1])
             depth = abs(extent[1][2] - extent[0][2])
             
+            # CRITICAL FIX: Apply the building's transform matrix to the local center
+            # The building's transform matrix includes scale, rotation, and translation
+            # We need to transform the local center by this matrix to get the correct world position
+            
+            # Create a point from the local center
+            local_center_point = Gf.Vec3d(local_center_x, local_center_y, local_center_z)
+            
+            # Transform the local center by the building's world transform matrix
+            # This accounts for scale, rotation, and translation
+            transformed_center = building_world_transform.Transform(local_center_point)
+            
+            # The final world position is the transformed center
+            world_center_x = transformed_center[0]
+            world_center_y = transformed_center[1]
+            world_center_z = transformed_center[2]
+            
+            # Also transform the dimensions by the scale factor
+            # Extract scale from the transform matrix
+            scale_x = abs(building_world_transform[0][0])
+            scale_y = abs(building_world_transform[1][1])
+            scale_z = abs(building_world_transform[2][2])
+            
+            # Apply scale to dimensions
+            scaled_width = width * scale_x
+            scaled_height = height * scale_y
+            scaled_depth = depth * scale_z
+            
             building_data = {
-                'center': (center_x, center_y, center_z),
-                'center_meters': (center_x/100, center_y/100, center_z/100),
-                'dimensions': (width, height, depth),
-                'dimensions_meters': (width/100, height/100, depth/100),
+                'center': (world_center_x, world_center_y, world_center_z),
+                'center_meters': (world_center_x/100, world_center_y/100, world_center_z/100),
+                'dimensions': (scaled_width, scaled_height, scaled_depth),
+                'dimensions_meters': (scaled_width/100, scaled_height/100, scaled_depth/100),
                 'extent_min': (extent[0][0], extent[0][1], extent[0][2]),
                 'extent_max': (extent[1][0], extent[1][1], extent[1][2]),
                 'payload_path': payload_path,
-                'prim_path': building_prim_path
+                'prim_path': building_prim_path,
+                'local_center': (local_center_x, local_center_y, local_center_z),
+                'building_world_pos': (building_world_pos[0], building_world_pos[1], building_world_pos[2]),
+                'scale_factors': (scale_x, scale_y, scale_z),
+                'transformed_center': (transformed_center[0], transformed_center[1], transformed_center[2])
             }
+            
+            # Building world position calculated
             
             return building_data
             
         except Exception as e:
             print(f"Error extracting building world position for {building_prim_path}: {e}")
+            import traceback
+            print(f"Traceback: {traceback.format_exc()}")
             return None
     
     
@@ -284,7 +602,6 @@ class DistanceCullingManager:
                 return False
             
             obj_path = str(prim.GetPath())
-            
             
             # Skip if already registered
             if obj_path in self.cullable_objects:
@@ -340,10 +657,21 @@ class DistanceCullingManager:
             obj_path = str(prim.GetPath())
             obj_name = prim.GetName().lower()
             
+            # PRIMARY CHECK: Check for custom object_type attribute first
+            object_type_attr = prim.GetAttribute("app:object_type")
+            if object_type_attr and object_type_attr.HasValue():
+                object_type = object_type_attr.Get()
+                if object_type == "terrain":
+                    return False  # Never cull terrain objects
+                elif object_type == "building":
+                    return True   # Always cull building objects
+                # If object_type is something else, continue with other checks
+            
             # Never cull objects with these name patterns (ground objects)
             never_cull_patterns = [
                 "ground", "terrain", "floor", "base", "player", "camera", 
-                "light", "lighting", "ui", "hud", "sky", "skybox", "environment"
+                "light", "lighting", "ui", "hud", "sky", "skybox", "environment",
+                "terrain_generation"  # Add this to prevent terrain culling
             ]
             
             for pattern in never_cull_patterns:
@@ -360,15 +688,6 @@ class DistanceCullingManager:
             if "City_tile_" in obj_path:
                 return False
             
-            # Debug: print why buildings are rejected (reduced frequency)
-            if "CU_DT_8km2_modules_buildings" in obj_path or "modules_buildings" in obj_path:
-                if hasattr(self, '_building_check_count'):
-                    self._building_check_count += 1
-                else:
-                    self._building_check_count = 1
-                if self._building_check_count % 20 == 1:  # Print every 20th building
-                    print(f"Building {obj_path} passed initial checks")
-            
             for path_pattern in never_cull_paths:
                 if obj_path.startswith(path_pattern):
                     return False
@@ -378,6 +697,12 @@ class DistanceCullingManager:
             path_depth = len(obj_path.split('/'))
             if path_depth > 6:  # Increased from 4 to 6 to allow city tile buildings
                 return False
+            
+            # NEW: Dynamic building detection for city tiles
+            # Check if this is a building within a city tile using USD references
+            if self.is_building_in_city_tile(prim):
+                print(f"✅ DYNAMIC BUILDING DETECTED: {obj_path}")
+                return True
             
             # Check for common USD object types that should be culled
             # Use try-catch for each type check to avoid TfType errors
@@ -411,17 +736,6 @@ class DistanceCullingManager:
             except:
                 pass
             
-            # Special handling for city tile buildings
-            # These are the individual building modules within city tiles
-            if "CU_DT_8km2_modules_buildings" in obj_name or "modules_buildings" in obj_name:
-                if hasattr(self, '_building_accepted_count'):
-                    self._building_accepted_count += 1
-                else:
-                    self._building_accepted_count = 1
-                if self._building_accepted_count % 10 == 1:  # Print every 10th building
-                    print(f"Building {obj_path} ACCEPTED for culling")
-                return True
-            
             # If we can't determine the type, use name-based heuristics
             # Look for objects that are likely buildings or large props
             building_keywords = [
@@ -434,32 +748,45 @@ class DistanceCullingManager:
                     return True
             
             # Default to not culling if we can't determine the type
-            if "CU_DT_8km2_modules_buildings" in obj_path or "modules_buildings" in obj_path:
-                if hasattr(self, '_building_rejected_count'):
-                    self._building_rejected_count += 1
-                else:
-                    self._building_rejected_count = 1
-                if self._building_rejected_count % 20 == 1:  # Print every 20th building
-                    print(f"Building {obj_path} REJECTED - default case")
             return False
             
         except Exception as e:
             carb.log_warn(f"Error in auto-cullable object check for {obj_path}: {e}")
             return False
     
-    def register_building_for_culling(self, building_prim_path: str, payload_path: str):
-        """Register a building for distance-based culling using its world position from payload"""
+    def register_building_for_culling(self, building_prim):
+        """Register a building for distance-based culling using dynamic payload resolution"""
         try:
             if not self.building_culling_enabled:
-                print(f"Building culling disabled, skipping: {building_prim_path}")
+                print(f"Building culling disabled, skipping: {building_prim.GetPath()}")
                 return
             
-            print(f"Attempting to register building for culling: {building_prim_path}")
+            building_prim_path = str(building_prim.GetPath())
+            building_name = building_prim.GetName()
+            
+            # PRIMARY CHECK: Check for custom object_type attribute first
+            object_type_attr = building_prim.GetAttribute("app:object_type")
+            if object_type_attr and object_type_attr.HasValue():
+                object_type = object_type_attr.Get()
+                if object_type == "terrain":
+                    return  # Terrain objects should NEVER be registered for culling
+                elif object_type == "building":
+                    pass  # Building objects can be registered
+            
+            # FALLBACK SAFETY CHECK: Never register terrain objects for culling
+            terrain_patterns = ['terrain', 'Terrain', 'TERRAIN']
+            for pattern in terrain_patterns:
+                if pattern in building_name or pattern in building_prim_path:
+                    return  # Terrain objects should NEVER be registered for culling
+            
+            # Get payload path using dynamic USD reference resolution
+            payload_path = self.get_building_payload_path(building_prim)
+            if not payload_path:
+                return
             
             # Extract building world position from payload
             building_data = self.extract_building_world_position(building_prim_path, payload_path)
             if not building_data:
-                print(f"Could not extract world position for building: {building_prim_path}")
                 return
             
             # Store building data
@@ -470,18 +797,14 @@ class DistanceCullingManager:
                 'cull_distance': self.building_cull_distance,
                 'enabled': True,
                 'last_visibility': None,
-                'building_data': building_data
+                'building_data': building_data,
+                'prim': building_prim
             }
             
-            print(f"✅ SUCCESSFULLY REGISTERED building for culling: {building_prim_path}")
-            print(f"  World position: {building_data['center_meters']} meters")
-            print(f"  Dimensions: {building_data['dimensions_meters']} meters")
-            print(f"  Cull distance: {self.building_cull_distance/100:.1f} meters")
-            print(f"  Total buildings registered: {len(self.buildings)}")
-            print(f"  Total cullable objects: {len(self.cullable_objects)}")
+            # Building registered successfully
             
         except Exception as e:
-            print(f"❌ ERROR registering building for culling {building_prim_path}: {e}")
+            print(f"❌ ERROR registering building for culling {building_prim.GetPath()}: {e}")
             import traceback
             print(f"Traceback: {traceback.format_exc()}")
     
@@ -543,7 +866,7 @@ class DistanceCullingManager:
             
             if self._culling_debug_count % 50 == 1:  # Every 50 updates
                 building_count = len([obj for obj in self.cullable_objects.values() if 'building_data' in obj])
-                print(f"🔄 CULLING UPDATE: {len(self.cullable_objects)} objects ({building_count} buildings), camera at {camera_pos}")
+                # CULLING UPDATE: objects and buildings count
             
             # Update visibility for each registered object
             for obj_path, obj_data in self.cullable_objects.items():
@@ -576,6 +899,16 @@ class DistanceCullingManager:
     async def _update_object_visibility_single(self, obj_path: str, obj_data: Dict, camera_pos: Gf.Vec3d):
         """Update visibility for a specific object"""
         try:
+            # PRIMARY CHECK: Skip objects with app:cull:disabled attribute
+            obj_prim = self.stage.GetPrimAtPath(obj_path) if "building_data" in obj_data else obj_data.get("prim")
+            if obj_prim and obj_prim.IsValid():
+                cull_disabled_attr = obj_prim.GetAttribute("app:cull:disabled")
+                if cull_disabled_attr and cull_disabled_attr.HasValue():
+                    cull_disabled_value = cull_disabled_attr.Get()
+                    if cull_disabled_value:
+                        # This object is explicitly marked to never be culled
+                        return
+            
             # Check if this is a building with world position data
             if "building_data" in obj_data:
                 # Handle building with world position from payload
@@ -631,22 +964,8 @@ class DistanceCullingManager:
                 if visibility_attr:
                     if should_be_visible:
                         visibility_attr.Set(UsdGeom.Tokens.inherited)
-                        if "CU_DT_8km2_modules_buildings" in obj_path or "modules_buildings" in obj_path:
-                            if hasattr(self, '_building_show_count'):
-                                self._building_show_count += 1
-                            else:
-                                self._building_show_count = 1
-                            if self._building_show_count % 10 == 1:  # Print every 10th building
-                                print(f"SHOWING BUILDING: {obj_path} (distance: {distance/100:.1f}m)")
                     else:
                         visibility_attr.Set(UsdGeom.Tokens.invisible)
-                        if "CU_DT_8km2_modules_buildings" in obj_path or "modules_buildings" in obj_path:
-                            if hasattr(self, '_building_hide_count'):
-                                self._building_hide_count += 1
-                            else:
-                                self._building_hide_count = 1
-                            if self._building_hide_count % 10 == 1:  # Print every 10th building
-                                print(f"HIDING BUILDING: {obj_path} (distance: {distance/100:.1f}m)")
                     
                     obj_data["is_visible"] = should_be_visible
                 
@@ -736,12 +1055,13 @@ class DistanceCullingExtension(omni.ext.IExt):
                 # Initialize and start city tile management
                 if self._city_tile_manager.initialize():
                     self._city_tile_manager.start_tile_management()
-                    print("City Tile Manager started successfully")
+                    # City Tile Manager started successfully
                     
                     # Register buildings for all initially loaded tiles
                     self._register_buildings_for_loaded_tiles()
                 else:
-                    print("City Tile Manager failed to initialize")
+                    # City Tile Manager failed to initialize
+                    pass
                 
                 self._initialized = True
                 return
@@ -793,19 +1113,21 @@ class DistanceCullingExtension(omni.ext.IExt):
     def analyze_all_loaded_tiles(self):
         """Manually trigger analysis of all currently loaded city tiles"""
         try:
-            print("\n=== MANUAL TILE ANALYSIS TRIGGERED ===")
+            # Manual tile analysis triggered
             if hasattr(self, '_city_tile_manager') and self._city_tile_manager:
                 loaded_tiles = self._city_tile_manager.loaded_tiles
-                print(f"Found {len(loaded_tiles)} registered tiles")
+                # Found registered tiles
                 
                 for tile_path, tile_data in loaded_tiles.items():
                     if tile_data.get('is_loaded', False):
-                        print(f"Analyzing loaded tile: {tile_path}")
+                        # Analyzing loaded tile
                         self._analyze_tile_building_data(tile_path)
                     else:
-                        print(f"Skipping unloaded tile: {tile_path}")
+                        # Skipping unloaded tile
+                        pass
             else:
-                print("City tile manager not available")
+                # City tile manager not available
+                pass
         except Exception as e:
             carb.log_error(f"Error in manual tile analysis: {e}")
             import traceback
@@ -816,14 +1138,14 @@ class DistanceCullingExtension(omni.ext.IExt):
         self.building_cull_distance = distance_meters
         if self._culling_manager:
             self._culling_manager.building_cull_distance = distance_meters * 100  # Convert to USD units (cm)
-            print(f"Building cull distance set to {distance_meters} meters ({distance_meters * 100} USD units)")
+            # Building cull distance set
     
     def set_building_culling_enabled(self, enabled: bool):
         """Enable or disable building culling"""
         self.building_culling_enabled = enabled
         if self._culling_manager:
             self._culling_manager.building_culling_enabled = enabled
-            print(f"Building culling {'enabled' if enabled else 'disabled'}")
+            # Building culling enabled/disabled
     
     def get_building_culling_stats(self):
         """Get statistics about building culling"""
@@ -840,94 +1162,239 @@ class DistanceCullingExtension(omni.ext.IExt):
     
     def register_all_buildings_for_culling(self):
         """Manually register all buildings in loaded tiles for culling"""
-        print("=== MANUAL BUILDING REGISTRATION TRIGGERED ===")
+        # Manual building registration triggered
         if self._city_tile_manager:
             loaded_tiles = self._city_tile_manager.loaded_tiles
-            print(f"Found {len(loaded_tiles)} registered tiles")
+            # Found registered tiles
             
             for tile_path, tile_data in loaded_tiles.items():
                 if tile_data.get('is_loaded', False):
-                    print(f"Registering buildings in loaded tile: {tile_path}")
+                    # Registering buildings in loaded tile
                     self._analyze_tile_building_data(tile_path)
                 else:
-                    print(f"Skipping unloaded tile: {tile_path}")
+                    # Skipping unloaded tile
+                    pass
         else:
-            print("City tile manager not available")
+            # City tile manager not available
+            pass
     
     def test_building_culling(self):
         """Test method to verify building culling is working"""
-        print("=== TESTING BUILDING CULLING ===")
+        # Testing building culling
         
         # Show current stats
         stats = self.get_building_culling_stats()
-        print(f"Current stats: {stats}")
+        # Current stats
         
         # Register all buildings
         self.register_all_buildings_for_culling()
         
         # Show updated stats
         stats = self.get_building_culling_stats()
-        print(f"Updated stats: {stats}")
+        # Updated stats
         
         # Test culling distance
-        print(f"Testing with cull distance: {self.building_cull_distance}m")
+        # Testing with cull distance
         
         return stats
     
     def force_building_registration(self):
         """Force registration of all buildings in loaded tiles - useful for testing"""
-        print("=== FORCE BUILDING REGISTRATION ===")
+        # Force building registration
         self._register_buildings_for_loaded_tiles()
         
         # Show final stats
         stats = self.get_building_culling_stats()
-        print(f"Final building culling stats: {stats}")
+        # Final building culling stats
         return stats
     
     def _register_buildings_for_loaded_tiles(self):
         """Register buildings for all currently loaded tiles"""
-        print("=== REGISTERING BUILDINGS FOR LOADED TILES ===")
+        # Registering buildings for loaded tiles
         if self._city_tile_manager:
             loaded_tiles = self._city_tile_manager.loaded_tiles
-            print(f"Found {len(loaded_tiles)} registered tiles")
+            # Found registered tiles
             
             buildings_registered = 0
             for tile_path, tile_data in loaded_tiles.items():
                 if tile_data.get('is_loaded', False):
-                    print(f"Registering buildings in loaded tile: {tile_path}")
+                    # Registering buildings in loaded tile
                     self._analyze_tile_building_data(tile_path)
                     buildings_registered += 1
                 else:
-                    print(f"Skipping unloaded tile: {tile_path}")
+                    # Skipping unloaded tile
+                    pass
             
-            print(f"Processed {buildings_registered} loaded tiles for building registration")
+            # Processed loaded tiles for building registration
+            
+            # Ensure terrain objects are never culled by adding cull:disabled attribute
+            self._ensure_terrain_never_culled()
         else:
-            print("City tile manager not available")
+            # City tile manager not available
+            pass
+        
+        # Also register standalone objects (not in city tiles) for culling
+        self._register_standalone_objects_for_culling()
+    
+    def _register_standalone_objects_for_culling(self):
+        """Register standalone objects (not in city tiles) for culling"""
+        try:
+            # Traverse the main scene to find objects that are not in city tiles
+            for prim in self._culling_manager.stage.Traverse():
+                prim_path = str(prim.GetPath())
+                
+                # Skip objects that are inside city tiles
+                if "City_tile_" in prim_path:
+                    continue
+                
+                # Skip the main scene root and other non-object prims
+                if prim_path == "/main_scene" or prim_path == "/":
+                    continue
+                
+                # Check if this object should be culled
+                if self._is_standalone_object_cullable(prim):
+                    self._register_standalone_object_for_culling(prim)
+            
+        except Exception as e:
+            print(f"Error registering standalone objects for culling: {e}")
+            import traceback
+            print(f"Traceback: {traceback.format_exc()}")
+    
+    def _is_standalone_object_cullable(self, prim) -> bool:
+        """Check if a standalone object should be culled"""
+        try:
+            prim_path = str(prim.GetPath())
+            prim_name = prim.GetName()
+            
+            # Check for explicit cull:disabled attribute first (on this prim or any parent)
+            current_prim = prim
+            while current_prim and current_prim.IsValid():
+                cull_disabled_attr = current_prim.GetAttribute("app:cull:disabled")
+                if cull_disabled_attr and cull_disabled_attr.HasValue() and cull_disabled_attr.Get():
+                    return False
+                
+                # Move to parent
+                current_prim = current_prim.GetParent()
+                if not current_prim or str(current_prim.GetPath()) == "/":
+                    break
+            
+            # Check for explicit object_type attribute
+            object_type_attr = prim.GetAttribute("app:object_type")
+            if object_type_attr and object_type_attr.HasValue():
+                object_type = object_type_attr.Get()
+                if object_type == "terrain":
+                    return False
+                elif object_type == "building":
+                    return True
+            
+            # Check if it's a geometry object (Mesh, Xform, etc.)
+            if prim.IsA(UsdGeom.Mesh) or prim.IsA(UsdGeom.Xform):
+                # Skip objects with these name patterns that should never be culled
+                never_cull_patterns = [
+                    "ground", "terrain", "floor", "base", "player", "camera", 
+                    "light", "lighting", "ui", "hud", "sky", "skybox", "environment"
+                ]
+                
+                prim_name_lower = prim_name.lower()
+                for pattern in never_cull_patterns:
+                    if pattern in prim_name_lower:
+                        return False
+                
+                # If it's a geometry object and doesn't match never-cull patterns, it can be culled
+                return True
+            
+            # Skip non-geometry objects
+            return False
+            
+        except Exception as e:
+            return False
+    
+    def _register_standalone_object_for_culling(self, prim):
+        """Register a standalone object for culling"""
+        try:
+            prim_path = str(prim.GetPath())
+            
+            # Get object position
+            obj_xform = UsdGeom.Xformable(prim)
+            if not obj_xform:
+                print(f"  Skipping {prim_path} - no transform")
+                return
+            
+            # Get the world transform
+            obj_transform = obj_xform.ComputeLocalToWorldTransform(0)
+            obj_pos = obj_transform.ExtractTranslation()
+            
+            # Get visibility attribute
+            visibility_attr = prim.GetAttribute("visibility")
+            if not visibility_attr:
+                visibility_attr = prim.CreateAttribute("visibility", Sdf.ValueTypeNames.Token)
+                visibility_attr.Set(UsdGeom.Tokens.inherited)
+            
+            # Register the object for culling
+            self._culling_manager.cullable_objects[prim_path] = {
+                'cull_distance': self._culling_manager.default_cull_distance,
+                'enabled': True,
+                'last_visibility': None,
+                'prim': prim,
+                'visibility_attr': visibility_attr,
+                'is_visible': True
+            }
+            
+            # Object registered successfully
+            
+        except Exception as e:
+            print(f"Error registering standalone object for culling {prim.GetPath()}: {e}")
+            import traceback
+            print(f"Traceback: {traceback.format_exc()}")
+    
+    def _ensure_terrain_never_culled(self):
+        """Ensure all terrain objects have cull:disabled attribute to prevent culling"""
+        try:
+            # Search for all terrain objects in the stage
+            for prim in self._culling_manager.stage.Traverse():
+                prim_name = prim.GetName()
+                prim_path = str(prim.GetPath())
+                
+                # Check if this is a terrain object
+                terrain_patterns = ['terrain', 'Terrain', 'TERRAIN']
+                is_terrain = any(pattern in prim_name or pattern in prim_path for pattern in terrain_patterns)
+                
+                if is_terrain:
+                    # Only try to add attributes to the main terrain prim, not child prims
+                    if not prim_path.endswith('/Section0') and not prim_path.endswith('/Section1'):
+                        # Add cull:disabled attribute to ensure it's never culled
+                        cull_disabled_attr = prim.GetAttribute("app:cull:disabled")
+                        if not cull_disabled_attr:
+                            cull_disabled_attr = prim.CreateAttribute("app:cull:disabled", Sdf.ValueTypeNames.Bool)
+                        
+                        if not cull_disabled_attr.HasValue() or not cull_disabled_attr.Get():
+                            cull_disabled_attr.Set(True)
+            
+        except Exception as e:
+            pass
     
     def _on_tile_loaded(self, tile_path: str, is_loaded: bool):
         """Callback when a city tile is loaded/unloaded"""
         if is_loaded:
-            print(f"Tile loaded: {tile_path} - re-registering objects for culling")
+            # Tile loaded - re-registering objects for culling
             # Re-register objects for culling when tile is loaded
             old_count = len(self._culling_manager.cullable_objects)
             self._culling_manager._register_cullable_objects()
             new_count = len(self._culling_manager.cullable_objects)
-            print(f"Object registration: {old_count} -> {new_count} objects")
+            # Object registration count updated
             
             # Analyze building data in the loaded tile
             self._analyze_tile_building_data(tile_path)
         else:
-            print(f"Tile unloaded: {tile_path}")
+            # Tile unloaded
+            pass
     
     def _analyze_tile_building_data(self, tile_path: str):
         """Analyze building transform data in a loaded city tile"""
         try:
-            print(f"\n=== BUILDING DATA ANALYSIS FOR {tile_path} ===")
-            
             # Get the tile prim
             tile_prim = self._culling_manager.stage.GetPrimAtPath(tile_path)
             if not tile_prim or not tile_prim.IsValid():
-                print(f"Tile prim not found: {tile_path}")
                 return
             
             # Get tile's world position
@@ -941,9 +1408,6 @@ class DistanceCullingExtension(omni.ext.IExt):
                     # Fallback to world transform
                     world_transform = tile_xform.ComputeLocalToWorldTransform(0)
                     tile_world_pos = world_transform.ExtractTranslation()
-                
-                print(f"Tile world position (cm): X={tile_world_pos[0]:.1f}, Y={tile_world_pos[1]:.1f}, Z={tile_world_pos[2]:.1f}")
-                print(f"Tile world position (m): X={tile_world_pos[0]/100:.2f}, Y={tile_world_pos[1]/100:.2f}, Z={tile_world_pos[2]/100:.2f}")
             
             # Get all children (buildings) in the tile
             children = list(tile_prim.GetChildren())
@@ -953,262 +1417,35 @@ class DistanceCullingExtension(omni.ext.IExt):
             
             for child in children:
                 name = child.GetName()
-                # Check if this is a building by looking for payload files (more inclusive than just naming patterns)
-                has_payload = False
-                payload_attr = child.GetAttribute('payload')
-                if payload_attr and payload_attr.HasValue():
-                    has_payload = True
-                else:
-                    # Try alternative payload attribute names
-                    alt_payload_attr = child.GetAttribute('prepend payload')
-                    if alt_payload_attr and alt_payload_attr.HasValue():
-                        has_payload = True
+                child_path = str(child.GetPath())
                 
-                # Count buildings with payloads OR specific naming patterns
-                if has_payload or 'CU_DT_8km2_modules_buildings' in name or 'modules_buildings' in name:
+                # Use dynamic building detection instead of hardcoded patterns
+                if self._culling_manager.is_building_in_city_tile(child):
                     building_count += 1
                 elif 'Terrain' in name:
                     terrain_count += 1
                 else:
                     other_count += 1
             
-            print(f"Total objects in tile: {len(children)}")
-            print(f"Buildings: {building_count}")
-            print(f"Terrain: {terrain_count}")
-            print(f"Other objects: {other_count}")
-            
-            # Analyze ALL buildings in detail
-            print(f"\n=== DETAILED BUILDING ANALYSIS (All {building_count} buildings) ===")
+            # Analyze ALL buildings in detail using dynamic detection
             buildings_analyzed = 0
             
             for child in children:
-                    
                 name = child.GetName()
-                # Check if this is a building by looking for payload files (more inclusive than just naming patterns)
-                has_payload = False
-                payload_attr = child.GetAttribute('payload')
-                if payload_attr and payload_attr.HasValue():
-                    has_payload = True
-                else:
-                    # Try alternative payload attribute names
-                    alt_payload_attr = child.GetAttribute('prepend payload')
-                    if alt_payload_attr and alt_payload_attr.HasValue():
-                        has_payload = True
                 
-                # Include buildings with payloads OR specific naming patterns
-                if has_payload or 'CU_DT_8km2_modules_buildings' in name or 'modules_buildings' in name:
+                # Use dynamic building detection instead of hardcoded patterns
+                if self._culling_manager.is_building_in_city_tile(child):
                     buildings_analyzed += 1
-                    print(f"\n--- Building {buildings_analyzed}: {name} ---")
                     
-                    # Get building's local transform
-                    building_xform = UsdGeom.Xformable(child)
-                    if building_xform:
-                        # Get the transform matrix
-                        transform_attr = child.GetAttribute('xformOp:transform')
-                        if transform_attr and transform_attr.HasValue():
-                            matrix = transform_attr.Get()
-                            print(f"Local transform matrix: {matrix}")
-                            
-                            # Extract translation (local position within tile)
-                            local_translation = matrix.ExtractTranslation()
-                            print(f"Local position (cm): X={local_translation[0]:.1f}, Y={local_translation[1]:.1f}, Z={local_translation[2]:.1f}")
-                            print(f"Local position (m): X={local_translation[0]/100:.2f}, Y={local_translation[1]/100:.2f}, Z={local_translation[2]/100:.2f}")
-                            
-                            # Calculate world position (tile position + local position)
-                            world_position = tile_world_pos + local_translation
-                            print(f"World position (cm): X={world_position[0]:.1f}, Y={world_position[1]:.1f}, Z={world_position[2]:.1f}")
-                            print(f"World position (m): X={world_position[0]/100:.2f}, Y={world_position[1]/100:.2f}, Z={world_position[2]/100:.2f}")
-                            
-                            # Extract scale (using Gf.Matrix4d methods)
-                            try:
-                                # Get scale from the matrix diagonal elements
-                                scale_x = abs(matrix[0][0])
-                                scale_y = abs(matrix[1][1]) 
-                                scale_z = abs(matrix[2][2])
-                                print(f"Scale: X={scale_x:.3f}, Y={scale_y:.3f}, Z={scale_z:.3f}")
-                            except:
-                                print("Scale: Unable to extract")
-                            
-                            # Extract rotation (simplified)
-                            try:
-                                # For identity matrix, no rotation
-                                if matrix == Gf.Matrix4d(1.0):
-                                    print("Rotation: None (identity matrix)")
-                                else:
-                                    print("Rotation: Present (non-identity matrix)")
-                            except:
-                                print("Rotation: Unable to determine")
-                        else:
-                            print("No transform matrix found - building at origin")
-                            print(f"World position = tile position: X={tile_world_pos[0]/100:.2f}, Y={tile_world_pos[1]/100:.2f}, Z={tile_world_pos[2]/100:.2f}")
-                    
-                    # Check visibility
-                    visibility_attr = child.GetAttribute('visibility')
-                    if visibility_attr and visibility_attr.HasValue():
-                        print(f"Visibility: {visibility_attr.Get()}")
-                    else:
-                        print("Visibility: inherited")
-                    
-                    # Check for payloads using direct attribute access
-                    payload_attr = child.GetAttribute('payload')
-                    if payload_attr and payload_attr.HasValue():
-                        payload_value = payload_attr.Get()
-                        print(f"Payload found: {payload_value}")
-                        
+                    # Use dynamic payload resolution instead of complex string manipulation
+                    payload_path = self._culling_manager.get_building_payload_path(child)
+                    if payload_path:
                         # Analyze the payload if it's a .usdc file
-                        if str(payload_value).endswith('.usdc'):
-                            print(f"  Analyzing payload: {payload_value}")
-                            self._analyze_building_payload(payload_value)
-                            
-                            # Register building for culling
-                            building_prim_path = f"/main_scene/{tile_name}/{child.GetName()}"
-                            self._culling_manager.register_building_for_culling(building_prim_path, str(payload_value))
-                    else:
-                        # Try alternative payload attribute names
-                        alt_payload_attr = child.GetAttribute('prepend payload')
-                        if alt_payload_attr and alt_payload_attr.HasValue():
-                            payload_value = alt_payload_attr.Get()
-                            print(f"Prepend payload found: {payload_value}")
-                            
-                            # Analyze the payload if it's a .usdc file
-                            if str(payload_value).endswith('.usdc'):
-                                print(f"  Analyzing payload: {payload_value}")
-                                self._analyze_building_payload(payload_value)
-                                
-                                # Register building for culling
-                                building_prim_path = f"/main_scene/{tile_name}/{child.GetName()}"
-                                self._culling_manager.register_building_for_culling(building_prim_path, str(payload_value))
-                        else:
-                            # Try to get payload from the original USD file
-                            try:
-                                # Get the stage and try to find the original building file
-                                stage = child.GetStage()
-                                if stage:
-                                    # Try to get the asset path from the stage
-                                    stage_path = stage.GetRootLayer().identifier
-                                    print(f"Stage path: {stage_path}")
-                                    
-                                    # Try to find the building's payload file based on the building name
-                                    building_name = child.GetName()
-                                    print(f"Building name: {building_name}")
-                                    
-                                    # Try to construct the payload path
-                                    # The building name in USD has a different pattern than the actual file names
-                                    # USD name: _0086_CU_DT_8km2_modules_buildings_A4492a2350
-                                    # File name: 00086_CU-DT-8km2_modules_buildings_A4492a2349_payload.usdc
-                                    
-                                    # Convert USD building name to file name pattern
-                                    # Remove leading underscore and replace underscores with hyphens
-                                    file_building_name = building_name.lstrip('_').replace('_', '-')
-                                    payload_filename = f"{file_building_name}_payload.usdc"
-                                    print(f"Trying payload filename: {payload_filename}")
-                                    
-                                    # Try to construct the full path to the payload file
-                                    # The payload files are in the Assets folder of the city tile
-                                    tile_name = tile_path.split('/')[-1].replace('.usda', '')  # Extract tile name
-                                    full_payload_path = f"source/data/environment/city/{tile_name}/Assets/{payload_filename}"
-                                    print(f"Full payload path: {full_payload_path}")
-                                    
-                                    # Check if the exact file exists, if not try to find a similar one
-                                    import os
-                                    if os.path.exists(full_payload_path):
-                                        # Try to analyze this payload file
-                                        self._analyze_building_payload(full_payload_path)
-                                        
-                                        # Register building for culling
-                                        building_prim_path = f"/main_scene/{tile_name}/{child.GetName()}"
-                                        self._culling_manager.register_building_for_culling(building_prim_path, full_payload_path)
-                                    else:
-                                        print(f"  File not found: {full_payload_path}")
-                                        # Try to find a similar file in the Assets folder
-                                        assets_folder = f"source/data/environment/city/{tile_name}/Assets"
-                                        if os.path.exists(assets_folder):
-                                            print(f"  Searching in: {assets_folder}")
-                                            try:
-                                                files = os.listdir(assets_folder)
-                                                payload_files = [f for f in files if f.endswith('_payload.usdc')]
-                                                print(f"  Found {len(payload_files)} payload files:")
-                                                for pf in payload_files[:3]:  # Show first 3
-                                                    print(f"    - {pf}")
-                                                
-                                                # Try to find a file that matches the building name pattern
-                                                # Extract the core building ID (e.g., "0086_CU-DT-8km2_modules_buildings_A4492a" from "_0086_CU_DT_8km2_modules_buildings_A4492a2350")
-                                                building_base = building_name.replace('_', '').replace('CU_DT', 'CU-DT')
-                                                
-                                                # Try exact match first
-                                                matching_files = [f for f in payload_files if building_base in f]
-                                                
-                                                # If no exact match, try partial match (ignore last few digits)
-                                                if not matching_files:
-                                                    # Extract the core part before the last few digits
-                                                    # e.g., "0086CU-DT-8km2modulesbuildingsA4492a" from "0086CU-DT-8km2modulesbuildingsA4492a2350"
-                                                    core_part = building_base[:-4]  # Remove last 4 characters (like "2350")
-                                                    matching_files = [f for f in payload_files if core_part in f]
-                                                
-                                                # If still no match, try a more flexible approach
-                                                if not matching_files:
-                                                    # Extract just the building number and type (e.g., "0086" and "A4492a")
-                                                    import re
-                                                    # Look for pattern like "0086" and "A4492a" in the building name
-                                                    number_match = re.search(r'(\d{4,5})', building_name)
-                                                    letter_match = re.search(r'(A\d{4}a)', building_name)
-                                                    
-                                                    if number_match and letter_match:
-                                                        number = number_match.group(1)
-                                                        letter_code = letter_match.group(1)
-                                                        print(f"  Trying flexible match: number={number}, letter_code={letter_code}")
-                                                        
-                                                        # Look for files containing both the number and letter code
-                                                        matching_files = [f for f in payload_files if number in f and letter_code in f]
-                                                
-                                                if matching_files:
-                                                    print(f"  Found matching file: {matching_files[0]}")
-                                                    matching_path = f"{assets_folder}/{matching_files[0]}"
-                                                    self._analyze_building_payload(matching_path)
-                                                    
-                                                    # NEW: Register building for culling using world position
-                                                    building_prim_path = f"/main_scene/{tile_name}/{child.GetName()}"
-                                                    self._culling_manager.register_building_for_culling(building_prim_path, matching_path)
-                                                else:
-                                                    print(f"  No matching file found for building: {building_name}")
-                                                    print(f"  Searched for: {building_base}")
-                                                    print(f"  Available files: {payload_files[:3]}...")
-                                            except Exception as e:
-                                                print(f"  Error searching Assets folder: {e}")
-                                        else:
-                                            print(f"  Assets folder not found: {assets_folder}")
-                            except Exception as e:
-                                print(f"Error trying to get payload from stage: {e}")
-                            
-                            print("No payloads found")
-                    
-                    # Also check references for completeness
-                    references = child.GetReferences()
-                    if references:
-                        ref_items = []
-                        try:
-                            for ref in references.GetAddedOrExplicitItems():
-                                ref_items.append(ref)
-                        except:
-                            try:
-                                for ref in references.GetAddedItems():
-                                    ref_items.append(ref)
-                            except:
-                                pass
-                        
-                        if ref_items:
-                            print(f"References: {len(ref_items)} found")
-                            for i, ref in enumerate(ref_items):
-                                print(f"  Ref {i+1}: {ref.assetPath}")
-                        else:
-                            print("No references found")
-                    else:
-                        print("No references found")
+                        if str(payload_path).endswith('.usdc'):
+                            # Register building for culling using the new dynamic method
+                            self._culling_manager.register_building_for_culling(child)
             
-            print(f"\n=== ANALYSIS COMPLETE FOR {tile_path} ===")
-            print(f"Buildings analyzed: {buildings_analyzed}")
-            print(f"Buildings registered for culling: {len([obj for obj in self._culling_manager.cullable_objects.values() if 'building_data' in obj])}")
-            print()
+            # Analysis complete
             
         except Exception as e:
             carb.log_error(f"Error analyzing building data for {tile_path}: {e}")
