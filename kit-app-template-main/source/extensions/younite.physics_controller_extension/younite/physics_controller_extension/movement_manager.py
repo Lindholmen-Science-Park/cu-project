@@ -16,6 +16,8 @@ class MovementManager:
             # Use character controller if available and physics is active
             if (
                 getattr(self._controller, "character_controller", None)
+                and self._controller.character_controller
+                and hasattr(self._controller.character_controller, 'is_physics_initialized')
                 and self._controller.character_controller.is_physics_initialized()
             ):
                 print(f"🔧 Using character controller movement: {direction}")

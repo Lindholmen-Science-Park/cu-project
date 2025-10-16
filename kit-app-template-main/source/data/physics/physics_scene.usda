@@ -1,16 +1,14 @@
 #usda 1.0
 (
-    defaultPrim = "World"
+    defaultPrim = "physicsScene"
     metersPerUnit = 0.01
     upAxis = "Y"
 )
 
-def Xform "World"
+# Physics Scene (like USD Composer)
+def PhysicsScene "physicsScene"
 {
-    # Physics Scene (like USD Composer)
-    def PhysicsScene "physicsScene"
-    {
-        float3 physics:gravityDirection = (0, -1, 0)
-        float physics:gravityMagnitude = 981.0
-    }
+    float3 physics:gravityDirection = (0, -1, 0)
+    float physics:gravityMagnitude = 981.0
+    float physics:timeStepsPerSecond = 60.0
 }

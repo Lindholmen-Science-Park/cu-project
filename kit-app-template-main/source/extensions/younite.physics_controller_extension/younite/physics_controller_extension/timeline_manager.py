@@ -82,29 +82,20 @@ class TimelineManager:
 
                 if hasattr(self.timeline, "set_auto_update"):
                     self.timeline.set_auto_update(True)
-                    print("🔧 Set auto update to True")
                 if hasattr(self.timeline, "set_play_every_frame"):
                     self.timeline.set_play_every_frame(False)
-                    print("🔧 Set play every frame to False")
                 if hasattr(self.timeline, "set_target_framerate"):
                     self.timeline.set_target_framerate(60.0)
-                    print("🔧 Set target framerate to 60")
 
                 if hasattr(self.timeline, "set_start_time"):
                     self.timeline.set_start_time(0.0)
-                    print("🔧 Set start time to 0")
-                if hasattr(self.timeline, "set_end_time"):
-                    self.timeline.set_end_time(600.0)
-                    print("🔧 Set end time to 600")
                 if hasattr(self.timeline, "set_current_time"):
                     self.timeline.set_current_time(0.0)
-                    print("🔧 Set current time to 0")
+                # Don't set end time here - let USD stage control it
                 if hasattr(self.timeline, "set_time_codes_per_second"):
                     self.timeline.set_time_codes_per_second(60.0)
-                    print("🔧 Set time codes per second to 60")
                 if hasattr(self.timeline, "set_ticks_per_second"):
                     self.timeline.set_ticks_per_second(60.0)
-                    print("🔧 Set ticks per second to 60")
             except Exception as e:
                 print(f"⚠️ Could not configure timeline: {e}")
 
@@ -119,15 +110,10 @@ class TimelineManager:
                 stage.SetTimeCodesPerSecond(60.0)
                 stage.SetStartTimeCode(0.0)
                 stage.SetEndTimeCode(600.0)
-                print("🔧 USD stage time range forced again to 0-600 at 60fps")
 
                 self.timeline.set_time_codes_per_second(60.0)
                 self.timeline.set_start_time(0.0)
-                self.timeline.set_end_time(600.0)
-                print("🔧 Timeline range forced to match USD stage")
-
-                print(f"🔧 Timeline end time after fix: {self.timeline.get_end_time()}")
-                print(f"🔧 USD stage end time: {stage.GetEndTimeCode()}")
+                # Don't force timeline end time - let it use USD stage settings
 
             print("✅ Physics simulation setup complete - timeline events will start PhysX")
             return True

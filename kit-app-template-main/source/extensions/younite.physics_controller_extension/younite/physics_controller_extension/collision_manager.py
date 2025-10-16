@@ -17,11 +17,16 @@ class CollisionManager:
             physics_scene = UsdPhysics.Scene.Get(stage, "/World/physicsScene")
             if not physics_scene:
                 physics_scene = UsdPhysics.Scene.Get(stage, "/main_scene/physicsScene")
-                if physics_scene:
-                    print("✅ PhysicsScene found at /main_scene/physicsScene")
+                if not physics_scene:
+                    # Check for double nested physics scene
+                    physics_scene = UsdPhysics.Scene.Get(stage, "/main_scene/physicsScene/physicsScene")
+                    if physics_scene:
+                        print("✅ PhysicsScene found at /main_scene/physicsScene/physicsScene (double nested)")
+                    else:
+                        print("❌ PhysicsScene not found at any expected path")
+                        return
                 else:
-                    print("❌ PhysicsScene not found at /World/physicsScene or /main_scene/physicsScene")
-                    return
+                    print("✅ PhysicsScene found at /main_scene/physicsScene")
             else:
                 print("✅ PhysicsScene found at /World/physicsScene")
 
@@ -35,6 +40,30 @@ class CollisionManager:
                         print("✅ Gravity direction set to (0, -1, 0)")
                     else:
                         print(f"✅ Gravity direction is already set: {gravity}")
+
+                # Ensure player is bound to physics scene
+                try:
+                    player_prim = stage.GetPrimAtPath("/main_scene/Player")
+                    if player_prim:
+                        # Check if player has simulation owner
+                        sim_owner_attr = player_prim.GetAttribute("physics:simulationOwner")
+                        if not sim_owner_attr or not sim_owner_attr.Get():
+                            print("🔧 Player not bound to physics scene - fixing...")
+                            # Get the correct physics scene path
+                            physics_scene_path = physics_scene.GetPath()
+                            print(f"🔧 Binding player to physics scene: {physics_scene_path}")
+                            
+                            # Create simulation owner relationship
+                            from pxr import Sdf
+                            rel_attr = player_prim.CreateRelationship("physics:simulationOwner")
+                            rel_attr.SetTargets([physics_scene_path])
+                            print("✅ Player bound to physics scene")
+                        else:
+                            print("✅ Player already bound to physics scene")
+                    else:
+                        print("❌ Player prim not found")
+                except Exception as e:
+                    print(f"⚠️ Could not bind player to physics scene: {e}")
 
                 try:
                     import omni.fabric
@@ -162,7 +191,6 @@ class CollisionManager:
 
     def verify_terrain_collision(self):
         try:
-            print("🔧 Dynamic collision discovery for complex USD structures...")
             physics_scene_prim = self._find_physics_scene()
             if not physics_scene_prim:
                 print("❌ No physics scene found")
@@ -170,13 +198,10 @@ class CollisionManager:
             print(f"✅ Physics scene found at: {physics_scene_prim.GetPath()}")
 
             collision_objects = self._discover_collision_objects()
-            print(f"🔧 Found {len(collision_objects)} potential collision objects")
-
             configured_count = 0
             for obj_path, obj_prim in collision_objects.items():
                 if self._configure_collision_object(obj_prim, physics_scene_prim):
                     configured_count += 1
-                    print(f"✅ Configured collision object: {obj_path}")
                 else:
                     print(f"⚠️ Failed to configure collision object: {obj_path}")
 
@@ -223,13 +248,10 @@ class CollisionManager:
                     discover_recursive(child, depth + 1)
 
             root_prim = stage.GetPseudoRoot()
-            print(f"🔧 Starting collision discovery from root: {root_prim.GetPath()}")
             discover_recursive(root_prim)
 
             if len(collision_objects) == 0:
-                print("🔧 No collision objects found - they may already be configured")
                 configured_count = self._count_configured_collision_objects()
-                print(f"🔧 Found {configured_count} already configured collision objects")
         except Exception as e:
             print(f"❌ Error discovering collision objects: {e}")
         return collision_objects

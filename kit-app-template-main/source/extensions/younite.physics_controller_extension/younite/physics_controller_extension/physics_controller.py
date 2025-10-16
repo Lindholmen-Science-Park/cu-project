@@ -24,7 +24,7 @@ try:
     CHARACTER_CONTROLLER_AVAILABLE = True
 except ImportError as e:
     CHARACTER_CONTROLLER_AVAILABLE = False
-    print(f"⚠️ Character controller not available - using fallback approach: {e}")
+    print(f"! Character controller not available - using fallback approach: {e}")
 
 class PhysicsController:
     """Minimal USD Physics Controller using timeline-driven approach"""
@@ -57,7 +57,11 @@ class PhysicsController:
         # Character controller (if available)
         self.character_controller = None
         if CHARACTER_CONTROLLER_AVAILABLE:
-            self.character_controller = CharacterController()
+            try:
+                self.character_controller = CharacterController()
+            except Exception as e:
+                print(f"⚠️ Failed to create character controller: {e}")
+                self.character_controller = None
         # Movement manager delegates routing; preserves existing behavior
         self._movement_manager = MovementManager(self)
         # Timeline manager encapsulates timeline/physx stepping; behavior preserved
@@ -127,7 +131,6 @@ class PhysicsController:
                 print("✅ USD Physics setup completed")
                 
                 # Verify terrain collision configuration during initialization
-                print("🔧 Verifying terrain collision configuration during initialization...")
                 self._collision_manager.verify_terrain_collision()
                 
                 return True
@@ -189,7 +192,6 @@ class PhysicsController:
     def _setup_usd_physics(self):
         """Setup USD Physics using standard Kit approach"""
         try:
-            print("🔧 Setting up USD Physics attributes on player...")
             
             # Ensure we have the collision prim (for shape), but use Player as the rigid body
             collision_prim = self._find_player_collision_prim()
@@ -299,10 +301,14 @@ class PhysicsController:
                 # Try to initialize character controller if available
                 if self.character_controller:
                     print("🔧 Initializing character controller...")
-                    if self.character_controller.initialize():
-                        print("✅ Character controller initialized successfully")
-                    else:
-                        print("⚠️ Character controller initialization failed - using fallback approach")
+                    try:
+                        if self.character_controller.initialize():
+                            print("✅ Character controller initialized successfully")
+                        else:
+                            print("⚠️ Character controller initialization failed - using fallback approach")
+                            self.character_controller = None
+                    except Exception as e:
+                        print(f"⚠️ Character controller initialization error: {e} - using fallback approach")
                         self.character_controller = None
                 
                 return True
@@ -533,7 +539,6 @@ class PhysicsController:
             for obj_path, obj_prim in collision_objects.items():
                 if self._configure_collision_object(obj_prim, physics_scene_prim):
                     configured_count += 1
-                    print(f"✅ Configured collision object: {obj_path}")
                 else:
                     print(f"⚠️ Failed to configure collision object: {obj_path}")
             

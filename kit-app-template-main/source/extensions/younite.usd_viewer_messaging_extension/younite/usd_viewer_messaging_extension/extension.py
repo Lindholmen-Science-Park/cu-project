@@ -36,11 +36,29 @@ class Extension(omni.ext.IExt):
             physics_ext_found = False
             physics_ext_enabled = False
             
-            for ext in ext_manager.get_extensions():
-                if ext.get("id") == "younite.physics_controller_extension":
+            # Try multiple methods to find the extension
+            try:
+                # Method 1: Direct extension lookup
+                physics_ext = ext_manager.get_extension("younite.physics_controller_extension")
+                if physics_ext:
                     physics_ext_found = True
-                    physics_ext_enabled = ext.get("enabled", False)
-                    break
+                    physics_ext_enabled = True
+                    print("Physics extension found via direct lookup")
+                else:
+                    # Method 2: Iterate through extensions
+                    for ext in ext_manager.get_extensions():
+                        if ext.get("id") == "younite.physics_controller_extension":
+                            physics_ext_found = True
+                            physics_ext_enabled = ext.get("enabled", False)
+                            break
+            except Exception as lookup_error:
+                print(f"Direct extension lookup failed: {lookup_error}")
+                # Fallback to iteration method
+                for ext in ext_manager.get_extensions():
+                    if ext.get("id") == "younite.physics_controller_extension":
+                        physics_ext_found = True
+                        physics_ext_enabled = ext.get("enabled", False)
+                        break
             
             if physics_ext_found and physics_ext_enabled:
                 print("Physics extension found and enabled")
