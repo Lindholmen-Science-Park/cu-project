@@ -1,0 +1,326 @@
+/* UI Controls Styling - Left Side */
+.ui-controls {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+/* Hamburger Menu Button */
+.hamburger-menu {
+    width: 44px;
+    height: 44px;
+    background: rgba(0, 0, 0, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.hamburger-menu:hover {
+    background: rgba(0, 0, 0, 0.9);
+    border-color: rgba(255, 255, 255, 0.3);
+    transform: scale(1.05);
+}
+
+.hamburger-menu span {
+    width: 20px;
+    height: 2px;
+    background: #ffffff;
+    margin: 2px 0;
+    transition: all 0.3s ease;
+    border-radius: 1px;
+}
+
+.hamburger-menu.open span:nth-child(1) {
+    transform: rotate(45deg) translate(5px, 5px);
+}
+
+.hamburger-menu.open span:nth-child(2) {
+    opacity: 0;
+}
+
+.hamburger-menu.open span:nth-child(3) {
+    transform: rotate(-45deg) translate(7px, -6px);
+}
+
+/* Controls Menu Overlay */
+.controls-menu-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 1001;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+}
+
+.controls-menu {
+    background: rgba(0, 0, 0, 0.9);
+    border-radius: 16px;
+    padding: 24px;
+    max-width: 320px;
+    width: 100%;
+    max-height: 80vh;
+    overflow-y: auto;
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+    animation: slideIn 0.3s ease-out;
+}
+
+@keyframes slideIn {
+    from {
+        opacity: 0;
+        transform: scale(0.9) translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+}
+
+/* Controls Menu Sections */
+.controls-menu-section {
+    margin-bottom: 24px;
+}
+
+.controls-menu-section:last-child {
+    margin-bottom: 0;
+}
+
+.controls-menu-title {
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: 600;
+    margin: 0 0 16px 0;
+    text-align: center;
+    letter-spacing: 0.5px;
+}
+
+.controls-menu-title.physics-title {
+    color: #76b900;
+}
+
+.controls-menu-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.controls-menu-button {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 12px;
+    color: #ffffff;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-size: 14px;
+    font-weight: 500;
+    min-height: 56px;
+}
+
+.controls-menu-button:hover {
+    background: rgba(255, 255, 255, 0.2);
+    border-color: rgba(255, 255, 255, 0.3);
+    transform: translateY(-2px);
+}
+
+.controls-menu-button.active {
+    background: rgba(118, 185, 0, 0.3);
+    border-color: #76b900;
+    color: #76b900;
+    box-shadow: 0 0 0 1px rgba(118, 185, 0, 0.3);
+}
+
+.controls-menu-button.physics-button {
+    background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+.controls-menu-button.physics-button:hover {
+    background: linear-gradient(135deg, #34495e 0%, #2c3e50 100%);
+    border-color: #76b900;
+}
+
+.controls-menu-button.physics-button.active {
+    background: linear-gradient(135deg, #76b900 0%, #5a9a00 100%);
+    border-color: #76b900;
+    box-shadow: 0 0 10px rgba(118, 185, 0, 0.3);
+    color: #000000;
+}
+
+.controls-menu-button.physics-button.active span {
+    color: #000000;
+    font-weight: 600;
+}
+
+.controls-menu-button.physics-button.loading {
+    background: linear-gradient(135deg, #f39c12 0%, #e67e22 100%);
+    border-color: #f39c12;
+    color: #ffffff;
+}
+
+.controls-menu-button.physics-button.loading span {
+    color: #ffffff;
+    font-weight: 600;
+}
+
+.controls-menu-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.controls-button-icon {
+    font-size: 20px;
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.controls-menu-button span {
+    flex: 1;
+    text-align: left;
+}
+
+/* Quick Status Indicator */
+.quick-status {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: flex-start;
+}
+
+.status-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(0, 0, 0, 0.7);
+    padding: 6px 10px;
+    border-radius: 6px;
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    font-size: 12px;
+    color: #ffffff;
+    min-width: 80px;
+    justify-content: center;
+}
+
+.status-icon {
+    font-size: 14px;
+    flex-shrink: 0;
+}
+
+.status-text {
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+/* Responsive adjustments for all screen sizes */
+@media (max-width: 768px) {
+    .ui-controls {
+        top: 8px;
+        left: 8px;
+    }
+    
+    .hamburger-menu {
+        width: 40px;
+        height: 40px;
+    }
+    
+    .hamburger-menu span {
+        width: 18px;
+    }
+    
+    .controls-menu {
+        padding: 20px;
+        max-width: 280px;
+    }
+    
+    .controls-menu-button {
+        padding: 14px;
+        min-height: 50px;
+        font-size: 13px;
+    }
+    
+    .controls-button-icon {
+        font-size: 18px;
+        width: 22px;
+        height: 22px;
+    }
+    
+    .status-item {
+        padding: 5px 8px;
+        font-size: 11px;
+        min-width: 70px;
+    }
+    
+    .status-icon {
+        font-size: 12px;
+    }
+}
+
+@media (max-width: 480px) {
+    .ui-controls {
+        top: 6px;
+        left: 6px;
+    }
+    
+    .hamburger-menu {
+        width: 36px;
+        height: 36px;
+    }
+    
+    .hamburger-menu span {
+        width: 16px;
+    }
+    
+    .controls-menu {
+        padding: 16px;
+        max-width: 260px;
+    }
+    
+    .controls-menu-button {
+        padding: 12px;
+        min-height: 48px;
+        font-size: 12px;
+    }
+    
+    .controls-button-icon {
+        font-size: 16px;
+        width: 20px;
+        height: 20px;
+    }
+    
+    .status-item {
+        padding: 4px 6px;
+        font-size: 10px;
+        min-width: 60px;
+    }
+    
+    .status-icon {
+        font-size: 11px;
+    }
+}

@@ -309,10 +309,13 @@ const AppStream: React.FC<AppStreamProps> = ({
                     key={'video-canvas'}
                     id={'remote-video'}
                     style={{
+                        position: 'absolute',
                         left: 0,
                         top: 0,
                         width: '100%',
                         height: '100%',
+                        objectFit: 'cover',
+                        objectPosition: 'center'
                     }}
                     tabIndex={-1}
                     playsInline muted

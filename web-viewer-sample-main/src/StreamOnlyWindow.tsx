@@ -13,7 +13,8 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import AppStream from './AppStream';
 import { AppProps } from './Window';
 import StreamConfig from '../stream.config.json';
-import CameraControls, { CameraType, PhysicsState } from './CameraControls';
+import { CameraType, PhysicsState } from './CameraControls';
+import UIControls from './UIControls';
 
 // Extend the Window interface to include AppStreamer
 declare global {
@@ -189,6 +190,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         }, 10000);
     }, []);
 
+
     // Setup timeout on mount
     useEffect(() => {
         timeoutRef.current = window.setTimeout(() => {
@@ -209,13 +211,14 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     return (
         <div
             style={{
-                position: 'absolute',
+                position: 'fixed',
                 top: 0,
                 left: 0,
-                right: 0,
-                bottom: 0,
+                width: '100vw',
+                height: '100vh',
                 padding: 0,
-                margin: 0
+                margin: 0,
+                overflow: 'hidden'
             }}
         >
             {/* Loading indicator */}
@@ -278,12 +281,15 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             )}
 
             <div id="streamonly-wrapper" style={{
-                width: '100%',
-                height: '100%',
-                visibility: streamReady ? 'visible' : 'hidden'
+                width: '100vw',
+                height: '100vh',
+                visibility: streamReady ? 'visible' : 'hidden',
+                position: 'absolute',
+                top: 0,
+                left: 0
             }}>
-                {/* Camera Controls */}
-                <CameraControls
+                {/* UI Controls - Always visible on left side */}
+                <UIControls
                     currentCamera={currentCamera}
                     onCameraChange={handleCameraChange}
                     currentPhysics={currentPhysics}

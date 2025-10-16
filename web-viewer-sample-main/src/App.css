@@ -21,12 +21,25 @@
 }
 
 video#remote-video {
-    width: 100%;
-    height: auto;
-    max-height: 100%;
-    object-fit: contain;
-    object-position: left top;
-    background-color: transparent;
+    width: 100vw;
+    height: 100vh;
+    object-fit: cover;
+    object-position: center;
+    background-color: #000000;
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 1;
+}
+
+/* Ensure full viewport coverage */
+@media (max-width: 768px) {
+    video#remote-video {
+        width: 100vw;
+        height: 100vh;
+        object-fit: cover;
+        object-position: center;
+    }
 }
 
 .header-bar {
@@ -122,9 +135,85 @@ video#remote-video {
 
 /* GFN Injected Video Element */
 #gfn-stream-player-video {
-    height: 100% !important;
-    width: auto !important;
-    max-width: 100% !important;
-    object-fit: contain !important;
-    object-position: left top !important;
+    height: 100vh !important;
+    width: 100vw !important;
+    object-fit: cover !important;
+    object-position: center !important;
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    z-index: 1 !important;
+    background-color: #000000 !important;
+}
+
+/* Ensure full viewport coverage for all screen sizes */
+* {
+    box-sizing: border-box;
+}
+
+html, body {
+    height: 100vh;
+    width: 100vw;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: #000000;
+}
+
+#root {
+    height: 100vh;
+    width: 100vw;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+}
+
+/* Ensure all video elements fill viewport properly */
+video {
+    width: 100vw;
+    height: 100vh;
+    object-fit: cover;
+    object-position: center;
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 1;
+    background-color: #000000;
+    margin: 0;
+    padding: 0;
+    border: none;
+    outline: none;
+}
+
+/* Mobile optimizations for streaming */
+@media (max-width: 768px) {
+    #gfn-stream-player-video {
+        height: 100vh;
+        width: 100vw;
+        object-fit: cover;
+        object-position: center;
+    }
+    
+    /* Hide scrollbars on mobile */
+    body {
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior: none;
+    }
+}
+
+/* Small screen optimizations */
+@media (max-width: 480px) {
+    video#remote-video {
+        width: 100vw;
+        height: 100vh;
+        object-fit: cover;
+        object-position: center;
+    }
+    
+    #gfn-stream-player-video {
+        width: 100vw;
+        height: 100vh;
+        object-fit: cover;
+        object-position: center;
+    }
 }
