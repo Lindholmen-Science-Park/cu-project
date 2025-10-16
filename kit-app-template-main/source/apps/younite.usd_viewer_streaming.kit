@@ -78,7 +78,7 @@ errorHandling.retryDelay = 1000  # Delay between retries in ms
 
 [settings.app.livestream]
 maxPushStreamDataAttempts = 5  # Increased attempts to push stream data
-webrtcEtli = false  # Disable ETLI to reduce error logging
+# webrtcEtli = false  # Disable ETLI to reduce error logging (deprecated)
 webrtc.logLevel = "critical"  # Only log critical errors
 webrtc.enableErrorLogging = false  # Disable error logging to prevent spam
 webrtc.enabled = true  # Enable WebRTC streaming
@@ -128,6 +128,10 @@ present.presentAfterRendering = true  # Ensure the present thread waits for the 
 renderer.enableErrorRecovery = true  # Enable error recovery for renderer
 renderer.maxErrorRecoveryAttempts = 3  # Maximum error recovery attempts
 renderer.errorRecoveryTimeout = 5000  # Error recovery timeout in ms
+
+[settings.exts."omni.kit.livestream.app"]
+# Primary stream settings
+primaryStream.enableEventTracing = false  # Disable ETLI to reduce error logging
 
 [settings.exts."omni.kit.livestream.webrtc"]
 # Multi-user WebRTC plugin settings for game-like environment

@@ -64,7 +64,11 @@ ignoreUnsavedOnExit = true
 [settings.app.livestream]
 maxPushStreamDataAttempts = 1  # Number of attempts to push stream data
 skipCapture = 1  # livestream skipCapture ON for local streaming
-webrtcEtli = true  # Only log error or critical level issues.
+# webrtcEtli = true  # Only log error or critical level issues. (deprecated)
+
+[settings.exts."omni.kit.livestream.app"]
+# Primary stream settings
+primaryStream.enableEventTracing = true  # Enable ETLI for error logging
 
 [settings.app.rendergraph]
 maxFramesInFlight = 2
