@@ -92,14 +92,14 @@ class MovementHandler:
         # Get the current stage
         self.stage = omni.usd.get_context().get_stage()
         if not self.stage:
-            carb.log_warn("No USD stage available for movement handler - will retry when stage loads")
+            carb.log_info("No USD stage available for movement handler - will retry when stage loads")
             # Don't return False - we'll retry when stage loads
             return True
 
         # Find the Player object in the scene
         self.player_prim = self._find_player_object()
         if not self.player_prim:
-            carb.log_warn("No Player object found for movement - will retry when stage loads")
+            carb.log_info("No Player object found for movement - will retry when stage loads")
             # Don't return False - we'll retry when stage loads
             return True
 
@@ -115,6 +115,7 @@ class MovementHandler:
         # Control player capsule visibility for viewer/streamer
         self._control_player_visibility()
         
+        carb.log_info("Movement handler initialized successfully")
         return True
     
     def retry_initialization(self):

@@ -63,12 +63,14 @@ class LoadingManager:
             "loadingStateQuery": self._on_load_state_query,
         }
 
+        import omni.kit.app
         message_bus = omni.kit.app.get_app().get_message_bus_event_stream()
         for event_type, handler in incoming.items():
             # Registering event aliases for incoming events that now leverage Events 2.0
             # TODO: Remove this when all clients have migrated to Events 2.0
             # This is a temporary solution to ensure compatibility with existing clients
             if event_type.startswith("omni.kit.window.status_bar@"):
+                import omni.kit.app
                 omni.kit.app.register_event_alias(
                     carb.events.type_from_string(event_type),
                     event_type
@@ -86,14 +88,21 @@ class LoadingManager:
         )
 
         # -- subscribe to RTX streaming status events
-        RTX_STREAMING_STATUS_EVENT: int = carb.events.type_from_string(
-            "omni.rtx.StreamingStatus"
-        )
-        self._subscriptions.append(
-            event_stream.create_subscription_to_pop_by_type(
-                RTX_STREAMING_STATUS_EVENT, self._on_rxt_streaming_event
+        # This provides better streaming status tracking when available
+        try:
+            # Try to subscribe to RTX streaming events using the correct event type
+            RTX_STREAMING_STATUS_EVENT: int = carb.events.type_from_string(
+                "omni.rtx.StreamingStatus"
             )
-        )
+            self._subscriptions.append(
+                event_stream.create_subscription_to_pop_by_type(
+                    RTX_STREAMING_STATUS_EVENT, self._on_rxt_streaming_event
+                )
+            )
+            carb.log_info("RTX streaming status events subscribed successfully")
+        except Exception as e:
+            carb.log_info(f"RTX streaming status events not available: {e}")
+            # This is not critical - streaming will work without this subscription
 
     def _on_load_state_query(self, event: carb.events.IEvent) -> None:
         if event.type == carb.events.type_from_string("loadingStateQuery"):

@@ -22,9 +22,9 @@ from .collision_manager import CollisionManager
 try:
     from .character_controller import CharacterController
     CHARACTER_CONTROLLER_AVAILABLE = True
-except ImportError:
+except ImportError as e:
     CHARACTER_CONTROLLER_AVAILABLE = False
-    print("⚠️ Character controller not available - using fallback approach")
+    print(f"⚠️ Character controller not available - using fallback approach: {e}")
 
 class PhysicsController:
     """Minimal USD Physics Controller using timeline-driven approach"""

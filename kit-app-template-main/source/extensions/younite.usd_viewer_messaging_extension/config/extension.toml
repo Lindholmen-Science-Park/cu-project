@@ -27,6 +27,9 @@ repository = "https://github.com/NVIDIA-Omniverse/kit-app-template"  # URL of th
 "omni.usd" = {}
 "omni.kit.viewport.utility" = {}
 "omni.physx" = {}
+"omni.kit.livestream.app" = {}  # Livestream extension for streaming support
+"omni.hydra.rtx" = {}  # RTX rendering support
+"omni.rtx.settings.core" = {}  # RTX settings for streaming events
 
 [settings]
 

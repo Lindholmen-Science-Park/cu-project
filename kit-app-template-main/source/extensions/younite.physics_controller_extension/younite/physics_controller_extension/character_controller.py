@@ -8,8 +8,6 @@ system falls back to direct/PhysX drivers.
 
 import omni.kit.app
 import omni.timeline
-from omni.physx import get_physx_interface
-from omni.physx.cct import get_character_controller_interface
 import carb
 
 
@@ -44,6 +42,14 @@ class CharacterController:
         """Initialize the character controller system."""
         try:
             print("🔧 Initializing character controller system...")
+            
+            # Lazy import of PhysX modules to avoid startup import errors
+            try:
+                from omni.physx import get_physx_interface
+                from omni.physx.cct import get_character_controller_interface
+            except ImportError as e:
+                print(f"⚠️ PhysX character controller modules not available: {e}")
+                return False
             
             # Get interfaces
             self.character_controller_interface = get_character_controller_interface()

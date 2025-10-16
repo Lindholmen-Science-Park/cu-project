@@ -30,21 +30,27 @@ class Extension(omni.ext.IExt):
         try:
             import omni.kit.app
             app = omni.kit.app.get_app()
-            # Try to get the extension using the correct method
             ext_manager = app.get_extension_manager()
-            # Try different methods to get the extension
-            try:
-                physics_ext = ext_manager.get_extension("younite.physics_controller_extension")
-            except AttributeError:
-                # Try alternative method
-                physics_ext = ext_manager.get_extension_by_name("younite.physics_controller_extension")
             
-            if physics_ext:
-                print(f"Physics extension found: {physics_ext}")
-                carb.log_info(f"Physics extension found: {physics_ext}")
+            # Check if physics extension is available and enabled
+            physics_ext_found = False
+            physics_ext_enabled = False
+            
+            for ext in ext_manager.get_extensions():
+                if ext.get("id") == "younite.physics_controller_extension":
+                    physics_ext_found = True
+                    physics_ext_enabled = ext.get("enabled", False)
+                    break
+            
+            if physics_ext_found and physics_ext_enabled:
+                print("Physics extension found and enabled")
+                carb.log_info("Physics extension found and enabled")
+            elif physics_ext_found:
+                print("Physics extension found but not enabled")
+                carb.log_info("Physics extension found but not enabled")
             else:
                 print("Physics extension not found in app")
-                carb.log_warn("Physics extension not found in app")
+                carb.log_info("Physics extension not found in app")
         except Exception as e:
             print(f"Could not check physics extension status: {e}")
             carb.log_warn(f"Could not check physics extension status: {e}")
@@ -57,7 +63,7 @@ class Extension(omni.ext.IExt):
         if self._movement_handler.initialize():
             carb.log_info("Movement handler initialized successfully")
         else:
-            carb.log_warn("Failed to initialize movement handler")
+            carb.log_info("Movement handler will retry initialization when stage loads")
         
         # Try to initialize LOD management if available
         self._lod_manager = None

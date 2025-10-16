@@ -36,13 +36,11 @@ def Xform "World"
     # custom double app:cull:distance = 50000
     # custom bool app:cull:enabled = 1
 
-    # Physics Scene (like USD Composer)
-    def PhysicsScene "physicsScene"
+    # Physics Scene (referenced from physics folder)
+    def "physicsScene" (
+        prepend references = @../physics/physics_scene.usda@
+    )
     {
-        float3 physics:gravityDirection = (0, -1, 0)
-        float physics:gravityMagnitude = 981.0
-        float physics:timeStepsPerSecond = 60.0
-        
         # Add Player and terrain collisions to physics scene (use local World-scoped paths)
         rel physics:rigidBodies = [</World/Player>, </World/City_tile_01/_0071_CU_DT_8km2_Terrain_Generation>, </World/City_tile_02/_0071_CU_DT_8km2_Terrain_Generation>, </World/City_tile_03/_0071_CU_DT_8km2_Terrain_Generation>, </World/City_tile_04/_0071_CU_DT_8km2_Terrain_Generation>]
         
