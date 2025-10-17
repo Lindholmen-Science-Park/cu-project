@@ -105,6 +105,17 @@ class OptimizedDistanceCullingManager:
         self.last_update_time = 0
         self.update_count = 0
         
+        # Performance optimization for tile reloads
+        self.pending_tile_discovery = {}  # tile_path -> objects_to_discover
+        self.discovery_batch_size = 20  # Process 20 objects per frame (reduced for smoother performance)
+        self.discovery_in_progress = False
+        self.frame_count = 0
+        self.tile_reload_stats = {
+            'total_reloads': 0,
+            'avg_discovery_time': 0.0,
+            'max_objects_discovered': 0
+        }
+        
     def initialize(self) -> bool:
         """Initialize the optimized culling manager with robust error handling"""
         max_retries = 3
@@ -317,7 +328,7 @@ class OptimizedDistanceCullingManager:
             # Include ALL objects within city tiles (except tile containers themselves)
             if "city_tile_" in path:
                 # Skip the tile container itself (the root of each tile)
-                if name in ["root", "city_tile_01", "city_tile_02", "city_tile_03", "city_tile_04"]:
+                if name in ["root", "city_tile_01", "city_tile_02", "city_tile_03", "city_tile_04", "city_tile_05", "city_tile_06", "city_tile_07", "city_tile_08", "city_tile_09", "city_tile_10", "city_tile_11", "city_tile_12", "city_tile_13", "city_tile_14", "city_tile_15", "city_tile_16"]:
                     return False
                 # Include everything else within city tiles
                 return True
@@ -378,8 +389,19 @@ class OptimizedDistanceCullingManager:
         """Optimized culling update loop"""
         try:
             while self.is_running:
+                # Process deferred tile discoveries first
+                await self.process_deferred_discovery()
+                
+                # Adjust update frequency based on discovery activity
+                # Slower updates during heavy discovery to reduce CPU load
+                if self.discovery_in_progress or self.pending_tile_discovery:
+                    update_interval = self.update_interval * 2.0  # Slower during discovery
+                else:
+                    update_interval = self.update_interval
+                
+                # Then update object visibility
                 await self._update_object_visibility_optimized()
-                await asyncio.sleep(self.update_interval)
+                await asyncio.sleep(update_interval)
         except asyncio.CancelledError:
             pass
         except Exception as e:
@@ -563,7 +585,10 @@ class OptimizedDistanceCullingManager:
             "total_objects": len(self.cullable_objects),
             "spatial_index_stats": self.spatial_index.get_stats(),
             "update_count": self.update_count,
-            "bbox_cache_initialized": self.bbox_cache is not None
+            "bbox_cache_initialized": self.bbox_cache is not None,
+            "tile_reload_stats": self.tile_reload_stats,
+            "discovery_in_progress": self.discovery_in_progress,
+            "pending_discoveries": len(self.pending_tile_discovery)
         }
     
     def is_building_in_city_tile(self, prim) -> bool:
@@ -742,3 +767,106 @@ class OptimizedDistanceCullingManager:
                         self.spatial_index.add_object(obj_path, center, radius)
         
         carb.log_info("Forced update of all objects completed")
+    
+    def schedule_tile_discovery(self, tile_path: str):
+        """Schedule deferred discovery of objects in a newly loaded tile"""
+        print(f"🔄 OPTIMIZED CULLING: schedule_tile_discovery called for {tile_path}")
+        
+        if not self.stage:
+            print(f"❌ OPTIMIZED CULLING: No stage available for discovery")
+            return
+            
+        try:
+            # Find the tile prim
+            tile_prim = self.stage.GetPrimAtPath(tile_path)
+            if not tile_prim or not tile_prim.IsValid():
+                print(f"❌ OPTIMIZED CULLING: Tile prim not found or invalid: {tile_path}")
+                return
+                
+            print(f"✅ OPTIMIZED CULLING: Found tile prim: {tile_path}")
+                
+            # Collect all potential objects in the tile
+            objects_to_discover = []
+            for prim in Usd.PrimRange(tile_prim):
+                if self._is_potential_culling_object(prim):
+                    objects_to_discover.append(prim)
+            
+            print(f"🔍 OPTIMIZED CULLING: Found {len(objects_to_discover)} potential culling objects in {tile_path}")
+            
+            if objects_to_discover:
+                self.pending_tile_discovery[tile_path] = objects_to_discover
+                self.tile_reload_stats['total_reloads'] += 1
+                self.tile_reload_stats['max_objects_discovered'] = max(
+                    self.tile_reload_stats['max_objects_discovered'], 
+                    len(objects_to_discover)
+                )
+                print(f"✅ OPTIMIZED CULLING: Scheduled discovery of {len(objects_to_discover)} objects in tile {tile_path}")
+                carb.log_info(f"Scheduled discovery of {len(objects_to_discover)} objects in tile {tile_path}")
+            else:
+                print(f"⚠️  OPTIMIZED CULLING: No culling objects found in tile {tile_path}")
+                
+        except Exception as e:
+            print(f"❌ OPTIMIZED CULLING: Error scheduling tile discovery for {tile_path}: {e}")
+            carb.log_error(f"Error scheduling tile discovery for {tile_path}: {e}")
+    
+    async def process_deferred_discovery(self):
+        """Process pending tile discoveries in batches to avoid performance spikes"""
+        if not self.pending_tile_discovery or self.discovery_in_progress:
+            return
+            
+        self.discovery_in_progress = True
+        self.frame_count += 1
+        
+        try:
+            # Process one tile per frame to spread the load
+            tiles_to_process = list(self.pending_tile_discovery.keys())
+            if not tiles_to_process:
+                return
+                
+            tile_path = tiles_to_process[0]
+            objects_to_discover = self.pending_tile_discovery[tile_path]
+            
+            print(f"🔄 OPTIMIZED CULLING: Processing discovery batch for {tile_path} ({len(objects_to_discover)} objects remaining)")
+            
+            # Process a batch of objects
+            batch_size = min(self.discovery_batch_size, len(objects_to_discover))
+            batch = objects_to_discover[:batch_size]
+            remaining = objects_to_discover[batch_size:]
+            
+            print(f"📦 OPTIMIZED CULLING: Processing batch of {len(batch)} objects from {tile_path}")
+            
+            # Process the batch
+            registered_count = 0
+            for prim in batch:
+                try:
+                    obj_path = str(prim.GetPath())
+                    if obj_path not in self.cullable_objects:
+                        self._register_single_object_optimized(prim, obj_path)
+                        registered_count += 1
+                except Exception as e:
+                    print(f"❌ OPTIMIZED CULLING: Error processing object {prim.GetPath()}: {e}")
+                    carb.log_warn(f"Error processing object {prim.GetPath()}: {e}")
+            
+            print(f"✅ OPTIMIZED CULLING: Registered {registered_count} new objects from {tile_path}")
+            
+            # Update the remaining objects list
+            if remaining:
+                self.pending_tile_discovery[tile_path] = remaining
+                print(f"⏳ OPTIMIZED CULLING: {len(remaining)} objects remaining for {tile_path}")
+            else:
+                # Tile discovery complete
+                del self.pending_tile_discovery[tile_path]
+                print(f"🎉 OPTIMIZED CULLING: Completed discovery for tile {tile_path}")
+                carb.log_info(f"Completed discovery for tile {tile_path}")
+                
+        except Exception as e:
+            print(f"❌ OPTIMIZED CULLING: Error in deferred discovery: {e}")
+            carb.log_error(f"Error in deferred discovery: {e}")
+        finally:
+            self.discovery_in_progress = False
+    
+    def clear_pending_discoveries(self):
+        """Clear all pending tile discoveries (useful for cleanup)"""
+        self.pending_tile_discovery.clear()
+        self.discovery_in_progress = False
+        carb.log_info("Cleared all pending tile discoveries")

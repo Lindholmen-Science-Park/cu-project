@@ -34,8 +34,8 @@ class DistanceCullingExtension(omni.ext.IExt):
         
         # Subscribe to stage events
         self._stage_event_sub = omni.usd.get_context().get_stage_event_stream().create_subscription_to_pop(
-            self._on_stage_event, name="DistanceCullingStageEvent"
-        )
+                self._on_stage_event, name="DistanceCullingStageEvent"
+            )
         
         # Initialize if stage is already available
         if omni.usd.get_context().get_stage():
@@ -45,7 +45,7 @@ class DistanceCullingExtension(omni.ext.IExt):
         """Clean up the extension"""
         if hasattr(self, '_stage_event_sub'):
             self._stage_event_sub = None
-        
+
         if hasattr(self, '_culling_manager') and self._culling_manager:
             self._culling_manager.stop_culling_updates()
             self._culling_manager = None
@@ -55,7 +55,7 @@ class DistanceCullingExtension(omni.ext.IExt):
             self._city_tile_manager = None
         
         self._initialized = False
-    
+
     def _on_stage_event(self, event):
         """Handle stage events"""
         if event.type == int(omni.usd.StageEventType.OPENED):
@@ -78,12 +78,15 @@ class DistanceCullingExtension(omni.ext.IExt):
             self._culling_manager.start_culling_updates()
             
             # Initialize city tile manager
-            self._city_tile_manager.initialize()
+            if not self._city_tile_manager.initialize():
+                carb.log_error("Failed to initialize city tile manager")
+                return
+            
             self._city_tile_manager.start_tile_management()
             
             self._initialized = True
             carb.log_info("Distance culling system initialized successfully")
-            
+                    
         except Exception as e:
             carb.log_error(f"Failed to initialize culling system: {e}")
             import traceback
@@ -97,6 +100,8 @@ class DistanceCullingExtension(omni.ext.IExt):
         try:
             if self._culling_manager:
                 self._culling_manager.stop_culling_updates()
+                # Clear any pending tile discoveries
+                self._culling_manager.clear_pending_discoveries()
             
             if self._city_tile_manager:
                 self._city_tile_manager.stop_tile_management()
@@ -109,18 +114,26 @@ class DistanceCullingExtension(omni.ext.IExt):
     
     def _on_tile_loaded(self, tile_path: str, is_loaded: bool):
         """Callback when a city tile is loaded or unloaded"""
+        print(f"📞 EXTENSION: Received tile callback: {tile_path} -> loaded={is_loaded}")
+        
         if self._culling_manager and self._initialized:
             try:
                 if is_loaded:
-                    # Register buildings from the newly loaded tile
-                    # The optimized manager will automatically discover objects when tiles are loaded
-                    carb.log_info(f"Tile loaded: {tile_path} - objects will be auto-discovered")
+                    # Schedule deferred discovery for the newly loaded tile
+                    # This prevents performance spikes by spreading object discovery over multiple frames
+                    print(f"🔄 EXTENSION: Scheduling deferred discovery for {tile_path}")
+                    self._culling_manager.schedule_tile_discovery(tile_path)
+                    carb.log_info(f"Tile loaded: {tile_path} - scheduled deferred discovery")
                 else:
                     # For now, we don't need to explicitly deregister objects
                     # The optimized manager handles this automatically
+                    print(f"🔄 EXTENSION: Tile unloaded, objects will be auto-managed: {tile_path}")
                     carb.log_info(f"Tile unloaded: {tile_path} - objects will be auto-managed")
             except Exception as e:
+                print(f"❌ EXTENSION: Error handling tile {tile_path} (loaded={is_loaded}): {e}")
                 carb.log_error(f"Failed to handle tile {tile_path} (loaded={is_loaded}): {e}")
+        else:
+            print(f"⚠️  EXTENSION: Cannot handle tile callback - culling_manager={self._culling_manager is not None}, initialized={self._initialized}")
     
     # Performance monitoring methods
     def get_performance_stats(self):

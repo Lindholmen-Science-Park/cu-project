@@ -82,17 +82,25 @@ class CityTileManager:
     def __init__(self):
         self.stage = None
         self.tile_size = 200.0  # 200m x 200m tiles
-        self.load_distance = 100000.0  # Load tiles within 1km of camera (1000m = 100,000 USD units)
-        self.unload_distance = 150000.0  # Unload tiles beyond 1.5km of camera (1500m = 150,000 USD units)
+        self.load_distance = 60000.0  # Load tiles within 600m of camera (600m = 60,000 USD units)
+        self.unload_distance = 100000.0  # Unload tiles beyond 1km of camera (1000m = 100,000 USD units)
         self.loaded_tiles = {}  # Track loaded tiles: {tile_path: {prim, position, is_loaded}}
         self.tile_positions = {}  # Store tile world positions
         self.update_task = None
         self.is_running = False
-        self.update_interval = 1.0  # Check every second (less frequent than object culling)
+        self.update_interval = 2.0  # Check every 2 seconds (less frequent to reduce lag)
         self.tile_loaded_callback = None  # Callback for when tiles are loaded/unloaded
         
+        # Cooldown mechanism to prevent rapid loading/unloading
+        self.tile_cooldowns = {}  # Track last load/unload time for each tile
+        self.cooldown_duration = 5.0  # 5 seconds cooldown between state changes
+        
+        # Sticky mechanism to prevent recently loaded tiles from being immediately unloaded
+        self.tile_load_times = {}  # Track when each tile was loaded
+        self.sticky_duration = 10.0  # Keep tiles loaded for at least 10 seconds
+        
         # Performance settings
-        self.max_loaded_tiles = 9  # Maximum 3x3 grid of loaded tiles
+        self.max_loaded_tiles = 16  # Maximum 4x4 grid of loaded tiles (increased from 9)
         self.preload_distance = 4000.0  # Start preloading at this distance (4km)
         
         # Optimized components
@@ -100,7 +108,7 @@ class CityTileManager:
         self.bbox_cache = None  # Will be initialized in initialize()
         self.camera_position = Gf.Vec3d(0, 0, 0)
         self.last_camera_position = Gf.Vec3d(0, 0, 0)
-        self.camera_movement_threshold = 1000.0  # Only update if camera moved > 1km
+        self.camera_movement_threshold = 500.0  # Only update if camera moved > 500m (1 USD unit = 1cm)
         
     def initialize(self) -> bool:
         """Initialize the city tile manager"""
@@ -149,54 +157,33 @@ class CityTileManager:
             tile_path = str(prim.GetPath())
             tile_name = prim.GetName()
             
-            # Extract tile position from transform - use pivot position which is the real world position
-            xform = UsdGeom.Xformable(prim)
-            if xform:
-                # Get the pivot position which is the actual world position for these tiles
-                try:
-                    # Check if there's a pivot translate operation
-                    pivot_attr = prim.GetAttribute("xformOp:translate:pivot")
-                    if pivot_attr and pivot_attr.IsValid():
-                        pivot_value = pivot_attr.Get()
-                        if pivot_value:
-                            position = Gf.Vec3d(pivot_value)
-                            # Using pivot translate for tile
-                        else:
-                            # Fallback to world transform
-                            world_transform = xform.ComputeLocalToWorldTransform(0)
-                            position = world_transform.ExtractTranslation()
-                            # Using world transform fallback for tile
-                    else:
-                        # Fallback to world transform
-                        world_transform = xform.ComputeLocalToWorldTransform(0)
-                        position = world_transform.ExtractTranslation()
-                        print(f"Using world transform fallback for {tile_name}: {position}")
-                except Exception as e:
-                    # Fallback to world transform
-                    world_transform = xform.ComputeLocalToWorldTransform(0)
-                    position = world_transform.ExtractTranslation()
-                    # Using world transform fallback for tile (error)
-                
-                # Check if tile is already loaded
-                is_loaded = prim.IsLoaded() if prim.HasPayload() else True
-                
-                # Store tile information
-                self.loaded_tiles[tile_path] = {
-                    "prim": prim,
-                    "position": position,
-                    "is_loaded": is_loaded,  # Check actual loaded state
-                    "tile_name": tile_name
-                }
-                
-                # Calculate tile grid position
-                grid_x = int(position[0] / self.tile_size)
-                grid_z = int(position[2] / self.tile_size)
-                self.tile_positions[tile_path] = (grid_x, grid_z)
-                
-                # Add to spatial index for fast proximity queries
-                self.spatial_index.add_tile(tile_path, position, self.tile_size)
-                
-                # Registered city tile
+            # Use world-space bounding box center for accurate distance calculations
+            # This ignores pivot transforms and gives us the actual physical center
+            position = self._get_tile_world_center(prim)
+            if not position:
+                carb.log_error(f"Could not get world center for tile {tile_name}")
+                return
+            
+            # Check if tile is already loaded
+            is_loaded = prim.IsLoaded() if prim.HasPayload() else True
+            
+            # Store tile information
+            self.loaded_tiles[tile_path] = {
+                "prim": prim,
+                "position": position,
+                "is_loaded": is_loaded,  # Check actual loaded state
+                "tile_name": tile_name
+            }
+            
+            # Calculate tile grid position
+            grid_x = int(position[0] / self.tile_size)
+            grid_z = int(position[2] / self.tile_size)
+            self.tile_positions[tile_path] = (grid_x, grid_z)
+            
+            # Add to spatial index for fast proximity queries
+            self.spatial_index.add_tile(tile_path, position, self.tile_size)
+            
+            print(f"✅ CITY TILE MANAGER: Registered {tile_name} at world center: ({position[0]:.1f}, {position[1]:.1f}, {position[2]:.1f})")
                 
         except Exception as e:
             carb.log_error(f"Error registering tile {prim.GetName()}: {e}")
@@ -218,6 +205,8 @@ class CityTileManager:
         self.is_running = False
         if self.update_task:
             self.update_task.cancel()
+        # Clear cooldowns on shutdown
+        self.tile_cooldowns.clear()
         carb.log_info("City Tile Manager stopped")
     
     def get_performance_stats(self) -> Dict:
@@ -313,6 +302,44 @@ class CityTileManager:
         except Exception as e:
             carb.log_error(f"Error updating tile loading: {e}")
     
+    def _get_tile_world_center(self, prim) -> Optional[Gf.Vec3d]:
+        """Get the world-space center of a tile using bounding box (ignores pivot transforms)"""
+        try:
+            if not self.bbox_cache:
+                # Fallback to world transform if no bbox cache
+                xform = UsdGeom.Xformable(prim)
+                if xform:
+                    world_transform = xform.ComputeLocalToWorldTransform(0)
+                    return world_transform.ExtractTranslation()
+                return None
+            
+            # Use BBoxCache to get world-space bounding box
+            world_bound = self.bbox_cache.ComputeWorldBound(prim)
+            if world_bound:
+                # Get aligned bounding box
+                aligned_box = world_bound.ComputeAlignedBox()
+                if aligned_box:
+                    # Calculate center from min and max
+                    min_point = aligned_box.GetMin()
+                    max_point = aligned_box.GetMax()
+                    center = (min_point + max_point) * 0.5
+                    print(f"📍 CITY TILE MANAGER: World center for {prim.GetName()}: ({center[0]:.1f}, {center[1]:.1f}, {center[2]:.1f})")
+                    return center
+            
+            # Fallback to world transform
+            xform = UsdGeom.Xformable(prim)
+            if xform:
+                world_transform = xform.ComputeLocalToWorldTransform(0)
+                fallback_pos = world_transform.ExtractTranslation()
+                print(f"📍 CITY TILE MANAGER: Using fallback world transform for {prim.GetName()}: ({fallback_pos[0]:.1f}, {fallback_pos[1]:.1f}, {fallback_pos[2]:.1f})")
+                return fallback_pos
+            
+            return None
+            
+        except Exception as e:
+            carb.log_error(f"Error getting world center for {prim.GetName()}: {e}")
+            return None
+    
     def _get_camera_position(self) -> Optional[Gf.Vec3d]:
         """Get the current player/camera position"""
         try:
@@ -368,24 +395,15 @@ class CityTileManager:
             prim = tile_data["prim"]
             tile_name = tile_data["tile_name"]
             
-            # Calculate distance from camera to tile (optimized with BBoxCache)
-            if self.bbox_cache:
-                # Use BBoxCache for more accurate tile bounds
-                bbox = self.bbox_cache.ComputeWorldBound(prim)
-                if bbox:
-                    bbox_range = bbox.ComputeAlignedRange()
-                    if not bbox_range.IsEmpty():
-                        tile_center = bbox_range.GetMidpoint()
-                        distance = (camera_pos - tile_center).GetLength()
-                    else:
-                        # Fallback to tile position
-                        distance = (camera_pos - tile_position).GetLength()
-                else:
-                    # Fallback to tile position
-                    distance = (camera_pos - tile_position).GetLength()
+            # Calculate distance from camera to tile using world-space bounding box center
+            # This gives us the most accurate distance regardless of pivot transforms
+            tile_center = self._get_tile_world_center(prim)
+            if tile_center:
+                distance = (camera_pos - tile_center).GetLength()
             else:
-                # Fallback to tile position
+                # Fallback to stored position if world center calculation fails
                 distance = (camera_pos - tile_position).GetLength()
+                print(f"⚠️  CITY TILE MANAGER: Using fallback position for {tile_name} distance calculation")
             
             # Debug: Show detailed position info for first update only
             if self._camera_debug_count == 1:
@@ -400,10 +418,41 @@ class CityTileManager:
             if distance > self.unload_distance:
                 should_be_loaded = False
             
+            # Sticky mechanism: prevent recently loaded tiles from being unloaded
+            if tile_data['is_loaded'] and not should_be_loaded:
+                import time
+                current_time = time.time()
+                load_time = self.tile_load_times.get(tile_path, 0)
+                
+                # If tile was loaded recently, keep it loaded
+                if current_time - load_time < self.sticky_duration:
+                    should_be_loaded = True
+                    print(f"🔒 CITY TILE MANAGER: {tile_name} sticky protection active (loaded {current_time - load_time:.1f}s ago)")
+            
+            # Check cooldown to prevent rapid loading/unloading
+            import time
+            current_time = time.time()
+            last_change_time = self.tile_cooldowns.get(tile_path, 0)
+            
+            # Only allow state change if cooldown has passed AND state actually needs to change
+            if should_be_loaded != tile_data['is_loaded']:
+                if current_time - last_change_time < self.cooldown_duration:
+                    # Keep current state during cooldown
+                    should_be_loaded = tile_data['is_loaded']
+                    print(f"⏰ CITY TILE MANAGER: {tile_name} cooldown active, keeping current state (loaded={should_be_loaded})")
+                else:
+                    # Update cooldown timestamp when we actually change state
+                    self.tile_cooldowns[tile_path] = current_time
+            
             # Debug: print distance info (only when state changes)
             if should_be_loaded != tile_data['is_loaded']:
-                # City Tile Manager: Tile distance and load status
-                pass
+                status = "LOAD" if should_be_loaded else "UNLOAD"
+                print(f"🔄 CITY TILE MANAGER: {tile_name} state change: {status} (distance: {distance:.1f}m, load_dist: {self.load_distance:.1f}m, unload_dist: {self.unload_distance:.1f}m)")
+                print(f"📍 CITY TILE MANAGER: Camera: ({camera_pos[0]:.1f}, {camera_pos[1]:.1f}, {camera_pos[2]:.1f})")
+                if tile_center:
+                    print(f"📍 CITY TILE MANAGER: Tile center: ({tile_center[0]:.1f}, {tile_center[1]:.1f}, {tile_center[2]:.1f})")
+                else:
+                    print(f"📍 CITY TILE MANAGER: Tile position (fallback): ({tile_position[0]:.1f}, {tile_position[1]:.1f}, {tile_position[2]:.1f})")
             
             # Debug: print distance info for all tiles occasionally (reduced frequency)
             if hasattr(self, '_debug_count'):
@@ -425,6 +474,9 @@ class CityTileManager:
                 if should_be_loaded:
                     # City Tile Manager: Loading tile
                     await self._load_tile(tile_path, tile_data)
+                    # Record when tile was loaded for sticky mechanism
+                    import time
+                    self.tile_load_times[tile_path] = time.time()
                 else:
                     # City Tile Manager: Unloading tile
                     await self._unload_tile(tile_path, tile_data)
@@ -433,6 +485,7 @@ class CityTileManager:
                 
                 # Notify callback if set
                 if self.tile_loaded_callback:
+                    print(f"📞 CITY TILE MANAGER: Calling callback for {tile_name}: loaded={should_be_loaded}")
                     self.tile_loaded_callback(tile_path, should_be_loaded)
                 
         except Exception as e:
@@ -444,27 +497,35 @@ class CityTileManager:
             prim = tile_data["prim"]
             tile_name = tile_data["tile_name"]
             
+            print(f"🔄 CITY TILE MANAGER: Attempting to LOAD tile: {tile_name} at {tile_path}")
+            
             # Check if we're at the maximum loaded tiles limit
             loaded_count = sum(1 for data in self.loaded_tiles.values() if data["is_loaded"])
             if loaded_count >= self.max_loaded_tiles:
+                print(f"⚠️  CITY TILE MANAGER: At max tiles limit ({self.max_loaded_tiles}), unloading farthest tile first")
                 # Unload the farthest tile first
                 await self._unload_farthest_tile()
             
             # Load the tile payload
             if prim.HasPayload():
+                print(f"📦 CITY TILE MANAGER: Loading payload for {tile_name}")
                 prim.Load()
-                # LOADED city tile payload
+                print(f"✅ CITY TILE MANAGER: Successfully LOADED payload for {tile_name}")
             else:
+                print(f"👁️  CITY TILE MANAGER: No payload found for {tile_name}, making visible")
                 # If no payload, just make it visible
                 visibility_attr = prim.GetAttribute("visibility")
                 if visibility_attr:
                     visibility_attr.Set(UsdGeom.Tokens.inherited)
-                # Made city tile visible (no payload)
+                print(f"✅ CITY TILE MANAGER: Made {tile_name} visible (no payload)")
             
             # Load all building references within this tile
+            print(f"🏢 CITY TILE MANAGER: Loading building references for {tile_name}")
             self._load_building_references(prim)
+            print(f"✅ CITY TILE MANAGER: Completed loading {tile_name}")
                 
         except Exception as e:
+            print(f"❌ CITY TILE MANAGER: Error loading tile {tile_path}: {e}")
             carb.log_error(f"Error loading tile {tile_path}: {e}")
     
     async def _unload_tile(self, tile_path: str, tile_data: Dict):
@@ -473,21 +534,29 @@ class CityTileManager:
             prim = tile_data["prim"]
             tile_name = tile_data["tile_name"]
             
+            print(f"🔄 CITY TILE MANAGER: Attempting to UNLOAD tile: {tile_name} at {tile_path}")
+            
             # Unload all building references within this tile first
+            print(f"🏢 CITY TILE MANAGER: Unloading building references for {tile_name}")
             self._unload_building_references(prim)
             
             # Unload the tile payload
             if prim.HasPayload():
+                print(f"📦 CITY TILE MANAGER: Unloading payload for {tile_name}")
                 prim.Unload()
-                # UNLOADED city tile payload
+                print(f"✅ CITY TILE MANAGER: Successfully UNLOADED payload for {tile_name}")
             else:
+                print(f"👁️  CITY TILE MANAGER: No payload found for {tile_name}, making invisible")
                 # If no payload, just hide it
                 visibility_attr = prim.GetAttribute("visibility")
                 if visibility_attr:
                     visibility_attr.Set(UsdGeom.Tokens.invisible)
-                # Made city tile invisible (no payload)
+                print(f"✅ CITY TILE MANAGER: Made {tile_name} invisible (no payload)")
+            
+            print(f"✅ CITY TILE MANAGER: Completed unloading {tile_name}")
                 
         except Exception as e:
+            print(f"❌ CITY TILE MANAGER: Error unloading tile {tile_path}: {e}")
             carb.log_error(f"Error unloading tile {tile_path}: {e}")
     
     async def _unload_farthest_tile(self):
@@ -500,10 +569,17 @@ class CityTileManager:
             farthest_tile = None
             farthest_distance = 0
             
-            # Find the farthest loaded tile
+            # Find the farthest loaded tile using world centers
             for tile_path, tile_data in self.loaded_tiles.items():
                 if tile_data["is_loaded"]:
-                    distance = (camera_pos - tile_data["position"]).GetLength()
+                    # Use world center for accurate distance calculation
+                    tile_center = self._get_tile_world_center(tile_data["prim"])
+                    if tile_center:
+                        distance = (camera_pos - tile_center).GetLength()
+                    else:
+                        # Fallback to stored position
+                        distance = (camera_pos - tile_data["position"]).GetLength()
+                    
                     if distance > farthest_distance:
                         farthest_distance = distance
                         farthest_tile = tile_path

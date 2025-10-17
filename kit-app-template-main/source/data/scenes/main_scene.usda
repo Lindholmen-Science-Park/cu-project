@@ -7,8 +7,8 @@
                 double radius = 500
             }
             dictionary Perspective = {
-                double3 position = (391854.64160947193, 11470.91746549832, 205775.06920702866)
-                double3 target = (409026.51027302013, 843.0144187447604, 217958.96407847066)
+                double3 position = (347048.0116861502, 118688.37431482837, 129479.80339339831)
+                double3 target = (419893.26063090056, 19800.81008876406, 205368.656217742)
             }
             dictionary Right = {
                 double3 position = (-50000, 0, 0)
@@ -33,20 +33,19 @@
 
 def Xform "World"
 {
-    # custom double app:cull:distance = 50000
-    # custom bool app:cull:enabled = 1
-
-    # Physics Scene (referenced from physics folder)
     def "physicsScene" (
         prepend references = @../physics/physics_scene.usda@
     )
     {
-        # Add Player and terrain collisions to physics scene (use local World-scoped paths)
-        rel physics:rigidBodies = [</World/Player>, </World/City_tile_01/_0071_CU_DT_8km2_Terrain_Generation>, </World/City_tile_02/_0071_CU_DT_8km2_Terrain_Generation>, </World/City_tile_03/_0071_CU_DT_8km2_Terrain_Generation>, </World/City_tile_04/_0071_CU_DT_8km2_Terrain_Generation>]
-        
-        # Ensure physics scene is properly configured for collision detection
-        bool physics:enableCCD = true
-        float physics:maxDepenetrationVelocity = 10.0
+        bool physics:enableCCD = 1
+        float physics:maxDepenetrationVelocity = 10
+        rel physics:rigidBodies = [
+            </World/Player>,
+            </World/City_tile_01/_0071_CU_DT_8km2_Terrain_Generation>,
+            </World/City_tile_02/_0071_CU_DT_8km2_Terrain_Generation>,
+            </World/City_tile_03/_0071_CU_DT_8km2_Terrain_Generation>,
+            </World/City_tile_04/_0071_CU_DT_8km2_Terrain_Generation>,
+        ]
     }
 
     def "Player" (
@@ -54,35 +53,32 @@ def Xform "World"
     )
     {
         custom bool app:cull:disabled = 1
+        rel physics:simulationOwner = </World/physicsScene>
         double3 xformOp:rotateXYZ = (0, -189.37427542261202, 0)
         double3 xformOp:scale = (1, 1, 1)
         double3 xformOp:translate = (409026.5102730202, 843.0144187447202, 217958.96407847072)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 
-        # USD Physics attributes for player (like USD Composer)
         def PhysicsRigidBodyAPI "PhysicsRigidBodyAPI"
         {
-            float physics:mass = 70.0
+            float physics:mass = 70
         }
-        
+
         def PhysicsMassAPI "PhysicsMassAPI"
         {
-            float physics:mass = 70.0
+            float physics:mass = 70
         }
-        
+
         def PhysicsCollisionAPI "PhysicsCollisionAPI"
         {
         }
-        
+
         def PhysicsMaterialAPI "PhysicsMaterialAPI"
         {
-            float physics:staticFriction = 0.5
             float physics:dynamicFriction = 0.5
             float physics:restitution = 0.1
+            float physics:staticFriction = 0.5
         }
-        
-        # Physics scene relationship - bind player to physics scene
-        rel physics:simulationOwner = </World/physicsScene>
 
         over "first_person_camera"
         {
@@ -135,32 +131,27 @@ def Xform "World"
         double3 xformOp:translate:pivot = (414015.82176544715, 1731.6122973632812, 212315.378125)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
 
-        # Physics collision for terrain generation
         over "_0071_CU_DT_8km2_Terrain_Generation"
         {
+            rel physics:simulationOwner = </World/physicsScene>
+
             def PhysicsCollisionAPI "PhysicsCollisionAPI"
             {
-                # Enable collision detection for terrain
-                bool physics:collisionEnabled = true
+                bool physics:collisionEnabled = 1
             }
-            
+
             def PhysicsRigidBodyAPI "PhysicsRigidBodyAPI"
             {
-                bool physics:kinematicEnabled = true
-                # Ensure terrain is static and doesn't move
-                bool physics:staticEnabled = true
+                bool physics:kinematicEnabled = 1
+                bool physics:staticEnabled = 1
             }
-            
+
             def PhysicsMaterialAPI "PhysicsMaterialAPI"
             {
-                # Ground material properties
-                float physics:staticFriction = 0.8
                 float physics:dynamicFriction = 0.8
-                float physics:restitution = 0.0
+                float physics:restitution = 0
+                float physics:staticFriction = 0.8
             }
-            
-            # Bind terrain to physics scene
-            rel physics:simulationOwner = </World/physicsScene>
         }
     }
 
@@ -174,32 +165,27 @@ def Xform "World"
         double3 xformOp:translate:pivot = (437497.27893386956, 971.6825561523438, 212320.5625)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
 
-        # Physics collision for terrain generation
         over "_0071_CU_DT_8km2_Terrain_Generation"
         {
+            rel physics:simulationOwner = </World/physicsScene>
+
             def PhysicsCollisionAPI "PhysicsCollisionAPI"
             {
-                # Enable collision detection for terrain
-                bool physics:collisionEnabled = true
+                bool physics:collisionEnabled = 1
             }
-            
+
             def PhysicsRigidBodyAPI "PhysicsRigidBodyAPI"
             {
-                bool physics:kinematicEnabled = true
-                # Ensure terrain is static and doesn't move
-                bool physics:staticEnabled = true
+                bool physics:kinematicEnabled = 1
+                bool physics:staticEnabled = 1
             }
-            
+
             def PhysicsMaterialAPI "PhysicsMaterialAPI"
             {
-                # Ground material properties
-                float physics:staticFriction = 0.8
                 float physics:dynamicFriction = 0.8
-                float physics:restitution = 0.0
+                float physics:restitution = 0
+                float physics:staticFriction = 0.8
             }
-            
-            # Bind terrain to physics scene
-            rel physics:simulationOwner = </World/physicsScene>
         }
     }
 
@@ -213,32 +199,27 @@ def Xform "World"
         double3 xformOp:translate:pivot = (435909.02, 4785.855457763672, 237552.953125)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
 
-        # Physics collision for terrain generation
         over "_0071_CU_DT_8km2_Terrain_Generation"
         {
+            rel physics:simulationOwner = </World/physicsScene>
+
             def PhysicsCollisionAPI "PhysicsCollisionAPI"
             {
-                # Enable collision detection for terrain
-                bool physics:collisionEnabled = true
+                bool physics:collisionEnabled = 1
             }
-            
+
             def PhysicsRigidBodyAPI "PhysicsRigidBodyAPI"
             {
-                bool physics:kinematicEnabled = true
-                # Ensure terrain is static and doesn't move
-                bool physics:staticEnabled = true
+                bool physics:kinematicEnabled = 1
+                bool physics:staticEnabled = 1
             }
-            
+
             def PhysicsMaterialAPI "PhysicsMaterialAPI"
             {
-                # Ground material properties
-                float physics:staticFriction = 0.8
                 float physics:dynamicFriction = 0.8
-                float physics:restitution = 0.0
+                float physics:restitution = 0
+                float physics:staticFriction = 0.8
             }
-            
-            # Bind terrain to physics scene
-            rel physics:simulationOwner = </World/physicsScene>
         }
     }
 
@@ -252,32 +233,27 @@ def Xform "World"
         double3 xformOp:translate:pivot = (412487.3876098103, 972.3499755859375, 239066.7734375)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
 
-        # Physics collision for terrain generation
         over "_0071_CU_DT_8km2_Terrain_Generation"
         {
+            rel physics:simulationOwner = </World/physicsScene>
+
             def PhysicsCollisionAPI "PhysicsCollisionAPI"
             {
-                # Enable collision detection for terrain
-                bool physics:collisionEnabled = true
+                bool physics:collisionEnabled = 1
             }
-            
+
             def PhysicsRigidBodyAPI "PhysicsRigidBodyAPI"
             {
-                bool physics:kinematicEnabled = true
-                # Ensure terrain is static and doesn't move
-                bool physics:staticEnabled = true
+                bool physics:kinematicEnabled = 1
+                bool physics:staticEnabled = 1
             }
-            
+
             def PhysicsMaterialAPI "PhysicsMaterialAPI"
             {
-                # Ground material properties
-                float physics:staticFriction = 0.8
                 float physics:dynamicFriction = 0.8
-                float physics:restitution = 0.0
+                float physics:restitution = 0
+                float physics:staticFriction = 0.8
             }
-            
-            # Bind terrain to physics scene
-            rel physics:simulationOwner = </World/physicsScene>
         }
     }
 
@@ -298,6 +274,138 @@ def Xform "World"
             matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1) )
             uniform token[] xformOpOrder = ["xformOp:transform"]
         }
+    }
+
+    def "City_tile_05" (
+        prepend payload = @../environment/city/City_tile_05/City_tile_05.usda@
+    )
+    {
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-10936.505268715671, 0, 2980.595661265281)
+        double3 xformOp:translate:pivot = (412808.785625, 2756.6342242431638, 187861.7109375)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+    }
+
+    def "City_tile_06" (
+        prepend payload = @../environment/city/City_tile_06/City_tile_06.usda@
+    )
+    {
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-10940.636366458493, 0, 3001.8638308366644)
+        double3 xformOp:translate:pivot = (437486.0625, 574.6743774414062, 187095.5859375)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+    }
+
+    def "City_tile_07" (
+        prepend payload = @../environment/city/City_tile_07/City_tile_07.usda@
+    )
+    {
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-10784.177144743735, 0, 2981.0307040016633)
+        double3 xformOp:translate:pivot = (462498.734375, 794.8864135742188, 187890.6328125)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+    }
+
+    def "City_tile_08" (
+        prepend payload = @../environment/city/City_tile_08/City_tile_08.usda@
+    )
+    {
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-10718.378016271163, 0, 3160.1652859112364)
+        double3 xformOp:translate:pivot = (462552.71875, 2126.8245544433594, 212477.8203125)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+    }
+
+    def "City_tile_09" (
+        prepend payload = @../environment/city/City_tile_09/City_tile_09.usda@
+    )
+    {
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-10773.443335992983, 0, 3030.005278524972)
+        double3 xformOp:translate:pivot = (462111.66312499996, 152.3052978515625, 236758.7734375)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+    }
+
+    def "City_tile_10" (
+        prepend payload = @../environment/city/City_tile_10/City_tile_10.usda@
+    )
+    {
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-10770.19859031128, 0, 3194.3619048470864)
+        double3 xformOp:translate:pivot = (462618.921875, 579.3448486328125, 262505.890625)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+    }
+
+    def "City_tile_11" (
+        prepend payload = @../environment/city/City_tile_11/City_tile_11.usda@
+    )
+    {
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-10972.474634005222, 40.86674068798675, 3150.1708687455975)
+        double3 xformOp:translate:pivot = (437503.125, 5806.724208984375, 262854.81125)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+    }
+
+    def "City_tile_12" (
+        prepend payload = @../environment/city/City_tile_12/City_tile_12.usda@
+    )
+    {
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-11005.919873420906, 14.424323493809425, 3085.8255216280813)
+        double3 xformOp:translate:pivot = (412475.078125, 1555.1599731445312, 262386.521875)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+    }
+
+    def "City_tile_13" (
+        prepend payload = @../environment/city/City_tile_13/City_tile_13.usda@
+    )
+    {
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-11222.751323725679, 30.429916445698836, 3033.178558598389)
+        double3 xformOp:translate:pivot = (386680.59375, 2825.707416534424, 259831.258125)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+    }
+
+    def "City_tile_14" (
+        prepend payload = @../environment/city/City_tile_14/City_tile_14.usda@
+    )
+    {
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-11071.628604962025, 0, 2908.319672665006)
+        double3 xformOp:translate:pivot = (384951.224375, 1718.2337646484375, 239232.06937500002)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+    }
+
+    def "City_tile_15" (
+        prepend payload = @../environment/city/City_tile_15/City_tile_15.usda@
+    )
+    {
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-11078.66334845731, 0, 2712.5275970866496)
+        double3 xformOp:translate:pivot = (387865.96276307007, 2461.543388366699, 212497.1796875)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+    }
+
+    def "City_tile_16" (
+        prepend payload = @../environment/city/City_tile_16/City_tile_16.usda@
+    )
+    {
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-11097.754121026024, 0, 2753.148050079908)
+        double3 xformOp:translate:pivot = (387504.75, 1367.8682556152344, 187499.328125)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
     }
 }
 
