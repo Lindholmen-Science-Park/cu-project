@@ -55,24 +55,24 @@ class MovementHandler:
         
         try:
             self.physics_api = get_physics_api()
-            print(f"🔧 Physics API obtained: {self.physics_api}")
+            # print(f"🔧 Physics API obtained: {self.physics_api}")
             carb.log_info(f"Physics API obtained: {self.physics_api}")
             
             if hasattr(self.physics_api, 'physics_controller') and self.physics_api.physics_controller:
-                print(f"🔧 Physics controller found: {self.physics_api.physics_controller}")
+                # print(f"🔧 Physics controller found: {self.physics_api.physics_controller}")
                 carb.log_info(f"Physics controller found: {self.physics_api.physics_controller}")
                 
                 if hasattr(self.physics_api, 'is_initialized'):
                     is_init = self.physics_api.is_initialized()
-                    print(f"🔧 Physics API initialized: {is_init}")
+                    # print(f"🔧 Physics API initialized: {is_init}")
                     carb.log_info(f"Physics API initialized: {is_init}")
                     
                     # Debug: Check what's in the physics controller
                     if hasattr(self.physics_api, 'physics_controller') and self.physics_api.physics_controller:
                         pc = self.physics_api.physics_controller
-                        print(f"🔧 Physics controller stage: {hasattr(pc, 'stage') and pc.stage}")
-                        print(f"🔧 Physics controller player_prim: {hasattr(pc, 'player_prim') and pc.player_prim}")
-                        print(f"🔧 Physics controller physics_enabled: {hasattr(pc, 'physics_enabled') and pc.physics_enabled}")
+                        # print(f"🔧 Physics controller stage: {hasattr(pc, 'stage') and pc.stage}")
+                        # print(f"🔧 Physics controller player_prim: {hasattr(pc, 'player_prim') and pc.player_prim}")
+                        # print(f"🔧 Physics controller physics_enabled: {hasattr(pc, 'physics_enabled') and pc.physics_enabled}")
                         carb.log_info(f"Physics controller stage: {hasattr(pc, 'stage') and pc.stage}")
                         carb.log_info(f"Physics controller player_prim: {hasattr(pc, 'player_prim') and pc.player_prim}")
                         carb.log_info(f"Physics controller physics_enabled: {hasattr(pc, 'physics_enabled') and pc.physics_enabled}")
@@ -80,10 +80,10 @@ class MovementHandler:
                 self._physics_api_connected = True
                 return True
             else:
-                print("❌ No physics controller found in API")
+                # print("❌ No physics controller found in API")
                 carb.log_error("No physics controller found in API")
         except Exception as e:
-            print(f"❌ Error connecting to physics API: {e}")
+            # print(f"❌ Error connecting to physics API: {e}")
             carb.log_error(f"Error connecting to physics API: {e}")
         return False
     
@@ -656,17 +656,18 @@ class MovementHandler:
             # Up/down movement (jump/crouch) - use physics for jumping
             if up:
                 # Debug: Check physics API connection for jump
-                print(f"🔧 Jump debug - physics_api: {self.physics_api is not None}")
+                # print(f"🔧 Jump debug - physics_api: {self.physics_api is not None}")
                 if self.physics_api:
-                    print(f"🔧 Jump debug - is_initialized: {self.physics_api.is_initialized()}")
+                    # print(f"🔧 Jump debug - is_initialized: {self.physics_api.is_initialized()}")
                     if hasattr(self.physics_api, 'physics_controller'):
                         pc = self.physics_api.physics_controller
-                        print(f"🔧 Jump debug - physics_controller: {pc is not None}")
+                        # print(f"🔧 Jump debug - physics_controller: {pc is not None}")
                         if pc:
-                            print(f"🔧 Jump debug - physics_enabled: {getattr(pc, 'physics_enabled', 'N/A')}")
-                            print(f"🔧 Jump debug - physx_interface: {getattr(pc, 'physx_interface', 'N/A')}")
+                            # print(f"🔧 Jump debug - physics_enabled: {getattr(pc, 'physics_enabled', 'N/A')}")
+                            # print(f"🔧 Jump debug - physx_interface: {getattr(pc, 'physx_interface', 'N/A')}")
                             if hasattr(pc, 'physx_interface') and pc.physx_interface:
-                                print(f"🔧 Jump debug - physx_running: {pc.physx_interface.is_running()}")
+                                # print(f"🔧 Jump debug - physx_running: {pc.physx_interface.is_running()}")
+                                pass
                 
                 if self.physics_api and self.physics_api.is_initialized():
                     self.physics_api.apply_jump()
@@ -675,7 +676,7 @@ class MovementHandler:
             if down:
                 if self.physics_api and self.physics_api.is_initialized():
                     # In physics mode, down movement should be handled by physics (gravity)
-                    print("🔧 Physics active - ignoring manual down movement (gravity will handle it)")
+                    # print("🔧 Physics active - ignoring manual down movement (gravity will handle it)")
                     carb.log_info("Physics active - ignoring manual down movement (gravity will handle it)")
                 else:
                     movement += Gf.Vec3d(0, -speed * self.movement_speed, 0)
@@ -690,21 +691,22 @@ class MovementHandler:
             # Apply movement
             if movement != Gf.Vec3d(0, 0, 0):
                 # Debug: Check physics API connection
-                print(f"🔧 Movement debug - physics_api: {self.physics_api is not None}")
+                # print(f"🔧 Movement debug - physics_api: {self.physics_api is not None}")
                 if self.physics_api:
-                    print(f"🔧 Movement debug - is_initialized: {self.physics_api.is_initialized()}")
+                    # print(f"🔧 Movement debug - is_initialized: {self.physics_api.is_initialized()}")
                     if hasattr(self.physics_api, 'physics_controller'):
                         pc = self.physics_api.physics_controller
-                        print(f"🔧 Movement debug - physics_controller: {pc is not None}")
+                        # print(f"🔧 Movement debug - physics_controller: {pc is not None}")
                         if pc:
-                            print(f"🔧 Movement debug - physics_enabled: {getattr(pc, 'physics_enabled', 'N/A')}")
-                            print(f"🔧 Movement debug - physx_interface: {getattr(pc, 'physx_interface', 'N/A')}")
+                            # print(f"🔧 Movement debug - physics_enabled: {getattr(pc, 'physics_enabled', 'N/A')}")
+                            # print(f"🔧 Movement debug - physx_interface: {getattr(pc, 'physx_interface', 'N/A')}")
                             if hasattr(pc, 'physx_interface') and pc.physx_interface:
-                                print(f"🔧 Movement debug - physx_running: {pc.physx_interface.is_running()}")
+                                # print(f"🔧 Movement debug - physx_running: {pc.physx_interface.is_running()}")
+                                pass
                 
                 # Check if physics is active and use physics-based movement
                 if self.physics_api and self.physics_api.is_initialized():
-                    print(f"🔧 Using physics-based movement: {movement}")
+                    # print(f"🔧 Using physics-based movement: {movement}")
                     carb.log_info(f"Using physics-based movement: {movement}")
                     self.physics_api.apply_movement(movement)
                 else:
@@ -716,12 +718,12 @@ class MovementHandler:
                     except Exception:
                         requested = False
                     if requested:
-                        print("❌ Physics requested but not initialized - movement ignored (no fallback)")
+                        # print("❌ Physics requested but not initialized - movement ignored (no fallback)")
                         carb.log_warn("Physics requested but not initialized - movement ignored (no fallback)")
                         return
                     
                     # Physics not requested yet → allow direct movement
-                    print(f"🔧 Using direct position movement: {movement}")
+                    # print(f"🔧 Using direct position movement: {movement}")
                     carb.log_info(f"Using direct position movement: {movement}")
                     self._apply_movement(movement)
             
@@ -749,12 +751,12 @@ class MovementHandler:
             if self.physics_api and hasattr(self.physics_api, 'physics_controller') and self.physics_api.physics_controller:
                 pc = self.physics_api.physics_controller
                 if hasattr(pc, '_physics_requested') and pc._physics_requested and not self.physics_api.is_initialized():
-                    print("❌ Physics requested - direct movement disabled (no fallback)")
+                    # print("❌ Physics requested - direct movement disabled (no fallback)")
                     carb.log_warn("Physics requested - direct movement disabled (no fallback)")
                     return
             
             # Direct position manipulation
-            print(f"🔧 Using direct position movement: {movement}")
+            # print(f"🔧 Using direct position movement: {movement}")
             xform = UsdGeom.Xformable(self.player_prim)
             if xform:
                 # Get existing translate operation or create if it doesn't exist

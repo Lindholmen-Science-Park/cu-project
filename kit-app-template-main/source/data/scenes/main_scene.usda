@@ -53,6 +53,7 @@ def Xform "World"
         prepend references = @../Player/player.usda@
     )
     {
+        custom bool app:cull:disabled = 1
         double3 xformOp:rotateXYZ = (0, -189.37427542261202, 0)
         double3 xformOp:scale = (1, 1, 1)
         double3 xformOp:translate = (409026.5102730202, 843.0144187447202, 217958.96407847072)
@@ -106,6 +107,7 @@ def Xform "World"
         prepend references = @../Player/interaction_box.usda@
     )
     {
+        custom bool app:cull:disabled = 0
         double3 xformOp:rotateXYZ = (0, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
         double3 xformOp:translate = (408546.8220075091, 1006.0550241652893, 218531.8651883885)
@@ -116,6 +118,7 @@ def Xform "World"
         prepend references = @../environment/sky_environment.usda@
     )
     {
+        custom bool app:cull:disabled = 1
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
         double3 xformOp:translate = (0, 0, 0)

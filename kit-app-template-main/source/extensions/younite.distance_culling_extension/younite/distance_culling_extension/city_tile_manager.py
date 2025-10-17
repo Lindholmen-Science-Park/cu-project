@@ -28,7 +28,7 @@ class CityTileManager:
         
         # Performance settings
         self.max_loaded_tiles = 9  # Maximum 3x3 grid of loaded tiles
-        self.preload_distance = 300.0  # Start preloading at this distance
+        self.preload_distance = 4000.0  # Start preloading at this distance (4km)
         
     def initialize(self) -> bool:
         """Initialize the city tile manager"""
@@ -275,8 +275,16 @@ class CityTileManager:
             should_be_loaded = distance <= self.load_distance
             
             # Force unload if beyond unload distance (regardless of current state)
+            # BUT ensure at least one tile is always loaded to prevent black screen
             if distance > self.unload_distance:
-                should_be_loaded = False
+                # Count how many tiles are currently loaded
+                loaded_count = sum(1 for data in self.loaded_tiles.values() if data["is_loaded"])
+                # Only unload if there are other tiles still loaded
+                if loaded_count > 1:
+                    should_be_loaded = False
+                else:
+                    # Keep this tile loaded to prevent black screen
+                    should_be_loaded = True
             
             # Debug: print distance info (only when state changes)
             if should_be_loaded != tile_data['is_loaded']:
@@ -386,10 +394,14 @@ class CityTileManager:
                         farthest_distance = distance
                         farthest_tile = tile_path
             
-            # Unload the farthest tile
+            # Unload the farthest tile, but ensure at least one tile remains loaded
             if farthest_tile:
-                await self._unload_tile(farthest_tile, self.loaded_tiles[farthest_tile])
-                self.loaded_tiles[farthest_tile]["is_loaded"] = False
+                loaded_count = sum(1 for data in self.loaded_tiles.values() if data["is_loaded"])
+                if loaded_count > 1:  # Only unload if there are other tiles loaded
+                    await self._unload_tile(farthest_tile, self.loaded_tiles[farthest_tile])
+                    self.loaded_tiles[farthest_tile]["is_loaded"] = False
+                else:
+                    carb.log_warn("Cannot unload farthest tile - would leave no tiles loaded (black screen prevention)")
                 
         except Exception as e:
             carb.log_error(f"Error unloading farthest tile: {e}")

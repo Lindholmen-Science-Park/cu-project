@@ -20,8 +20,8 @@ class PhysicsAPI:
     def set_physics_controller(self, physics_controller):
         """Set the physics controller instance"""
         self.physics_controller = physics_controller
-        print(f"🔧 Physics API connected to physics controller: {self.physics_controller}")
-        print(f"🔧 Physics controller type: {type(self.physics_controller)}")
+        # print(f"🔧 Physics API connected to physics controller: {self.physics_controller}")
+        # print(f"🔧 Physics controller type: {type(self.physics_controller)}")
     
     def set_extension_instance(self, extension_instance):
         """Set the extension instance for cleanup"""
@@ -30,35 +30,37 @@ class PhysicsAPI:
     def is_initialized(self):
         """Check if physics controller is initialized"""
         if not self.physics_controller:
-            print("⚠️ Physics controller not available in API")
+            # print("⚠️ Physics controller not available in API")
             return False
         
         # Check if physics controller has been properly initialized
         is_init = self.physics_controller.is_initialized()
-        print(f"🔧 Physics API is_initialized check: {is_init}")
+        # print(f"🔧 Physics API is_initialized check: {is_init}")
         return is_init
     
     def initialize(self):
         """Initialize the physics controller"""
         try:
             if not self.physics_controller:
-                print("❌ Physics controller not available for initialization")
+                # print("❌ Physics controller not available for initialization")
                 return False
             
             if self.physics_controller.physics_enabled:
-                print("🔧 Physics controller already initialized")
+                # print("🔧 Physics controller already initialized")
                 return True
             
-            print("🔧 Initializing physics controller...")
+            # print("🔧 Initializing physics controller...")
             result = self.physics_controller.initialize()
             if result:
-                print("✅ Physics controller initialized successfully")
+                # print("✅ Physics controller initialized successfully")
+                pass
             else:
-                print("❌ Physics controller initialization failed")
+                # print("❌ Physics controller initialization failed")
+                pass
             return result
             
         except Exception as e:
-            print(f"❌ Error initializing physics controller: {e}")
+            # print(f"❌ Error initializing physics controller: {e}")
             import traceback
             traceback.print_exc()
             return False
@@ -67,14 +69,14 @@ class PhysicsAPI:
         """Apply movement to the physics controller"""
         try:
             if not self.physics_controller:
-                print("⚠️ Physics controller not available")
+                # print("⚠️ Physics controller not available")
                 return False
             
             self.physics_controller.apply_movement(direction, speed_multiplier)
             return True
             
         except Exception as e:
-            print(f"❌ Error applying movement via API: {e}")
+            # print(f"❌ Error applying movement via API: {e}")
             import traceback
             traceback.print_exc()
             return False
@@ -83,14 +85,14 @@ class PhysicsAPI:
         """Apply jump to the physics controller"""
         try:
             if not self.physics_controller:
-                print("⚠️ Physics controller not available")
+                # print("⚠️ Physics controller not available")
                 return False
             
             self.physics_controller.apply_jump()
             return True
             
         except Exception as e:
-            print(f"❌ Error applying jump via API: {e}")
+            # print(f"❌ Error applying jump via API: {e}")
             import traceback
             traceback.print_exc()
             return False
@@ -99,42 +101,46 @@ class PhysicsAPI:
         """Manually initialize the physics controller"""
         try:
             if not self.physics_controller:
-                print("❌ Physics controller not available for initialization")
+                # print("❌ Physics controller not available for initialization")
                 return False
             
             if self.physics_controller.physics_enabled:
-                print("🔧 Physics controller already initialized")
+                # print("🔧 Physics controller already initialized")
                 return True
             
-            print("🔧 Manually initializing physics controller...")
+            # print("🔧 Manually initializing physics controller...")
             result = self.physics_controller.initialize()
             if result:
-                print("✅ Physics controller manually initialized successfully")
+                # print("✅ Physics controller manually initialized successfully")
+                pass
             else:
-                print("❌ Physics controller manual initialization failed")
+                # print("❌ Physics controller manual initialization failed")
+                pass
             return result
             
         except Exception as e:
-            print(f"❌ Error manually initializing physics controller: {e}")
+            # print(f"❌ Error manually initializing physics controller: {e}")
             return False
     
     def initialize_physics_manually(self):
         """Manually initialize physics (for button control)"""
         try:
             if not self.physics_controller:
-                print("❌ Physics controller not available for manual initialization")
+                # print("❌ Physics controller not available for manual initialization")
                 return False
             
-            print("🔧 Manually initializing physics controller via button...")
+            # print("🔧 Manually initializing physics controller via button...")
             result = self.physics_controller.initialize_physics_manually()
             if result:
-                print("✅ Physics controller initialized manually via button")
+                # print("✅ Physics controller initialized manually via button")
+                pass
             else:
-                print("❌ Physics controller manual initialization failed")
+                # print("❌ Physics controller manual initialization failed")
+                pass
             return result
             
         except Exception as e:
-            print(f"❌ Error manually initializing physics controller via button: {e}")
+            # print(f"❌ Error manually initializing physics controller via button: {e}")
             import traceback
             traceback.print_exc()
             return False
@@ -143,13 +149,13 @@ class PhysicsAPI:
         """Start physics simulation automatically (like clicking Play in Composer)"""
         try:
             if not self.physics_controller:
-                print("⚠️ Physics controller not available")
+                # print("⚠️ Physics controller not available")
                 return False
             
             return self.physics_controller.start_physics_simulation()
             
         except Exception as e:
-            print(f"❌ Error starting physics simulation via API: {e}")
+            # print(f"❌ Error starting physics simulation via API: {e}")
             import traceback
             traceback.print_exc()
             return False
@@ -158,13 +164,13 @@ class PhysicsAPI:
         """Stop physics simulation"""
         try:
             if not self.physics_controller:
-                print("⚠️ Physics controller not available")
+                # print("⚠️ Physics controller not available")
                 return False
             
             return self.physics_controller.stop_physics_simulation()
             
         except Exception as e:
-            print(f"❌ Error stopping physics simulation via API: {e}")
+            # print(f"❌ Error stopping physics simulation via API: {e}")
             import traceback
             traceback.print_exc()
             return False
@@ -173,13 +179,13 @@ class PhysicsAPI:
         """Complete physics setup for viewer - call this when stage is loaded"""
         try:
             if not self.physics_controller:
-                print("⚠️ Physics controller not available")
+                # print("⚠️ Physics controller not available")
                 return False
             
             return self.physics_controller.setup_physics_for_viewer()
             
         except Exception as e:
-            print(f"❌ Error setting up physics for viewer via API: {e}")
+            # print(f"❌ Error setting up physics for viewer via API: {e}")
             import traceback
             traceback.print_exc()
             return False
