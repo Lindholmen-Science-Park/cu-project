@@ -107,15 +107,20 @@ class DistanceCullingExtension(omni.ext.IExt):
         except Exception as e:
             carb.log_error(f"Error shutting down culling system: {e}")
     
-    def _on_tile_loaded(self, tile_path: str):
-        """Callback when a city tile is loaded"""
+    def _on_tile_loaded(self, tile_path: str, is_loaded: bool):
+        """Callback when a city tile is loaded or unloaded"""
         if self._culling_manager and self._initialized:
             try:
-                # Register buildings from the newly loaded tile
-                self._culling_manager.register_building_for_culling(tile_path)
-                carb.log_info(f"Registered buildings from tile: {tile_path}")
+                if is_loaded:
+                    # Register buildings from the newly loaded tile
+                    # The optimized manager will automatically discover objects when tiles are loaded
+                    carb.log_info(f"Tile loaded: {tile_path} - objects will be auto-discovered")
+                else:
+                    # For now, we don't need to explicitly deregister objects
+                    # The optimized manager handles this automatically
+                    carb.log_info(f"Tile unloaded: {tile_path} - objects will be auto-managed")
             except Exception as e:
-                carb.log_error(f"Failed to register buildings from tile {tile_path}: {e}")
+                carb.log_error(f"Failed to handle tile {tile_path} (loaded={is_loaded}): {e}")
     
     # Performance monitoring methods
     def get_performance_stats(self):
@@ -150,6 +155,13 @@ class DistanceCullingExtension(omni.ext.IExt):
         }
         
         if self._culling_manager:
-            status.update(self._culling_manager.get_performance_stats())
+            culling_stats = self._culling_manager.get_performance_stats()
+            status.update(culling_stats)
+        
+        if self._city_tile_manager:
+            tile_stats = self._city_tile_manager.get_performance_stats()
+            # Prefix tile stats to avoid conflicts
+            for key, value in tile_stats.items():
+                status[f"tile_{key}"] = value
         
         return status

@@ -8,8 +8,73 @@ import omni.usd
 import carb
 from pxr import Usd, UsdGeom, Gf
 import asyncio
-from typing import Dict, Optional, Set, Tuple
+from typing import Dict, Optional, Set, Tuple, List
 import math
+
+class TileSpatialIndex:
+    """Grid-based spatial index for fast tile proximity queries"""
+    
+    def __init__(self, cell_size: float = 100000.0):  # 1km cells (100,000 USD units)
+        self.cell_size = cell_size
+        self.grid = {}
+        self.tile_count = 0
+        
+    def add_tile(self, tile_path: str, position: Gf.Vec3d, radius: float = 100000.0):
+        """Add tile to spatial grid"""
+        grid_x = int(position[0] / self.cell_size)
+        grid_z = int(position[2] / self.cell_size)
+        
+        key = (grid_x, grid_z)
+        if key not in self.grid:
+            self.grid[key] = []
+        
+        self.grid[key].append({
+            'path': tile_path,
+            'position': position,
+            'radius': radius
+        })
+        self.tile_count += 1
+        
+    def remove_tile(self, tile_path: str):
+        """Remove tile from spatial grid"""
+        for key, tiles in self.grid.items():
+            for i, tile in enumerate(tiles):
+                if tile['path'] == tile_path:
+                    tiles.pop(i)
+                    self.tile_count -= 1
+                    if not tiles:  # Remove empty grid cells
+                        del self.grid[key]
+                    return True
+        return False
+        
+    def query_nearby_tiles(self, position: Gf.Vec3d, radius: float) -> List[Tuple[str, float]]:
+        """Get tiles within radius of position"""
+        nearby = []
+        search_radius_cells = int(radius / self.cell_size) + 1
+        
+        center_x = int(position[0] / self.cell_size)
+        center_z = int(position[2] / self.cell_size)
+        
+        # Search in a square grid around the position
+        for dx in range(-search_radius_cells, search_radius_cells + 1):
+            for dz in range(-search_radius_cells, search_radius_cells + 1):
+                key = (center_x + dx, center_z + dz)
+                if key in self.grid:
+                    for tile in self.grid[key]:
+                        distance = (position - tile['position']).GetLength()
+                        if distance <= radius + tile['radius']:
+                            nearby.append((tile['path'], distance))
+        
+        return nearby
+        
+    def get_stats(self) -> Dict:
+        """Get spatial index statistics"""
+        return {
+            'total_tiles': self.tile_count,
+            'grid_cells': len(self.grid),
+            'cell_size': self.cell_size,
+            'avg_tiles_per_cell': self.tile_count / max(1, len(self.grid))
+        }
 
 class CityTileManager:
     """Manages city tile loading/unloading based on camera distance"""
@@ -30,12 +95,23 @@ class CityTileManager:
         self.max_loaded_tiles = 9  # Maximum 3x3 grid of loaded tiles
         self.preload_distance = 4000.0  # Start preloading at this distance (4km)
         
+        # Optimized components
+        self.spatial_index = TileSpatialIndex(cell_size=200000.0)  # 2km cells
+        self.bbox_cache = None  # Will be initialized in initialize()
+        self.camera_position = Gf.Vec3d(0, 0, 0)
+        self.last_camera_position = Gf.Vec3d(0, 0, 0)
+        self.camera_movement_threshold = 1000.0  # Only update if camera moved > 1km
+        
     def initialize(self) -> bool:
         """Initialize the city tile manager"""
         try:
             self.stage = omni.usd.get_context().get_stage()
             if not self.stage:
                 return False
+            
+            # Initialize BBoxCache for efficient bounding box calculations
+            self.bbox_cache = UsdGeom.BBoxCache(Usd.TimeCode.Default(), [UsdGeom.Tokens.default_])
+            carb.log_info("BBoxCache initialized for city tile manager")
             
             # Register city tiles
             self._register_city_tiles()
@@ -117,6 +193,9 @@ class CityTileManager:
                 grid_z = int(position[2] / self.tile_size)
                 self.tile_positions[tile_path] = (grid_x, grid_z)
                 
+                # Add to spatial index for fast proximity queries
+                self.spatial_index.add_tile(tile_path, position, self.tile_size)
+                
                 # Registered city tile
                 
         except Exception as e:
@@ -141,6 +220,20 @@ class CityTileManager:
             self.update_task.cancel()
         carb.log_info("City Tile Manager stopped")
     
+    def get_performance_stats(self) -> Dict:
+        """Get performance statistics for the optimized tile manager"""
+        stats = {
+            "total_tiles": len(self.loaded_tiles),
+            "loaded_tiles": sum(1 for data in self.loaded_tiles.values() if data["is_loaded"]),
+            "unloaded_tiles": sum(1 for data in self.loaded_tiles.values() if not data["is_loaded"]),
+            "spatial_index_stats": self.spatial_index.get_stats(),
+            "bbox_cache_available": self.bbox_cache is not None,
+            "camera_movement_threshold": self.camera_movement_threshold,
+            "load_distance": self.load_distance,
+            "unload_distance": self.unload_distance
+        }
+        return stats
+    
     async def _update_tile_loading_loop(self):
         """Main tile loading update loop"""
         try:
@@ -153,7 +246,7 @@ class CityTileManager:
             carb.log_error(f"Error in city tile loading loop: {e}")
     
     async def _update_tile_loading(self):
-        """Update tile loading based on camera distance"""
+        """Update tile loading based on camera distance - optimized with spatial indexing"""
         try:
             if not self.loaded_tiles:
                 # City Tile Manager: No tiles to update
@@ -164,6 +257,14 @@ class CityTileManager:
             if not camera_pos:
                 # City Tile Manager: No camera position available
                 return
+            
+            # Check if camera moved significantly (optimization)
+            camera_moved = (camera_pos - self.last_camera_position).GetLength() > self.camera_movement_threshold
+            if not camera_moved:
+                return  # Skip update if camera hasn't moved much
+            
+            self.last_camera_position = camera_pos
+            self.camera_position = camera_pos
             
             # Debug: print camera position occasionally
             if hasattr(self, '_camera_debug_count'):
@@ -200,9 +301,14 @@ class CityTileManager:
                 # City Tile Manager: Updating tiles
                 pass
             
-            # Update loading for each tile
-            for tile_path, tile_data in self.loaded_tiles.items():
-                await self._update_single_tile_loading(tile_path, tile_data, camera_pos)
+            # Use spatial index to find nearby tiles (optimization)
+            nearby_tiles = self.spatial_index.query_nearby_tiles(camera_pos, self.unload_distance)
+            
+            # Update loading for nearby tiles only
+            for tile_path, distance in nearby_tiles:
+                if tile_path in self.loaded_tiles:
+                    tile_data = self.loaded_tiles[tile_path]
+                    await self._update_single_tile_loading(tile_path, tile_data, camera_pos)
                 
         except Exception as e:
             carb.log_error(f"Error updating tile loading: {e}")
@@ -262,8 +368,24 @@ class CityTileManager:
             prim = tile_data["prim"]
             tile_name = tile_data["tile_name"]
             
-            # Calculate distance from camera to tile center
-            distance = (camera_pos - tile_position).GetLength()
+            # Calculate distance from camera to tile (optimized with BBoxCache)
+            if self.bbox_cache:
+                # Use BBoxCache for more accurate tile bounds
+                bbox = self.bbox_cache.ComputeWorldBound(prim)
+                if bbox:
+                    bbox_range = bbox.ComputeAlignedRange()
+                    if not bbox_range.IsEmpty():
+                        tile_center = bbox_range.GetMidpoint()
+                        distance = (camera_pos - tile_center).GetLength()
+                    else:
+                        # Fallback to tile position
+                        distance = (camera_pos - tile_position).GetLength()
+                else:
+                    # Fallback to tile position
+                    distance = (camera_pos - tile_position).GetLength()
+            else:
+                # Fallback to tile position
+                distance = (camera_pos - tile_position).GetLength()
             
             # Debug: Show detailed position info for first update only
             if self._camera_debug_count == 1:
@@ -274,17 +396,9 @@ class CityTileManager:
             # Determine if tile should be loaded
             should_be_loaded = distance <= self.load_distance
             
-            # Force unload if beyond unload distance (regardless of current state)
-            # BUT ensure at least one tile is always loaded to prevent black screen
+            # Force unload if beyond unload distance
             if distance > self.unload_distance:
-                # Count how many tiles are currently loaded
-                loaded_count = sum(1 for data in self.loaded_tiles.values() if data["is_loaded"])
-                # Only unload if there are other tiles still loaded
-                if loaded_count > 1:
-                    should_be_loaded = False
-                else:
-                    # Keep this tile loaded to prevent black screen
-                    should_be_loaded = True
+                should_be_loaded = False
             
             # Debug: print distance info (only when state changes)
             if should_be_loaded != tile_data['is_loaded']:
@@ -394,14 +508,10 @@ class CityTileManager:
                         farthest_distance = distance
                         farthest_tile = tile_path
             
-            # Unload the farthest tile, but ensure at least one tile remains loaded
+            # Unload the farthest tile
             if farthest_tile:
-                loaded_count = sum(1 for data in self.loaded_tiles.values() if data["is_loaded"])
-                if loaded_count > 1:  # Only unload if there are other tiles loaded
-                    await self._unload_tile(farthest_tile, self.loaded_tiles[farthest_tile])
-                    self.loaded_tiles[farthest_tile]["is_loaded"] = False
-                else:
-                    carb.log_warn("Cannot unload farthest tile - would leave no tiles loaded (black screen prevention)")
+                await self._unload_tile(farthest_tile, self.loaded_tiles[farthest_tile])
+                self.loaded_tiles[farthest_tile]["is_loaded"] = False
                 
         except Exception as e:
             carb.log_error(f"Error unloading farthest tile: {e}")
