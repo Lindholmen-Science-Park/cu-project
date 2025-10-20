@@ -11,7 +11,7 @@ import asyncio
 import os
 import math
 from typing import Dict, Optional, Set, List, Tuple
-from .city_tile_manager import CityTileManager
+# Removed unused import: CityTileManager
 
 class SpatialIndex:
     """Grid-based spatial index for fast proximity queries"""

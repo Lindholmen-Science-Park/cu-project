@@ -10,8 +10,8 @@ from pxr import Usd, UsdGeom, UsdLux, Gf, Sdf
 import asyncio
 import os
 from typing import Dict, Optional, Set
-from .city_tile_manager import CityTileManager
 from .optimized_culling_manager import OptimizedDistanceCullingManager
+from .optimized_tile_manager import OptimizedTileManager
 
 class DistanceCullingExtension(omni.ext.IExt):
     """Extension for culling distant objects based on camera distance"""
@@ -28,8 +28,10 @@ class DistanceCullingExtension(omni.ext.IExt):
         self._culling_manager = OptimizedDistanceCullingManager()
         carb.log_info("Using optimized distance culling manager with BBoxCache and spatial indexing")
         
-        self._city_tile_manager = CityTileManager()
+        # Use optimized tile manager for better performance
+        self._city_tile_manager = OptimizedTileManager()
         self._city_tile_manager.set_tile_loaded_callback(self._on_tile_loaded)
+        carb.log_info("Using optimized tile manager with predictive loading and memory management")
         self._initialized = False
         
         # Subscribe to stage events
@@ -178,3 +180,15 @@ class DistanceCullingExtension(omni.ext.IExt):
                 status[f"tile_{key}"] = value
         
         return status
+    
+    def get_optimized_tile_stats(self):
+        """Get detailed optimized tile management statistics"""
+        if self._city_tile_manager and hasattr(self._city_tile_manager, 'get_performance_stats'):
+            return self._city_tile_manager.get_performance_stats()
+        return {}
+    
+    def force_optimized_tile_update(self):
+        """Force update of optimized tile system (for debugging)"""
+        if self._city_tile_manager and hasattr(self._city_tile_manager, 'force_update_all_tiles'):
+            return self._city_tile_manager.force_update_all_tiles()
+        return False
