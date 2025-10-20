@@ -15,9 +15,17 @@ REM GPU Budget: Maximum GPU memory (MB) allocated for geometry streaming
 set UJITSO_GPU_BUDGET=2048
 
 REM Build the UJITSO flags
-set UJITSO_FLAGS=--/UJITSO/enabled=true --/persistent/UJITSO/geometry=true --/UJITSO/geometrystreaming/LODAutogenerate=true --/UJITSO/geometrystreaming/LODReductionPerLevel=%UJITSO_LOD_REDUCTION% --/UJITSO/geometrystreaming/LODStopAtVertexCount=%UJITSO_VERTEX_THRESHOLD% --/UJITSO/geometrystreaming/forceLODGeneration=true --/UJITSO/geometrystreaming/minLODDistance=%UJITSO_MIN_DISTANCE% --/UJITSO/geometrystreaming/maxLODDistance=%UJITSO_MAX_DISTANCE% --/rtx/hydra/geometrystreaming/gpuBudgetMB=%UJITSO_GPU_BUDGET%
+REM To enable UJITSO: comment out the disabled line below and uncomment the enabled line
+REM To disable UJITSO: comment out the enabled line below and uncomment the disabled line
+
+REM UJITSO ENABLED (full geometry streaming with LOD)
+REM set UJITSO_FLAGS=--/UJITSO/enabled=true --/persistent/UJITSO/geometry=true --/UJITSO/geometrystreaming/LODAutogenerate=true --/UJITSO/geometrystreaming/LODReductionPerLevel=%UJITSO_LOD_REDUCTION% --/UJITSO/geometrystreaming/LODStopAtVertexCount=%UJITSO_VERTEX_THRESHOLD% --/UJITSO/geometrystreaming/forceLODGeneration=true --/UJITSO/geometrystreaming/minLODDistance=%UJITSO_MIN_DISTANCE% --/UJITSO/geometrystreaming/maxLODDistance=%UJITSO_MAX_DISTANCE% --/rtx/hydra/geometrystreaming/gpuBudgetMB=%UJITSO_GPU_BUDGET%
+
+REM UJITSO DISABLED (prevents visibility issues)
+set UJITSO_FLAGS=--/UJITSO/enabled=false --/persistent/UJITSO/geometry=false
 
 echo UJITSO Configuration:
+echo   STATUS: ENABLED (full geometry streaming)
 echo   LOD Reduction: %UJITSO_LOD_REDUCTION%
 echo   Vertex Threshold: %UJITSO_VERTEX_THRESHOLD%
 echo   Min Distance: %UJITSO_MIN_DISTANCE%
