@@ -369,6 +369,9 @@ class OptimizedTileManager:
             # Update tile priorities based on distance and importance
             self._update_tile_priorities(camera_pos)
             
+            # Update tile visibility based on distance
+            self._update_tile_visibility(camera_pos)
+            
             # Enforce explicit unloads for tiles beyond unload distance with grace period
             await self._enforce_unload_policy(camera_pos)
             
@@ -466,6 +469,44 @@ class OptimizedTileManager:
         except Exception as e:
             carb.log_error(f"Error updating tile priorities: {e}")
     
+    def _update_tile_visibility(self, camera_pos: Gf.Vec3d):
+        """Update tile visibility based on camera distance for optimal performance"""
+        try:
+            # Define visibility distances
+            visible_distance = 80000.0  # 800m - tiles become visible
+            invisible_distance = 100000.0  # 1km - tiles become invisible
+            
+            for tile_path, tile_data in self.tiles.items():
+                if tile_data["state"] != TileState.LOADED:
+                    continue
+                
+                # Get cached distance or calculate
+                if tile_path in self.spatial_cache:
+                    distance = self.spatial_cache[tile_path]["distance"]
+                else:
+                    distance = (camera_pos - tile_data["position"]).GetLength()
+                
+                # Check current visibility state
+                prim = tile_data["prim"]
+                imageable = UsdGeom.Imageable(prim)
+                if not imageable:
+                    continue
+                
+                is_visible = imageable.GetVisibilityAttr().Get() != UsdGeom.Tokens.invisible
+                
+                # Make visible if close enough
+                if distance <= visible_distance and not is_visible:
+                    imageable.MakeVisible()
+                    carb.log_info(f"Tile became visible: {tile_data['tile_name']} (distance: {distance:.0f}m)")
+                
+                # Make invisible if too far
+                elif distance > invisible_distance and is_visible:
+                    imageable.MakeInvisible()
+                    carb.log_info(f"Tile became invisible: {tile_data['tile_name']} (distance: {distance:.0f}m)")
+                
+        except Exception as e:
+            carb.log_error(f"Error updating tile visibility: {e}")
+    
     def _calculate_tile_priority(self, distance: float, importance: float) -> int:
         """Calculate tile priority based on distance and importance"""
         # Base priority from distance
@@ -531,7 +572,7 @@ class OptimizedTileManager:
             carb.log_error(f"Error processing loading queues: {e}")
     
     async def _load_tile_optimized(self, tile_path: str, tile_data: Dict):
-        """Optimized tile loading with performance tracking"""
+        """Optimized tile loading with invisible loading for better performance"""
         try:
             start_time = time.time()
             prim = tile_data["prim"]
@@ -541,11 +582,17 @@ class OptimizedTileManager:
             tile_data["state"] = TileState.LOADING
             self.loading_queue.append(tile_path)
             
-            # Load tile payload
+            # Make tile invisible BEFORE loading for better performance
+            # This prevents rendering overhead during loading
+            imageable = UsdGeom.Imageable(prim)
+            if imageable:
+                imageable.MakeInvisible()
+            
+            # Load tile payload while invisible
             if prim.HasPayload():
                 prim.Load()
             
-            # Load building references
+            # Load building references (also invisible)
             self._load_building_references_optimized(prim)
             
             # Update state and stats
@@ -564,11 +611,53 @@ class OptimizedTileManager:
             if self.tile_loaded_callback:
                 self.tile_loaded_callback(tile_path, True)
             
-            carb.log_info(f"Optimized loading completed for {tile_name} in {tile_data['load_time']:.2f}s")
+            carb.log_info(f"Optimized loading completed for {tile_name} in {tile_data['load_time']:.2f}s (loaded invisible)")
             
         except Exception as e:
             tile_data["state"] = TileState.ERROR
             carb.log_error(f"Error loading tile {tile_path}: {e}")
+    
+    def make_tile_visible(self, tile_path: str):
+        """Make a loaded tile visible when camera is close enough"""
+        try:
+            if tile_path not in self.tiles:
+                return False
+                
+            tile_data = self.tiles[tile_path]
+            if tile_data["state"] != TileState.LOADED:
+                return False
+            
+            prim = tile_data["prim"]
+            imageable = UsdGeom.Imageable(prim)
+            if imageable:
+                imageable.MakeVisible()
+                carb.log_info(f"Made tile visible: {tile_data['tile_name']}")
+                return True
+                
+        except Exception as e:
+            carb.log_error(f"Error making tile visible {tile_path}: {e}")
+            return False
+    
+    def make_tile_invisible(self, tile_path: str):
+        """Make a loaded tile invisible when camera moves away"""
+        try:
+            if tile_path not in self.tiles:
+                return False
+                
+            tile_data = self.tiles[tile_path]
+            if tile_data["state"] != TileState.LOADED:
+                return False
+            
+            prim = tile_data["prim"]
+            imageable = UsdGeom.Imageable(prim)
+            if imageable:
+                imageable.MakeInvisible()
+                carb.log_info(f"Made tile invisible: {tile_data['tile_name']}")
+                return True
+                
+        except Exception as e:
+            carb.log_error(f"Error making tile invisible {tile_path}: {e}")
+            return False
     
     async def _handle_memory_pressure(self):
         """Handle memory pressure by aggressively unloading tiles"""
