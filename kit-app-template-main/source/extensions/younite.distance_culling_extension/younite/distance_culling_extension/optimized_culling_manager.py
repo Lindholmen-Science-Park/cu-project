@@ -105,9 +105,16 @@ class OptimizedDistanceCullingManager:
         self.last_update_time = 0
         self.update_count = 0
         
+        # Camera position caching - CRITICAL OPTIMIZATION
+        self.cached_camera_pos = None
+        self.camera_cache_valid_time = 0.1  # Cache for 100ms
+        self.last_camera_update = 0
+        self.camera_cache_hits = 0
+        self.camera_cache_misses = 0
+        
         # Performance optimization for tile reloads
         self.pending_tile_discovery = {}  # tile_path -> objects_to_discover
-        self.discovery_batch_size = 20  # Process 20 objects per frame (reduced for smoother performance)
+        self.discovery_batch_size = 10  # Reduced from 20 to 10 for smoother performance
         self.discovery_in_progress = False
         self.frame_count = 0
         self.tile_reload_stats = {
@@ -115,6 +122,28 @@ class OptimizedDistanceCullingManager:
             'avg_discovery_time': 0.0,
             'max_objects_discovered': 0
         }
+        
+        # Batch visibility updates - CRITICAL OPTIMIZATION
+        self.pending_visibility_updates = {}  # obj_path -> (should_be_visible, visibility_attr)
+        self.max_visibility_updates_per_frame = 15  # Limit visibility updates per frame
+        self.visibility_batch_processed = 0
+        
+        # Frame budget limiting - CRITICAL OPTIMIZATION
+        self.max_discovery_time_per_frame = 0.016  # 16ms max per frame (60 FPS target)
+        self.discovery_start_time = 0
+        self.frame_budget_exceeded_count = 0
+        
+        # Staggered tile activation - CRITICAL OPTIMIZATION
+        self.tile_activation_queue = []  # List of tiles in various activation stages
+        self.activation_stages = {
+            'PAYLOAD_LOADING': 0,      # Load payload (invisible)
+            'HYDRA_POPULATION': 1,     # Wait for Hydra to populate (1-2 frames)
+            'PROXY_VISIBLE': 2,        # Show proxy purpose (light LOD)
+            'RENDER_VISIBLE': 3,       # Switch to render purpose (full LOD)
+            'COMPLETE': 4              # Activation complete
+        }
+        self.activation_tick_rate = 0.1  # 10Hz - not every frame
+        self.last_activation_tick = 0
         
     def initialize(self) -> bool:
         """Initialize the optimized culling manager with robust error handling"""
@@ -386,11 +415,17 @@ class OptimizedDistanceCullingManager:
         carb.log_info("Optimized culling updates stopped")
     
     async def _update_culling_loop_optimized(self):
-        """Optimized culling update loop"""
+        """Optimized culling update loop with batched processing and staggered activation"""
         try:
             while self.is_running:
                 # Process deferred tile discoveries first
                 await self.process_deferred_discovery()
+                
+                # Process staggered tile activation (10Hz rate)
+                self.process_staggered_activation()
+                
+                # Process batched visibility updates
+                await self._process_batched_visibility_updates()
                 
                 # Adjust update frequency based on discovery activity
                 # Slower updates during heavy discovery to reduce CPU load
@@ -418,8 +453,10 @@ class OptimizedDistanceCullingManager:
             if not camera_pos:
                 return
             
-            # Update BBoxCache for current frame
-            self.bbox_cache.Clear()
+            # Incremental BBoxCache update - only clear if needed
+            # Only clear cache if we have significant changes or every 10 frames
+            if self.update_count % 10 == 0 or len(self.pending_visibility_updates) > 50:
+                self.bbox_cache.Clear()
             
             # Use spatial index for proximity queries
             max_cull_distance = max(obj_data["cull_distance"] for obj_data in self.cullable_objects.values())
@@ -454,7 +491,7 @@ class OptimizedDistanceCullingManager:
             carb.log_error(f"Error updating object visibility: {e}")
     
     async def _update_object_visibility_single_optimized(self, obj_path: str, obj_data: Dict, camera_pos: Gf.Vec3d):
-        """Optimized single object visibility update"""
+        """Optimized single object visibility update with batching"""
         try:
             # Skip objects with cull:disabled attribute
             obj_prim = obj_data["prim"]
@@ -483,18 +520,64 @@ class OptimizedDistanceCullingManager:
             if should_be_visible != current_visibility:
                 visibility_attr = obj_data["visibility_attr"]
                 if visibility_attr:
-                    if should_be_visible:
-                        visibility_attr.Set(UsdGeom.Tokens.inherited)
-                    else:
-                        visibility_attr.Set(UsdGeom.Tokens.invisible)
-                    
+                    # Add to batch instead of immediate update
+                    self.pending_visibility_updates[obj_path] = (should_be_visible, visibility_attr)
                     obj_data["is_visible"] = should_be_visible
                     
         except Exception as e:
             carb.log_error(f"Error updating object visibility for {obj_path}: {e}")
     
+    async def _process_batched_visibility_updates(self):
+        """Process batched visibility updates to reduce USD attribute writes"""
+        try:
+            if not self.pending_visibility_updates:
+                return
+            
+            # Process limited number of updates per frame
+            updates_to_process = min(
+                self.max_visibility_updates_per_frame,
+                len(self.pending_visibility_updates)
+            )
+            
+            processed_count = 0
+            for obj_path, (should_be_visible, visibility_attr) in list(self.pending_visibility_updates.items()):
+                if processed_count >= updates_to_process:
+                    break
+                
+                try:
+                    if should_be_visible:
+                        visibility_attr.Set(UsdGeom.Tokens.inherited)
+                    else:
+                        visibility_attr.Set(UsdGeom.Tokens.invisible)
+                    
+                    # Remove from pending
+                    del self.pending_visibility_updates[obj_path]
+                    processed_count += 1
+                    
+                except Exception as e:
+                    carb.log_warn(f"Error processing visibility update for {obj_path}: {e}")
+                    # Remove failed update from pending
+                    if obj_path in self.pending_visibility_updates:
+                        del self.pending_visibility_updates[obj_path]
+            
+            self.visibility_batch_processed += processed_count
+            
+        except Exception as e:
+            carb.log_error(f"Error processing batched visibility updates: {e}")
+    
     def _get_camera_position(self) -> Optional[Gf.Vec3d]:
-        """Get the current camera position (reuse existing logic)"""
+        """Get the current camera position with caching for performance"""
+        import time
+        current_time = time.time()
+        
+        # Check if cached position is still valid
+        if (self.cached_camera_pos is not None and 
+            current_time - self.last_camera_update < self.camera_cache_valid_time):
+            self.camera_cache_hits += 1
+            return self.cached_camera_pos
+        
+        # Cache miss - need to calculate new position
+        self.camera_cache_misses += 1
         try:
             # Try to get the active camera from the viewport
             import omni.kit.viewport.utility
@@ -507,7 +590,11 @@ class OptimizedDistanceCullingManager:
                         xform = UsdGeom.Xformable(camera_prim)
                         if xform:
                             world_transform = xform.ComputeLocalToWorldTransform(0)
-                            return world_transform.ExtractTranslation()
+                            camera_pos = world_transform.ExtractTranslation()
+                            # Cache the result
+                            self.cached_camera_pos = camera_pos
+                            self.last_camera_update = current_time
+                            return camera_pos
             
             # Fallback: try common camera paths
             camera_paths = [
@@ -523,7 +610,11 @@ class OptimizedDistanceCullingManager:
                     xform = UsdGeom.Xformable(camera_prim)
                     if xform:
                         world_transform = xform.ComputeLocalToWorldTransform(0)
-                        return world_transform.ExtractTranslation()
+                        camera_pos = world_transform.ExtractTranslation()
+                        # Cache the result
+                        self.cached_camera_pos = camera_pos
+                        self.last_camera_update = current_time
+                        return camera_pos
                         
             return None
             
@@ -580,7 +671,11 @@ class OptimizedDistanceCullingManager:
             return True
     
     def get_performance_stats(self) -> Dict:
-        """Get performance statistics"""
+        """Get performance statistics with optimization metrics"""
+        camera_cache_hit_ratio = 0.0
+        if self.camera_cache_hits + self.camera_cache_misses > 0:
+            camera_cache_hit_ratio = self.camera_cache_hits / (self.camera_cache_hits + self.camera_cache_misses)
+        
         return {
             "total_objects": len(self.cullable_objects),
             "spatial_index_stats": self.spatial_index.get_stats(),
@@ -588,7 +683,18 @@ class OptimizedDistanceCullingManager:
             "bbox_cache_initialized": self.bbox_cache is not None,
             "tile_reload_stats": self.tile_reload_stats,
             "discovery_in_progress": self.discovery_in_progress,
-            "pending_discoveries": len(self.pending_tile_discovery)
+            "pending_discoveries": len(self.pending_tile_discovery),
+            "pending_visibility_updates": len(self.pending_visibility_updates),
+            "visibility_batch_processed": self.visibility_batch_processed,
+            "camera_cache_hits": self.camera_cache_hits,
+            "camera_cache_misses": self.camera_cache_misses,
+            "camera_cache_hit_ratio": camera_cache_hit_ratio,
+            "frame_budget_exceeded_count": self.frame_budget_exceeded_count,
+            "discovery_batch_size": self.discovery_batch_size,
+            "max_visibility_updates_per_frame": self.max_visibility_updates_per_frame,
+            "staggered_activation_queue": len(self.tile_activation_queue),
+            "activation_tick_rate": self.activation_tick_rate,
+            "activation_stages": self.activation_stages
         }
     
     def is_building_in_city_tile(self, prim) -> bool:
@@ -810,12 +916,14 @@ class OptimizedDistanceCullingManager:
             carb.log_error(f"Error scheduling tile discovery for {tile_path}: {e}")
     
     async def process_deferred_discovery(self):
-        """Process pending tile discoveries in batches to avoid performance spikes"""
+        """Process pending tile discoveries with frame budget limiting"""
         if not self.pending_tile_discovery or self.discovery_in_progress:
             return
             
         self.discovery_in_progress = True
         self.frame_count += 1
+        import time
+        self.discovery_start_time = time.time()
         
         try:
             # Process one tile per frame to spread the load
@@ -828,16 +936,26 @@ class OptimizedDistanceCullingManager:
             
             print(f"🔄 OPTIMIZED CULLING: Processing discovery batch for {tile_path} ({len(objects_to_discover)} objects remaining)")
             
-            # Process a batch of objects
+            # Process a batch of objects with frame budget limiting
             batch_size = min(self.discovery_batch_size, len(objects_to_discover))
             batch = objects_to_discover[:batch_size]
             remaining = objects_to_discover[batch_size:]
             
             print(f"📦 OPTIMIZED CULLING: Processing batch of {len(batch)} objects from {tile_path}")
             
-            # Process the batch
+            # Process the batch with frame budget limiting
             registered_count = 0
-            for prim in batch:
+            for i, prim in enumerate(batch):
+                # Check frame budget
+                elapsed_time = time.time() - self.discovery_start_time
+                if elapsed_time > self.max_discovery_time_per_frame:
+                    # Move remaining objects back to pending
+                    remaining = objects_to_discover[i:]
+                    self.pending_tile_discovery[tile_path] = remaining
+                    self.frame_budget_exceeded_count += 1
+                    print(f"⏰ OPTIMIZED CULLING: Frame budget exceeded, {len(remaining)} objects deferred")
+                    break
+                
                 try:
                     obj_path = str(prim.GetPath())
                     if obj_path not in self.cullable_objects:
@@ -870,3 +988,144 @@ class OptimizedDistanceCullingManager:
         self.pending_tile_discovery.clear()
         self.discovery_in_progress = False
         carb.log_info("Cleared all pending tile discoveries")
+    
+    def enqueue_tile_activation(self, tile_path: str):
+        """Enqueue a tile for staggered activation"""
+        try:
+            # Check if tile is already in activation queue
+            for tile in self.tile_activation_queue:
+                if tile['tile_path'] == tile_path:
+                    return  # Already queued
+            
+            # Add to activation queue
+            self.tile_activation_queue.append({
+                'tile_path': tile_path,
+                'stage': self.activation_stages['PAYLOAD_LOADING'],
+                'frame_count': 0,
+                'start_time': 0
+            })
+            
+            carb.log_info(f"Enqueued tile for staggered activation: {tile_path}")
+            
+        except Exception as e:
+            carb.log_error(f"Error enqueuing tile activation for {tile_path}: {e}")
+    
+    def process_staggered_activation(self):
+        """Process staggered tile activation (10Hz, not every frame)"""
+        import time
+        current_time = time.time()
+        
+        # Only process at 10Hz rate
+        if current_time - self.last_activation_tick < self.activation_tick_rate:
+            return
+        
+        self.last_activation_tick = current_time
+        
+        try:
+            if not self.tile_activation_queue:
+                return
+            
+            # Process up to 2 tiles per tick to avoid overload
+            tiles_to_process = min(2, len(self.tile_activation_queue))
+            
+            for i in range(tiles_to_process):
+                if i >= len(self.tile_activation_queue):
+                    break
+                    
+                tile = self.tile_activation_queue[i]
+                self._process_tile_activation_stage(tile)
+                
+        except Exception as e:
+            carb.log_error(f"Error in staggered activation processing: {e}")
+    
+    def _process_tile_activation_stage(self, tile):
+        """Process a single tile through its activation stages"""
+        try:
+            tile_path = tile['tile_path']
+            stage = tile['stage']
+            frame_count = tile['frame_count']
+            
+            # Get the tile prim
+            tile_prim = self.stage.GetPrimAtPath(tile_path)
+            if not tile_prim or not tile_prim.IsValid():
+                # Remove invalid tile from queue
+                self.tile_activation_queue.remove(tile)
+                return
+            
+            if stage == self.activation_stages['PAYLOAD_LOADING']:
+                # Stage 0: Load payload (invisible)
+                if tile_prim.HasPayload():
+                    tile_prim.Load()
+                    carb.log_info(f"Staggered activation: Loaded payload for {tile_path}")
+                
+                tile['stage'] = self.activation_stages['HYDRA_POPULATION']
+                tile['frame_count'] = 0
+                
+            elif stage == self.activation_stages['HYDRA_POPULATION']:
+                # Stage 1: Wait for Hydra to populate (1-2 frames)
+                tile['frame_count'] += 1
+                if tile['frame_count'] >= 2:  # Wait 2 frames
+                    tile['stage'] = self.activation_stages['PROXY_VISIBLE']
+                    tile['frame_count'] = 0
+                    
+            elif stage == self.activation_stages['PROXY_VISIBLE']:
+                # Stage 2: Show proxy purpose (light LOD)
+                self._set_tile_proxy_visible(tile_prim)
+                carb.log_info(f"Staggered activation: Set proxy visible for {tile_path}")
+                
+                tile['stage'] = self.activation_stages['RENDER_VISIBLE']
+                tile['frame_count'] = 0
+                
+            elif stage == self.activation_stages['RENDER_VISIBLE']:
+                # Stage 3: Switch to render purpose (full LOD)
+                tile['frame_count'] += 1
+                if tile['frame_count'] >= 3:  # Wait 3 frames before full LOD
+                    self._set_tile_render_visible(tile_prim)
+                    carb.log_info(f"Staggered activation: Set render visible for {tile_path}")
+                    
+                    tile['stage'] = self.activation_stages['COMPLETE']
+                    
+            elif stage == self.activation_stages['COMPLETE']:
+                # Stage 4: Activation complete - remove from queue
+                self.tile_activation_queue.remove(tile)
+                carb.log_info(f"Staggered activation: Completed for {tile_path}")
+                
+        except Exception as e:
+            carb.log_error(f"Error processing tile activation stage for {tile['tile_path']}: {e}")
+            # Remove failed tile from queue
+            if tile in self.tile_activation_queue:
+                self.tile_activation_queue.remove(tile)
+    
+    def _set_tile_proxy_visible(self, tile_prim):
+        """Set tile to proxy purpose and make visible (light LOD)"""
+        try:
+            # Set purpose to proxy for light LOD
+            purpose_attr = tile_prim.GetAttribute("purpose")
+            if not purpose_attr:
+                purpose_attr = tile_prim.CreateAttribute("purpose", Sdf.ValueTypeNames.Token)
+            purpose_attr.Set("proxy")
+            
+            # Make visible
+            imageable = UsdGeom.Imageable(tile_prim)
+            if imageable:
+                imageable.MakeVisible()
+                
+        except Exception as e:
+            carb.log_error(f"Error setting tile proxy visible: {e}")
+    
+    def _set_tile_render_visible(self, tile_prim):
+        """Set tile to render purpose (full LOD)"""
+        try:
+            # Set purpose to render for full LOD
+            purpose_attr = tile_prim.GetAttribute("purpose")
+            if not purpose_attr:
+                purpose_attr = tile_prim.CreateAttribute("purpose", Sdf.ValueTypeNames.Token)
+            purpose_attr.Set("render")
+            
+            # Ensure visible
+            imageable = UsdGeom.Imageable(tile_prim)
+            if imageable:
+                imageable.MakeVisible()
+                
+        except Exception as e:
+            carb.log_error(f"Error setting tile render visible: {e}")
