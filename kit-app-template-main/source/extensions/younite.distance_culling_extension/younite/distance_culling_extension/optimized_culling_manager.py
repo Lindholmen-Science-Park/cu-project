@@ -90,8 +90,8 @@ class OptimizedDistanceCullingManager:
         # BBoxCache for efficient bounding box calculations
         self.bbox_cache = None
         
-        # Spatial index for fast proximity queries
-        self.spatial_index = SpatialIndex(cell_size=1000.0)  # 10m cells
+        # Spatial index for fast proximity queries - OPTIMIZED
+        self.spatial_index = SpatialIndex(cell_size=500.0)  # 5m cells (reduced from 10m for better distribution)
         
         # Culling configuration
         self.default_cull_distance = 40000.0  # 400m default
@@ -114,8 +114,10 @@ class OptimizedDistanceCullingManager:
         
         # Performance optimization for tile reloads
         self.pending_tile_discovery = {}  # tile_path -> objects_to_discover
-        self.discovery_batch_size = 10  # Reduced from 20 to 10 for smoother performance
+        self.discovery_batch_size = 10  # Will adapt based on performance
         self.discovery_in_progress = False
+        self.batch_performance_history = []  # Track batch processing times
+        self.optimal_batch_size = 10  # Will be calculated dynamically
         self.frame_count = 0
         self.tile_reload_stats = {
             'total_reloads': 0,
@@ -129,9 +131,10 @@ class OptimizedDistanceCullingManager:
         self.visibility_batch_processed = 0
         
         # Frame budget limiting - CRITICAL OPTIMIZATION
-        self.max_discovery_time_per_frame = 0.016  # 16ms max per frame (60 FPS target)
+        self.max_discovery_time_per_frame = 0.020  # 20ms max per frame (increased from 16ms)
         self.discovery_start_time = 0
         self.frame_budget_exceeded_count = 0
+        self.adaptive_batch_size = 10  # Start with 10, will adapt based on performance
         
         # Staggered tile activation - CRITICAL OPTIMIZATION
         self.tile_activation_queue = []  # List of tiles in various activation stages
@@ -144,6 +147,12 @@ class OptimizedDistanceCullingManager:
         }
         self.activation_tick_rate = 0.1  # 10Hz - not every frame
         self.last_activation_tick = 0
+        
+        # Pre-calculated distance caching - CRITICAL OPTIMIZATION
+        self.distance_cache = {}  # obj_path -> (distance, last_camera_pos, cache_time)
+        self.distance_cache_valid_time = 0.2  # 200ms cache for distances
+        self.distance_cache_hits = 0
+        self.distance_cache_misses = 0
         
     def initialize(self) -> bool:
         """Initialize the optimized culling manager with robust error handling"""
@@ -453,10 +462,21 @@ class OptimizedDistanceCullingManager:
             if not camera_pos:
                 return
             
-            # Incremental BBoxCache update - only clear if needed
-            # Only clear cache if we have significant changes or every 10 frames
-            if self.update_count % 10 == 0 or len(self.pending_visibility_updates) > 50:
+            # Adaptive BBoxCache clearing - CRITICAL OPTIMIZATION
+            # Only clear cache when absolutely necessary
+            should_clear_cache = False
+            
+            # Check if we have significant changes
+            if len(self.pending_visibility_updates) > 100:  # Increased threshold
+                should_clear_cache = True
+            elif self.update_count % 50 == 0:  # Reduced frequency (every 50 frames instead of 10)
+                should_clear_cache = True
+            elif len(self.pending_tile_discovery) > 0:  # Only clear during tile discovery
+                should_clear_cache = True
+            
+            if should_clear_cache:
                 self.bbox_cache.Clear()
+                carb.log_info(f"BBoxCache cleared: updates={len(self.pending_visibility_updates)}, frame={self.update_count}")
             
             # Use spatial index for proximity queries
             max_cull_distance = max(obj_data["cull_distance"] for obj_data in self.cullable_objects.values())
@@ -509,8 +529,16 @@ class OptimizedDistanceCullingManager:
             radius = obj_data["radius"]
             cull_distance = obj_data["cull_distance"]
             
-            # Calculate distance (much faster than transform calculations)
-            distance = (camera_pos - center).GetLength()
+            # Check distance cache first - CRITICAL OPTIMIZATION
+            cached_distance = self._get_cached_distance(obj_path, camera_pos)
+            if cached_distance is not None:
+                distance = cached_distance
+                self.distance_cache_hits += 1
+            else:
+                # Calculate distance and cache it
+                distance = (camera_pos - center).GetLength()
+                self._cache_distance(obj_path, camera_pos, distance)
+                self.distance_cache_misses += 1
             
             # Determine visibility (account for object radius)
             should_be_visible = distance <= (cull_distance + radius)
@@ -526,6 +554,34 @@ class OptimizedDistanceCullingManager:
                     
         except Exception as e:
             carb.log_error(f"Error updating object visibility for {obj_path}: {e}")
+    
+    def _get_cached_distance(self, obj_path: str, camera_pos: Gf.Vec3d) -> Optional[float]:
+        """Get cached distance if valid - CRITICAL OPTIMIZATION"""
+        try:
+            import time
+            current_time = time.time()
+            
+            if obj_path in self.distance_cache:
+                cached_distance, cached_camera_pos, cache_time = self.distance_cache[obj_path]
+                
+                # Check if cache is still valid
+                if (current_time - cache_time < self.distance_cache_valid_time and
+                    (camera_pos - cached_camera_pos).GetLength() < 1.0):  # Camera moved less than 1m
+                    return cached_distance
+                    
+            return None
+        except Exception as e:
+            carb.log_warn(f"Error getting cached distance for {obj_path}: {e}")
+            return None
+    
+    def _cache_distance(self, obj_path: str, camera_pos: Gf.Vec3d, distance: float):
+        """Cache calculated distance - CRITICAL OPTIMIZATION"""
+        try:
+            import time
+            current_time = time.time()
+            self.distance_cache[obj_path] = (distance, camera_pos, current_time)
+        except Exception as e:
+            carb.log_warn(f"Error caching distance for {obj_path}: {e}")
     
     async def _process_batched_visibility_updates(self):
         """Process batched visibility updates to reduce USD attribute writes"""
@@ -694,7 +750,13 @@ class OptimizedDistanceCullingManager:
             "max_visibility_updates_per_frame": self.max_visibility_updates_per_frame,
             "staggered_activation_queue": len(self.tile_activation_queue),
             "activation_tick_rate": self.activation_tick_rate,
-            "activation_stages": self.activation_stages
+            "activation_stages": self.activation_stages,
+            "distance_cache_hits": self.distance_cache_hits,
+            "distance_cache_misses": self.distance_cache_misses,
+            "distance_cache_hit_ratio": self.distance_cache_hits / max(1, self.distance_cache_hits + self.distance_cache_misses),
+            "adaptive_batch_size": self.optimal_batch_size,
+            "batch_performance_history": len(self.batch_performance_history),
+            "spatial_cell_size": self.spatial_index.cell_size
         }
     
     def is_building_in_city_tile(self, prim) -> bool:
@@ -936,8 +998,9 @@ class OptimizedDistanceCullingManager:
             
             print(f"🔄 OPTIMIZED CULLING: Processing discovery batch for {tile_path} ({len(objects_to_discover)} objects remaining)")
             
-            # Process a batch of objects with frame budget limiting
-            batch_size = min(self.discovery_batch_size, len(objects_to_discover))
+            # Adaptive batch sizing - CRITICAL OPTIMIZATION
+            self._update_adaptive_batch_size()
+            batch_size = min(self.optimal_batch_size, len(objects_to_discover))
             batch = objects_to_discover[:batch_size]
             remaining = objects_to_discover[batch_size:]
             
@@ -965,6 +1028,10 @@ class OptimizedDistanceCullingManager:
                     print(f"❌ OPTIMIZED CULLING: Error processing object {prim.GetPath()}: {e}")
                     carb.log_warn(f"Error processing object {prim.GetPath()}: {e}")
             
+            # Record batch performance for adaptive sizing
+            batch_processing_time = time.time() - self.discovery_start_time
+            self._record_batch_performance(batch_processing_time)
+            
             print(f"✅ OPTIMIZED CULLING: Registered {registered_count} new objects from {tile_path}")
             
             # Update the remaining objects list
@@ -988,6 +1055,42 @@ class OptimizedDistanceCullingManager:
         self.pending_tile_discovery.clear()
         self.discovery_in_progress = False
         carb.log_info("Cleared all pending tile discoveries")
+    
+    def _update_adaptive_batch_size(self):
+        """Update batch size based on performance history - CRITICAL OPTIMIZATION"""
+        try:
+            # Track performance over last 10 batches
+            if len(self.batch_performance_history) >= 10:
+                # Calculate average processing time
+                avg_time = sum(self.batch_performance_history[-10:]) / 10
+                
+                # Adjust batch size based on performance
+                if avg_time < self.max_discovery_time_per_frame * 0.5:  # Using less than 50% of budget
+                    # Can increase batch size
+                    self.optimal_batch_size = min(20, self.optimal_batch_size + 2)
+                elif avg_time > self.max_discovery_time_per_frame * 0.8:  # Using more than 80% of budget
+                    # Should decrease batch size
+                    self.optimal_batch_size = max(5, self.optimal_batch_size - 1)
+                
+                # Clamp to reasonable bounds
+                self.optimal_batch_size = max(5, min(25, self.optimal_batch_size))
+                
+                if self.optimal_batch_size != self.discovery_batch_size:
+                    self.discovery_batch_size = self.optimal_batch_size
+                    carb.log_info(f"Adaptive batch size updated: {self.optimal_batch_size} (avg_time: {avg_time:.3f}s)")
+                    
+        except Exception as e:
+            carb.log_warn(f"Error updating adaptive batch size: {e}")
+    
+    def _record_batch_performance(self, processing_time: float):
+        """Record batch processing time for adaptive sizing"""
+        try:
+            self.batch_performance_history.append(processing_time)
+            # Keep only last 20 entries
+            if len(self.batch_performance_history) > 20:
+                self.batch_performance_history.pop(0)
+        except Exception as e:
+            carb.log_warn(f"Error recording batch performance: {e}")
     
     def enqueue_tile_activation(self, tile_path: str):
         """Enqueue a tile for staggered activation"""
