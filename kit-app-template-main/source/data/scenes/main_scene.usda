@@ -7,8 +7,8 @@
                 double radius = 500
             }
             dictionary Perspective = {
-                double3 position = (347048.0116861502, 118688.37431482837, 129479.80339339831)
-                double3 target = (419893.26063090056, 19800.81008876406, 205368.656217742)
+                double3 position = (472540.68727655645, 52613.63541380958, 178443.8228062854)
+                double3 target = (415505.13892624236, -486.98722043269663, 220005.36302155405)
             }
             dictionary Right = {
                 double3 position = (-50000, 0, 0)
@@ -56,7 +56,7 @@ def Xform "World"
         rel physics:simulationOwner = </World/physicsScene>
         double3 xformOp:rotateXYZ = (0, -189.37427542261202, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (409026.5102730202, 843.0144187447202, 217958.96407847072)
+        double3 xformOp:translate = (411961.53048957576, 1734.781825026022, 231120.6689704614)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 
         def PhysicsRigidBodyAPI "PhysicsRigidBodyAPI"
@@ -106,7 +106,7 @@ def Xform "World"
         custom bool app:cull:disabled = 0
         double3 xformOp:rotateXYZ = (0, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (408546.8220075091, 1006.0550241652893, 218531.8651883885)
+        double3 xformOp:translate = (411871.77344804787, 2013.180902046541, 231687.36300355254)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -121,38 +121,35 @@ def Xform "World"
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
+    def "Skandinavium" (
+        prepend payload = @../Assets/Skandinavium/Skandinavium.usda@
+    )
+    {
+        float3 xformOp:rotateXYZ = (0, -85.39948, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (418537.2578898778, 89.19442400886633, 226334.182938777)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def "Restaurant" (
+        prepend payload = @../Assets/Restaurant/Restaurant.usda@
+    )
+    {
+        float3 xformOp:rotateXYZ = (0, -85.39948, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (418563.1138754453, 81.45371327967148, 226345.1694190237)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
     def "City_tile_01" (
         prepend payload = @../environment/city/City_tile_01/City_tile_01.usda@
     )
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-10934.779491655936, 0, 3065.949217417685)
+        double3 xformOp:translate = (-7555.637879983638, 1064.6680350604972, 4468.112253473635)
         double3 xformOp:translate:pivot = (414015.82176544715, 1731.6122973632812, 212315.378125)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
-
-        over "_0071_CU_DT_8km2_Terrain_Generation"
-        {
-            rel physics:simulationOwner = </World/physicsScene>
-
-            def PhysicsCollisionAPI "PhysicsCollisionAPI"
-            {
-                bool physics:collisionEnabled = 1
-            }
-
-            def PhysicsRigidBodyAPI "PhysicsRigidBodyAPI"
-            {
-                bool physics:kinematicEnabled = 1
-                bool physics:staticEnabled = 1
-            }
-
-            def PhysicsMaterialAPI "PhysicsMaterialAPI"
-            {
-                float physics:dynamicFriction = 0.8
-                float physics:restitution = 0
-                float physics:staticFriction = 0.8
-            }
-        }
     }
 
     def "City_tile_02" (
@@ -161,32 +158,9 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-10934.779491655936, 0, 3065.949217417685)
+        double3 xformOp:translate = (-7555.637879983638, 1064.6680350605047, 4468.112253473577)
         double3 xformOp:translate:pivot = (437497.27893386956, 971.6825561523438, 212320.5625)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
-
-        over "_0071_CU_DT_8km2_Terrain_Generation"
-        {
-            rel physics:simulationOwner = </World/physicsScene>
-
-            def PhysicsCollisionAPI "PhysicsCollisionAPI"
-            {
-                bool physics:collisionEnabled = 1
-            }
-
-            def PhysicsRigidBodyAPI "PhysicsRigidBodyAPI"
-            {
-                bool physics:kinematicEnabled = 1
-                bool physics:staticEnabled = 1
-            }
-
-            def PhysicsMaterialAPI "PhysicsMaterialAPI"
-            {
-                float physics:dynamicFriction = 0.8
-                float physics:restitution = 0
-                float physics:staticFriction = 0.8
-            }
-        }
     }
 
     def "City_tile_03" (
@@ -195,32 +169,9 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-10934.779491655936, 0, 3065.949217417685)
+        double3 xformOp:translate = (-7555.637879983522, 1064.668035060511, 4468.112253473577)
         double3 xformOp:translate:pivot = (435909.02, 4785.855457763672, 237552.953125)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
-
-        over "_0071_CU_DT_8km2_Terrain_Generation"
-        {
-            rel physics:simulationOwner = </World/physicsScene>
-
-            def PhysicsCollisionAPI "PhysicsCollisionAPI"
-            {
-                bool physics:collisionEnabled = 1
-            }
-
-            def PhysicsRigidBodyAPI "PhysicsRigidBodyAPI"
-            {
-                bool physics:kinematicEnabled = 1
-                bool physics:staticEnabled = 1
-            }
-
-            def PhysicsMaterialAPI "PhysicsMaterialAPI"
-            {
-                float physics:dynamicFriction = 0.8
-                float physics:restitution = 0
-                float physics:staticFriction = 0.8
-            }
-        }
     }
 
     def "City_tile_04" (
@@ -229,51 +180,9 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-10934.779491655936, 0, 3065.949217417685)
+        double3 xformOp:translate = (-7555.63787998358, 1064.6680350605047, 4468.112253473577)
         double3 xformOp:translate:pivot = (412487.3876098103, 972.3499755859375, 239066.7734375)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
-
-        over "_0071_CU_DT_8km2_Terrain_Generation"
-        {
-            rel physics:simulationOwner = </World/physicsScene>
-
-            def PhysicsCollisionAPI "PhysicsCollisionAPI"
-            {
-                bool physics:collisionEnabled = 1
-            }
-
-            def PhysicsRigidBodyAPI "PhysicsRigidBodyAPI"
-            {
-                bool physics:kinematicEnabled = 1
-                bool physics:staticEnabled = 1
-            }
-
-            def PhysicsMaterialAPI "PhysicsMaterialAPI"
-            {
-                float physics:dynamicFriction = 0.8
-                float physics:restitution = 0
-                float physics:staticFriction = 0.8
-            }
-        }
-    }
-
-    def "Skandinavium_simple" (
-        prepend payload = @../Assets/Skandinavium_simple/Skandinavium_simple.usda@
-    )
-    {
-        custom bool app:cull:disabled = 1
-        token visibility = "inherited"
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (0.01, 0.01, 0.01)
-        double3 xformOp:translate = (-42219925.45313434, -176758.1321984719, -21874899.531448007)
-        double3 xformOp:translate:pivot = (42635200.00000001, 178436.95410156253, 22098931.000000004)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
-
-        over "Untitled_Scandinavium_001"
-        {
-            matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1) )
-            uniform token[] xformOpOrder = ["xformOp:transform"]
-        }
     }
 
     def "City_tile_05" (
@@ -282,7 +191,7 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-10936.505268715671, 0, 2980.595661265281)
+        double3 xformOp:translate = (-7555.637879983522, 1064.6680350608176, 4468.112253473635)
         double3 xformOp:translate:pivot = (412808.785625, 2756.6342242431638, 187861.7109375)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
     }
@@ -293,7 +202,7 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-10940.636366458493, 0, 3001.8638308366644)
+        double3 xformOp:translate = (-7555.637879983522, 1064.6680350605047, 4468.112253473635)
         double3 xformOp:translate:pivot = (437486.0625, 574.6743774414062, 187095.5859375)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
     }
@@ -304,7 +213,7 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-10784.177144743735, 0, 2981.0307040016633)
+        double3 xformOp:translate = (-7555.637879983522, 1064.6680350605047, 4468.112253473635)
         double3 xformOp:translate:pivot = (462498.734375, 794.8864135742188, 187890.6328125)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
     }
@@ -315,7 +224,7 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-10718.378016271163, 0, 3160.1652859112364)
+        double3 xformOp:translate = (-7555.637879983522, 1064.6680350605047, 4468.112253473577)
         double3 xformOp:translate:pivot = (462552.71875, 2126.8245544433594, 212477.8203125)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
     }
@@ -326,7 +235,7 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-10773.443335992983, 0, 3030.005278524972)
+        double3 xformOp:translate = (-7555.637879983522, 1064.6680350605047, 4468.112253473577)
         double3 xformOp:translate:pivot = (462111.66312499996, 152.3052978515625, 236758.7734375)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
     }
@@ -337,7 +246,7 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-10770.19859031128, 0, 3194.3619048470864)
+        double3 xformOp:translate = (-7555.637879983522, 1064.6680350605047, 4468.112253473955)
         double3 xformOp:translate:pivot = (462618.921875, 579.3448486328125, 262505.890625)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
     }
@@ -348,7 +257,7 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-10972.474634005222, 40.86674068798675, 3150.1708687455975)
+        double3 xformOp:translate = (-7555.637879983522, 1064.6680350605338, 4468.112253473955)
         double3 xformOp:translate:pivot = (437503.125, 5806.724208984375, 262854.81125)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
     }
@@ -359,7 +268,7 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-11005.919873420906, 14.424323493809425, 3085.8255216280813)
+        double3 xformOp:translate = (-7555.637879983522, 1064.6680350605047, 4468.112253473955)
         double3 xformOp:translate:pivot = (412475.078125, 1555.1599731445312, 262386.521875)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
     }
@@ -370,7 +279,7 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-11222.751323725679, 30.429916445698836, 3033.178558598389)
+        double3 xformOp:translate = (-7555.637879983522, 1064.6680350605047, 4468.112253474013)
         double3 xformOp:translate:pivot = (386680.59375, 2825.707416534424, 259831.258125)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
     }
@@ -381,7 +290,7 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-11071.628604962025, 0, 2908.319672665006)
+        double3 xformOp:translate = (-7555.637879983522, 1064.6680350605047, 4468.112253473635)
         double3 xformOp:translate:pivot = (384951.224375, 1718.2337646484375, 239232.06937500002)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
     }
@@ -392,7 +301,7 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-11078.66334845731, 0, 2712.5275970866496)
+        double3 xformOp:translate = (-7555.63787998358, 1064.6680350605047, 4468.112253473577)
         double3 xformOp:translate:pivot = (387865.96276307007, 2461.543388366699, 212497.1796875)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
     }
@@ -403,7 +312,7 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-11097.754121026024, 0, 2753.148050079908)
+        double3 xformOp:translate = (-7555.637879983522, 1064.6680350605047, 4468.112253473635)
         double3 xformOp:translate:pivot = (387504.75, 1367.8682556152344, 187499.328125)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
     }
