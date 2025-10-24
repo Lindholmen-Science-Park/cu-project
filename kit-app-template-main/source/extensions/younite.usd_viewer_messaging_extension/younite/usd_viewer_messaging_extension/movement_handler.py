@@ -857,9 +857,11 @@ class MovementHandler:
             carb.log_error(f"Error calculating right direction: {e}")
             return Gf.Vec3d(1, 0, 0)  # Default right
     
-    def set_movement_speed(self, speed):
-        """Set the movement speed"""
-        self.movement_speed = speed
+    def set_movement_speed(self, speed_multiplier):
+        """Set the movement speed multiplier (1.0 = normal, 0.5 = half speed, 2.0 = double speed)"""
+        base_speed = 120.0  # Base movement speed in units per second
+        self.movement_speed = base_speed * speed_multiplier
+        carb.log_info(f"Movement speed set to {speed_multiplier}x (actual speed: {self.movement_speed})")
     
     def _control_player_visibility(self):
         """Control player capsule visibility for viewer/streamer context"""

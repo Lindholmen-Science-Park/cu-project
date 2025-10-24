@@ -18,6 +18,7 @@ readme = "docs/README.md"
 "omni.physx.cooking" = {}
 "omni.timeline" = {}
 "omni.kit.stage_templates" = { version = "2.0.1" }
+"omni.hydra.rtx" = {}
 
 [settings]
 

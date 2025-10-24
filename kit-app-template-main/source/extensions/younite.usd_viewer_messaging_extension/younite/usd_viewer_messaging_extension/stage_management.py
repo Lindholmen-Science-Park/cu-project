@@ -78,6 +78,8 @@ class StageManager:
             'test_button_clicked': self._on_test_button_clicked,
             # UI interaction events
             'ui_interaction': self._on_ui_interaction,
+            # movement speed change
+            'movementSpeedChange': self._on_movement_speed_change,
         }
 
         for event_type, handler in incoming.items():
@@ -538,6 +540,25 @@ class StageManager:
             carb.log_error(f"Error handling UI interaction: {e}")
             import traceback
             carb.log_error(f"Traceback: {traceback.format_exc()}")
+
+    def _on_movement_speed_change(self, event: carb.events.IEvent):
+        """Handle movement speed change from web viewer"""
+        try:
+            speed = event.payload.get('speed', 1.0)
+            carb.log_info(f"Movement speed changed to: {speed}x")
+            
+            # Initialize movement handler if not already done
+            if not self._movement_handler.is_initialized():
+                if not self._movement_handler.initialize():
+                    carb.log_error("Failed to initialize movement handler")
+                    return
+            
+            # Update movement speed in the movement handler
+            self._movement_handler.set_movement_speed(speed)
+            carb.log_info(f"Movement speed updated to {speed}x")
+            
+        except Exception as e:
+            carb.log_error(f"Error handling movement speed change: {e}")
 
     def on_shutdown(self):
         """This is called every time the extension is deactivated. It is used

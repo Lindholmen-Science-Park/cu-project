@@ -15,6 +15,8 @@ import { AppProps } from './Window';
 import StreamConfig from '../stream.config.json';
 import { CameraType, PhysicsState } from './CameraControls';
 import UIControls from './UIControls';
+import WeatherWidget from './WeatherWidget';
+import { WeatherData } from './WeatherService';
 
 // Extend the Window interface to include AppStreamer
 declare global {
@@ -58,6 +60,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [appStreamKey, setAppStreamKey] = useState(Date.now());
     const [currentCamera, setCurrentCamera] = useState<CameraType>('first_person');
     const [currentPhysics, setCurrentPhysics] = useState<PhysicsState>('disabled');
+    const [showWeather, setShowWeather] = useState(false);
+    const [movementSpeed, setMovementSpeed] = useState(1.0);
     const timeoutRef = useRef<number | null>(null);
 
     // Handle stream started
@@ -144,6 +148,37 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             console.error('Error controlling physics:', error);
         }
     }, [streamReady]);
+
+    // Handle weather changes (display only)
+    const handleWeatherChange = useCallback((weather: WeatherData) => {
+        console.log('Weather data received:', weather);
+    }, []);
+
+
+    // Weather toggle handler
+    const handleWeatherToggle = useCallback(() => {
+        setShowWeather(!showWeather);
+    }, [showWeather]);
+
+    // Movement speed change handler
+    const handleSpeedChange = useCallback((speed: number) => {
+        console.log(`Movement speed changed to: ${speed}x`);
+        setMovementSpeed(speed);
+        
+        // Send speed change message to Omniverse
+        if (window.AppStreamer) {
+            const message = {
+                event_type: 'movementSpeedChange',
+                payload: { 
+                    speed: speed
+                }
+            };
+            window.AppStreamer.sendMessage(JSON.stringify(message));
+            console.log('Movement speed change message sent:', message);
+        } else {
+            console.warn('AppStreamer not available for speed change');
+        }
+    }, []);
 
     // Handle stream failed
     const handleStreamFailed = useCallback(() => {
@@ -295,7 +330,17 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     currentPhysics={currentPhysics}
                     onPhysicsChange={handlePhysicsChange}
                     isVisible={streamReady}
+                    showWeather={showWeather}
+                    onWeatherToggle={handleWeatherToggle}
+                    onSpeedChange={handleSpeedChange}
                 />
+                
+                {/* Weather Widget - Only visible when weather is enabled */}
+                <WeatherWidget
+                    isVisible={streamReady && showWeather}
+                    onWeatherChange={handleWeatherChange}
+                />
+                
                 
                 <AppStream
                     key={appStreamKey}
