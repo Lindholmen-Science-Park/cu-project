@@ -3,8 +3,8 @@ REM === UJITSO Geometry Streaming Configuration (Documented controls only) ===
 REM City-scale intent: generate modest LOD, avoid over-simplifying tiny meshes.
 
 set UJITSO_LOD_AUTOGENERATE=true
-set UJITSO_LOD_REDUCTION=0.10        REM Start modest (10%). Raise to 0.15–0.2 only if needed.
-set UJITSO_VERTEX_THRESHOLD=8000     REM Skip LODs for small meshes (< 8k verts often not worth it)
+set UJITSO_LOD_REDUCTION=0.05        REM Use documented default (1%) for consistency with kit file
+set UJITSO_VERTEX_THRESHOLD=10000   REM Use documented default (10k) for consistency with kit file
 
 REM Build flags (only documented keys)
 set UJITSO_FLAGS=^

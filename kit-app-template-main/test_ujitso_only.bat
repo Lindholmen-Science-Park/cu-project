@@ -31,7 +31,13 @@ echo 1. Open web viewer at: http://localhost:49100
 echo 2. Navigate around the city
 echo 3. Observe which buildings disappear/simplify and when
 echo 4. Note any inconsistent LOD behavior
-echo 5. Press Ctrl+C to stop when done testing
+echo 5. Check GPU memory usage in Task Manager
+echo 6. Press Ctrl+C to stop when done testing
+echo.
+echo UJITSO Settings:
+echo   - LOD Reduction: 1%% per level (documented default)
+echo   - Vertex Threshold: 10,000 vertices (documented default)
+echo   - Auto-generate LODs: Enabled
 echo.
 
 call repo.bat launch younite.usd_viewer_streaming.kit -- --no-window --enable-crash-reporter --enable-memory-monitoring --enable omni.ujitso.client %UJITSO_FLAGS% --/rtx/hydra/geometrystreaming/enabled=false

@@ -53,13 +53,10 @@ livestream.enableIdleStateManagement = true  # Enable idle state management
 UJITSO.enabled = true  # Enable UJITSO client
 persistent.UJITSO.geometry = true  # Enable geometry streaming
 UJITSO.geometrystreaming.LODAutogenerate = true  # Auto-generate LODs
-UJITSO.geometrystreaming.LODReductionPerLevel = 0.15  # 15% reduction per LOD level (balanced)
-UJITSO.geometrystreaming.LODStopAtVertexCount = 5000  # Stop LOD generation at 5000 vertices (standard threshold)
-UJITSO.geometrystreaming.forceLODGeneration = false  # Don't force LOD generation for simple objects
-UJITSO.geometrystreaming.minLODDistance = 50.0  # Start LOD at 50 units (keep close objects detailed)
-UJITSO.geometrystreaming.maxLODDistance = 1000.0  # Maximum LOD distance (standard range)
-UJITSO.geometrystreaming.LODMaxLevels = 4  # Standard LOD levels
-UJITSO.geometrystreaming.LODBias = 2.0  # Strong bias towards higher quality LODs (keep close objects detailed)
+UJITSO.geometrystreaming.LODReductionPerLevel = 0.01  # 1% reduction per LOD level (documented default)
+UJITSO.geometrystreaming.LODStopAtVertexCount = 10000  # Stop LOD generation at 10000 vertices (documented default)
+# Note: Only documented parameters are used for stability
+# Undocumented parameters removed to prevent issues
 
 livestream.idleTimeout = 30000  # 30 seconds idle timeout
 livestream.enableIdleRecovery = true  # Enable idle state recovery

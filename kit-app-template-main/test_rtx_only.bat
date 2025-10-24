@@ -31,7 +31,12 @@ echo 1. Open web viewer at: http://localhost:49100
 echo 2. Navigate around the city
 echo 3. Observe which buildings disappear/simplify and when
 echo 4. Compare LOD behavior to UJITSO-only test
-echo 5. Press Ctrl+C to stop when done testing
+echo 5. Check GPU memory usage in Task Manager
+echo 6. Press Ctrl+C to stop when done testing
+echo.
+echo RTX Geometry Streaming Settings:
+echo   - Instance Budget: 1,000,000
+echo   - GPU Budget Priority: 50%% textures, 50%% geometry
 echo.
 
 call repo.bat launch younite.usd_viewer_streaming.kit -- --no-window --enable-crash-reporter --enable-memory-monitoring %RTX_GEOMETRY_FLAGS% --/UJITSO/enabled=false
