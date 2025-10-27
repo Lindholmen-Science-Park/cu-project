@@ -38,6 +38,10 @@ defaultEnvironment = false  # Don't add default environment
 defaultLighting = false  # Don't add default lighting
 
 [settings]
+# Force RTX renderer for fog support
+renderer.active = "rtx"
+renderer.enabled = "rtx"
+
 rtx.post.aa.op = 3
 rtx.verifyDriverVersion.enabled = false
 # GPU sharing settings for UE5 compatibility
@@ -107,7 +111,19 @@ webrtc.stateRecoveryTimeout = 5000  # State recovery timeout
 webrtc.enableConnectionThrottling = true  # Enable connection throttling
 webrtc.connectionThrottleDelay = 50  # Reduced delay for faster user connections
 
-[settings.rtx]
+# Ensure the app reads USD render settings
+[settings.app.hydra.renderSettings]
+useUsdAttributes = true
+
+# RTX Fog Settings - Using dotted keys (not slash format)
+[settings.rtx.fog]
+enabled = true
+fogStartDist = 1000.0  # 10 meters in world units (metersPerUnit = 0.01)
+fogEndDist = 20000.0   # 200 meters in world units
+fogColor = [0.75, 0.75, 0.75]
+fogColorIntensity = 1.0
+
+# RTX renderer is already set globally above
 
 [settings.app.rendergraph]
 # Multi-user renderer optimizations

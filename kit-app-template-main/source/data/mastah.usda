@@ -8,7 +8,7 @@
             }
             dictionary Perspective = {
                 double3 position = (458633.0395473873, 26367.121538225474, 197940.41033863596)
-                double3 target = (426352.0000000003, -190.68828468661377, 214772.08631440785)
+                double3 target = (426352.0000000003, -190.68828468659558, 214772.08631440782)
             }
             dictionary Right = {
                 double3 position = (-50000, 0, 0)
@@ -36,6 +36,7 @@
         }
         dictionary renderSettings = {
             double "rtx:directLighting:sampledLighting:maxRayUnexposedIntensity" = 6399.9990234375
+            bool "rtx:fog:enabled" = 1
             int "rtx:indirectDiffuse:maxBounces" = 3
             double "rtx:indirectDiffuse:maxRayUnexposedIntensity" = 6399.9990234375
             double "rtx:pathtracing:fireflyFilter:maxPerEmissiveUnexposedIntensity" = 3199.99951171875

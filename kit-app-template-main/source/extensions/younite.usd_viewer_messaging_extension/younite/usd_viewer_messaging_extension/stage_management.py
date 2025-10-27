@@ -80,6 +80,8 @@ class StageManager:
             'ui_interaction': self._on_ui_interaction,
             # movement speed change
             'movementSpeedChange': self._on_movement_speed_change,
+            # fog control request
+            'fogControlRequest': self._on_fog_control,
         }
 
         for event_type, handler in incoming.items():
@@ -559,6 +561,28 @@ class StageManager:
             
         except Exception as e:
             carb.log_error(f"Error handling movement speed change: {e}")
+
+    def _on_fog_control(self, event: carb.events.IEvent):
+        """Handle fog control request from web viewer"""
+        try:
+            enabled = event.payload.get('enabled', True)
+            intensity = event.payload.get('intensity', 1.0)
+            carb.log_info(f"Fog control request: {'enable' if enabled else 'disable'}, intensity: {intensity}")
+            
+            # Set the RTX fog settings using carb.settings
+            settings = carb.settings.get_settings()
+            settings.set('/rtx/fog/enabled', enabled)
+            
+            # Set fog intensity (fogColorIntensity controls the overall intensity)
+            settings.set('/rtx/fog/fogColorIntensity', intensity)
+            
+            # Log the change
+            carb.log_info(f"Fog {'enabled' if enabled else 'disabled'} with intensity {intensity}")
+            
+        except Exception as e:
+            carb.log_error(f"Error handling fog control: {e}")
+            import traceback
+            carb.log_error(f"Traceback: {traceback.format_exc()}")
 
     def on_shutdown(self):
         """This is called every time the extension is deactivated. It is used

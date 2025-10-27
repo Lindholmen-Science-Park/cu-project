@@ -61,6 +61,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [currentCamera, setCurrentCamera] = useState<CameraType>('first_person');
     const [currentPhysics, setCurrentPhysics] = useState<PhysicsState>('disabled');
     const [showWeather, setShowWeather] = useState(false);
+    const [fogIntensity, setFogIntensity] = useState(1.0); // Default to full intensity (matching Kit config)
     const [movementSpeed, setMovementSpeed] = useState(1.0);
     const timeoutRef = useRef<number | null>(null);
 
@@ -159,6 +160,27 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const handleWeatherToggle = useCallback(() => {
         setShowWeather(!showWeather);
     }, [showWeather]);
+
+    // Fog intensity change handler
+    const handleFogIntensityChange = useCallback((intensity: number) => {
+        console.log(`Fog intensity changed to: ${intensity}`);
+        setFogIntensity(intensity);
+        
+        // Send fog control message to Kit application
+        if (window.AppStreamer) {
+            const message = {
+                event_type: 'fogControlRequest',
+                payload: { 
+                    enabled: intensity > 0,
+                    intensity: intensity
+                }
+            };
+            window.AppStreamer.sendMessage(JSON.stringify(message));
+            console.log('Fog control message sent:', message);
+        } else {
+            console.warn('AppStreamer not available for fog control');
+        }
+    }, []);
 
     // Movement speed change handler
     const handleSpeedChange = useCallback((speed: number) => {
@@ -332,6 +354,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     isVisible={streamReady}
                     showWeather={showWeather}
                     onWeatherToggle={handleWeatherToggle}
+                    fogIntensity={fogIntensity}
+                    onFogIntensityChange={handleFogIntensityChange}
                     onSpeedChange={handleSpeedChange}
                 />
                 

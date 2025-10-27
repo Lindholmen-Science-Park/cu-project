@@ -25,10 +25,3 @@ over "main_scene"
     }
 }
 
-# Add explicit RenderSettings to set the default camera
-def "RenderSettings" (
-    kind = "component"
-)
-{
-    rel camera = </main_scene/Player/first_person_camera>
-}

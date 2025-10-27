@@ -24,6 +24,8 @@ interface UIControlsProps {
     isVisible: boolean;
     showWeather: boolean;
     onWeatherToggle: () => void;
+    fogIntensity: number;
+    onFogIntensityChange: (intensity: number) => void;
     onSpeedChange?: (speed: number) => void;
 }
 
@@ -35,6 +37,8 @@ const UIControls: React.FC<UIControlsProps> = ({
     isVisible,
     showWeather,
     onWeatherToggle,
+    fogIntensity,
+    onFogIntensityChange,
     onSpeedChange
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -158,6 +162,37 @@ const UIControls: React.FC<UIControlsProps> = ({
                             </div>
                         </div>
 
+                        {/* Fog Controls - Only visible when weather is enabled */}
+                        {showWeather && (
+                            <div className="controls-menu-section">
+                                <h3 className="controls-menu-title fog-title">Simple Fog</h3>
+                                <div className="controls-menu-buttons">
+                                    <div className="fog-control">
+                                        <div className="fog-slider-container">
+                                            <input
+                                                type="range"
+                                                min="0"
+                                                max="1"
+                                                step="0.1"
+                                                value={fogIntensity}
+                                                onChange={(e) => onFogIntensityChange(parseFloat(e.target.value))}
+                                                className="fog-slider"
+                                            />
+                                            <div className="fog-display">
+                                                <span className="fog-value">{fogIntensity.toFixed(1)}</span>
+                                                <span className="fog-label">
+                                                    {fogIntensity === 0 ? 'Disabled' :
+                                                     fogIntensity < 0.3 ? 'Light' :
+                                                     fogIntensity < 0.6 ? 'Medium' :
+                                                     fogIntensity < 0.8 ? 'Heavy' : 'Dense'}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
                         {/* Movement Speed Controls */}
                         <div className="controls-menu-section">
                             <h3 className="controls-menu-title speed-title">Movement Speed</h3>
@@ -206,6 +241,12 @@ const UIControls: React.FC<UIControlsProps> = ({
                     <div className="status-item">
                         <span className="status-icon">🌤️</span>
                         <span className="status-text">Weather On</span>
+                    </div>
+                )}
+                {showWeather && fogIntensity > 0 && (
+                    <div className="status-item">
+                        <span className="status-icon">🌫️</span>
+                        <span className="status-text">Fog {fogIntensity.toFixed(1)}</span>
                     </div>
                 )}
             </div>
