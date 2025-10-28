@@ -7,8 +7,8 @@
                 double radius = 500
             }
             dictionary Perspective = {
-                double3 position = (413630.256979041, 9126.653959931968, 241931.02850126446)
-                double3 target = (417293.90910375596, 1687.824929241141, 259176.48896104435)
+                double3 position = (412094.48377741216, 1816.3313238023184, 229868.99184026098)
+                double3 target = (412712.34311307734, 1712.1670360245096, 230919.44677860368)
             }
             dictionary Right = {
                 double3 position = (-50000, 0, 0)
@@ -23,6 +23,7 @@
         dictionary omni_layer = {
             string authoring_layer = "./main_scene.usda"
         }
+        int refinementOverrideImplVersion = 0
         dictionary renderSettings = {
         }
     }
@@ -58,7 +59,7 @@ def Xform "World"
         rel physics:simulationOwner = </World/physicsScene>
         double3 xformOp:rotateXYZ = (0, -189.37427542261202, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (411961.53048957576, 1734.781825026022, 231120.6689704614)
+        double3 xformOp:translate = (411961.53048957576, 1931.4063380807618, 231120.6689704614)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 
         def PhysicsRigidBodyAPI "PhysicsRigidBodyAPI"
@@ -85,9 +86,9 @@ def Xform "World"
         over "first_person_camera"
         {
             custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -400)
-            double3 xformOp:rotateYXZ = (0, 9.550912349526044, 0)
+            double3 xformOp:rotateYXZ = (-1.2198584079742432, -80.73216247558594, -7.43299674987793)
             double3 xformOp:scale = (1, 1, 1)
-            double3 xformOp:translate = (0, 0, 0)
+            double3 xformOp:translate = (280.02162512810895, -121.39364276826203, -1006.08072952769)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateYXZ", "xformOp:scale"]
         }
 
@@ -108,7 +109,7 @@ def Xform "World"
         custom bool app:cull:disabled = 0
         double3 xformOp:rotateXYZ = (0, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (411871.77344804787, 2013.180902046541, 231687.36300355254)
+        double3 xformOp:translate = (411871.77344804787, 2211.1711015776827, 231687.36300355254)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -131,6 +132,17 @@ def Xform "World"
         float3 xformOp:scale = (1, 1, 1)
         double3 xformOp:translate = (418537.2578898778, 89.19442400886633, 226334.182938777)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+
+        over "GotEvent_Scandinavium_Virtual_3D_tour_Main_Scene_03"
+        {
+            over "Casework_Fas___Ny001_001" (
+                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+            )
+            {
+                uniform token physics:approximation = "none"
+                bool physics:collisionEnabled = 1
+            }
+        }
     }
 
     def "Restaurant" (
@@ -152,6 +164,14 @@ def Xform "World"
         double3 xformOp:translate = (-7555.637879983638, 1064.6680350604972, 4468.112253473635)
         double3 xformOp:translate:pivot = (414015.82176544715, 1731.6122973632812, 212315.378125)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+
+        over "_0071_CU_DT_8km2_Terrain_Generation" (
+            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+        )
+        {
+            uniform token physics:approximation = "none"
+            bool physics:collisionEnabled = 1
+        }
     }
 
     def "City_tile_02" (
@@ -185,6 +205,14 @@ def Xform "World"
         double3 xformOp:translate = (-7555.63787998358, 1064.6680350605047, 4468.112253473577)
         double3 xformOp:translate:pivot = (412487.3876098103, 972.3499755859375, 239066.7734375)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+
+        over "_0070_CU_DT_8km2_Terrain_Generation" (
+            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+        )
+        {
+            uniform token physics:approximation = "none"
+            bool physics:collisionEnabled = 1
+        }
     }
 
     def "City_tile_05" (
@@ -438,6 +466,26 @@ def Xform "World"
                 }
             )
         }
+    }
+
+    def Capsule "Character" (
+        prepend apiSchemas = ["PhysxCharacterControllerAPI"]
+    )
+    {
+        uniform token axis = "Y"
+        float3[] extent = [(-25, -50, -25), (25, 50, 25)]
+        double height = 50
+        vector3f physxCharacterController:moveTarget = (0, 0, 0)
+        float physxCharacterController:stepOffset = 0.5
+        uniform token physxCharacterController:upAxis = "Y"
+        uniform token purpose = "guide"
+        double radius = 25
+        custom bool refinementEnableOverride = 1
+        custom int refinementLevel = 2
+        double3 xformOp:rotateXYZ = (0, 0, 0)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (411617.6875, 1771.5857500612967, 230310.375)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 }
 
