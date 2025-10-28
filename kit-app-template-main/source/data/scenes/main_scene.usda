@@ -7,8 +7,8 @@
                 double radius = 500
             }
             dictionary Perspective = {
-                double3 position = (412094.48377741216, 1816.3313238023184, 229868.99184026098)
-                double3 target = (412712.34311307734, 1712.1670360245096, 230919.44677860368)
+                double3 position = (407334.3144556688, 6509.765226577332, 108468.46790822511)
+                double3 target = (454943.0964950164, 1859.5544486347244, 192358.74506597366)
             }
             dictionary Right = {
                 double3 position = (-50000, 0, 0)
@@ -86,9 +86,9 @@ def Xform "World"
         over "first_person_camera"
         {
             custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -400)
-            double3 xformOp:rotateYXZ = (-1.2198584079742432, -80.73216247558594, -7.43299674987793)
+            double3 xformOp:rotateYXZ = (4.159700393676758, -153.56967163085938, -2.064927577972412)
             double3 xformOp:scale = (1, 1, 1)
-            double3 xformOp:translate = (280.02162512810895, -121.39364276826203, -1006.08072952769)
+            double3 xformOp:translate = (1201.5475098245079, -129.7057765573245, -1488.5941541774664)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateYXZ", "xformOp:scale"]
         }
 
@@ -393,82 +393,7 @@ def Xform "World"
         }
     }
 
-    def OmniGraph "PushGraph"
-    {
-        token evaluationMode = "Automatic"
-        token evaluator:type = "push"
-        token fabricCacheBacking = "Shared"
-        int2 fileFormatVersion = (1, 9)
-        token pipelineStage = "pipelineStageSimulation"
-
-        def OmniGraphNode "ShaderCurveNode"
-        {
-            custom string inputs:IndividualOutputs
-            custom rel inputs:Prim = </World/Looks/Water_Opaque/Shader> (
-                customData = {
-                    dictionary omni = {
-                        dictionary graph = {
-                            string relType = "target"
-                        }
-                    }
-                }
-            )
-            uniform token inputs:texture_rotate:x:defaultTangentType = "auto"
-            uniform int64[] inputs:texture_rotate:x:inTangentTimes = [0, -2822400000]
-            uniform token[] inputs:texture_rotate:x:inTangentTypes = ["auto", "auto"]
-            uniform double[] inputs:texture_rotate:x:inTangentValues = [5e-324, 0]
-            uniform int64[] inputs:texture_rotate:x:outTangentTimes = [2822400000, 0]
-            uniform token[] inputs:texture_rotate:x:outTangentTypes = ["auto", "auto"]
-            uniform double[] inputs:texture_rotate:x:outTangentValues = [0, 0]
-            uniform token inputs:texture_rotate:x:postInfinityType = "constant"
-            uniform token inputs:texture_rotate:x:preInfinityType = "constant"
-            uniform bool[] inputs:texture_rotate:x:tangentBrokens = [0, 0]
-            uniform bool[] inputs:texture_rotate:x:tangentWeighteds = [0, 0]
-            uniform int64[] inputs:texture_rotate:x:times = [0, 8467200000]
-            uniform double[] inputs:texture_rotate:x:values = [0, 90]
-            uniform token inputs:texture_scale:x:defaultTangentType = "auto"
-            uniform int64[] inputs:texture_scale:x:inTangentTimes = [-2822400000]
-            uniform token[] inputs:texture_scale:x:inTangentTypes = ["auto"]
-            uniform double[] inputs:texture_scale:x:inTangentValues = [0]
-            uniform int64[] inputs:texture_scale:x:outTangentTimes = [0]
-            uniform token[] inputs:texture_scale:x:outTangentTypes = ["auto"]
-            uniform double[] inputs:texture_scale:x:outTangentValues = [0]
-            uniform token inputs:texture_scale:x:postInfinityType = "constant"
-            uniform token inputs:texture_scale:x:preInfinityType = "constant"
-            uniform bool[] inputs:texture_scale:x:tangentBrokens = [0]
-            uniform bool[] inputs:texture_scale:x:tangentWeighteds = [0]
-            uniform int64[] inputs:texture_scale:x:times = [8467200000]
-            uniform double[] inputs:texture_scale:x:values = [0.25]
-            uniform token inputs:texture_scale:y:defaultTangentType = "auto"
-            uniform int64[] inputs:texture_scale:y:inTangentTimes = [-2822400000]
-            uniform token[] inputs:texture_scale:y:inTangentTypes = ["auto"]
-            uniform double[] inputs:texture_scale:y:inTangentValues = [0]
-            uniform int64[] inputs:texture_scale:y:outTangentTimes = [0]
-            uniform token[] inputs:texture_scale:y:outTangentTypes = ["auto"]
-            uniform double[] inputs:texture_scale:y:outTangentValues = [0]
-            uniform token inputs:texture_scale:y:postInfinityType = "constant"
-            uniform token inputs:texture_scale:y:preInfinityType = "constant"
-            uniform bool[] inputs:texture_scale:y:tangentBrokens = [0]
-            uniform bool[] inputs:texture_scale:y:tangentWeighteds = [0]
-            uniform int64[] inputs:texture_scale:y:times = [8467200000]
-            uniform double[] inputs:texture_scale:y:values = [0.03999999910593033]
-            custom timecode inputs:Time
-            custom bool inputs:UseGlobalTime
-            token node:type = "omni.anim.curve.core.AnimCurve"
-            int node:typeVersion = 5
-            custom rel outputs_AnimFrame (
-                customData = {
-                    dictionary omni = {
-                        dictionary graph = {
-                            string relType = "bundle"
-                        }
-                    }
-                }
-            )
-        }
-    }
-
-    def Capsule "Character" (
+    def Capsule "Character_test" (
         prepend apiSchemas = ["PhysxCharacterControllerAPI"]
     )
     {
@@ -478,13 +403,13 @@ def Xform "World"
         vector3f physxCharacterController:moveTarget = (0, 0, 0)
         float physxCharacterController:stepOffset = 0.5
         uniform token physxCharacterController:upAxis = "Y"
-        uniform token purpose = "guide"
+        uniform token purpose = "default"
         double radius = 25
         custom bool refinementEnableOverride = 1
         custom int refinementLevel = 2
         double3 xformOp:rotateXYZ = (0, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (411617.6875, 1771.5857500612967, 230310.375)
+        double3 xformOp:translate = (409962.8821838063, 1765.9779606702245, 231261.15625)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 }
