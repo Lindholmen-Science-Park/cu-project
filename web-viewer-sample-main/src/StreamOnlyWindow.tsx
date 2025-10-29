@@ -61,7 +61,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [currentCamera, setCurrentCamera] = useState<CameraType>('first_person');
     const [currentPhysics, setCurrentPhysics] = useState<PhysicsState>('disabled');
     const [showWeather, setShowWeather] = useState(false);
-    const [fogIntensity, setFogIntensity] = useState(1.0); // Default to full intensity (matching Kit config)
+    const [fogIntensity, setFogIntensity] = useState(0.0); // Default to disabled (slider at 0)
     const [movementSpeed, setMovementSpeed] = useState(1.0);
     const timeoutRef = useRef<number | null>(null);
 

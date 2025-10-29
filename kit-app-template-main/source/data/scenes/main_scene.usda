@@ -7,8 +7,8 @@
                 double radius = 500
             }
             dictionary Perspective = {
-                double3 position = (407334.3144556688, 6509.765226577332, 108468.46790822511)
-                double3 target = (454943.0964950164, 1859.5544486347244, 192358.74506597366)
+                double3 position = (413630.256979041, 9126.653959931968, 241931.02850126446)
+                double3 target = (417293.9091037559, 1687.8249292411201, 259176.4889610444)
             }
             dictionary Right = {
                 double3 position = (-50000, 0, 0)
@@ -23,7 +23,6 @@
         dictionary omni_layer = {
             string authoring_layer = "./main_scene.usda"
         }
-        int refinementOverrideImplVersion = 0
         dictionary renderSettings = {
         }
     }
@@ -59,7 +58,7 @@ def Xform "World"
         rel physics:simulationOwner = </World/physicsScene>
         double3 xformOp:rotateXYZ = (0, -189.37427542261202, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (411961.53048957576, 1931.4063380807618, 231120.6689704614)
+        double3 xformOp:translate = (411961.53048957576, 1734.781825026022, 231120.6689704614)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 
         def PhysicsRigidBodyAPI "PhysicsRigidBodyAPI"
@@ -86,9 +85,9 @@ def Xform "World"
         over "first_person_camera"
         {
             custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -400)
-            double3 xformOp:rotateYXZ = (4.159700393676758, -153.56967163085938, -2.064927577972412)
+            double3 xformOp:rotateYXZ = (0, 9.550912349526044, 0)
             double3 xformOp:scale = (1, 1, 1)
-            double3 xformOp:translate = (1201.5475098245079, -129.7057765573245, -1488.5941541774664)
+            double3 xformOp:translate = (0, 0, 0)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateYXZ", "xformOp:scale"]
         }
 
@@ -109,18 +108,7 @@ def Xform "World"
         custom bool app:cull:disabled = 0
         double3 xformOp:rotateXYZ = (0, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (411871.77344804787, 2211.1711015776827, 231687.36300355254)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-    }
-
-    def "SkyEnvironment" (
-        prepend references = @../environment/sky_environment.usda@
-    )
-    {
-        custom bool app:cull:disabled = 1
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (0, 0, 0)
+        double3 xformOp:translate = (411871.77344804787, 2013.180902046541, 231687.36300355254)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -132,17 +120,6 @@ def Xform "World"
         float3 xformOp:scale = (1, 1, 1)
         double3 xformOp:translate = (418537.2578898778, 89.19442400886633, 226334.182938777)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-
-        over "GotEvent_Scandinavium_Virtual_3D_tour_Main_Scene_03"
-        {
-            over "Casework_Fas___Ny001_001" (
-                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-            )
-            {
-                uniform token physics:approximation = "none"
-                bool physics:collisionEnabled = 1
-            }
-        }
     }
 
     def "Restaurant" (
@@ -164,14 +141,6 @@ def Xform "World"
         double3 xformOp:translate = (-7555.637879983638, 1064.6680350604972, 4468.112253473635)
         double3 xformOp:translate:pivot = (414015.82176544715, 1731.6122973632812, 212315.378125)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
-
-        over "_0071_CU_DT_8km2_Terrain_Generation" (
-            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-        )
-        {
-            uniform token physics:approximation = "none"
-            bool physics:collisionEnabled = 1
-        }
     }
 
     def "City_tile_02" (
@@ -205,14 +174,6 @@ def Xform "World"
         double3 xformOp:translate = (-7555.63787998358, 1064.6680350605047, 4468.112253473577)
         double3 xformOp:translate:pivot = (412487.3876098103, 972.3499755859375, 239066.7734375)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
-
-        over "_0070_CU_DT_8km2_Terrain_Generation" (
-            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-        )
-        {
-            uniform token physics:approximation = "none"
-            bool physics:collisionEnabled = 1
-        }
     }
 
     def "City_tile_05" (
@@ -393,24 +354,79 @@ def Xform "World"
         }
     }
 
-    def Capsule "Character_test" (
-        prepend apiSchemas = ["PhysxCharacterControllerAPI"]
-    )
+    def OmniGraph "PushGraph"
     {
-        uniform token axis = "Y"
-        float3[] extent = [(-25, -50, -25), (25, 50, 25)]
-        double height = 50
-        vector3f physxCharacterController:moveTarget = (0, 0, 0)
-        float physxCharacterController:stepOffset = 0.5
-        uniform token physxCharacterController:upAxis = "Y"
-        uniform token purpose = "default"
-        double radius = 25
-        custom bool refinementEnableOverride = 1
-        custom int refinementLevel = 2
-        double3 xformOp:rotateXYZ = (0, 0, 0)
-        double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (409962.8821838063, 1765.9779606702245, 231261.15625)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+        token evaluationMode = "Automatic"
+        token evaluator:type = "push"
+        token fabricCacheBacking = "Shared"
+        int2 fileFormatVersion = (1, 9)
+        token pipelineStage = "pipelineStageSimulation"
+
+        def OmniGraphNode "ShaderCurveNode"
+        {
+            custom string inputs:IndividualOutputs
+            custom rel inputs:Prim = </World/Looks/Water_Opaque/Shader> (
+                customData = {
+                    dictionary omni = {
+                        dictionary graph = {
+                            string relType = "target"
+                        }
+                    }
+                }
+            )
+            uniform token inputs:texture_rotate:x:defaultTangentType = "auto"
+            uniform int64[] inputs:texture_rotate:x:inTangentTimes = [0, -2822400000]
+            uniform token[] inputs:texture_rotate:x:inTangentTypes = ["auto", "auto"]
+            uniform double[] inputs:texture_rotate:x:inTangentValues = [5e-324, 0]
+            uniform int64[] inputs:texture_rotate:x:outTangentTimes = [2822400000, 0]
+            uniform token[] inputs:texture_rotate:x:outTangentTypes = ["auto", "auto"]
+            uniform double[] inputs:texture_rotate:x:outTangentValues = [0, 0]
+            uniform token inputs:texture_rotate:x:postInfinityType = "constant"
+            uniform token inputs:texture_rotate:x:preInfinityType = "constant"
+            uniform bool[] inputs:texture_rotate:x:tangentBrokens = [0, 0]
+            uniform bool[] inputs:texture_rotate:x:tangentWeighteds = [0, 0]
+            uniform int64[] inputs:texture_rotate:x:times = [0, 8467200000]
+            uniform double[] inputs:texture_rotate:x:values = [0, 90]
+            uniform token inputs:texture_scale:x:defaultTangentType = "auto"
+            uniform int64[] inputs:texture_scale:x:inTangentTimes = [-2822400000]
+            uniform token[] inputs:texture_scale:x:inTangentTypes = ["auto"]
+            uniform double[] inputs:texture_scale:x:inTangentValues = [0]
+            uniform int64[] inputs:texture_scale:x:outTangentTimes = [0]
+            uniform token[] inputs:texture_scale:x:outTangentTypes = ["auto"]
+            uniform double[] inputs:texture_scale:x:outTangentValues = [0]
+            uniform token inputs:texture_scale:x:postInfinityType = "constant"
+            uniform token inputs:texture_scale:x:preInfinityType = "constant"
+            uniform bool[] inputs:texture_scale:x:tangentBrokens = [0]
+            uniform bool[] inputs:texture_scale:x:tangentWeighteds = [0]
+            uniform int64[] inputs:texture_scale:x:times = [8467200000]
+            uniform double[] inputs:texture_scale:x:values = [0.25]
+            uniform token inputs:texture_scale:y:defaultTangentType = "auto"
+            uniform int64[] inputs:texture_scale:y:inTangentTimes = [-2822400000]
+            uniform token[] inputs:texture_scale:y:inTangentTypes = ["auto"]
+            uniform double[] inputs:texture_scale:y:inTangentValues = [0]
+            uniform int64[] inputs:texture_scale:y:outTangentTimes = [0]
+            uniform token[] inputs:texture_scale:y:outTangentTypes = ["auto"]
+            uniform double[] inputs:texture_scale:y:outTangentValues = [0]
+            uniform token inputs:texture_scale:y:postInfinityType = "constant"
+            uniform token inputs:texture_scale:y:preInfinityType = "constant"
+            uniform bool[] inputs:texture_scale:y:tangentBrokens = [0]
+            uniform bool[] inputs:texture_scale:y:tangentWeighteds = [0]
+            uniform int64[] inputs:texture_scale:y:times = [8467200000]
+            uniform double[] inputs:texture_scale:y:values = [0.03999999910593033]
+            custom timecode inputs:Time
+            custom bool inputs:UseGlobalTime
+            token node:type = "omni.anim.curve.core.AnimCurve"
+            int node:typeVersion = 5
+            custom rel outputs_AnimFrame (
+                customData = {
+                    dictionary omni = {
+                        dictionary graph = {
+                            string relType = "bundle"
+                        }
+                    }
+                }
+            )
+        }
     }
 }
 
