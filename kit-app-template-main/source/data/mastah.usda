@@ -69,7 +69,7 @@ def "Environment"
     custom string ground:type = "On"
     custom double location:latitude = 60.1668
     custom double location:longitude = 24.9412
-    custom float time:current = 14.028777
+    custom float time:current = 14.0  # 2 PM - good visibility for testing
     custom float time:end = 19.985611
     custom float time:start = 6.2158275
     custom float weather:cloud_coverage = 0
@@ -134,7 +134,7 @@ def "Environment"
 
             over "AxisLatitude"
             {
-                double3 xformOp:rotateZYX = (0, 0, 60.1668)
+                double3 xformOp:rotateZYX = (0, 0, 57.7089)
 
                 over "AxisSHA"
                 {
@@ -177,16 +177,16 @@ def "Environment"
                 {
                     float inputs:Azimuth = 143.6275
                     custom float inputs:CloudCoverage = 0
-                    custom bool inputs:CumulusEnabled = 0
+                    custom bool inputs:CumulusEnabled = 1
                     float inputs:DayOfYear = 100
                     float inputs:Declination = 7.9998345
                     float inputs:Elevation = 33.16023
                     custom float inputs:haze = 0
-                    float inputs:Latitude = 51.426
-                    float inputs:Longitude = -0.985
+                    float inputs:Latitude = 57.7089
+                    float inputs:Longitude = 11.9746
                     float inputs:NorthOrientation = 0
                     float inputs:SHA = 30.088192
-                    float inputs:TimeOfDay = 14.028777
+                    float inputs:TimeOfDay = 14.0  # 2 PM - good visibility for testing
                 }
             }
         }

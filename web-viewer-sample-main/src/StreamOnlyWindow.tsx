@@ -63,6 +63,9 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [showWeather, setShowWeather] = useState(false);
     const [fogIntensity, setFogIntensity] = useState(0.0); // Default to disabled (slider at 0)
     const [movementSpeed, setMovementSpeed] = useState(1.0);
+    // Sky controls state - initialized from mastah.usda defaults
+    const [timeOfDay, setTimeOfDay] = useState(14.0); // Default 14:00 (2 PM) - good visibility
+    const [dayOfYear, setDayOfYear] = useState(100); // Default day 100
     const timeoutRef = useRef<number | null>(null);
 
     // Handle stream started
@@ -77,6 +80,18 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         
         setStreamReady(true);
         setLoadingText(`User ${props.userId} stream connected!`);
+        
+        // Enable cumulus by default when stream starts
+        if (window.AppStreamer) {
+            const message = {
+                event_type: 'skyControlRequest',
+                payload: {
+                    cumulusEnabled: true
+                }
+            };
+            window.AppStreamer.sendMessage(JSON.stringify(message));
+            console.log('Cumulus enabled by default on stream start');
+        }
     }, [props.userId]);
 
     // Handle custom events
@@ -199,6 +214,39 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             console.log('Movement speed change message sent:', message);
         } else {
             console.warn('AppStreamer not available for speed change');
+        }
+    }, []);
+
+    // Sky control handlers
+    const handleTimeOfDayChange = useCallback((time: number) => {
+        console.log(`Time of day changed to: ${time}`);
+        setTimeOfDay(time);
+        
+        if (window.AppStreamer) {
+            const message = {
+                event_type: 'skyControlRequest',
+                payload: {
+                    timeOfDay: time
+                }
+            };
+            window.AppStreamer.sendMessage(JSON.stringify(message));
+            console.log('Sky control message sent:', message);
+        }
+    }, []);
+
+    const handleDayOfYearChange = useCallback((day: number) => {
+        console.log(`Day of year changed to: ${day}`);
+        setDayOfYear(day);
+        
+        if (window.AppStreamer) {
+            const message = {
+                event_type: 'skyControlRequest',
+                payload: {
+                    dayOfYear: day
+                }
+            };
+            window.AppStreamer.sendMessage(JSON.stringify(message));
+            console.log('Sky control message sent:', message);
         }
     }, []);
 
@@ -357,6 +405,10 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     fogIntensity={fogIntensity}
                     onFogIntensityChange={handleFogIntensityChange}
                     onSpeedChange={handleSpeedChange}
+                    timeOfDay={timeOfDay}
+                    onTimeOfDayChange={handleTimeOfDayChange}
+                    dayOfYear={dayOfYear}
+                    onDayOfYearChange={handleDayOfYearChange}
                 />
                 
                 {/* Weather Widget - Only visible when weather is enabled */}
