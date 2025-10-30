@@ -16,6 +16,7 @@ import StreamConfig from '../stream.config.json';
 import { CameraType, PhysicsState } from './CameraControls';
 import UIControls from './UIControls';
 import WeatherWidget from './WeatherWidget';
+import EnvironmentalLightWidget from './EnvironmentalLightWidget';
 import { WeatherData } from './WeatherService';
 
 // Extend the Window interface to include AppStreamer
@@ -61,6 +62,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [currentCamera, setCurrentCamera] = useState<CameraType>('first_person');
     const [currentPhysics, setCurrentPhysics] = useState<PhysicsState>('disabled');
     const [showWeather, setShowWeather] = useState(false);
+    const [showEnvironmentalLight, setShowEnvironmentalLight] = useState(false);
     const [fogIntensity, setFogIntensity] = useState(0.0); // Default to disabled (slider at 0)
     const [movementSpeed, setMovementSpeed] = useState(1.0);
     // Sky controls state - initialized from mastah.usda defaults
@@ -175,6 +177,11 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const handleWeatherToggle = useCallback(() => {
         setShowWeather(!showWeather);
     }, [showWeather]);
+
+    // Environmental Light toggle handler
+    const handleEnvironmentalLightToggle = useCallback(() => {
+        setShowEnvironmentalLight(!showEnvironmentalLight);
+    }, [showEnvironmentalLight]);
 
     // Fog intensity change handler
     const handleFogIntensityChange = useCallback((intensity: number) => {
@@ -405,16 +412,24 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     fogIntensity={fogIntensity}
                     onFogIntensityChange={handleFogIntensityChange}
                     onSpeedChange={handleSpeedChange}
-                    timeOfDay={timeOfDay}
-                    onTimeOfDayChange={handleTimeOfDayChange}
-                    dayOfYear={dayOfYear}
-                    onDayOfYearChange={handleDayOfYearChange}
+                    showEnvironmentalLight={showEnvironmentalLight}
+                    onEnvironmentalLightToggle={handleEnvironmentalLightToggle}
                 />
                 
                 {/* Weather Widget - Only visible when weather is enabled */}
                 <WeatherWidget
                     isVisible={streamReady && showWeather}
                     onWeatherChange={handleWeatherChange}
+                />
+                
+                {/* Environmental Light Widget - Only visible when environmental light is enabled */}
+                <EnvironmentalLightWidget
+                    isVisible={streamReady && showEnvironmentalLight}
+                    timeOfDay={timeOfDay}
+                    onTimeOfDayChange={handleTimeOfDayChange}
+                    dayOfYear={dayOfYear}
+                    onDayOfYearChange={handleDayOfYearChange}
+                    onClose={() => setShowEnvironmentalLight(false)}
                 />
                 
                 

@@ -222,9 +222,9 @@ y = -1
 autoFrame.mode = "first_open"  # Auto frame the first time the viewport is opened
 defaults.fillViewport = true
 # Viewport culling settings - enabled with reasonable defaults for large scenes
-defaults.culling.enabled = true  # Enable viewport culling for large scenes
-defaults.culling.frustumCulling = true  # Enable frustum culling (objects outside camera view)
-defaults.culling.occlusionCulling = false  # Keep occlusion culling disabled (can be too aggressive for authoring)
+# defaults.culling.enabled = true  # Enable viewport culling for large scenes - COMMENTED: Too aggressive
+# defaults.culling.frustumCulling = true  # Enable frustum culling (objects outside camera view) - COMMENTED: Too aggressive
+# defaults.culling.occlusionCulling = false  # Keep occlusion culling disabled (can be too aggressive for authoring)
 
 [settings.crashreporter.data]
 experience = "Younite USD Composer"
@@ -339,46 +339,46 @@ mdltranslator.distillMaterial = true  # Render Preferences - Material Distilling
 [settings.rtx]
 ecoMode.enabled = true
 hydra.readTransformsFromFabricInRenderDelegate = false
-# UJITSO Geometry Streaming Settings for Composer
-/UJITSO/enabled = true  # Enable UJITSO client
-/persistent/UJITSO/geometry = true  # Enable geometry streaming
-/UJITSO/geometrystreaming/LODAutogenerate = true  # Auto-generate LODs
-/UJITSO/geometrystreaming/LODReductionPerLevel = 0.01  # 1% reduction per LOD level (conservative)
-/UJITSO/geometrystreaming/LODStopAtVertexCount = 10000  # Stop LOD generation at 10k vertices
+# UJITSO Geometry Streaming Settings for Composer - COMMENTED: Too aggressive for authoring
+# /UJITSO/enabled = true  # Enable UJITSO client
+# /persistent/UJITSO/geometry = true  # Enable geometry streaming
+# /UJITSO/geometrystreaming/LODAutogenerate = true  # Auto-generate LODs
+# /UJITSO/geometrystreaming/LODReductionPerLevel = 0.01  # 1% reduction per LOD level (conservative)
+# /UJITSO/geometrystreaming/LODStopAtVertexCount = 10000  # Stop LOD generation at 10k vertices
 
-# GPU Budget Priority Settings (balance textures vs geometry)
-/rtx/resourcemanager/gpuBudgetPriority = 0.7  # 70% priority for textures (higher for authoring)
-/rtx/hydra/geometrystreaming/gpuBudgetPriority = 0.3  # 30% priority for geometry
+# GPU Budget Priority Settings (balance textures vs geometry) - COMMENTED: Too restrictive
+# /rtx/resourcemanager/gpuBudgetPriority = 0.7  # 70% priority for textures (higher for authoring)
+# /rtx/hydra/geometrystreaming/gpuBudgetPriority = 0.3  # 30% priority for geometry
 
-# Increased GPU memory settings to prevent viewport culling issues
-hydra.geometrystreaming.gpuBudgetMB = 1024  # Increased to 1GB to prevent culling
-hydra.geometrystreaming.instanceBudget = 200000  # Increased instance budget
-# RTX viewport settings - enabled with reasonable defaults for large scenes
-hydra.viewport.culling.enabled = true  # Enable RTX viewport culling for large scenes
-hydra.viewport.frustumCulling = true  # Enable RTX frustum culling (objects outside camera view)
-hydra.viewport.occlusionCulling = false  # Keep RTX occlusion culling disabled (can be too aggressive for authoring)
-transient.scenedb.forceMaxTLASInstancesLimit = 100000  # Reduced TLAS instances
-transient.scenedb.instanceBudget = 50000  # Reduced scene database instances
-transient.dlssg.enabled = false  # Disable DLSS to save memory
-# Conservative GPU sharing settings
-hydra.enableGPUSharing = true  # Enable GPU resource sharing
-hydra.gpuSharingMode = "cooperative"  # Cooperative sharing with other apps
-hydra.maxGPUMemoryUsage = 0.2  # Limit to 20% of total GPU memory for stability
-hydra.enableAsyncGPU = false  # Disable async GPU operations for stability
-hydra.gpuContextSharing = false  # Disable context sharing for better stability
-# Additional stability settings for complex materials
-hydra.minFreeDeviceMemory = 2000  # Require 2GB free GPU memory
-hydra.conservativeMemoryLimits = true  # Enable conservative memory limits
-# RTX raytracing stability settings
-pathtracing.maxSamples = 256  # Reduced sample count for stability
-pathtracing.maxBounces = 4  # Reduced bounces for stability
-pathtracing.fireflyFilter.enabled = true  # Enable firefly filtering
-pathtracing.fireflyFilter.maxUnexposedIntensityPerSample = 100.0  # Lower intensity threshold
-# Disable complex raytracing features that can cause crashes
-reflections.maxRoughness = 0.5  # Reduce reflection complexity
-reflections.maxBounces = 2  # Reduce reflection bounces
-indirectDiffuse.enabled = false  # Disable indirect diffuse for stability
-translucency.enabled = false  # Disable translucency for stability
+# Increased GPU memory settings to prevent viewport culling issues - COMMENTED: Too restrictive
+# hydra.geometrystreaming.gpuBudgetMB = 1024  # Increased to 1GB to prevent culling
+# hydra.geometrystreaming.instanceBudget = 200000  # Increased instance budget
+# RTX viewport settings - enabled with reasonable defaults for large scenes - COMMENTED: Too aggressive
+# hydra.viewport.culling.enabled = true  # Enable RTX viewport culling for large scenes
+# hydra.viewport.frustumCulling = true  # Enable RTX frustum culling (objects outside camera view)
+# hydra.viewport.occlusionCulling = false  # Keep RTX occlusion culling disabled (can be too aggressive for authoring)
+# transient.scenedb.forceMaxTLASInstancesLimit = 100000  # Reduced TLAS instances
+# transient.scenedb.instanceBudget = 50000  # Reduced scene database instances
+# transient.dlssg.enabled = false  # Disable DLSS to save memory
+# Conservative GPU sharing settings - COMMENTED: Too restrictive for authoring
+# hydra.enableGPUSharing = true  # Enable GPU resource sharing
+# hydra.gpuSharingMode = "cooperative"  # Cooperative sharing with other apps
+# hydra.maxGPUMemoryUsage = 0.2  # Limit to 20% of total GPU memory for stability
+# hydra.enableAsyncGPU = false  # Disable async GPU operations for stability
+# hydra.gpuContextSharing = false  # Disable context sharing for better stability
+# Additional stability settings for complex materials - COMMENTED: Too restrictive
+# hydra.minFreeDeviceMemory = 2000  # Require 2GB free GPU memory
+# hydra.conservativeMemoryLimits = true  # Enable conservative memory limits
+# RTX raytracing stability settings - COMMENTED: Too restrictive for authoring
+# pathtracing.maxSamples = 256  # Reduced sample count for stability
+# pathtracing.maxBounces = 4  # Reduced bounces for stability
+# pathtracing.fireflyFilter.enabled = true  # Enable firefly filtering
+# pathtracing.fireflyFilter.maxUnexposedIntensityPerSample = 100.0  # Lower intensity threshold
+# Disable complex raytracing features that can cause crashes - COMMENTED: Too restrictive
+# reflections.maxRoughness = 0.5  # Reduce reflection complexity
+# reflections.maxBounces = 2  # Reduce reflection bounces
+# indirectDiffuse.enabled = false  # Disable indirect diffuse for stability
+# translucency.enabled = false  # Disable translucency for stability
 # Material distilling for better performance
 mdltranslator.distillMaterial = true  # Enable material distilling
 mdltranslator.distillComplexMaterials = true  # Distill complex materials
@@ -393,16 +393,16 @@ privacy.externalBuild = true
 renderer.active = "rtx" # RTX As the default renderer always
 renderer.enabled = "rtx"  # iray, pxr
 structuredLog.enable = true
-# Conservative GPU sharing settings for stability
-gpu.sharing.enabled = true  # Enable GPU sharing with other applications
-gpu.sharing.mode = "cooperative"  # Cooperative sharing mode
-gpu.sharing.maxMemoryUsage = 0.2  # Limit to 20% of GPU memory for stability
-gpu.contextSharing = false  # Disable context sharing for better stability
-gpu.asyncOperations = false  # Disable async operations for stability
-# Fallback settings for low GPU memory scenarios
-gpu.memoryThreshold = 0.8  # Trigger cleanup at 80% GPU memory usage
-gpu.enableMemoryMonitoring = true  # Enable GPU memory monitoring
-gpu.cleanupOnThreshold = true  # Cleanup resources when memory threshold is reached
+# Conservative GPU sharing settings for stability - COMMENTED: Too restrictive for authoring
+# gpu.sharing.enabled = true  # Enable GPU sharing with other applications
+# gpu.sharing.mode = "cooperative"  # Cooperative sharing mode
+# gpu.sharing.maxMemoryUsage = 0.2  # Limit to 20% of GPU memory for stability
+# gpu.contextSharing = false  # Disable context sharing for better stability
+# gpu.asyncOperations = false  # Disable async operations for stability
+# Fallback settings for low GPU memory scenarios - COMMENTED: Too aggressive
+# gpu.memoryThreshold = 0.8  # Trigger cleanup at 80% GPU memory usage
+# gpu.enableMemoryMonitoring = true  # Enable GPU memory monitoring
+# gpu.cleanupOnThreshold = true  # Cleanup resources when memory threshold is reached
 
 
 [settings.telemetry]

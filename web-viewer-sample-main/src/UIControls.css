@@ -243,6 +243,10 @@
     color: #4a9eff !important;
 }
 
+.environmental-light-title {
+    color: #ff9800 !important;
+}
+
 .weather-button {
     background: linear-gradient(135deg, #4a9eff, #357abd) !important;
     border: 1px solid #4a9eff !important;
@@ -292,6 +296,22 @@
     background: linear-gradient(135deg, #7b1fa2, #6a1b9a) !important;
     transform: translateY(-1px);
     box-shadow: 0 4px 12px rgba(156, 39, 176, 0.3) !important;
+}
+
+/* Environmental Light Controls Styling */
+.environmental-light-button {
+    background: linear-gradient(135deg, #ff9800, #f57c00) !important;
+    border: 1px solid #ff9800 !important;
+}
+
+.environmental-light-button:hover {
+    background: linear-gradient(135deg, #f57c00, #e65100) !important;
+    transform: translateY(-1px);
+}
+
+.environmental-light-button.active {
+    background: linear-gradient(135deg, #e65100, #bf360c) !important;
+    box-shadow: 0 0 15px rgba(255, 152, 0, 0.4);
 }
 
 /* Responsive adjustments for all screen sizes */

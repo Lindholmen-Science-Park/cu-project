@@ -27,11 +27,9 @@ interface UIControlsProps {
     fogIntensity: number;
     onFogIntensityChange: (intensity: number) => void;
     onSpeedChange?: (speed: number) => void;
-    // Sky controls
-    timeOfDay: number;
-    onTimeOfDayChange?: (time: number) => void;
-    dayOfYear: number;
-    onDayOfYearChange?: (day: number) => void;
+    // Environmental Light Settings
+    showEnvironmentalLight: boolean;
+    onEnvironmentalLightToggle: () => void;
 }
 
 const UIControls: React.FC<UIControlsProps> = ({ 
@@ -45,10 +43,8 @@ const UIControls: React.FC<UIControlsProps> = ({
     fogIntensity,
     onFogIntensityChange,
     onSpeedChange,
-    timeOfDay,
-    onTimeOfDayChange,
-    dayOfYear,
-    onDayOfYearChange
+    showEnvironmentalLight,
+    onEnvironmentalLightToggle
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isPhysicsLoading, setIsPhysicsLoading] = useState(false);
@@ -171,6 +167,27 @@ const UIControls: React.FC<UIControlsProps> = ({
                             </div>
                         </div>
 
+                        {/* Environmental Light Settings */}
+                        <div className="controls-menu-section">
+                            <h3 className="controls-menu-title environmental-light-title">Environmental Light</h3>
+                            <div className="controls-menu-buttons">
+                                <button
+                                    className={`controls-menu-button environmental-light-button ${showEnvironmentalLight ? 'active' : ''}`}
+                                    onClick={() => {
+                                        onEnvironmentalLightToggle();
+                                        setIsMenuOpen(false);
+                                    }}
+                                >
+                                    <div className="controls-button-icon">
+                                        {showEnvironmentalLight ? '🌤️' : '☀️'}
+                                    </div>
+                                    <span>
+                                        {showEnvironmentalLight ? 'Hide Light Settings' : 'Show Light Settings'}
+                                    </span>
+                                </button>
+                            </div>
+                        </div>
+
                         {/* Fog Controls - Only visible when weather is enabled */}
                         {showWeather && (
                             <div className="controls-menu-section">
@@ -233,61 +250,6 @@ const UIControls: React.FC<UIControlsProps> = ({
                             </div>
                         </div>
 
-                        {/* Sky Controls */}
-                        <div className="controls-menu-section">
-                            <h3 className="controls-menu-title sky-title">🌤️ Dynamic Sky</h3>
-                            <div className="controls-menu-buttons">
-                                {/* Time of Day */}
-                                <div className="sky-control">
-                                    <label className="sky-label">Time of Day</label>
-                                    <div className="sky-slider-container">
-                                        <input
-                                            type="range"
-                                            min="0"
-                                            max="24"
-                                            step="0.1"
-                                            value={timeOfDay}
-                                            onChange={(e) => onTimeOfDayChange && onTimeOfDayChange(parseFloat(e.target.value))}
-                                            className="sky-slider"
-                                        />
-                                        <div className="sky-display">
-                                            <span className="sky-value">{timeOfDay.toFixed(1)}h</span>
-                                            <span className="sky-label-text">
-                                                {timeOfDay < 6 ? 'Night' :
-                                                 timeOfDay < 8 ? 'Dawn' :
-                                                 timeOfDay < 18 ? 'Day' :
-                                                 timeOfDay < 20 ? 'Dusk' : 'Night'}
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* Day of Year */}
-                                <div className="sky-control">
-                                    <label className="sky-label">Day of Year</label>
-                                    <div className="sky-slider-container">
-                                        <input
-                                            type="range"
-                                            min="1"
-                                            max="365"
-                                            step="1"
-                                            value={dayOfYear}
-                                            onChange={(e) => onDayOfYearChange && onDayOfYearChange(parseInt(e.target.value))}
-                                            className="sky-slider"
-                                        />
-                                        <div className="sky-display">
-                                            <span className="sky-value">{dayOfYear}</span>
-                                            <span className="sky-label-text">
-                                                {dayOfYear < 80 ? 'Winter' :
-                                                 dayOfYear < 172 ? 'Spring' :
-                                                 dayOfYear < 266 ? 'Summer' :
-                                                 dayOfYear < 355 ? 'Fall' : 'Winter'}
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
                     </div>
                 </div>
             )}
@@ -312,6 +274,12 @@ const UIControls: React.FC<UIControlsProps> = ({
                     <div className="status-item">
                         <span className="status-icon">🌫️</span>
                         <span className="status-text">Fog {fogIntensity.toFixed(1)}</span>
+                    </div>
+                )}
+                {showEnvironmentalLight && (
+                    <div className="status-item">
+                        <span className="status-icon">🌤️</span>
+                        <span className="status-text">Light Settings On</span>
                     </div>
                 )}
             </div>

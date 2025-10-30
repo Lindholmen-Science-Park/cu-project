@@ -7,8 +7,8 @@
                 double radius = 500
             }
             dictionary Perspective = {
-                double3 position = (413630.256979041, 9126.653959931968, 241931.02850126446)
-                double3 target = (417293.9091037559, 1687.8249292411201, 259176.4889610444)
+                double3 position = (402573.3075933218, 9724.153563580086, 210029.49350765473)
+                double3 target = (408982.3387220738, 5013.12187437493, 219827.22918098318)
             }
             dictionary Right = {
                 double3 position = (-50000, 0, 0)
@@ -19,6 +19,11 @@
                 double radius = 500
             }
             string boundCamera = "/OmniverseKit_Persp"
+        }
+        dictionary metricsAssembler = {
+            dictionary "/World/Black_Oak" = {
+            }
+            int version = 1
         }
         dictionary omni_layer = {
             string authoring_layer = "./main_scene.usda"
@@ -426,6 +431,61 @@ def Xform "World"
                     }
                 }
             )
+        }
+    }
+
+    def Xform "Xform" (
+        displayName = "Trees"
+    )
+    {
+        double3 xformOp:rotateXYZ = (0, 0, 0)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (0, 0, 0)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def "Black_Oak" (
+        prepend payload = @../Assets/Black_Oak/Black_Oak.usd@
+    )
+    {
+        double xformOp:rotateX:unitsResolve = -90
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (408374.3050067563, 1651.44817618094, 220194.30609113738)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
+
+        over "Black_Oak_branch1_instancer"
+        {
+            rel material:binding (
+                bindMaterialAs = "weakerThanDescendants"
+            )
+
+            over "Black_Oak_branch1" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                rel material:binding = None
+            }
+        }
+
+        over "Looks"
+        {
+            over "TreeBark_7" (
+                instanceable = false
+            )
+            {
+            }
+        }
+
+        def Xform "Group" (
+            kind = "group"
+        )
+        {
+            float3 xformOp:rotateXYZ = (0, 0, 0)
+            float3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (0, 0, 0)
+            float3 xformOp:translate:pivot = (0, 0, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
         }
     }
 }

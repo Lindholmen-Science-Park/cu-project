@@ -22,14 +22,11 @@ if %ERRORLEVEL% neq 0 (
 echo Build completed successfully!
 echo.
 
-REM Step 2: Load UJITSO Composer Configuration
-call ujitso_composer_config.bat
-
-REM Step 3: Launch
+REM Step 2: Launch (UJITSO disabled for better authoring experience)
 echo Launching USD Composer...
 echo.
 
-call repo.bat launch younite.usd_composer.kit -- --enable-crash-reporter --enable-memory-monitoring --enable omni.ujitso.client %UJITSO_FLAGS% --exec "auto_load_mastah.py"
+call repo.bat launch younite.usd_composer.kit -- --enable-crash-reporter --enable-memory-monitoring --exec "auto_load_mastah.py"
 
 set LAUNCH_EXIT_CODE=%ERRORLEVEL%
 
