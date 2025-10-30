@@ -30,8 +30,8 @@
     margin: 0;
     font-size: 16px;
     font-weight: 600;
-    color: #ffffff;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    color: #000000;
+    text-shadow: 0 1px 2px rgba(255, 255, 255, 0.3);
 }
 
 .environmental-light-close {
@@ -132,12 +132,12 @@
 
 .sky-value {
     font-weight: 600;
-    color: #76b900;
+    color: #ffffff;
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
 
 .sky-label-text {
-    color: #cccccc;
+    color: #ffffff;
     font-weight: 500;
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
