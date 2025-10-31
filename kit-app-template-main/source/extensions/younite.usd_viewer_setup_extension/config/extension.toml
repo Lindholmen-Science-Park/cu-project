@@ -50,7 +50,7 @@ pages = [
 
 [[test]]
 dependencies = [
-    "younite.usd_viewer",
+    "younite.usd_viewer_streaming",
     "omni.kit.ui_test",
 ]
 

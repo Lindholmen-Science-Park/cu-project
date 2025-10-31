@@ -7,6 +7,7 @@ import omni.ext
 import omni.usd
 import omni.kit.app
 import carb
+import carb.eventdispatcher
 from .physics_controller import PhysicsController
 from .physics_api import get_physics_api
 
@@ -32,11 +33,14 @@ class PhysicsControllerExtension(omni.ext.IExt):
             self.physics_api.set_extension_instance(self)
             carb.log_info("Physics API registered")
             
-            # Get USD context and subscribe to stage events
+            # Get USD context and subscribe to stage events using Events 2.0
             self.usd_context = omni.usd.get_context()
-            stage_event_stream = self.usd_context.get_stage_event_stream()
-            stage_event_stream.create_subscription_to_pop(
-                self._on_stage_event, name="physics_controller_stage_events"
+            ed = carb.eventdispatcher.get_eventdispatcher()
+            self._stage_observer = ed.observe_event(
+                observer_name="younite.physics_controller_extension/stage_events",
+                event_name="omni.usd@stage_event",
+                on_event=self._on_stage_event,
+                order=0,
             )
             carb.log_info("Stage event subscription created")
             
@@ -51,8 +55,8 @@ class PhysicsControllerExtension(omni.ext.IExt):
                 print(f"⚠️ Could not spawn TestCube preview on startup: {_e}")
             
             # Physics will be initialized manually when user clicks "Start Physics" button
-            print("🔧 Physics Controller Extension ready - waiting for manual start")
-            carb.log_info("Physics Controller Extension ready - waiting for manual start")
+            print("🔧 Physics Controller Extension ready")
+            carb.log_info("Physics Controller Extension ready")
             
             carb.log_info("Physics Controller Extension initialized successfully")
             
@@ -66,6 +70,10 @@ class PhysicsControllerExtension(omni.ext.IExt):
             
             if hasattr(self, 'physics_controller'):
                 self.physics_controller = None
+            
+            # Cleanup stage observer
+            if hasattr(self, '_stage_observer'):
+                self._stage_observer = None
             
             carb.log_info("Physics Controller Extension shutdown complete")
             

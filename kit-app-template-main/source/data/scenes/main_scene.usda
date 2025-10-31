@@ -7,8 +7,8 @@
                 double radius = 500
             }
             dictionary Perspective = {
-                double3 position = (412094.48377741216, 1816.3313238023184, 229868.99184026098)
-                double3 target = (412712.34311307734, 1712.1670360245096, 230919.44677860368)
+                double3 position = (413947.13963432744, 2516.2735623461845, 217253.33643759877)
+                double3 target = (414795.6124395677, 2125.9238662488187, 217629.00201609856)
             }
             dictionary Right = {
                 double3 position = (-50000, 0, 0)
@@ -43,63 +43,12 @@ def Xform "World"
         bool physics:enableCCD = 1
         float physics:maxDepenetrationVelocity = 10
         rel physics:rigidBodies = [
-            </World/Player>,
+            </World/PlayerCharacter>,
             </World/City_tile_01/_0071_CU_DT_8km2_Terrain_Generation>,
             </World/City_tile_02/_0071_CU_DT_8km2_Terrain_Generation>,
             </World/City_tile_03/_0071_CU_DT_8km2_Terrain_Generation>,
             </World/City_tile_04/_0071_CU_DT_8km2_Terrain_Generation>,
         ]
-    }
-
-    def "Player" (
-        prepend references = @../Player/player.usda@
-    )
-    {
-        custom bool app:cull:disabled = 1
-        rel physics:simulationOwner = </World/physicsScene>
-        double3 xformOp:rotateXYZ = (0, -189.37427542261202, 0)
-        double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (411961.53048957576, 1931.4063380807618, 231120.6689704614)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-
-        def PhysicsRigidBodyAPI "PhysicsRigidBodyAPI"
-        {
-            float physics:mass = 70
-        }
-
-        def PhysicsMassAPI "PhysicsMassAPI"
-        {
-            float physics:mass = 70
-        }
-
-        def PhysicsCollisionAPI "PhysicsCollisionAPI"
-        {
-        }
-
-        def PhysicsMaterialAPI "PhysicsMaterialAPI"
-        {
-            float physics:dynamicFriction = 0.5
-            float physics:restitution = 0.1
-            float physics:staticFriction = 0.5
-        }
-
-        over "first_person_camera"
-        {
-            custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -400)
-            double3 xformOp:rotateYXZ = (-1.2198584079742432, -80.73216247558594, -7.43299674987793)
-            double3 xformOp:scale = (1, 1, 1)
-            double3 xformOp:translate = (280.02162512810895, -121.39364276826203, -1006.08072952769)
-            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateYXZ", "xformOp:scale"]
-        }
-
-        over "bird_eye_camera"
-        {
-            custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -23331.216911360003)
-            double3 xformOp:rotateYXZ = (-30.258633808293354, 44.367664342378504, 26.23880752569889)
-            double3 xformOp:scale = (1, 1, 1)
-            double3 xformOp:translate = (26381.085954945447, 41695.89687330092, 36812.01920525292)
-            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateYXZ", "xformOp:scale"]
-        }
     }
 
     def "InteractionBox" (
@@ -109,7 +58,7 @@ def Xform "World"
         custom bool app:cull:disabled = 0
         double3 xformOp:rotateXYZ = (0, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (411871.77344804787, 2211.1711015776827, 231687.36300355254)
+        double3 xformOp:translate = (411871.77344804787, 2013.180902046541, 231687.36300355254)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -136,6 +85,30 @@ def Xform "World"
         over "GotEvent_Scandinavium_Virtual_3D_tour_Main_Scene_03"
         {
             over "Casework_Fas___Ny001_001" (
+                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+            )
+            {
+                uniform token physics:approximation = "none"
+                bool physics:collisionEnabled = 1
+            }
+
+            over "Tomgrans_mark_ljusa_betongplattor001" (
+                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+            )
+            {
+                uniform token physics:approximation = "none"
+                bool physics:collisionEnabled = 1
+            }
+
+            over "Trappa_Exterior_" (
+                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+            )
+            {
+                uniform token physics:approximation = "none"
+                bool physics:collisionEnabled = 1
+            }
+
+            over "Mark___Mark_4__visualisering_" (
                 prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
             )
             {
@@ -466,26 +439,6 @@ def Xform "World"
                 }
             )
         }
-    }
-
-    def Capsule "Character" (
-        prepend apiSchemas = ["PhysxCharacterControllerAPI"]
-    )
-    {
-        uniform token axis = "Y"
-        float3[] extent = [(-25, -50, -25), (25, 50, 25)]
-        double height = 50
-        vector3f physxCharacterController:moveTarget = (0, 0, 0)
-        float physxCharacterController:stepOffset = 0.5
-        uniform token physxCharacterController:upAxis = "Y"
-        uniform token purpose = "guide"
-        double radius = 25
-        custom bool refinementEnableOverride = 1
-        custom int refinementLevel = 2
-        double3 xformOp:rotateXYZ = (0, 0, 0)
-        double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (411617.6875, 1771.5857500612967, 230310.375)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 }
 

@@ -7,8 +7,8 @@
                 double radius = 500
             }
             dictionary Perspective = {
-                double3 position = (458633.0395473873, 26367.121538225474, 197940.41033863596)
-                double3 target = (426352.0000000003, -190.68828468659558, 214772.08631440782)
+                double3 position = (412503.1050471088, 2498.3681200186625, 217740.87796303903)
+                double3 target = (413995.40625000006, 1614.9201660156127, 219320.6718749999)
             }
             dictionary Right = {
                 double3 position = (-50000, 0, 0)
@@ -34,9 +34,9 @@
             dictionary muteness = {
             }
         }
+        int refinementOverrideImplVersion = 0
         dictionary renderSettings = {
             double "rtx:directLighting:sampledLighting:maxRayUnexposedIntensity" = 6399.9990234375
-            bool "rtx:fog:enabled" = 1
             int "rtx:indirectDiffuse:maxBounces" = 3
             double "rtx:indirectDiffuse:maxRayUnexposedIntensity" = 6399.9990234375
             double "rtx:pathtracing:fireflyFilter:maxPerEmissiveUnexposedIntensity" = 3199.99951171875
@@ -58,8 +58,45 @@
 )
 
 def "main_scene" (
-    prepend references = @./scenes/main_scene.usda@
+    prepend references = @scenes/main_scene.usda@
 )
 {
+    over "Skandinavium"
+    {
+        over "GotEvent_Scandinavium_Virtual_3D_tour_Main_Scene_03"
+        {
+            over "Tomgrans_mark_ljusa_betongplattor001" (
+                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+            )
+            {
+                uniform token physics:approximation = "none"
+                bool physics:collisionEnabled = 1
+            }
+        }
+    }
+}
+
+def Capsule "PlayerCharacter" (
+    prepend apiSchemas = ["PhysxCharacterControllerAPI"]
+)
+{
+    uniform token axis = "Y"
+    float3[] extent = [(-25, -50, -25), (25, 50, 25)]
+    double height = 50
+    float physxCharacterController:stepOffset = 0.5
+    uniform token physxCharacterController:upAxis = "Y"
+    double radius = 25
+    custom bool refinementEnableOverride = 1
+    custom int refinementLevel = 2
+    double3 xformOp:rotateXYZ = (0, 0, 0)
+    double3 xformOp:scale = (1, 1, 1)
+    double3 xformOp:translate = (413995.40625, 1679.6759255297231, 219320.671875)
+    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+
+    def "first_person_camera" (
+        prepend references = @cameras/player/first_person_camera.usda@
+    )
+    {
+    }
 }
 

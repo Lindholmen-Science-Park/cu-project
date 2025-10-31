@@ -15,7 +15,4 @@ def Camera "bird_eye_camera"
     double3 xformOp:scale = (1, 1, 1)
     double3 xformOp:translate = (0, 50000, 0)  # High above the stadium
     uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateYXZ", "xformOp:scale"]
-    
-    # Make camera invisible
-    token visibility = "invisible"
 }

@@ -22,12 +22,14 @@ repository = "https://github.com/NVIDIA-Omniverse/kit-app-template"  # URL of th
 
 
 [dependencies]
-"younite.physics_controller_extension" = {}
-"omni.kit.livestream.messaging" = {}
 "omni.usd" = {}
 "omni.kit.viewport.utility" = {}
 "omni.physx" = {}
+"omni.physx.bundle" = {}  # Character controller bundle
+"omni.physx.cct" = {}  # Character controller extension
+"omni.timeline" = {}  # Timeline for physics simulation
 "omni.kit.livestream.app" = {}  # Livestream extension for streaming support
+"omni.kit.livestream.webrtc" = {}  # WebRTC extension for direct data channel communication
 "omni.hydra.rtx" = {}  # RTX rendering support
 "omni.rtx.settings.core" = {}  # RTX settings for streaming events
 

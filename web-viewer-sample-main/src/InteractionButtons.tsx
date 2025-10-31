@@ -22,6 +22,43 @@ interface InteractionButtonsProps {
 const InteractionButtons: React.FC<InteractionButtonsProps> = ({ isActive, onCustomEvent }) => {
     const [showTestButton, setShowTestButton] = useState(false);
     const [interactionMessage, setInteractionMessage] = useState('');
+    const [showWeather, setShowWeather] = useState(false);
+    const [cameraMode, setCameraMode] = useState('first-person');
+
+    // Send custom messages via WebRTC data channel
+    const sendCustomMessage = (eventType: string, payload: any) => {
+        try {
+            const message = {
+                event_type: eventType,
+                payload: payload
+            };
+            
+            // Use global AppStreamer instance
+            if ((window as any).AppStreamer) {
+                (window as any).AppStreamer.sendMessage(JSON.stringify(message));
+            }
+        } catch (error) {
+            console.warn('Failed to send custom message:', error);
+        }
+    };
+
+    const toggleWeather = () => {
+        const newWeatherState = !showWeather;
+        setShowWeather(newWeatherState);
+        
+        sendCustomMessage('weather_toggle', {
+            enabled: newWeatherState
+        });
+    };
+
+    const switchCamera = () => {
+        const newCameraMode = cameraMode === 'first-person' ? 'third-person' : 'first-person';
+        setCameraMode(newCameraMode);
+        
+        sendCustomMessage('camera_switch', {
+            mode: newCameraMode
+        });
+    };
 
     useEffect(() => {
         // Handle custom events from the USD scene
@@ -104,6 +141,39 @@ const InteractionButtons: React.FC<InteractionButtonsProps> = ({ isActive, onCus
             >
                 Test Button
             </button>
+            
+            {/* Add weather and camera controls as additional buttons */}
+            <div style={{ marginTop: '10px', display: 'flex', gap: '10px' }}>
+                <button
+                    onClick={toggleWeather}
+                    style={{
+                        padding: '8px 16px',
+                        backgroundColor: showWeather ? '#4CAF50' : '#f44336',
+                        color: 'white',
+                        border: 'none',
+                        borderRadius: '4px',
+                        cursor: 'pointer',
+                        fontSize: '14px'
+                    }}
+                >
+                    Weather: {showWeather ? 'ON' : 'OFF'}
+                </button>
+                
+                <button
+                    onClick={switchCamera}
+                    style={{
+                        padding: '8px 16px',
+                        backgroundColor: '#2196F3',
+                        color: 'white',
+                        border: 'none',
+                        borderRadius: '4px',
+                        cursor: 'pointer',
+                        fontSize: '14px'
+                    }}
+                >
+                    Camera: {cameraMode}
+                </button>
+            </div>
         </div>
     );
 };
