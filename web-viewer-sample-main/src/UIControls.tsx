@@ -27,6 +27,9 @@ interface UIControlsProps {
     fogIntensity: number;
     onFogIntensityChange: (intensity: number) => void;
     onSpeedChange?: (speed: number) => void;
+    // Environmental Light Settings
+    showEnvironmentalLight: boolean;
+    onEnvironmentalLightToggle: () => void;
 }
 
 const UIControls: React.FC<UIControlsProps> = ({ 
@@ -39,7 +42,9 @@ const UIControls: React.FC<UIControlsProps> = ({
     onWeatherToggle,
     fogIntensity,
     onFogIntensityChange,
-    onSpeedChange
+    onSpeedChange,
+    showEnvironmentalLight,
+    onEnvironmentalLightToggle
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isPhysicsLoading, setIsPhysicsLoading] = useState(false);
@@ -162,6 +167,27 @@ const UIControls: React.FC<UIControlsProps> = ({
                             </div>
                         </div>
 
+                        {/* Environmental Light Settings */}
+                        <div className="controls-menu-section">
+                            <h3 className="controls-menu-title environmental-light-title">Environmental Light</h3>
+                            <div className="controls-menu-buttons">
+                                <button
+                                    className={`controls-menu-button environmental-light-button ${showEnvironmentalLight ? 'active' : ''}`}
+                                    onClick={() => {
+                                        onEnvironmentalLightToggle();
+                                        setIsMenuOpen(false);
+                                    }}
+                                >
+                                    <div className="controls-button-icon">
+                                        {showEnvironmentalLight ? '🌤️' : '☀️'}
+                                    </div>
+                                    <span>
+                                        {showEnvironmentalLight ? 'Hide Light Settings' : 'Show Light Settings'}
+                                    </span>
+                                </button>
+                            </div>
+                        </div>
+
                         {/* Fog Controls - Only visible when weather is enabled */}
                         {showWeather && (
                             <div className="controls-menu-section">
@@ -223,6 +249,7 @@ const UIControls: React.FC<UIControlsProps> = ({
                                 </div>
                             </div>
                         </div>
+
                     </div>
                 </div>
             )}
@@ -247,6 +274,12 @@ const UIControls: React.FC<UIControlsProps> = ({
                     <div className="status-item">
                         <span className="status-icon">🌫️</span>
                         <span className="status-text">Fog {fogIntensity.toFixed(1)}</span>
+                    </div>
+                )}
+                {showEnvironmentalLight && (
+                    <div className="status-item">
+                        <span className="status-icon">🌤️</span>
+                        <span className="status-text">Light Settings On</span>
                     </div>
                 )}
             </div>

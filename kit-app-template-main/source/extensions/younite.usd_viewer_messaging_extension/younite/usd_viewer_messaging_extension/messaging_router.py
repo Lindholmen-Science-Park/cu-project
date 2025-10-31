@@ -9,12 +9,13 @@ class MessagingRouter:
     event subscriptions and handler mapping in one place.
     """
 
-    def __init__(self, *, fog_service=None, camera_service=None, weather_service=None, stage_manager=None):
+    def __init__(self, *, fog_service=None, camera_service=None, weather_service=None, stage_manager=None, extension_instance=None):
         self._subscriptions = []
         self._fog_service = fog_service
         self._camera_service = camera_service
         self._weather_service = weather_service
         self._stage_manager = stage_manager
+        self._extension_instance = extension_instance  # Store extension instance for movement speed control
 
         self._subscribe_events()
 
@@ -36,6 +37,8 @@ class MessagingRouter:
             "movementSpeedChange": self._on_movement_speed_change,
             # Optional weather updates from frontend (if present)
             "weatherUpdate": self._on_weather_update,
+            # Sky control request (routes to stage_manager._on_sky_control)
+            "skyControlRequest": self._on_sky_control,
         }
 
         for event_name, handler in handlers.items():
@@ -45,8 +48,9 @@ class MessagingRouter:
                     import omni.kit.app as _kit_app
                     type_id = carb.events.type_from_string(event_name)
                     _kit_app.register_event_alias(type_id, event_name)
-                except Exception:
-                    pass
+                    carb.log_info(f"✓ Registered event alias: {event_name}")
+                except Exception as e:
+                    carb.log_warn(f"Could not register event alias for {event_name}: {e}")
                 observer = ed.observe_event(
                     observer_name=f"younite.usd_viewer_messaging_extension/router/{event_name}",
                     event_name=event_name,
@@ -54,6 +58,7 @@ class MessagingRouter:
                     order=0,
                 )
                 self._subscriptions.append(observer)
+                carb.log_info(f"✓ Subscribed to event: {event_name}")
             except Exception as e:
                 carb.log_error(f"Failed to subscribe to {event_name}: {e}")
 
@@ -72,14 +77,30 @@ class MessagingRouter:
 
     def _on_fog_control(self, event: carb.events.IEvent):
         try:
+            # Extract payload - WebRTC extension might wrap the message
+            raw_payload = getattr(event, 'payload', None)
+            
+            # Extract inner payload if wrapped
+            if isinstance(raw_payload, dict):
+                if 'event_type' in raw_payload and 'payload' in raw_payload:
+                    payload = raw_payload['payload']
+                    # quiet: wrapper extraction
+                else:
+                    payload = raw_payload
+            else:
+                payload = raw_payload or {}
+            
             if not self._fog_service:
                 return
-            enabled = bool(event.payload.get("enabled", True))
-            intensity = float(event.payload.get("intensity", 1.0))
+            
+            enabled = bool(payload.get("enabled", True)) if isinstance(payload, dict) else True
+            intensity = float(payload.get("intensity", 1.0)) if isinstance(payload, dict) else 1.0
+            # quiet: apply fog
             # Prefer simple fog when available; fall back to RTX fog underneath
             self._fog_service.set_fog(enabled=enabled, intensity=intensity, mode="auto")
         except Exception as e:
-            carb.log_error(f"Fog control error: {e}")
+            import traceback
+            traceback.print_exc()
 
     def _on_camera_view_switch(self, event: carb.events.IEvent):
         try:
@@ -119,6 +140,49 @@ class MessagingRouter:
         except Exception as e:
             carb.log_error(f"Weather update error: {e}")
 
+    def _on_sky_control(self, event: carb.events.IEvent):
+        try:
+            raw_payload = getattr(event, 'payload', None)
+            
+            # Extract and normalize payload here so stage_manager receives correct format
+            payload = raw_payload
+            if isinstance(raw_payload, dict):
+                # Check if it's the messaging extension format with _Sender, _Event, etc.
+                # Filter out internal messaging extension fields
+                filtered_payload = {}
+                for key, value in raw_payload.items():
+                    if not key.startswith('_') and key != 'event_type':
+                        filtered_payload[key] = value
+                
+                if filtered_payload:
+                    # Use filtered payload (timeOfDay, dayOfYear, etc.)
+                    payload = filtered_payload
+                elif 'event_type' in raw_payload and 'payload' in raw_payload:
+                    # Full message wrapper: extract inner payload
+                    payload = raw_payload['payload']
+                else:
+                    # Already the inner payload or empty - use as-is
+                    payload = raw_payload
+            
+            # quiet sky control logging
+            
+            # Create a new event-like object with the clean payload
+            class PayloadWrapper:
+                def __init__(self, p):
+                    self.payload = p
+            wrapped_event = PayloadWrapper(payload)
+            
+            if not self._stage_manager:
+                print("[SKY] ⚠️ Stage manager not available for sky control")
+                return
+            # Route to stage_manager's _on_sky_control method
+            # The stage_manager will handle payload extraction
+            self._stage_manager._on_sky_control(wrapped_event)
+        except Exception as e:
+            print(f"[SKY] ❌ Sky control error: {e}")
+            import traceback
+            traceback.print_exc()
+
     # The following are present for completeness; currently no-ops
     def _on_movement_command(self, event: carb.events.IEvent):
         try:
@@ -146,9 +210,58 @@ class MessagingRouter:
 
     def _on_movement_speed_change(self, event: carb.events.IEvent):
         try:
-            carb.log_info(f"Movement speed changed: {event.payload}")
-        except Exception:
-            pass
+            # Extract payload - WebRTC extension might wrap the message
+            raw_payload = getattr(event, 'payload', None)
+
+            # Normalize payload (support full wrapper and filtered message formats)
+            payload = raw_payload
+            if isinstance(raw_payload, dict):
+                # Prefer explicit inner payload
+                if 'event_type' in raw_payload and 'payload' in raw_payload:
+                    payload = raw_payload.get('payload', {})
+                else:
+                    # Filter out internal fields (e.g., _Sender, _Event)
+                    filtered = {k: v for k, v in raw_payload.items() if not str(k).startswith('_') and k != 'event_type'}
+                    payload = filtered or raw_payload
+            else:
+                payload = raw_payload or {}
+
+            # Get speed from payload (support aliases)
+            speed_value = 1.0
+            if isinstance(payload, dict):
+                # Accept either 'speed' or 'multiplier'
+                val = payload.get('speed', payload.get('multiplier', 1.0))
+                try:
+                    speed_value = float(val)
+                except Exception:
+                    speed_value = 1.0
+            print(f"[SPEED] Movement speed change: {speed_value}x")
+
+            # Forward to extension to set CCT speed
+            if self._extension_instance and hasattr(self._extension_instance, 'set_movement_speed'):
+                try:
+                    success = self._extension_instance.set_movement_speed(speed_value)
+                    # Emit a lightweight response for UI/diagnostics
+                    try:
+                        ed = carb.eventdispatcher.get_eventdispatcher()
+                        ed.dispatch_event("movementSpeedChangeResponse", {
+                            "result": "success" if success else "error",
+                            "speed": speed_value
+                        })
+                    except Exception:
+                        pass
+                    if not success:
+                        print(f"[SPEED] ⚠️ Failed to set movement speed to {speed_value}x")
+                except Exception as e:
+                    print(f"[SPEED] ❌ Error setting movement speed: {e}")
+                    import traceback
+                    traceback.print_exc()
+            else:
+                print("[SPEED] ⚠️ Extension instance not available for movement speed control")
+        except Exception as e:
+            print(f"[SPEED] ❌ Movement speed change error: {e}")
+            import traceback
+            traceback.print_exc()
 
     def on_shutdown(self):
         for sub in self._subscriptions:

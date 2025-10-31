@@ -47,9 +47,13 @@ template_name = "omni.usd_viewer"
 "younite.usd_viewer_setup_extension" = { order = 1000 }
 "omni.kit.livestream.app" = {}  # Livestream extension
 "omni.kit.livestream.webrtc" = {}  # WebRTC streaming server
-# Note: Using modern WebRTC stack with Events 2.0
-# Movement handled by PhysX character controller + carb.input
-# Custom messages handled by WebRTC data channel + Events 2.0
+# Enable legacy messaging router to deliver UI custom messages in local mode
+"omni.kit.livestream.messaging" = {}
+# omni.kit.livestream.messaging REMOVED - using direct WebRTC message handling via Events 2.0
+# Movement handled by PhysX character controller + carb.input (WASD automatic forwarding)
+# UI controls (slider, fog, sky) handled via direct WebRTC callback + Events 2.0
+"omni.ujitso.client" = {}  # UJITSO client for geometry streaming
+"omni.kit.environment.core" = {}  # Required for dynamic sky controls (TimeOfDay, CloudCoverage, etc.)
 
 [settings.persistent.app]
 viewport.autoFrame.mode = "never"  # Disable auto framing to prevent camera issues
@@ -146,14 +150,20 @@ experience = "Younite USD Viewer Streaming"
 "omni.kit.renderer.core".present.presentAfterRendering = true  # Ensure the present thread waits for the rendering to complete
 "omni.kit.window.viewport".showContextMenu = false  # Disable context menu, viewer not editor.
 
+# Reduce messaging extension verbosity
+[settings.exts."omni.kit.livestream.messaging"]
+logLevel = "error"
+
 # Disable default environment to avoid texture path issues
 [settings.app.stage_templates]
-defaultEnvironment = true  # Add default environment for proper lighting
-defaultLighting = true  # Add default lighting
+defaultEnvironment = false  # Don't add default environment
+defaultLighting = false  # Don't add default lighting
 
 [settings]
 crashreporter.compressDumpFiles = true
-renderer.enabled = "rtx"  # enable rtx renderer
+# Force RTX renderer for fog support
+renderer.active = "rtx"
+renderer.enabled = "rtx"
 # Comprehensive warning suppression
 carb.suppressDeprecationWarnings = true  # Suppress carb deprecation warnings
 carb.suppressEventStreamWarnings = true  # Suppress event stream warnings
@@ -186,25 +196,27 @@ rtx.hydra.maxGPUMemoryUsage = 0.6  # Increased to 60% of total GPU memory
 rtx.hydra.enableAsyncGPU = true  # Enable async GPU operations
 rtx.hydra.gpuContextSharing = false  # Disable context sharing for better quality
 
-# High-quality RTX rendering settings
-rtx.pathtracing.maxSamples = 1024  # Higher sample count for better quality
-rtx.pathtracing.maxBounces = 8  # More light bounces for realistic lighting
-rtx.pathtracing.fireflyFilter.enabled = true  # Enable firefly filtering
-rtx.pathtracing.fireflyFilter.maxUnexposedIntensityPerSample = 1000.0
-rtx.newDenoiser.enabled = true  # Enable advanced denoising
-rtx.newDenoiser.quality = 2  # High quality denoising
-rtx.post.aa.op = 3  # Better anti-aliasing
-rtx.post.aa.samples = 8  # More AA samples
-rtx.reflections.maxRoughness = 0.3  # Better reflection quality
-rtx.reflections.maxBounces = 4  # More reflection bounces
-rtx.directLighting.sampledLighting.enabled = true  # Enable sampled lighting
-rtx.directLighting.sampledLighting.maxRayUnexposedIntensity = 5000.0  # Balanced intensity for quality
-rtx.indirectDiffuse.enabled = true  # Enable indirect diffuse lighting
-rtx.indirectDiffuse.maxRayUnexposedIntensity = 5000.0  # Balanced intensity for quality
-rtx.translucency.enabled = true  # Enable translucency effects
-rtx.translucency.maxRayUnexposedIntensity = 2500.0  # Balanced intensity for quality
-rtx.sceneDb.ambientLightIntensity = 0.1  # Balanced ambient lighting
-rtx.sceneDb.ambientLightColor = [0.5, 0.5, 0.5]  # Neutral ambient color
+rtx.post.aa.op = 3
+rtx.verifyDriverVersion.enabled = false
+# RTX Ambient Light Settings - Override inherited ambient lighting
+[settings.rtx.sceneDb]
+ambientLightIntensity = 0.0  # Completely disable ambient lighting
+ambientLightColor = [0, 0, 0]  # Black ambient color
+
+# RTX Dome Light Settings - Disable dome light ambient contribution
+[settings.rtx.domeLight]
+enabled = true  # Keep dome light for sky appearance
+intensity = 0.0  # Disable dome light intensity for ambient lighting
+
+# RTX Indirect Lighting Settings - Disable indirect lighting for true darkness
+[settings.rtx.indirectDiffuse]
+enabled = false  # Disable indirect diffuse lighting
+maxRayUnexposedIntensity = 0.0  # No indirect lighting contribution
+
+# RTX Direct Lighting Settings - Ensure only direct lighting from sun
+[settings.rtx.directLighting.sampledLighting]
+enabled = true  # Keep direct lighting from sun
+maxRayUnexposedIntensity = 1000.0  # Reduced intensity for night scenes
 
 [settings.exts."omni.appwindow"]
 listenF11 = false
@@ -309,6 +321,38 @@ webrtc.stateRecoveryTimeout = 5000  # State recovery timeout
 webrtc.enableConnectionThrottling = true  # Enable connection throttling
 webrtc.connectionThrottleDelay = 50  # Reduced delay for faster user connections
 
+# Ensure the app reads USD render settings
+[settings.app.hydra.renderSettings]
+useUsdAttributes = true
+
+# RTX Fog Settings - Using dotted keys (not slash format)
+[settings.rtx.fog]
+enabled = false  # Start disabled, user can enable via UI
+fogStartDist = 1000.0  # 10 meters in world units (metersPerUnit = 0.01)
+fogEndDist = 20000.0   # 200 meters in world units
+fogColor = [0.75, 0.75, 0.75]
+fogColorIntensity = 0.0  # Start at 0 intensity
+
+# RTX Ambient Light Settings - Override inherited ambient lighting
+[settings.rtx.sceneDb]
+ambientLightIntensity = 0.0  # Completely disable ambient lighting
+ambientLightColor = [0, 0, 0]  # Black ambient color
+
+# RTX Dome Light Settings - Disable dome light ambient contribution
+[settings.rtx.domeLight]
+enabled = true  # Keep dome light for sky appearance
+intensity = 0.0  # Disable dome light intensity for ambient lighting
+
+# RTX Indirect Lighting Settings - Disable indirect lighting for true darkness
+[settings.rtx.indirectDiffuse]
+enabled = false  # Disable indirect diffuse lighting
+maxRayUnexposedIntensity = 0.0  # No indirect lighting contribution
+
+# RTX Direct Lighting Settings - Ensure only direct lighting from sun
+[settings.rtx.directLighting.sampledLighting]
+enabled = true  # Keep direct lighting from sun
+maxRayUnexposedIntensity = 1000.0  # Reduced intensity for night scenes
+
 [settings.rtx]
 
 [settings.app.rendergraph]
@@ -319,6 +363,12 @@ enableAsyncRendering = true  # Enable async rendering for better performance
 enableFramePacing = true  # Enable frame pacing for consistent FPS
 targetFPS = 60  # Target FPS for game-like experience
 enableAdaptiveRendering = true  # Enable adaptive rendering based on load
+
+# Path Tracing Settings - Documented Parameters Only
+rtx.pathtracing.spp = 1  # Samples per pixel per frame
+rtx.pathtracing.totalSpp = 256  # Total accumulation cap (reduced from 1024)
+rtx.pathtracing.maxBounces = 6  # Reduced from 8 for better performance
+rtx.pathtracing.fireflyFilter.enabled = true  # Enable firefly filtering
 
 [settings.exts."omni.kit.renderer.core"]
 present.enabled = true  # Enable the present thread
@@ -363,13 +413,7 @@ rtx.hydra.geometrystreaming.gpuBudgetPriority = 0.5  # 50/50 split as recommende
 /rtx-transient/resourcemanager/texturestreaming/streamingBudgetMB = 200  # 200 MB per request
 /rtx-transient/hydra/geometrystreaming/streamingBudgetMB = 250  # 250 MB per geometry request
 
-# Path Tracing Settings - Documented Parameters Only
-rtx.pathtracing.spp = 1  # Samples per pixel per frame
-rtx.pathtracing.totalSpp = 256  # Total accumulation cap (reduced from 1024)
-rtx.pathtracing.maxBounces = 6  # Reduced from 8 for better performance
-rtx.pathtracing.fireflyFilter.enabled = true  # Enable firefly filtering
-
-# Note: Removed unsupported parameters for stability
+# Note: Path Tracing settings are defined earlier in [settings.app.rendergraph] section
 # Only documented RTX and UJITSO parameters are used
 
 # Warning suppression settings
@@ -440,6 +484,12 @@ suppressPythonWarnings = true
 
 # Messaging extension removed - using Events 2.0 directly
 
+# MDL compiler warning suppression  
+[settings.exts."rtx.neuraylib.plugin"]
+# Note: ProceduralSky.mdl warnings are from external Omniverse asset and cannot be suppressed
+# These are harmless compilation warnings about unused functions
+logLevel = "error"  # Only log errors, suppress warnings where possible
+
 # UJITSO warning suppression
 [settings.exts."rtx.materialdb.plugin"]
 suppressUJITSOWarnings = true  # Suppress UJITSO agent warnings
@@ -493,8 +543,8 @@ registryEnabled = true
 supportedTargets.platform = []  # Skip checking supported platform/config when building
 excluded = [
     "omni.kit.developer.bundle",
+    # "omni.kit.livestream.messaging",  # enabled to route UI messages in local mode
     # "omni.kit.stage_templates",  # Re-enabled for physics extensions
-    # omni.kit.livestream.messaging removed - using Events 2.0 directly
 ]
 
 [settings.app.exts]
@@ -534,6 +584,7 @@ enabled = [
 	"omni.graph.ui_nodes-1.60.2",
 	"omni.kit.data2ui.core-1.1.3",
 	"omni.kit.data2ui.usd-1.1.3",
+	"omni.kit.environment.core-1.3.22",  # Required for dynamic sky - same version as Composer
 	"omni.kit.livestream.app-8.0.4",
 	"omni.kit.livestream.core-8.0.2",
 	"omni.kit.livestream.webrtc-8.0.7",

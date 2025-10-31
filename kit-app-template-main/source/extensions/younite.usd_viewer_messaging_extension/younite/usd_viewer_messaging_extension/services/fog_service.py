@@ -19,18 +19,24 @@ class FogService:
             app = kit_app.get_app()
             ext_mgr = app.get_extension_manager()
             # Best-effort: enable common fog/post-process extensions if present
+            enabled_extensions = []
             for ext_name in (
                 "omni.kit.postprocess.fog",
                 "omni.kit.postprocess.core",
                 "omni.kit.post.fx",
+                "omni.kit.simplefog",  # Direct simple fog extension if available
             ):
                 try:
                     if hasattr(ext_mgr, "get_extension_path") and ext_mgr.get_extension_path(ext_name):
                         ext_mgr.set_extension_enabled_immediate(ext_name, True)
-                except Exception:
+                        enabled_extensions.append(ext_name)
+                        pass
+                except Exception as e:
                     pass
-        except Exception:
-            pass
+            if not enabled_extensions:
+                pass
+        except Exception as e:
+            carb.log_warn(f"Error initializing fog extensions: {e}")
 
     def set_fog(self, *, enabled: bool, intensity: float, mode: str = "auto"):
         """Set fog values.
@@ -75,11 +81,24 @@ class FogService:
             # Some builds group under kit.postprocess.fog
             ("/exts/omni.kit.postprocess.fog/enabled", bool(enabled)),
             ("/exts/omni.kit.postprocess.fog/intensity", float(intensity)),
+            # Direct simple fog extension paths
+            ("/exts/omni.kit.simplefog/enabled", bool(enabled)),
+            ("/exts/omni.kit.simplefog/intensity", float(intensity)),
+            # RTX simple fog paths
+            ("/rtx/simpleFog/enabled", bool(enabled)),
+            ("/rtx/simpleFog/intensity", float(intensity)),
         ]
+        success_count = 0
         for key, value in candidates:
             try:
                 settings.set(key, value)
-            except Exception:
-                pass
+                success_count += 1
+            except Exception as e:
+                carb.log_debug(f"Could not set fog setting {key}: {e}")
+        
+        if success_count > 0:
+            pass
+        else:
+            pass
 
 

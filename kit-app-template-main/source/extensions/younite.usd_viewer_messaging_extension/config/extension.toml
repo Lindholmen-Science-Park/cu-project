@@ -30,6 +30,7 @@ repository = "https://github.com/NVIDIA-Omniverse/kit-app-template"  # URL of th
 "omni.timeline" = {}  # Timeline for physics simulation
 "omni.kit.livestream.app" = {}  # Livestream extension for streaming support
 "omni.kit.livestream.webrtc" = {}  # WebRTC extension for direct data channel communication
+# "omni.kit.livestream.messaging" = {}  # REMOVED - using direct WebRTC + Events 2.0 (no deprecated methods)
 "omni.hydra.rtx" = {}  # RTX rendering support
 "omni.rtx.settings.core" = {}  # RTX settings for streaming events
 

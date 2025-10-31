@@ -30,15 +30,22 @@ class Extension(omni.ext.IExt):
     def on_startup(self):
         """This is called every time the extension is activated."""
         print("=== MODERN MESSAGING EXTENSION STARTING UP (Events 2.0 + carb.input) ===")
+        
+        # Allow legacy messaging extension when present (used to route UI messages in local mode)
+        # Movement remains on carb.input; custom UI uses messaging extension data-channel routing.
 
         # Initialize retry flag for timeline start
         self._retry_timeline_start = False
+        self._verify_timeline_retry = 0  # Counter for verifying timeline actually started
         self._physx_import_retry_count = 0
         self._physx_import_retry_max = 60  # Retry for ~1 second at 60fps
         
         # Initialize NVIDIA controls flag
         self._nvidia_controls_active = False
         self._nvidia_input_bound = False
+        
+        # Movement speed multiplier (1.0 = normal speed)
+        self._movement_speed_multiplier = 1.0
 
         # Initialize managers
         self._loading_manager: LoadingManager = LoadingManager()
@@ -76,10 +83,262 @@ class Extension(omni.ext.IExt):
                 camera_service=self._camera_service,
                 weather_service=self._weather_service,
                 stage_manager=self._stage_manager,
+                extension_instance=self,  # Pass extension instance for movement speed control
             )
             print("Messaging router and services initialized")
+            
+            # CRITICAL: Set up direct WebRTC data channel message handler
+            # The omni.kit.livestream.messaging extension is disabled, so we need to handle messages ourselves
+            self._setup_webrtc_message_handler()
+            
+            # Debug: Add catch-all observer for incoming WebRTC messages to verify event dispatch
+            try:
+                import carb.eventdispatcher
+                ed = carb.eventdispatcher.get_eventdispatcher()
+                
+                # Try to observe all events - catch everything
+                def _debug_all_events(event):
+                    try:
+                        event_type = getattr(event, 'type_id', None)
+                        payload = getattr(event, 'payload', None)
+                        # Try to get event name if possible
+                        try:
+                            event_name_str = str(event_type) if event_type else "unknown"
+                        except:
+                            event_name_str = "unknown"
+                        
+                        # Log if payload exists or if it matches our expected event names
+                        if payload is not None:
+                            payload_str = str(payload)
+                            if any(keyword in payload_str.lower() for keyword in ['sky', 'fog', 'speed', 'event_type', 'timeofday', 'dayofyear']):
+                                print(f"[DEBUG] 🔍 Event received - type_id: {event_type}, payload: {payload}")
+                        # Also try to log events by name pattern matching
+                        event_str = str(event_type) if event_type else ""
+                        if any(name in event_str.lower() for name in ['sky', 'fog', 'speed', 'control', 'request']):
+                            print(f"[DEBUG] 🔍 Event by pattern - type_id: {event_type}, payload: {payload}")
+                    except Exception as e:
+                        pass  # Silently ignore errors in debug handler
+                
+                # Subscribe to a very broad pattern - but Events 2.0 doesn't support wildcards
+                # So we need to subscribe to specific events OR find the WebRTC message dispatcher
+                # quiet
+                
+                # Try to subscribe to the WebRTC data channel message event directly
+                # The WebRTC extension might dispatch messages under a specific event name
+                webrtc_event_names = [
+                    "omni.kit.livestream.webrtc@message",
+                    "omni.kit.streamclient.webrtc@message", 
+                    "webrtc@message",
+                    "dataChannelMessage",
+                    "customMessage",
+                ]
+                
+                for webrtc_event in webrtc_event_names:
+                    try:
+                        observer = ed.observe_event(
+                            observer_name=f"younite.usd_viewer_messaging_extension/debug/{webrtc_event}",
+                            event_name=webrtc_event,
+                            on_event=_debug_all_events,
+                            order=0,
+                        )
+                        # quiet
+                    except Exception as e:
+                        pass  # Event doesn't exist, that's okay
+                
+                # quiet
+            except Exception as debug_e:
+                print(f"[DEBUG] Could not set up debug observers: {debug_e}")
+                import traceback
+                traceback.print_exc()
+                
         except Exception as e:
             print(f"Failed to initialize router/services: {e}")
+    
+    def _setup_webrtc_message_handler(self):
+        """Set up handler for WebRTC data channel messages
+        Note: With omni.kit.livestream.messaging enabled, messages are automatically routed to Events 2.0
+        and picked up by MessagingRouter. This handler serves as a backup for direct API access.
+        Movement (WASD) uses carb.input automatic forwarding, not data channel."""
+        try:
+            import carb.eventdispatcher
+            import json
+            ed = carb.eventdispatcher.get_eventdispatcher()
+            
+            def _parse_and_dispatch_message(message_str_or_dict, source="unknown"):
+                """Parse JSON message and dispatch as Events 2.0"""
+                print(f"[WEBRTC] 🔍 _parse_and_dispatch_message called from {source} with: {type(message_str_or_dict)}, value: {str(message_str_or_dict)[:200]}")
+                try:
+                    # Parse JSON string if it's a string
+                    if isinstance(message_str_or_dict, str):
+                        try:
+                            message = json.loads(message_str_or_dict)
+                        except:
+                            print(f"[WEBRTC] ⚠️ Failed to parse message JSON from {source}: {message_str_or_dict[:100]}")
+                            return
+                    elif isinstance(message_str_or_dict, dict):
+                        message = message_str_or_dict
+                    else:
+                        print(f"[WEBRTC] ⚠️ Unknown message format from {source}: {type(message_str_or_dict)}")
+                        return
+                    
+                    # Extract event_type and inner payload
+                    event_type = message.get('event_type')
+                    inner_payload = message.get('payload', {})
+                    
+                    if not event_type:
+                        print(f"[WEBRTC] ⚠️ Message missing event_type from {source}: {message}")
+                        return
+                    
+                    print(f"[WEBRTC] 📨 Received message from {source}: {event_type}, payload: {inner_payload}")
+                    print(f"[WEBRTC] 📦 Full message structure: {message}")
+                    
+                    # Handle known commands directly via the same ingestion path as movement input
+                    # (No alternate routes; keep behavior consistent and single-pathed)
+                    try:
+                        if event_type == 'movementSpeedChange':
+                            try:
+                                val = inner_payload.get('speed', inner_payload.get('multiplier', 1.0)) if isinstance(inner_payload, dict) else 1.0
+                                spd = float(val)
+                            except Exception:
+                                spd = 1.0
+                            try:
+                                ok = self.set_movement_speed(spd)
+                                print(f"[WEBRTC] ✓ Direct speed apply: {spd}x -> {'ok' if ok else 'fail'}")
+                            except Exception as e:
+                                print(f"[WEBRTC] ❌ Direct speed apply error: {e}")
+                        if event_type == 'fogControlRequest' and hasattr(self, '_fog_service') and self._fog_service:
+                            try:
+                                enabled = bool(inner_payload.get('enabled', True)) if isinstance(inner_payload, dict) else True
+                                intensity = float(inner_payload.get('intensity', 1.0)) if isinstance(inner_payload, dict) else 1.0
+                                self._fog_service.set_fog(enabled=enabled, intensity=intensity, mode="auto")
+                                print(f"[WEBRTC] ✓ Direct fog apply: enabled={enabled}, intensity={intensity}")
+                            except Exception as e:
+                                print(f"[WEBRTC] ❌ Direct fog apply error: {e}")
+                        if event_type == 'skyControlRequest' and hasattr(self, '_router') and self._router:
+                            try:
+                                class _Evt: pass
+                                evt = _Evt()
+                                setattr(evt, 'payload', {k: v for k, v in (inner_payload or {}).items()})
+                                self._router._on_sky_control(evt)
+                                print("[WEBRTC] ✓ Direct sky control forwarded to router")
+                            except Exception as e:
+                                print(f"[WEBRTC] ❌ Direct sky control error: {e}")
+                        if event_type == 'cameraViewSwitchRequest' and hasattr(self, '_camera_service') and self._camera_service:
+                            try:
+                                view_type = (inner_payload or {}).get('viewType', 'firstPerson')
+                                self._camera_service.switch_camera_view(view_type)
+                                print(f"[WEBRTC] ✓ Direct camera switch: {view_type}")
+                            except Exception as e:
+                                print(f"[WEBRTC] ❌ Direct camera switch error: {e}")
+                        if event_type == 'physicsControlRequest':
+                            try:
+                                action = (inner_payload or {}).get('action', 'start')
+                                from younite.physics_controller_extension.physics_handler import handle_physics_request
+                                ok = handle_physics_request(action)
+                                print(f"[WEBRTC] ✓ Direct physics control: {action} -> {'ok' if ok else 'fail'}")
+                            except Exception as e:
+                                print(f"[WEBRTC] ❌ Direct physics control error: {e}")
+                        # Do not return; allow Events 2.0 dispatch for observability
+                    except Exception:
+                        pass
+
+                    # Unknown/custom events: still dispatch via Events 2.0 for extensibility
+                    try:
+                        # Register event alias if not already registered
+                        import omni.kit.app as _kit_app
+                        type_id = carb.events.type_from_string(event_type)
+                        _kit_app.register_event_alias(type_id, event_type)
+                        
+                        # Dispatch the event with the full message (router may extract payload)
+                        ed.dispatch_event(event_type, payload=message)
+                        print(f"[WEBRTC] ✓ Dispatched Events 2.0: {event_type}")
+                    except Exception as e:
+                        print(f"[WEBRTC] ❌ Failed to dispatch {event_type}: {e}")
+                        import traceback
+                        traceback.print_exc()
+                except Exception as e:
+                    print(f"[WEBRTC] ❌ Error parsing/dispatching message from {source}: {e}")
+                    import traceback
+                    traceback.print_exc()
+            
+            # (Direct WebRTC API callback omitted in this build)
+            
+            # Method 2: Try Events 2.0 subscription to WebRTC message events
+            # Subscribe to a wide set of possible event names used by the WebRTC stack
+            webrtc_message_events = [
+                # Primary stream custom events (most likely route)
+                "omni.kit.livestream.app@primaryStream@customEvent",
+                "omni.kit.livestream.app@primaryStream@message",
+                "omni.kit.livestream.app@primaryStream@dataChannelMessage",
+                # Livestream/webrtc plugin variations
+                "omni.kit.livestream.webrtc@dataChannelMessage",
+                "omni.kit.livestream.webrtc@message",
+                "omni.kit.livestream.webrtc@customMessage",
+                "omni.kit.livestream.app@customEvent",
+                "omni.kit.livestream.app@message",
+                "omni.kit.livestream.app@dataChannelMessage",
+                # Streamclient variations (some builds route via streamclient)
+                "omni.kit.streamclient.webrtc@dataChannelMessage",
+                "omni.kit.streamclient.webrtc@message",
+                "omni.kit.streamclient.webrtc@customMessage",
+                # Services streamclient variations (server-side routing)
+                "omni.services.streamclient.webrtc@dataChannelMessage",
+                "omni.services.streamclient.webrtc@message",
+                "omni.services.streamclient.webrtc@customMessage",
+                # Generic fallbacks
+                "webrtc@dataChannelMessage",
+                "dataChannelMessage",
+                "customMessage",
+                "customEvent",
+            ]
+            
+            # (livestream.app extension callback registration omitted in this build)
+            
+            def _handle_webrtc_event(event):
+                """Handle WebRTC message events from Events 2.0"""
+                try:
+                    # Log that we received something
+                    print(f"[WEBRTC] 🔔 Events 2.0 WebRTC event received: type_id={getattr(event, 'type_id', None)}, payload={getattr(event, 'payload', None)}")
+                    
+                    payload = getattr(event, 'payload', None)
+                    if payload:
+                        # Payload might be a string, dict, or wrapped in another structure
+                        _parse_and_dispatch_message(payload, source="events_2_0")
+                    else:
+                        # Try to get the entire event as payload
+                        try:
+                            event_dict = dict(event) if hasattr(event, '__dict__') else {}
+                            if event_dict:
+                                print(f"[WEBRTC] 🔔 Event has no payload attribute, trying event dict: {event_dict}")
+                                _parse_and_dispatch_message(event_dict, source="events_2_0")
+                        except Exception:
+                            pass
+                except Exception as e:
+                    print(f"[WEBRTC] ❌ Error in event handler: {e}")
+                    import traceback
+                    traceback.print_exc()
+            
+            subscribed_count = 0
+            for event_name in webrtc_message_events:
+                try:
+                    observer = ed.observe_event(
+                        observer_name=f"younite.usd_viewer_messaging_extension/webrtc_handler/{event_name}",
+                        event_name=event_name,
+                        on_event=_handle_webrtc_event,
+                        order=0,
+                    )
+                    # quiet
+                    subscribed_count += 1
+                except Exception as e:
+                    # quiet
+                    pass  # Event doesn't exist, try next one
+            
+            # quiet summary
+                
+        except Exception as e:
+            print(f"[WEBRTC] ❌ Failed to set up WebRTC message handler: {e}")
+            import traceback
+            traceback.print_exc()
 
         # Try to initialize LOD management if available
         self._lod_manager = None
@@ -134,7 +393,7 @@ class Extension(omni.ext.IExt):
             s.set("/exts/omni.kit.livestream.webrtc/consumeAltKey", True)
             s.set("/exts/omni.kit.livestream.webrtc/relativeMouse", True)
             s.set("/exts/omni.kit.livestream.webrtc/focusOnClick", True)
-            print("Streaming/WebRTC input settings applied")
+            # quiet
         except Exception as e:
             # Quiet by default
             pass
@@ -170,12 +429,17 @@ class Extension(omni.ext.IExt):
             timeline = omni.timeline.get_timeline_interface()
             
             if timeline:
-                # Ensure timeline is playing
+                # Ensure timeline is playing - but don't check immediately (it may take a frame to start)
                 if not timeline.is_playing():
                     timeline.play()
-                    print("Timeline started automatically - physics simulation running")
+                    print("✓ Timeline.play() called - will verify in next frame")
+                    # Set flag to verify it actually started
+                    self._verify_timeline_retry = 3  # Check for 3 frames
                 else:
-                    print("Timeline already running automatically")
+                    print(f"✓ Timeline already running at {timeline.get_current_time()}s")
+                    
+                # Don't check immediately - timeline.play() is async and needs a frame to start
+                # Verification will happen in _on_update after a few frames
             else:
                 # Timeline interface not available yet - try again in update loop
                 print("Timeline interface not immediately available - will retry")
@@ -551,13 +815,29 @@ class Extension(omni.ext.IExt):
             except Exception as e:
                 print(f"First-person enable failed (continuing): {e}")
 
-            # Ensure the active viewport actually uses our first-person camera
+            # Ensure the active viewport actually uses our first-person camera and jumps into PlayerCharacter
             try:
                 import omni.kit.viewport.utility as vp_utils
                 from pxr import UsdGeom, Gf
+                import omni.usd as _omni_usd
                 vp = vp_utils.get_active_viewport()
                 if vp:
+                    # Switch viewport to first-person camera (this "jumps into" PlayerCharacter)
                     vp.camera_path = cam_path
+                    print(f"✓ Viewport switched to first-person camera: {cam_path}")
+                    
+                    # Verify camera exists and get PlayerCharacter position for confirmation
+                    try:
+                        stage = _omni_usd.get_context().get_stage()
+                        if stage:
+                            player_prim = stage.GetPrimAtPath(cct_path)
+                            camera_prim = stage.GetPrimAtPath(cam_path)
+                            if player_prim and player_prim.IsValid() and camera_prim and camera_prim.IsValid():
+                                player_transform = UsdGeom.Xformable(player_prim)
+                                player_pos = player_transform.GetTranslateOp().Get() if player_transform.GetTranslateOp() else Gf.Vec3d(0, 0, 0)
+                                print(f"✓ Jumped into PlayerCharacter at position: ({player_pos[0]:.2f}, {player_pos[1]:.2f}, {player_pos[2]:.2f})")
+                    except Exception as e:
+                        print(f"Could not verify camera positioning: {e}")
                     # Expose camera path to our movement controller so Q/E yaw works without pointer lock
                     try:
                         self._camera_path = cam_path
@@ -612,10 +892,107 @@ class Extension(omni.ext.IExt):
             except Exception as e:
                 print(f"World/local space setup failed (continuing): {e}")
 
+            # CRITICAL: Enable gravity explicitly - multiple methods to ensure it works
+            gravity_enabled = False
             try:
                 _call("enable_gravity", cct_path)
+                gravity_enabled = True
+                print(f"✓ Gravity enabled for CCT at {cct_path}")
             except Exception as e:
-                print(f"Gravity enable failed (continuing): {e}")
+                print(f"⚠️ Gravity enable failed (trying alternate methods): {e}")
+            
+            # Try alternative gravity enabling methods if first attempt failed
+            if not gravity_enabled:
+                try:
+                    if hasattr(cct, 'set_gravity_enabled'):
+                        cct.set_gravity_enabled(cct_path, True)
+                        gravity_enabled = True
+                        print(f"✓ Gravity enabled via set_gravity_enabled for CCT")
+                except Exception as e:
+                    print(f"⚠️ Alternative gravity enable failed: {e}")
+            
+            if not gravity_enabled:
+                print("❌ WARNING: Could not enable gravity for CCT - character may float!")
+
+            # Ensure CCT syncs with PlayerCharacter's position after activation
+            # The CCT should automatically use the PlayerCharacter prim's position, but we'll
+            # explicitly sync it after a short delay to ensure collision geometry is loaded
+            try:
+                def _sync_cct_position():
+                    """Sync CCT position with PlayerCharacter prim after physics initializes"""
+                    import omni.usd as _omni_usd
+                    stage = _omni_usd.get_context().get_stage()
+                    if not stage:
+                        return
+                    
+                    player_prim = stage.GetPrimAtPath(cct_path)
+                    if not player_prim or not player_prim.IsValid():
+                        return
+                    
+                    from pxr import UsdGeom, Gf
+                    xform = UsdGeom.Xformable(player_prim)
+                    translate_op = xform.GetTranslateOp()
+                    if not translate_op:
+                        translate_op = xform.AddTranslateOp()
+                    
+                    # Get the current PlayerCharacter position
+                    current_pos = translate_op.Get() if translate_op.Get() else Gf.Vec3d(0, 0, 0)
+                    
+                    # Try to teleport/set position via CCT interface
+                    try:
+                        if hasattr(cct, 'teleport'):
+                            cct.teleport(cct_path, current_pos[0], current_pos[1], current_pos[2])
+                            print(f"✓ CCT teleported to PlayerCharacter position: ({current_pos[0]:.2f}, {current_pos[1]:.2f}, {current_pos[2]:.2f})")
+                        elif hasattr(cct, 'set_position'):
+                            cct.set_position(cct_path, current_pos[0], current_pos[1], current_pos[2])
+                            print(f"✓ CCT positioned at PlayerCharacter: ({current_pos[0]:.2f}, {current_pos[1]:.2f}, {current_pos[2]:.2f})")
+                        elif hasattr(cct, 'warp'):
+                            # Some CCT interfaces use 'warp' for teleportation
+                            cct.warp(cct_path, current_pos[0], current_pos[1], current_pos[2])
+                            print(f"✓ CCT warped to PlayerCharacter position: ({current_pos[0]:.2f}, {current_pos[1]:.2f}, {current_pos[2]:.2f})")
+                    except Exception as e:
+                        # If explicit teleport fails, the CCT should still sync with the prim position
+                        print(f"CCT explicit positioning not available (CCT will sync with prim): {e}")
+                    
+                    # Ensure viewport is still using first-person camera after physics syncs
+                    try:
+                        import omni.kit.viewport.utility as vp_utils
+                        vp = vp_utils.get_active_viewport()
+                        if vp:
+                            cam_path = f"{cct_path}/first_person_camera"
+                            if str(vp.camera_path) != cam_path:
+                                vp.camera_path = cam_path
+                                print(f"✓ Viewport re-switched to first-person camera after physics sync")
+                            else:
+                                print(f"✓ Viewport confirmed using first-person camera after physics sync")
+                    except Exception as e:
+                        print(f"Could not verify viewport camera after physics sync: {e}")
+                
+                # Schedule position sync after physics initializes
+                # Use a frame counter to wait a few frames for physics/collision to be ready
+                frame_count = [0]
+                def _delayed_sync(event):
+                    try:
+                        frame_count[0] += 1
+                        # Wait 3 frames for physics to initialize and collision geometry to load
+                        if frame_count[0] >= 3:
+                            _sync_cct_position()
+                            return False  # Unsubscribe after positioning
+                        return True  # Continue waiting
+                    except Exception as e:
+                        print(f"Error in CCT position sync: {e}")
+                        return False
+                
+                app = kit_app.get_app()
+                update_stream = app.get_update_event_stream()
+                if update_stream:
+                    update_stream.create_subscription_to_push_by_type(
+                        carb.events.type_from_string("omni.kit.app.update"),
+                        _delayed_sync,
+                        name="CCTPositionSync"
+                    )
+            except Exception as e:
+                print(f"Could not schedule CCT position sync: {e}")
 
             # Cache interface for fallback driving
             try:
@@ -695,15 +1072,54 @@ class Extension(omni.ext.IExt):
                 self._movement_controller.update(dt)
         except Exception:
             pass
+        # Handle timeline start retry
         if hasattr(self, '_retry_timeline_start') and self._retry_timeline_start:
             try:
                 timeline = omni.timeline.get_timeline_interface()
                 if timeline and not timeline.is_playing():
                     timeline.play()
-                    print("Timeline started automatically (retry successful)")
+                    print(f"✓ Timeline.play() called in update loop retry")
+                    self._verify_timeline_retry = 3  # Verify after a few frames
                 self._retry_timeline_start = False
             except Exception:
                 pass
+        
+        # Verify timeline actually started (after a delay since play() is async)
+        if hasattr(self, '_verify_timeline_retry') and self._verify_timeline_retry > 0:
+            try:
+                timeline = omni.timeline.get_timeline_interface()
+                if timeline:
+                    if timeline.is_playing():
+                        # Success! Timeline is actually playing now
+                        current_time = timeline.get_current_time()
+                        print(f"✓✓✓ Timeline verified playing at {current_time:.3f}s - physics simulation ACTIVE")
+                        
+                        # Also verify physics simulation is enabled
+                        try:
+                            import carb.settings
+                            settings = carb.settings.get_settings()
+                            sim_enabled = settings.get("/app/runLoops/mainLoop/simulationEnabled")
+                            if sim_enabled:
+                                print(f"✓✓✓ Physics simulation fully verified and running")
+                            else:
+                                print("⚠️ Timeline playing but simulation not enabled - enabling now...")
+                                settings.set("/app/runLoops/mainLoop/simulationEnabled", True)
+                                print("✓ Simulation enabled in settings")
+                        except Exception as e:
+                            print(f"Could not verify simulation settings: {e}")
+                        
+                        self._verify_timeline_retry = 0  # Stop checking
+                    else:
+                        self._verify_timeline_retry -= 1
+                        if self._verify_timeline_retry == 0:
+                            # Final check failed - timeline didn't start
+                            print("❌ CRITICAL: Timeline.play() was called but timeline is still not playing!")
+                            print("   Attempting to start again...")
+                            timeline.play()
+                            self._verify_timeline_retry = 5  # Give it more time
+            except Exception as e:
+                print(f"Error verifying timeline: {e}")
+                self._verify_timeline_retry = 0
 
         # Ensure viewport is bound to first_person_camera and movement controller knows the camera
         try:
@@ -761,6 +1177,55 @@ class Extension(omni.ext.IExt):
     def get_lod_manager(self):
         """Get the LOD manager instance if available"""
         return self._lod_manager
+    
+    def set_movement_speed(self, speed_multiplier: float):
+        """Set movement speed multiplier (1.0 = normal speed, 2.0 = double speed, etc.)"""
+        try:
+            self._movement_speed_multiplier = max(0.1, min(10.0, float(speed_multiplier)))  # Clamp between 0.1x and 10x
+            print(f"[SPEED] ✓ Movement speed multiplier set to: {self._movement_speed_multiplier}x")
+
+            # Best-effort: try to inform NVIDIA CCT about speed change, if an API is exposed
+            # Not required for our fallback driver (which already uses the multiplier),
+            # but helps when NVIDIA input is active in some builds.
+            try:
+                cct = getattr(self, '_nv_cct_interface', None)
+                cct_path = getattr(self, '_player_character_path', "/PlayerCharacter")
+                if cct is not None:
+                    # Derive a reasonable absolute speed if API requires it (cm/s)
+                    # Our fallback uses 500 cm/s as base speed.
+                    scaled_speed = 500.0 * self._movement_speed_multiplier
+
+                    # Attempt several likely APIs with graceful fallbacks
+                    def _try_call(method_name, *args):
+                        alts = [
+                            method_name,
+                            method_name.replace('_', ''),
+                            "".join([p.capitalize() for p in method_name.split("_")]),
+                        ]
+                        for m in alts:
+                            if hasattr(cct, m):
+                                try:
+                                    getattr(cct, m)(str(cct_path), *args)
+                                    return True
+                                except Exception:
+                                    pass
+                        return False
+
+                    # Try common naming patterns
+                    # 1) Direct speed value
+                    if not _try_call('set_move_speed', scaled_speed):
+                        if not _try_call('set_walk_speed', scaled_speed):
+                            if not _try_call('set_run_speed', scaled_speed):
+                                # 2) Multiplier-only APIs
+                                _try_call('set_speed_multiplier', float(self._movement_speed_multiplier))
+            except Exception:
+                # Quietly ignore - fallback path already handles multiplier
+                pass
+
+            return True
+        except Exception as e:
+            carb.log_error(f"Error setting movement speed: {e}")
+            return False
 
     # Provide jump() so ModernMovementController can call it even when NVIDIA controls are active
     def jump(self):
@@ -774,12 +1239,21 @@ class Extension(omni.ext.IExt):
                     cct.enable_gravity(str(cct_path))
             except Exception:
                 pass
-            jump_speed = 300.0
+            jump_speed = 600.0
             if hasattr(cct, 'jump'):
                 cct.jump(str(cct_path), jump_speed)
                 return True
             if hasattr(cct, 'set_jump'):
                 cct.set_jump(str(cct_path), jump_speed)
+                return True
+            if hasattr(cct, 'setJump'):
+                cct.setJump(str(cct_path), jump_speed)
+                return True
+            if hasattr(cct, 'trigger_jump'):
+                cct.trigger_jump(str(cct_path), jump_speed)
+                return True
+            if hasattr(cct, 'triggerJump'):
+                cct.triggerJump(str(cct_path), jump_speed)
                 return True
         except Exception:
             pass
@@ -808,7 +1282,8 @@ class Extension(omni.ext.IExt):
             pass
         # Local-space move: X forward/back, Y strafe, Z=0
         move_local = [0.0, 0.0, 0.0]
-        move_speed = 500.0  # cm/s
+        base_move_speed = 500.0  # cm/s base speed
+        move_speed = base_move_speed * getattr(self, '_movement_speed_multiplier', 1.0)  # Apply speed multiplier
         if movement_state.get('W', False):
             move_local[0] += 1.0
         if movement_state.get('S', False):

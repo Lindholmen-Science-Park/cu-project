@@ -7,8 +7,8 @@
                 double radius = 500
             }
             dictionary Perspective = {
-                double3 position = (413947.13963432744, 2516.2735623461845, 217253.33643759877)
-                double3 target = (414795.6124395677, 2125.9238662488187, 217629.00201609856)
+                double3 position = (-25629.185803836797, 8537.280790631648, -19680.591098600893)
+                double3 target = (-8713.482217444205, 755.0163344928351, -12191.078724996572)
             }
             dictionary Right = {
                 double3 position = (-50000, 0, 0)
@@ -20,11 +20,42 @@
             }
             string boundCamera = "/OmniverseKit_Persp"
         }
+        dictionary metricsAssembler = {
+            dictionary "/World/Black_Oak" = {
+            }
+            dictionary "/World/Black_Oak_01" = {
+            }
+            dictionary "/World/Blue_Berry_Elder" = {
+            }
+            dictionary "/World/Blue_Berry_Elder_01" = {
+            }
+            dictionary "/World/Blue_Berry_Elder_02" = {
+            }
+            dictionary "/World/Common_Apple" = {
+            }
+            dictionary "/World/Common_Apple_01" = {
+            }
+            dictionary "/World/Dogwood" = {
+            }
+            dictionary "/World/Hawthorn" = {
+            }
+            dictionary "/World/Japanese_Cherry" = {
+            }
+            dictionary "/World/Shumard_Oak" = {
+            }
+            int version = 1
+        }
         dictionary omni_layer = {
             string authoring_layer = "./main_scene.usda"
         }
-        int refinementOverrideImplVersion = 0
         dictionary renderSettings = {
+            double "rtx:directLighting:sampledLighting:maxRayUnexposedIntensity" = 6399.9990234375
+            double "rtx:indirectDiffuse:maxRayUnexposedIntensity" = 6399.9990234375
+            double "rtx:pathtracing:fireflyFilter:maxPerEmissiveUnexposedIntensity" = 3199.99951171875
+            double "rtx:pathtracing:fireflyFilter:maxUnexposedIntensityPerSample" = 3199.99951171875
+            double "rtx:pathtracing:fireflyFilter:maxUnexposedIntensityPerSampleDiffuse" = 3199.99951171875
+            double "rtx:raytracing:inscattering:maxRTSampleUnexposedIntensity" = 204799.96875
+            double "rtx:translucency:maxRayUnexposedIntensity" = 19199.998046875
         }
     }
     defaultPrim = "World"
@@ -79,7 +110,7 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, -85.39948, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (418537.2578898778, 89.19442400886633, 226334.182938777)
+        double3 xformOp:translate = (-3625.095663323501, -1123.6745876652326, -5542.937011876325)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 
         over "GotEvent_Scandinavium_Virtual_3D_tour_Main_Scene_03"
@@ -124,8 +155,19 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, -85.39948, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (418563.1138754453, 81.45371327967148, 226345.1694190237)
+        double3 xformOp:translate = (-3599.498235033944, -1131.337892058797, -5532.060395337279)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+
+        over "GotEvent_Scandinavium_Virtual_3D_tour_Nyadelen_03"
+        {
+            over "GolvGraGeneric_Nya_delen024_2" (
+                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+            )
+            {
+                uniform token physics:approximation = "none"
+                bool physics:collisionEnabled = 1
+            }
+        }
     }
 
     def "City_tile_01" (
@@ -134,7 +176,7 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-7555.637879983638, 1064.6680350604972, 4468.112253473635)
+        double3 xformOp:translate = (-430371.63787998364, -91.3319649394873, -227500.8877465264)
         double3 xformOp:translate:pivot = (414015.82176544715, 1731.6122973632812, 212315.378125)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
 
@@ -153,9 +195,17 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-7555.637879983638, 1064.6680350605047, 4468.112253473577)
+        double3 xformOp:translate = (-430371.63787998364, -91.33196493949436, -227500.88774652645)
         double3 xformOp:translate:pivot = (437497.27893386956, 971.6825561523438, 212320.5625)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+
+        over "_0087_CU_DT_8km2_Terrain_Generation" (
+            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+        )
+        {
+            uniform token physics:approximation = "none"
+            bool physics:collisionEnabled = 1
+        }
     }
 
     def "City_tile_03" (
@@ -164,7 +214,7 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-7555.637879983522, 1064.668035060511, 4468.112253473577)
+        double3 xformOp:translate = (-430371.6378799835, -91.33196493946525, -227500.88774652645)
         double3 xformOp:translate:pivot = (435909.02, 4785.855457763672, 237552.953125)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
     }
@@ -175,7 +225,7 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-7555.63787998358, 1064.6680350605047, 4468.112253473577)
+        double3 xformOp:translate = (-430371.6378799836, -91.33196493949436, -227500.88774652645)
         double3 xformOp:translate:pivot = (412487.3876098103, 972.3499755859375, 239066.7734375)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
 
@@ -194,7 +244,7 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-7555.637879983522, 1064.6680350608176, 4468.112253473635)
+        double3 xformOp:translate = (-430371.6378799835, -91.33196493891955, -227500.8877465264)
         double3 xformOp:translate:pivot = (412808.785625, 2756.6342242431638, 187861.7109375)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
     }
@@ -205,7 +255,7 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-7555.637879983522, 1064.6680350605047, 4468.112253473635)
+        double3 xformOp:translate = (-430371.6378799835, -91.33196493949436, -227500.8877465264)
         double3 xformOp:translate:pivot = (437486.0625, 574.6743774414062, 187095.5859375)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
     }
@@ -216,7 +266,7 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-7555.637879983522, 1064.6680350605047, 4468.112253473635)
+        double3 xformOp:translate = (-430371.6378799835, -91.33196493949436, -227500.8877465264)
         double3 xformOp:translate:pivot = (462498.734375, 794.8864135742188, 187890.6328125)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
     }
@@ -227,7 +277,7 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-7555.637879983522, 1064.6680350605047, 4468.112253473577)
+        double3 xformOp:translate = (-430371.6378799835, -91.33196493949436, -227500.88774652645)
         double3 xformOp:translate:pivot = (462552.71875, 2126.8245544433594, 212477.8203125)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
     }
@@ -238,7 +288,7 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-7555.637879983522, 1064.6680350605047, 4468.112253473577)
+        double3 xformOp:translate = (-430371.6378799835, -91.33196493949436, -227500.88774652645)
         double3 xformOp:translate:pivot = (462111.66312499996, 152.3052978515625, 236758.7734375)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
     }
@@ -249,7 +299,7 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-7555.637879983522, 1064.6680350605047, 4468.112253473955)
+        double3 xformOp:translate = (-430371.6378799835, -91.33196493949436, -227500.88774652604)
         double3 xformOp:translate:pivot = (462618.921875, 579.3448486328125, 262505.890625)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
     }
@@ -260,7 +310,7 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-7555.637879983522, 1064.6680350605338, 4468.112253473955)
+        double3 xformOp:translate = (-430371.6378799835, -91.33196493946525, -227500.88774652604)
         double3 xformOp:translate:pivot = (437503.125, 5806.724208984375, 262854.81125)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
     }
@@ -271,7 +321,7 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-7555.637879983522, 1064.6680350605047, 4468.112253473955)
+        double3 xformOp:translate = (-430371.6378799835, -91.33196493949436, -227500.88774652604)
         double3 xformOp:translate:pivot = (412475.078125, 1555.1599731445312, 262386.521875)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
     }
@@ -282,7 +332,7 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-7555.637879983522, 1064.6680350605047, 4468.112253474013)
+        double3 xformOp:translate = (-430371.6378799835, -91.33196493949436, -227500.887746526)
         double3 xformOp:translate:pivot = (386680.59375, 2825.707416534424, 259831.258125)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
     }
@@ -293,7 +343,7 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-7555.637879983522, 1064.6680350605047, 4468.112253473635)
+        double3 xformOp:translate = (-430371.6378799835, -91.33196493949436, -227500.8877465264)
         double3 xformOp:translate:pivot = (384951.224375, 1718.2337646484375, 239232.06937500002)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
     }
@@ -304,7 +354,7 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-7555.63787998358, 1064.6680350605047, 4468.112253473577)
+        double3 xformOp:translate = (-430371.6378799836, -91.33196493949436, -227500.88774652645)
         double3 xformOp:translate:pivot = (387865.96276307007, 2461.543388366699, 212497.1796875)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
     }
@@ -315,7 +365,7 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-7555.637879983522, 1064.6680350605047, 4468.112253473635)
+        double3 xformOp:translate = (-430371.6378799835, -91.33196493949436, -227500.8877465264)
         double3 xformOp:translate:pivot = (387504.75, 1367.8682556152344, 187499.328125)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
     }
@@ -340,7 +390,7 @@ def Xform "World"
         uniform token subdivisionScheme = "none"
         double3 xformOp:rotateXYZ = (0, 95.59120862776615, -0.7000000104308128)
         double3 xformOp:scale = (131.20939899386377, 1, 222.82462856262657)
-        double3 xformOp:translate = (418542.9687499999, 1630.820674654862, 259342.17187500006)
+        double3 xformOp:translate = (-4273.031250000116, 474.82067465484215, 27373.171875000044)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -439,6 +489,377 @@ def Xform "World"
                 }
             )
         }
+    }
+
+    def Xform "Xform" (
+        displayName = "Oak_tree"
+    )
+    {
+        double3 xformOp:rotateXYZ = (0, 0, 0)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (395458, 2506.999999999989, 208488.99999999997)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+
+        def "Black_Oak" (
+            prepend payload = @../Assets/Black_Oak/Black_Oak.usd@
+        )
+        {
+            double xformOp:rotateX:unitsResolve = -90
+            float3 xformOp:rotateXYZ = (0, 0, 0)
+            float3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (-410152.3125, -1995.2406005859375, -220351.5625)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
+
+            over "Black_Oak_branch1_instancer"
+            {
+                rel material:binding (
+                    bindMaterialAs = "weakerThanDescendants"
+                )
+
+                over "Black_Oak_branch1" (
+                    prepend apiSchemas = ["MaterialBindingAPI"]
+                )
+                {
+                    rel material:binding = None
+                }
+            }
+
+            over "Looks"
+            {
+                over "TreeBark_7" (
+                    instanceable = false
+                )
+                {
+                }
+            }
+
+            def Xform "Group" (
+                kind = "group"
+            )
+            {
+                float3 xformOp:rotateXYZ = (0, 0, 0)
+                float3 xformOp:scale = (1, 1, 1)
+                double3 xformOp:translate = (0, 0, 0)
+                float3 xformOp:translate:pivot = (0, 0, 0)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+            }
+        }
+    }
+
+    def Xform "Xform_01" (
+        displayName = "Oak_tree"
+    )
+    {
+        double3 xformOp:rotateXYZ = (0, 0, 0)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (396110.74029553565, 2506.999999999989, 210767.29830655112)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+
+        def "Black_Oak" (
+            prepend payload = @../Assets/Black_Oak/Black_Oak.usd@
+        )
+        {
+            double xformOp:rotateX:unitsResolve = -90
+            float3 xformOp:rotateXYZ = (0, 0, 0)
+            float3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (-410152.3125, -1995.2406005859375, -220351.5625)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
+
+            over "Black_Oak_branch1_instancer"
+            {
+                rel material:binding (
+                    bindMaterialAs = "weakerThanDescendants"
+                )
+
+                over "Black_Oak_branch1" (
+                    prepend apiSchemas = ["MaterialBindingAPI"]
+                )
+                {
+                    rel material:binding = None
+                }
+            }
+
+            over "Looks"
+            {
+                over "TreeBark_7" (
+                    instanceable = false
+                )
+                {
+                }
+            }
+
+            def Xform "Group" (
+                kind = "group"
+            )
+            {
+                float3 xformOp:rotateXYZ = (0, 0, 0)
+                float3 xformOp:scale = (1, 1, 1)
+                double3 xformOp:translate = (0, 0, 0)
+                float3 xformOp:translate:pivot = (0, 0, 0)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+            }
+        }
+    }
+
+    def "Blue_Berry_Elder" (
+        prepend payload = @../Assets/Blue_Berry_Elder/Blue_Berry_Elder.usd@
+    )
+    {
+        double xformOp:rotateX:unitsResolve = -90
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-693.4145547767827, 265.5415007473701, -14849.11667193035)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
+    }
+
+    def "Blue_Berry_Elder_01" (
+        prepend payload = @../Assets/Blue_Berry_Elder/Blue_Berry_Elder.usd@
+    )
+    {
+        double xformOp:rotateX:unitsResolve = -90
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-1263.5275904166886, 265.5415007473701, -14849.11667193035)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
+    }
+
+    def "Blue_Berry_Elder_02" (
+        prepend payload = @../Assets/Blue_Berry_Elder/Blue_Berry_Elder.usd@
+    )
+    {
+        double xformOp:rotateX:unitsResolve = -90
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-2110.814831540976, 287.1591228813116, -14667.544478579322)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
+    }
+
+    def "Blue_Berry_Elder_03" (
+        prepend payload = @../Assets/Blue_Berry_Elder/Blue_Berry_Elder.usd@
+    )
+    {
+        double xformOp:rotateX:unitsResolve = -90
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-2748.952528343956, 287.1591228813116, -14527.062585287025)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
+    }
+
+    def "Blue_Berry_Elder_04" (
+        prepend payload = @../Assets/Blue_Berry_Elder/Blue_Berry_Elder.usd@
+    )
+    {
+        double xformOp:rotateX:unitsResolve = -90
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-3390.2416642762723, 287.15912288131153, -14438.86500958867)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
+    }
+
+    def "Blue_Berry_Elder_05" (
+        prepend payload = @../Assets/Blue_Berry_Elder/Blue_Berry_Elder.usd@
+    )
+    {
+        double xformOp:rotateX:unitsResolve = -90
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-4137.003454199643, 287.15912288131375, -14447.150768324878)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
+    }
+
+    def "Blue_Berry_Elder_06" (
+        prepend payload = @../Assets/Blue_Berry_Elder/Blue_Berry_Elder.usd@
+    )
+    {
+        double xformOp:rotateX:unitsResolve = -90
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-4775.141151002623, 287.1591228813114, -14306.668875032581)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
+    }
+
+    def "Blue_Berry_Elder_07" (
+        prepend payload = @../Assets/Blue_Berry_Elder/Blue_Berry_Elder.usd@
+    )
+    {
+        double xformOp:rotateX:unitsResolve = -90
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-5416.4302869349385, 287.15912288131153, -14218.471299334225)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
+    }
+
+    def "Blue_Berry_Elder_08" (
+        prepend payload = @../Assets/Blue_Berry_Elder/Blue_Berry_Elder.usd@
+    )
+    {
+        double xformOp:rotateX:unitsResolve = -90
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-5998.796172993408, 287.1591228813185, -14061.678552910958)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
+    }
+
+    def "Blue_Berry_Elder_09" (
+        prepend payload = @../Assets/Blue_Berry_Elder/Blue_Berry_Elder.usd@
+    )
+    {
+        double xformOp:rotateX:unitsResolve = -90
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-6636.933869796388, 287.1591228813101, -13921.196659618661)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
+    }
+
+    def "Blue_Berry_Elder_10" (
+        prepend payload = @../Assets/Blue_Berry_Elder/Blue_Berry_Elder.usd@
+    )
+    {
+        double xformOp:rotateX:unitsResolve = -90
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-7278.223005728703, 287.15912288131153, -13832.999083920306)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
+    }
+
+    def "Blue_Berry_Elder_11" (
+        prepend payload = @../Assets/Blue_Berry_Elder/Blue_Berry_Elder.usd@
+    )
+    {
+        double xformOp:rotateX:unitsResolve = -90
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-7917.924380136029, 287.1591228813259, -13699.431822083297)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
+    }
+
+    def "Blue_Berry_Elder_12" (
+        prepend payload = @../Assets/Blue_Berry_Elder/Blue_Berry_Elder.usd@
+    )
+    {
+        double xformOp:rotateX:unitsResolve = -90
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-8556.06207693901, 287.15912288130994, -13558.949928791)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
+    }
+
+    def "Blue_Berry_Elder_13" (
+        prepend payload = @../Assets/Blue_Berry_Elder/Blue_Berry_Elder.usd@
+    )
+    {
+        double xformOp:rotateX:unitsResolve = -90
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-9197.351212871325, 287.15912288131153, -13470.752353092645)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
+    }
+
+    def "Dogwood" (
+        prepend payload = @../Assets/Dogwood/Dogwood.usd@
+    )
+    {
+        double xformOp:rotateX:unitsResolve = -90
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-10833.8330078125, 567.8767700195312, -5291.33740234375)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
+    }
+
+    def "Japanese_Cherry" (
+        prepend payload = @../Assets/Japanese_Cherry/Japanese_Cherry.usd@
+    )
+    {
+        double xformOp:rotateX:unitsResolve = -90
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-10690.560546875, 571.9348754882812, -4212.302734375)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
+    }
+
+    def "Shumard_Oak" (
+        prepend payload = @../Assets/Shumard_Oak/Shumard_Oak.usd@
+    )
+    {
+        double xformOp:rotateX:unitsResolve = -90
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-10439.2421875, 573.1321411132812, -2552.0380859375)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
+    }
+
+    def SphereLight "SphereLight" (
+        prepend apiSchemas = ["ShapingAPI"]
+    )
+    {
+        float3[] extent = [(-50, -50, -50), (50, 50, 50)]
+        float inputs:intensity = 30000
+        float inputs:radius = 50
+        float inputs:shaping:cone:angle = 180
+        float inputs:shaping:cone:softness
+        float inputs:shaping:focus
+        color3f inputs:shaping:focusTint
+        asset inputs:shaping:ies:file
+        double3 xformOp:rotateXYZ = (0, 0, 0)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-11816.004080764005, 1279.3951081436323, -11834.832434123175)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def SphereLight "SphereLight_01" (
+        prepend apiSchemas = ["ShapingAPI"]
+    )
+    {
+        float3[] extent = [(-50, -50, -50), (50, 50, 50)]
+        float inputs:intensity = 30000
+        float inputs:radius = 50
+        float inputs:shaping:cone:angle = 180
+        float inputs:shaping:cone:softness
+        float inputs:shaping:focus
+        color3f inputs:shaping:focusTint
+        asset inputs:shaping:ies:file
+        double3 xformOp:rotateXYZ = (0, 0, 0)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-10963.987222191085, 1305.3438075010008, -9660.93921893137)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def RectLight "RectLight" (
+        prepend apiSchemas = ["ShapingAPI"]
+    )
+    {
+        float3[] extent = [(-50, -50, -0), (50, 50, 0)]
+        float inputs:colorTemperature = 8000
+        float inputs:height = 100
+        float inputs:intensity = 15000
+        float inputs:shaping:cone:angle = 180
+        float inputs:shaping:cone:softness
+        float inputs:shaping:focus
+        color3f inputs:shaping:focusTint
+        asset inputs:shaping:ies:file
+        float inputs:width = 100
+        double3 xformOp:rotateXYZ = (2.759556302504592, -285.48260166217835, -3.3235770672510796)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-8931.483665924317, 869.6711385951654, -6606.488616141414)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def DiskLight "DiskLight" (
+        prepend apiSchemas = ["ShapingAPI"]
+    )
+    {
+        float3[] extent = [(-50, -50, -0), (50, 50, 0)]
+        float inputs:intensity = 1000000
+        float inputs:radius = 50
+        float inputs:shaping:cone:angle = 180
+        float inputs:shaping:cone:softness
+        float inputs:shaping:focus
+        color3f inputs:shaping:focusTint
+        asset inputs:shaping:ies:file
+        double3 xformOp:rotateXYZ = (0, -287.5295339460031, 0)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-8270.394951623613, 2472.861836653883, -8378.346419119018)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 }
 

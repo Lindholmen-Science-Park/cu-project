@@ -105,7 +105,6 @@ class ModernMovementController:
                     self._mouse_sub_id = self._input.subscribe_to_mouse_events(
                         self._mouse, self._on_mouse_event
                     )
-                    print("Mouse input setup complete - mouselook ready")
                 except AttributeError:
                     # Mouse events might not be available in this version
                     print("Mouse events subscription not available - mouselook disabled")
@@ -267,7 +266,7 @@ class ModernMovementController:
             dx, dy = self._mouse_delta
             self._mouse_delta = [0.0, 0.0]
             # Keyboard rotation (Q/E): gentle yaw when held
-            yaw_step = 0.8  # degrees per tick at 60fps (~48 deg/s)
+            yaw_step = 1.6  # 2x base yaw (~96 deg/s at 60fps)
             # Invert signs to match expected world yaw direction
             if self._moving.get("Q", False):
                 self._yaw += yaw_step

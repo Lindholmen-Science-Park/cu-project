@@ -7,8 +7,8 @@
                 double radius = 500
             }
             dictionary Perspective = {
-                double3 position = (412503.1050471088, 2498.3681200186625, 217740.87796303903)
-                double3 target = (413995.40625000006, 1614.9201660156127, 219320.6718749999)
+                double3 position = (-13906.74267288251, 4777.126447958614, -17645.481544973904)
+                double3 target = (50416.49782556945, -37884.058021809215, 53595.76575037778)
             }
             dictionary Right = {
                 double3 position = (-50000, 0, 0)
@@ -88,15 +88,87 @@ def Capsule "PlayerCharacter" (
     double radius = 25
     custom bool refinementEnableOverride = 1
     custom int refinementLevel = 2
-    double3 xformOp:rotateXYZ = (0, 0, 0)
+    double3 xformOp:rotateXYZ = (0, -144.76279851329397, 0)
     double3 xformOp:scale = (1, 1, 1)
-    double3 xformOp:translate = (413995.40625, 1679.6759255297231, 219320.671875)
+    double3 xformOp:translate = (-10032.508349293214, 504.7491079155037, -12781.623282846354)
     uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 
     def "first_person_camera" (
         prepend references = @cameras/player/first_person_camera.usda@
     )
     {
+    }
+}
+
+def Xform "Environment"
+{
+    def Xform "sky" (
+        prepend references = @https://omniverse-content-production.s3.us-west-2.amazonaws.com/Environments/2024_1/DomeLights/Dynamic/CumulusLight.usd@
+    )
+    {
+        float3 xformOp:rotateZYX = (0, 0, 0)
+
+        over "Looks"
+        {
+            over "SkyMaterial"
+            {
+                over "Shader"
+                {
+                    float inputs:Azimuth = -95.65802
+                    custom float inputs:CloudCoverage = 0
+                    float inputs:DayOfYear = 100
+                    float inputs:Declination = 7.9998345
+                    float inputs:Elevation = 14.718034
+                    custom float inputs:haze = 0
+                    float inputs:Latitude = 51.426
+                    float inputs:Longitude = -0.985
+                    float inputs:NorthOrientation = 0
+                    float inputs:SHA = -76.39346
+                    float inputs:TimeOfDay = 6.93
+                }
+            }
+        }
+
+        over "AxisNorth"
+        {
+            double3 xformOp:rotateZYX = (0, 0, 0)
+
+            over "AxisLatitude"
+            {
+                double3 xformOp:rotateZYX = (0, 0, 51.426)
+
+                over "AxisSHA"
+                {
+                    double3 xformOp:rotateZYX = (256.3934655999612, 0, 0)
+
+                    over "AxisDeclination"
+                    {
+                        double3 xformOp:rotateZYX = (0, 0, 7.999834338981633)
+
+                        over "DistantLight"
+                        {
+                            color3f inputs:color = (0.7423431, 0.62958664, 0.5119833)
+                            float inputs:intensity = 5000
+                        }
+                    }
+                }
+            }
+
+            over "AxisAzimuth"
+            {
+                double3 xformOp:rotateZYX = (0, -95.65801753838966, 0)
+
+                over "AxisElevation"
+                {
+                    double3 xformOp:rotateZYX = (0, 0, 14.71803360499852)
+                }
+            }
+        }
+
+        over "DomeLight"
+        {
+            float3 xformOp:rotateZYX = (270, 0, 0)
+        }
     }
 }
 
