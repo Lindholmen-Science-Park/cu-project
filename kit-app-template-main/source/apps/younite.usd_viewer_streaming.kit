@@ -124,6 +124,26 @@ fogEndDist = 20000.0   # 200 meters in world units
 fogColor = [0.75, 0.75, 0.75]
 fogColorIntensity = 0.0  # Start at 0 intensity
 
+# RTX Ambient Light Settings - Override inherited ambient lighting
+[settings.rtx.sceneDb]
+ambientLightIntensity = 0.0  # Completely disable ambient lighting
+ambientLightColor = [0, 0, 0]  # Black ambient color
+
+# RTX Dome Light Settings - Disable dome light ambient contribution
+[settings.rtx.domeLight]
+enabled = true  # Keep dome light for sky appearance
+intensity = 0.0  # Disable dome light intensity for ambient lighting
+
+# RTX Indirect Lighting Settings - Disable indirect lighting for true darkness
+[settings.rtx.indirectDiffuse]
+enabled = false  # Disable indirect diffuse lighting
+maxRayUnexposedIntensity = 0.0  # No indirect lighting contribution
+
+# RTX Direct Lighting Settings - Ensure only direct lighting from sun
+[settings.rtx.directLighting.sampledLighting]
+enabled = true  # Keep direct lighting from sun
+maxRayUnexposedIntensity = 1000.0  # Reduced intensity for night scenes
+
 # RTX renderer is already set globally above
 
 [settings.app.rendergraph]

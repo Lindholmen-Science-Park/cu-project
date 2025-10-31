@@ -7,8 +7,8 @@
                 double radius = 500
             }
             dictionary Perspective = {
-                double3 position = (503835.20819900546, 42080.127336920894, 204108.14641061975)
-                double3 target = (422250.3075604845, -5926.664794932214, 226728.81008609192)
+                double3 position = (-78739.66076486377, 29054.39749592835, 21746.92657969807)
+                double3 target = (11632.661021730615, -15692.04553408212, -10166.966903813518)
             }
             dictionary Right = {
                 double3 position = (-50000, 0, 0)
@@ -69,7 +69,7 @@ def "Environment"
     custom string ground:type = "On"
     custom double location:latitude = 60.1668
     custom double location:longitude = 24.9412
-    custom float time:current = 14.0  # 2 PM - good visibility for testing
+    custom float time:current = 14
     custom float time:end = 19.985611
     custom float time:start = 6.2158275
     custom float weather:cloud_coverage = 0
@@ -134,11 +134,11 @@ def "Environment"
 
             over "AxisLatitude"
             {
-                double3 xformOp:rotateZYX = (0, 0, 57.7089)
+                double3 xformOp:rotateZYX = (0, 0, 60.1668)
 
                 over "AxisSHA"
                 {
-                    double3 xformOp:rotateZYX = (149.9118087624978, 0, 0)
+                    double3 xformOp:rotateZYX = (150.34346559996118, 0, 0)
 
                     over "AxisDeclination"
                     {
@@ -155,11 +155,11 @@ def "Environment"
 
             over "AxisAzimuth"
             {
-                double3 xformOp:rotateZYX = (0, 143.62750311018314, 0)
+                double3 xformOp:rotateZYX = (0, 144.1155565100137, 0)
 
                 over "AxisElevation"
                 {
-                    double3 xformOp:rotateZYX = (0, 0, 33.16022707274027)
+                    double3 xformOp:rotateZYX = (0, 0, 33.28683677269624)
                 }
             }
         }
@@ -175,18 +175,18 @@ def "Environment"
             {
                 over "Shader"
                 {
-                    float inputs:Azimuth = 143.6275
+                    float inputs:Azimuth = 144.11555
                     custom float inputs:CloudCoverage = 0
                     custom bool inputs:CumulusEnabled = 1
                     float inputs:DayOfYear = 100
                     float inputs:Declination = 7.9998345
-                    float inputs:Elevation = 33.16023
+                    float inputs:Elevation = 33.28684
                     custom float inputs:haze = 0
-                    float inputs:Latitude = 57.7089
-                    float inputs:Longitude = 11.9746
+                    float inputs:Latitude = 51.426
+                    float inputs:Longitude = -0.985
                     float inputs:NorthOrientation = 0
-                    float inputs:SHA = 30.088192
-                    float inputs:TimeOfDay = 14.0  # 2 PM - good visibility for testing
+                    float inputs:SHA = 29.656534
+                    float inputs:TimeOfDay = 6.93
                 }
             }
         }
