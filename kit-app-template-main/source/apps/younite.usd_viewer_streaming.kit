@@ -54,6 +54,7 @@ template_name = "omni.usd_viewer"
 # UI controls (slider, fog, sky) handled via direct WebRTC callback + Events 2.0
 "omni.kit.environment.core" = {}  # Required for dynamic sky controls (TimeOfDay, CloudCoverage, etc.)
 "younite.ai_orchestrator_extension" = { order = 1100 }
+# "younite.waypoint_customization_extension" = {}  # DISABLED - Custom waypoint extension removed
 
 [settings.persistent.app]
 viewport.autoFrame.mode = "never"  # Disable auto framing to prevent camera issues
@@ -566,7 +567,9 @@ enabled = [
 	"omni.physx.cct",  # Character controller
 	"omni.physx.ui",  # Physics UI and debugging
 	"omni.timeline",  # Timeline integration
+	# "omni.kit.waypoint.core",  # DISABLED - Waypoint support temporarily disabled
 	"omni.kit.window.console",
+	# "younite.waypoint_customization_extension",  # DISABLED - Custom waypoint extension removed
 	"younite.lod_management_extension",
 	# "younite.distance_culling_extension",  # DISABLED - Custom distance culling extension disabled
 	"younite.usd_viewer_setup_extension",

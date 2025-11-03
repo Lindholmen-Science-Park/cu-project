@@ -47,6 +47,12 @@ class Extension(omni.ext.IExt):
         # Movement speed multiplier (1.0 = normal speed)
         self._movement_speed_multiplier = 1.0
 
+        # Stage loading state tracking for proper initialization sequence
+        self._stage_opened = False
+        self._assets_loaded = False
+        self._timeline_started = False
+        self._initialization_in_progress = False
+
         # Initialize managers
         self._loading_manager: LoadingManager = LoadingManager()
         self._stage_manager: StageManager = StageManager()
@@ -57,11 +63,19 @@ class Extension(omni.ext.IExt):
         except Exception as e:
             print(f"Could not create ModernMovementController: {e}")
 
-        # Start timeline automatically (global background service)
-        self._start_timeline_globally()
+        # DO NOT start timeline immediately - wait for stage and assets to load first
+        # Timeline will be started in _initialize_after_loading() after everything is ready
 
         # Set up stage change watcher to detect when stage is loaded
         self._setup_stage_watcher()
+        
+        # Check if stage is already loaded (in case we're starting after stage is open)
+        import omni.usd
+        usd_context = omni.usd.get_context()
+        if usd_context.get_stage():
+            # Stage already exists - trigger initialization check
+            import asyncio
+            asyncio.ensure_future(self._check_and_initialize_if_ready())
 
         # Optional manual trigger for NVIDIA setup (debug only)
         try:
@@ -485,75 +499,125 @@ class Extension(omni.ext.IExt):
     def _setup_stage_watcher(self):
         """Set up stage change watcher to detect when stage is loaded"""
         try:
-            # Set up stage change callback
+            # Set up stage change callback using Kit's native stage events
             import omni.usd
-            self._stage_subscription = omni.usd.get_context().get_stage_event_stream().create_subscription_to_pop(
+            usd_context = omni.usd.get_context()
+            self._stage_subscription = usd_context.get_stage_event_stream().create_subscription_to_pop(
                 self._on_stage_event, name="Stage Event Watcher"
             )
             
-            # Also set up update loop to check for stage availability
+            # Set up update loop for fallback timeline start (only if needed)
             import omni.kit.app
             app = omni.kit.app.get_app()
             self._update_subscription = app.get_update_event_stream().create_subscription_to_pop(
-                self._on_update, name="Stage Check Update"
+                self._on_update, name="Timeline Fallback Check"
             )
             
-            print("Stage watcher setup complete - waiting for stage to load")
+            print("Stage watcher setup complete - checking if stage is already open")
+            
+            # Check if stage is already open (might have loaded before we subscribed)
+            stage = usd_context.get_stage()
+            if stage:
+                print("✓ Stage already open when watcher set up")
+                self._stage_opened = True
+                # Don't force-load - let Kit load payloads naturally to avoid disrupting instancer initialization
+                # Wait for ASSETS_LOADED event - don't assume assets are loaded yet
+                print("⏳ Waiting for ASSETS_LOADED event before initializing...")
+            else:
+                print("Stage not open yet - waiting for OPENED event...")
+                # Schedule a check after a few frames in case stage opens very quickly
+                import asyncio
+                asyncio.ensure_future(self._check_stage_after_delay())
             
         except Exception as e:
-            pass
+            print(f"Error setting up stage watcher: {e}")
+            import traceback
+            traceback.print_exc()
+    
+    async def _check_stage_after_delay(self):
+        """Check if stage opened after a few frames (handles race condition where stage opens right after subscription)"""
+        try:
+            # Wait a few frames for stage to potentially open
+            for _ in range(10):
+                await kit_app.get_app().next_update_async()
+                import omni.usd
+                stage = omni.usd.get_context().get_stage()
+                if stage and not self._stage_opened:
+                    print("✓ Stage opened after watcher setup (caught by delayed check)")
+                    self._stage_opened = True
+                    # Don't force-load - let Kit load payloads naturally to avoid disrupting instancer initialization
+                    # Wait for ASSETS_LOADED event - don't assume assets are loaded yet
+                    print("⏳ Waiting for ASSETS_LOADED event before initializing...")
+                    break
+        except Exception as e:
+            print(f"Error in _check_stage_after_delay: {e}")
     
     def _on_stage_event(self, event):
-        """Handle stage events"""
+        """Handle Kit's native stage events - wait for OPENED and ASSETS_LOADED before starting timeline"""
         try:
-            if event.type == __import__('omni').usd.StageEventType.OPENED:
-                pass
-                # Force-load all payloads so geometry is present
-                self._force_load_all_payloads()
-                # Retry setup for a few seconds until PlayerCharacter appears
-                import omni.kit.app as _kit_app
-                app = _kit_app.get_app()
-                self._cct_retry_frames = 0
-
-                def _poll_for_playerchar(e):
-                    import omni.usd as _omni_usd
-                    stage = _omni_usd.get_context().get_stage()
-                    if not stage:
-                        return
-
-                    self._cct_retry_frames += 1
-                    player = None
-                    found_path = None
-                    for path in ["/PlayerCharacter", "/World/PlayerCharacter", "/main_scene/PlayerCharacter", "/main_scene/World/PlayerCharacter"]:
-                        prim = stage.GetPrimAtPath(path)
-                        if prim and prim.IsValid():
-                            player = prim
-                            found_path = path
-                            break
-
-                    if player:
-                        self._player_character_path = found_path
-                        pass
-                        self._setup_physx_character_controller()
-                        return  # stop retrying once success
-
-                    if self._cct_retry_frames < 120:  # retry up to ~2s
-                        app.get_update_event_stream().create_subscription_to_pop(
-                            _poll_for_playerchar, name="Retry PlayerCharacter Search"
-                        )
-                    else:
-                        pass
-
-                # Kick off first poll
-                app.get_update_event_stream().create_subscription_to_pop(
-                    _poll_for_playerchar, name="Retry PlayerCharacter Search"
-                )
-            elif event.type == omni.usd.StageEventType.CLOSED:
-                pass
+            import omni.usd
+            print(f"📢 Stage event received: {event.type} (OPENED={int(omni.usd.StageEventType.OPENED)}, ASSETS_LOADED={int(omni.usd.StageEventType.ASSETS_LOADED)})")
+            if event.type == int(omni.usd.StageEventType.OPENED):
+                print("✓ Stage OPENED event received")
+                self._stage_opened = True
+                # Don't force-load - let Kit load payloads naturally to avoid disrupting instancer initialization
+                # ASSETS_LOADED event will fire when all payloads are ready
+                # Wait for ASSETS_LOADED event - don't start initialization yet
+            elif event.type == int(omni.usd.StageEventType.ASSETS_LOADED):
+                print("✓ Stage ASSETS_LOADED event received - all payloads are loaded")
+                self._assets_loaded = True
+                # Wait a bit for Hydra to start processing instancers before initializing
+                # This helps prevent instanced materials from being scattered
+                import asyncio
+                asyncio.ensure_future(self._wait_then_initialize())
+            elif event.type == int(omni.usd.StageEventType.CLOSED):
+                print("Stage CLOSED event received")
                 self._stage_initialized = False
                 self._physx_initialized = False
+                self._stage_opened = False
+                self._assets_loaded = False
+                self._timeline_started = False
+                self._initialization_in_progress = False
         except Exception as e:
-            pass
+            print(f"Error in _on_stage_event: {e}")
+            import traceback
+            traceback.print_exc()
+    
+    async def _wait_then_initialize(self):
+        """Wait a bit after ASSETS_LOADED for Hydra to start processing instancers, then initialize"""
+        try:
+            # Wait 60 frames (~1 second at 60fps) for Hydra to start processing instancers
+            # Instancers (like Black_Oak branch instancers) need time to populate after payloads load
+            # This helps prevent instanced materials from being scattered when timeline starts
+            print("⏳ Waiting for Hydra to start processing instancers (60 frames)...")
+            for _ in range(60):
+                await kit_app.get_app().next_update_async()
+            print("✓ Hydra should have started processing instancers")
+            # Now check if we can start initialization
+            self._check_and_start_initialization()
+        except Exception as e:
+            print(f"Error in _wait_then_initialize: {e}")
+            # Fallback: try to initialize anyway
+            self._check_and_start_initialization()
+    
+    def _check_and_start_initialization(self):
+        """Check if both OPENED and ASSETS_LOADED events received, then start initialization"""
+        if self._initialization_in_progress:
+            print("⚠️ Initialization already in progress, skipping")
+            return
+        
+        print(f"Checking initialization readiness: stage_opened={self._stage_opened}, assets_loaded={self._assets_loaded}")
+        
+        if self._stage_opened and self._assets_loaded:
+            # Both events received - start initialization
+            print("✓ Both conditions met - starting initialization...")
+            import asyncio
+            asyncio.ensure_future(self._initialize_after_loading())
+        else:
+            if not self._stage_opened:
+                print("⏳ Waiting for OPENED event...")
+            if not self._assets_loaded:
+                print("⏳ Waiting for ASSETS_LOADED event...")
 
     def _force_load_all_payloads(self):
         """Force-load all payloads so city/ground assets are present."""
@@ -567,9 +631,132 @@ class Extension(omni.ext.IExt):
             rules = Usd.StageLoadRules()
             rules.LoadWithDescendants(Sdf.Path.absoluteRootPath)
             stage.SetLoadRules(rules)
-            pass
+            print("✓ Force-loaded all payloads")
         except Exception as e:
-            pass
+            print(f"Error force-loading payloads: {e}")
+
+
+    def _verify_stage_ready(self):
+        """Simple check that main_scene exists - scene is ready when OPENED and ASSETS_LOADED events are received"""
+        try:
+            import omni.usd
+            stage = omni.usd.get_context().get_stage()
+            if not stage:
+                return False
+            
+            # Check that main_scene exists
+            main_scene = stage.GetPrimAtPath("/main_scene")
+            if not main_scene or not main_scene.IsValid():
+                return False
+            
+            print("✓ /main_scene found")
+            
+            # Check for PlayerCharacter
+            player_paths = ["/PlayerCharacter", "/World/PlayerCharacter", "/main_scene/PlayerCharacter"]
+            for path in player_paths:
+                prim = stage.GetPrimAtPath(path)
+                if prim and prim.IsValid():
+                    self._player_character_path = path
+                    print(f"✓ PlayerCharacter found at {path}")
+                    break
+            
+            return True
+            
+        except Exception as e:
+            print(f"Error verifying stage ready: {e}")
+            return False
+
+    async def _initialize_after_loading(self):
+        """Initialize timeline and physics after stage and assets are fully loaded (OPENED + ASSETS_LOADED events received)"""
+        try:
+            # Prevent multiple initializations
+            if self._initialization_in_progress:
+                return
+            
+            self._initialization_in_progress = True
+            
+            print("=" * 60)
+            print("🚀 Starting initialization - stage is ready (OPENED + ASSETS_LOADED events received)")
+            print("=" * 60)
+            
+            # Verify stage structure is ready
+            if not self._verify_stage_ready():
+                print("⚠️ Stage structure not ready yet - waiting...")
+                # Wait a few frames for prims to be available
+                for _ in range(30):
+                    await kit_app.get_app().next_update_async()
+                    if self._verify_stage_ready():
+                        break
+            
+            # Step 1: Set simulation settings
+            try:
+                import carb.settings
+                settings = carb.settings.get_settings()
+                settings.set("/app/runLoops/mainLoop/simulationEnabled", True)
+                print("✓ Simulation enabled")
+            except Exception as e:
+                print(f"⚠️ Could not set simulation settings: {e}")
+            
+            # Step 1.5: Wait for instanced geometry to fully initialize
+            # Instancers (like Black_Oak branches) need time after ASSETS_LOADED for Hydra to populate them
+            # This prevents instanced materials from being scattered/floating
+            # Increased delay since we removed force-loading - instancers need natural loading sequence
+            print("⏳ Waiting for instanced geometry to initialize (Hydra needs time to populate instancers - 120 frames)...")
+            for i in range(120):  # Wait 120 frames (~2 seconds at 60fps) for instancers to fully populate
+                await kit_app.get_app().next_update_async()
+            print("✓ Instanced geometry should be ready")
+            
+            # Step 2: Start timeline (this is the key - only start after scene is loaded)
+            import omni.timeline
+            timeline = omni.timeline.get_timeline_interface()
+            
+            if not timeline:
+                print("❌ Timeline interface not available")
+                self._initialization_in_progress = False
+                return
+            
+            if timeline.is_playing():
+                print(f"✓ Timeline already playing at {timeline.get_current_time()}s")
+                self._timeline_started = True
+            else:
+                timeline.play()
+                print("✓ Timeline started")
+                
+                # Wait a frame for timeline to initialize
+                await kit_app.get_app().next_update_async()
+                
+                if timeline.is_playing():
+                    print(f"✓ Timeline is playing at {timeline.get_current_time()}s")
+                    self._timeline_started = True
+                else:
+                    print("⚠️ Timeline didn't start - retrying...")
+                    timeline.play()
+                    await kit_app.get_app().next_update_async()
+                    self._timeline_started = timeline.is_playing()
+            
+            if not self._timeline_started:
+                print("❌ Timeline failed to start")
+                self._initialization_in_progress = False
+                return
+            
+            # Step 3: Wait one frame for physics to initialize
+            await kit_app.get_app().next_update_async()
+            
+            # Step 4: Set up player character controller
+            print("Setting up player character controller...")
+            self._setup_physx_character_controller()
+            
+            print("=" * 60)
+            print("✅ Initialization complete - player ready!")
+            print("=" * 60)
+            
+            self._initialization_in_progress = False
+            
+        except Exception as e:
+            print(f"❌ Error in _initialize_after_loading: {e}")
+            import traceback
+            traceback.print_exc()
+            self._initialization_in_progress = False
 
     def on_shutdown(self):
         """This is called every time the extension is deactivated. It is used to
@@ -1103,14 +1290,17 @@ class Extension(omni.ext.IExt):
                 self._movement_controller.update(dt)
         except Exception:
             pass
-        # Handle timeline start retry
-        if hasattr(self, '_retry_timeline_start') and self._retry_timeline_start:
+        
+        # Handle timeline start retry (only if not already started via proper initialization)
+        if hasattr(self, '_retry_timeline_start') and self._retry_timeline_start and not self._timeline_started:
             try:
-                timeline = omni.timeline.get_timeline_interface()
-                if timeline and not timeline.is_playing():
-                    timeline.play()
-                    print(f"✓ Timeline.play() called in update loop retry")
-                    self._verify_timeline_retry = 3  # Verify after a few frames
+                # Only retry if initialization is not in progress
+                if not getattr(self, '_initialization_in_progress', False):
+                    timeline = omni.timeline.get_timeline_interface()
+                    if timeline and not timeline.is_playing():
+                        timeline.play()
+                        print(f"✓ Timeline.play() called in update loop retry")
+                        self._verify_timeline_retry = 3  # Verify after a few frames
                 self._retry_timeline_start = False
             except Exception:
                 pass
