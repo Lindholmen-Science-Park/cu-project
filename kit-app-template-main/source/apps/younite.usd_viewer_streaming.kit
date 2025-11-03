@@ -52,8 +52,8 @@ template_name = "omni.usd_viewer"
 # omni.kit.livestream.messaging REMOVED - using direct WebRTC message handling via Events 2.0
 # Movement handled by PhysX character controller + carb.input (WASD automatic forwarding)
 # UI controls (slider, fog, sky) handled via direct WebRTC callback + Events 2.0
-"omni.ujitso.client" = {}  # UJITSO client for geometry streaming
 "omni.kit.environment.core" = {}  # Required for dynamic sky controls (TimeOfDay, CloudCoverage, etc.)
+"younite.ai_orchestrator_extension" = { order = 1100 }
 
 [settings.persistent.app]
 viewport.autoFrame.mode = "never"  # Disable auto framing to prevent camera issues
@@ -142,6 +142,9 @@ height = 1080
 x = -1
 y = -1
 
+[settings.crashreporter]
+compressDumpFiles = true
+
 [settings.crashreporter.data]
 experience = "Younite USD Viewer Streaming"
 
@@ -159,45 +162,45 @@ logLevel = "error"
 defaultEnvironment = false  # Don't add default environment
 defaultLighting = false  # Don't add default lighting
 
-[settings]
-crashreporter.compressDumpFiles = true
+[settings.renderer]
 # Force RTX renderer for fog support
-renderer.active = "rtx"
-renderer.enabled = "rtx"
-# Comprehensive warning suppression
-carb.suppressDeprecationWarnings = true  # Suppress carb deprecation warnings
-carb.suppressEventStreamWarnings = true  # Suppress event stream warnings
-carb.suppressMessageBusWarnings = true  # Suppress message bus warnings
-system.suppressEventStreamWarnings = true  # Suppress event stream deprecation warnings
-system.suppressDeprecationWarnings = true  # Suppress system deprecation warnings
-# Events 2.0 compatibility settings
-events.suppressDeprecationWarnings = true  # Suppress Events 2.0 deprecation warnings
-events.enableLegacySupport = true  # Enable legacy event support
+active = "rtx"
+enabled = "rtx"
 # By default rtx is setup to be mgpu but in some context you might want to run on
 # a single gpu if so set this setting to false
-renderer.multiGpu.enabled = true
-rendergraph.maxFramesInFlight = 2
-rtx-transient.dlssg.enabled=true  # Enable DLSS for better performance and quality
-# GPU sharing settings for UE5 compatibility
-gpu.sharing.enabled = true  # Enable GPU sharing with UE5
-gpu.sharing.mode = "cooperative"  # Cooperative sharing mode
-gpu.sharing.maxMemoryUsage = 0.15  # Limit to 15% of GPU memory
-gpu.contextSharing = true  # Enable GPU context sharing
-gpu.asyncOperations = true  # Enable async GPU operations
-# High-quality GPU settings for better model quality
-rtx.hydra.geometrystreaming.gpuBudgetMB = 2048  # Increased to 2GB for better quality
-rtx.hydra.geometrystreaming.instanceBudget = 500000  # 5x more instances for better detail
-rtx-transient.scenedb.forceMaxTLASInstancesLimit = 500000  # Increased TLAS instances
-rtx-transient.scenedb.instanceBudget = 250000  # Increased scene database instances
-# Quality-focused GPU settings
-rtx.hydra.enableGPUSharing = false  # Disable GPU sharing for better quality
-rtx.hydra.gpuSharingMode = "exclusive"  # Exclusive GPU access for better quality
-rtx.hydra.maxGPUMemoryUsage = 0.6  # Increased to 60% of total GPU memory
-rtx.hydra.enableAsyncGPU = true  # Enable async GPU operations
-rtx.hydra.gpuContextSharing = false  # Disable context sharing for better quality
+multiGpu.enabled = true
 
-rtx.post.aa.op = 3
-rtx.verifyDriverVersion.enabled = false
+[settings.rendergraph]
+maxFramesInFlight = 2
+
+[settings.rtx-transient]
+dlssg.enabled=true  # Enable DLSS for better performance and quality
+scenedb.forceMaxTLASInstancesLimit = 500000  # Increased TLAS instances
+scenedb.instanceBudget = 250000  # Increased scene database instances
+
+[settings.gpu]
+# GPU sharing settings for UE5 compatibility
+sharing.enabled = true  # Enable GPU sharing with UE5
+sharing.mode = "cooperative"  # Cooperative sharing mode
+sharing.maxMemoryUsage = 0.15  # Limit to 15% of GPU memory
+contextSharing = true  # Enable GPU context sharing
+asyncOperations = true  # Enable async GPU operations
+
+[settings.rtx.hydra]
+# High-quality GPU settings for better model quality
+geometrystreaming.gpuBudgetMB = 2048  # Increased to 2GB for better quality
+geometrystreaming.instanceBudget = 500000  # 5x more instances for better detail
+enableGPUSharing = false  # Disable GPU sharing for better quality
+gpuSharingMode = "exclusive"  # Exclusive GPU access for better quality
+maxGPUMemoryUsage = 0.6  # Increased to 60% of total GPU memory
+enableAsyncGPU = true  # Enable async GPU operations
+gpuContextSharing = false  # Disable context sharing for better quality
+
+[settings.rtx.post]
+aa.op = 3
+
+[settings.rtx]
+verifyDriverVersion.enabled = false
 # RTX Ambient Light Settings - Override inherited ambient lighting
 [settings.rtx.sceneDb]
 ambientLightIntensity = 0.0  # Completely disable ambient lighting
@@ -333,26 +336,6 @@ fogEndDist = 20000.0   # 200 meters in world units
 fogColor = [0.75, 0.75, 0.75]
 fogColorIntensity = 0.0  # Start at 0 intensity
 
-# RTX Ambient Light Settings - Override inherited ambient lighting
-[settings.rtx.sceneDb]
-ambientLightIntensity = 0.0  # Completely disable ambient lighting
-ambientLightColor = [0, 0, 0]  # Black ambient color
-
-# RTX Dome Light Settings - Disable dome light ambient contribution
-[settings.rtx.domeLight]
-enabled = true  # Keep dome light for sky appearance
-intensity = 0.0  # Disable dome light intensity for ambient lighting
-
-# RTX Indirect Lighting Settings - Disable indirect lighting for true darkness
-[settings.rtx.indirectDiffuse]
-enabled = false  # Disable indirect diffuse lighting
-maxRayUnexposedIntensity = 0.0  # No indirect lighting contribution
-
-# RTX Direct Lighting Settings - Ensure only direct lighting from sun
-[settings.rtx.directLighting.sampledLighting]
-enabled = true  # Keep direct lighting from sun
-maxRayUnexposedIntensity = 1000.0  # Reduced intensity for night scenes
-
 [settings.rtx]
 
 [settings.app.rendergraph]
@@ -377,10 +360,6 @@ present.presentAfterRendering = true  # Ensure the present thread waits for the 
 renderer.enableErrorRecovery = true  # Enable error recovery for renderer
 renderer.maxErrorRecoveryAttempts = 3  # Maximum error recovery attempts
 renderer.errorRecoveryTimeout = 5000  # Error recovery timeout in ms
-
-[settings.exts."omni.kit.livestream.app"]
-# Primary stream settings
-primaryStream.enableEventTracing = false  # Disable ETLI to reduce error logging
 
 # Using direct WebRTC data channel with Events 2.0 - no deprecated messaging extension needed
 
@@ -471,17 +450,6 @@ suppressMessageBusWarnings = true
 suppressPythonWarnings = true
 suppressIObjectWarnings = true  # Suppress IObject conversion warnings
 
-# Global log level suppression
-[settings.log]
-level = "error"  # Only show errors, suppress warnings
-suppressWarnings = true
-# Suppress specific warning categories
-suppressDeprecationWarnings = true
-suppressEventStreamWarnings = true
-suppressMessageBusWarnings = true
-suppressCarbWarnings = true
-suppressPythonWarnings = true
-
 # Messaging extension removed - using Events 2.0 directly
 
 # MDL compiler warning suppression  
@@ -501,15 +469,12 @@ logLevel = "error"  # Only log errors, not warnings
 
 [settings.exts."gpu.foundation.plugin"]
 suppressUJITSOWarnings = true  # Suppress UJITSO agent warnings
+suppressArchitectureWarnings = true  # Suppress device architecture warnings
 logLevel = "error"  # Only log errors, not warnings
 
 # GPU warning suppression
 [settings.exts."carb.cudainterop.plugin"]
 suppressNVMLWarnings = true  # Suppress NVML device warnings
-logLevel = "error"  # Only log errors, not warnings
-
-[settings.exts."gpu.foundation.plugin"]
-suppressArchitectureWarnings = true  # Suppress device architecture warnings
 logLevel = "error"  # Only log errors, not warnings
 
 # Enable event tracing for WebRTC to see actual event names
@@ -557,9 +522,6 @@ folders.'++' = [  # Search paths for extensions.
     "${kit}/extscache"
 ]
 
-[settings.app.file]
-ignoreUnsavedOnExit = true
-
 [template]
 type = "ApplicationLayerTemplate" # Repo Template Metadata
 
@@ -578,7 +540,7 @@ enabled = [
 	"omni.graph.action-1.140.0",
 	"omni.graph.action_nodes-1.61.0",
 	"omni.graph.action_nodes_core-1.10.0",
-	"omni.graph.nodes-1.180.0",
+	"omni.graph.nodes-1.180.2",
 	"omni.graph.nodes_core-1.10.0",
 	"omni.graph.scriptnode-1.60.0",
 	"omni.graph.ui_nodes-1.60.2",

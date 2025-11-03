@@ -1,0 +1,37 @@
+[
+	{
+		"id": "poi-gothia-towers",
+		"names": { "en": "Gothia Towers", "sv": "Gothia Towers" },
+		"descriptions": {
+			"en": "A landmark hotel complex next to Liseberg in central Gothenburg.",
+			"sv": "Ett landmärkeshotell intill Liseberg i centrala Göteborg."
+		},
+		"aliases": ["gothia", "gothia tower", "gothia towers hotel"],
+		"tags": ["hotel", "towers", "modern", "landmark"],
+		"position": { "x": -3390.2416642762723, "y": 287.15912288131153, "z": -14438.86500958867 }
+	},
+	{
+		"id": "poi-skandinavium",
+		"names": { "en": "Skandinavium", "sv": "Skandinavium" },
+		"descriptions": {
+			"en": "Indoor arena in Gothenburg, opened in 1971.",
+			"sv": "Inomhusarena i Göteborg, invigd 1971."
+		},
+		"aliases": ["scandinavium", "arena"],
+		"tags": ["arena", "stadium", "events", "sports"],
+		"position": { "x": -3625.095663323501, "y": -1123.6745876652326, "z": -5542.937011876325 }
+	},
+	{
+		"id": "poi-lake",
+		"names": { "en": "Lake", "sv": "Sjö" },
+		"descriptions": {
+			"en": "Test lake location.",
+			"sv": "Testplats sjö."
+		},
+		"aliases": ["lake", "water"],
+		"tags": ["nature", "water", "lake", "outdoors"],
+		"position": { "x": 396110.74029553565, "y": 2506.999999999989, "z": 210767.29830655112 }
+	}
+]
+
+

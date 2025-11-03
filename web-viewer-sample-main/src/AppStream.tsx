@@ -14,6 +14,7 @@ import { AppStreamer, StreamEvent, StreamProps, DirectConfig, GFNConfig, StreamT
 import StreamConfig from '../stream.config.json';
 // REMOVED: import MovementControls from './MovementControls';  // No longer needed - AppStreamer handles input automatically
 import InteractionButtons from './InteractionButtons';
+import ChatWidget from './ChatWidget';
 
 
 interface AppStreamProps {
@@ -332,6 +333,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                     isActive={streamReady}
                     onCustomEvent={handleCustomEvent}
                 />
+                <ChatWidget isActive={streamReady} />
             </div>
         );
     }

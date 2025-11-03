@@ -1,0 +1,122 @@
+{
+	"labelsToHour": {
+		"default": {
+			"dawn": 6.0,
+			"sunrise": 6.0,
+			"morning": 9.0,
+			"noon": 12.0,
+			"midday": 12.0,
+			"afternoon": 15.0,
+			"sunset": 20.0,
+			"evening": 18.0,
+			"dusk": 20.0,
+			"night": 22.0,
+			"midnight": 0.0
+		},
+		"sv": {
+			"gryning": 6.0,
+			"soluppgång": 6.0,
+			"morgon": 9.0,
+			"morgonen": 9.0,
+			"förmiddag": 10.0,
+			"middag": 12.0,
+			"eftermiddag": 15.0,
+			"kväll": 18.0,
+			"kvällen": 18.0,
+			"skymning": 20.0,
+			"natt": 22.0,
+			"natten": 22.0,
+			"midnatt": 0.0
+		},
+		"fi": {
+			"aamunkoitto": 6.0,
+			"auringonnousu": 6.0,
+			"aamu": 9.0,
+			"aamulla": 9.0,
+			"aamupäivä": 10.0,
+			"päivä": 12.0,
+			"päivällä": 12.0,
+			"iltapäivä": 15.0,
+			"ilta": 18.0,
+			"illalla": 18.0,
+			"hämärä": 20.0,
+			"yö": 22.0,
+			"yöllä": 22.0,
+			"keskiyö": 0.0
+		}
+	},
+	"seasonsToDayOfYear": {
+		"default": {
+			"winter": 15,
+			"spring": 105,
+			"summer": 196,
+			"autumn": 288,
+			"fall": 288
+		},
+		"sv": {
+			"vinter": 15,
+			"vår": 105,
+			"sommar": 196,
+			"sommaren": 196,
+			"höst": 288
+		},
+		"fi": {
+			"talvi": 15,
+			"talvella": 15,
+			"kevät": 105,
+			"keväällä": 105,
+			"kesä": 196,
+			"kesällä": 196,
+			"syksy": 288,
+			"syksyllä": 288
+		}
+	},
+	"months": {
+		"en": {
+			"january": 1, "jan": 1,
+			"february": 2, "feb": 2,
+			"march": 3, "mar": 3,
+			"april": 4, "apr": 4,
+			"may": 5,
+			"june": 6, "jun": 6,
+			"july": 7, "jul": 7,
+			"august": 8, "aug": 8,
+			"september": 9, "sep": 9,
+			"october": 10, "oct": 10,
+			"november": 11, "nov": 11,
+			"december": 12, "dec": 12
+		},
+		"sv": {
+			"januari": 1, "jan": 1,
+			"februari": 2, "feb": 2,
+			"mars": 3, "mar": 3,
+			"april": 4, "apr": 4,
+			"maj": 5,
+			"juni": 6, "jun": 6,
+			"juli": 7, "jul": 7,
+			"augusti": 8, "aug": 8,
+			"september": 9, "sep": 9,
+			"oktober": 10, "okt": 10,
+			"november": 11, "nov": 11,
+			"december": 12, "dec": 12
+		},
+		"fi": {
+			"tammikuu": 1, "tammi": 1,
+			"helmikuu": 2, "helmi": 2,
+			"maaliskuu": 3, "maalis": 3,
+			"huhtikuu": 4, "huhti": 4,
+			"toukokuu": 5, "touko": 5,
+			"kesäkuu": 6, "kesä": 6,
+			"heinäkuu": 7, "heinä": 7,
+			"elokuu": 8, "elo": 8,
+			"syyskuu": 9, "syys": 9,
+			"lokakuu": 10, "loka": 10,
+			"marraskuu": 11, "marras": 11,
+			"joulukuu": 12, "joulu": 12
+		}
+	},
+	"monthMidpointDay": 15,
+	"notes": "Northern hemisphere defaults. Extend labels/seasons/months per language as needed."
+}
+
+

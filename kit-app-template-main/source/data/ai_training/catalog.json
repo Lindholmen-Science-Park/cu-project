@@ -1,0 +1,30 @@
+{
+	"version": 1,
+	"generatedFrom": "../poi_index.json",
+	"note": "Snapshot of POI catalog for offline training. Keep runtime ground truth in poi_index.json.",
+	"items": [
+		{
+			"id": "poi-gothia-towers",
+			"names": { "en": "Gothia Towers", "sv": "Gothia Towers" },
+			"tags": ["hotel","towers","modern","landmark"],
+			"description": "A landmark hotel complex next to Liseberg in central Gothenburg.",
+			"position": { "x": -3390.2416642762723, "y": 287.15912288131153, "z": -14438.86500958867 }
+		},
+		{
+			"id": "poi-skandinavium",
+			"names": { "en": "Skandinavium", "sv": "Skandinavium" },
+			"tags": ["arena","stadium","events","sports"],
+			"description": "Indoor arena in Gothenburg, opened in 1971.",
+			"position": { "x": -3625.095663323501, "y": -1123.6745876652326, "z": -5542.937011876325 }
+		},
+		{
+			"id": "poi-lake",
+			"names": { "en": "Lake", "sv": "Sjö" },
+			"tags": ["nature","water","lake","outdoors"],
+			"description": "Test lake location.",
+			"position": { "x": 396110.74029553565, "y": 2506.999999999989, "z": 210767.29830655112 }
+		}
+	]
+}
+
+

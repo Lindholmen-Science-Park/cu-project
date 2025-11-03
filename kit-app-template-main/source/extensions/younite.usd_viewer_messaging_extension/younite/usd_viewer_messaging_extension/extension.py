@@ -153,6 +153,37 @@ class Extension(omni.ext.IExt):
                 
         except Exception as e:
             print(f"Failed to initialize router/services: {e}")
+        
+        # Subscribe to AI action events (e.g., teleportRequest)
+        try:
+            import carb.eventdispatcher as _ed
+            ed = _ed.get_eventdispatcher()
+            import omni.kit.app as _kit_app
+            _kit_app.register_event_alias(carb.events.type_from_string("teleportRequest"), "teleportRequest")
+
+            def _on_teleport(evt):
+                try:
+                    payload = getattr(evt, 'payload', {}) or {}
+                    pos = payload.get('position')
+                    name = payload.get('location_name')
+                    # Prefer coordinates if provided
+                    if pos and all(k in pos for k in ('x','y','z')):
+                        self._teleport_to(float(pos['x']), float(pos['y']), float(pos['z']))
+                        print(f"[AI] ✓ Teleported to coordinates: {pos}")
+                    else:
+                        # TODO: geocode location_name to coordinates; for now, ignore
+                        print(f"[AI] ⚠️ location_name provided but no coords: {name}")
+                except Exception as e:
+                    print(f"[AI] ❌ teleport handler error: {e}")
+
+            ed.observe_event(
+                observer_name="younite.usd_viewer_messaging_extension/ai/teleportRequest",
+                event_name="teleportRequest",
+                on_event=_on_teleport,
+                order=0,
+            )
+        except Exception as e:
+            print(f"[AI] Could not subscribe to teleportRequest: {e}")
     
     def _setup_webrtc_message_handler(self):
         """Set up handler for WebRTC data channel messages
@@ -1258,6 +1289,27 @@ class Extension(omni.ext.IExt):
         except Exception:
             pass
         return False
+
+    def _teleport_to(self, x: float, y: float, z: float):
+        try:
+            cct = getattr(self, '_nv_cct_interface', None)
+            cct_path = getattr(self, '_player_character_path', "/PlayerCharacter")
+            if not cct:
+                print("[AI] No CCT interface available; cannot teleport")
+                return False
+            # Try several API variants
+            for method in ("teleport", "set_position", "warp"):
+                if hasattr(cct, method):
+                    try:
+                        getattr(cct, method)(str(cct_path), float(x), float(y), float(z))
+                        return True
+                    except Exception:
+                        pass
+            print("[AI] Teleport APIs not available on CCT")
+            return False
+        except Exception as e:
+            print(f"[AI] Teleport failure: {e}")
+            return False
 
     def _drive_cct_move_with_local_input(self, dt: float, movement_state: dict):
         """Fallback: drive CCT set_move using our local input mapping when NVIDIA inputs aren't bound."""

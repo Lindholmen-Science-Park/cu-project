@@ -1,0 +1,8 @@
+{"input": "I want to see something modern", "tool_call": {"tool": "go_to", "arguments": {"id": "poi-gothia-towers"}}, "lang": "en"}
+{"input": "Näytä minulle areena", "tool_call": {"tool": "go_to", "arguments": {"id": "poi-skandinavium"}}, "lang": "fi"}
+{"input": "Visa mig en sjö", "tool_call": {"tool": "go_to", "arguments": {"id": "poi-lake"}}, "lang": "sv"}
+{"input": "Show me Gothia Towers in the morning", "tool_call": {"tool": "set_time_of_day", "arguments": {"time": "morning"}}, "lang": "en"}
+{"input": "Kesällä ilta", "tool_call": {"tool": "set_time_of_day", "arguments": {"season": "kesällä", "time": "ilta"}}, "lang": "fi"}
+{"input": "Describe Skandinavium", "tool_call": {"tool": "describe_location", "arguments": {"id": "poi-skandinavium"}}, "lang": "en"}
+
+

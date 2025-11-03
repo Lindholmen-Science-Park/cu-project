@@ -188,7 +188,7 @@ const UIControls: React.FC<UIControlsProps> = ({
                             </div>
                         </div>
 
-                        {/* Fog Controls - Only visible when weather is enabled */}
+						{/* Fog Controls - Only visible when weather is enabled */}
                         {showWeather && (
                             <div className="controls-menu-section">
                                 <h3 className="controls-menu-title fog-title">Simple Fog</h3>
@@ -218,6 +218,20 @@ const UIControls: React.FC<UIControlsProps> = ({
                                 </div>
                             </div>
                         )}
+
+						{/* AI Tour Guide */}
+						<div className="controls-menu-section">
+							<h3 className="controls-menu-title">AI Tour Guide</h3>
+							<div className="controls-menu-buttons">
+								<button
+									className={`controls-menu-button`}
+									onClick={() => { try { window.dispatchEvent(new CustomEvent('toggleChat')); } catch {} setIsMenuOpen(false); }}
+								>
+									<div className="controls-button-icon">💬</div>
+									<span>Open Chat</span>
+								</button>
+							</div>
+						</div>
 
                         {/* Movement Speed Controls */}
                         <div className="controls-menu-section">
