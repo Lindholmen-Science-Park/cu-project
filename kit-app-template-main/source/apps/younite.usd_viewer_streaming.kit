@@ -54,7 +54,7 @@ template_name = "omni.usd_viewer"
 # UI controls (slider, fog, sky) handled via direct WebRTC callback + Events 2.0
 "omni.ujitso.client" = {}  # UJITSO client for geometry streaming
 "omni.kit.environment.core" = {}  # Required for dynamic sky controls (TimeOfDay, CloudCoverage, etc.)
-"younite.waypoint_customization_extension" = {}  # Waypoint customization extension
+# "younite.waypoint_customization_extension" = {}  # DISABLED - Custom waypoint extension removed
 
 [settings.persistent.app]
 viewport.autoFrame.mode = "never"  # Disable auto framing to prevent camera issues
@@ -180,14 +180,16 @@ renderer.multiGpu.enabled = true
 rendergraph.maxFramesInFlight = 2
 rtx-transient.dlssg.enabled=true  # Enable DLSS for better performance and quality
 
-# Disable waypoint click-to-navigate to allow custom handling
-[settings.exts."omni.kit.waypoint.core"]
-enable_hotkeys = true
-show_icons = true
+# WAYPOINT SETTINGS COMMENTED OUT - TEMPORARILY DISABLED
+# # Basic waypoint settings - default behavior enabled
+# [settings.exts."omni.kit.waypoint.core"]
+# enable_hotkeys = true
+# show_icons = true
+# 
+# # Enable waypoint navigation (default behavior)
+# [settings.exts."omni.kit.viewport.navigation.waypoint"]
+# visible = true
 
-# Try to disable automatic navigation on click (if supported)
-[settings.exts."omni.kit.viewport.navigation.waypoint"]
-visible = true
 # GPU sharing settings for UE5 compatibility
 gpu.sharing.enabled = true  # Enable GPU sharing with UE5
 gpu.sharing.mode = "cooperative"  # Cooperative sharing mode
@@ -614,9 +616,9 @@ enabled = [
 	"omni.physx.cct",  # Character controller
 	"omni.physx.ui",  # Physics UI and debugging
 	"omni.timeline",  # Timeline integration
-	"omni.kit.waypoint.core",  # Required for waypoint support - loads waypoints from USD files
+	# "omni.kit.waypoint.core",  # DISABLED - Waypoint support temporarily disabled
 	"omni.kit.window.console",
-	"younite.waypoint_customization_extension",  # Custom waypoint tooltips and UI
+	# "younite.waypoint_customization_extension",  # DISABLED - Custom waypoint extension removed
 	"younite.lod_management_extension",
 	# "younite.distance_culling_extension",  # DISABLED - Custom distance culling extension disabled
 	"younite.usd_viewer_setup_extension",
