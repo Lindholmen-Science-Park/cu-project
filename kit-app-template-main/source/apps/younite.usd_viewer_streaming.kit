@@ -11,28 +11,149 @@
 [package]
 title = "Younite USD Viewer Streaming"
 version = "0.1.0"
-description = "Configuration for streaming deployments of Younite USD Viewer"
-keywords = ["experience", "app", "dev", "streaming"]
-template_name = "omni.streaming_configuration"
+description = "Streaming application for Younite USD content with PhysX character controller"
+keywords = ["experience", "app", "streaming"]
+template_name = "omni.usd_viewer"
 
 [dependencies]
-"younite.usd_viewer" = {}  # Application kit file
+"omni.anim.curve.core" = {}
+"omni.anim.timeline" = {}
+"omni.graph.action" = {}
+"omni.graph.nodes" = {}
+"omni.graph.scriptnode" = {}
+"omni.graph.ui_nodes" = {}
+"omni.hydra.rtx" = {}
+"omni.hydra.usdrt_delegate" = {}
+"omni.kit.manipulator.camera" = {}
+"omni.kit.renderer.core" = {}
+"omni.kit.sequencer.core" = {}
+"omni.kit.stage_template.core" = { version = "1.1.22" }
+"omni.kit.stage_templates" = { version = "2.0.1" }
+"omni.kit.commands" = { version = "1.4.10" }
+"omni.kit.actions.core" = { version = "1.0.0" }
+"omni.kit.primitive.mesh" = { version = "1.0.17" }
+"omni.usd" = {}
+"omni.kit.uiapp" = {}
+"omni.kit.viewport.utility" = {}
+"omni.kit.viewport.window" = {}
+"omni.no_code_ui.bundle" = {}
+"omni.ujitso.client" = {}
+"omni.usd_viewer.samples" = {}
+"usdrt.scenegraph" = {}
+"omni.physx.bundle" = {}
+"omni.physx.cct" = {}
+"omni.physx.ui" = {}
+"omni.timeline" = {}
+"younite.usd_viewer_setup_extension" = { order = 1000 }
 "omni.kit.livestream.app" = {}  # Livestream extension
+"omni.kit.livestream.webrtc" = {}  # WebRTC streaming server
+# Enable legacy messaging router to deliver UI custom messages in local mode
+"omni.kit.livestream.messaging" = {}
+# omni.kit.livestream.messaging REMOVED - using direct WebRTC message handling via Events 2.0
+# Movement handled by PhysX character controller + carb.input (WASD automatic forwarding)
+# UI controls (slider, fog, sky) handled via direct WebRTC callback + Events 2.0
 "omni.ujitso.client" = {}  # UJITSO client for geometry streaming
 "omni.kit.environment.core" = {}  # Required for dynamic sky controls (TimeOfDay, CloudCoverage, etc.)
 "younite.waypoint_customization_extension" = {}  # Waypoint customization extension
 
+[settings.persistent.app]
+viewport.autoFrame.mode = "never"  # Disable auto framing to prevent camera issues
+viewport.defaults.tickRate = 60  # Lock to 60fps
+viewport.noPadding = true  # Remove default frame around viewport
+
+[settings.persistent.exts]
+"omni.kit.window.sequencer".useSequencerCamera = true  # Sequencer Camera Sync ON
+
+[settings.persistent]
+metricsAssembler.showUnitsOverlay = false
+omnigraph.useSchemaPrims = true
+omnigraph.disablePrimNodes = false
+rtx.mdltranslator.distillMaterial = false  # Render Preferences - Material Distilling OFF for better quality
+rtx-transient.resourcemanager.enableTextureStreaming = true  # Texture Streaming
+
 [settings.app]
-auto_load_usd = "./source/data/streaming_stage.usda"  # Auto-load the streaming stage with Player camera settings
+titleVersion = "0.1.0"
+auto_load_usd = "./source/data/mastah.usda"  # Load mastah.usda which references main_scene.usda
 content.emptyStageOnStart = false  # Don't create empty stage, we'll load our USD file
-fastShutdown = true
-name = "Younite USD Viewer Streaming"  # Application Display Name
-renderer.resolution.height = 1080
+fastShutdown = true  # Skip long full shutdown and exit quickly
+livestream.allowResize = 1
+livestream.skipCapture = 1  # livestream skipCapture ON for local streaming
+name = "Younite USD Viewer Streaming"
 renderer.resolution.width = 1920
+renderer.resolution.height = 1080
+useFabricSceneDelegate = true  # Turn on the Fabric scene delegate by default
+enableDeveloperWarnings = true  # Enable developer warnings for better debugging
 window.height = 1080
 window.width = 1920
-livestream.allowResize = 1
-livestream.skipCapture = 1
+
+[settings.log]
+level = "info"  # Enable info level logging
+console = true  # Enable console logging
+# Suppress deprecation warnings - should be minimal with new Events 2.0 system
+suppressDeprecationWarnings = true  # Suppress deprecation warnings
+enableEventStreamWarnings = false  # Disable event stream deprecation warnings
+# Additional warning suppression
+suppressCarbWarnings = true  # Suppress carb deprecation warnings
+suppressEventStreamWarnings = true  # Suppress event stream warnings
+# Suppress messaging extension warnings
+suppressMessageBusWarnings = true  # Suppress message bus deprecation warnings
+suppressLivestreamWarnings = true  # Suppress livestream extension warnings
+
+# Modern Events 2.0 system - movement handled by PhysX character controller, custom messages by WebRTC data channel
+
+[settings.app.environment]
+name = "Younite USD Viewer Streaming"
+
+[settings.app.usdrt.population.utils]
+mergeInstances = false
+mergeMaterials = false
+
+[settings.app.viewport.defaults]
+fillViewport = true
+guide.grid.visible = false
+guide.axis.visible = false
+hud.visible = false
+scene.cameras.visible = true
+scene.lights.visible = true
+
+[settings.app.exts.folders]
+'++' = [  # Search paths for extensions.
+    "${app}/../exts",
+    "${app}/../extensions",
+    "${app}/../extscache/"
+]
+
+[settings.app.file]
+ignoreUnsavedOnExit = true  # enable quitting without confirmation
+
+[settings.app.font]
+file = "${fonts}/OpenSans-SemiBold.ttf"
+size = 16
+
+[settings.app.layout]  # this is a custom setting used in our app setup to choose the Layout
+name = "default"
+
+[settings.app."omni.graph.scriptnode"]
+opt_in = true
+
+[settings.app.window]
+title = "Younite USD Viewer Streaming"
+width = 1920
+height = 1080
+x = -1
+y = -1
+
+[settings.crashreporter.data]
+experience = "Younite USD Viewer Streaming"
+
+[settings.exts]
+"omni.kit.renderer.core".present.enabled = true  # Enable the present thread
+"omni.kit.renderer.core".present.presentAfterRendering = true  # Ensure the present thread waits for the rendering to complete
+"omni.kit.window.viewport".showContextMenu = false  # Disable context menu, viewer not editor.
+
+# Reduce messaging extension verbosity
+[settings.exts."omni.kit.livestream.messaging"]
+logLevel = "error"
 
 # Disable default environment to avoid texture path issues
 [settings.app.stage_templates]
@@ -40,9 +161,24 @@ defaultEnvironment = false  # Don't add default environment
 defaultLighting = false  # Don't add default lighting
 
 [settings]
+crashreporter.compressDumpFiles = true
 # Force RTX renderer for fog support
 renderer.active = "rtx"
 renderer.enabled = "rtx"
+# Comprehensive warning suppression
+carb.suppressDeprecationWarnings = true  # Suppress carb deprecation warnings
+carb.suppressEventStreamWarnings = true  # Suppress event stream warnings
+carb.suppressMessageBusWarnings = true  # Suppress message bus warnings
+system.suppressEventStreamWarnings = true  # Suppress event stream deprecation warnings
+system.suppressDeprecationWarnings = true  # Suppress system deprecation warnings
+# Events 2.0 compatibility settings
+events.suppressDeprecationWarnings = true  # Suppress Events 2.0 deprecation warnings
+events.enableLegacySupport = true  # Enable legacy event support
+# By default rtx is setup to be mgpu but in some context you might want to run on
+# a single gpu if so set this setting to false
+renderer.multiGpu.enabled = true
+rendergraph.maxFramesInFlight = 2
+rtx-transient.dlssg.enabled=true  # Enable DLSS for better performance and quality
 
 # Disable waypoint click-to-navigate to allow custom handling
 [settings.exts."omni.kit.waypoint.core"]
@@ -52,26 +188,96 @@ show_icons = true
 # Try to disable automatic navigation on click (if supported)
 [settings.exts."omni.kit.viewport.navigation.waypoint"]
 visible = true
-
-rtx.post.aa.op = 3
-rtx.verifyDriverVersion.enabled = false
 # GPU sharing settings for UE5 compatibility
 gpu.sharing.enabled = true  # Enable GPU sharing with UE5
 gpu.sharing.mode = "cooperative"  # Cooperative sharing mode
-gpu.sharing.maxMemoryUsage = 0.2  # Limit to 20% of GPU memory
+gpu.sharing.maxMemoryUsage = 0.15  # Limit to 15% of GPU memory
 gpu.contextSharing = true  # Enable GPU context sharing
 gpu.asyncOperations = true  # Enable async GPU operations
-# Idle state management
-livestream.enableIdleStateManagement = true  # Enable idle state management
+# High-quality GPU settings for better model quality
+rtx.hydra.geometrystreaming.gpuBudgetMB = 2048  # Increased to 2GB for better quality
+rtx.hydra.geometrystreaming.instanceBudget = 500000  # 5x more instances for better detail
+rtx-transient.scenedb.forceMaxTLASInstancesLimit = 500000  # Increased TLAS instances
+rtx-transient.scenedb.instanceBudget = 250000  # Increased scene database instances
+# Quality-focused GPU settings
+rtx.hydra.enableGPUSharing = false  # Disable GPU sharing for better quality
+rtx.hydra.gpuSharingMode = "exclusive"  # Exclusive GPU access for better quality
+rtx.hydra.maxGPUMemoryUsage = 0.6  # Increased to 60% of total GPU memory
+rtx.hydra.enableAsyncGPU = true  # Enable async GPU operations
+rtx.hydra.gpuContextSharing = false  # Disable context sharing for better quality
+
+rtx.post.aa.op = 3
+rtx.verifyDriverVersion.enabled = false
+# RTX Ambient Light Settings - Override inherited ambient lighting
+[settings.rtx.sceneDb]
+ambientLightIntensity = 0.0  # Completely disable ambient lighting
+ambientLightColor = [0, 0, 0]  # Black ambient color
+
+# RTX Dome Light Settings - Disable dome light ambient contribution
+[settings.rtx.domeLight]
+enabled = true  # Keep dome light for sky appearance
+intensity = 0.0  # Disable dome light intensity for ambient lighting
+
+# RTX Indirect Lighting Settings - Disable indirect lighting for true darkness
+[settings.rtx.indirectDiffuse]
+enabled = false  # Disable indirect diffuse lighting
+maxRayUnexposedIntensity = 0.0  # No indirect lighting contribution
+
+# RTX Direct Lighting Settings - Ensure only direct lighting from sun
+[settings.rtx.directLighting.sampledLighting]
+enabled = true  # Keep direct lighting from sun
+maxRayUnexposedIntensity = 1000.0  # Reduced intensity for night scenes
+
+[settings.exts."omni.appwindow"]
+listenF11 = false
+listenF7 = false
+
+[settings.telemetry]
+# Anonymous Kit application usage telemetry
+enableAnonymousData = true
+enableAnonymousAppName = true
+
+[settings.UJITSO]
+# UJITSO supports loading cached representations of assets.
+# These settings controls what is loaded from cache and where from.
+enabled = true	# Enable or disable the use of UJITSO cache.
+textures = true
+geometry = true
+materials = true
+datastore.localCachePath=""	# The absolute path to the root directory containing cached assets.
+readCacheWithAssetRoot=""	# The absolute path to the root directory containing the original non-cached assets.
+
+[settings.privacy]
+externalBuild = true
+
+# Tests
+################################
+[[test]]
+
+dependencies = [
+    "younite.usd_viewer_setup_extension.tests"
+]
+
+args = [
+	"--/app/window/width=480",
+    "--/app/window/height=480",
+    "--/app/extensions/registryEnabled=0", # Make sure we can run without registry and everything is precached
+]
+
+[template]
+type = "ApplicationTemplate" # Repo Template Metadata
 
 # UJITSO Geometry Streaming Settings - PROPER DISTANCE-BASED LOD (Documented Parameters Only)
 UJITSO.enabled = true  # Enable UJITSO client
 persistent.UJITSO.geometry = true  # Enable geometry streaming
 UJITSO.geometrystreaming.LODAutogenerate = true  # Auto-generate LODs
-UJITSO.geometrystreaming.LODReductionPerLevel = 0.01  # 1% reduction per LOD level (documented default)
-UJITSO.geometrystreaming.LODStopAtVertexCount = 10000  # Stop LOD generation at 10000 vertices (documented default)
-# Note: Only documented parameters are used for stability
-# Undocumented parameters removed to prevent issues
+UJITSO.geometrystreaming.LODReductionPerLevel = 0.15  # 15% reduction per LOD level (balanced)
+UJITSO.geometrystreaming.LODStopAtVertexCount = 5000  # Stop LOD generation at 5000 vertices (standard threshold)
+UJITSO.geometrystreaming.forceLODGeneration = false  # Don't force LOD generation for simple objects
+UJITSO.geometrystreaming.minLODDistance = 50.0  # Start LOD at 50 units (keep close objects detailed)
+UJITSO.geometrystreaming.maxLODDistance = 1000.0  # Maximum LOD distance (standard range)
+UJITSO.geometrystreaming.LODMaxLevels = 4  # Standard LOD levels
+UJITSO.geometrystreaming.LODBias = 2.0  # Strong bias towards higher quality LODs (keep close objects detailed)
 
 livestream.idleTimeout = 30000  # 30 seconds idle timeout
 livestream.enableIdleRecovery = true  # Enable idle state recovery
@@ -94,6 +300,9 @@ maxPushStreamDataAttempts = 5  # Increased attempts to push stream data
 webrtc.logLevel = "critical"  # Only log critical errors
 webrtc.enableErrorLogging = false  # Disable error logging to prevent spam
 webrtc.enabled = true  # Enable WebRTC streaming
+# Suppress deprecation warnings from livestream messaging
+messaging.suppressDeprecationWarnings = true  # Suppress deprecation warnings
+messaging.enableEventTracing = false  # Disable event tracing to reduce warnings
 webrtc.port = 49100  # WebRTC signaling port (base port)
 webrtc.mediaPort = 49101  # WebRTC media port (base port)
 webrtc.portRange = "49100-49200"  # Port range for multiple instances
@@ -154,7 +363,7 @@ maxRayUnexposedIntensity = 0.0  # No indirect lighting contribution
 enabled = true  # Keep direct lighting from sun
 maxRayUnexposedIntensity = 1000.0  # Reduced intensity for night scenes
 
-# RTX renderer is already set globally above
+[settings.rtx]
 
 [settings.app.rendergraph]
 # Multi-user renderer optimizations
@@ -164,6 +373,12 @@ enableAsyncRendering = true  # Enable async rendering for better performance
 enableFramePacing = true  # Enable frame pacing for consistent FPS
 targetFPS = 60  # Target FPS for game-like experience
 enableAdaptiveRendering = true  # Enable adaptive rendering based on load
+
+# Path Tracing Settings - Documented Parameters Only
+rtx.pathtracing.spp = 1  # Samples per pixel per frame
+rtx.pathtracing.totalSpp = 256  # Total accumulation cap (reduced from 1024)
+rtx.pathtracing.maxBounces = 6  # Reduced from 8 for better performance
+rtx.pathtracing.fireflyFilter.enabled = true  # Enable firefly filtering
 
 [settings.exts."omni.kit.renderer.core"]
 present.enabled = true  # Enable the present thread
@@ -176,6 +391,8 @@ renderer.errorRecoveryTimeout = 5000  # Error recovery timeout in ms
 [settings.exts."omni.kit.livestream.app"]
 # Primary stream settings
 primaryStream.enableEventTracing = false  # Disable ETLI to reduce error logging
+
+# Using direct WebRTC data channel with Events 2.0 - no deprecated messaging extension needed
 
 [settings.exts."omni.kit.livestream.webrtc"]
 # Multi-user WebRTC plugin settings for game-like environment
@@ -206,14 +423,21 @@ rtx.hydra.geometrystreaming.gpuBudgetPriority = 0.5  # 50/50 split as recommende
 /rtx-transient/resourcemanager/texturestreaming/streamingBudgetMB = 200  # 200 MB per request
 /rtx-transient/hydra/geometrystreaming/streamingBudgetMB = 250  # 250 MB per geometry request
 
-# Path Tracing Settings - Documented Parameters Only
-rtx.pathtracing.spp = 1  # Samples per pixel per frame
-rtx.pathtracing.totalSpp = 256  # Total accumulation cap (reduced from 1024)
-rtx.pathtracing.maxBounces = 6  # Reduced from 8 for better performance
-rtx.pathtracing.fireflyFilter.enabled = true  # Enable firefly filtering
-
-# Note: Removed unsupported parameters for stability
+# Note: Path Tracing settings are defined earlier in [settings.app.rendergraph] section
 # Only documented RTX and UJITSO parameters are used
+
+# Warning suppression settings
+[settings.warnings]
+# Suppress specific warning categories
+suppressDeprecationWarnings = true
+suppressEventStreamWarnings = true
+suppressMessageBusWarnings = true
+suppressCarbWarnings = true
+suppressPythonWarnings = true
+suppressIObjectWarnings = true
+suppressUJITSOWarnings = true
+suppressNVMLWarnings = true
+suppressArchitectureWarnings = true
 
 # System stability settings - Optimized for UE5 coexistence
 [settings.system]
@@ -235,6 +459,72 @@ system.exceptionTimeout = 3000  # Faster exception timeout
 # Log level control - Enable verbose logging for debugging
 system.logLevel = "verbose"  # Enable verbose logging for debugging
 system.enableErrorLogging = true  # Enable error logging for monitoring
+# Suppress deprecation warnings
+system.suppressDeprecationWarnings = true  # Suppress deprecation warnings
+system.suppressEventStreamWarnings = true  # Suppress event stream warnings
+system.suppressMessageBusWarnings = true  # Suppress message bus warnings
+# Carb-specific warning suppression
+carb.suppressDeprecationWarnings = true  # Suppress carb deprecation warnings
+carb.suppressEventStreamWarnings = true  # Suppress carb event stream warnings
+carb.suppressMessageBusWarnings = true  # Suppress carb message bus warnings
+carb.suppressPythonWarnings = true  # Suppress carb python warnings (IObject conversion)
+
+# Console severity filtering to suppress warnings (dev profile only)
+[settings.app.console]
+minSeverity = "error"  # Only show errors, suppress warnings
+
+# Additional carb warning suppression
+[settings.carb]
+suppressDeprecationWarnings = true
+suppressEventStreamWarnings = true
+suppressMessageBusWarnings = true
+suppressPythonWarnings = true
+suppressIObjectWarnings = true  # Suppress IObject conversion warnings
+
+# Global log level suppression
+[settings.log]
+level = "error"  # Only show errors, suppress warnings
+suppressWarnings = true
+# Suppress specific warning categories
+suppressDeprecationWarnings = true
+suppressEventStreamWarnings = true
+suppressMessageBusWarnings = true
+suppressCarbWarnings = true
+suppressPythonWarnings = true
+
+# Messaging extension removed - using Events 2.0 directly
+
+# MDL compiler warning suppression  
+[settings.exts."rtx.neuraylib.plugin"]
+# Note: ProceduralSky.mdl warnings are from external Omniverse asset and cannot be suppressed
+# These are harmless compilation warnings about unused functions
+logLevel = "error"  # Only log errors, suppress warnings where possible
+
+# UJITSO warning suppression
+[settings.exts."rtx.materialdb.plugin"]
+suppressUJITSOWarnings = true  # Suppress UJITSO agent warnings
+logLevel = "error"  # Only log errors, not warnings
+
+[settings.exts."omni.hydra"]
+suppressUJITSOWarnings = true  # Suppress UJITSO agent warnings
+logLevel = "error"  # Only log errors, not warnings
+
+[settings.exts."gpu.foundation.plugin"]
+suppressUJITSOWarnings = true  # Suppress UJITSO agent warnings
+logLevel = "error"  # Only log errors, not warnings
+
+# GPU warning suppression
+[settings.exts."carb.cudainterop.plugin"]
+suppressNVMLWarnings = true  # Suppress NVML device warnings
+logLevel = "error"  # Only log errors, not warnings
+
+[settings.exts."gpu.foundation.plugin"]
+suppressArchitectureWarnings = true  # Suppress device architecture warnings
+logLevel = "error"  # Only log errors, not warnings
+
+# Enable event tracing for WebRTC to see actual event names
+[settings.exts."omni.kit.livestream.app"]
+primaryStream.enableEventTracing = true  # Enable event tracing to see actual event names
 # Session management for game-like environment
 system.enableSessionManagement = true  # Enable session management
 system.maxSessions = 50  # Maximum concurrent sessions
@@ -263,6 +553,7 @@ registryEnabled = true
 supportedTargets.platform = []  # Skip checking supported platform/config when building
 excluded = [
     "omni.kit.developer.bundle",
+    # "omni.kit.livestream.messaging",  # enabled to route UI messages in local mode
     # "omni.kit.stage_templates",  # Re-enabled for physics extensions
 ]
 
@@ -271,7 +562,9 @@ folders.'++' = [  # Search paths for extensions.
     "${app}/../exts",
     "${app}/../extensions",
     "${app}/../apps",
-    "${app}/../extscache"
+    "${app}/../extscache",
+    "${kit}/exts",
+    "${kit}/extscache"
 ]
 
 [settings.app.file]
@@ -304,7 +597,6 @@ enabled = [
 	"omni.kit.environment.core-1.3.22",  # Required for dynamic sky - same version as Composer
 	"omni.kit.livestream.app-8.0.4",
 	"omni.kit.livestream.core-8.0.2",
-	"omni.kit.livestream.messaging-1.1.1",
 	"omni.kit.livestream.webrtc-8.0.7",
 	"omni.kit.sequencer.core-108.1.0",
 	"omni.kit.sequencer.usd-108.1.0",
@@ -321,13 +613,13 @@ enabled = [
 	"omni.physx.bundle",  # Character controller and physics extensions
 	"omni.physx.cct",  # Character controller
 	"omni.physx.ui",  # Physics UI and debugging
-	"omni.timeline",
+	"omni.timeline",  # Timeline integration
 	"omni.kit.waypoint.core",  # Required for waypoint support - loads waypoints from USD files
+	"omni.kit.window.console",
 	"younite.waypoint_customization_extension",  # Custom waypoint tooltips and UI
 	"younite.lod_management_extension",
 	# "younite.distance_culling_extension",  # DISABLED - Custom distance culling extension disabled
 	"younite.usd_viewer_setup_extension",
-	"younite.physics_controller_extension",
 ]
 
 ########################################################################################################################

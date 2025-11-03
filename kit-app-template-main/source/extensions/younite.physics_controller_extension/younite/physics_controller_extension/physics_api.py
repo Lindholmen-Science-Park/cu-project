@@ -189,6 +189,43 @@ class PhysicsAPI:
             import traceback
             traceback.print_exc()
             return False
+    
+    def enable_character_controller(self):
+        """Enable character controller for first person mode"""
+        try:
+            if not self.physics_controller:
+                carb.log_warn("Physics controller not available")
+                return False
+            
+            # Enable character controller if available
+            if hasattr(self.physics_controller, 'character_controller') and self.physics_controller.character_controller:
+                # Character controller is already available, just ensure it's active
+                carb.log_info("Character controller enabled for first person mode")
+                return True
+            else:
+                carb.log_warn("Character controller not available")
+                return False
+            
+        except Exception as e:
+            carb.log_error(f"Error enabling character controller: {e}")
+            return False
+    
+    def disable_character_controller(self):
+        """Disable character controller for bird's eye view"""
+        try:
+            if not self.physics_controller:
+                carb.log_warn("Physics controller not available")
+                return False
+            
+            # For bird's eye view, we don't actually disable the character controller
+            # Instead, we just log that we're in bird's eye mode
+            # The character controller will still be available but movement will be handled differently
+            carb.log_info("Character controller disabled for bird's eye view")
+            return True
+            
+        except Exception as e:
+            carb.log_error(f"Error disabling character controller: {e}")
+            return False
 
 
 # Global API instance

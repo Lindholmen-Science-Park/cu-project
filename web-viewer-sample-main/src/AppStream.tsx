@@ -12,7 +12,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { AppStreamer, StreamEvent, StreamProps, DirectConfig, GFNConfig, StreamType } from '@nvidia/omniverse-webrtc-streaming-library';
 import StreamConfig from '../stream.config.json';
-import MovementControls from './MovementControls';
+// REMOVED: import MovementControls from './MovementControls';  // No longer needed - AppStreamer handles input automatically
 import InteractionButtons from './InteractionButtons';
 
 
@@ -103,6 +103,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                     width: 1920,
                     height: 1080,
                     fps: 60,
+                    // Input capture handled via click handler (pointer/keyboard lock)
                     onUpdate: (message: StreamEvent) => onUpdate(message),
                     onStart: (message: StreamEvent) => onStart(message),
                     onCustomEvent: (message: any) => onCustomEvent(message),
@@ -141,6 +142,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                     width: 1920,
                     height: 1080,
                     fps: 60, // Increased FPS for better game-like experience
+                    // Input capture handled via click handler (pointer/keyboard lock)
                     onUpdate: (message: StreamEvent) => onUpdate(message),
                     onStart: (message: StreamEvent) => onStart(message),
                     onCustomEvent: (message: any) => onCustomEvent(message),
@@ -199,20 +201,28 @@ const AppStream: React.FC<AppStreamProps> = ({
     }, [sessionId, backendUrl, signalingserver, signalingport, mediaserver, mediaport, accessToken]);
 
     useEffect(() => {
-        if (streamReady) {
-            const player = document.getElementById("gfn-stream-player-video") as HTMLVideoElement;
-            if (player) {
-                player.tabIndex = -1;
-                player.playsInline = true;
-                player.muted = true;
-                player.play();
-            }
+        if (!streamReady) return;
+        // GFN player extras
+        const gfnPlayer = document.getElementById("gfn-stream-player-video") as HTMLVideoElement | null;
+        if (gfnPlayer) {
+            gfnPlayer.tabIndex = -1;
+            gfnPlayer.playsInline = true;
+            gfnPlayer.muted = true;
+            gfnPlayer.play().catch(() => {});
+        }
+        // Ensure the direct video element can receive focus for keyboard events
+        const video = document.getElementById('remote-video') as HTMLVideoElement | null;
+        if (video) {
+            try { (video as any).tabIndex = 0; } catch {}
+            try { video.focus(); } catch {}
         }
     }, [streamReady]);
 
+    // No pointer/keyboard lock; inputs remain free for desktop/mobile
+
     const onStart = (message: any) => {
         if (message.action === 'start' && message.status === 'success' && !streamReady) {
-            console.info('streamReady');
+            console.info('streamReady - AppStreamer will handle input automatically');
             setStreamReady(true);
             // Make AppStreamer globally available for camera switching
             (window as any).AppStreamer = AppStreamer;
@@ -239,7 +249,8 @@ const AppStream: React.FC<AppStreamProps> = ({
     }
 
     const onCustomEvent = (message: any) => {
-        // Pass the event to the parent handler
+        // Handle only non-input events (weather, interactions, etc.)
+        // Movement is handled automatically by AppStreamer → WebRTC → carb.input
         handleCustomEvent(message);
         
         // Also dispatch a custom event for InteractionButtons to listen to
@@ -249,34 +260,25 @@ const AppStream: React.FC<AppStreamProps> = ({
         window.dispatchEvent(customEvent);
     }
 
-    // Handle movement commands
-    const handleMovement = (movement: any) => {
+    // Send custom messages (weather, interactions) via WebRTC data channel
+    const sendCustomMessage = (eventType: string, payload: any) => {
         try {
-            // Send movement command to the streaming application
             const message = {
-                event_type: 'movement',
-                payload: {
-                    forward: movement.forward,
-                    backward: movement.backward,
-                    left: movement.left,
-                    right: movement.right,
-                    up: movement.up,
-                    down: movement.down,
-                    rotateLeft: movement.rotateLeft,
-                    rotateRight: movement.rotateRight,
-                    speed: movement.speed
-                }
+                event_type: eventType,
+                payload: payload
             };
             AppStreamer.sendMessage(JSON.stringify(message));
         } catch (error) {
-            console.warn('Failed to send movement command:', error);
+            console.warn('Failed to send custom message:', error);
         }
     };
 
-    // Mouse look functionality disabled
-    const handleMouseLook = (deltaX: number, deltaY: number) => {
-        // Mouse look disabled to prevent cursor capture
-    };
+    // Make sendCustomMessage available globally for other components
+    useEffect(() => {
+        if (streamReady) {
+            (window as any).sendCustomMessage = sendCustomMessage;
+        }
+    }, [streamReady]);
 
 
     const source = StreamConfig.source;
@@ -323,15 +325,13 @@ const AppStream: React.FC<AppStreamProps> = ({
                 />
                 <audio id="remote-audio" muted></audio>
                 <h3 style={{ visibility: 'hidden' }} id="message-display">...</h3>
-                   <MovementControls
-                       isActive={streamReady}
-                       onMovement={handleMovement}
-                       onMouseLook={handleMouseLook}
-                   />
-                   <InteractionButtons
-                       isActive={streamReady}
-                       onCustomEvent={handleCustomEvent}
-                   />
+                
+                {/* REMOVED: MovementControls - AppStreamer handles input automatically */}
+                
+                <InteractionButtons
+                    isActive={streamReady}
+                    onCustomEvent={handleCustomEvent}
+                />
             </div>
         );
     }

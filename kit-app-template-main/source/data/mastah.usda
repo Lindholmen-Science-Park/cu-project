@@ -7,8 +7,8 @@
                 double radius = 500
             }
             dictionary Perspective = {
-                double3 position = (-78739.66076486377, 29054.39749592835, 21746.92657969807)
-                double3 target = (11632.661021730615, -15692.04553408212, -10166.966903813518)
+                double3 position = (-13906.74267288251, 4777.126447958614, -17645.481544973904)
+                double3 target = (50416.49782556945, -37884.058021809215, 53595.76575037778)
             }
             dictionary Right = {
                 double3 position = (-50000, 0, 0)
@@ -34,6 +34,7 @@
             dictionary muteness = {
             }
         }
+        int refinementOverrideImplVersion = 0
         dictionary renderSettings = {
             double "rtx:directLighting:sampledLighting:maxRayUnexposedIntensity" = 6399.9990234375
             int "rtx:indirectDiffuse:maxBounces" = 3
@@ -57,76 +58,76 @@
 )
 
 def "main_scene" (
-    prepend references = @./scenes/main_scene.usda@
+    prepend references = @scenes/main_scene.usda@
 )
 {
-}
-
-def "Environment"
-{
-    custom string ground:material:path = "/Environment/Looks/Ground"
-    custom string ground:material:strength = "strongerThanDescendants"
-    custom string ground:type = "On"
-    custom double location:latitude = 60.1668
-    custom double location:longitude = 24.9412
-    custom float time:current = 14
-    custom float time:end = 19.985611
-    custom float time:start = 6.2158275
-    custom float weather:cloud_coverage = 0
-    custom bool weather:cumulus_enabled = 0
-    custom float weather:haze = 0
-
-    def Mesh "ground" (
-        prepend apiSchemas = ["MaterialBindingAPI"]
-    )
+    over "Skandinavium"
     {
-        float3[] extent = [(-5000, -5000, 0), (5000, 5000, 0)]
-        int[] faceVertexCounts = [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3]
-        int[] faceVertexIndices = [5, 0, 6, 1, 6, 0, 6, 1, 7, 2, 7, 1, 7, 2, 8, 3, 8, 2, 8, 3, 9, 4, 9, 3, 10, 5, 11, 6, 11, 5, 11, 6, 12, 7, 12, 6, 12, 7, 13, 8, 13, 7, 13, 8, 14, 9, 14, 8, 15, 10, 16, 11, 16, 10, 16, 11, 17, 12, 17, 11, 17, 12, 18, 13, 18, 12, 18, 13, 19, 14, 19, 13, 20, 15, 21, 16, 21, 15, 21, 16, 22, 17, 22, 16, 22, 17, 23, 18, 23, 17, 23, 18, 24, 19, 24, 18]
-        rel material:binding = </Environment/Looks/Ground> (
-            bindMaterialAs = "strongerThanDescendants"
-        )
-        normal3f[] normals = [(0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1)] (
-            interpolation = "faceVarying"
-        )
-        point3f[] points = [(-2500, -2500, 0), (-1250, -2500, 0), (0, -2500, 0), (1250, -2500, 0), (2500, -2500, 0), (-2500, -1250, 0), (-1250, -1250, 0), (0, -1250, 0), (1250, -1250, 0), (2500, -1250, 0), (-2500, 0, 0), (-1250, 0, 0), (0, 0, 0), (1250, 0, 0), (2500, 0, 0), (-2500, 1250, 0), (-1250, 1250, 0), (0, 1250, 0), (1250, 1250, 0), (2500, 1250, 0), (-2500, 2500, 0), (-1250, 2500, 0), (0, 2500, 0), (1250, 2500, 0), (2500, 2500, 0)]
-        bool primvars:isMatteObject = 0
-        texCoord2f[] primvars:st = [(-20.10899, -29.765083), (-7.6089993, -29.765093), (4.8910065, -29.765093), (17.391006, -29.765093), (29.891006, -29.765102), (-20.10899, -17.265083), (-7.6089897, -17.265093), (4.8910065, -17.265093), (17.39101, -17.265093), (29.89101, -17.265102), (-20.10899, -4.7650833), (-7.6089897, -4.765093), (4.8910103, -4.765093), (17.39101, -4.765093), (29.89101, -4.7651024), (-20.10899, 7.7349167), (-7.6089897, 7.734909), (4.891014, 7.734909), (17.39101, 7.734909), (29.89101, 7.7348976), (-20.10899, 20.234917), (-7.60898, 20.23491), (4.891014, 20.23491), (17.391014, 20.23491), (29.891014, 20.234898)] (
-            interpolation = "faceVarying"
-        )
-        int[] primvars:st:indices = [5, 0, 6, 1, 6, 0, 6, 1, 7, 2, 7, 1, 7, 2, 8, 3, 8, 2, 8, 3, 9, 4, 9, 3, 10, 5, 11, 6, 11, 5, 11, 6, 12, 7, 12, 6, 12, 7, 13, 8, 13, 7, 13, 8, 14, 9, 14, 8, 15, 10, 16, 11, 16, 10, 16, 11, 17, 12, 17, 11, 17, 12, 18, 13, 18, 12, 18, 13, 19, 14, 19, 13, 20, 15, 21, 16, 21, 15, 21, 16, 22, 17, 22, 16, 22, 17, 23, 18, 23, 17, 23, 18, 24, 19, 24, 18]
-        uniform token subdivisionScheme = "none"
-        token visibility = "inherited"
-        double3 xformOp:rotateXYZ = (-90, 0, 0)
-        double3 xformOp:translate = (0, 0, 0)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
-    }
-
-    def Scope "Looks"
-    {
-        def Material "Ground"
+        over "GotEvent_Scandinavium_Virtual_3D_tour_Main_Scene_03"
         {
-            token outputs:mdl:displacement.connect = </Environment/Looks/Ground/Shader.outputs:out>
-            token outputs:mdl:surface.connect = </Environment/Looks/Ground/Shader.outputs:out>
-            token outputs:mdl:volume.connect = </Environment/Looks/Ground/Shader.outputs:out>
-
-            def Shader "Shader"
+            over "Tomgrans_mark_ljusa_betongplattor001" (
+                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+            )
             {
-                uniform token info:implementationSource = "sourceAsset"
-                uniform asset info:mdl:sourceAsset = @../../_build/windows-x86_64/release/extscache/omni.kit.environment.core-1.3.22/data/Ground.mdl@
-                uniform token info:mdl:sourceAsset:subIdentifier = "Ground"
-                token outputs:out (
-                    renderType = "material"
-                )
+                uniform token physics:approximation = "none"
+                bool physics:collisionEnabled = 1
             }
         }
     }
+}
 
+def Capsule "PlayerCharacter" (
+    prepend apiSchemas = ["PhysxCharacterControllerAPI"]
+)
+{
+    uniform token axis = "Y"
+    float3[] extent = [(-25, -50, -25), (25, 50, 25)]
+    double height = 50
+    float physxCharacterController:stepOffset = 0.5
+    uniform token physxCharacterController:upAxis = "Y"
+    double radius = 25
+    custom bool refinementEnableOverride = 1
+    custom int refinementLevel = 2
+    double3 xformOp:rotateXYZ = (0, -144.76279851329397, 0)
+    double3 xformOp:scale = (1, 1, 1)
+    double3 xformOp:translate = (-10032.508349293214, 504.7491079155037, -12781.623282846354)
+    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+
+    def "first_person_camera" (
+        prepend references = @cameras/player/first_person_camera.usda@
+    )
+    {
+    }
+}
+
+def Xform "Environment"
+{
     def Xform "sky" (
-        prepend references = @https://omniverse-content-production.s3.us-west-2.amazonaws.com/Environments/2024_1/DomeLights/Dynamic/CumulusHeavy.usd@
+        prepend references = @https://omniverse-content-production.s3.us-west-2.amazonaws.com/Environments/2024_1/DomeLights/Dynamic/CumulusLight.usd@
     )
     {
         float3 xformOp:rotateZYX = (0, 0, 0)
+
+        over "Looks"
+        {
+            over "SkyMaterial"
+            {
+                over "Shader"
+                {
+                    float inputs:Azimuth = -95.65802
+                    custom float inputs:CloudCoverage = 0
+                    float inputs:DayOfYear = 100
+                    float inputs:Declination = 7.9998345
+                    float inputs:Elevation = 14.718034
+                    custom float inputs:haze = 0
+                    float inputs:Latitude = 51.426
+                    float inputs:Longitude = -0.985
+                    float inputs:NorthOrientation = 0
+                    float inputs:SHA = -76.39346
+                    float inputs:TimeOfDay = 6.93
+                }
+            }
+        }
 
         over "AxisNorth"
         {
@@ -134,11 +135,11 @@ def "Environment"
 
             over "AxisLatitude"
             {
-                double3 xformOp:rotateZYX = (0, 0, 60.1668)
+                double3 xformOp:rotateZYX = (0, 0, 51.426)
 
                 over "AxisSHA"
                 {
-                    double3 xformOp:rotateZYX = (150.34346559996118, 0, 0)
+                    double3 xformOp:rotateZYX = (256.3934655999612, 0, 0)
 
                     over "AxisDeclination"
                     {
@@ -146,7 +147,7 @@ def "Environment"
 
                         over "DistantLight"
                         {
-                            color3f inputs:color = (1, 0.98, 0.95)
+                            color3f inputs:color = (0.7423431, 0.62958664, 0.5119833)
                             float inputs:intensity = 5000
                         }
                     }
@@ -155,11 +156,11 @@ def "Environment"
 
             over "AxisAzimuth"
             {
-                double3 xformOp:rotateZYX = (0, 144.1155565100137, 0)
+                double3 xformOp:rotateZYX = (0, -95.65801753838966, 0)
 
                 over "AxisElevation"
                 {
-                    double3 xformOp:rotateZYX = (0, 0, 33.28683677269624)
+                    double3 xformOp:rotateZYX = (0, 0, 14.71803360499852)
                 }
             }
         }
@@ -167,28 +168,6 @@ def "Environment"
         over "DomeLight"
         {
             float3 xformOp:rotateZYX = (270, 0, 0)
-        }
-
-        over "Looks"
-        {
-            over "SkyMaterial"
-            {
-                over "Shader"
-                {
-                    float inputs:Azimuth = 144.11555
-                    custom float inputs:CloudCoverage = 0
-                    custom bool inputs:CumulusEnabled = 1
-                    float inputs:DayOfYear = 100
-                    float inputs:Declination = 7.9998345
-                    float inputs:Elevation = 33.28684
-                    custom float inputs:haze = 0
-                    float inputs:Latitude = 51.426
-                    float inputs:Longitude = -0.985
-                    float inputs:NorthOrientation = 0
-                    float inputs:SHA = 29.656534
-                    float inputs:TimeOfDay = 6.93
-                }
-            }
         }
     }
 }

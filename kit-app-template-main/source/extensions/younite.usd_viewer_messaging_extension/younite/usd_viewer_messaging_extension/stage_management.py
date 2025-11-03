@@ -13,26 +13,35 @@ from pxr import UsdGeom, Usd
 import carb
 import carb.dictionary
 import carb.events
+import carb.eventdispatcher
 import carb.settings
 import carb.tokens
 import omni.client.utils
 import omni.ext
 import omni.usd
 import omni.kit.app
-import omni.kit.livestream.messaging as messaging
-from omni.kit.viewport.utility import get_active_viewport_camera_string
-from .movement_handler import MovementHandler
+# Modern WebRTC messaging - no longer using deprecated messaging extension
+from omni.kit.viewport.utility import get_active_viewport_camera_string, get_active_viewport
 
 class StageManager:
-    """This class manages the stage and its related events."""
+    """This class manages the stage and its related events using Events 2.0 and PhysX character controller."""
     def __init__(self):
         # Internal messaging state
         self._is_external_update: bool = False
         self._camera_attrs = {}
         self._subscriptions = []
+        self._webrtc_connected: bool = False  # Track WebRTC connection state
         
-        # Initialize movement handler
-        self._movement_handler = MovementHandler()
+        # Movement is now handled by the modern movement controller in extension.py
+        # No need for old movement handler initialization
+        
+        # Physics controller extension removed; keep placeholders
+        self._physics_api = None
+        self._physics_controller = None
+        
+        # Camera mode state
+        self._current_camera_mode = "firstPerson"  # "firstPerson" or "birdEye"
+        self._character_controller_enabled = True  # Character controller is enabled by default
 
         # -- register outgoing events/messages
         outgoing = [
@@ -48,59 +57,111 @@ class StageManager:
             "cameraViewSwitchResponse",
             # player interaction events
             "playerInteractionEvent",
+            # physics control response
+            "physicsControlResponse",
         ]
 
-        for o in outgoing:
-            messaging.register_event_type_to_send(o)
+        # Modern WebRTC messaging - no need to register with deprecated messaging extension
+        carb.log_info("Using modern WebRTC messaging - events will be sent via data channel")
             
 
-        # -- register incoming events/messages
-        incoming = {
-            # request to get children of a prim
-            'getChildrenRequest': self._on_get_children,
-            # request to select a prim
-            'selectPrimsRequest': self._on_select_prims,
-            # request to make primitives pickable
-            'makePrimsPickable': self._on_make_pickable,
-            # request to make primitives pickable
-            'resetStage': self._on_reset_camera,
-            # request to switch camera view
-            'cameraViewSwitchRequest': self._on_camera_view_switch,
-            # physics control request
-            'physicsControlRequest': self._on_physics_control,
-            # movement commands
-            'movement': self._on_movement_command,
-            # mouse look commands
-            'mouseLook': self._on_mouse_look_command,
-            # teleport confirmation
-            'teleportConfirmation': self._on_teleport_confirmation,
-            # test button click
-            'test_button_clicked': self._on_test_button_clicked,
-            # UI interaction events
-            'ui_interaction': self._on_ui_interaction,
-            # movement speed change
-            'movementSpeedChange': self._on_movement_speed_change,
-            # fog control request
-            'fogControlRequest': self._on_fog_control,
-            # sky control request
-            'skyControlRequest': self._on_sky_control,
-        }
+        # Incoming app-level message subscriptions moved to MessagingRouter
+        # Note: skyControlRequest handler (_on_sky_control) is kept here as it needs direct stage access
 
-        for event_type, handler in incoming.items():
-            self._subscriptions.append(
-                omni.kit.app.get_app().get_message_bus_event_stream().
-                create_subscription_to_pop_by_type(
-                    carb.events.type_from_string(event_type), handler
-                )
-            )
-
-        # -- subscribe to stage events
-        event_stream = omni.usd.get_context().get_stage_event_stream()
-        self._subscriptions.append(
-            event_stream.create_subscription_to_pop(self._on_stage_event)
+        # -- subscribe to stage events using Events 2.0
+        ed = carb.eventdispatcher.get_eventdispatcher()
+        stage_observer = ed.observe_event(
+            observer_name="younite.usd_viewer_messaging_extension/stage_management/stage_events",
+            event_name="omni.usd@stage_event",
+            on_event=self._on_stage_event,
+            order=0,
         )
+        self._subscriptions.append(stage_observer)
         
+        # -- subscribe to WebRTC connection events
+        self._setup_webrtc_connection_tracking()
         
+        # Physics extension decoupled; no connection
+    
+    def _setup_webrtc_connection_tracking(self):
+        """Setup WebRTC connection state tracking for safe messaging"""
+        # Listen for WebRTC connection events
+        ed = carb.eventdispatcher.get_eventdispatcher()
+        
+        # Subscribe to multiple possible WebRTC connection event names
+        connection_events = [
+            "omni.kit.livestream@connected",
+            "omni.kit.livestream@disconnected",
+            "omni.services.streamclient.webrtc@connected",
+            "omni.services.streamclient.webrtc@disconnected",
+            "webrtc_stream_client@connected",
+            "webrtc_stream_client@disconnected",
+        ]
+        
+        for name in connection_events:
+            try:
+                observer = ed.observe_event(
+                    observer_name=f"younite.usd_viewer_messaging_extension/webrtc_state/{name}",
+                    event_name=name,
+                    on_event=lambda e, n=name: print(f"🔌 {n} :: {e}"),
+                    order=0,
+                )
+                self._subscriptions.append(observer)
+                # print(f"✅ Subscribed to connection event: {name}")
+            except Exception as e:
+                print(f"❌ Failed to subscribe to {name}: {e}")
+        
+        # Keep the original handlers for backward compatibility
+        try:
+            observer_connected = ed.observe_event(
+                observer_name="younite.usd_viewer_messaging_extension/stage_management/webrtc_connected",
+                event_name="omni.kit.livestream@connected",
+                on_event=self._on_webrtc_connected,
+                order=0,
+            )
+            self._subscriptions.append(observer_connected)
+        except Exception as e:
+            print(f"❌ Failed to subscribe to original connected event: {e}")
+        
+        try:
+            observer_disconnected = ed.observe_event(
+                observer_name="younite.usd_viewer_messaging_extension/stage_management/webrtc_disconnected",
+                event_name="omni.kit.livestream@disconnected",
+                on_event=self._on_webrtc_disconnected,
+                order=0,
+            )
+            self._subscriptions.append(observer_disconnected)
+        except Exception as e:
+            print(f"❌ Failed to subscribe to original disconnected event: {e}")
+    
+    def _setup_webrtc_message_handling(self):
+        # Moved to MessagingRouter
+        pass
+    
+    def _connect_to_physics_api(self):
+        # No-op: physics extension decoupled; CCT and movement handled elsewhere
+        self._physics_api = None
+        self._physics_controller = None
+    
+    def _on_webrtc_connected(self, event):
+        """Handle WebRTC connection established"""
+        self._webrtc_connected = True
+        carb.log_info("WebRTC connection established - messaging enabled")
+    
+    def _on_webrtc_disconnected(self, event):
+        """Handle WebRTC connection lost"""
+        self._webrtc_connected = False
+        carb.log_info("WebRTC connection lost - messaging disabled")
+    
+    def _safe_dispatch_event(self, event_name, payload):
+        """Safely dispatch events using Events 2.0 implementation"""
+        try:
+            # Use Events 2.0 dispatcher for local events
+            ed = carb.eventdispatcher.get_eventdispatcher()
+            ed.dispatch_event(event_name, payload)
+            carb.log_info(f"Sent local event: {event_name}")
+        except Exception as e:
+            carb.log_error(f"Error dispatching event {event_name}: {e}")
 
     def get_children(self, prim_path, filters=None):
         """
@@ -149,27 +210,7 @@ class StageManager:
 
         return children
 
-    def _on_get_children(self, event: carb.events.IEvent) -> None:
-        """
-        Handler for the `getChildrenRequest` event
-        Collects a filtered collection of a given primitives children.
-        """
-        if event.type == carb.events.type_from_string("getChildrenRequest"):
-            carb.log_info(
-                "Received message to return list of a prim\'s children"
-            )
-            message_bus = omni.kit.app.get_app().get_message_bus_event_stream()
-            event_type = carb.events.type_from_string("getChildrenResponse")
-            children = self.get_children(
-                prim_path=event.payload["prim_path"],
-                filters=event.payload["filters"]
-            )
-            payload = {
-                "prim_path": event.payload["prim_path"],
-                "children": children
-            }
-            message_bus.dispatch(event_type, payload=payload)
-            message_bus.pump()
+    # getChildrenRequest is handled by MessagingRouter
 
     def _on_select_prims(self, event: carb.events.IEvent) -> None:
         """
@@ -180,7 +221,7 @@ class StageManager:
 
     def _on_stage_event(self, event):
         """
-        Hanles all stage related events.
+        Handles all stage related events.
 
         `omni.usd.StageEventType.SELECTION_CHANGED`:
             Informs the StreamerApp that the selection has changed.
@@ -211,386 +252,81 @@ class StageManager:
                 if camera_prim:
                     for attr in camera_prim.GetAttributes():
                         self._camera_attrs[attr.GetName()] = attr.Get()
-
-    def _on_reset_camera(self, event: carb.events.IEvent):
-        """
-        Handler for `resetStage` event.
-
-        Resets the camera back to values collected when the stage was opened.
-        A success message is sent if all attributes are succesfully reset, and error message is set otherwise.
-        """
-        if event.type == carb.events.type_from_string("resetStage"):
-            ctx = omni.usd.get_context()
-            stage = ctx.get_stage()
-            try:
-                if not stage:
-                    raise RuntimeError("No stage available for camera reset")
-
-                # Reset the camera.
-                # The camera lives on the session layer, which has a higher
-                # opinion than the root stage. So we need to explicitly target
-                # the session layer when resetting the camera's attributes.
-                camera_prim = stage.GetPrimAtPath(
-                    get_active_viewport_camera_string()
-                )
-                if not camera_prim:
-                    raise RuntimeError("Active camera prim not found")
-
-                edit_context = Usd.EditContext(
-                    stage, Usd.EditTarget(stage.GetSessionLayer())
-                )
-                with edit_context:
-                    for name, value in self._camera_attrs.items():
-                        attr = camera_prim.GetAttribute(name)
-                        attr.Set(value)
-            except Exception as e:
-                payload = {"result": "error", "error": str(e)}
-            else:
-                payload = {"result": "success", "error": ""}
-            message_bus = omni.kit.app.get_app().get_message_bus_event_stream()
-            event_type = carb.events.type_from_string("resetStageResponse")
-            message_bus.dispatch(event_type, payload=payload)
-            message_bus.pump()
-
-    def _on_make_pickable(self, event: carb.events.IEvent):
-        """
-        Handler for `makePrimsPickable` event.
-        Disabled to prevent object highlighting.
-        """
-        if event.type == carb.events.type_from_string("makePrimsPickable"):
-            message_bus = omni.kit.app.get_app().get_message_bus_event_stream()
-            event_type = carb.events.type_from_string("makePrimsPickableResponse")
-            
-            # Ensure nothing is pickable
-            ctx = omni.usd.get_context()
-            ctx.set_pickable("/", False)
-            
-            # Return success without making anything pickable
-            payload = {"result": "success", "error": ""}
-            message_bus.dispatch(event_type, payload=payload)
-            message_bus.pump()
-
-    def _on_camera_view_switch(self, event: carb.events.IEvent):
-        """
-        Handler for `cameraViewSwitchRequest` event.
-        
-        Switches camera view between first person and bird's eye cameras.
-        Sends 'cameraViewSwitchResponse' back to streamer with success status.
-        """
-        if event.type == carb.events.type_from_string("cameraViewSwitchRequest"):
-            try:
-                view_type = event.payload.get("viewType", "firstPerson")
-                carb.log_info(f"Camera view switch request: {view_type}")
                 
-                # Switch camera view based on type
-                success = self._switch_camera_view(view_type)
+                # Camera selection handled by messaging extension's CCT setup; no changes here
                 
-                # Send response
-                self._send_camera_view_response(success, "")
+                # Movement is now handled by modern movement controller
+                print("Movement handler initialization skipped - using modern controller")
                 
-            except Exception as e:
-                carb.log_error(f"Camera view switch error: {e}")
-                self._send_camera_view_response(False, str(e))
+                # Physics controller init removed
 
-    def _switch_camera_view(self, view_type):
-        """Switch camera view between first person and bird's eye"""
-        try:
-            from omni.kit.viewport.utility import get_active_viewport
-            import omni.usd
-            
-            # Get the USD context and stage
-            usd_context = omni.usd.get_context()
-            stage = usd_context.get_stage()
-            if not stage:
-                carb.log_warn("No USD stage found")
-                return False
-            
-            if view_type == "firstPerson":
-                # Switch to first person view (player camera)
-                camera_path = "/main_scene/Player/first_person_camera"
-                carb.log_info("Switching to first person view (player camera)")
-                
-            elif view_type == "birdEye":
-                # Switch to bird's eye view
-                camera_path = "/main_scene/Player/bird_eye_camera"
-                carb.log_info("Switching to bird's eye view")
-                
-            else:
-                carb.log_warn(f"Unknown view type: {view_type}")
-                return False
-            
-            # Check if camera exists
-            camera_prim = stage.GetPrimAtPath(camera_path)
-            if not camera_prim:
-                carb.log_warn(f"Camera not found at {camera_path}")
-                
-                # Debug: List all available prims to help diagnose the issue
-                carb.log_info("Available prims in stage:")
-                for prim in stage.Traverse():
-                    if "camera" in prim.GetName().lower() or "player" in prim.GetName().lower():
-                        carb.log_info(f"  Found prim: {prim.GetPath()}")
-                
-                # Try alternative paths
-                alternative_paths = [
-                    "/World/Player/bird_eye_camera",
-                    "/World/Player/first_person_camera", 
-                    "/main_scene/Player/bird_eye_camera",
-                    "/main_scene/Player/first_person_camera"
-                ]
-                
-                for alt_path in alternative_paths:
-                    alt_prim = stage.GetPrimAtPath(alt_path)
-                    if alt_prim:
-                        carb.log_info(f"Found camera at alternative path: {alt_path}")
-                        camera_path = alt_path
-                        camera_prim = alt_prim
-                        break
-                
-                if not camera_prim:
-                    return False
-            
-            # Get the active viewport and set the camera
-            viewport = get_active_viewport()
-            if not viewport:
-                carb.log_warn("No active viewport found")
-                return False
-            
-            # Set the active camera on the viewport
-            viewport.set_active_camera(camera_path)
-            
-            carb.log_info(f"Successfully switched to {view_type} view")
-            return True
-            
-        except Exception as e:
-            carb.log_error(f"Switch camera view error: {e}")
-            return False
+    # resetStage is handled by CameraService via MessagingRouter
 
-    def _send_camera_view_response(self, success, error_msg):
-        """Send camera view switch response message"""
-        try:
-            message_bus = omni.kit.app.get_app().get_message_bus_event_stream()
-            event_type = carb.events.type_from_string("cameraViewSwitchResponse")
-            payload = {"result": "success" if success else "error", "error": error_msg}
-            message_bus.dispatch(event_type, payload=payload)
-            message_bus.pump()
-        except Exception as e:
-            carb.log_error(f"Send camera view response error: {e}")
+    # makePrimsPickable is intentionally disabled; no handler here
 
-    def _on_physics_control(self, event: carb.events.IEvent):
-        """
-        Handler for `physicsControlRequest` event.
-        Controls physics simulation start/stop.
-        """
-        if event.type == carb.events.type_from_string("physicsControlRequest"):
-            try:
-                payload = event.payload
-                action = payload.get('action', 'start')
-                
-                carb.log_info(f"Physics control request: {action}")
-                
-                # Use simple physics handler
-                try:
-                    from younite.physics_controller_extension.physics_handler import handle_physics_request
-                    
-                    result = handle_physics_request(action)
-                    if result:
-                        carb.log_info(f"Physics {action} successful")
-                        self._send_physics_response(True, f"Physics {action} successful")
-                    else:
-                        carb.log_error(f"Physics {action} failed")
-                        self._send_physics_response(False, f"Physics {action} failed")
-                        
-                except ImportError:
-                    carb.log_error("Simple physics handler not available")
-                    self._send_physics_response(False, "Simple physics handler not available")
-                except Exception as e:
-                    carb.log_error(f"Error in physics control: {e}")
-                    self._send_physics_response(False, f"Error in physics control: {e}")
-                    
-            except Exception as e:
-                carb.log_error(f"Error handling physics control request: {e}")
+    # cameraViewSwitchRequest is handled by CameraService via MessagingRouter
 
-    def _send_physics_response(self, success, message):
-        """Send physics control response back to web viewer"""
-        try:
-            # Use message bus like camera response
-            message_bus = omni.kit.app.get_app().get_message_bus_event_stream()
-            event_type = carb.events.type_from_string("physicsControlResponse")
-            payload = {"result": "success" if success else "error", "message": message}
-            message_bus.dispatch(event_type, payload=payload)
-            message_bus.pump()
-            carb.log_info(f"Physics response sent: {payload}")
-        except Exception as e:
-            carb.log_error(f"Error sending physics response: {e}")
+    # _switch_camera_view moved to CameraService
 
-    def _on_movement_command(self, event: carb.events.IEvent):
-        """Handle movement command from web viewer"""
-        try:
-            # Extract movement data from payload
-            movement_data = {
-                'forward': event.payload.get('forward', False),
-                'backward': event.payload.get('backward', False),
-                'left': event.payload.get('left', False),
-                'right': event.payload.get('right', False),
-                'up': event.payload.get('up', False),
-                'down': event.payload.get('down', False),
-                'rotateLeft': event.payload.get('rotateLeft', False),
-                'rotateRight': event.payload.get('rotateRight', False),
-                'speed': event.payload.get('speed', 0.1)
-            }
-            
-            # Initialize movement handler if not already done
-            if not self._movement_handler.is_initialized():
-                if not self._movement_handler.initialize():
-                    carb.log_error("Failed to initialize movement handler")
-                    return
-            
-            # Handle the movement command
-            self._movement_handler.handle_movement_command(movement_data)
-                
-        except Exception as e:
-            carb.log_error(f"Error handling movement command: {e}")
+    # Response sending handled by CameraService
 
-    def _on_mouse_look_command(self, event: carb.events.IEvent):
-        """Handle mouse look command from web viewer"""
-        try:
-            # Extract mouse data from payload
-            delta_x = event.payload.get('deltaX', 0)
-            delta_y = event.payload.get('deltaY', 0)
-            
-            # Initialize movement handler if not already done
-            if not self._movement_handler.stage:
-                if not self._movement_handler.initialize():
-                    carb.log_error("Failed to initialize movement handler")
-                    return
-            
-            # Handle the mouse look command
-            self._movement_handler.handle_mouse_look_command(delta_x, delta_y)
-            
-        except Exception as e:
-            carb.log_error(f"Error handling mouse look command: {e}")
+    # physicsControlRequest handled by MessagingRouter
 
-    def _on_teleport_confirmation(self, event: carb.events.IEvent):
-        """Handle teleport confirmation from web viewer"""
-        try:
-            # Extract teleport data from payload
-            teleport_data = {
-                'target_position': event.payload.get('target_position', (0, 0, 0)),
-                'target_rotation': event.payload.get('target_rotation', (0, 0, 0))
-            }
-            
-            # Initialize movement handler if not already done
-            if not self._movement_handler.stage:
-                if not self._movement_handler.initialize():
-                    carb.log_error("Failed to initialize movement handler")
-                    return
-            
-            # Handle the teleport confirmation
-            self._movement_handler.handle_teleport_confirmation(teleport_data)
-            
-        except Exception as e:
-            carb.log_error(f"Error handling teleport confirmation: {e}")
+    # Physics response handled by MessagingRouter
 
-    def _on_test_button_clicked(self, event: carb.events.IEvent):
-        """Handle test button click from web viewer"""
-        try:
-            carb.log_info("Test button clicked - handling teleport to arena")
-            
-            # Initialize movement handler if not already done
-            if not self._movement_handler.stage:
-                if not self._movement_handler.initialize():
-                    carb.log_error("Failed to initialize movement handler")
-                    return
-            
-            # Teleport player to arena center
-            arena_position = (0, 100, 0)  # Arena center, elevated
-            arena_rotation = (0, 0, 0)    # Face forward
-            
-            self._movement_handler._teleport_player_to_location(arena_position, arena_rotation)
-            carb.log_info(f"Player teleported to arena center: {arena_position}")
-            
-        except Exception as e:
-            carb.log_error(f"Error handling test button click: {e}")
+    # movement handled by MessagingRouter (log-only)
 
-    def _on_ui_interaction(self, event: carb.events.IEvent):
-        """Handle UI interaction events from web viewer"""
-        try:
-            # Check if this is a test button click by looking at the message content
-            message = event.payload.get('message', '')
-            if 'Test button clicked' in message:
-                # Initialize movement handler if not already done
-                if not self._movement_handler.stage:
-                    if not self._movement_handler.initialize():
-                        carb.log_error("Failed to initialize movement handler")
-                        return
-                
-                # Teleport player to arena center
-                arena_position = (0, 1500, 0)  # Arena center, elevated by 15 meters (1500cm)
-                arena_rotation = (0, 0, 0)    # Face forward
-                
-                self._movement_handler._teleport_player_to_location(arena_position, arena_rotation)
-            else:
-                # Try to extract action from payload
-                action = event.payload.get('action', '')
-                if not action:
-                    # Try to get action from nested payload
-                    payload = event.payload.get('payload', {})
-                    if isinstance(payload, dict):
-                        action = payload.get('action', '')
-                
-                carb.log_warn(f"Unknown UI interaction action: {action}")
-            
-        except Exception as e:
-            carb.log_error(f"Error handling UI interaction: {e}")
-            import traceback
-            carb.log_error(f"Traceback: {traceback.format_exc()}")
+    # mouseLook handled by MessagingRouter (log-only)
 
-    def _on_movement_speed_change(self, event: carb.events.IEvent):
-        """Handle movement speed change from web viewer"""
-        try:
-            speed = event.payload.get('speed', 1.0)
-            carb.log_info(f"Movement speed changed to: {speed}x")
-            
-            # Initialize movement handler if not already done
-            if not self._movement_handler.is_initialized():
-                if not self._movement_handler.initialize():
-                    carb.log_error("Failed to initialize movement handler")
-                    return
-            
-            # Update movement speed in the movement handler
-            self._movement_handler.set_movement_speed(speed)
-            carb.log_info(f"Movement speed updated to {speed}x")
-            
-        except Exception as e:
-            carb.log_error(f"Error handling movement speed change: {e}")
+    # teleportConfirmation handled by MessagingRouter (log-only)
 
-    def _on_fog_control(self, event: carb.events.IEvent):
-        """Handle fog control request from web viewer"""
-        try:
-            enabled = event.payload.get('enabled', True)
-            intensity = event.payload.get('intensity', 1.0)
-            carb.log_info(f"Fog control request: {'enable' if enabled else 'disable'}, intensity: {intensity}")
-            
-            # Set the RTX fog settings using carb.settings
-            settings = carb.settings.get_settings()
-            settings.set('/rtx/fog/enabled', enabled)
-            
-            # Set fog intensity (fogColorIntensity controls the overall intensity)
-            settings.set('/rtx/fog/fogColorIntensity', intensity)
-            
-            # Log the change
-            carb.log_info(f"Fog {'enabled' if enabled else 'disabled'} with intensity {intensity}")
-            
-        except Exception as e:
-            carb.log_error(f"Error handling fog control: {e}")
-            import traceback
-            carb.log_error(f"Traceback: {traceback.format_exc()}")
+    # test_button_clicked not used
+
+    # ui_interaction handled by MessagingRouter (log-only)
+
+    # movementSpeedChange handled by MessagingRouter (log-only)
+
+    # fogControlRequest handled by FogService via MessagingRouter
 
     def _on_sky_control(self, event: carb.events.IEvent):
         """Handle sky control request from web viewer"""
         try:
-            payload = event.payload
-            carb.log_info(f"Sky control request: {payload}")
+            # Extract payload - Router already normalized it, but handle messaging extension format
+            raw_payload = event.payload
+            # quiet
+            
+            # Handle messaging extension format (may have _Sender, _Event fields)
+            payload = raw_payload
+            if isinstance(raw_payload, dict):
+                # Filter out internal messaging extension fields (_Sender, _Event, etc.)
+                filtered_payload = {}
+                for key, value in raw_payload.items():
+                    if not key.startswith('_') and key != 'event_type':
+                        filtered_payload[key] = value
+                
+                if filtered_payload:
+                    # Use filtered payload (timeOfDay, dayOfYear, cloudCoverage, etc.)
+                    payload = filtered_payload
+                    # quiet
+                elif 'event_type' in raw_payload and 'payload' in raw_payload:
+                    # Full message wrapper: extract inner payload
+                    payload = raw_payload['payload']
+                    # quiet
+                else:
+                    # Already the inner payload
+                    payload = raw_payload
+            else:
+                payload = raw_payload
+                
+            # quiet
+            
+            # Ensure payload is a dict
+            if not isinstance(payload, dict):
+                # quiet
+                return
+            
+            # Log what keys are in the payload
+            # quiet
             
             # Get the USD stage
             stage = omni.usd.get_context().get_stage()
@@ -600,31 +336,45 @@ class StageManager:
             
             # Find Environment prim (environment.core reads from here)
             env_prim = stage.GetPrimAtPath("/Environment")
-            if not env_prim:
+            if not env_prim or not env_prim.IsValid():
                 # Try alternative paths
-                for alt_path in ["/World/Environment", "/main_scene/Environment"]:
+                for alt_path in ["/World/Environment", "/main_scene/Environment", "/World/SkyEnvironment"]:
                     alt_prim = stage.GetPrimAtPath(alt_path)
-                    if alt_prim:
+                    if alt_prim and alt_prim.IsValid():
                         env_prim = alt_prim
-                        carb.log_info(f"Found Environment at alternative path: {alt_path}")
                         break
+            
+            if not env_prim or not env_prim.IsValid():
+                # quiet
+                return
+            else:
+                # quiet
+                pass
             
             # Find sky shader prim (for shader-level attributes)
             sky_shader_path = "/Environment/sky/Looks/SkyMaterial/Shader"
             sky_shader_prim = stage.GetPrimAtPath(sky_shader_path)
             
-            if not sky_shader_prim:
-                carb.log_warn(f"Sky shader not found at {sky_shader_path}, trying alternative paths...")
+            if not sky_shader_prim or not sky_shader_prim.IsValid():
+                # quiet
                 for alt_path in [
                     "/World/Environment/sky/Looks/SkyMaterial/Shader",
                     "/main_scene/Environment/sky/Looks/SkyMaterial/Shader",
+                    "/Environment/sky/Looks/ProceduralSky/Shader",
                 ]:
                     alt_prim = stage.GetPrimAtPath(alt_path)
-                    if alt_prim:
-                        carb.log_info(f"Found sky shader at alternative path: {alt_path}")
+                    if alt_prim and alt_prim.IsValid():
+                        # quiet
                         sky_shader_path = alt_path
                         sky_shader_prim = alt_prim
                         break
+            
+            if sky_shader_prim and sky_shader_prim.IsValid():
+                # quiet
+                pass
+            else:
+                # quiet
+                pass
             
             # Find sun positioning prims for calculating sun position
             axis_sha_paths = [
@@ -657,28 +407,24 @@ class StageManager:
                 sha_prim = stage.GetPrimAtPath(sha_path)
                 if sha_prim:
                     axis_sha_prim = sha_prim
-                    carb.log_info(f"Found AxisSHA at: {sha_path}")
                     break
             
             for dec_path in axis_declination_paths:
                 dec_prim = stage.GetPrimAtPath(dec_path)
                 if dec_prim:
                     axis_declination_prim = dec_prim
-                    carb.log_info(f"Found AxisDeclination at: {dec_path}")
                     break
             
             for az_path in axis_azimuth_paths:
                 az_prim = stage.GetPrimAtPath(az_path)
                 if az_prim:
                     axis_azimuth_prim = az_prim
-                    carb.log_info(f"Found AxisAzimuth at: {az_path}")
                     break
             
             for el_path in axis_elevation_paths:
                 el_prim = stage.GetPrimAtPath(el_path)
                 if el_prim:
                     axis_elevation_prim = el_prim
-                    carb.log_info(f"Found AxisElevation at: {el_path}")
                     break
             
             # Find DistantLight (sun) - this controls directional lighting
@@ -707,18 +453,20 @@ class StageManager:
                     if not prim:
                         return False
                     
+                    from pxr import Sdf
+                    
                     attr = prim.GetAttribute(attr_name)
                     
                     if not attr:
                         # Create the attribute if it doesn't exist
                         if attr_type == float:
-                            attr = prim.CreateAttribute(attr_name, Usd.Tokens.Float)
+                            attr = prim.CreateAttribute(attr_name, Sdf.ValueTypeNames.Float)
                         elif attr_type == bool:
-                            attr = prim.CreateAttribute(attr_name, Usd.Tokens.Bool)
+                            attr = prim.CreateAttribute(attr_name, Sdf.ValueTypeNames.Bool)
                         elif attr_type == int:
-                            attr = prim.CreateAttribute(attr_name, Usd.Tokens.Int)
+                            attr = prim.CreateAttribute(attr_name, Sdf.ValueTypeNames.Int)
                         else:
-                            carb.log_warn(f"Unknown attribute type {attr_type} for {attr_name}")
+                            # quiet
                             return False
                     
                     if attr:
@@ -734,9 +482,11 @@ class StageManager:
                             # Set the attribute value
                             success = attr.Set(converted_value)
                             if success:
-                                carb.log_info(f"Set {prim.GetPath()}.{attr_name} to {converted_value}")
+                                # quiet
+                                pass
                             else:
-                                carb.log_warn(f"Failed to set {prim.GetPath()}.{attr_name} to {converted_value}")
+                                # quiet
+                                pass
                             return success
                         except Exception as e:
                             carb.log_error(f"Error setting {attr_name}: {e}")
@@ -831,10 +581,6 @@ class StageManager:
                 recalculate_sun = 'timeOfDay' in payload or 'dayOfYear' in payload or 'latitude' in payload
                 if recalculate_sun:
                     solar_angles = calculate_solar_angles(time_of_day, day_of_year, latitude)
-                    carb.log_info(f"Calculated solar angles - SHA: {solar_angles['sha']:.2f}°, "
-                                f"Declination: {solar_angles['declination']:.2f}°, "
-                                f"Elevation: {solar_angles['elevation']:.2f}°, "
-                                f"Azimuth: {solar_angles['azimuth']:.2f}°")
                 
                 # Time of Day (0-24 hours)
                 if 'timeOfDay' in payload:
@@ -863,7 +609,7 @@ class StageManager:
                             else:
                                 new_rot = Gf.Vec3d(sha_rotation_x, 0.0, 0.0)
                             rot_attr.Set(new_rot)
-                            carb.log_info(f"Set AxisSHA rotation X to {sha_rotation_x}°")
+                            # quiet
                         else:
                             # Create the transform op if it doesn't exist
                             from pxr import UsdGeom
@@ -871,7 +617,7 @@ class StageManager:
                             op = xformable.AddRotateZYXOp()
                             if op:
                                 op.Set(Gf.Vec3d(sha_rotation_x, 0.0, 0.0))
-                                carb.log_info(f"Created and set AxisSHA rotation X to {sha_rotation_x}°")
+                                # quiet
                     
                     # Update Azimuth if calculated
                     if recalculate_sun and axis_azimuth_prim:
@@ -885,14 +631,12 @@ class StageManager:
                             else:
                                 new_rot = Gf.Vec3d(0.0, azimuth_rotation_y, 0.0)
                             rot_attr.Set(new_rot)
-                            carb.log_info(f"Set AxisAzimuth rotation Y to {azimuth_rotation_y}°")
                         else:
                             from pxr import UsdGeom
                             xformable = UsdGeom.Xformable(axis_azimuth_prim)
                             op = xformable.AddRotateZYXOp()
                             if op:
                                 op.Set(Gf.Vec3d(0.0, azimuth_rotation_y, 0.0))
-                                carb.log_info(f"Created and set AxisAzimuth rotation Y to {azimuth_rotation_y}°")
                     
                     # Update Elevation if calculated
                     if recalculate_sun and axis_elevation_prim and sky_shader_prim:
@@ -939,7 +683,7 @@ class StageManager:
                             # Day time - full intensity
                             set_attribute(distant_light_prim, 'inputs:intensity', 5000.0, float)
                     
-                    carb.log_info(f"TimeOfDay updated to {time_of_day} - sun position recalculated")
+                    # quiet
                 
                 # Cloud Coverage (0-1) - Note: User reports it works inversely (1.0 = clearer)
                 # So we keep it as-is since it's working, just documented
@@ -1026,7 +770,7 @@ class StageManager:
                                 rot_attr.Set(new_rot)
                                 carb.log_info(f"Updated AxisAzimuth rotation Y to {azimuth_rotation_y}°")
                     
-                    carb.log_info(f"DayOfYear updated to {day_of_year} - sun position recalculated")
+                    # quiet
                 
                 # Latitude
                 if 'latitude' in payload:
