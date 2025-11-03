@@ -20,6 +20,7 @@ template_name = "omni.streaming_configuration"
 "omni.kit.livestream.app" = {}  # Livestream extension
 "omni.ujitso.client" = {}  # UJITSO client for geometry streaming
 "omni.kit.environment.core" = {}  # Required for dynamic sky controls (TimeOfDay, CloudCoverage, etc.)
+"younite.waypoint_customization_extension" = {}  # Waypoint customization extension
 
 [settings.app]
 auto_load_usd = "./source/data/streaming_stage.usda"  # Auto-load the streaming stage with Player camera settings
@@ -42,6 +43,15 @@ defaultLighting = false  # Don't add default lighting
 # Force RTX renderer for fog support
 renderer.active = "rtx"
 renderer.enabled = "rtx"
+
+# Disable waypoint click-to-navigate to allow custom handling
+[settings.exts."omni.kit.waypoint.core"]
+enable_hotkeys = true
+show_icons = true
+
+# Try to disable automatic navigation on click (if supported)
+[settings.exts."omni.kit.viewport.navigation.waypoint"]
+visible = true
 
 rtx.post.aa.op = 3
 rtx.verifyDriverVersion.enabled = false
@@ -312,6 +322,8 @@ enabled = [
 	"omni.physx.cct",  # Character controller
 	"omni.physx.ui",  # Physics UI and debugging
 	"omni.timeline",
+	"omni.kit.waypoint.core",  # Required for waypoint support - loads waypoints from USD files
+	"younite.waypoint_customization_extension",  # Custom waypoint tooltips and UI
 	"younite.lod_management_extension",
 	# "younite.distance_culling_extension",  # DISABLED - Custom distance culling extension disabled
 	"younite.usd_viewer_setup_extension",
