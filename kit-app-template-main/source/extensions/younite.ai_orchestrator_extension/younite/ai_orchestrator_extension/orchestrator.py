@@ -42,17 +42,21 @@ class LLMClient:
     def chat(self, system: str, messages: list[dict]) -> str:
         """Return assistant text following a strict JSON instruction protocol.
 
-        We instruct the model to produce only JSON with fields: type, text|tool|arguments|requires_confirmation.
+        Simplified format: {poi_id: string|null, should_move: boolean, text?: string}
+        - If poi_id is set: use should_move to decide action (true=go_to, false=describe_location)
+        - If poi_id is null: return text response for unknown queries
         """
         prompt_instructions = (
-            "You are a helpful tour guide assistant. Respond ONLY as JSON. "
-            "Schema: {\\\"type\\\": \\\"answer\\\"|\\\"tool_call\\\", "
-            "if type=answer: {\\\"text\\\": string}. "
-            "if type=tool_call: {\\\"tool\\\": string, \\\"arguments\\\": object, \\\"requires_confirmation\\\": boolean, \\\"user_message\\\": string}. "
-            "Rules: For ANY request to change time/day/date (e.g., 'evening', '12:00', '12.3.', 'summer'), ALWAYS return a tool_call with tool=\\\"set_time_of_day\\\". "
-            "Put the user phrase in arguments as {\\\"timeOfDay\\\": number} when numeric is given, otherwise use fields {\\\"time\\\": label} or {\\\"date\\\": string} or {\\\"season\\\": string} or {\\\"month\\\": value}. "
-            "Examples: 'Change time to 12:00' -> {type:tool_call, tool:set_time_of_day, arguments:{time:\\\"12:00\\\"}}; "
-            "'Change time of day to evening' -> {type:tool_call, tool:set_time_of_day, arguments:{time:\\\"evening\\\"}}. "
+            "You are a helpful tour guide assistant for Gothenburg. Respond ONLY as JSON. "
+            "Schema: {\\\"poi_id\\\": string|null, \\\"should_move\\\": boolean, \\\"text\\\"?: string}. "
+            "Rules: "
+            "- If user wants to navigate/see a location: {poi_id: \\\"poi-xxx\\\", should_move: true}. "
+            "- If user asks about a location (tell me about, describe, what is): {poi_id: \\\"poi-xxx\\\", should_move: false}. "
+            "- If query is not about a location: {poi_id: null, text: \\\"helpful response suggesting locations\\\"}. "
+            "Available POIs: poi-gothia-towers, poi-skandinavium, poi-art-museum, poi-liseberg, poi-universeum, poi-haga, poi-feskekorka, poi-avenyn, poi-garden-society, poi-gotaplatsen. "
+            "Examples: 'Show me Gothia Towers' -> {poi_id:\\\"poi-gothia-towers\\\",should_move:true}; "
+            "'Tell me about the arena' -> {poi_id:\\\"poi-skandinavium\\\",should_move:false}; "
+            "'What's the weather?' -> {poi_id:null,text:\\\"I can help you explore Gothenburg. Try: Gothia Towers, Skandinavium, or Art Museum.\\\"}. "
             "No prose outside JSON."
         )
         all_messages = [{"role": "system", "content": system}, {"role": "system", "content": prompt_instructions}] + messages
@@ -89,7 +93,13 @@ class LLMClient:
                 return data.get("message", {}).get("content", "{\"type\":\"answer\",\"text\":\"(no response)\"}")
         except Exception as e:
             print(f"[AI] LLM request failed: {e}")
-            return "{\"type\":\"answer\",\"text\":\"Sorry, the AI service is unavailable.\"}"
+            # Return a user-friendly error message that explains the issue
+            error_msg = "Sorry, the AI service is unavailable. "
+            if self.provider == "ollama":
+                error_msg += "Please make sure Ollama is installed and running. Install from https://ollama.ai"
+            else:
+                error_msg += "Please check your API configuration."
+            return json.dumps({"poi_id": None, "text": error_msg})
 
 
 class AIOrchestrator:
@@ -407,44 +417,58 @@ class AIOrchestrator:
             try:
                 parsed = json.loads(assistant_raw)
             except Exception:
-                parsed = {"type": "answer", "text": assistant_raw}
+                parsed = {"poi_id": None, "text": assistant_raw}
 
-            if parsed.get("type") == "tool_call":
-                tool_name_raw = parsed.get("tool")
-                tool_name = str(tool_name_raw) if tool_name_raw is not None else ""
-                args_raw = parsed.get("arguments", {}) or {}
-                args = args_raw if isinstance(args_raw, dict) else {}
-                requires = bool(parsed.get("requires_confirmation", True))
-                suggestion_text = parsed.get("user_message") or f"I can move you via {tool_name}. Proceed?"
-                action_id = str(uuid.uuid4())
-                # store pending action
-                self._sessions.setdefault(session_id, [])
-                self._sessions[session_id].append({
-                    "role": "system",
-                    "content": json.dumps({
-                        "pending_action": True,
-                        "action_id": action_id,
-                        "tool": tool_name,
-                        "arguments": args,
-                    })
-                })
-
-                if requires:
-                    self._emit("ai.action.suggestion", {
-                        "sessionId": session_id,
-                        "actionId": action_id,
-                        "tool": tool_name,
-                        "arguments": args,
-                        "text": suggestion_text,
-                    })
-                else:
-                    self._execute_tool_and_respond(session_id, tool_name, args)
-            else:
-                answer = parsed.get("text", "")
+            poi_id = parsed.get("poi_id")
+            should_move = parsed.get("should_move", False)
+            
+            # Handle unknown queries (poi_id is null)
+            if not poi_id:
+                answer = parsed.get("text", "I'm a tour guide for Gothenburg. I can help you explore locations like Gothia Towers, Skandinavium, or the Art Museum. What would you like to see?")
                 self._append_history(session_id, "assistant", answer)
                 self._emit("ai.chat.response", {"sessionId": session_id, "text": answer})
+                return
+            
+            # Handle location queries (poi_id is set)
+            poi_id_str = str(poi_id).strip()
+            if not poi_id_str:
+                answer = parsed.get("text", "I'm not sure what location you're asking about. Try: Gothia Towers, Skandinavium, or Art Museum.")
+                self._append_history(session_id, "assistant", answer)
+                self._emit("ai.chat.response", {"sessionId": session_id, "text": answer})
+                return
+            
+            # Determine which tool to use based on should_move
+            if should_move:
+                tool_name = "go_to"
+            else:
+                tool_name = "describe_location"
+            
+            args = {"id": poi_id_str}
+            action_id = str(uuid.uuid4())
+            
+            # Store pending action
+            self._sessions.setdefault(session_id, [])
+            self._sessions[session_id].append({
+                "role": "system",
+                "content": json.dumps({
+                    "pending_action": True,
+                    "action_id": action_id,
+                    "tool": tool_name,
+                    "arguments": args,
+                })
+            })
+            
+            # Execute tool directly (no confirmation for now, can add later if needed)
+            self._execute_tool_and_respond(session_id, tool_name, args)
         except Exception as e:
             print(f"[AI] chat request error: {e}")
+            # Send error message to chat UI
+            error_msg = "Sorry, I encountered an error processing your request. "
+            if "Connection" in str(e) or "unreachable" in str(e).lower():
+                error_msg += "The AI service (Ollama) may not be running. Please install Ollama from https://ollama.ai and ensure it's running."
+            else:
+                error_msg += f"Error: {str(e)}"
+            self._emit("ai.chat.response", {"sessionId": session_id, "text": error_msg})
 
     def _execute_tool_and_respond(self, session_id: str, tool_name: str, args: dict):
         tool = self._tools.get(tool_name)

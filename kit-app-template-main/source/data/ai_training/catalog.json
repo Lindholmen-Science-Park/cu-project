@@ -1,28 +1,67 @@
 {
 	"version": 1,
 	"generatedFrom": "../poi_index.json",
-	"note": "Snapshot of POI catalog for offline training. Keep runtime ground truth in poi_index.json.",
+	"note": "Reference catalog for training. Positions and descriptions are stored in poi_index.json (runtime). AI training only needs to learn query -> poi_id mapping.",
 	"items": [
 		{
 			"id": "poi-gothia-towers",
 			"names": { "en": "Gothia Towers", "sv": "Gothia Towers" },
-			"tags": ["hotel","towers","modern","landmark"],
-			"description": "A landmark hotel complex next to Liseberg in central Gothenburg.",
-			"position": { "x": -3390.2416642762723, "y": 287.15912288131153, "z": -14438.86500958867 }
+			"tags": ["hotel","towers","modern","landmark","conference"],
+			"aliases": ["gothia", "gothia tower", "gothia towers hotel"]
 		},
 		{
 			"id": "poi-skandinavium",
 			"names": { "en": "Skandinavium", "sv": "Skandinavium" },
-			"tags": ["arena","stadium","events","sports"],
-			"description": "Indoor arena in Gothenburg, opened in 1971.",
-			"position": { "x": -3625.095663323501, "y": -1123.6745876652326, "z": -5542.937011876325 }
+			"tags": ["arena","stadium","events","sports","concerts","entertainment"],
+			"aliases": ["scandinavium", "arena", "stadion"]
 		},
 		{
-			"id": "poi-lake",
-			"names": { "en": "Lake", "sv": "Sjö" },
-			"tags": ["nature","water","lake","outdoors"],
-			"description": "Test lake location.",
-			"position": { "x": 396110.74029553565, "y": 2506.999999999989, "z": 210767.29830655112 }
+			"id": "poi-liseberg",
+			"names": { "en": "Liseberg", "sv": "Liseberg" },
+			"tags": ["amusement park","entertainment","rides","family","attraction"],
+			"aliases": ["liseberg", "amusement park", "nöjespark"]
+		},
+		{
+			"id": "poi-universeum",
+			"names": { "en": "Universeum", "sv": "Universeum" },
+			"tags": ["science","museum","aquarium","rainforest","education","family"],
+			"aliases": ["universeum", "science center", "vetenskapscenter", "aquarium"]
+		},
+		{
+			"id": "poi-garden-society",
+			"names": { "en": "Garden Society of Gothenburg", "sv": "Trädgårdsföreningen" },
+			"tags": ["park","garden","historic","nature","green space","peaceful"],
+			"aliases": ["garden society", "trädgårdsföreningen", "palm house", "palmhuset"]
+		},
+		{
+			"id": "poi-gotaplatsen",
+			"names": { "en": "Götaplatsen", "sv": "Götaplatsen" },
+			"tags": ["square","plaza","statue","culture","art","landmark"],
+			"aliases": ["gotaplatsen", "götaplatsen", "poseidon", "square"]
+		},
+		{
+			"id": "poi-art-museum",
+			"names": { "en": "Gothenburg Museum of Art", "sv": "Göteborgs Konstmuseum" },
+			"tags": ["museum","art","culture","exhibitions","historic"],
+			"aliases": ["art museum", "konstmuseum", "museum", "art gallery"]
+		},
+		{
+			"id": "poi-haga",
+			"names": { "en": "Haga District", "sv": "Haga" },
+			"tags": ["historic","neighborhood","cafes","shopping","cobblestone","old"],
+			"aliases": ["haga", "haga district", "old town", "gamla stan"]
+		},
+		{
+			"id": "poi-feskekorka",
+			"names": { "en": "Feskekôrka", "sv": "Feskekôrka" },
+			"tags": ["market","seafood","fish","historic","food","shopping"],
+			"aliases": ["feskekorka", "fish church", "fiskkyrkan", "seafood market"]
+		},
+		{
+			"id": "poi-avenyn",
+			"names": { "en": "Avenyn", "sv": "Avenyn" },
+			"tags": ["shopping","street","restaurants","entertainment","main"],
+			"aliases": ["avenyn", "main street", "shopping street", "huvudgatan"]
 		}
 	]
 }

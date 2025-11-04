@@ -20,6 +20,11 @@ REM Launch directly
 echo Launching USD Viewer Streaming...
 echo.
 
+REM Set the trained model to use
+if "%MODEL%"=="" set MODEL=llama3.1-younite
+echo Using AI model: %MODEL%
+echo.
+
 call repo.bat launch younite.usd_viewer_streaming.kit -- --no-window --enable-crash-reporter --enable-memory-monitoring --enable omni.ujitso.client %UJITSO_FLAGS%
 
 set LAUNCH_EXIT_CODE=%ERRORLEVEL%
