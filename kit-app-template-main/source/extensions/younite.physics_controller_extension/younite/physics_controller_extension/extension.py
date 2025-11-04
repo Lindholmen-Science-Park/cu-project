@@ -83,7 +83,6 @@ class PhysicsControllerExtension(omni.ext.IExt):
     def _on_stage_event(self, event):
         """Handle USD stage events"""
         try:
-            print(f"🔧 Stage event received: {event.type}")
             if event.type == int(omni.usd.StageEventType.OPENED):
                 print("🔧 Stage opened - physics will be initialized manually when user clicks Start Physics")
                 carb.log_info("Stage opened - physics will be initialized manually when user clicks Start Physics")

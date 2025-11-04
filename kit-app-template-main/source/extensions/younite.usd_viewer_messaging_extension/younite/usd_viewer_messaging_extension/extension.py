@@ -52,6 +52,7 @@ class Extension(omni.ext.IExt):
         self._assets_loaded = False
         self._timeline_started = False
         self._initialization_in_progress = False
+        self._initialization_complete = False  # Track if initialization has completed successfully
 
         # Initialize managers
         self._loading_manager: LoadingManager = LoadingManager()
@@ -74,8 +75,9 @@ class Extension(omni.ext.IExt):
         usd_context = omni.usd.get_context()
         if usd_context.get_stage():
             # Stage already exists - trigger initialization check
-            import asyncio
-            asyncio.ensure_future(self._check_and_initialize_if_ready())
+            # Note: We'll wait for proper stage events (OPENED + ASSETS_LOADED) before initializing
+            # This is handled by the stage watcher, so we don't need to trigger it here
+            pass
 
         # Optional manual trigger for NVIDIA setup (debug only)
         try:
@@ -499,6 +501,18 @@ class Extension(omni.ext.IExt):
     def _setup_stage_watcher(self):
         """Set up stage change watcher to detect when stage is loaded"""
         try:
+            # Clean up existing subscriptions if any (prevents duplicates if extension is restarted)
+            if hasattr(self, '_stage_subscription') and self._stage_subscription:
+                try:
+                    self._stage_subscription = None
+                except Exception:
+                    pass
+            if hasattr(self, '_update_subscription') and self._update_subscription:
+                try:
+                    self._update_subscription = None
+                except Exception:
+                    pass
+            
             # Set up stage change callback using Kit's native stage events
             import omni.usd
             usd_context = omni.usd.get_context()
@@ -558,13 +572,16 @@ class Extension(omni.ext.IExt):
             import omni.usd
             print(f"📢 Stage event received: {event.type} (OPENED={int(omni.usd.StageEventType.OPENED)}, ASSETS_LOADED={int(omni.usd.StageEventType.ASSETS_LOADED)})")
             if event.type == int(omni.usd.StageEventType.OPENED):
-                print("✓ Stage OPENED event received")
                 self._stage_opened = True
                 # Don't force-load - let Kit load payloads naturally to avoid disrupting instancer initialization
                 # ASSETS_LOADED event will fire when all payloads are ready
                 # Wait for ASSETS_LOADED event - don't start initialization yet
             elif event.type == int(omni.usd.StageEventType.ASSETS_LOADED):
                 print("✓ Stage ASSETS_LOADED event received - all payloads are loaded")
+                # Guard against duplicate ASSETS_LOADED events (can happen when browser window gains focus)
+                if self._assets_loaded and self._initialization_complete:
+                    print("⚠️ ASSETS_LOADED event received again after initialization complete - ignoring duplicate")
+                    return
                 self._assets_loaded = True
                 # Wait a bit for Hydra to start processing instancers before initializing
                 # This helps prevent instanced materials from being scattered
@@ -578,6 +595,7 @@ class Extension(omni.ext.IExt):
                 self._assets_loaded = False
                 self._timeline_started = False
                 self._initialization_in_progress = False
+                self._initialization_complete = False  # Reset completion flag when stage closes
         except Exception as e:
             print(f"Error in _on_stage_event: {e}")
             import traceback
@@ -602,6 +620,11 @@ class Extension(omni.ext.IExt):
     
     def _check_and_start_initialization(self):
         """Check if both OPENED and ASSETS_LOADED events received, then start initialization"""
+        # Prevent duplicate initialization if already completed
+        if self._initialization_complete:
+            print("⚠️ Initialization already completed - skipping duplicate initialization")
+            return
+        
         if self._initialization_in_progress:
             print("⚠️ Initialization already in progress, skipping")
             return
@@ -751,6 +774,7 @@ class Extension(omni.ext.IExt):
             print("=" * 60)
             
             self._initialization_in_progress = False
+            self._initialization_complete = True  # Mark initialization as complete
             
         except Exception as e:
             print(f"❌ Error in _initialize_after_loading: {e}")
