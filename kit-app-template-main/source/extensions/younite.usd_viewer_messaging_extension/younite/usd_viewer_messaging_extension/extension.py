@@ -15,6 +15,7 @@ from .messaging_router import MessagingRouter
 from .services.fog_service import FogService
 from .services.camera_service import CameraService
 from .services.weather_service import WeatherService
+from .stage_readiness import stage_readiness
 import omni.ext
 import carb
 import omni.kit.app as kit_app
@@ -618,6 +619,10 @@ class Extension(omni.ext.IExt):
             import omni.usd
             if event.type == int(omni.usd.StageEventType.OPENED):
                 self._stage_opened = True
+                try:
+                    stage_readiness.mark_opened()
+                except Exception:
+                    pass
                 # Don't force-load - let Kit load payloads naturally to avoid disrupting instancer initialization
                 # ASSETS_LOADED event will fire when all payloads are ready
                 # Wait for ASSETS_LOADED event - don't start initialization yet
@@ -628,6 +633,10 @@ class Extension(omni.ext.IExt):
                     print("⚠️ ASSETS_LOADED event received again after initialization complete - ignoring duplicate")
                     return
                 self._assets_loaded = True
+                try:
+                    stage_readiness.mark_assets_loaded()
+                except Exception:
+                    pass
                 # Wait a bit for Hydra to start processing instancers before initializing
                 # This helps prevent instanced materials from being scattered
                 import asyncio
@@ -641,6 +650,10 @@ class Extension(omni.ext.IExt):
                 self._timeline_started = False
                 self._initialization_in_progress = False
                 self._initialization_complete = False  # Reset completion flag when stage closes
+                try:
+                    stage_readiness.mark_closed()
+                except Exception:
+                    pass
         except Exception as e:
             print(f"Error in _on_stage_event: {e}")
             import traceback
@@ -828,6 +841,15 @@ class Extension(omni.ext.IExt):
             
             self._initialization_in_progress = False
             self._initialization_complete = True  # Mark initialization as complete
+            try:
+                # Mark timeline started and initialized on the central readiness service
+                if not self._timeline_started:
+                    # In case it wasn't set above for any reason
+                    self._timeline_started = True
+                stage_readiness.mark_timeline_started()
+                stage_readiness.mark_initialized()
+            except Exception:
+                pass
             
         except Exception as e:
             print(f"❌ Error in _initialize_after_loading: {e}")

@@ -1,5 +1,6 @@
 import carb
 import carb.eventdispatcher
+from .stage_readiness import stage_readiness
 
 
 class MessagingRouter:
@@ -16,6 +17,10 @@ class MessagingRouter:
         self._weather_service = weather_service
         self._stage_manager = stage_manager
         self._extension_instance = extension_instance  # Store extension instance for movement speed control
+
+        # Queue sky-control requests that arrive before the stage is ready
+        self._pending_sky_controls = []
+        self._sky_flush_subscription = None
 
         self._subscribe_events()
 
@@ -61,6 +66,55 @@ class MessagingRouter:
                 carb.log_info(f"✓ Subscribed to event: {event_name}")
             except Exception as e:
                 carb.log_error(f"Failed to subscribe to {event_name}: {e}")
+
+    # --- Helpers for deferred sky control ---
+    def _is_stage_ready(self) -> bool:
+        try:
+            return bool(stage_readiness.is_stage_ready())
+        except Exception:
+            return False
+
+    def _ensure_sky_flush_update(self):
+        try:
+            if self._sky_flush_subscription is not None:
+                return
+            import omni.kit.app as _kit_app
+            app = _kit_app.get_app()
+
+            def _on_update(_evt):
+                try:
+                    if self._is_stage_ready():
+                        self._try_flush_pending_sky_controls()
+                        if not self._pending_sky_controls and self._sky_flush_subscription is not None:
+                            try:
+                                self._sky_flush_subscription.unsubscribe()
+                            except Exception:
+                                pass
+                            self._sky_flush_subscription = None
+                except Exception:
+                    # Swallow any errors to avoid breaking the update loop
+                    pass
+
+            self._sky_flush_subscription = app.get_update_event_stream().create_subscription_to_pop(
+                _on_update, name="younite.router/sky_flush"
+            )
+        except Exception:
+            pass
+
+    def _try_flush_pending_sky_controls(self):
+        if not self._stage_manager or not self._pending_sky_controls:
+            return
+        # Apply queued requests in arrival order
+        pending = self._pending_sky_controls
+        self._pending_sky_controls = []
+        for payload in pending:
+            try:
+                class _Evt:
+                    def __init__(self, p):
+                        self.payload = p
+                self._stage_manager._on_sky_control(_Evt(payload))
+            except Exception as e:
+                carb.log_warn(f"Deferred sky control failed: {e}")
 
     # --- Dispatchers ---
     def _on_get_children(self, event: carb.events.IEvent):
@@ -165,18 +219,29 @@ class MessagingRouter:
                     payload = raw_payload
             
             # quiet sky control logging
-            
+            # Defer if stage isn't ready yet
+            if not self._is_stage_ready():
+                try:
+                    self._pending_sky_controls.append(payload if isinstance(payload, dict) else {})
+                except Exception:
+                    pass
+                self._ensure_sky_flush_update()
+                return
+
+            # If we have older queued requests, apply them first (preserve order)
+            if self._pending_sky_controls:
+                self._try_flush_pending_sky_controls()
+
             # Create a new event-like object with the clean payload
             class PayloadWrapper:
                 def __init__(self, p):
                     self.payload = p
             wrapped_event = PayloadWrapper(payload)
-            
+
             if not self._stage_manager:
                 print("[SKY] ⚠️ Stage manager not available for sky control")
                 return
             # Route to stage_manager's _on_sky_control method
-            # The stage_manager will handle payload extraction
             self._stage_manager._on_sky_control(wrapped_event)
         except Exception as e:
             print(f"[SKY] ❌ Sky control error: {e}")
