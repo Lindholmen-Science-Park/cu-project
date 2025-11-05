@@ -64,7 +64,6 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [showWeather, setShowWeather] = useState(false);
     const [showEnvironmentalLight, setShowEnvironmentalLight] = useState(false);
     const [fogIntensity, setFogIntensity] = useState(0.0); // Default to disabled (slider at 0)
-    const [movementSpeed, setMovementSpeed] = useState(1.0);
     // Sky controls state - initialized from mastah.usda defaults
     const [timeOfDay, setTimeOfDay] = useState(14.0); // Default 14:00 (2 PM) - good visibility
     const [dayOfYear, setDayOfYear] = useState(100); // Default day 100
@@ -207,8 +206,6 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     // Movement speed change handler
     const handleSpeedChange = useCallback((speed: number) => {
         console.log(`Movement speed changed to: ${speed}x`);
-        setMovementSpeed(speed);
-        
         // Send speed change message to Omniverse
         if (window.AppStreamer) {
             const message = {

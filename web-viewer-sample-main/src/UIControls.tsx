@@ -36,7 +36,6 @@ const UIControls: React.FC<UIControlsProps> = ({
     currentCamera, 
     onCameraChange,
     currentPhysics,
-    onPhysicsChange,
     isVisible,
     showWeather,
     onWeatherToggle,

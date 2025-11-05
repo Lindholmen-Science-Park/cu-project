@@ -10,7 +10,7 @@
  * its affiliates is strictly prohibited.
  */
 
-import React, { useState } from 'react';
+import React from 'react';
 import './CameraControls.css';
 
 export type CameraType = 'first_person' | 'bird_eye';
@@ -27,8 +27,6 @@ interface CameraControlsProps {
 const CameraControls: React.FC<CameraControlsProps> = ({ 
     currentCamera, 
     onCameraChange,
-    currentPhysics,
-    onPhysicsChange,
     isVisible 
 }) => {
     
