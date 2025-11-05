@@ -899,8 +899,8 @@ class Extension(omni.ext.IExt):
             player_transform = UsdGeom.Xformable(player_character_prim)
             player_position = player_transform.GetTranslateOp().Get()
             
-            # Position camera at eye level (1.6m above capsule center)
-            eye_level_offset = 160  # 1.6m
+            # Position camera at eye level (1.0m above capsule center)
+            eye_level_offset = 100  # 1.0m
             camera_position = [
                 player_position[0],
                 player_position[1] + eye_level_offset,
@@ -1500,9 +1500,9 @@ class Extension(omni.ext.IExt):
                             tr_op = xform.GetTranslateOp()
                             if not tr_op:
                                 tr_op = xform.AddTranslateOp()
-                            # Keep existing X/Z, set Y=160cm if not already set
+                            # Keep existing X/Z, set Y=50cm
                             cur = tr_op.Get()
-                            y = 160.0
+                            y = 50.0
                             new_t = Gf.Vec3d(cur[0] if cur else 0.0, y, cur[2] if cur else 0.0)
                             tr_op.Set(new_t)
                     except Exception as _e:
