@@ -48,6 +48,9 @@ class ModernMovementController:
         # Movement state tracking (desktop + mobile-friendly)
         self._moving = {"W": False, "A": False, "S": False, "D": False, "Q": False, "E": False}
         
+        # Input enabled/disabled state (for chat input focus)
+        self._input_enabled = True
+        
         # Player controller for actual movement
         self._player_controller = None
         
@@ -180,6 +183,23 @@ class ModernMovementController:
         This replaces the deprecated message bus approach
         """
         if not self._input:
+            return 0  # EVENT_HANDLED
+        
+        # If input is disabled (e.g., chat input is focused), ignore movement keys
+        if not self._input_enabled:
+            # Still handle ESC and other non-movement keys
+            if hasattr(ci.KeyboardInput, 'ESCAPE') and e.input == ci.KeyboardInput.ESCAPE:
+                if e.type == ci.KeyboardEventType.KEY_PRESS:
+                    try:
+                        import omni.kit.viewport.utility as vp_utils
+                        vp = vp_utils.get_active_viewport()
+                        if vp and hasattr(vp, 'set_mouse_capture'):
+                            vp.set_mouse_capture(False)
+                            print("Viewport mouse capture released (ESC)")
+                    except Exception:
+                        pass
+                return 0
+            # Ignore all movement keys when input is disabled
             return 0  # EVENT_HANDLED
         
         # Handle Space key for jump (timeline runs globally in background)
@@ -356,6 +376,26 @@ class ModernMovementController:
         """
         for handler_name, handler_func in handlers.items():
             setattr(self, f"_{handler_name}", handler_func)
+    
+    def set_input_enabled(self, enabled: bool):
+        """
+        Enable or disable input handling (useful when chat input is focused)
+        
+        Args:
+            enabled: True to enable movement input, False to disable
+        """
+        self._input_enabled = enabled
+        if enabled:
+            # Reset all movement keys when re-enabling
+            for key in self._moving:
+                self._moving[key] = False
+            print(f"Movement input {'enabled' if enabled else 'disabled'}")
+        else:
+            print(f"Movement input {'enabled' if enabled else 'disabled'}")
+    
+    def is_input_enabled(self) -> bool:
+        """Check if input is currently enabled"""
+        return self._input_enabled
     
     def on_shutdown(self):
         """Cleanup resources"""

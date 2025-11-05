@@ -364,6 +364,7 @@ class AIOrchestrator:
         self._tools.register("get_poi_info", schema_info, _handle_info)
 
     def start(self):
+        print(f"[AI] 🚀 Starting AI Orchestrator - subscribing to events")
         # Subscribe to chat & action events
         for event_name, handler in (
             ("ai.chat.request", self._on_chat_request),
@@ -373,6 +374,7 @@ class AIOrchestrator:
             try:
                 import omni.kit.app as _kit_app
                 _kit_app.register_event_alias(carb.events.type_from_string(event_name), event_name)
+                print(f"[AI] 📝 Registering event alias for: {event_name}")
                 sub = self._ed.observe_event(
                     observer_name=f"younite.ai_orchestrator/{event_name}",
                     event_name=event_name,
@@ -380,8 +382,11 @@ class AIOrchestrator:
                     order=0,
                 )
                 self._subs.append(sub)
+                print(f"[AI] ✓ Successfully subscribed to: {event_name}")
             except Exception as e:
-                print(f"[AI] Failed to subscribe {event_name}: {e}")
+                print(f"[AI] ✗ Failed to subscribe {event_name}: {e}")
+                import traceback
+                traceback.print_exc()
 
     def shutdown(self):
         for s in self._subs:
@@ -399,12 +404,19 @@ class AIOrchestrator:
 
     def _on_chat_request(self, event):
         try:
+            print(f"[AI] 📨 Received ai.chat.request event")
+            print(f"[AI] Event object: {event}")
+            print(f"[AI] Event type: {type(event)}")
             payload = getattr(event, "payload", {}) or {}
+            print(f"[AI] Payload: {payload}")
             text = payload.get("text", "").strip()
             session_id = str(payload.get("sessionId") or "default")
+            print(f"[AI] Text: '{text}', SessionId: '{session_id}'")
             if not text:
+                print(f"[AI] ⚠️ Empty text, ignoring request")
                 return
 
+            print(f"[AI] ✓ Processing chat request for session '{session_id}': '{text}'")
             self._append_history(session_id, "user", text)
 
             system = (
@@ -533,6 +545,22 @@ class AIOrchestrator:
             self._ed.dispatch_event(event_name, payload)
         except Exception as e:
             print(f"[AI] emit failed: {event_name}: {e}")
+        # Bridge AI events back to the web client via a generic playerInteractionEvent wrapper
+        # The Web viewer listens for onCustomEvent and re-dispatches window 'playerInteraction'
+        try:
+            wrapper = {
+                "event_type": event_name,
+                "payload": payload or {},
+            }
+            # Ensure alias exists for wrapper event
+            try:
+                import omni.kit.app as _kit_app
+                _kit_app.register_event_alias(carb.events.type_from_string("playerInteractionEvent"), "playerInteractionEvent")
+            except Exception:
+                pass
+            self._ed.dispatch_event("playerInteractionEvent", wrapper)
+        except Exception as e:
+            print(f"[AI] emit bridge failed: {e}")
 
 
 # (Removed legacy _parse_time_of_day/_parse_day_of_year; TimeMapping handles parsing)

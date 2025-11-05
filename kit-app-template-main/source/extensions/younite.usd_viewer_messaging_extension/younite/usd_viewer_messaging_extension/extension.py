@@ -228,9 +228,41 @@ class Extension(omni.ext.IExt):
                         print(f"[WEBRTC] ⚠️ Unknown message format from {source}: {type(message_str_or_dict)}")
                         return
                     
-                    # Extract event_type and inner payload
-                    event_type = message.get('event_type')
-                    inner_payload = message.get('payload', {})
+                    # Extract event_type and inner payload with robust fallbacks
+                    # Accept common key variants and envelopes
+                    event_type = (
+                        message.get('event_type')
+                        or message.get('type')
+                        or message.get('event')
+                    )
+                    inner_payload = (
+                        message.get('payload', {})
+                        if isinstance(message, dict) else {}
+                    )
+                    if not inner_payload and isinstance(message, dict):
+                        inner_payload = (
+                            message.get('data', {})
+                            or message.get('value', {})
+                        )
+                    # If `data` is a JSON string envelope, parse it and extract actual event
+                    try:
+                        if isinstance(message, dict) and message.get('data') is not None:
+                            inner_raw_any = message.get('data')
+                            inner_raw_str = str(inner_raw_any)
+                            if inner_raw_str.strip().startswith('{'):
+                                inner_msg = json.loads(inner_raw_str)
+                                if isinstance(inner_msg, dict):
+                                    event_type = inner_msg.get('event_type') or inner_msg.get('type') or event_type
+                                    inner_payload = inner_msg.get('payload', inner_payload)
+                    except Exception:
+                        pass
+                    # Unwrap common envelope { event_type: 'ui_interaction', payload: { event_type, payload } }
+                    if (event_type in ('ui_interaction', 'customEvent', 'message')
+                        and isinstance(inner_payload, dict)
+                        and 'event_type' in inner_payload
+                        and 'payload' in inner_payload):
+                        event_type = inner_payload.get('event_type')
+                        inner_payload = inner_payload.get('payload', {})
                     
                     if not event_type:
                         print(f"[WEBRTC] ⚠️ Message missing event_type from {source}: {message}")
@@ -238,6 +270,10 @@ class Extension(omni.ext.IExt):
                     
                     print(f"[WEBRTC] 📨 Received message from {source}: {event_type}, payload: {inner_payload}")
                     print(f"[WEBRTC] 📦 Full message structure: {message}")
+                    
+                    # Special logging for ai.chat.request
+                    if event_type == 'ai.chat.request':
+                        print(f"[WEBRTC] 🎯 AI Chat Request detected! Text: {inner_payload.get('text', 'N/A')}, SessionId: {inner_payload.get('sessionId', 'N/A')}")
                     
                     # Handle known commands directly via the same ingestion path as movement input
                     # (No alternate routes; keep behavior consistent and single-pathed)
@@ -285,6 +321,14 @@ class Extension(omni.ext.IExt):
                                 print(f"[WEBRTC] ✓ Direct physics control: {action} -> {'ok' if ok else 'fail'}")
                             except Exception as e:
                                 print(f"[WEBRTC] ❌ Direct physics control error: {e}")
+                        if event_type == 'movementInputControl':
+                            try:
+                                enabled = bool((inner_payload or {}).get('enabled', True))
+                                if hasattr(self, '_movement_controller') and self._movement_controller:
+                                    self._movement_controller.set_input_enabled(enabled)
+                                    print(f"[WEBRTC] ✓ Movement input {'enabled' if enabled else 'disabled'}")
+                            except Exception as e:
+                                print(f"[WEBRTC] ❌ Movement input control error: {e}")
                         # Do not return; allow Events 2.0 dispatch for observability
                     except Exception:
                         pass
@@ -296,8 +340,10 @@ class Extension(omni.ext.IExt):
                         type_id = carb.events.type_from_string(event_type)
                         _kit_app.register_event_alias(type_id, event_type)
                         
-                        # Dispatch the event with the full message (router may extract payload)
-                        ed.dispatch_event(event_type, payload=message)
+                        # Dispatch the event with inner_payload (not the full message)
+                        # The AI orchestrator expects payload.text and payload.sessionId
+                        print(f"[WEBRTC] 📤 Dispatching Events 2.0: {event_type} with payload: {inner_payload}")
+                        ed.dispatch_event(event_type, payload=inner_payload)
                         print(f"[WEBRTC] ✓ Dispatched Events 2.0: {event_type}")
                     except Exception as e:
                         print(f"[WEBRTC] ❌ Failed to dispatch {event_type}: {e}")
