@@ -616,7 +616,6 @@ class Extension(omni.ext.IExt):
         """Handle Kit's native stage events - wait for OPENED and ASSETS_LOADED before starting timeline"""
         try:
             import omni.usd
-            print(f"📢 Stage event received: {event.type} (OPENED={int(omni.usd.StageEventType.OPENED)}, ASSETS_LOADED={int(omni.usd.StageEventType.ASSETS_LOADED)})")
             if event.type == int(omni.usd.StageEventType.OPENED):
                 self._stage_opened = True
                 # Don't force-load - let Kit load payloads naturally to avoid disrupting instancer initialization
@@ -720,14 +719,22 @@ class Extension(omni.ext.IExt):
             
             print("✓ /main_scene found")
             
-            # Check for PlayerCharacter
+            # Check for PlayerCharacter (for backward compatibility) or PlayerSpawnPoint
             player_paths = ["/PlayerCharacter", "/World/PlayerCharacter", "/main_scene/PlayerCharacter"]
             for path in player_paths:
                 prim = stage.GetPrimAtPath(path)
                 if prim and prim.IsValid():
                     self._player_character_path = path
-                    print(f"✓ PlayerCharacter found at {path}")
+                    print(f"✓ PlayerCharacter found at {path} (existing, not from spawn point)")
                     break
+            
+            # If no PlayerCharacter found, check for spawn points (will be created at runtime)
+            if not hasattr(self, '_player_character_path') or not self._player_character_path:
+                spawn_prim, spawn_path = self._find_player_spawn_point()
+                if spawn_prim:
+                    print(f"✓ Spawn point found at {spawn_path} (PlayerCharacter will be created at runtime)")
+                else:
+                    print("⚠️ No PlayerCharacter or spawn point found - will use default")
             
             return True
             
@@ -938,8 +945,8 @@ class Extension(omni.ext.IExt):
             player_transform = UsdGeom.Xformable(player_character_prim)
             player_position = player_transform.GetTranslateOp().Get()
             
-            # Position camera at eye level (1.6m above capsule center)
-            eye_level_offset = 160  # 1.6m
+            # Position camera at eye level (1.0m above capsule center)
+            eye_level_offset = 100  # 1.0m
             camera_position = [
                 player_position[0],
                 player_position[1] + eye_level_offset,
@@ -990,17 +997,355 @@ class Extension(omni.ext.IExt):
             traceback.print_exc()
             return False
     
+    def _find_player_spawn_point(self, preferred_spawn_point: str = "PlayerSpawnPoint_01"):
+        """
+        Find a PlayerSpawnPoint prim in the stage.
+        
+        Args:
+            preferred_spawn_point: Preferred spawn point name (e.g., "PlayerSpawnPoint_01")
+        
+        Returns:
+            tuple: (spawn_point_prim, spawn_point_path) or (None, None) if not found
+        """
+        try:
+            import omni.usd as _omni_usd
+            from pxr import UsdGeom
+            stage = _omni_usd.get_context().get_stage()
+            if not stage:
+                return None, None
+            
+            # Search paths in order of preference
+            search_paths = []
+            
+            # If preferred spawn point specified, try it first
+            if preferred_spawn_point:
+                search_paths.extend([
+                    f"/{preferred_spawn_point}",
+                    f"/main_scene/{preferred_spawn_point}",
+                    f"/World/{preferred_spawn_point}"
+                ])
+            
+            # Then try default spawn points
+            default_spawn_names = ["PlayerSpawnPoint_01", "PlayerSpawnPoint", "PlayerSpawn"]
+            for spawn_name in default_spawn_names:
+                if spawn_name not in [preferred_spawn_point]:
+                    search_paths.extend([
+                        f"/{spawn_name}",
+                        f"/main_scene/{spawn_name}",
+                        f"/World/{spawn_name}"
+                    ])
+            
+            # Search for spawn point
+            for path in search_paths:
+                prim = stage.GetPrimAtPath(path)
+                if prim and prim.IsValid():
+                    # Check if it's an Xform (spawn point should be Xform)
+                    if prim.IsA(UsdGeom.Xform):
+                        print(f"✓ Found spawn point at {path}")
+                        return prim, path
+            
+            print("⚠️ No PlayerSpawnPoint found")
+            return None, None
+            
+        except Exception as e:
+            print(f"Error finding spawn point: {e}")
+            return None, None
+    
+    def _create_player_character_from_reference(self, spawn_point_prim, spawn_point_path: str):
+        """
+        Create PlayerCharacter by referencing player_character.usda into the spawn point.
+        
+        Args:
+            spawn_point_prim: The spawn point prim (Xform)
+            spawn_point_path: Path to the spawn point
+        
+        Returns:
+            str: Path to created/referenced PlayerCharacter prim, or None if failed
+        """
+        try:
+            import omni.usd as _omni_usd
+            from pxr import UsdGeom, Gf
+            import os
+            stage = _omni_usd.get_context().get_stage()
+            if not stage:
+                print("❌ No stage available for creating player character")
+                return None
+            
+            # Check if PlayerCharacter already exists
+            player_path = "/PlayerCharacter"
+            existing_prim = stage.GetPrimAtPath(player_path)
+            if existing_prim and existing_prim.IsValid():
+                print(f"✓ PlayerCharacter already exists at {player_path}")
+                self._player_character_path = player_path
+                return player_path
+            
+            # Get the path to player_character.usda relative to mastah.usda
+            # mastah.usda is in source/data/, player_character.usda is in source/data/Player/
+            # So relative path is: Player/player_character.usda
+            # USD reference format: @path@</primPath> or @path@ if defaultPrim exists
+            player_character_usda_path = "Player/player_character.usda"
+            
+            # Get the stage root layer path to construct absolute path
+            root_layer = stage.GetRootLayer()
+            root_layer_path = root_layer.identifier
+            if root_layer_path:
+                # Extract directory from root layer path
+                root_dir = os.path.dirname(root_layer_path)
+                abs_player_character_path = os.path.join(root_dir, player_character_usda_path).replace("\\", "/")
+                
+                # Use relative path if possible, otherwise absolute
+                # USD prefers relative paths when the referenced file is in the same directory
+                if os.path.exists(abs_player_character_path):
+                    # Use relative path notation with USD reference format
+                    # Since player_character.usda has defaultPrim = "PlayerCharacter", we can reference without prim path
+                    ref_path = player_character_usda_path
+                else:
+                    # Try absolute path
+                    ref_path = abs_player_character_path
+            else:
+                ref_path = player_character_usda_path
+            
+            # Create PlayerCharacter prim at root
+            player_prim = stage.DefinePrim(player_path)
+            if not player_prim:
+                print(f"❌ Failed to create prim at {player_path}")
+                return None
+            
+            # Add reference to player_character.usda
+            # The referenced file defines /PlayerCharacter as a Capsule with defaultPrim, so referencing it
+            # will bring in the Capsule definition
+            references = player_prim.GetReferences()
+            # Reference the file - since player_character.usda has defaultPrim = "PlayerCharacter",
+            # we can reference without specifying primPath (USD will use defaultPrim)
+            references.AddReference(assetPath=ref_path)
+            print(f"✓ Added reference to {ref_path} for PlayerCharacter")
+            
+            # Force stage to recompose so the reference resolves
+            # Note: The camera prim may not be immediately available, but will be available
+            # when _try_setup_nvidia_controls runs after this function returns
+            stage.Reload()
+            print(f"✓ Stage reloaded to resolve reference")
+            
+            # Get transform from spawn point
+            spawn_translate = Gf.Vec3d(0, 0, 0)
+            spawn_rotate = Gf.Vec3d(0, 0, 0)
+            
+            if spawn_point_prim:
+                spawn_transform = UsdGeom.Xformable(spawn_point_prim)
+                
+                # Read translate op
+                translate_op = spawn_transform.GetTranslateOp()
+                if translate_op:
+                    spawn_translate = translate_op.Get()
+                
+                # Read rotate op (try different rotation op types)
+                rotate_op = spawn_transform.GetRotateXYZOp()
+                if not rotate_op:
+                    rotate_op = spawn_transform.GetRotateYXZOp()
+                if rotate_op:
+                    spawn_rotate = rotate_op.Get()
+                    # Apply spawn point rotation directly (will be re-applied after CCT init via async callback)
+            
+            # Apply transform to PlayerCharacter (capsule rotation - camera will inherit it)
+            player_xform = UsdGeom.Xformable(player_prim)
+            
+            # Check which xformOps already exist (from the referenced file)
+            # player_character.usda already has xformOp:scale, so we need to check and reuse it
+            existing_translate_op = player_xform.GetTranslateOp()
+            existing_rotate_op = player_xform.GetRotateXYZOp()
+            if not existing_rotate_op:
+                existing_rotate_op = player_xform.GetRotateYXZOp()
+            existing_scale_op = player_xform.GetScaleOp()
+            
+            # Get or create translate op
+            if existing_translate_op:
+                translate_op = existing_translate_op
+            else:
+                translate_op = player_xform.AddTranslateOp()
+            translate_op.Set(spawn_translate)
+            
+            # Get or create rotate op (this rotates the capsule, camera inherits it)
+            if existing_rotate_op:
+                rotate_op = existing_rotate_op
+            else:
+                rotate_op = player_xform.AddRotateXYZOp()
+            rotate_op.Set(spawn_rotate)
+            
+            # Get or create scale op (player_character.usda already has this)
+            if existing_scale_op:
+                scale_op = existing_scale_op
+            else:
+                scale_op = player_xform.AddScaleOp()
+            scale_op.Set(Gf.Vec3d(1.0, 1.0, 1.0))
+            
+            # Set xform op order: translate first, then rotate (capsule rotation), then scale
+            # This ensures the capsule is rotated correctly, and the camera (as a child) inherits the rotation
+            player_xform.SetXformOpOrder([translate_op, rotate_op, scale_op])
+            
+            # Verify the rotation was applied correctly
+            final_rotate = rotate_op.Get()
+            
+            print(f"✓ Created PlayerCharacter at {player_path} from reference")
+            print(f"  Position: ({spawn_translate[0]:.2f}, {spawn_translate[1]:.2f}, {spawn_translate[2]:.2f})")
+            print(f"  Rotation applied to capsule: ({final_rotate[0]:.2f}, {final_rotate[1]:.2f}, {final_rotate[2]:.2f})")
+            print(f"  Note: Camera (child of capsule) will inherit this rotation")
+            
+            self._player_character_path = player_path
+            return player_path
+            
+        except Exception as e:
+            print(f"❌ Error creating player character from reference: {e}")
+            import traceback
+            traceback.print_exc()
+            return None
+    
+    def _apply_spawn_point_rotation_to_capsule(self, player_path: str, spawn_point_prim):
+        """
+        Apply spawn point rotation to the PlayerCharacter capsule after CCT setup.
+        This ensures the capsule faces the correct direction even if CCT resets rotation.
+        
+        Args:
+            player_path: Path to PlayerCharacter prim
+            spawn_point_prim: The spawn point prim to read rotation from
+        """
+        try:
+            import omni.usd as _omni_usd
+            from pxr import UsdGeom, Gf
+            stage = _omni_usd.get_context().get_stage()
+            if not stage:
+                return
+            
+            player_prim = stage.GetPrimAtPath(player_path)
+            if not player_prim or not player_prim.IsValid():
+                return
+            
+            # Read rotation from spawn point
+            spawn_rotate = Gf.Vec3d(0, 0, 0)
+            if spawn_point_prim:
+                spawn_transform = UsdGeom.Xformable(spawn_point_prim)
+                rotate_op = spawn_transform.GetRotateXYZOp()
+                if not rotate_op:
+                    rotate_op = spawn_transform.GetRotateYXZOp()
+                if rotate_op:
+                    spawn_rotate = rotate_op.Get()
+                    # Apply spawn point rotation directly (CCT will be forced to use this via async callback)
+            
+            # Apply rotation to PlayerCharacter capsule
+            player_xform = UsdGeom.Xformable(player_prim)
+            
+            # Get or create rotate op
+            rotate_op = player_xform.GetRotateXYZOp()
+            if not rotate_op:
+                # Check if there's a different rotation op type
+                existing_rotate = player_xform.GetRotateYXZOp()
+                if existing_rotate:
+                    rotate_op = existing_rotate
+                else:
+                    rotate_op = player_xform.AddRotateXYZOp()
+            
+            # Set the rotation (capsule rotation - camera inherits it)
+            rotate_op.Set(spawn_rotate)
+            
+            # Ensure xformOpOrder includes rotate (translate, rotate, scale order)
+            # Get existing ops
+            translate_op = player_xform.GetTranslateOp()
+            scale_op = player_xform.GetScaleOp()
+            # Build order: translate, rotate, scale (this ensures rotation is applied correctly)
+            new_order = []
+            if translate_op:
+                new_order.append(translate_op)
+            if rotate_op:
+                new_order.append(rotate_op)
+            if scale_op:
+                new_order.append(scale_op)
+            if new_order:
+                player_xform.SetXformOpOrder(new_order)
+            
+            final_rotate = rotate_op.Get()
+            print(f"✓ Applied spawn point rotation to capsule: ({final_rotate[0]:.2f}, {final_rotate[1]:.2f}, {final_rotate[2]:.2f})")
+            
+        except Exception as e:
+            print(f"⚠️ Could not apply spawn point rotation: {e}")
+    
+    async def _apply_rotation_after_cct_init(self, player_path: str, spawn_point_prim):
+        """
+        Apply spawn point rotation to the PlayerCharacter capsule after CCT initialization.
+        This is called asynchronously after enable_first_person to ensure CCT has finished initializing.
+        
+        Args:
+            player_path: Path to PlayerCharacter prim
+            spawn_point_prim: The spawn point prim to read rotation from
+        """
+        try:
+            import omni.kit.app as kit_app
+            # Wait a few frames to ensure CCT is fully initialized
+            for _ in range(3):
+                await kit_app.get_app().next_update_async()
+            
+            # Re-apply the rotation after CCT initialization (CCT resets it during init)
+            self._apply_spawn_point_rotation_to_capsule(player_path, spawn_point_prim)
+            print(f"✓ Re-applied spawn point rotation after CCT initialization")
+            
+        except Exception as e:
+            print(f"⚠️ Error in async rotation application: {e}")
+            import traceback
+            traceback.print_exc()
+    
     def _setup_physx_character_controller(self):
         """Set up PhysX character controller using NVIDIA's built-in utils.setup_controls()"""
         try:
-            # Try to use NVIDIA's built-in controls first
-            cct_path = getattr(self, '_player_character_path', "/PlayerCharacter")
+            # Step 1: Find spawn point or use existing PlayerCharacter
+            spawn_point_prim = None
+            spawn_point_path = None
+            player_path = getattr(self, '_player_character_path', None)
             
+            # Check if PlayerCharacter already exists (backward compatibility)
+            if player_path:
+                import omni.usd as _omni_usd
+                stage = _omni_usd.get_context().get_stage()
+                if stage:
+                    existing_prim = stage.GetPrimAtPath(player_path)
+                    if existing_prim and existing_prim.IsValid():
+                        print(f"✓ Using existing PlayerCharacter at {player_path}")
+                        cct_path = player_path
+                    else:
+                        # PlayerCharacter path set but doesn't exist - need to create from spawn point
+                        player_path = None
+            
+            # If no existing PlayerCharacter, create from spawn point
+            if not player_path:
+                # Find spawn point
+                spawn_point_prim, spawn_point_path = self._find_player_spawn_point(preferred_spawn_point="PlayerSpawnPoint_01")
+                
+                if spawn_point_prim and spawn_point_path:
+                    # Create PlayerCharacter by referencing player_character.usda
+                    player_path = self._create_player_character_from_reference(spawn_point_prim, spawn_point_path)
+                    if not player_path:
+                        print("❌ Failed to create PlayerCharacter from reference")
+                        return
+                    cct_path = player_path
+                else:
+                    # No spawn point found - use default
+                    print("⚠️ No spawn point found - using default PlayerCharacter path")
+                    cct_path = "/PlayerCharacter"
+            else:
+                cct_path = player_path
+            
+            # Step 2: Now set up PhysX CCT with the created/existing PlayerCharacter
+            # Try to use NVIDIA's built-in controls first
+            # Store spawn point info for async rotation re-application after CCT init
+            # (CCT resets rotation during initialization, so we need to re-apply it)
+            if spawn_point_prim and spawn_point_path:
+                self._pending_spawn_rotation = (spawn_point_prim, cct_path)
+            else:
+                self._pending_spawn_rotation = None
+                
             if self._try_setup_nvidia_controls(cct_path):
                 # Quiet: single ready message will be printed by CCT setup
                 self._physx_initialized = True
                 self._nvidia_controls_active = True
                 # Reaffirm default input bindings explicitly (some builds don't auto-bind)
+                # Store CharacterController instance for jump functionality (Composer's way)
                 try:
                     from omni.physxcct.scripts import utils as nv_utils
                     CC = getattr(nv_utils, "CharacterController", None)
@@ -1008,6 +1353,16 @@ class Extension(omni.ext.IExt):
                     if CC:
                         try:
                             ctrl = CC(cct_path)
+                            # Store CharacterController instance for jump calls
+                            self._nv_character_controller = ctrl
+                            # Initialize control_state by calling setup_controls (required for jump to work)
+                            if hasattr(ctrl, 'setup_controls'):
+                                try:
+                                    # setup_controls() requires a speed parameter (cm/s)
+                                    ctrl.setup_controls(500.0)  # Default movement speed in cm/s
+                                    print("✓ CharacterController setup_controls() called - control_state initialized")
+                                except Exception as e:
+                                    print(f"⚠️ setup_controls() failed: {e}")
                             for attr in ("register_inputs", "registerInputs", "bind_inputs"):
                                 if hasattr(ctrl, attr):
                                     getattr(ctrl, attr)()
@@ -1030,10 +1385,8 @@ class Extension(omni.ext.IExt):
                     self._nvidia_input_bound = bool(bound)
                 except Exception as e:
                     print(f"Post-init input bind attempt failed: {e}")
-                # No need for custom movement controller - NVIDIA handles everything
                 return
             
-            # No fallback: require NVIDIA CCT path for movement. Keep camera set.
             print("⚠️ NVIDIA CCT controls not available - movement disabled (no fallback)")
             self._physx_initialized = False
                 
@@ -1102,30 +1455,69 @@ class Extension(omni.ext.IExt):
                 _call("enable_first_person", cct_path, cam_path)
             except Exception as e:
                 print(f"First-person enable failed (continuing): {e}")
+            
+            # Apply spawn point rotation after enable_first_person (CCT resets rotation during init)
+            # Use async callback to ensure it happens after CCT is fully initialized
+            if hasattr(self, '_pending_spawn_rotation') and self._pending_spawn_rotation:
+                spawn_point_prim, player_path = self._pending_spawn_rotation
+                import asyncio
+                asyncio.ensure_future(self._apply_rotation_after_cct_init(player_path, spawn_point_prim))
+                # Clear the pending rotation
+                self._pending_spawn_rotation = None
 
             # Ensure the active viewport actually uses our first-person camera and jumps into PlayerCharacter
             try:
                 import omni.kit.viewport.utility as vp_utils
                 from pxr import UsdGeom, Gf
                 import omni.usd as _omni_usd
+                
+                # First verify camera exists before switching
+                stage = _omni_usd.get_context().get_stage()
+                camera_prim = None
+                if stage:
+                    camera_prim = stage.GetPrimAtPath(cam_path)
+                    if not camera_prim or not camera_prim.IsValid():
+                        print(f"⚠️ Camera not found at {cam_path} - reference may not be resolved yet")
+                        print(f"⚠️ Attempting to switch anyway - camera should resolve shortly")
+                    else:
+                        # Verify it's actually a camera
+                        if not camera_prim.IsA(UsdGeom.Camera):
+                            print(f"⚠️ Prim at {cam_path} is not a Camera - it's a {camera_prim.GetTypeName()}")
+                        else:
+                            print(f"✓ Camera verified at {cam_path}")
+                
                 vp = vp_utils.get_active_viewport()
                 if vp:
-                    # Switch viewport to first-person camera (this "jumps into" PlayerCharacter)
-                    vp.camera_path = cam_path
-                    print(f"✓ Viewport switched to first-person camera: {cam_path}")
+                    # Switch viewport to first-person camera using set_active_camera (more reliable than camera_path)
+                    try:
+                        vp.set_active_camera(cam_path)
+                        print(f"✓ Viewport switched to first-person camera: {cam_path}")
+                    except Exception as e:
+                        # Fallback to camera_path if set_active_camera fails
+                        try:
+                            vp.camera_path = cam_path
+                            print(f"✓ Viewport camera_path set to: {cam_path}")
+                        except Exception as e2:
+                            print(f"⚠️ Failed to set viewport camera: {e}, {e2}")
+                            print(f"⚠️ Camera may not be resolved yet - will retry later")
+                    
+                    # Force viewport refresh
+                    try:
+                        vp.update()
+                    except:
+                        pass
                     
                     # Verify camera exists and get PlayerCharacter position for confirmation
                     try:
-                        stage = _omni_usd.get_context().get_stage()
                         if stage:
                             player_prim = stage.GetPrimAtPath(cct_path)
-                            camera_prim = stage.GetPrimAtPath(cam_path)
-                            if player_prim and player_prim.IsValid() and camera_prim and camera_prim.IsValid():
+                            if player_prim and player_prim.IsValid():
                                 player_transform = UsdGeom.Xformable(player_prim)
                                 player_pos = player_transform.GetTranslateOp().Get() if player_transform.GetTranslateOp() else Gf.Vec3d(0, 0, 0)
                                 print(f"✓ Jumped into PlayerCharacter at position: ({player_pos[0]:.2f}, {player_pos[1]:.2f}, {player_pos[2]:.2f})")
                     except Exception as e:
                         print(f"Could not verify camera positioning: {e}")
+                    
                     # Expose camera path to our movement controller so Q/E yaw works without pointer lock
                     try:
                         self._camera_path = cam_path
@@ -1154,9 +1546,9 @@ class Extension(omni.ext.IExt):
                             tr_op = xform.GetTranslateOp()
                             if not tr_op:
                                 tr_op = xform.AddTranslateOp()
-                            # Keep existing X/Z, set Y=160cm if not already set
+                            # Keep existing X/Z, set Y=50cm
                             cur = tr_op.Get()
-                            y = 160.0
+                            y = 50.0
                             new_t = Gf.Vec3d(cur[0] if cur else 0.0, y, cur[2] if cur else 0.0)
                             tr_op.Set(new_t)
                     except Exception as _e:
@@ -1300,6 +1692,18 @@ class Extension(omni.ext.IExt):
                         CC = getattr(nv_utils, "CharacterController", None)
                         controller = CC(cct_path) if CC else None
 
+                        # Store CharacterController instance for jump functionality (Composer's way)
+                        if controller:
+                            self._nv_character_controller = controller
+                            # Initialize control_state by calling setup_controls (required for jump to work)
+                            if hasattr(controller, 'setup_controls'):
+                                try:
+                                    # setup_controls() requires a speed parameter (cm/s)
+                                    controller.setup_controls(500.0)  # Default movement speed in cm/s
+                                    print("✓ CharacterController setup_controls() called - control_state initialized")
+                                except Exception as e:
+                                    print(f"⚠️ setup_controls() failed: {e}")
+
                         bound = False
                         if controller:
                             for attr in ("register_inputs", "registerInputs", "bind_inputs"):
@@ -1349,6 +1753,25 @@ class Extension(omni.ext.IExt):
     def _on_update(self, event):
         """Keep the timeline running; stage init happens via stage watcher."""
         import omni.timeline
+        # Reset jump input on next frame if flag is set (prevents continuous jumping)
+        if hasattr(self, '_reset_jump_next_frame') and self._reset_jump_next_frame:
+            try:
+                control_state = getattr(self, '_jump_control_state', None)
+                if control_state:
+                    from omni.physxcct.scripts.utils import ControlAction
+                    if hasattr(control_state, 'inputs') and isinstance(control_state.inputs, (list, dict)):
+                        control_action_up = ControlAction.UP
+                        if isinstance(control_state.inputs, list) and len(control_state.inputs) > control_action_up:
+                            control_state.inputs[control_action_up] = 0.0
+                        elif isinstance(control_state.inputs, dict):
+                            control_state.inputs[control_action_up] = 0.0
+                self._reset_jump_next_frame = False
+                self._jump_control_state = None
+            except Exception as reset_error:
+                # Non-critical - just prevent the flag from staying set
+                self._reset_jump_next_frame = False
+                self._jump_control_state = None
+        
         # Drive our custom movement controller every frame
         try:
             dt = 0.0
@@ -1470,12 +1893,31 @@ class Extension(omni.ext.IExt):
         return self._lod_manager
     
     def set_movement_speed(self, speed_multiplier: float):
-        """Set movement speed multiplier (1.0 = normal speed, 2.0 = double speed, etc.)"""
+        """
+        Set movement speed multiplier (1.0 = normal speed, 2.0 = double speed, etc.)
+        IMPORTANT: This only affects horizontal movement (WASD), NOT jump velocity.
+        Jump is independent and uses the CCT's configured jump velocity.
+        """
         try:
             self._movement_speed_multiplier = max(0.1, min(10.0, float(speed_multiplier)))  # Clamp between 0.1x and 10x
-            print(f"[SPEED] ✓ Movement speed multiplier set to: {self._movement_speed_multiplier}x")
+            print(f"[SPEED] ✓ Movement speed multiplier set to: {self._movement_speed_multiplier}x (affects WASD only, jump unchanged)")
+
+            # Update CharacterController speed if available (Composer method)
+            # NOTE: setup_controls(speed) only affects movement/walk speed, NOT jump velocity.
+            # Jump velocity is configured separately on the CCT primitive and is independent.
+            character_controller = getattr(self, '_nv_character_controller', None)
+            if character_controller and hasattr(character_controller, 'setup_controls'):
+                try:
+                    # Base speed is 500 cm/s, apply multiplier
+                    # This only sets movement speed, jump velocity remains unchanged
+                    scaled_speed = 500.0 * self._movement_speed_multiplier
+                    character_controller.setup_controls(scaled_speed)
+                    print(f"[SPEED] ✓ CharacterController movement speed updated to {scaled_speed} cm/s (jump unaffected)")
+                except Exception as e:
+                    print(f"[SPEED] ⚠️ Could not update CharacterController speed: {e}")
 
             # Best-effort: try to inform NVIDIA CCT about speed change, if an API is exposed
+            # NOTE: Only call movement speed methods, NOT jump-related methods.
             # Not required for our fallback driver (which already uses the multiplier),
             # but helps when NVIDIA input is active in some builds.
             try:
@@ -1487,6 +1929,7 @@ class Extension(omni.ext.IExt):
                     scaled_speed = 500.0 * self._movement_speed_multiplier
 
                     # Attempt several likely APIs with graceful fallbacks
+                    # IMPORTANT: Only try movement speed methods, NOT jump methods
                     def _try_call(method_name, *args):
                         alts = [
                             method_name,
@@ -1502,12 +1945,13 @@ class Extension(omni.ext.IExt):
                                     pass
                         return False
 
-                    # Try common naming patterns
-                    # 1) Direct speed value
+                    # Try common naming patterns for MOVEMENT speed only
+                    # Do NOT call jump-related methods (set_jump_velocity, etc.)
+                    # 1) Direct speed value (movement/walk/run only)
                     if not _try_call('set_move_speed', scaled_speed):
                         if not _try_call('set_walk_speed', scaled_speed):
                             if not _try_call('set_run_speed', scaled_speed):
-                                # 2) Multiplier-only APIs
+                                # 2) Multiplier-only APIs (movement speed multiplier only)
                                 _try_call('set_speed_multiplier', float(self._movement_speed_multiplier))
             except Exception:
                 # Quietly ignore - fallback path already handles multiplier
@@ -1520,35 +1964,106 @@ class Extension(omni.ext.IExt):
 
     # Provide jump() so ModernMovementController can call it even when NVIDIA controls are active
     def jump(self):
-        try:
-            cct = getattr(self, '_nv_cct_interface', None)
-            cct_path = getattr(self, '_player_character_path', "/PlayerCharacter")
-            if not cct:
-                return False
+        """
+        Trigger jump action using the same method as Composer.
+        Uses CharacterController's control_state to set the "up" input action.
+        This is the ONLY method - no fallbacks, as this is how Composer does it.
+        """
+        character_controller = getattr(self, '_nv_character_controller', None)
+        if not character_controller:
+            print("[JUMP] ❌ CharacterController instance not available")
+            return False
+        
+        # Ensure gravity is enabled (required for jump to work)
+        cct = getattr(self, '_nv_cct_interface', None)
+        cct_path = getattr(self, '_player_character_path', "/PlayerCharacter")
+        if cct:
             try:
                 if hasattr(cct, 'enable_gravity'):
                     cct.enable_gravity(str(cct_path))
-            except Exception:
-                pass
-            jump_speed = 600.0
-            if hasattr(cct, 'jump'):
-                cct.jump(str(cct_path), jump_speed)
-                return True
-            if hasattr(cct, 'set_jump'):
-                cct.set_jump(str(cct_path), jump_speed)
-                return True
-            if hasattr(cct, 'setJump'):
-                cct.setJump(str(cct_path), jump_speed)
-                return True
-            if hasattr(cct, 'trigger_jump'):
-                cct.trigger_jump(str(cct_path), jump_speed)
-                return True
-            if hasattr(cct, 'triggerJump'):
-                cct.triggerJump(str(cct_path), jump_speed)
-                return True
-        except Exception:
-            pass
-        return False
+            except Exception as e:
+                print(f"[JUMP] ⚠️ Could not enable gravity: {e}")
+        
+        # Use control_state - this is how Composer handles jump (space bar -> "up" action)
+        try:
+            # Try to get control_state - it might need setup_controls() to be called first
+            control_state = getattr(character_controller, 'control_state', None)
+            
+            # If control_state is None, try calling setup_controls() to initialize it
+            if control_state is None:
+                print("[JUMP] ⚠️ control_state is None, attempting to initialize via setup_controls()...")
+                if hasattr(character_controller, 'setup_controls'):
+                    try:
+                        # setup_controls() requires a speed parameter (cm/s)
+                        character_controller.setup_controls(500.0)  # Default movement speed in cm/s
+                        # Try getting control_state again after setup
+                        control_state = getattr(character_controller, 'control_state', None)
+                        if control_state is None:
+                            print("[JUMP] ❌ control_state still None after setup_controls()")
+                            return False
+                        print("[JUMP] ✓ control_state initialized via setup_controls()")
+                    except Exception as e:
+                        print(f"[JUMP] ❌ setup_controls() failed: {e}")
+                        return False
+                else:
+                    print("[JUMP] ❌ CharacterController has no setup_controls() method")
+                    return False
+            
+            # Set the "up" action to True - this triggers jump in Composer
+            # The action_callbacks dict has 'CctMoveUp' which is the callback for jump
+            # Call it directly - this is how Composer does it
+            if hasattr(control_state, 'action_callbacks'):
+                action_callbacks = control_state.action_callbacks
+                
+                # Call the 'CctMoveUp' callback directly (this is how Composer does it)
+                # The callback is a partial that needs an 'evt' parameter (keyboard event)
+                if isinstance(action_callbacks, dict) and 'CctMoveUp' in action_callbacks:
+                    try:
+                        callback = action_callbacks['CctMoveUp']
+                        if callable(callback):
+                            # Create a dummy keyboard event for the callback
+                            # The callback expects an event similar to carb.input.KeyboardEvent
+                            # It checks evt.flags & BUTTON_FLAG_PRESSED or evt.flags & BUTTON_FLAG_DOWN
+                            import carb.input as ci
+                            class DummyKeyboardEvent:
+                                def __init__(self):
+                                    # Set type to KEY_PRESS to simulate a key press
+                                    self.type = ci.KeyboardEventType.KEY_PRESS
+                                    self.input = ci.KeyboardInput.SPACE
+                                    # Set flags to indicate the button is pressed
+                                    self.flags = ci.BUTTON_FLAG_PRESSED
+                                    # Set value to 1.0 for button press (0.0 for release)
+                                    self.value = 1.0
+                            
+                            evt = DummyKeyboardEvent()
+                            callback(evt)  # Call with dummy event - the partial already has ControlAction.UP and value 1
+                            
+                            # Schedule reset on next frame to prevent continuous jumping
+                            # We need to reset the input value after the physics system processes the jump
+                            # Store a flag to reset on next update
+                            if not hasattr(self, '_reset_jump_next_frame'):
+                                self._reset_jump_next_frame = False
+                            
+                            self._reset_jump_next_frame = True
+                            self._jump_control_state = control_state  # Store reference for reset
+                            
+                            return True
+                    except Exception as e:
+                        print(f"[JUMP] ❌ action_callbacks['CctMoveUp'](evt) failed: {e}")
+                        import traceback
+                        traceback.print_exc()
+                        return False
+            
+            print(f"[JUMP] ❌ Could not find 'CctMoveUp' in action_callbacks")
+            if hasattr(control_state, 'action_callbacks'):
+                print(f"[JUMP] 💡 Available action_callbacks keys: {list(control_state.action_callbacks.keys()) if isinstance(control_state.action_callbacks, dict) else 'N/A'}")
+            return False
+                
+        except Exception as e:
+            print(f"[JUMP] ❌ Error setting control_state.up: {e}")
+            import traceback
+            traceback.print_exc()
+            return False
 
     def _teleport_to(self, x: float, y: float, z: float):
         try:
@@ -1572,26 +2087,66 @@ class Extension(omni.ext.IExt):
             return False
 
     def _drive_cct_move_with_local_input(self, dt: float, movement_state: dict):
-        """Fallback: drive CCT set_move using our local input mapping when NVIDIA inputs aren't bound."""
+        """Drive CCT movement using control_state.inputs (Composer method) when CharacterController is active.
+        Falls back to set_move if CharacterController is not available.
+        Note: Jump is handled separately via jump() method when space bar is pressed."""
+        character_controller = getattr(self, '_nv_character_controller', None)
+        
+        # If CharacterController is available, use control_state.inputs (Composer method)
+        if character_controller:
+            try:
+                control_state = getattr(character_controller, 'control_state', None)
+                if control_state and hasattr(control_state, 'inputs'):
+                    from omni.physxcct.scripts.utils import ControlAction
+                    
+                    # Set movement inputs using ControlAction enum values
+                    # Use separate actions: BACKWARD = 2, FORWARD = 1, LEFT = 4, RIGHT = 3
+                    if isinstance(control_state.inputs, (list, dict)):
+                        # Helper function to set input value
+                        def set_input(action, value):
+                            if isinstance(control_state.inputs, list):
+                                # Ensure list is long enough (list is 0-indexed, so need length > action)
+                                while len(control_state.inputs) <= action:
+                                    control_state.inputs.append(0.0)
+                                control_state.inputs[action] = value
+                            elif isinstance(control_state.inputs, dict):
+                                control_state.inputs[action] = value
+                        
+                        # Forward/Backward - use FORWARD with positive/negative values
+                        # W = FORWARD = 1.0, S = FORWARD = -1.0 (backward)
+                        forward_value = 0.0
+                        if movement_state.get('W', False):
+                            forward_value = 1.0
+                        elif movement_state.get('S', False):
+                            forward_value = -1.0  # Negative FORWARD = backward
+                        
+                        set_input(ControlAction.FORWARD, forward_value)
+                        # Reset BACKWARD to 0 (use only FORWARD with negative for backward)
+                        set_input(ControlAction.BACKWARD, 0.0)
+                        
+                        # Left/Right (strafe) - use RIGHT with positive/negative values
+                        # D = RIGHT = 1.0, A = RIGHT = -1.0 (left)
+                        right_value = 0.0
+                        if movement_state.get('D', False):
+                            right_value = 1.0
+                        elif movement_state.get('A', False):
+                            right_value = -1.0  # Negative RIGHT = left
+                        
+                        set_input(ControlAction.RIGHT, right_value)
+                        # Reset LEFT to 0 (use only RIGHT with negative for left)
+                        set_input(ControlAction.LEFT, 0.0)
+                    
+                    return  # Successfully set control_state inputs
+            except Exception as e:
+                # If control_state fails, fall back to set_move
+                print(f"[MOVEMENT] ⚠️ control_state.inputs failed, falling back to set_move: {e}")
+        
+        # Fallback: use direct set_move if CharacterController is not available
         cct = getattr(self, '_nv_cct_interface', None)
         cct_path = getattr(self, '_player_character_path', "/PlayerCharacter")
         if not cct:
             return
-        # Jump fallback
-        try:
-            if movement_state.get('Space', False) or movement_state.get('SPACE', False):
-                try:
-                    if hasattr(cct, 'enable_gravity'):
-                        cct.enable_gravity(str(cct_path))
-                except Exception:
-                    pass
-                jump_speed = 300.0
-                if hasattr(cct, 'jump'):
-                    cct.jump(str(cct_path), jump_speed)
-                elif hasattr(cct, 'set_jump'):
-                    cct.set_jump(str(cct_path), jump_speed)
-        except Exception:
-            pass
+        
         # Local-space move: X forward/back, Y strafe, Z=0
         move_local = [0.0, 0.0, 0.0]
         base_move_speed = 500.0  # cm/s base speed

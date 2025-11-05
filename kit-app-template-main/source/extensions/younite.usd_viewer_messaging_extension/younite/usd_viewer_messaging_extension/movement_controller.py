@@ -259,12 +259,15 @@ class ModernMovementController:
         """Handle jump action (Space key)"""
         try:
             if self._player_controller and hasattr(self._player_controller, 'jump'):
-                self._player_controller.jump()
-                print("Jump action triggered")
+                result = self._player_controller.jump()
+                if not result:
+                    print("[JUMP] ⚠️ Jump action called but returned False")
             else:
-                print("Jump not available - no player controller or jump method")
+                print("[JUMP] ❌ Jump not available - no player controller or jump method")
         except Exception as e:
-            print(f"Error handling jump: {e}")
+            print(f"[JUMP] ❌ Error handling jump: {e}")
+            import traceback
+            traceback.print_exc()
     
     def update(self, dt: float):
         """
