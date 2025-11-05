@@ -27,8 +27,15 @@ REM Default to Ollama training
 set PROVIDER=ollama
 set MODEL=llama3.1
 
-REM Check command line arguments
-if "%1"=="openai" (
+REM Check command line arguments (case-insensitive)
+set ARG1=%1
+REM If ARG1 is empty or matches script name, treat as no arguments (use default)
+if "%ARG1%"=="" goto :skip_args
+if /i "%ARG1%"=="starttraining" goto :skip_args
+if /i "%ARG1%"=="starttraining.bat" goto :skip_args
+
+REM Check if it's a valid provider argument
+if /i "%ARG1%"=="openai" (
     set PROVIDER=openai
     set MODEL=gpt-4o-mini
     echo Using OpenAI provider with model: %MODEL%
@@ -36,7 +43,9 @@ if "%1"=="openai" (
     echo NOTE: Make sure OPENAI_API_KEY environment variable is set
     echo       Set it with: set OPENAI_API_KEY=your_key_here
     echo.
-) else if "%1"=="ollama" (
+    goto :skip_args
+)
+if /i "%ARG1%"=="ollama" (
     set PROVIDER=ollama
     if not "%2"=="" set MODEL=%2
     echo Using Ollama provider with model: %MODEL%
@@ -44,18 +53,28 @@ if "%1"=="openai" (
     echo NOTE: Make sure Ollama is installed and running
     echo       Download from: https://ollama.ai
     echo.
-) else if not "%1"=="" (
-    echo Usage: starttraining.bat [openai^|ollama] [model_name]
-    echo.
-    echo Examples:
-    echo   starttraining.bat           - Train with Ollama (default)
-    echo   starttraining.bat ollama     - Train with Ollama
-    echo   starttraining.bat ollama llama3.2  - Train with specific Ollama model
-    echo   starttraining.bat openai     - Train with OpenAI
-    echo.
-    pause
-    exit /b 1
+    goto :skip_args
 )
+
+REM If we get here, ARG1 is not empty and not a valid provider
+echo ========================================
+echo ERROR: Invalid provider argument: "%ARG1%"
+echo ========================================
+echo.
+echo Usage: starttraining.bat [openai^|ollama] [model_name]
+echo.
+echo Examples:
+echo   starttraining.bat           - Train with Ollama (default)
+echo   starttraining.bat ollama     - Train with Ollama
+echo   starttraining.bat ollama llama3.2  - Train with specific Ollama model
+echo   starttraining.bat openai     - Train with OpenAI
+echo.
+echo Note: Provider name is case-insensitive (OpenAI, openai, OLLAMA, ollama all work)
+echo.
+pause
+exit /b 1
+
+:skip_args
 
 echo Starting training with provider: %PROVIDER%
 echo Model: %MODEL%
