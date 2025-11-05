@@ -673,14 +673,22 @@ class Extension(omni.ext.IExt):
             
             print("✓ /main_scene found")
             
-            # Check for PlayerCharacter
+            # Check for PlayerCharacter (for backward compatibility) or PlayerSpawnPoint
             player_paths = ["/PlayerCharacter", "/World/PlayerCharacter", "/main_scene/PlayerCharacter"]
             for path in player_paths:
                 prim = stage.GetPrimAtPath(path)
                 if prim and prim.IsValid():
                     self._player_character_path = path
-                    print(f"✓ PlayerCharacter found at {path}")
+                    print(f"✓ PlayerCharacter found at {path} (existing, not from spawn point)")
                     break
+            
+            # If no PlayerCharacter found, check for spawn points (will be created at runtime)
+            if not hasattr(self, '_player_character_path') or not self._player_character_path:
+                spawn_prim, spawn_path = self._find_player_spawn_point()
+                if spawn_prim:
+                    print(f"✓ Spawn point found at {spawn_path} (PlayerCharacter will be created at runtime)")
+                else:
+                    print("⚠️ No PlayerCharacter or spawn point found - will use default")
             
             return True
             
@@ -943,12 +951,349 @@ class Extension(omni.ext.IExt):
             traceback.print_exc()
             return False
     
+    def _find_player_spawn_point(self, preferred_spawn_point: str = "PlayerSpawnPoint_01"):
+        """
+        Find a PlayerSpawnPoint prim in the stage.
+        
+        Args:
+            preferred_spawn_point: Preferred spawn point name (e.g., "PlayerSpawnPoint_01")
+        
+        Returns:
+            tuple: (spawn_point_prim, spawn_point_path) or (None, None) if not found
+        """
+        try:
+            import omni.usd as _omni_usd
+            from pxr import UsdGeom
+            stage = _omni_usd.get_context().get_stage()
+            if not stage:
+                return None, None
+            
+            # Search paths in order of preference
+            search_paths = []
+            
+            # If preferred spawn point specified, try it first
+            if preferred_spawn_point:
+                search_paths.extend([
+                    f"/{preferred_spawn_point}",
+                    f"/main_scene/{preferred_spawn_point}",
+                    f"/World/{preferred_spawn_point}"
+                ])
+            
+            # Then try default spawn points
+            default_spawn_names = ["PlayerSpawnPoint_01", "PlayerSpawnPoint", "PlayerSpawn"]
+            for spawn_name in default_spawn_names:
+                if spawn_name not in [preferred_spawn_point]:
+                    search_paths.extend([
+                        f"/{spawn_name}",
+                        f"/main_scene/{spawn_name}",
+                        f"/World/{spawn_name}"
+                    ])
+            
+            # Search for spawn point
+            for path in search_paths:
+                prim = stage.GetPrimAtPath(path)
+                if prim and prim.IsValid():
+                    # Check if it's an Xform (spawn point should be Xform)
+                    if prim.IsA(UsdGeom.Xform):
+                        print(f"✓ Found spawn point at {path}")
+                        return prim, path
+            
+            print("⚠️ No PlayerSpawnPoint found")
+            return None, None
+            
+        except Exception as e:
+            print(f"Error finding spawn point: {e}")
+            return None, None
+    
+    def _create_player_character_from_reference(self, spawn_point_prim, spawn_point_path: str):
+        """
+        Create PlayerCharacter by referencing player_character.usda into the spawn point.
+        
+        Args:
+            spawn_point_prim: The spawn point prim (Xform)
+            spawn_point_path: Path to the spawn point
+        
+        Returns:
+            str: Path to created/referenced PlayerCharacter prim, or None if failed
+        """
+        try:
+            import omni.usd as _omni_usd
+            from pxr import UsdGeom, Gf
+            import os
+            stage = _omni_usd.get_context().get_stage()
+            if not stage:
+                print("❌ No stage available for creating player character")
+                return None
+            
+            # Check if PlayerCharacter already exists
+            player_path = "/PlayerCharacter"
+            existing_prim = stage.GetPrimAtPath(player_path)
+            if existing_prim and existing_prim.IsValid():
+                print(f"✓ PlayerCharacter already exists at {player_path}")
+                self._player_character_path = player_path
+                return player_path
+            
+            # Get the path to player_character.usda relative to mastah.usda
+            # mastah.usda is in source/data/, player_character.usda is in source/data/Player/
+            # So relative path is: Player/player_character.usda
+            # USD reference format: @path@</primPath> or @path@ if defaultPrim exists
+            player_character_usda_path = "Player/player_character.usda"
+            
+            # Get the stage root layer path to construct absolute path
+            root_layer = stage.GetRootLayer()
+            root_layer_path = root_layer.identifier
+            if root_layer_path:
+                # Extract directory from root layer path
+                root_dir = os.path.dirname(root_layer_path)
+                abs_player_character_path = os.path.join(root_dir, player_character_usda_path).replace("\\", "/")
+                
+                # Use relative path if possible, otherwise absolute
+                # USD prefers relative paths when the referenced file is in the same directory
+                if os.path.exists(abs_player_character_path):
+                    # Use relative path notation with USD reference format
+                    # Since player_character.usda has defaultPrim = "PlayerCharacter", we can reference without prim path
+                    ref_path = player_character_usda_path
+                else:
+                    # Try absolute path
+                    ref_path = abs_player_character_path
+            else:
+                ref_path = player_character_usda_path
+            
+            # Create PlayerCharacter prim at root
+            player_prim = stage.DefinePrim(player_path)
+            if not player_prim:
+                print(f"❌ Failed to create prim at {player_path}")
+                return None
+            
+            # Add reference to player_character.usda
+            # The referenced file defines /PlayerCharacter as a Capsule with defaultPrim, so referencing it
+            # will bring in the Capsule definition
+            references = player_prim.GetReferences()
+            # Reference the file - since player_character.usda has defaultPrim = "PlayerCharacter",
+            # we can reference without specifying primPath (USD will use defaultPrim)
+            references.AddReference(assetPath=ref_path)
+            print(f"✓ Added reference to {ref_path} for PlayerCharacter")
+            
+            # Force stage to recompose so the reference resolves
+            # Note: The camera prim may not be immediately available, but will be available
+            # when _try_setup_nvidia_controls runs after this function returns
+            stage.Reload()
+            print(f"✓ Stage reloaded to resolve reference")
+            
+            # Get transform from spawn point
+            spawn_translate = Gf.Vec3d(0, 0, 0)
+            spawn_rotate = Gf.Vec3d(0, 0, 0)
+            
+            if spawn_point_prim:
+                spawn_transform = UsdGeom.Xformable(spawn_point_prim)
+                
+                # Read translate op
+                translate_op = spawn_transform.GetTranslateOp()
+                if translate_op:
+                    spawn_translate = translate_op.Get()
+                
+                # Read rotate op (try different rotation op types)
+                rotate_op = spawn_transform.GetRotateXYZOp()
+                if not rotate_op:
+                    rotate_op = spawn_transform.GetRotateYXZOp()
+                if rotate_op:
+                    spawn_rotate = rotate_op.Get()
+                    # Apply spawn point rotation directly (will be re-applied after CCT init via async callback)
+            
+            # Apply transform to PlayerCharacter (capsule rotation - camera will inherit it)
+            player_xform = UsdGeom.Xformable(player_prim)
+            
+            # Check which xformOps already exist (from the referenced file)
+            # player_character.usda already has xformOp:scale, so we need to check and reuse it
+            existing_translate_op = player_xform.GetTranslateOp()
+            existing_rotate_op = player_xform.GetRotateXYZOp()
+            if not existing_rotate_op:
+                existing_rotate_op = player_xform.GetRotateYXZOp()
+            existing_scale_op = player_xform.GetScaleOp()
+            
+            # Get or create translate op
+            if existing_translate_op:
+                translate_op = existing_translate_op
+            else:
+                translate_op = player_xform.AddTranslateOp()
+            translate_op.Set(spawn_translate)
+            
+            # Get or create rotate op (this rotates the capsule, camera inherits it)
+            if existing_rotate_op:
+                rotate_op = existing_rotate_op
+            else:
+                rotate_op = player_xform.AddRotateXYZOp()
+            rotate_op.Set(spawn_rotate)
+            
+            # Get or create scale op (player_character.usda already has this)
+            if existing_scale_op:
+                scale_op = existing_scale_op
+            else:
+                scale_op = player_xform.AddScaleOp()
+            scale_op.Set(Gf.Vec3d(1.0, 1.0, 1.0))
+            
+            # Set xform op order: translate first, then rotate (capsule rotation), then scale
+            # This ensures the capsule is rotated correctly, and the camera (as a child) inherits the rotation
+            player_xform.SetXformOpOrder([translate_op, rotate_op, scale_op])
+            
+            # Verify the rotation was applied correctly
+            final_rotate = rotate_op.Get()
+            
+            print(f"✓ Created PlayerCharacter at {player_path} from reference")
+            print(f"  Position: ({spawn_translate[0]:.2f}, {spawn_translate[1]:.2f}, {spawn_translate[2]:.2f})")
+            print(f"  Rotation applied to capsule: ({final_rotate[0]:.2f}, {final_rotate[1]:.2f}, {final_rotate[2]:.2f})")
+            print(f"  Note: Camera (child of capsule) will inherit this rotation")
+            
+            self._player_character_path = player_path
+            return player_path
+            
+        except Exception as e:
+            print(f"❌ Error creating player character from reference: {e}")
+            import traceback
+            traceback.print_exc()
+            return None
+    
+    def _apply_spawn_point_rotation_to_capsule(self, player_path: str, spawn_point_prim):
+        """
+        Apply spawn point rotation to the PlayerCharacter capsule after CCT setup.
+        This ensures the capsule faces the correct direction even if CCT resets rotation.
+        
+        Args:
+            player_path: Path to PlayerCharacter prim
+            spawn_point_prim: The spawn point prim to read rotation from
+        """
+        try:
+            import omni.usd as _omni_usd
+            from pxr import UsdGeom, Gf
+            stage = _omni_usd.get_context().get_stage()
+            if not stage:
+                return
+            
+            player_prim = stage.GetPrimAtPath(player_path)
+            if not player_prim or not player_prim.IsValid():
+                return
+            
+            # Read rotation from spawn point
+            spawn_rotate = Gf.Vec3d(0, 0, 0)
+            if spawn_point_prim:
+                spawn_transform = UsdGeom.Xformable(spawn_point_prim)
+                rotate_op = spawn_transform.GetRotateXYZOp()
+                if not rotate_op:
+                    rotate_op = spawn_transform.GetRotateYXZOp()
+                if rotate_op:
+                    spawn_rotate = rotate_op.Get()
+                    # Apply spawn point rotation directly (CCT will be forced to use this via async callback)
+            
+            # Apply rotation to PlayerCharacter capsule
+            player_xform = UsdGeom.Xformable(player_prim)
+            
+            # Get or create rotate op
+            rotate_op = player_xform.GetRotateXYZOp()
+            if not rotate_op:
+                # Check if there's a different rotation op type
+                existing_rotate = player_xform.GetRotateYXZOp()
+                if existing_rotate:
+                    rotate_op = existing_rotate
+                else:
+                    rotate_op = player_xform.AddRotateXYZOp()
+            
+            # Set the rotation (capsule rotation - camera inherits it)
+            rotate_op.Set(spawn_rotate)
+            
+            # Ensure xformOpOrder includes rotate (translate, rotate, scale order)
+            # Get existing ops
+            translate_op = player_xform.GetTranslateOp()
+            scale_op = player_xform.GetScaleOp()
+            # Build order: translate, rotate, scale (this ensures rotation is applied correctly)
+            new_order = []
+            if translate_op:
+                new_order.append(translate_op)
+            if rotate_op:
+                new_order.append(rotate_op)
+            if scale_op:
+                new_order.append(scale_op)
+            if new_order:
+                player_xform.SetXformOpOrder(new_order)
+            
+            final_rotate = rotate_op.Get()
+            print(f"✓ Applied spawn point rotation to capsule: ({final_rotate[0]:.2f}, {final_rotate[1]:.2f}, {final_rotate[2]:.2f})")
+            
+        except Exception as e:
+            print(f"⚠️ Could not apply spawn point rotation: {e}")
+    
+    async def _apply_rotation_after_cct_init(self, player_path: str, spawn_point_prim):
+        """
+        Apply spawn point rotation to the PlayerCharacter capsule after CCT initialization.
+        This is called asynchronously after enable_first_person to ensure CCT has finished initializing.
+        
+        Args:
+            player_path: Path to PlayerCharacter prim
+            spawn_point_prim: The spawn point prim to read rotation from
+        """
+        try:
+            import omni.kit.app as kit_app
+            # Wait a few frames to ensure CCT is fully initialized
+            for _ in range(3):
+                await kit_app.get_app().next_update_async()
+            
+            # Re-apply the rotation after CCT initialization (CCT resets it during init)
+            self._apply_spawn_point_rotation_to_capsule(player_path, spawn_point_prim)
+            print(f"✓ Re-applied spawn point rotation after CCT initialization")
+            
+        except Exception as e:
+            print(f"⚠️ Error in async rotation application: {e}")
+            import traceback
+            traceback.print_exc()
+    
     def _setup_physx_character_controller(self):
         """Set up PhysX character controller using NVIDIA's built-in utils.setup_controls()"""
         try:
-            # Try to use NVIDIA's built-in controls first
-            cct_path = getattr(self, '_player_character_path', "/PlayerCharacter")
+            # Step 1: Find spawn point or use existing PlayerCharacter
+            spawn_point_prim = None
+            spawn_point_path = None
+            player_path = getattr(self, '_player_character_path', None)
             
+            # Check if PlayerCharacter already exists (backward compatibility)
+            if player_path:
+                import omni.usd as _omni_usd
+                stage = _omni_usd.get_context().get_stage()
+                if stage:
+                    existing_prim = stage.GetPrimAtPath(player_path)
+                    if existing_prim and existing_prim.IsValid():
+                        print(f"✓ Using existing PlayerCharacter at {player_path}")
+                        cct_path = player_path
+                    else:
+                        # PlayerCharacter path set but doesn't exist - need to create from spawn point
+                        player_path = None
+            
+            # If no existing PlayerCharacter, create from spawn point
+            if not player_path:
+                # Find spawn point
+                spawn_point_prim, spawn_point_path = self._find_player_spawn_point(preferred_spawn_point="PlayerSpawnPoint_01")
+                
+                if spawn_point_prim and spawn_point_path:
+                    # Create PlayerCharacter by referencing player_character.usda
+                    player_path = self._create_player_character_from_reference(spawn_point_prim, spawn_point_path)
+                    if not player_path:
+                        print("❌ Failed to create PlayerCharacter from reference")
+                        return
+                    cct_path = player_path
+                else:
+                    # No spawn point found - use default
+                    print("⚠️ No spawn point found - using default PlayerCharacter path")
+                    cct_path = "/PlayerCharacter"
+            else:
+                cct_path = player_path
+            
+            # Step 2: Now set up PhysX CCT with the created/existing PlayerCharacter
+            # Try to use NVIDIA's built-in controls first
+            # Store spawn point info for async rotation re-application after CCT init
+            # (CCT resets rotation during initialization, so we need to re-apply it)
+            if spawn_point_prim and spawn_point_path:
+                self._pending_spawn_rotation = (spawn_point_prim, cct_path)
+            else:
+                self._pending_spawn_rotation = None
+                
             if self._try_setup_nvidia_controls(cct_path):
                 # Quiet: single ready message will be printed by CCT setup
                 self._physx_initialized = True
@@ -1064,30 +1409,69 @@ class Extension(omni.ext.IExt):
                 _call("enable_first_person", cct_path, cam_path)
             except Exception as e:
                 print(f"First-person enable failed (continuing): {e}")
+            
+            # Apply spawn point rotation after enable_first_person (CCT resets rotation during init)
+            # Use async callback to ensure it happens after CCT is fully initialized
+            if hasattr(self, '_pending_spawn_rotation') and self._pending_spawn_rotation:
+                spawn_point_prim, player_path = self._pending_spawn_rotation
+                import asyncio
+                asyncio.ensure_future(self._apply_rotation_after_cct_init(player_path, spawn_point_prim))
+                # Clear the pending rotation
+                self._pending_spawn_rotation = None
 
             # Ensure the active viewport actually uses our first-person camera and jumps into PlayerCharacter
             try:
                 import omni.kit.viewport.utility as vp_utils
                 from pxr import UsdGeom, Gf
                 import omni.usd as _omni_usd
+                
+                # First verify camera exists before switching
+                stage = _omni_usd.get_context().get_stage()
+                camera_prim = None
+                if stage:
+                    camera_prim = stage.GetPrimAtPath(cam_path)
+                    if not camera_prim or not camera_prim.IsValid():
+                        print(f"⚠️ Camera not found at {cam_path} - reference may not be resolved yet")
+                        print(f"⚠️ Attempting to switch anyway - camera should resolve shortly")
+                    else:
+                        # Verify it's actually a camera
+                        if not camera_prim.IsA(UsdGeom.Camera):
+                            print(f"⚠️ Prim at {cam_path} is not a Camera - it's a {camera_prim.GetTypeName()}")
+                        else:
+                            print(f"✓ Camera verified at {cam_path}")
+                
                 vp = vp_utils.get_active_viewport()
                 if vp:
-                    # Switch viewport to first-person camera (this "jumps into" PlayerCharacter)
-                    vp.camera_path = cam_path
-                    print(f"✓ Viewport switched to first-person camera: {cam_path}")
+                    # Switch viewport to first-person camera using set_active_camera (more reliable than camera_path)
+                    try:
+                        vp.set_active_camera(cam_path)
+                        print(f"✓ Viewport switched to first-person camera: {cam_path}")
+                    except Exception as e:
+                        # Fallback to camera_path if set_active_camera fails
+                        try:
+                            vp.camera_path = cam_path
+                            print(f"✓ Viewport camera_path set to: {cam_path}")
+                        except Exception as e2:
+                            print(f"⚠️ Failed to set viewport camera: {e}, {e2}")
+                            print(f"⚠️ Camera may not be resolved yet - will retry later")
+                    
+                    # Force viewport refresh
+                    try:
+                        vp.update()
+                    except:
+                        pass
                     
                     # Verify camera exists and get PlayerCharacter position for confirmation
                     try:
-                        stage = _omni_usd.get_context().get_stage()
                         if stage:
                             player_prim = stage.GetPrimAtPath(cct_path)
-                            camera_prim = stage.GetPrimAtPath(cam_path)
-                            if player_prim and player_prim.IsValid() and camera_prim and camera_prim.IsValid():
+                            if player_prim and player_prim.IsValid():
                                 player_transform = UsdGeom.Xformable(player_prim)
                                 player_pos = player_transform.GetTranslateOp().Get() if player_transform.GetTranslateOp() else Gf.Vec3d(0, 0, 0)
                                 print(f"✓ Jumped into PlayerCharacter at position: ({player_pos[0]:.2f}, {player_pos[1]:.2f}, {player_pos[2]:.2f})")
                     except Exception as e:
                         print(f"Could not verify camera positioning: {e}")
+                    
                     # Expose camera path to our movement controller so Q/E yaw works without pointer lock
                     try:
                         self._camera_path = cam_path
