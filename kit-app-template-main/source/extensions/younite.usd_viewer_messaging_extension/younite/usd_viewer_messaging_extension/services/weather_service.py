@@ -8,12 +8,8 @@ class WeatherService:
     """
 
     def __init__(self):
-        try:
-            from younite.physics_controller_extension.weather_effects import WeatherEffectsManager
-            self._manager = WeatherEffectsManager()
-        except Exception:
-            # Not critical; weather effects are optional
-            self._manager = None
+        # Weather effects disabled for now; can be reintroduced later
+        self._manager = None
 
     def handle_weather(self, weather_payload: dict):
         if not self._manager:

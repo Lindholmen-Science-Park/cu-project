@@ -175,13 +175,10 @@ class MessagingRouter:
 
     def _on_physics_control(self, event: carb.events.IEvent):
         try:
+            # Physics auto-starts with the timeline; treat explicit controls as no-ops
             action = event.payload.get("action", "start")
-            # Defer to the existing physics bridge handler
-            from younite.physics_controller_extension.physics_handler import handle_physics_request
-            ok = handle_physics_request(action)
-            # Send response for UI feedback
             ed = carb.eventdispatcher.get_eventdispatcher()
-            payload = {"result": "success" if ok else "error", "message": f"Physics {action} {'successful' if ok else 'failed'}"}
+            payload = {"result": "success", "message": f"Physics '{action}' ignored (auto-start enabled)"}
             ed.dispatch_event("physicsControlResponse", payload)
         except Exception as e:
             carb.log_error(f"Physics control error: {e}")

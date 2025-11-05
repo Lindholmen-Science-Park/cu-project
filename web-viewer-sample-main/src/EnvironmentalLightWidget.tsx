@@ -37,11 +37,11 @@ const EnvironmentalLightWidget: React.FC<EnvironmentalLightWidgetProps> = ({
     return (
         <div className="environmental-light-widget">
             <div className="environmental-light-header">
-                <h3 className="environmental-light-title">🌤️ Environmental Light Settings</h3>
+                <h3 className="environmental-light-title">🌤️ Dynamic Sky Settings</h3>
                 <button 
                     className="environmental-light-close"
                     onClick={onClose}
-                    title="Close Environmental Light Settings"
+                    title="Close Dynamic Sky Settings"
                 >
                     ✕
                 </button>

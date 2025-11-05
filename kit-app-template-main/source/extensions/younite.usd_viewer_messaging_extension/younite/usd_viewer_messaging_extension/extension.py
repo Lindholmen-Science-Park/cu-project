@@ -317,11 +317,9 @@ class Extension(omni.ext.IExt):
                         if event_type == 'physicsControlRequest':
                             try:
                                 action = (inner_payload or {}).get('action', 'start')
-                                from younite.physics_controller_extension.physics_handler import handle_physics_request
-                                ok = handle_physics_request(action)
-                                print(f"[WEBRTC] ✓ Direct physics control: {action} -> {'ok' if ok else 'fail'}")
-                            except Exception as e:
-                                print(f"[WEBRTC] ❌ Direct physics control error: {e}")
+                                print(f"[WEBRTC] ⚠️ Physics control '{action}' ignored (auto-start enabled)")
+                            except Exception:
+                                pass
                         if event_type == 'movementInputControl':
                             try:
                                 enabled = bool((inner_payload or {}).get('enabled', True))

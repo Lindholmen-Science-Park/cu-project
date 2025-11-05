@@ -47,21 +47,9 @@ const UIControls: React.FC<UIControlsProps> = ({
     onEnvironmentalLightToggle
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
-    const [isPhysicsLoading, setIsPhysicsLoading] = useState(false);
     const [movementSpeed, setMovementSpeed] = useState(1.0); // Default speed multiplier
 
-    const handlePhysicsToggle = async () => {
-        if (isPhysicsLoading) return;
-        
-        setIsPhysicsLoading(true);
-        
-        try {
-            const newState = currentPhysics === 'disabled' ? 'enabled' : 'disabled';
-            await onPhysicsChange(newState);
-        } finally {
-            setIsPhysicsLoading(false);
-        }
-    };
+    
 
     const toggleMenu = () => {
         setIsMenuOpen(!isMenuOpen);
@@ -72,10 +60,7 @@ const UIControls: React.FC<UIControlsProps> = ({
         setIsMenuOpen(false); // Close menu after selection
     };
 
-    const handlePhysicsChange = async () => {
-        await handlePhysicsToggle();
-        setIsMenuOpen(false); // Close menu after action
-    };
+    
 
     const handleSpeedChange = (newSpeed: number) => {
         setMovementSpeed(newSpeed);
@@ -127,24 +112,7 @@ const UIControls: React.FC<UIControlsProps> = ({
                             </div>
                         </div>
 
-                        {/* Physics Controls */}
-                        <div className="controls-menu-section">
-                            <h3 className="controls-menu-title physics-title">Physics</h3>
-                            <div className="controls-menu-buttons">
-                                <button
-                                    className={`controls-menu-button physics-button ${currentPhysics === 'enabled' ? 'active' : ''} ${isPhysicsLoading ? 'loading' : ''}`}
-                                    onClick={handlePhysicsChange}
-                                    disabled={isPhysicsLoading}
-                                >
-                                    <div className="controls-button-icon">
-                                        {isPhysicsLoading ? '⏳' : (currentPhysics === 'enabled' ? '🛑' : '▶️')}
-                                    </div>
-                                    <span>
-                                        {isPhysicsLoading ? 'Loading...' : (currentPhysics === 'enabled' ? 'Stop Physics' : 'Start Physics')}
-                                    </span>
-                                </button>
-                            </div>
-                        </div>
+                        {/* Physics Controls removed: physics auto-starts with timeline */}
 
                         {/* Weather Controls */}
                         <div className="controls-menu-section">
@@ -169,7 +137,7 @@ const UIControls: React.FC<UIControlsProps> = ({
 
                         {/* Environmental Light Settings */}
                         <div className="controls-menu-section">
-                            <h3 className="controls-menu-title environmental-light-title">Environmental Light</h3>
+                            <h3 className="controls-menu-title environmental-light-title">Dynamic Sky</h3>
                             <div className="controls-menu-buttons">
                                 <button
                                     className={`controls-menu-button environmental-light-button ${showEnvironmentalLight ? 'active' : ''}`}
@@ -182,7 +150,7 @@ const UIControls: React.FC<UIControlsProps> = ({
                                         {showEnvironmentalLight ? '🌤️' : '☀️'}
                                     </div>
                                     <span>
-                                        {showEnvironmentalLight ? 'Hide Light Settings' : 'Show Light Settings'}
+                                        {showEnvironmentalLight ? 'Hide Dynamic Sky Settings' : 'Show Dynamic Sky Settings'}
                                     </span>
                                 </button>
                             </div>
