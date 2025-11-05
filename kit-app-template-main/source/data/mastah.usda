@@ -165,7 +165,7 @@ def "Viewport_Waypoints" (
     def "Waypoint_00"
     {
         custom string camera:path = "/OmniverseKit_Persp"
-        custom string comment = """Lampi
+        custom string comment = """Lampi\r
 """
         custom string created = "2025-11-03 08:33:38"
         custom string created_by = "User"
@@ -242,5 +242,15 @@ def "Viewport_Waypoints" (
             custom token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
         }
     }
+}
+
+def Xform "Xform" (
+    displayName = "PlayerSpawnPoint_02"
+)
+{
+    double3 xformOp:rotateYXZ = (32.80000048875809, -173.20000258088112, -5.200000077486038)
+    double3 xformOp:scale = (1, 1, 1)
+    double3 xformOp:translate = (-5099.434602364263, 28897.659350295104, -52640.23456993764)
+    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateYXZ", "xformOp:scale"]
 }
 
