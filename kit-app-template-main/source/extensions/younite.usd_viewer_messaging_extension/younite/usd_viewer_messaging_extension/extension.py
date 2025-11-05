@@ -570,7 +570,6 @@ class Extension(omni.ext.IExt):
         """Handle Kit's native stage events - wait for OPENED and ASSETS_LOADED before starting timeline"""
         try:
             import omni.usd
-            print(f"📢 Stage event received: {event.type} (OPENED={int(omni.usd.StageEventType.OPENED)}, ASSETS_LOADED={int(omni.usd.StageEventType.ASSETS_LOADED)})")
             if event.type == int(omni.usd.StageEventType.OPENED):
                 self._stage_opened = True
                 # Don't force-load - let Kit load payloads naturally to avoid disrupting instancer initialization
@@ -955,6 +954,7 @@ class Extension(omni.ext.IExt):
                 self._physx_initialized = True
                 self._nvidia_controls_active = True
                 # Reaffirm default input bindings explicitly (some builds don't auto-bind)
+                # Store CharacterController instance for jump functionality (Composer's way)
                 try:
                     from omni.physxcct.scripts import utils as nv_utils
                     CC = getattr(nv_utils, "CharacterController", None)
@@ -962,6 +962,16 @@ class Extension(omni.ext.IExt):
                     if CC:
                         try:
                             ctrl = CC(cct_path)
+                            # Store CharacterController instance for jump calls
+                            self._nv_character_controller = ctrl
+                            # Initialize control_state by calling setup_controls (required for jump to work)
+                            if hasattr(ctrl, 'setup_controls'):
+                                try:
+                                    # setup_controls() requires a speed parameter (cm/s)
+                                    ctrl.setup_controls(500.0)  # Default movement speed in cm/s
+                                    print("✓ CharacterController setup_controls() called - control_state initialized")
+                                except Exception as e:
+                                    print(f"⚠️ setup_controls() failed: {e}")
                             for attr in ("register_inputs", "registerInputs", "bind_inputs"):
                                 if hasattr(ctrl, attr):
                                     getattr(ctrl, attr)()
@@ -984,10 +994,8 @@ class Extension(omni.ext.IExt):
                     self._nvidia_input_bound = bool(bound)
                 except Exception as e:
                     print(f"Post-init input bind attempt failed: {e}")
-                # No need for custom movement controller - NVIDIA handles everything
                 return
             
-            # No fallback: require NVIDIA CCT path for movement. Keep camera set.
             print("⚠️ NVIDIA CCT controls not available - movement disabled (no fallback)")
             self._physx_initialized = False
                 
@@ -1254,6 +1262,18 @@ class Extension(omni.ext.IExt):
                         CC = getattr(nv_utils, "CharacterController", None)
                         controller = CC(cct_path) if CC else None
 
+                        # Store CharacterController instance for jump functionality (Composer's way)
+                        if controller:
+                            self._nv_character_controller = controller
+                            # Initialize control_state by calling setup_controls (required for jump to work)
+                            if hasattr(controller, 'setup_controls'):
+                                try:
+                                    # setup_controls() requires a speed parameter (cm/s)
+                                    controller.setup_controls(500.0)  # Default movement speed in cm/s
+                                    print("✓ CharacterController setup_controls() called - control_state initialized")
+                                except Exception as e:
+                                    print(f"⚠️ setup_controls() failed: {e}")
+
                         bound = False
                         if controller:
                             for attr in ("register_inputs", "registerInputs", "bind_inputs"):
@@ -1303,6 +1323,25 @@ class Extension(omni.ext.IExt):
     def _on_update(self, event):
         """Keep the timeline running; stage init happens via stage watcher."""
         import omni.timeline
+        # Reset jump input on next frame if flag is set (prevents continuous jumping)
+        if hasattr(self, '_reset_jump_next_frame') and self._reset_jump_next_frame:
+            try:
+                control_state = getattr(self, '_jump_control_state', None)
+                if control_state:
+                    from omni.physxcct.scripts.utils import ControlAction
+                    if hasattr(control_state, 'inputs') and isinstance(control_state.inputs, (list, dict)):
+                        control_action_up = ControlAction.UP
+                        if isinstance(control_state.inputs, list) and len(control_state.inputs) > control_action_up:
+                            control_state.inputs[control_action_up] = 0.0
+                        elif isinstance(control_state.inputs, dict):
+                            control_state.inputs[control_action_up] = 0.0
+                self._reset_jump_next_frame = False
+                self._jump_control_state = None
+            except Exception as reset_error:
+                # Non-critical - just prevent the flag from staying set
+                self._reset_jump_next_frame = False
+                self._jump_control_state = None
+        
         # Drive our custom movement controller every frame
         try:
             dt = 0.0
@@ -1424,12 +1463,31 @@ class Extension(omni.ext.IExt):
         return self._lod_manager
     
     def set_movement_speed(self, speed_multiplier: float):
-        """Set movement speed multiplier (1.0 = normal speed, 2.0 = double speed, etc.)"""
+        """
+        Set movement speed multiplier (1.0 = normal speed, 2.0 = double speed, etc.)
+        IMPORTANT: This only affects horizontal movement (WASD), NOT jump velocity.
+        Jump is independent and uses the CCT's configured jump velocity.
+        """
         try:
             self._movement_speed_multiplier = max(0.1, min(10.0, float(speed_multiplier)))  # Clamp between 0.1x and 10x
-            print(f"[SPEED] ✓ Movement speed multiplier set to: {self._movement_speed_multiplier}x")
+            print(f"[SPEED] ✓ Movement speed multiplier set to: {self._movement_speed_multiplier}x (affects WASD only, jump unchanged)")
+
+            # Update CharacterController speed if available (Composer method)
+            # NOTE: setup_controls(speed) only affects movement/walk speed, NOT jump velocity.
+            # Jump velocity is configured separately on the CCT primitive and is independent.
+            character_controller = getattr(self, '_nv_character_controller', None)
+            if character_controller and hasattr(character_controller, 'setup_controls'):
+                try:
+                    # Base speed is 500 cm/s, apply multiplier
+                    # This only sets movement speed, jump velocity remains unchanged
+                    scaled_speed = 500.0 * self._movement_speed_multiplier
+                    character_controller.setup_controls(scaled_speed)
+                    print(f"[SPEED] ✓ CharacterController movement speed updated to {scaled_speed} cm/s (jump unaffected)")
+                except Exception as e:
+                    print(f"[SPEED] ⚠️ Could not update CharacterController speed: {e}")
 
             # Best-effort: try to inform NVIDIA CCT about speed change, if an API is exposed
+            # NOTE: Only call movement speed methods, NOT jump-related methods.
             # Not required for our fallback driver (which already uses the multiplier),
             # but helps when NVIDIA input is active in some builds.
             try:
@@ -1441,6 +1499,7 @@ class Extension(omni.ext.IExt):
                     scaled_speed = 500.0 * self._movement_speed_multiplier
 
                     # Attempt several likely APIs with graceful fallbacks
+                    # IMPORTANT: Only try movement speed methods, NOT jump methods
                     def _try_call(method_name, *args):
                         alts = [
                             method_name,
@@ -1456,12 +1515,13 @@ class Extension(omni.ext.IExt):
                                     pass
                         return False
 
-                    # Try common naming patterns
-                    # 1) Direct speed value
+                    # Try common naming patterns for MOVEMENT speed only
+                    # Do NOT call jump-related methods (set_jump_velocity, etc.)
+                    # 1) Direct speed value (movement/walk/run only)
                     if not _try_call('set_move_speed', scaled_speed):
                         if not _try_call('set_walk_speed', scaled_speed):
                             if not _try_call('set_run_speed', scaled_speed):
-                                # 2) Multiplier-only APIs
+                                # 2) Multiplier-only APIs (movement speed multiplier only)
                                 _try_call('set_speed_multiplier', float(self._movement_speed_multiplier))
             except Exception:
                 # Quietly ignore - fallback path already handles multiplier
@@ -1474,35 +1534,106 @@ class Extension(omni.ext.IExt):
 
     # Provide jump() so ModernMovementController can call it even when NVIDIA controls are active
     def jump(self):
-        try:
-            cct = getattr(self, '_nv_cct_interface', None)
-            cct_path = getattr(self, '_player_character_path', "/PlayerCharacter")
-            if not cct:
-                return False
+        """
+        Trigger jump action using the same method as Composer.
+        Uses CharacterController's control_state to set the "up" input action.
+        This is the ONLY method - no fallbacks, as this is how Composer does it.
+        """
+        character_controller = getattr(self, '_nv_character_controller', None)
+        if not character_controller:
+            print("[JUMP] ❌ CharacterController instance not available")
+            return False
+        
+        # Ensure gravity is enabled (required for jump to work)
+        cct = getattr(self, '_nv_cct_interface', None)
+        cct_path = getattr(self, '_player_character_path', "/PlayerCharacter")
+        if cct:
             try:
                 if hasattr(cct, 'enable_gravity'):
                     cct.enable_gravity(str(cct_path))
-            except Exception:
-                pass
-            jump_speed = 600.0
-            if hasattr(cct, 'jump'):
-                cct.jump(str(cct_path), jump_speed)
-                return True
-            if hasattr(cct, 'set_jump'):
-                cct.set_jump(str(cct_path), jump_speed)
-                return True
-            if hasattr(cct, 'setJump'):
-                cct.setJump(str(cct_path), jump_speed)
-                return True
-            if hasattr(cct, 'trigger_jump'):
-                cct.trigger_jump(str(cct_path), jump_speed)
-                return True
-            if hasattr(cct, 'triggerJump'):
-                cct.triggerJump(str(cct_path), jump_speed)
-                return True
-        except Exception:
-            pass
-        return False
+            except Exception as e:
+                print(f"[JUMP] ⚠️ Could not enable gravity: {e}")
+        
+        # Use control_state - this is how Composer handles jump (space bar -> "up" action)
+        try:
+            # Try to get control_state - it might need setup_controls() to be called first
+            control_state = getattr(character_controller, 'control_state', None)
+            
+            # If control_state is None, try calling setup_controls() to initialize it
+            if control_state is None:
+                print("[JUMP] ⚠️ control_state is None, attempting to initialize via setup_controls()...")
+                if hasattr(character_controller, 'setup_controls'):
+                    try:
+                        # setup_controls() requires a speed parameter (cm/s)
+                        character_controller.setup_controls(500.0)  # Default movement speed in cm/s
+                        # Try getting control_state again after setup
+                        control_state = getattr(character_controller, 'control_state', None)
+                        if control_state is None:
+                            print("[JUMP] ❌ control_state still None after setup_controls()")
+                            return False
+                        print("[JUMP] ✓ control_state initialized via setup_controls()")
+                    except Exception as e:
+                        print(f"[JUMP] ❌ setup_controls() failed: {e}")
+                        return False
+                else:
+                    print("[JUMP] ❌ CharacterController has no setup_controls() method")
+                    return False
+            
+            # Set the "up" action to True - this triggers jump in Composer
+            # The action_callbacks dict has 'CctMoveUp' which is the callback for jump
+            # Call it directly - this is how Composer does it
+            if hasattr(control_state, 'action_callbacks'):
+                action_callbacks = control_state.action_callbacks
+                
+                # Call the 'CctMoveUp' callback directly (this is how Composer does it)
+                # The callback is a partial that needs an 'evt' parameter (keyboard event)
+                if isinstance(action_callbacks, dict) and 'CctMoveUp' in action_callbacks:
+                    try:
+                        callback = action_callbacks['CctMoveUp']
+                        if callable(callback):
+                            # Create a dummy keyboard event for the callback
+                            # The callback expects an event similar to carb.input.KeyboardEvent
+                            # It checks evt.flags & BUTTON_FLAG_PRESSED or evt.flags & BUTTON_FLAG_DOWN
+                            import carb.input as ci
+                            class DummyKeyboardEvent:
+                                def __init__(self):
+                                    # Set type to KEY_PRESS to simulate a key press
+                                    self.type = ci.KeyboardEventType.KEY_PRESS
+                                    self.input = ci.KeyboardInput.SPACE
+                                    # Set flags to indicate the button is pressed
+                                    self.flags = ci.BUTTON_FLAG_PRESSED
+                                    # Set value to 1.0 for button press (0.0 for release)
+                                    self.value = 1.0
+                            
+                            evt = DummyKeyboardEvent()
+                            callback(evt)  # Call with dummy event - the partial already has ControlAction.UP and value 1
+                            
+                            # Schedule reset on next frame to prevent continuous jumping
+                            # We need to reset the input value after the physics system processes the jump
+                            # Store a flag to reset on next update
+                            if not hasattr(self, '_reset_jump_next_frame'):
+                                self._reset_jump_next_frame = False
+                            
+                            self._reset_jump_next_frame = True
+                            self._jump_control_state = control_state  # Store reference for reset
+                            
+                            return True
+                    except Exception as e:
+                        print(f"[JUMP] ❌ action_callbacks['CctMoveUp'](evt) failed: {e}")
+                        import traceback
+                        traceback.print_exc()
+                        return False
+            
+            print(f"[JUMP] ❌ Could not find 'CctMoveUp' in action_callbacks")
+            if hasattr(control_state, 'action_callbacks'):
+                print(f"[JUMP] 💡 Available action_callbacks keys: {list(control_state.action_callbacks.keys()) if isinstance(control_state.action_callbacks, dict) else 'N/A'}")
+            return False
+                
+        except Exception as e:
+            print(f"[JUMP] ❌ Error setting control_state.up: {e}")
+            import traceback
+            traceback.print_exc()
+            return False
 
     def _teleport_to(self, x: float, y: float, z: float):
         try:
@@ -1526,26 +1657,66 @@ class Extension(omni.ext.IExt):
             return False
 
     def _drive_cct_move_with_local_input(self, dt: float, movement_state: dict):
-        """Fallback: drive CCT set_move using our local input mapping when NVIDIA inputs aren't bound."""
+        """Drive CCT movement using control_state.inputs (Composer method) when CharacterController is active.
+        Falls back to set_move if CharacterController is not available.
+        Note: Jump is handled separately via jump() method when space bar is pressed."""
+        character_controller = getattr(self, '_nv_character_controller', None)
+        
+        # If CharacterController is available, use control_state.inputs (Composer method)
+        if character_controller:
+            try:
+                control_state = getattr(character_controller, 'control_state', None)
+                if control_state and hasattr(control_state, 'inputs'):
+                    from omni.physxcct.scripts.utils import ControlAction
+                    
+                    # Set movement inputs using ControlAction enum values
+                    # Use separate actions: BACKWARD = 2, FORWARD = 1, LEFT = 4, RIGHT = 3
+                    if isinstance(control_state.inputs, (list, dict)):
+                        # Helper function to set input value
+                        def set_input(action, value):
+                            if isinstance(control_state.inputs, list):
+                                # Ensure list is long enough (list is 0-indexed, so need length > action)
+                                while len(control_state.inputs) <= action:
+                                    control_state.inputs.append(0.0)
+                                control_state.inputs[action] = value
+                            elif isinstance(control_state.inputs, dict):
+                                control_state.inputs[action] = value
+                        
+                        # Forward/Backward - use FORWARD with positive/negative values
+                        # W = FORWARD = 1.0, S = FORWARD = -1.0 (backward)
+                        forward_value = 0.0
+                        if movement_state.get('W', False):
+                            forward_value = 1.0
+                        elif movement_state.get('S', False):
+                            forward_value = -1.0  # Negative FORWARD = backward
+                        
+                        set_input(ControlAction.FORWARD, forward_value)
+                        # Reset BACKWARD to 0 (use only FORWARD with negative for backward)
+                        set_input(ControlAction.BACKWARD, 0.0)
+                        
+                        # Left/Right (strafe) - use RIGHT with positive/negative values
+                        # D = RIGHT = 1.0, A = RIGHT = -1.0 (left)
+                        right_value = 0.0
+                        if movement_state.get('D', False):
+                            right_value = 1.0
+                        elif movement_state.get('A', False):
+                            right_value = -1.0  # Negative RIGHT = left
+                        
+                        set_input(ControlAction.RIGHT, right_value)
+                        # Reset LEFT to 0 (use only RIGHT with negative for left)
+                        set_input(ControlAction.LEFT, 0.0)
+                    
+                    return  # Successfully set control_state inputs
+            except Exception as e:
+                # If control_state fails, fall back to set_move
+                print(f"[MOVEMENT] ⚠️ control_state.inputs failed, falling back to set_move: {e}")
+        
+        # Fallback: use direct set_move if CharacterController is not available
         cct = getattr(self, '_nv_cct_interface', None)
         cct_path = getattr(self, '_player_character_path', "/PlayerCharacter")
         if not cct:
             return
-        # Jump fallback
-        try:
-            if movement_state.get('Space', False) or movement_state.get('SPACE', False):
-                try:
-                    if hasattr(cct, 'enable_gravity'):
-                        cct.enable_gravity(str(cct_path))
-                except Exception:
-                    pass
-                jump_speed = 300.0
-                if hasattr(cct, 'jump'):
-                    cct.jump(str(cct_path), jump_speed)
-                elif hasattr(cct, 'set_jump'):
-                    cct.set_jump(str(cct_path), jump_speed)
-        except Exception:
-            pass
+        
         # Local-space move: X forward/back, Y strafe, Z=0
         move_local = [0.0, 0.0, 0.0]
         base_move_speed = 500.0  # cm/s base speed
