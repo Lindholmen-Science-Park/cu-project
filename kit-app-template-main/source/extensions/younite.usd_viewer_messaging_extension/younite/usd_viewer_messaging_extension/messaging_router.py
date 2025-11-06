@@ -10,11 +10,12 @@ class MessagingRouter:
     event subscriptions and handler mapping in one place.
     """
 
-    def __init__(self, *, fog_service=None, camera_service=None, weather_service=None, stage_manager=None, extension_instance=None):
+    def __init__(self, *, fog_service=None, camera_service=None, weather_service=None, ai_service=None, stage_manager=None, extension_instance=None):
         self._subscriptions = []
         self._fog_service = fog_service
         self._camera_service = camera_service
         self._weather_service = weather_service
+        self._ai_service = ai_service
         self._stage_manager = stage_manager
         self._extension_instance = extension_instance  # Store extension instance for movement speed control
 
@@ -35,6 +36,8 @@ class MessagingRouter:
             "cameraViewSwitchRequest": self._on_camera_view_switch,
             "resetStage": self._on_reset_camera,
             "ui_interaction": self._on_ui_interaction,
+            # AI chat (mirror old-method routing like movement speed)
+            "ai.chat.request": self._on_ai_chat_request,
             # Keep movement-related events registered for completeness (no-ops today)
             "movement": self._on_movement_command,
             "mouseLook": self._on_mouse_look_command,
@@ -322,6 +325,48 @@ class MessagingRouter:
                 print("[SPEED] ⚠️ Extension instance not available for movement speed control")
         except Exception as e:
             print(f"[SPEED] ❌ Movement speed change error: {e}")
+            import traceback
+            traceback.print_exc()
+
+    def _on_ai_chat_request(self, event: carb.events.IEvent):
+        try:
+            # Extract payload - WebRTC or AppStreamer might wrap the message
+            raw_payload = getattr(event, 'payload', None)
+
+            # Normalize payload (support full wrapper and filtered message formats)
+            payload = raw_payload
+            if isinstance(raw_payload, dict):
+                # Prefer explicit inner payload if present
+                if 'event_type' in raw_payload and 'payload' in raw_payload:
+                    payload = raw_payload.get('payload', {})
+                else:
+                    # Filter out internal fields (e.g., _Sender, _Event)
+                    filtered = {k: v for k, v in raw_payload.items() if not str(k).startswith('_') and k != 'event_type'}
+                    payload = filtered or raw_payload
+            else:
+                payload = raw_payload or {}
+
+            # Extract chat fields
+            text = ""
+            session_id = "default"
+            if isinstance(payload, dict):
+                text = str(payload.get('text', '')).strip()
+                session_id = str(payload.get('sessionId') or 'default')
+
+            # Streamer-visible log mirroring movement speed style
+            print(f"[CHAT] AI chat request: {text} (session: {session_id})")
+            # Forward to AI service if available (no separate extension dependency)
+            try:
+                if self._ai_service and hasattr(self._ai_service, 'process_chat_request'):
+                    self._ai_service.process_chat_request(text, session_id)
+                else:
+                    print("[CHAT] ⚠️ AI service not available to handle chat request")
+            except Exception as e:
+                print(f"[CHAT] ❌ Failed to forward to AI service: {e}")
+                import traceback
+                traceback.print_exc()
+        except Exception as e:
+            print(f"[CHAT] ❌ AI chat request handler error: {e}")
             import traceback
             traceback.print_exc()
 

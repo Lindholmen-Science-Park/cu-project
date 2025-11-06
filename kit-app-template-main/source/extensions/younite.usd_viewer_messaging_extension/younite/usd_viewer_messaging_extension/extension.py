@@ -99,10 +99,17 @@ class Extension(omni.ext.IExt):
                     self._movement_controller.reset_rotation_state()
             self._camera_service = CameraService(self._stage_manager, movement_controller_reset_callback=reset_movement_rotation)
             self._weather_service = WeatherService()
+            try:
+                from .services.ai_service import AIService
+                self._ai_service = AIService()
+            except Exception as _e:
+                self._ai_service = None
+                print(f"[AI] ⚠️ Failed to initialize AI service: {_e}")
             self._router = MessagingRouter(
                 fog_service=self._fog_service,
                 camera_service=self._camera_service,
                 weather_service=self._weather_service,
+                ai_service=self._ai_service,
                 stage_manager=self._stage_manager,
                 extension_instance=self,  # Pass extension instance for movement speed control
             )
