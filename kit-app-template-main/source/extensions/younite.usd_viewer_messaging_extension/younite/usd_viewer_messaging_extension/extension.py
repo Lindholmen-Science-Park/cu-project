@@ -95,6 +95,8 @@ class Extension(omni.ext.IExt):
             self._fog_service = FogService()
             self._camera_service = CameraService(self._stage_manager)
             self._weather_service = WeatherService()
+            # Register legacy messaging outbound event types so AppStreamer forwards them
+            # Legacy messaging registration removed (using modern Events 2.0 bridge only)
             try:
                 from .services.ai_service import AIService
                 self._ai_service = AIService()
@@ -111,6 +113,19 @@ class Extension(omni.ext.IExt):
             )
             print("Messaging router and services initialized")
             
+            # Bridge important outbound Events 2.0 -> WebRTC data channel (customEvent)
+            try:
+                self._setup_outbound_bridge()
+            except Exception as _e:
+                print(f"[MSG] ⚠️ Failed to set up outbound bridge: {_e}")
+
+            # The legacy messaging extension may start AFTER our extension.
+            # Schedule a deferred registration so, if it's present, it can forward our events.
+            try:
+                self._schedule_legacy_outbound_registration()
+            except Exception:
+                pass
+
             # CRITICAL: Set up direct WebRTC data channel message handler
             # The omni.kit.livestream.messaging extension is disabled, so we need to handle messages ourselves
             self._setup_webrtc_message_handler()
@@ -209,6 +224,165 @@ class Extension(omni.ext.IExt):
         except Exception as e:
             print(f"[AI] Could not subscribe to teleportRequest: {e}")
     
+    def _setup_outbound_bridge(self):
+        """Forward select local Events 2.0 messages to the web UI via the data channel.
+
+        We wrap messages as { event_type, payload } and emit them using the same
+        bridging logic as AIService._emit, which dispatches both a customEvent
+        (messageRecipient=client) and a playerInteractionEvent for compatibility.
+        """
+        import json as _json
+        ed = carb.eventdispatcher.get_eventdispatcher()
+
+        # Events that the web UI expects to receive
+        event_names = [
+            # Stage loading/status
+            "openedStageResult",
+            "updateProgressAmount",
+            "updateProgressActivity",
+            "loadingStateResponse",
+            # Stage/scene queries
+            "getChildrenResponse",
+            "makePrimsPickableResponse",
+            # Camera and physics responses
+            "resetStageResponse",
+            "cameraViewSwitchResponse",
+            "physicsControlResponse",
+            # AI chat - handled directly by AIService._emit; don't bridge to avoid duplicates
+        ]
+
+        def _forward(evt, name: str):
+            try:
+                payload = getattr(evt, 'payload', {}) or {}
+                # Avoid duplicating ai.chat.response which AIService already bridges
+                if name == "ai.chat.response":
+                    return
+                if hasattr(self, "_ai_service") and self._ai_service:
+                    # Reuse AIService bridge logic
+                    try:
+                        self._ai_service._emit(name, payload)
+                        return
+                    except Exception:
+                        pass
+                # Fallback: minimal direct bridge
+                try:
+                    wrapper = {"event_type": name, "payload": payload}
+                    custom_payload = {
+                        "messageType": "json",
+                        "messageRecipient": "client",
+                        "data": _json.dumps(wrapper),
+                    }
+                    # Events commonly bridged to the web UI
+                    ed.dispatch_event("customEvent", custom_payload)
+                    ed.dispatch_event("playerInteractionEvent", wrapper)
+                    # Also dispatch via streamclient/livestream customMessage variants used by different builds
+                    try:
+                        import omni.kit.app as _kit_app
+                        for alias in (
+                            "omni.kit.streamclient.webrtc@customMessage",
+                            "omni.services.streamclient.webrtc@customMessage",
+                            "omni.kit.livestream.webrtc@customMessage",
+                            "omni.kit.livestream.app@customMessage",
+                        ):
+                            try:
+                                _kit_app.register_event_alias(carb.events.type_from_string(alias), alias)
+                            except Exception:
+                                pass
+                            ed.dispatch_event(alias, custom_payload)
+                        # And send message variants some builds expect
+                        for msg_alias in (
+                            "omni.kit.streamclient.webrtc@message",
+                            "omni.services.streamclient.webrtc@message",
+                            "omni.kit.livestream.webrtc@message",
+                            "omni.kit.livestream.app@message",
+                            "omni.kit.livestream.app@primaryStream@message",
+                            "dataChannelMessage",
+                        ):
+                            try:
+                                _kit_app.register_event_alias(carb.events.type_from_string(msg_alias), msg_alias)
+                            except Exception:
+                                pass
+                            # For @message variants, forward the same custom payload
+                            ed.dispatch_event(msg_alias, custom_payload)
+                    except Exception:
+                        pass
+                except Exception as _e:
+                    print(f"[MSG] Outbound bridge fallback failed for {name}: {_e}")
+            except Exception as e:
+                print(f"[MSG] Outbound bridge error for {name}: {e}")
+
+        for _name in event_names:
+            try:
+                ed.observe_event(
+                    observer_name=f"younite.usd_viewer_messaging_extension/bridge/{_name}",
+                    event_name=_name,
+                    on_event=lambda evt, n=_name: _forward(evt, n),
+                    order=0,
+                )
+                # print(f"[MSG] Bridging outbound event: {_name}")
+            except Exception as e:
+                print(f"[MSG] Could not observe outbound event {_name}: {e}")
+
+    def _schedule_legacy_outbound_registration(self):
+        """Retry registering legacy outbound events for several seconds after startup.
+
+        Some builds initialize omni.kit.livestream.messaging after our extension. We poll a few times
+        on the update loop and register when available, then stop polling.
+        """
+        try:
+            import carb.settings
+            import omni.kit.app as _kit_app
+            app = _kit_app.get_app()
+
+            ed = carb.eventdispatcher.get_eventdispatcher()
+
+            retries_left = 600  # ~10 seconds at 60fps
+
+            # Register only the single channel we use to forward to the browser
+            _legacy_outbound = [
+                "customEvent",
+            ]
+
+            def _try_register(_evt_list):
+                try:
+                    import omni.kit.livestream.messaging as _legacy_messaging
+                except Exception:
+                    return False
+                _register = getattr(_legacy_messaging, "register_event_type_to_send", None)
+                if not callable(_register):
+                    return False
+                ok_any = False
+                for _evt in _evt_list:
+                    try:
+                        _register(_evt)
+                        ok_any = True
+                    except Exception:
+                        pass
+                if ok_any:
+                    print("[MSG] Legacy outbound registration completed")
+                return ok_any
+
+            def _on_update(_evt):
+                nonlocal retries_left
+                if retries_left <= 0:
+                    try:
+                        sub.unsubscribe()
+                    except Exception:
+                        pass
+                    return
+                retries_left -= 1
+                if _try_register(_legacy_outbound):
+                    try:
+                        sub.unsubscribe()
+                    except Exception:
+                        pass
+
+            sub = app.get_update_event_stream().create_subscription_to_pop(
+                _on_update, name="younite.messaging/register_legacy_outbound"
+            )
+        except Exception:
+            pass
+
     def _setup_webrtc_message_handler(self):
         """Set up handler for WebRTC data channel messages
         Note: With omni.kit.livestream.messaging enabled, messages are automatically routed to Events 2.0

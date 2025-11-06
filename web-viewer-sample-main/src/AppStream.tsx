@@ -250,17 +250,37 @@ const AppStream: React.FC<AppStreamProps> = ({
     }
 
     const onCustomEvent = (message: any) => {
+        try {
+            console.log('onCustomEvent received:', message);
+        } catch {}
         // Handle only non-input events (weather, interactions, etc.)
         // Movement is handled automatically by AppStreamer → WebRTC → carb.input
-        handleCustomEvent(message);
+        try {
+            handleCustomEvent(message);
+        } catch {}
         
         // Also dispatch a custom event for InteractionButtons to listen to
-        const detail = (message && message.event_type === 'playerInteractionEvent' && message.payload)
-            ? message.payload
-            : message;
-        const customEvent = new CustomEvent('playerInteraction', { 
-            detail 
-        });
+        let detail = message;
+        try {
+            // If the stream library passed a raw envelope with a data string, parse it
+            if (message && typeof (message as any).data === 'string') {
+                try {
+                    const inner = JSON.parse((message as any).data);
+                    if (inner && (inner.event_type || inner.payload)) {
+                        detail = inner;
+                    }
+                } catch {}
+            } else if (message && message.event_type === 'customEvent' && typeof (message as any).payload?.data === 'string') {
+                // Some builds wrap under payload.data
+                try {
+                    const inner2 = JSON.parse((message as any).payload.data);
+                    if (inner2 && (inner2.event_type || inner2.payload)) {
+                        detail = inner2;
+                    }
+                } catch {}
+            }
+        } catch {}
+        const customEvent = new CustomEvent('playerInteraction', { detail });
         window.dispatchEvent(customEvent);
     }
 

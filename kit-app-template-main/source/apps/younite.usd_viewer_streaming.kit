@@ -47,8 +47,7 @@ template_name = "omni.usd_viewer"
 "younite.usd_viewer_setup_extension" = { order = 1000 }
 "omni.kit.livestream.app" = {}  # Livestream extension
 "omni.kit.livestream.webrtc" = {}  # WebRTC streaming server
-# Enable legacy messaging router to deliver UI custom messages in local mode
-"omni.kit.livestream.messaging" = {}
+"omni.kit.livestream.messaging" = {}  # Messaging bridge (used only to forward customEvent)
 # omni.kit.livestream.messaging REMOVED - using direct WebRTC message handling via Events 2.0
 # Movement handled by PhysX character controller + carb.input (WASD automatic forwarding)
 # UI controls (slider, fog, sky) handled via direct WebRTC callback + Events 2.0
