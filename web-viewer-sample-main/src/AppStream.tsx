@@ -255,8 +255,11 @@ const AppStream: React.FC<AppStreamProps> = ({
         handleCustomEvent(message);
         
         // Also dispatch a custom event for InteractionButtons to listen to
+        const detail = (message && message.event_type === 'playerInteractionEvent' && message.payload)
+            ? message.payload
+            : message;
         const customEvent = new CustomEvent('playerInteraction', { 
-            detail: message 
+            detail 
         });
         window.dispatchEvent(customEvent);
     }
