@@ -314,6 +314,12 @@ class ModernMovementController:
         """Set the player controller for actual movement"""
         self._player_controller = player_controller
     
+    def reset_rotation_state(self):
+        """Reset the internal rotation state (yaw and pitch) to zero"""
+        self._yaw = 0.0
+        self._pitch = 0.0
+        self._mouse_delta = [0.0, 0.0]
+    
     def dispatch_custom_command(self, command: str, payload: dict):
         """
         Dispatch a custom command using Events 2.0

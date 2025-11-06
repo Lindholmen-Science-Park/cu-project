@@ -93,7 +93,11 @@ class Extension(omni.ext.IExt):
         # Initialize services and central messaging router
         try:
             self._fog_service = FogService()
-            self._camera_service = CameraService(self._stage_manager)
+            # Create callback to reset movement controller rotation state
+            def reset_movement_rotation():
+                if hasattr(self, '_movement_controller') and self._movement_controller:
+                    self._movement_controller.reset_rotation_state()
+            self._camera_service = CameraService(self._stage_manager, movement_controller_reset_callback=reset_movement_rotation)
             self._weather_service = WeatherService()
             self._router = MessagingRouter(
                 fog_service=self._fog_service,
