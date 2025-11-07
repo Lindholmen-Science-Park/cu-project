@@ -2269,203 +2269,11 @@ class Extension(omni.ext.IExt):
             direction = (p_far - p_near)
             direction.Normalize()
             
-            print(f"[PICK] 🎯 Ray origin: ({p_near[0]:.3f}, {p_near[1]:.3f}, {p_near[2]:.3f})")
-            print(f"[PICK] 🎯 Ray direction: ({direction[0]:.3f}, {direction[1]:.3f}, {direction[2]:.3f})")
-            
-            # Get stage for diagnostics
-            stage = omni.usd.get_context().get_stage()
-            
-            # DIAGNOSTIC: Check viewport and camera
-            print(f"[PICK] 🔍 Viewport diagnostic:")
-            try:
-                viewport_window = vp_util.get_active_viewport_window()
-                if viewport_window:
-                    # Try multiple ways to get camera path
-                    camera_path = None
-                    if hasattr(viewport_window, 'camera_path'):
-                        camera_path = viewport_window.camera_path
-                    elif hasattr(viewport_api, 'camera_path'):
-                        camera_path = viewport_api.camera_path
-                    
-                    print(f"[PICK]    Active viewport window: {viewport_window}")
-                    print(f"[PICK]    Camera path: {camera_path if camera_path else 'unknown'}")
-                    
-                    # Verify camera exists
-                    if camera_path and stage:
-                        camera_prim = stage.GetPrimAtPath(camera_path)
-                        if camera_prim and camera_prim.IsValid():
-                            print(f"[PICK]    ✓ Camera exists and is valid")
-                        else:
-                            print(f"[PICK]    ⚠️ Camera path exists but prim not found/invalid")
-                else:
-                    print(f"[PICK]    ⚠️ No active viewport window")
-                    
-                # Also check viewport_api directly
-                if hasattr(viewport_api, 'camera_path'):
-                    print(f"[PICK]    Viewport API camera_path: {viewport_api.camera_path}")
-            except Exception as e:
-                print(f"[PICK]    ⚠️ Error getting viewport window: {e}")
-                import traceback
-                traceback.print_exc()
-            
-            # DIAGNOSTIC: Check geometry raycastability
-            if stage:
-                from pxr import UsdGeom
-                
-                print(f"[PICK] 🔍 Geometry diagnostic:")
-                
-                # Check the Cube wall first (user's test object)
-                cube_prim = stage.GetPrimAtPath("/Cube")
-                if cube_prim and cube_prim.IsValid():
-                    from pxr import Usd, UsdGeom, Gf
-                    cube_mesh = UsdGeom.Mesh(cube_prim)
-                    has_points = cube_mesh.GetPointsAttr().HasValue()
-                    
-                    # Check visibility more thoroughly
-                    imageable = UsdGeom.Imageable(cube_prim)
-                    visibility_token = imageable.GetVisibilityAttr().Get() if imageable and imageable.GetVisibilityAttr().HasValue() else "inherited"
-                    is_visible = visibility_token != UsdGeom.Tokens.invisible
-                    
-                    # Get Cube's world transform and bounds
-                    bbox_cache = UsdGeom.BBoxCache(Usd.TimeCode.Default(), includedPurposes=[UsdGeom.Tokens.default_])
-                    world_bound = bbox_cache.ComputeWorldBound(cube_prim)
-                    # BBox3d needs ComputeAlignedBox() to get Range3d with GetMin/GetMax
-                    cube_center = None
-                    cube_size = None
-                    if world_bound:
-                        aligned_box = world_bound.ComputeAlignedBox()
-                        if aligned_box:
-                            min_point = aligned_box.GetMin()
-                            max_point = aligned_box.GetMax()
-                            cube_center = (min_point + max_point) * 0.5
-                            cube_size = max_point - min_point
-                    
-                    # Get Cube's transform
-                    xform = UsdGeom.Xformable(cube_prim)
-                    transform = xform.ComputeLocalToWorldTransform(Usd.TimeCode.Default())
-                    cube_pos = transform.ExtractTranslation()
-                    
-                    print(f"[PICK]    ✓ Found test wall (Cube) at /Cube")
-                    print(f"[PICK]       Has mesh data: {has_points}")
-                    print(f"[PICK]       Visibility: {visibility_token} (visible: {is_visible})")
-                    print(f"[PICK]       Type: {cube_prim.GetTypeName()}")
-                    print(f"[PICK]       World position: ({cube_pos[0]:.2f}, {cube_pos[1]:.2f}, {cube_pos[2]:.2f})")
-                    if cube_center and cube_size:
-                        print(f"[PICK]       BBox center: ({cube_center[0]:.2f}, {cube_center[1]:.2f}, {cube_center[2]:.2f})")
-                        print(f"[PICK]       BBox size: ({cube_size[0]:.2f}, {cube_size[1]:.2f}, {cube_size[2]:.2f})")
-                        
-                        # Check if ray should intersect Cube (simple distance check)
-                        ray_to_cube = cube_center - Gf.Vec3d(p_near)
-                        distance_to_cube = ray_to_cube.GetLength()
-                        print(f"[PICK]       Distance from ray origin: {distance_to_cube:.2f}")
-                    else:
-                        print(f"[PICK]       ⚠️ Could not compute bounding box")
-                    
-                    # Ensure Cube is visible for raycasting
-                    if not is_visible:
-                        print(f"[PICK]       ⚠️ Cube is invisible - making it visible for raycasting")
-                        try:
-                            imageable.MakeVisible()
-                            print(f"[PICK]       ✓ Made Cube visible")
-                        except Exception as e:
-                            print(f"[PICK]       ❌ Failed to make visible: {e}")
-                else:
-                    print(f"[PICK]    ❌ Test wall (Cube) not found at /Cube")
-                
-                # Search for terrain by traversing the stage
-                def find_terrain_prim(prim, path=""):
-                    """Recursively search for terrain prim"""
-                    if not prim or not prim.IsValid():
-                        return None
-                    
-                    current_path = f"{path}/{prim.GetName()}" if path else f"/{prim.GetName()}"
-                    name = prim.GetName()
-                    
-                    # Check if this is the terrain
-                    if "_0071_CU_DT_8km2_Terrain_Generation" in name or "Terrain" in name:
-                        return current_path
-                    
-                    # Search children (limit depth to avoid infinite recursion)
-                    if len(current_path.split("/")) < 10:  # Limit depth
-                        for child in prim.GetChildren():
-                            result = find_terrain_prim(child, current_path)
-                            if result:
-                                return result
-                    return None
-                
-                # Try to find terrain by searching
-                root_prim = stage.GetPrimAtPath("/")
-                terrain_path = None
-                if root_prim and root_prim.IsValid():
-                    # Check main_scene first
-                    main_scene = stage.GetPrimAtPath("/main_scene")
-                    if main_scene and main_scene.IsValid():
-                        terrain_path = find_terrain_prim(main_scene, "/main_scene")
-                    if not terrain_path:
-                        terrain_path = find_terrain_prim(root_prim, "")
-                
-                if terrain_path:
-                    terrain_prim = stage.GetPrimAtPath(terrain_path)
-                    if terrain_prim and terrain_prim.IsValid():
-                        is_loaded = terrain_prim.IsLoaded()
-                        has_payload = terrain_prim.HasPayload()
-                        print(f"[PICK]    ✓ Found terrain at: {terrain_path}")
-                        print(f"[PICK]       IsLoaded: {is_loaded}")
-                        print(f"[PICK]       HasPayload: {has_payload}")
-                        if has_payload and not is_loaded:
-                            print(f"[PICK]       ⚠️ WARNING: Terrain has payload but it's NOT loaded!")
-                            print(f"[PICK]       💡 Solution: Payloads need to be loaded for raycasting to work")
-                            try:
-                                terrain_prim.Load()
-                                print(f"[PICK]       ✓ Attempted to load terrain payload")
-                            except Exception as e:
-                                print(f"[PICK]       ❌ Failed to load payload: {e}")
-                else:
-                    print(f"[PICK]    ⚠️ Could not find terrain by searching stage")
-                
-                # List some visible mesh prims for debugging
-                mesh_count = 0
-                def count_meshes(prim, max_depth=5, current_depth=0):
-                    nonlocal mesh_count
-                    if current_depth >= max_depth or not prim or not prim.IsValid():
-                        return
-                    if prim.IsA(UsdGeom.Mesh):
-                        mesh_count += 1
-                        if mesh_count <= 3:  # Only show first 3
-                            path = str(prim.GetPath())
-                            visibility = prim.GetAttribute("visibility").Get() if prim.GetAttribute("visibility").HasValue() else "inherited"
-                            print(f"[PICK]       Mesh found: {path} (visibility: {visibility})")
-                    for child in prim.GetChildren():
-                        count_meshes(child, max_depth, current_depth + 1)
-                
-                print(f"[PICK]    Scanning for mesh geometry...")
-                count_meshes(root_prim)
-                print(f"[PICK]    Total meshes found: {mesh_count}")
-            
             # Perform raycast if interface is available
             if not self._raycast_interface:
                 print("[PICK] ❌ Raycast interface not available")
                 self._send_pick_result(None)
                 return
-            
-            # IMPORTANT: RTX raycast works on the render delegate (Hydra) scene, not the USD scene graph
-            # We need to ensure the render delegate has synced before raycasting
-            # Try to get all viewports to see which one is actually rendering
-            try:
-                import omni.kit.viewport.utility as vp_util
-                # Try different methods to get viewports
-                try:
-                    all_viewports = vp_util.get_all_viewports()
-                    print(f"[PICK] 🔍 Found {len(all_viewports)} viewport(s) total")
-                    for i, vp in enumerate(all_viewports):
-                        vp_api = vp.viewport_api if hasattr(vp, 'viewport_api') else vp
-                        vp_camera = vp_api.camera_path if hasattr(vp_api, 'camera_path') else "unknown"
-                        print(f"[PICK]    Viewport {i}: camera={vp_camera}, active={vp == viewport}")
-                except AttributeError:
-                    # get_all_viewports might not exist, try alternative
-                    print(f"[PICK]    ⚠️ get_all_viewports() not available in this version")
-            except Exception as e:
-                print(f"[PICK]    ⚠️ Could not list all viewports: {e}")
             
             # Try PhysX scene query FIRST - works on physics colliders (more reliable)
             # PhysX queries work on physics geometry, including static colliders
@@ -2474,26 +2282,17 @@ class Extension(omni.ext.IExt):
             try:
                 import omni.physx
                 from pxr import Gf
-                try:
-                    import carb._carb as _carb_c
-                except Exception:
-                    _carb_c = None
+                import carb._carb as _carb_c
                 
                 # Get PhysX scene query interface
                 try:
                     sqi = omni.physx.get_physx_scene_query_interface()
                     if sqi:
-                        # Perform raycast using PhysX
+                        # Perform raycast using PhysX with carb._carb.Float3
                         # raycast_closest returns closest hit
-                        if _carb_c is not None and hasattr(_carb_c, 'Float3'):
-                            origin_f3 = _carb_c.Float3(float(p_near[0]), float(p_near[1]), float(p_near[2]))
-                            dir_f3 = _carb_c.Float3(float(direction[0]), float(direction[1]), float(direction[2]))
-                            hit_result = sqi.raycast_closest(origin_f3, dir_f3, float(1e6), bool(True))  # bothSides=True
-                        else:
-                            # Fallback: try tuples if Float3 is unavailable in this build
-                            origin_f3 = (float(p_near[0]), float(p_near[1]), float(p_near[2]))
-                            dir_f3 = (float(direction[0]), float(direction[1]), float(direction[2]))
-                            hit_result = sqi.raycast_closest(origin_f3, dir_f3, float(1e6), bool(True))
+                        origin_f3 = _carb_c.Float3(float(p_near[0]), float(p_near[1]), float(p_near[2]))
+                        dir_f3 = _carb_c.Float3(float(direction[0]), float(direction[1]), float(direction[2]))
+                        hit_result = sqi.raycast_closest(origin_f3, dir_f3, float(1e6), bool(True))  # bothSides=True
                         
                         if hit_result and hit_result.get("hit", False):
                             # Extract hit position
@@ -2528,21 +2327,17 @@ class Extension(omni.ext.IExt):
                             
                             if physx_hit_position:
                                 print(f"[PICK] ✅ PhysX raycast hit at: ({physx_hit_position[0]:.2f}, {physx_hit_position[1]:.2f}, {physx_hit_position[2]:.2f})")
-                except AttributeError as e:
-                    print(f"[PICK]    ⚠️ PhysX scene query interface not available: {e}")
-                except Exception as e:
-                    print(f"[PICK]    ⚠️ PhysX raycast failed: {e}")
-            except ImportError:
-                print(f"[PICK]    ⚠️ omni.physx not available")
-            except Exception as e:
-                print(f"[PICK]    ⚠️ PhysX raycast error: {e}")
+                except (AttributeError, Exception):
+                    pass
+            except (ImportError, Exception):
+                pass
             
             # If PhysX found a hit, use it (most reliable)
             if physx_hit_position:
                 world_pos = physx_hit_position
                 item_path = self._create_marker_at_position(world_pos, physx_hit_normal)
                 if item_path:
-                    print(f"[PICK] ✅ Created marker sphere at: {item_path}")
+                    print(f"[PICK] ✅ Created marker at: {item_path}")
                 self._send_pick_result(world_pos)
                 return
             
@@ -2553,14 +2348,13 @@ class Extension(omni.ext.IExt):
             app = kit_app.get_app()
             
             # Ensure render delegate has processed geometry
-            print(f"[PICK] 🔄 Trying RTX raycast (PhysX didn't find hit)...")
             try:
                 # Multiple updates to ensure render delegate processes geometry
                 for i in range(5):
                     app.update()
                 time.sleep(0.05)
-            except Exception as e:
-                print(f"[PICK]    ⚠️ Could not update app: {e}")
+            except Exception:
+                pass
             
             # RTX Raycast - Create and submit ray
             ray = rcq.Ray(
@@ -2591,21 +2385,6 @@ class Extension(omni.ext.IExt):
                         break
                     time.sleep(poll_interval)
                 
-                # Log detailed result information
-                result_str = str(result) if result else "None"
-                print(f"[PICK] 🔍 Raycast result: {result_str}")
-                if hit:
-                    hit_valid = hit.valid if hasattr(hit, 'valid') else "N/A"
-                    print(f"[PICK]    Hit valid: {hit_valid}")
-                    if hasattr(hit, 'hit_position'):
-                        print(f"[PICK]    Hit position: {hit.hit_position}")
-                    if hasattr(hit, 'get_target_usd_path'):
-                        try:
-                            hit_path = hit.get_target_usd_path()
-                            print(f"[PICK]    Hit object: {hit_path}")
-                        except:
-                            pass
-                
                 # Check result
                 # Result.SUCCESS means the query completed successfully
                 # hit.valid == True means the ray actually hit geometry
@@ -2618,36 +2397,14 @@ class Extension(omni.ext.IExt):
                     
                     world_pos = (hit_position[0], hit_position[1], hit_position[2])
                     
-                    print(f"[PICK] ✅ Hit at world coordinates: ({world_pos[0]:.3f}, {world_pos[1]:.3f}, {world_pos[2]:.3f})")
-                    if hit_path:
-                        print(f"[PICK] ✅ Hit object: {hit_path}")
-                    if hit_normal:
-                        print(f"[PICK] ✅ Hit normal: ({hit_normal[0]:.3f}, {hit_normal[1]:.3f}, {hit_normal[2]:.3f})")
-                    
-                    # Always create a marker sphere at the clicked location
+                    # Create a marker at the clicked location
                     item_path = self._create_marker_at_position(world_pos, hit_normal)
                     if item_path:
-                        print(f"[PICK] ✅ Created marker sphere at: {item_path}")
+                        print(f"[PICK] ✅ Created marker at: {item_path}")
                     
                     self._send_pick_result(world_pos)
                 else:
-                    result_str = str(result) if result else "None"
-                    valid_str = hit.valid if hit and hasattr(hit, 'valid') else "N/A"
-                    
-                    # Explain what the values mean
-                    if result == rcq.Result.SUCCESS and hit and not hit.valid:
-                        print(f"[PICK] ❌ Raycast completed but no geometry hit")
-                        print(f"[PICK]    Ray origin: ({p_near[0]:.3f}, {p_near[1]:.3f}, {p_near[2]:.3f})")
-                        print(f"[PICK]    Ray direction: ({direction[0]:.3f}, {direction[1]:.3f}, {direction[2]:.3f})")
-                        print(f"[PICK]    This means the ray went into empty space (no geometry in its path)")
-                        print(f"[PICK]    Possible reasons:")
-                        print(f"[PICK]      1. Geometry payloads not loaded (terrain uses payloads)")
-                        print(f"[PICK]      2. Geometry not visible in render scene")
-                        print(f"[PICK]      3. Wrong viewport (not the one rendering the scene)")
-                        print(f"[PICK]      4. Instanced geometry not yet populated by Hydra")
-                    else:
-                        print(f"[PICK] ❌ No hit found - result: {result_str}, hit.valid: {valid_str}")
-                    
+                    # No hit found
                     self._send_pick_result(None)
             finally:
                 # Clean up raycast sequence
