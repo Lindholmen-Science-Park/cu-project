@@ -30,6 +30,9 @@ interface UIControlsProps {
     // Environmental Light Settings
     showEnvironmentalLight: boolean;
     onEnvironmentalLightToggle: () => void;
+    // Marker Placement
+    markerPlacementEnabled: boolean;
+    onMarkerPlacementToggle: () => void;
 }
 
 const UIControls: React.FC<UIControlsProps> = ({ 
@@ -43,7 +46,9 @@ const UIControls: React.FC<UIControlsProps> = ({
     onFogIntensityChange,
     onSpeedChange,
     showEnvironmentalLight,
-    onEnvironmentalLightToggle
+    onEnvironmentalLightToggle,
+    markerPlacementEnabled,
+    onMarkerPlacementToggle
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [movementSpeed, setMovementSpeed] = useState(1.0); // Default speed multiplier
@@ -185,6 +190,27 @@ const UIControls: React.FC<UIControlsProps> = ({
                                 </div>
                             </div>
                         )}
+
+						{/* Marker Placement Toggle */}
+						<div className="controls-menu-section">
+							<h3 className="controls-menu-title">Marker Placement</h3>
+							<div className="controls-menu-buttons">
+								<button
+									className={`controls-menu-button ${markerPlacementEnabled ? 'active' : ''}`}
+									onClick={() => {
+										onMarkerPlacementToggle();
+										setIsMenuOpen(false);
+									}}
+								>
+									<div className="controls-button-icon">
+										{markerPlacementEnabled ? '📍' : '🚫'}
+									</div>
+									<span>
+										{markerPlacementEnabled ? 'Disable Markers' : 'Enable Markers'}
+									</span>
+								</button>
+							</div>
+						</div>
 
 						{/* AI Tour Guide */}
 						<div className="controls-menu-section">

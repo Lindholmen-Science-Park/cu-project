@@ -64,6 +64,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [showWeather, setShowWeather] = useState(false);
     const [showEnvironmentalLight, setShowEnvironmentalLight] = useState(false);
     const [fogIntensity, setFogIntensity] = useState(0.0); // Default to disabled (slider at 0)
+    const [markerPlacementEnabled, setMarkerPlacementEnabled] = useState(false); // Default to disabled
     // Sky controls state - initialized from mastah.usda defaults
     const [timeOfDay, setTimeOfDay] = useState(14.0); // Default 14:00 (2 PM) - good visibility
     const [dayOfYear, setDayOfYear] = useState(100); // Default day 100
@@ -220,6 +221,27 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             console.warn('AppStreamer not available for speed change');
         }
     }, []);
+
+    // Marker placement toggle handler
+    const handleMarkerPlacementToggle = useCallback(() => {
+        const newState = !markerPlacementEnabled;
+        setMarkerPlacementEnabled(newState);
+        console.log(`Marker placement ${newState ? 'enabled' : 'disabled'}`);
+        
+        // Send marker placement toggle message to Omniverse
+        if (window.AppStreamer) {
+            const message = {
+                event_type: 'markerPlacementToggle',
+                payload: {
+                    enabled: newState
+                }
+            };
+            window.AppStreamer.sendMessage(JSON.stringify(message));
+            console.log('Marker placement toggle message sent:', message);
+        } else {
+            console.warn('AppStreamer not available for marker placement toggle');
+        }
+    }, [markerPlacementEnabled]);
 
     // Sky control handlers
     const handleTimeOfDayChange = useCallback((time: number) => {
@@ -411,6 +433,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onSpeedChange={handleSpeedChange}
                     showEnvironmentalLight={showEnvironmentalLight}
                     onEnvironmentalLightToggle={handleEnvironmentalLightToggle}
+                    markerPlacementEnabled={markerPlacementEnabled}
+                    onMarkerPlacementToggle={handleMarkerPlacementToggle}
                 />
                 
                 {/* Weather Widget - Only visible when weather is enabled */}

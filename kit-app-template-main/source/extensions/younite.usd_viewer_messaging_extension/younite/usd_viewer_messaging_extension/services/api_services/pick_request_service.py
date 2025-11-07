@@ -20,6 +20,7 @@ class PickRequestService:
         """
         self._raycast_service = raycast_service
         self._marker_service = marker_placement_service
+        self._marker_placement_enabled = False  # Default to disabled
 
     def handle_pick_request(self, payload: dict):
         """
@@ -37,8 +38,8 @@ class PickRequestService:
             
             # Use raycast service to perform raycast and optionally create marker
             if self._raycast_service:
-                # create_marker=True will automatically create a marker via MarkerPlacementService
-                world_pos, normal = self._raycast_service.raycast_from_ndc(ndc_x, ndc_y, create_marker=True)
+                # Only create marker if marker placement is enabled
+                world_pos, normal = self._raycast_service.raycast_from_ndc(ndc_x, ndc_y, create_marker=self._marker_placement_enabled)
                 
                 if world_pos:
                     # Send result back to web viewer
@@ -85,4 +86,24 @@ class PickRequestService:
             carb.log_error(f"[PICK] ❌ Error sending pick result: {e}")
             import traceback
             traceback.print_exc()
+
+    def set_marker_placement_enabled(self, enabled: bool):
+        """
+        Enable or disable marker placement when picking.
+        
+        Args:
+            enabled: True to enable marker placement, False to disable
+        """
+        self._marker_placement_enabled = bool(enabled)
+        status = "enabled" if self._marker_placement_enabled else "disabled"
+        carb.log_info(f"[PICK] Marker placement {status}")
+
+    def is_marker_placement_enabled(self) -> bool:
+        """
+        Get the current marker placement enabled state.
+        
+        Returns:
+            True if marker placement is enabled, False otherwise
+        """
+        return self._marker_placement_enabled
 
