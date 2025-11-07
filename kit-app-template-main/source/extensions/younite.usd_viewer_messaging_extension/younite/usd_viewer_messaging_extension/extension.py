@@ -48,6 +48,15 @@ class Extension(omni.ext.IExt):
         # Movement speed multiplier (1.0 = normal speed)
         self._movement_speed_multiplier = 1.0
 
+        # Initialize raycast interface for coordinate picking
+        self._raycast_interface = None
+        try:
+            import omni.kit.raycast.query as rcq
+            self._raycast_interface = rcq.acquire_raycast_query_interface()
+            print("✓ Raycast interface initialized for coordinate picking")
+        except Exception as e:
+            print(f"⚠️ Failed to initialize raycast interface: {e}")
+
         # Stage loading state tracking for proper initialization sequence
         self._stage_opened = False
         self._assets_loaded = False
@@ -252,6 +261,8 @@ class Extension(omni.ext.IExt):
             "resetStageResponse",
             "cameraViewSwitchResponse",
             "physicsControlResponse",
+            # Coordinate picking
+            "pickResult",
             # AI chat - handled directly by AIService._emit; don't bridge to avoid duplicates
         ]
 
@@ -457,6 +468,10 @@ class Extension(omni.ext.IExt):
                     print(f"[WEBRTC] 📨 Received message from {source}: {event_type}, payload: {inner_payload}")
                     print(f"[WEBRTC] 📦 Full message structure: {message}")
                     
+                    # Special logging for pickRequest
+                    if event_type == 'pickRequest':
+                        print(f"[WEBRTC] 🎯 PICK REQUEST DETECTED! ndcX={inner_payload.get('ndcX')}, ndcY={inner_payload.get('ndcY')}")
+                    
                     # Special logging for ai.chat.request
                     if event_type == 'ai.chat.request':
                         print(f"[WEBRTC] 🎯 AI Chat Request detected! Text: {inner_payload.get('text', 'N/A')}, SessionId: {inner_payload.get('sessionId', 'N/A')}")
@@ -513,6 +528,12 @@ class Extension(omni.ext.IExt):
                                     print(f"[WEBRTC] ✓ Movement input {'enabled' if enabled else 'disabled'}")
                             except Exception as e:
                                 print(f"[WEBRTC] ❌ Movement input control error: {e}")
+                        if event_type == 'pickRequest':
+                            # Do not handle directly here; dispatch via Events 2.0 and let router call the handler
+                            try:
+                                print(f"[WEBRTC] 🎯 pickRequest received (will dispatch to Events 2.0): {inner_payload}")
+                            except Exception:
+                                pass
                         # Do not return; allow Events 2.0 dispatch for observability
                     except Exception:
                         pass
@@ -898,6 +919,44 @@ class Extension(omni.ext.IExt):
             print("✓ Force-loaded all payloads")
         except Exception as e:
             print(f"Error force-loading payloads: {e}")
+    
+    def _ensure_terrain_payloads_loaded(self):
+        """Ensure terrain payloads are loaded so they can be raycast."""
+        try:
+            import omni.usd
+            from pxr import Sdf
+            
+            stage = omni.usd.get_context().get_stage()
+            if not stage:
+                print("⚠️ No stage available for loading terrain payloads")
+                return
+            
+            # Check and load terrain payloads for all city tiles
+            terrain_paths = [
+                "/main_scene/World/City_tile_01/Root/_0071_CU_DT_8km2_Terrain_Generation",
+                "/World/City_tile_01/Root/_0071_CU_DT_8km2_Terrain_Generation",
+            ]
+            
+            loaded_count = 0
+            for path in terrain_paths:
+                prim = stage.GetPrimAtPath(path)
+                if prim and prim.IsValid():
+                    if prim.HasPayload() and not prim.IsLoaded():
+                        try:
+                            prim.Load()
+                            print(f"✓ Loaded terrain payload at {path}")
+                            loaded_count += 1
+                        except Exception as e:
+                            print(f"⚠️ Failed to load terrain payload at {path}: {e}")
+                    elif prim.IsLoaded():
+                        print(f"✓ Terrain payload already loaded at {path}")
+                        loaded_count += 1
+                    break
+            
+            if loaded_count == 0:
+                print("⚠️ Could not find terrain to load payloads")
+        except Exception as e:
+            print(f"⚠️ Error ensuring terrain payloads loaded: {e}")
 
 
     def _verify_stage_ready(self):
@@ -969,7 +1028,11 @@ class Extension(omni.ext.IExt):
             except Exception as e:
                 print(f"⚠️ Could not set simulation settings: {e}")
             
-            # Step 1.5: Wait for instanced geometry to fully initialize
+            # Step 1.5: Ensure terrain payloads are loaded for raycasting
+            print("⏳ Ensuring terrain payloads are loaded for raycasting...")
+            self._ensure_terrain_payloads_loaded()
+            
+            # Step 1.6: Wait for instanced geometry to fully initialize
             # Instancers (like Black_Oak branches) need time after ASSETS_LOADED for Hydra to populate them
             # This prevents instanced materials from being scattered/floating
             # Increased delay since we removed force-loading - instancers need natural loading sequence
@@ -2166,6 +2229,561 @@ class Extension(omni.ext.IExt):
         except Exception as e:
             carb.log_error(f"Error setting movement speed: {e}")
             return False
+
+    def _handle_pick_request(self, payload: dict):
+        """
+        Handle coordinate picking request from web viewer.
+        Converts NDC coordinates to world-space ray, performs raycast, and sends result back.
+        """
+        try:
+            import omni.kit.viewport.utility as vp_util
+            import omni.kit.raycast.query as rcq
+            from pxr import Gf
+            import omni.usd
+            
+            # Extract NDC coordinates from payload
+            ndc_x = float(payload.get('ndcX', 0.0))
+            ndc_y = float(payload.get('ndcY', 0.0))
+            
+            print(f"[PICK] 📍 Received pick request: NDC ({ndc_x:.3f}, {ndc_y:.3f})")
+            
+            # Get active viewport
+            viewport = vp_util.get_active_viewport()
+            if not viewport:
+                print("[PICK] ❌ No active viewport available")
+                self._send_pick_result(None)
+                return
+            
+            # Get viewport API (may be the viewport itself or viewport.viewport_api)
+            viewport_api = viewport.viewport_api if hasattr(viewport, 'viewport_api') else viewport
+            
+            # Convert NDC to world-space ray using viewport's ndc_to_world matrix
+            ndc_to_world = viewport_api.ndc_to_world  # Gf.Matrix4d
+            
+            # Transform near and far points in NDC to world space
+            # NDC z=0 is near plane, z=1 is far plane
+            p_near = ndc_to_world.Transform(Gf.Vec3d(ndc_x, ndc_y, 0.0))
+            p_far = ndc_to_world.Transform(Gf.Vec3d(ndc_x, ndc_y, 1.0))
+            
+            # Calculate ray direction
+            direction = (p_far - p_near)
+            direction.Normalize()
+            
+            print(f"[PICK] 🎯 Ray origin: ({p_near[0]:.3f}, {p_near[1]:.3f}, {p_near[2]:.3f})")
+            print(f"[PICK] 🎯 Ray direction: ({direction[0]:.3f}, {direction[1]:.3f}, {direction[2]:.3f})")
+            
+            # Get stage for diagnostics
+            stage = omni.usd.get_context().get_stage()
+            
+            # DIAGNOSTIC: Check viewport and camera
+            print(f"[PICK] 🔍 Viewport diagnostic:")
+            try:
+                viewport_window = vp_util.get_active_viewport_window()
+                if viewport_window:
+                    # Try multiple ways to get camera path
+                    camera_path = None
+                    if hasattr(viewport_window, 'camera_path'):
+                        camera_path = viewport_window.camera_path
+                    elif hasattr(viewport_api, 'camera_path'):
+                        camera_path = viewport_api.camera_path
+                    
+                    print(f"[PICK]    Active viewport window: {viewport_window}")
+                    print(f"[PICK]    Camera path: {camera_path if camera_path else 'unknown'}")
+                    
+                    # Verify camera exists
+                    if camera_path and stage:
+                        camera_prim = stage.GetPrimAtPath(camera_path)
+                        if camera_prim and camera_prim.IsValid():
+                            print(f"[PICK]    ✓ Camera exists and is valid")
+                        else:
+                            print(f"[PICK]    ⚠️ Camera path exists but prim not found/invalid")
+                else:
+                    print(f"[PICK]    ⚠️ No active viewport window")
+                    
+                # Also check viewport_api directly
+                if hasattr(viewport_api, 'camera_path'):
+                    print(f"[PICK]    Viewport API camera_path: {viewport_api.camera_path}")
+            except Exception as e:
+                print(f"[PICK]    ⚠️ Error getting viewport window: {e}")
+                import traceback
+                traceback.print_exc()
+            
+            # DIAGNOSTIC: Check geometry raycastability
+            if stage:
+                from pxr import UsdGeom
+                
+                print(f"[PICK] 🔍 Geometry diagnostic:")
+                
+                # Check the Cube wall first (user's test object)
+                cube_prim = stage.GetPrimAtPath("/Cube")
+                if cube_prim and cube_prim.IsValid():
+                    from pxr import Usd, UsdGeom, Gf
+                    cube_mesh = UsdGeom.Mesh(cube_prim)
+                    has_points = cube_mesh.GetPointsAttr().HasValue()
+                    
+                    # Check visibility more thoroughly
+                    imageable = UsdGeom.Imageable(cube_prim)
+                    visibility_token = imageable.GetVisibilityAttr().Get() if imageable and imageable.GetVisibilityAttr().HasValue() else "inherited"
+                    is_visible = visibility_token != UsdGeom.Tokens.invisible
+                    
+                    # Get Cube's world transform and bounds
+                    bbox_cache = UsdGeom.BBoxCache(Usd.TimeCode.Default(), includedPurposes=[UsdGeom.Tokens.default_])
+                    world_bound = bbox_cache.ComputeWorldBound(cube_prim)
+                    # BBox3d needs ComputeAlignedBox() to get Range3d with GetMin/GetMax
+                    cube_center = None
+                    cube_size = None
+                    if world_bound:
+                        aligned_box = world_bound.ComputeAlignedBox()
+                        if aligned_box:
+                            min_point = aligned_box.GetMin()
+                            max_point = aligned_box.GetMax()
+                            cube_center = (min_point + max_point) * 0.5
+                            cube_size = max_point - min_point
+                    
+                    # Get Cube's transform
+                    xform = UsdGeom.Xformable(cube_prim)
+                    transform = xform.ComputeLocalToWorldTransform(Usd.TimeCode.Default())
+                    cube_pos = transform.ExtractTranslation()
+                    
+                    print(f"[PICK]    ✓ Found test wall (Cube) at /Cube")
+                    print(f"[PICK]       Has mesh data: {has_points}")
+                    print(f"[PICK]       Visibility: {visibility_token} (visible: {is_visible})")
+                    print(f"[PICK]       Type: {cube_prim.GetTypeName()}")
+                    print(f"[PICK]       World position: ({cube_pos[0]:.2f}, {cube_pos[1]:.2f}, {cube_pos[2]:.2f})")
+                    if cube_center and cube_size:
+                        print(f"[PICK]       BBox center: ({cube_center[0]:.2f}, {cube_center[1]:.2f}, {cube_center[2]:.2f})")
+                        print(f"[PICK]       BBox size: ({cube_size[0]:.2f}, {cube_size[1]:.2f}, {cube_size[2]:.2f})")
+                        
+                        # Check if ray should intersect Cube (simple distance check)
+                        ray_to_cube = cube_center - Gf.Vec3d(p_near)
+                        distance_to_cube = ray_to_cube.GetLength()
+                        print(f"[PICK]       Distance from ray origin: {distance_to_cube:.2f}")
+                    else:
+                        print(f"[PICK]       ⚠️ Could not compute bounding box")
+                    
+                    # Ensure Cube is visible for raycasting
+                    if not is_visible:
+                        print(f"[PICK]       ⚠️ Cube is invisible - making it visible for raycasting")
+                        try:
+                            imageable.MakeVisible()
+                            print(f"[PICK]       ✓ Made Cube visible")
+                        except Exception as e:
+                            print(f"[PICK]       ❌ Failed to make visible: {e}")
+                else:
+                    print(f"[PICK]    ❌ Test wall (Cube) not found at /Cube")
+                
+                # Search for terrain by traversing the stage
+                def find_terrain_prim(prim, path=""):
+                    """Recursively search for terrain prim"""
+                    if not prim or not prim.IsValid():
+                        return None
+                    
+                    current_path = f"{path}/{prim.GetName()}" if path else f"/{prim.GetName()}"
+                    name = prim.GetName()
+                    
+                    # Check if this is the terrain
+                    if "_0071_CU_DT_8km2_Terrain_Generation" in name or "Terrain" in name:
+                        return current_path
+                    
+                    # Search children (limit depth to avoid infinite recursion)
+                    if len(current_path.split("/")) < 10:  # Limit depth
+                        for child in prim.GetChildren():
+                            result = find_terrain_prim(child, current_path)
+                            if result:
+                                return result
+                    return None
+                
+                # Try to find terrain by searching
+                root_prim = stage.GetPrimAtPath("/")
+                terrain_path = None
+                if root_prim and root_prim.IsValid():
+                    # Check main_scene first
+                    main_scene = stage.GetPrimAtPath("/main_scene")
+                    if main_scene and main_scene.IsValid():
+                        terrain_path = find_terrain_prim(main_scene, "/main_scene")
+                    if not terrain_path:
+                        terrain_path = find_terrain_prim(root_prim, "")
+                
+                if terrain_path:
+                    terrain_prim = stage.GetPrimAtPath(terrain_path)
+                    if terrain_prim and terrain_prim.IsValid():
+                        is_loaded = terrain_prim.IsLoaded()
+                        has_payload = terrain_prim.HasPayload()
+                        print(f"[PICK]    ✓ Found terrain at: {terrain_path}")
+                        print(f"[PICK]       IsLoaded: {is_loaded}")
+                        print(f"[PICK]       HasPayload: {has_payload}")
+                        if has_payload and not is_loaded:
+                            print(f"[PICK]       ⚠️ WARNING: Terrain has payload but it's NOT loaded!")
+                            print(f"[PICK]       💡 Solution: Payloads need to be loaded for raycasting to work")
+                            try:
+                                terrain_prim.Load()
+                                print(f"[PICK]       ✓ Attempted to load terrain payload")
+                            except Exception as e:
+                                print(f"[PICK]       ❌ Failed to load payload: {e}")
+                else:
+                    print(f"[PICK]    ⚠️ Could not find terrain by searching stage")
+                
+                # List some visible mesh prims for debugging
+                mesh_count = 0
+                def count_meshes(prim, max_depth=5, current_depth=0):
+                    nonlocal mesh_count
+                    if current_depth >= max_depth or not prim or not prim.IsValid():
+                        return
+                    if prim.IsA(UsdGeom.Mesh):
+                        mesh_count += 1
+                        if mesh_count <= 3:  # Only show first 3
+                            path = str(prim.GetPath())
+                            visibility = prim.GetAttribute("visibility").Get() if prim.GetAttribute("visibility").HasValue() else "inherited"
+                            print(f"[PICK]       Mesh found: {path} (visibility: {visibility})")
+                    for child in prim.GetChildren():
+                        count_meshes(child, max_depth, current_depth + 1)
+                
+                print(f"[PICK]    Scanning for mesh geometry...")
+                count_meshes(root_prim)
+                print(f"[PICK]    Total meshes found: {mesh_count}")
+            
+            # Perform raycast if interface is available
+            if not self._raycast_interface:
+                print("[PICK] ❌ Raycast interface not available")
+                self._send_pick_result(None)
+                return
+            
+            # IMPORTANT: RTX raycast works on the render delegate (Hydra) scene, not the USD scene graph
+            # We need to ensure the render delegate has synced before raycasting
+            # Try to get all viewports to see which one is actually rendering
+            try:
+                import omni.kit.viewport.utility as vp_util
+                # Try different methods to get viewports
+                try:
+                    all_viewports = vp_util.get_all_viewports()
+                    print(f"[PICK] 🔍 Found {len(all_viewports)} viewport(s) total")
+                    for i, vp in enumerate(all_viewports):
+                        vp_api = vp.viewport_api if hasattr(vp, 'viewport_api') else vp
+                        vp_camera = vp_api.camera_path if hasattr(vp_api, 'camera_path') else "unknown"
+                        print(f"[PICK]    Viewport {i}: camera={vp_camera}, active={vp == viewport}")
+                except AttributeError:
+                    # get_all_viewports might not exist, try alternative
+                    print(f"[PICK]    ⚠️ get_all_viewports() not available in this version")
+            except Exception as e:
+                print(f"[PICK]    ⚠️ Could not list all viewports: {e}")
+            
+            # Try PhysX scene query FIRST - works on physics colliders (more reliable)
+            # PhysX queries work on physics geometry, including static colliders
+            physx_hit_position = None
+            physx_hit_normal = None
+            try:
+                import omni.physx
+                from pxr import Gf
+                try:
+                    import carb._carb as _carb_c
+                except Exception:
+                    _carb_c = None
+                
+                # Get PhysX scene query interface
+                try:
+                    sqi = omni.physx.get_physx_scene_query_interface()
+                    if sqi:
+                        # Perform raycast using PhysX
+                        # raycast_closest returns closest hit
+                        if _carb_c is not None and hasattr(_carb_c, 'Float3'):
+                            origin_f3 = _carb_c.Float3(float(p_near[0]), float(p_near[1]), float(p_near[2]))
+                            dir_f3 = _carb_c.Float3(float(direction[0]), float(direction[1]), float(direction[2]))
+                            hit_result = sqi.raycast_closest(origin_f3, dir_f3, float(1e6), bool(True))  # bothSides=True
+                        else:
+                            # Fallback: try tuples if Float3 is unavailable in this build
+                            origin_f3 = (float(p_near[0]), float(p_near[1]), float(p_near[2]))
+                            dir_f3 = (float(direction[0]), float(direction[1]), float(direction[2]))
+                            hit_result = sqi.raycast_closest(origin_f3, dir_f3, float(1e6), bool(True))
+                        
+                        if hit_result and hit_result.get("hit", False):
+                            # Extract hit position
+                            hit_pos = hit_result.get("position")
+                            if hit_pos:
+                                try:
+                                    # Try to extract as tuple/list
+                                    if isinstance(hit_pos, (list, tuple)) and len(hit_pos) >= 3:
+                                        physx_hit_position = (float(hit_pos[0]), float(hit_pos[1]), float(hit_pos[2]))
+                                    elif hasattr(hit_pos, '__getitem__'):
+                                        # Try accessing as array-like
+                                        x = float(hit_pos[0]) if len(hit_pos) > 0 else 0.0
+                                        y = float(hit_pos[1]) if len(hit_pos) > 1 else 0.0
+                                        z = float(hit_pos[2]) if len(hit_pos) > 2 else 0.0
+                                        physx_hit_position = (x, y, z)
+                                except (IndexError, TypeError, ValueError):
+                                    pass
+                            
+                            # Extract hit normal if available
+                            hit_norm = hit_result.get("normal")
+                            if hit_norm:
+                                try:
+                                    if isinstance(hit_norm, (list, tuple)) and len(hit_norm) >= 3:
+                                        physx_hit_normal = (float(hit_norm[0]), float(hit_norm[1]), float(hit_norm[2]))
+                                    elif hasattr(hit_norm, '__getitem__'):
+                                        x = float(hit_norm[0]) if len(hit_norm) > 0 else 0.0
+                                        y = float(hit_norm[1]) if len(hit_norm) > 1 else 0.0
+                                        z = float(hit_norm[2]) if len(hit_norm) > 2 else 0.0
+                                        physx_hit_normal = (x, y, z)
+                                except (IndexError, TypeError, ValueError):
+                                    pass
+                            
+                            if physx_hit_position:
+                                print(f"[PICK] ✅ PhysX raycast hit at: ({physx_hit_position[0]:.2f}, {physx_hit_position[1]:.2f}, {physx_hit_position[2]:.2f})")
+                except AttributeError as e:
+                    print(f"[PICK]    ⚠️ PhysX scene query interface not available: {e}")
+                except Exception as e:
+                    print(f"[PICK]    ⚠️ PhysX raycast failed: {e}")
+            except ImportError:
+                print(f"[PICK]    ⚠️ omni.physx not available")
+            except Exception as e:
+                print(f"[PICK]    ⚠️ PhysX raycast error: {e}")
+            
+            # If PhysX found a hit, use it (most reliable)
+            if physx_hit_position:
+                world_pos = physx_hit_position
+                item_path = self._create_marker_at_position(world_pos, physx_hit_normal)
+                if item_path:
+                    print(f"[PICK] ✅ Created marker sphere at: {item_path}")
+                self._send_pick_result(world_pos)
+                return
+            
+            # Fallback to RTX raycast if PhysX didn't work
+            # RTX raycast queries the render delegate's acceleration structure
+            import omni.kit.app as kit_app
+            import time
+            app = kit_app.get_app()
+            
+            # Ensure render delegate has processed geometry
+            print(f"[PICK] 🔄 Trying RTX raycast (PhysX didn't find hit)...")
+            try:
+                # Multiple updates to ensure render delegate processes geometry
+                for i in range(5):
+                    app.update()
+                time.sleep(0.05)
+            except Exception as e:
+                print(f"[PICK]    ⚠️ Could not update app: {e}")
+            
+            # RTX Raycast - Create and submit ray
+            ray = rcq.Ray(
+                origin=p_near,
+                direction=direction,
+                min_t=0.0,
+                max_t=1e6  # Large max distance
+            )
+            
+            # Perform raycast query
+            seq_id = self._raycast_interface.add_raycast_sequence()
+            try:
+                self._raycast_interface.set_raycast_sequence_array_size(seq_id, 1)
+                self._raycast_interface.submit_ray_to_raycast_sequence(seq_id, ray)
+                
+                # Poll for result - RTX raycast is asynchronous
+                max_wait_time = 0.3  # 300ms timeout (reduced since PhysX is primary)
+                poll_interval = 0.01  # 10ms polling interval
+                start_time = time.time()
+                result = None
+                hit = None
+                latest_ray = None
+                
+                # Poll until we get a result or timeout
+                while time.time() - start_time < max_wait_time:
+                    result, latest_ray, hit = self._raycast_interface.get_latest_result_from_raycast_sequence(seq_id)
+                    if result == rcq.Result.SUCCESS:
+                        break
+                    time.sleep(poll_interval)
+                
+                # Log detailed result information
+                result_str = str(result) if result else "None"
+                print(f"[PICK] 🔍 Raycast result: {result_str}")
+                if hit:
+                    hit_valid = hit.valid if hasattr(hit, 'valid') else "N/A"
+                    print(f"[PICK]    Hit valid: {hit_valid}")
+                    if hasattr(hit, 'hit_position'):
+                        print(f"[PICK]    Hit position: {hit.hit_position}")
+                    if hasattr(hit, 'get_target_usd_path'):
+                        try:
+                            hit_path = hit.get_target_usd_path()
+                            print(f"[PICK]    Hit object: {hit_path}")
+                        except:
+                            pass
+                
+                # Check result
+                # Result.SUCCESS means the query completed successfully
+                # hit.valid == True means the ray actually hit geometry
+                # hit.valid == False means the ray completed but didn't hit anything (ray went into empty space)
+                
+                if result == rcq.Result.SUCCESS and hit and hit.valid:
+                    hit_position = hit.hit_position  # (x, y, z) tuple in world space
+                    hit_normal = hit.normal if hasattr(hit, 'normal') else None
+                    hit_path = hit.get_target_usd_path() if hasattr(hit, 'get_target_usd_path') else None
+                    
+                    world_pos = (hit_position[0], hit_position[1], hit_position[2])
+                    
+                    print(f"[PICK] ✅ Hit at world coordinates: ({world_pos[0]:.3f}, {world_pos[1]:.3f}, {world_pos[2]:.3f})")
+                    if hit_path:
+                        print(f"[PICK] ✅ Hit object: {hit_path}")
+                    if hit_normal:
+                        print(f"[PICK] ✅ Hit normal: ({hit_normal[0]:.3f}, {hit_normal[1]:.3f}, {hit_normal[2]:.3f})")
+                    
+                    # Always create a marker sphere at the clicked location
+                    item_path = self._create_marker_at_position(world_pos, hit_normal)
+                    if item_path:
+                        print(f"[PICK] ✅ Created marker sphere at: {item_path}")
+                    
+                    self._send_pick_result(world_pos)
+                else:
+                    result_str = str(result) if result else "None"
+                    valid_str = hit.valid if hit and hasattr(hit, 'valid') else "N/A"
+                    
+                    # Explain what the values mean
+                    if result == rcq.Result.SUCCESS and hit and not hit.valid:
+                        print(f"[PICK] ❌ Raycast completed but no geometry hit")
+                        print(f"[PICK]    Ray origin: ({p_near[0]:.3f}, {p_near[1]:.3f}, {p_near[2]:.3f})")
+                        print(f"[PICK]    Ray direction: ({direction[0]:.3f}, {direction[1]:.3f}, {direction[2]:.3f})")
+                        print(f"[PICK]    This means the ray went into empty space (no geometry in its path)")
+                        print(f"[PICK]    Possible reasons:")
+                        print(f"[PICK]      1. Geometry payloads not loaded (terrain uses payloads)")
+                        print(f"[PICK]      2. Geometry not visible in render scene")
+                        print(f"[PICK]      3. Wrong viewport (not the one rendering the scene)")
+                        print(f"[PICK]      4. Instanced geometry not yet populated by Hydra")
+                    else:
+                        print(f"[PICK] ❌ No hit found - result: {result_str}, hit.valid: {valid_str}")
+                    
+                    self._send_pick_result(None)
+            finally:
+                # Clean up raycast sequence
+                try:
+                    self._raycast_interface.remove_raycast_sequence(seq_id)
+                except Exception:
+                    pass
+                    
+        except Exception as e:
+            print(f"[PICK] ❌ Error handling pick request: {e}")
+            import traceback
+            traceback.print_exc()
+            self._send_pick_result(None)
+    
+    def _create_marker_at_position(self, world_pos, normal=None):
+        """
+        Create a small marker/sphere at the clicked position.
+        
+        Args:
+            world_pos: Tuple of (x, y, z) world coordinates
+            normal: Optional surface normal tuple (x, y, z) for orientation
+        
+        Returns:
+            str: Path to created marker prim, or None if failed
+        """
+        try:
+            import omni.usd
+            from pxr import UsdGeom, Gf, Usd
+            import omni.kit.commands
+            
+            stage = omni.usd.get_context().get_stage()
+            if not stage:
+                print("[PICK] ❌ No stage available for creating marker")
+                return None
+            
+            # Create a unique name for the marker
+            import time
+            marker_name = f"ClickMarker_{int(time.time() * 1000)}"
+            marker_path = f"/ClickMarkers/{marker_name}"
+            
+            # Create parent Xform if it doesn't exist
+            markers_parent = stage.GetPrimAtPath("/ClickMarkers")
+            if not markers_parent or not markers_parent.IsValid():
+                UsdGeom.Xform.Define(stage, "/ClickMarkers")
+                # Make sure parent is visible
+                parent_prim = stage.GetPrimAtPath("/ClickMarkers")
+                if parent_prim:
+                    imageable = UsdGeom.Imageable(parent_prim)
+                    imageable.MakeVisible()
+            
+            # Create a small sphere at the clicked position
+            # Using direct USD API for more reliable creation
+            try:
+                # Define a cube prim
+                cube = UsdGeom.Cube.Define(stage, marker_path)
+                if not cube:
+                    raise Exception("Failed to define cube")
+
+                # Set cube size (100 cm ~ 1m cube)
+                cube.GetSizeAttr().Set(100.0)
+
+                # Get the xformable and set position
+                xform = UsdGeom.Xformable(cube)
+                
+                # Clear any existing transform ops and add a translate op
+                xform.ClearXformOpOrder()
+                translate_op = xform.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble)
+                translate_op.Set(Gf.Vec3d(world_pos[0], world_pos[1], world_pos[2]))
+                
+                # Ensure the marker is visible
+                imageable = UsdGeom.Imageable(cube)
+                imageable.MakeVisible()
+                
+                # Add a PhysX/Physics collider so PhysX raycasts can hit the cube
+                try:
+                    from pxr import UsdPhysics
+                    prim = stage.GetPrimAtPath(marker_path)
+                    if prim and prim.IsValid():
+                        UsdPhysics.CollisionAPI.Apply(prim)
+                except Exception as _collider_e:
+                    # Non-fatal: marker will still be visible even without collider
+                    pass
+                
+                print(f"[PICK] ✅ Created marker cube at {marker_path}")
+                print(f"[PICK]    Position: ({world_pos[0]:.2f}, {world_pos[1]:.2f}, {world_pos[2]:.2f})")
+                print(f"[PICK]    Size: 100.0 cm")
+                return marker_path
+                    
+            except Exception as e:
+                print(f"[PICK] ❌ Error creating marker cube: {e}")
+                import traceback
+                traceback.print_exc()
+                return None
+                    
+        except Exception as e:
+            print(f"[PICK] ❌ Error creating marker: {e}")
+            import traceback
+            traceback.print_exc()
+            return None
+    
+    def _send_pick_result(self, world_pos):
+        """
+        Send pick result back to web viewer via outbound bridge.
+        
+        Args:
+            world_pos: Tuple of (x, y, z) world coordinates, or None if no hit
+        """
+        try:
+            import carb.eventdispatcher
+            ed = carb.eventdispatcher.get_eventdispatcher()
+            
+            if world_pos:
+                payload = {
+                    "world": {
+                        "x": world_pos[0],
+                        "y": world_pos[1],
+                        "z": world_pos[2]
+                    }
+                }
+            else:
+                payload = {"world": None}
+            
+            # Send via outbound bridge (same mechanism as other messages)
+            wrapper = {
+                "event_type": "pickResult",
+                "payload": payload
+            }
+            
+            # Dispatch via Events 2.0 (will be forwarded to WebRTC by outbound bridge)
+            ed.dispatch_event("pickResult", payload=payload)
+            print(f"[PICK] 📤 Sent pick result: {payload}")
+            
+        except Exception as e:
+            print(f"[PICK] ❌ Error sending pick result: {e}")
+            import traceback
+            traceback.print_exc()
 
     # Provide jump() so ModernMovementController can call it even when NVIDIA controls are active
     def jump(self):

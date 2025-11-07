@@ -259,6 +259,26 @@ const AppStream: React.FC<AppStreamProps> = ({
             handleCustomEvent(message);
         } catch {}
         
+        // Handle pickResult messages (click coordinates)
+        try {
+            let parsedMessage = message;
+            // Try to unwrap nested message structures
+            if (message && typeof (message as any).data === 'string') {
+                try {
+                    parsedMessage = JSON.parse((message as any).data);
+                } catch {}
+            } else if (message && message.event_type === 'customEvent' && typeof (message as any).payload?.data === 'string') {
+                try {
+                    parsedMessage = JSON.parse((message as any).payload.data);
+                } catch {}
+            }
+            
+            if (parsedMessage?.event_type === 'pickResult' && parsedMessage?.payload?.world) {
+                const { x, y, z } = parsedMessage.payload.world;
+                console.log(`📍 Click coordinates: (${x.toFixed(3)}, ${y.toFixed(3)}, ${z.toFixed(3)})`);
+            }
+        } catch {}
+        
         // Also dispatch a custom event for InteractionButtons to listen to
         let detail = message;
         try {
@@ -304,6 +324,66 @@ const AppStream: React.FC<AppStreamProps> = ({
         }
     }, [streamReady]);
 
+    // Add click handler for coordinate picking
+    useEffect(() => {
+        if (!streamReady) return;
+
+        const video = document.getElementById('remote-video') as HTMLVideoElement | null;
+        if (!video) return;
+
+        const handleClick = (evt: MouseEvent) => {
+            // Only handle left clicks
+            if (evt.button !== 0) return;
+
+            const rect = video.getBoundingClientRect();
+            const videoW = (video as HTMLVideoElement).videoWidth || 1920;
+            const videoH = (video as HTMLVideoElement).videoHeight || 1080;
+            const elementAspect = rect.width / rect.height;
+            const videoAspect = videoW / videoH;
+
+            let contentLeft = rect.left;
+            let contentTop = rect.top;
+            let contentWidth = rect.width;
+            let contentHeight = rect.height;
+
+            // With objectFit: 'contain', the video is letterboxed to fit
+            if (elementAspect > videoAspect) {
+                // Bars left/right
+                contentWidth = rect.height * videoAspect;
+                contentLeft = rect.left + (rect.width - contentWidth) / 2;
+            } else if (elementAspect < videoAspect) {
+                // Bars top/bottom
+                contentHeight = rect.width / videoAspect;
+                contentTop = rect.top + (rect.height - contentHeight) / 2;
+            }
+
+            const xInContent = Math.min(Math.max(evt.clientX - contentLeft, 0), contentWidth);
+            const yInContent = Math.min(Math.max(evt.clientY - contentTop, 0), contentHeight);
+
+            // Convert pixels → NDC in [-1, +1]; note Y is flipped
+            const ndcX = (xInContent / contentWidth) * 2 - 1;
+            const ndcY = 1 - (yInContent / contentHeight) * 2;
+
+            const message = {
+                event_type: "pickRequest",
+                payload: { ndcX, ndcY }
+            };
+            
+            try {
+                AppStreamer.sendMessage(JSON.stringify(message));
+                console.log(`🖱️ Click sent: NDC (${ndcX.toFixed(3)}, ${ndcY.toFixed(3)})`);
+            } catch (error) {
+                console.warn('Failed to send pick request:', error);
+            }
+        };
+
+        video.addEventListener('click', handleClick);
+
+        return () => {
+            video.removeEventListener('click', handleClick);
+        };
+    }, [streamReady]);
+
 
     const source = StreamConfig.source;
 
@@ -340,7 +420,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                         top: 0,
                         width: '100%',
                         height: '100%',
-                        objectFit: 'cover',
+                        objectFit: 'contain',
                         objectPosition: 'center'
                     }}
                     tabIndex={-1}

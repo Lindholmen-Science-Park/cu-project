@@ -47,6 +47,8 @@ class MessagingRouter:
             "weatherUpdate": self._on_weather_update,
             # Sky control request (routes to stage_manager._on_sky_control)
             "skyControlRequest": self._on_sky_control,
+            # Coordinate picking request
+            "pickRequest": self._on_pick_request,
         }
 
         for event_name, handler in handlers.items():
@@ -367,6 +369,41 @@ class MessagingRouter:
                 traceback.print_exc()
         except Exception as e:
             print(f"[CHAT] ❌ AI chat request handler error: {e}")
+            import traceback
+            traceback.print_exc()
+
+    def _on_pick_request(self, event: carb.events.IEvent):
+        """Handle coordinate picking request from web viewer"""
+        try:
+            # Extract payload
+            raw_payload = getattr(event, 'payload', None)
+            
+            # Normalize payload (support full wrapper and filtered message formats)
+            payload = raw_payload
+            if isinstance(raw_payload, dict):
+                # Prefer explicit inner payload if present
+                if 'event_type' in raw_payload and 'payload' in raw_payload:
+                    payload = raw_payload.get('payload', {})
+                else:
+                    # Filter out internal fields (e.g., _Sender, _Event)
+                    filtered = {k: v for k, v in raw_payload.items() if not str(k).startswith('_') and k != 'event_type'}
+                    payload = filtered or raw_payload
+            else:
+                payload = raw_payload or {}
+            
+            # Forward to extension instance if available
+            if self._extension_instance and hasattr(self._extension_instance, '_handle_pick_request'):
+                try:
+                    print(f"[ROUTER] 📍 Forwarding pickRequest to extension: {payload}")
+                    self._extension_instance._handle_pick_request(payload)
+                except Exception as e:
+                    print(f"[ROUTER] ❌ Error forwarding pickRequest: {e}")
+                    import traceback
+                    traceback.print_exc()
+            else:
+                print(f"[ROUTER] ⚠️ Extension instance not available for pickRequest")
+        except Exception as e:
+            print(f"[ROUTER] ❌ Pick request handler error: {e}")
             import traceback
             traceback.print_exc()
 
