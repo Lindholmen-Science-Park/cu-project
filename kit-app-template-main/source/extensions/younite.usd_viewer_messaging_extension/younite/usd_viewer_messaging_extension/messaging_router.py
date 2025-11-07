@@ -10,7 +10,7 @@ class MessagingRouter:
     event subscriptions and handler mapping in one place.
     """
 
-    def __init__(self, *, fog_service=None, camera_service=None, weather_service=None, ai_service=None, stage_manager=None, extension_instance=None):
+    def __init__(self, *, fog_service=None, camera_service=None, weather_service=None, ai_service=None, stage_manager=None, extension_instance=None, pick_request_service=None):
         self._subscriptions = []
         self._fog_service = fog_service
         self._camera_service = camera_service
@@ -18,6 +18,7 @@ class MessagingRouter:
         self._ai_service = ai_service
         self._stage_manager = stage_manager
         self._extension_instance = extension_instance  # Store extension instance for movement speed control
+        self._pick_request_service = pick_request_service
 
         # Queue sky-control requests that arrive before the stage is ready
         self._pending_sky_controls = []
@@ -391,19 +392,19 @@ class MessagingRouter:
             else:
                 payload = raw_payload or {}
             
-            # Forward to extension instance if available
-            if self._extension_instance and hasattr(self._extension_instance, '_handle_pick_request'):
+            # Forward to pick request service if available
+            if self._pick_request_service:
                 try:
-                    print(f"[ROUTER] 📍 Forwarding pickRequest to extension: {payload}")
-                    self._extension_instance._handle_pick_request(payload)
+                    carb.log_info(f"[ROUTER] 📍 Forwarding pickRequest to service: {payload}")
+                    self._pick_request_service.handle_pick_request(payload)
                 except Exception as e:
-                    print(f"[ROUTER] ❌ Error forwarding pickRequest: {e}")
+                    carb.log_error(f"[ROUTER] ❌ Error forwarding pickRequest: {e}")
                     import traceback
                     traceback.print_exc()
             else:
-                print(f"[ROUTER] ⚠️ Extension instance not available for pickRequest")
+                carb.log_warn(f"[ROUTER] ⚠️ Pick request service not available")
         except Exception as e:
-            print(f"[ROUTER] ❌ Pick request handler error: {e}")
+            carb.log_error(f"[ROUTER] ❌ Pick request handler error: {e}")
             import traceback
             traceback.print_exc()
 

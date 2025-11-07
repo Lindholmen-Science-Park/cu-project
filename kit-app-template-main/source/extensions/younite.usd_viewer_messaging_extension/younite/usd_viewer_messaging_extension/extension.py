@@ -12,9 +12,12 @@ from .stage_loading import LoadingManager
 from .stage_management import StageManager
 from .movement_controller import ModernMovementController
 from .messaging_router import MessagingRouter
-from .services.fog_service import FogService
-from .services.camera_service import CameraService
-from .services.weather_service import WeatherService
+from .services.kit_services.fog_service import FogService
+from .services.kit_services.camera_service import CameraService
+from .services.kit_services.weather_service import WeatherService
+from .services.kit_services.raycast_service import RaycastService
+from .services.kit_services.marker_placement_service import MarkerPlacementService
+from .services.api_services.pick_request_service import PickRequestService
 from .stage_readiness import stage_readiness
 import omni.ext
 import carb
@@ -108,10 +111,15 @@ class Extension(omni.ext.IExt):
                     self._movement_controller.reset_rotation_state()
             self._camera_service = CameraService(self._stage_manager, movement_controller_reset_callback=reset_movement_rotation)
             self._weather_service = WeatherService()
+            
+            # Initialize raycast and marker services
+            self._marker_service = MarkerPlacementService()
+            self._raycast_service = RaycastService(self._raycast_interface, marker_placement_service=self._marker_service)
+            self._pick_request_service = PickRequestService(self._raycast_service, marker_placement_service=self._marker_service)
             # Register legacy messaging outbound event types so AppStreamer forwards them
             # Legacy messaging registration removed (using modern Events 2.0 bridge only)
             try:
-                from .services.ai_service import AIService
+                from .services.kit_services.ai_service import AIService
                 self._ai_service = AIService()
             except Exception as _e:
                 self._ai_service = None
@@ -123,6 +131,7 @@ class Extension(omni.ext.IExt):
                 ai_service=self._ai_service,
                 stage_manager=self._stage_manager,
                 extension_instance=self,  # Pass extension instance for movement speed control
+                pick_request_service=self._pick_request_service,
             )
             print("Messaging router and services initialized")
             
@@ -2229,318 +2238,6 @@ class Extension(omni.ext.IExt):
         except Exception as e:
             carb.log_error(f"Error setting movement speed: {e}")
             return False
-
-    def _handle_pick_request(self, payload: dict):
-        """
-        Handle coordinate picking request from web viewer.
-        Converts NDC coordinates to world-space ray, performs raycast, and sends result back.
-        """
-        try:
-            import omni.kit.viewport.utility as vp_util
-            import omni.kit.raycast.query as rcq
-            from pxr import Gf
-            import omni.usd
-            
-            # Extract NDC coordinates from payload
-            ndc_x = float(payload.get('ndcX', 0.0))
-            ndc_y = float(payload.get('ndcY', 0.0))
-            
-            print(f"[PICK] 📍 Received pick request: NDC ({ndc_x:.3f}, {ndc_y:.3f})")
-            
-            # Get active viewport
-            viewport = vp_util.get_active_viewport()
-            if not viewport:
-                print("[PICK] ❌ No active viewport available")
-                self._send_pick_result(None)
-                return
-            
-            # Get viewport API (may be the viewport itself or viewport.viewport_api)
-            viewport_api = viewport.viewport_api if hasattr(viewport, 'viewport_api') else viewport
-            
-            # Convert NDC to world-space ray using viewport's ndc_to_world matrix
-            ndc_to_world = viewport_api.ndc_to_world  # Gf.Matrix4d
-            
-            # Transform near and far points in NDC to world space
-            # NDC z=0 is near plane, z=1 is far plane
-            p_near = ndc_to_world.Transform(Gf.Vec3d(ndc_x, ndc_y, 0.0))
-            p_far = ndc_to_world.Transform(Gf.Vec3d(ndc_x, ndc_y, 1.0))
-            
-            # Calculate ray direction
-            direction = (p_far - p_near)
-            direction.Normalize()
-            
-            # Perform raycast if interface is available
-            if not self._raycast_interface:
-                print("[PICK] ❌ Raycast interface not available")
-                self._send_pick_result(None)
-                return
-            
-            # Try PhysX scene query FIRST - works on physics colliders (more reliable)
-            # PhysX queries work on physics geometry, including static colliders
-            physx_hit_position = None
-            physx_hit_normal = None
-            try:
-                import omni.physx
-                from pxr import Gf
-                import carb._carb as _carb_c
-                
-                # Get PhysX scene query interface
-                try:
-                    sqi = omni.physx.get_physx_scene_query_interface()
-                    if sqi:
-                        # Perform raycast using PhysX with carb._carb.Float3
-                        # raycast_closest returns closest hit
-                        origin_f3 = _carb_c.Float3(float(p_near[0]), float(p_near[1]), float(p_near[2]))
-                        dir_f3 = _carb_c.Float3(float(direction[0]), float(direction[1]), float(direction[2]))
-                        hit_result = sqi.raycast_closest(origin_f3, dir_f3, float(1e6), bool(True))  # bothSides=True
-                        
-                        if hit_result and hit_result.get("hit", False):
-                            # Extract hit position
-                            hit_pos = hit_result.get("position")
-                            if hit_pos:
-                                try:
-                                    # Try to extract as tuple/list
-                                    if isinstance(hit_pos, (list, tuple)) and len(hit_pos) >= 3:
-                                        physx_hit_position = (float(hit_pos[0]), float(hit_pos[1]), float(hit_pos[2]))
-                                    elif hasattr(hit_pos, '__getitem__'):
-                                        # Try accessing as array-like
-                                        x = float(hit_pos[0]) if len(hit_pos) > 0 else 0.0
-                                        y = float(hit_pos[1]) if len(hit_pos) > 1 else 0.0
-                                        z = float(hit_pos[2]) if len(hit_pos) > 2 else 0.0
-                                        physx_hit_position = (x, y, z)
-                                except (IndexError, TypeError, ValueError):
-                                    pass
-                            
-                            # Extract hit normal if available
-                            hit_norm = hit_result.get("normal")
-                            if hit_norm:
-                                try:
-                                    if isinstance(hit_norm, (list, tuple)) and len(hit_norm) >= 3:
-                                        physx_hit_normal = (float(hit_norm[0]), float(hit_norm[1]), float(hit_norm[2]))
-                                    elif hasattr(hit_norm, '__getitem__'):
-                                        x = float(hit_norm[0]) if len(hit_norm) > 0 else 0.0
-                                        y = float(hit_norm[1]) if len(hit_norm) > 1 else 0.0
-                                        z = float(hit_norm[2]) if len(hit_norm) > 2 else 0.0
-                                        physx_hit_normal = (x, y, z)
-                                except (IndexError, TypeError, ValueError):
-                                    pass
-                            
-                            if physx_hit_position:
-                                print(f"[PICK] ✅ PhysX raycast hit at: ({physx_hit_position[0]:.2f}, {physx_hit_position[1]:.2f}, {physx_hit_position[2]:.2f})")
-                except (AttributeError, Exception):
-                    pass
-            except (ImportError, Exception):
-                pass
-            
-            # If PhysX found a hit, use it (most reliable)
-            if physx_hit_position:
-                world_pos = physx_hit_position
-                item_path = self._create_marker_at_position(world_pos, physx_hit_normal)
-                if item_path:
-                    print(f"[PICK] ✅ Created marker at: {item_path}")
-                self._send_pick_result(world_pos)
-                return
-            
-            # Fallback to RTX raycast if PhysX didn't work
-            # RTX raycast queries the render delegate's acceleration structure
-            import omni.kit.app as kit_app
-            import time
-            app = kit_app.get_app()
-            
-            # Ensure render delegate has processed geometry
-            try:
-                # Multiple updates to ensure render delegate processes geometry
-                for i in range(5):
-                    app.update()
-                time.sleep(0.05)
-            except Exception:
-                pass
-            
-            # RTX Raycast - Create and submit ray
-            ray = rcq.Ray(
-                origin=p_near,
-                direction=direction,
-                min_t=0.0,
-                max_t=1e6  # Large max distance
-            )
-            
-            # Perform raycast query
-            seq_id = self._raycast_interface.add_raycast_sequence()
-            try:
-                self._raycast_interface.set_raycast_sequence_array_size(seq_id, 1)
-                self._raycast_interface.submit_ray_to_raycast_sequence(seq_id, ray)
-                
-                # Poll for result - RTX raycast is asynchronous
-                max_wait_time = 0.3  # 300ms timeout (reduced since PhysX is primary)
-                poll_interval = 0.01  # 10ms polling interval
-                start_time = time.time()
-                result = None
-                hit = None
-                latest_ray = None
-                
-                # Poll until we get a result or timeout
-                while time.time() - start_time < max_wait_time:
-                    result, latest_ray, hit = self._raycast_interface.get_latest_result_from_raycast_sequence(seq_id)
-                    if result == rcq.Result.SUCCESS:
-                        break
-                    time.sleep(poll_interval)
-                
-                # Check result
-                # Result.SUCCESS means the query completed successfully
-                # hit.valid == True means the ray actually hit geometry
-                # hit.valid == False means the ray completed but didn't hit anything (ray went into empty space)
-                
-                if result == rcq.Result.SUCCESS and hit and hit.valid:
-                    hit_position = hit.hit_position  # (x, y, z) tuple in world space
-                    hit_normal = hit.normal if hasattr(hit, 'normal') else None
-                    hit_path = hit.get_target_usd_path() if hasattr(hit, 'get_target_usd_path') else None
-                    
-                    world_pos = (hit_position[0], hit_position[1], hit_position[2])
-                    
-                    # Create a marker at the clicked location
-                    item_path = self._create_marker_at_position(world_pos, hit_normal)
-                    if item_path:
-                        print(f"[PICK] ✅ Created marker at: {item_path}")
-                    
-                    self._send_pick_result(world_pos)
-                else:
-                    # No hit found
-                    self._send_pick_result(None)
-            finally:
-                # Clean up raycast sequence
-                try:
-                    self._raycast_interface.remove_raycast_sequence(seq_id)
-                except Exception:
-                    pass
-                    
-        except Exception as e:
-            print(f"[PICK] ❌ Error handling pick request: {e}")
-            import traceback
-            traceback.print_exc()
-            self._send_pick_result(None)
-    
-    def _create_marker_at_position(self, world_pos, normal=None):
-        """
-        Create a small marker/sphere at the clicked position.
-        
-        Args:
-            world_pos: Tuple of (x, y, z) world coordinates
-            normal: Optional surface normal tuple (x, y, z) for orientation
-        
-        Returns:
-            str: Path to created marker prim, or None if failed
-        """
-        try:
-            import omni.usd
-            from pxr import UsdGeom, Gf, Usd
-            import omni.kit.commands
-            
-            stage = omni.usd.get_context().get_stage()
-            if not stage:
-                print("[PICK] ❌ No stage available for creating marker")
-                return None
-            
-            # Create a unique name for the marker
-            import time
-            marker_name = f"ClickMarker_{int(time.time() * 1000)}"
-            marker_path = f"/ClickMarkers/{marker_name}"
-            
-            # Create parent Xform if it doesn't exist
-            markers_parent = stage.GetPrimAtPath("/ClickMarkers")
-            if not markers_parent or not markers_parent.IsValid():
-                UsdGeom.Xform.Define(stage, "/ClickMarkers")
-                # Make sure parent is visible
-                parent_prim = stage.GetPrimAtPath("/ClickMarkers")
-                if parent_prim:
-                    imageable = UsdGeom.Imageable(parent_prim)
-                    imageable.MakeVisible()
-            
-            # Create a small sphere at the clicked position
-            # Using direct USD API for more reliable creation
-            try:
-                # Define a cube prim
-                cube = UsdGeom.Cube.Define(stage, marker_path)
-                if not cube:
-                    raise Exception("Failed to define cube")
-
-                # Set cube size (100 cm ~ 1m cube)
-                cube.GetSizeAttr().Set(100.0)
-
-                # Get the xformable and set position
-                xform = UsdGeom.Xformable(cube)
-                
-                # Clear any existing transform ops and add a translate op
-                xform.ClearXformOpOrder()
-                translate_op = xform.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble)
-                translate_op.Set(Gf.Vec3d(world_pos[0], world_pos[1], world_pos[2]))
-                
-                # Ensure the marker is visible
-                imageable = UsdGeom.Imageable(cube)
-                imageable.MakeVisible()
-                
-                # Add a PhysX/Physics collider so PhysX raycasts can hit the cube
-                try:
-                    from pxr import UsdPhysics
-                    prim = stage.GetPrimAtPath(marker_path)
-                    if prim and prim.IsValid():
-                        UsdPhysics.CollisionAPI.Apply(prim)
-                except Exception as _collider_e:
-                    # Non-fatal: marker will still be visible even without collider
-                    pass
-                
-                print(f"[PICK] ✅ Created marker cube at {marker_path}")
-                print(f"[PICK]    Position: ({world_pos[0]:.2f}, {world_pos[1]:.2f}, {world_pos[2]:.2f})")
-                print(f"[PICK]    Size: 100.0 cm")
-                return marker_path
-                    
-            except Exception as e:
-                print(f"[PICK] ❌ Error creating marker cube: {e}")
-                import traceback
-                traceback.print_exc()
-                return None
-                    
-        except Exception as e:
-            print(f"[PICK] ❌ Error creating marker: {e}")
-            import traceback
-            traceback.print_exc()
-            return None
-    
-    def _send_pick_result(self, world_pos):
-        """
-        Send pick result back to web viewer via outbound bridge.
-        
-        Args:
-            world_pos: Tuple of (x, y, z) world coordinates, or None if no hit
-        """
-        try:
-            import carb.eventdispatcher
-            ed = carb.eventdispatcher.get_eventdispatcher()
-            
-            if world_pos:
-                payload = {
-                    "world": {
-                        "x": world_pos[0],
-                        "y": world_pos[1],
-                        "z": world_pos[2]
-                    }
-                }
-            else:
-                payload = {"world": None}
-            
-            # Send via outbound bridge (same mechanism as other messages)
-            wrapper = {
-                "event_type": "pickResult",
-                "payload": payload
-            }
-            
-            # Dispatch via Events 2.0 (will be forwarded to WebRTC by outbound bridge)
-            ed.dispatch_event("pickResult", payload=payload)
-            print(f"[PICK] 📤 Sent pick result: {payload}")
-            
-        except Exception as e:
-            print(f"[PICK] ❌ Error sending pick result: {e}")
-            import traceback
-            traceback.print_exc()
 
     # Provide jump() so ModernMovementController can call it even when NVIDIA controls are active
     def jump(self):

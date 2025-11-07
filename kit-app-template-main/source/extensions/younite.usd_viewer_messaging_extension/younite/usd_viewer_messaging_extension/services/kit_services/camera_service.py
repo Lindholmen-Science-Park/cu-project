@@ -381,4 +381,3 @@ class CameraService:
                 pass
             return False
 
-
