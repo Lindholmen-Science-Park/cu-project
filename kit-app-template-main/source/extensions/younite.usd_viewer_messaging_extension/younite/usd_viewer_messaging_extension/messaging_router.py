@@ -36,13 +36,8 @@ class MessagingRouter:
             "physicsControlRequest": self._on_physics_control,
             "cameraViewSwitchRequest": self._on_camera_view_switch,
             "resetStage": self._on_reset_camera,
-            "ui_interaction": self._on_ui_interaction,
             # AI chat (mirror old-method routing like movement speed)
             "ai.chat.request": self._on_ai_chat_request,
-            # Keep movement-related events registered for completeness (no-ops today)
-            "movement": self._on_movement_command,
-            "mouseLook": self._on_mouse_look_command,
-            "teleportConfirmation": self._on_teleport_confirmation,
             "movementSpeedChange": self._on_movement_speed_change,
             # Optional weather updates from frontend (if present)
             "weatherUpdate": self._on_weather_update,
@@ -252,31 +247,6 @@ class MessagingRouter:
             print(f"[SKY] ❌ Sky control error: {e}")
             import traceback
             traceback.print_exc()
-
-    # The following are present for completeness; currently no-ops
-    def _on_movement_command(self, event: carb.events.IEvent):
-        try:
-            carb.log_info(f"Movement command received: {event.payload}")
-        except Exception:
-            pass
-
-    def _on_mouse_look_command(self, event: carb.events.IEvent):
-        try:
-            carb.log_info(f"Mouse look command received: {event.payload}")
-        except Exception:
-            pass
-
-    def _on_teleport_confirmation(self, event: carb.events.IEvent):
-        try:
-            carb.log_info(f"Teleport confirmation received: {event.payload}")
-        except Exception:
-            pass
-
-    def _on_ui_interaction(self, event: carb.events.IEvent):
-        try:
-            carb.log_info(f"UI interaction received: {event.payload}")
-        except Exception:
-            pass
 
     def _on_movement_speed_change(self, event: carb.events.IEvent):
         try:

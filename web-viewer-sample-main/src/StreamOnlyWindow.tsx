@@ -84,16 +84,14 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         setLoadingText(`User ${props.userId} stream connected!`);
         
         // Enable cumulus by default when stream starts
-        if (window.AppStreamer) {
-            const message = {
-                event_type: 'skyControlRequest',
-                payload: {
-                    cumulusEnabled: true
-                }
-            };
-            window.AppStreamer.sendMessage(JSON.stringify(message));
-            console.log('Cumulus enabled by default on stream start');
-        }
+        const message = {
+            event_type: 'skyControlRequest',
+            payload: {
+                cumulusEnabled: true
+            }
+        };
+        (window as any).sendCustomMessage?.(message.event_type, message.payload);
+        console.log('Cumulus enabled by default on stream start');
     }, [props.userId]);
 
     // Handle custom events
@@ -126,13 +124,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             }
         };
         
-        // Use the AppStreamer to send the message
-        if (window.AppStreamer) {
-            window.AppStreamer.sendMessage(JSON.stringify(message));
-            console.log(`Camera switch message sent:`, message);
-        } else {
-            console.warn('AppStreamer not available for camera switching');
-        }
+        (window as any).sendCustomMessage?.(message.event_type, message.payload);
+        console.log(`Camera switch message sent:`, message);
     }, []);
 
     // Handle physics change
@@ -153,15 +146,10 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 }
             };
 
-            if (window.AppStreamer) {
-                window.AppStreamer.sendMessage(JSON.stringify(message));
-                console.log('Physics control message sent:', message);
-                
-                // Update local state
-                setCurrentPhysics(physicsState);
-            } else {
-                console.error('AppStreamer not available');
-            }
+            (window as any).sendCustomMessage?.(message.event_type, message.payload);
+            console.log('Physics control message sent:', message);
+            // Update local state
+            setCurrentPhysics(physicsState);
         } catch (error) {
             console.error('Error controlling physics:', error);
         }
@@ -189,37 +177,28 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         setFogIntensity(intensity);
         
         // Send fog control message to Kit application
-        if (window.AppStreamer) {
-            const message = {
-                event_type: 'fogControlRequest',
-                payload: { 
-                    enabled: intensity > 0,
-                    intensity: intensity
-                }
-            };
-            window.AppStreamer.sendMessage(JSON.stringify(message));
-            console.log('Fog control message sent:', message);
-        } else {
-            console.warn('AppStreamer not available for fog control');
-        }
+        const message = {
+            event_type: 'fogControlRequest',
+            payload: { 
+                enabled: intensity > 0,
+                intensity: intensity
+            }
+        };
+        (window as any).sendCustomMessage?.(message.event_type, message.payload);
+        console.log('Fog control message sent:', message);
     }, []);
 
     // Movement speed change handler
     const handleSpeedChange = useCallback((speed: number) => {
         console.log(`Movement speed changed to: ${speed}x`);
-        // Send speed change message to Omniverse
-        if (window.AppStreamer) {
-            const message = {
-                event_type: 'movementSpeedChange',
-                payload: { 
-                    speed: speed
-                }
-            };
-            window.AppStreamer.sendMessage(JSON.stringify(message));
-            console.log('Movement speed change message sent:', message);
-        } else {
-            console.warn('AppStreamer not available for speed change');
-        }
+        const message = {
+            event_type: 'movementSpeedChange',
+            payload: { 
+                speed: speed
+            }
+        };
+        (window as any).sendCustomMessage?.(message.event_type, message.payload);
+        console.log('Movement speed change message sent:', message);
     }, []);
 
     // Marker placement toggle handler
@@ -229,18 +208,14 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         console.log(`Marker placement ${newState ? 'enabled' : 'disabled'}`);
         
         // Send marker placement toggle message to Omniverse
-        if (window.AppStreamer) {
-            const message = {
-                event_type: 'markerPlacementToggle',
-                payload: {
-                    enabled: newState
-                }
-            };
-            window.AppStreamer.sendMessage(JSON.stringify(message));
-            console.log('Marker placement toggle message sent:', message);
-        } else {
-            console.warn('AppStreamer not available for marker placement toggle');
-        }
+        const message = {
+            event_type: 'markerPlacementToggle',
+            payload: {
+                enabled: newState
+            }
+        };
+        (window as any).sendCustomMessage?.(message.event_type, message.payload);
+        console.log('Marker placement toggle message sent:', message);
     }, [markerPlacementEnabled]);
 
     // Sky control handlers
@@ -248,32 +223,28 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         console.log(`Time of day changed to: ${time}`);
         setTimeOfDay(time);
         
-        if (window.AppStreamer) {
-            const message = {
-                event_type: 'skyControlRequest',
-                payload: {
-                    timeOfDay: time
-                }
-            };
-            window.AppStreamer.sendMessage(JSON.stringify(message));
-            console.log('Sky control message sent:', message);
-        }
+        const message = {
+            event_type: 'skyControlRequest',
+            payload: {
+                timeOfDay: time
+            }
+        };
+        (window as any).sendCustomMessage?.(message.event_type, message.payload);
+        console.log('Sky control message sent:', message);
     }, []);
 
     const handleDayOfYearChange = useCallback((day: number) => {
         console.log(`Day of year changed to: ${day}`);
         setDayOfYear(day);
         
-        if (window.AppStreamer) {
-            const message = {
-                event_type: 'skyControlRequest',
-                payload: {
-                    dayOfYear: day
-                }
-            };
-            window.AppStreamer.sendMessage(JSON.stringify(message));
-            console.log('Sky control message sent:', message);
-        }
+        const message = {
+            event_type: 'skyControlRequest',
+            payload: {
+                dayOfYear: day
+            }
+        };
+        (window as any).sendCustomMessage?.(message.event_type, message.payload);
+        console.log('Sky control message sent:', message);
     }, []);
 
     // Handle stream failed

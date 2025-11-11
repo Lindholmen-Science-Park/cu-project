@@ -12,6 +12,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { AppStreamer, StreamEvent, StreamProps, DirectConfig, GFNConfig, StreamType } from '@nvidia/omniverse-webrtc-streaming-library';
 import StreamConfig from '../stream.config.json';
+import { connectBridge, emitEvent } from './bridge';
 // REMOVED: import MovementControls from './MovementControls';  // No longer needed - AppStreamer handles input automatically
 import InteractionButtons from './InteractionButtons';
 import ChatWidget from './ChatWidget';
@@ -258,60 +259,16 @@ const AppStream: React.FC<AppStreamProps> = ({
         try {
             handleCustomEvent(message);
         } catch {}
-        
-        // Handle pickResult messages (click coordinates)
-        try {
-            let parsedMessage = message;
-            // Try to unwrap nested message structures
-            if (message && typeof (message as any).data === 'string') {
-                try {
-                    parsedMessage = JSON.parse((message as any).data);
-                } catch {}
-            } else if (message && message.event_type === 'customEvent' && typeof (message as any).payload?.data === 'string') {
-                try {
-                    parsedMessage = JSON.parse((message as any).payload.data);
-                } catch {}
-            }
-            
-            if (parsedMessage?.event_type === 'pickResult' && parsedMessage?.payload?.world) {
-                const { x, y, z } = parsedMessage.payload.world;
-                console.log(`📍 Click coordinates: (${x.toFixed(3)}, ${y.toFixed(3)}, ${z.toFixed(3)})`);
-            }
-        } catch {}
-        
-        // Also dispatch a custom event for InteractionButtons to listen to
-        let detail = message;
-        try {
-            // If the stream library passed a raw envelope with a data string, parse it
-            if (message && typeof (message as any).data === 'string') {
-                try {
-                    const inner = JSON.parse((message as any).data);
-                    if (inner && (inner.event_type || inner.payload)) {
-                        detail = inner;
-                    }
-                } catch {}
-            } else if (message && message.event_type === 'customEvent' && typeof (message as any).payload?.data === 'string') {
-                // Some builds wrap under payload.data
-                try {
-                    const inner2 = JSON.parse((message as any).payload.data);
-                    if (inner2 && (inner2.event_type || inner2.payload)) {
-                        detail = inner2;
-                    }
-                } catch {}
-            }
-        } catch {}
-        const customEvent = new CustomEvent('playerInteraction', { detail });
-        window.dispatchEvent(customEvent);
+        // With HTTP bridge, UI will receive SSE 'playerInteraction' events; avoid duplicate dispatch here.
     }
 
-    // Send custom messages (weather, interactions) via WebRTC data channel
+    // Bridge base URL (Kit omni.services HTTP server); default 8011 on localhost
+    const bridgeBaseUrl = `http://${(StreamConfig as any).local?.server || '127.0.0.1'}:8011`;
+
+    // Send custom messages (weather, interactions) via HTTP bridge
     const sendCustomMessage = (eventType: string, payload: any) => {
         try {
-            const message = {
-                event_type: eventType,
-                payload: payload
-            };
-            AppStreamer.sendMessage(JSON.stringify(message));
+            emitEvent(eventType, payload, bridgeBaseUrl);
         } catch (error) {
             console.warn('Failed to send custom message:', error);
         }
@@ -319,12 +276,10 @@ const AppStream: React.FC<AppStreamProps> = ({
 
     // Make sendCustomMessage available globally for other components
     useEffect(() => {
-        if (streamReady) {
-            (window as any).sendCustomMessage = sendCustomMessage;
-        }
+        (window as any).sendCustomMessage = sendCustomMessage;
     }, [streamReady]);
 
-    // Add click handler for coordinate picking
+    // Add click handler for coordinate picking (emit via HTTP bridge)
     useEffect(() => {
         if (!streamReady) return;
 
@@ -364,13 +319,8 @@ const AppStream: React.FC<AppStreamProps> = ({
             const ndcX = (xInContent / contentWidth) * 2 - 1;
             const ndcY = 1 - (yInContent / contentHeight) * 2;
 
-            const message = {
-                event_type: "pickRequest",
-                payload: { ndcX, ndcY }
-            };
-            
             try {
-                AppStreamer.sendMessage(JSON.stringify(message));
+                emitEvent("pickRequest", { ndcX, ndcY }, bridgeBaseUrl);
                 console.log(`🖱️ Click sent: NDC (${ndcX.toFixed(3)}, ${ndcY.toFixed(3)})`);
             } catch (error) {
                 console.warn('Failed to send pick request:', error);
@@ -382,6 +332,12 @@ const AppStream: React.FC<AppStreamProps> = ({
         return () => {
             video.removeEventListener('click', handleClick);
         };
+    }, [streamReady]);
+
+    // Connect SSE bridge when stream is ready
+    useEffect(() => {
+        if (!streamReady) return;
+        connectBridge(bridgeBaseUrl);
     }, [streamReady]);
 
 

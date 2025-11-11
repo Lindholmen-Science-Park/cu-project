@@ -62,7 +62,7 @@ class StageManager:
         ]
 
         # Modern WebRTC messaging - no need to register with deprecated messaging extension
-        carb.log_info("Using modern WebRTC messaging - events will be sent via data channel")
+        print("Using modern WebRTC messaging - events will be sent via data channel")
             
 
         # Incoming app-level message subscriptions moved to MessagingRouter
@@ -146,12 +146,12 @@ class StageManager:
     def _on_webrtc_connected(self, event):
         """Handle WebRTC connection established"""
         self._webrtc_connected = True
-        carb.log_info("WebRTC connection established - messaging enabled")
+        print("WebRTC connection established - messaging enabled")
     
     def _on_webrtc_disconnected(self, event):
         """Handle WebRTC connection lost"""
         self._webrtc_connected = False
-        carb.log_info("WebRTC connection lost - messaging disabled")
+        print("WebRTC connection lost - messaging disabled")
     
     def _safe_dispatch_event(self, event_name, payload):
         """Safely dispatch events using Events 2.0 implementation"""
@@ -159,7 +159,7 @@ class StageManager:
             # Use Events 2.0 dispatcher for local events
             ed = carb.eventdispatcher.get_eventdispatcher()
             ed.dispatch_event(event_name, payload)
-            carb.log_info(f"Sent local event: {event_name}")
+            print(f"Sent local event: {event_name}")
         except Exception as e:
             carb.log_error(f"Error dispatching event {event_name}: {e}")
 
@@ -260,33 +260,7 @@ class StageManager:
                 
                 # Physics controller init removed
 
-    # resetStage is handled by CameraService via MessagingRouter
-
-    # makePrimsPickable is intentionally disabled; no handler here
-
-    # cameraViewSwitchRequest is handled by CameraService via MessagingRouter
-
-    # _switch_camera_view moved to CameraService
-
-    # Response sending handled by CameraService
-
-    # physicsControlRequest handled by MessagingRouter
-
-    # Physics response handled by MessagingRouter
-
-    # movement handled by MessagingRouter (log-only)
-
-    # mouseLook handled by MessagingRouter (log-only)
-
-    # teleportConfirmation handled by MessagingRouter (log-only)
-
-    # test_button_clicked not used
-
-    # ui_interaction handled by MessagingRouter (log-only)
-
-    # movementSpeedChange handled by MessagingRouter (log-only)
-
-    # fogControlRequest handled by FogService via MessagingRouter
+    
 
     def _on_sky_control(self, event: carb.events.IEvent):
         """Handle sky control request from web viewer"""
@@ -352,14 +326,14 @@ class StageManager:
                 pass
             
             # Find sky shader prim (for shader-level attributes)
-            sky_shader_path = "/Environment/sky/Looks/SkyMaterial/Shader"
+            sky_shader_path = "/World/Environment/sky/Looks/SkyMaterial/Shader"
             sky_shader_prim = stage.GetPrimAtPath(sky_shader_path)
             
             if not sky_shader_prim or not sky_shader_prim.IsValid():
                 # quiet
                 for alt_path in [
-                    "/World/Environment/sky/Looks/SkyMaterial/Shader",
-                    "/main_scene/Environment/sky/Looks/SkyMaterial/Shader",
+                    "/Environment/sky/Looks/SkyMaterial/Shader",
+                    "/World/Environment/sky/Looks/ProceduralSky/Shader",
                     "/Environment/sky/Looks/ProceduralSky/Shader",
                 ]:
                     alt_prim = stage.GetPrimAtPath(alt_path)
@@ -378,24 +352,16 @@ class StageManager:
             
             # Find sun positioning prims for calculating sun position
             axis_sha_paths = [
-                "/Environment/sky/AxisNorth/AxisLatitude/AxisSHA",
                 "/World/Environment/sky/AxisNorth/AxisLatitude/AxisSHA",
-                "/main_scene/Environment/sky/AxisNorth/AxisLatitude/AxisSHA",
             ]
             axis_declination_paths = [
-                "/Environment/sky/AxisNorth/AxisLatitude/AxisSHA/AxisDeclination",
                 "/World/Environment/sky/AxisNorth/AxisLatitude/AxisSHA/AxisDeclination",
-                "/main_scene/Environment/sky/AxisNorth/AxisLatitude/AxisSHA/AxisDeclination",
             ]
             axis_azimuth_paths = [
-                "/Environment/sky/AxisNorth/AxisAzimuth",
                 "/World/Environment/sky/AxisNorth/AxisAzimuth",
-                "/main_scene/Environment/sky/AxisNorth/AxisAzimuth",
             ]
             axis_elevation_paths = [
-                "/Environment/sky/AxisNorth/AxisAzimuth/AxisElevation",
                 "/World/Environment/sky/AxisNorth/AxisAzimuth/AxisElevation",
-                "/main_scene/Environment/sky/AxisNorth/AxisAzimuth/AxisElevation",
             ]
             
             axis_sha_prim = None
@@ -427,19 +393,11 @@ class StageManager:
                     axis_elevation_prim = el_prim
                     break
             
-            # Find DistantLight (sun) - this controls directional lighting
-            distant_light_paths = [
-                "/Environment/sky/AxisNorth/AxisLatitude/AxisSHA/AxisDeclination/DistantLight",
-                "/World/Environment/sky/AxisNorth/AxisLatitude/AxisSHA/AxisDeclination/DistantLight",
-                "/main_scene/Environment/sky/AxisNorth/AxisLatitude/AxisSHA/AxisDeclination/DistantLight",
-            ]
-            distant_light_prim = None
-            for light_path in distant_light_paths:
-                light_prim = stage.GetPrimAtPath(light_path)
-                if light_prim:
-                    distant_light_prim = light_prim
-                    carb.log_info(f"Found DistantLight at: {light_path}")
-                    break
+            # Find DistantLight (sun) - use canonical path under /World
+            distant_light_path = "/World/Environment/sky/AxisNorth/AxisLatitude/AxisSHA/AxisDeclination/DistantLight"
+            distant_light_prim = stage.GetPrimAtPath(distant_light_path)
+            if distant_light_prim:
+                print(f"Found DistantLight at: {distant_light_path}")
             
             # Use session layer to edit attributes (required for referenced USD files)
             edit_context = Usd.EditContext(stage, Usd.EditTarget(stage.GetSessionLayer()))
@@ -651,14 +609,14 @@ class StageManager:
                             else:
                                 new_rot = Gf.Vec3d(0.0, 0.0, elevation_rotation_z)
                             rot_attr.Set(new_rot)
-                            carb.log_info(f"Set AxisElevation rotation Z to {elevation_rotation_z}°")
+                            print(f"Set AxisElevation rotation Z to {elevation_rotation_z}°")
                         else:
                             from pxr import UsdGeom
                             xformable = UsdGeom.Xformable(axis_elevation_prim)
                             op = xformable.AddRotateZYXOp()
                             if op:
                                 op.Set(Gf.Vec3d(0.0, 0.0, elevation_rotation_z))
-                                carb.log_info(f"Created and set AxisElevation rotation Z to {elevation_rotation_z}°")
+                                print(f"Created and set AxisElevation rotation Z to {elevation_rotation_z}°")
                     
                     # Update Azimuth value in shader
                     if recalculate_sun and sky_shader_prim:
@@ -727,14 +685,14 @@ class StageManager:
                                 else:
                                     new_rot = Gf.Vec3d(0.0, 0.0, declination_rotation_z)
                                 rot_attr.Set(new_rot)
-                                carb.log_info(f"Set AxisDeclination rotation Z to {declination_rotation_z}°")
+                                print(f"Set AxisDeclination rotation Z to {declination_rotation_z}°")
                             else:
                                 from pxr import UsdGeom
                                 xformable = UsdGeom.Xformable(axis_declination_prim)
                                 op = xformable.AddRotateZYXOp()
                                 if op:
                                     op.Set(Gf.Vec3d(0.0, 0.0, declination_rotation_z))
-                                    carb.log_info(f"Created and set AxisDeclination rotation Z to {declination_rotation_z}°")
+                                    print(f"Created and set AxisDeclination rotation Z to {declination_rotation_z}°")
                         
                         # Update Declination value in shader
                         if sky_shader_prim:
@@ -755,7 +713,7 @@ class StageManager:
                                 else:
                                     new_rot = Gf.Vec3d(0.0, 0.0, elevation_rotation_z)
                                 rot_attr.Set(new_rot)
-                                carb.log_info(f"Updated AxisElevation rotation Z to {elevation_rotation_z}°")
+                                print(f"Updated AxisElevation rotation Z to {elevation_rotation_z}°")
                         
                         if axis_azimuth_prim:
                             from pxr import Gf
@@ -768,7 +726,7 @@ class StageManager:
                                 else:
                                     new_rot = Gf.Vec3d(0.0, azimuth_rotation_y, 0.0)
                                 rot_attr.Set(new_rot)
-                                carb.log_info(f"Updated AxisAzimuth rotation Y to {azimuth_rotation_y}°")
+                                print(f"Updated AxisAzimuth rotation Y to {azimuth_rotation_y}°")
                     
                     # quiet
                 
@@ -782,7 +740,7 @@ class StageManager:
                     
                     # Recalculate solar angles with new latitude
                     solar_angles = calculate_solar_angles(time_of_day, day_of_year, latitude)
-                    carb.log_info(f"Recalculated solar angles with new latitude - SHA: {solar_angles['sha']:.2f}°, "
+                    print(f"Recalculated solar angles with new latitude - SHA: {solar_angles['sha']:.2f}°, "
                                 f"Declination: {solar_angles['declination']:.2f}°, "
                                 f"Elevation: {solar_angles['elevation']:.2f}°, "
                                 f"Azimuth: {solar_angles['azimuth']:.2f}°")
@@ -843,7 +801,7 @@ class StageManager:
                         set_attribute(sky_shader_prim, 'inputs:Elevation', solar_angles['elevation'], float)
                         set_attribute(sky_shader_prim, 'inputs:Azimuth', solar_angles['azimuth'], float)
                     
-                    carb.log_info(f"Latitude updated to {latitude} - sun position recalculated")
+                    print(f"Latitude updated to {latitude} - sun position recalculated")
                 
                 # Longitude
                 if 'longitude' in payload:
@@ -870,11 +828,8 @@ class StageManager:
                 if viewport:
                     # Force viewport to update
                     viewport.set_active_camera(viewport.get_active_camera())
-                    carb.log_info("Forced viewport refresh for sky changes")
             except Exception as e:
                 carb.log_warn(f"Could not force viewport refresh: {e}")
-            
-            carb.log_info("Sky control applied successfully")
             
         except Exception as e:
             carb.log_error(f"Error handling sky control: {e}")

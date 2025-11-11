@@ -78,129 +78,16 @@ class AIService:
                 self._ed.dispatch_event(event_name, payload)
         except Exception as e:
             print(f"[AI] emit failed: {event_name}: {e}")
-        # Bridge to web client
+        # Bridge to web client via SSE
         try:
-            wrapper = {"event_type": event_name, "payload": payload or {}}
-            try:
-                import omni.kit.app as _kit_app
-                _kit_app.register_event_alias(carb.events.type_from_string("playerInteractionEvent"), "playerInteractionEvent")
-            except Exception:
-                pass
-            if event_name != "ai.chat.response":
-                print(f"[AI] Bridging to web via playerInteractionEvent: {wrapper}")
-                self._ed.dispatch_event("playerInteractionEvent", wrapper)
-                # Also send via legacy message bus (old method) so AppStreamer receives it
-                try:
-                    app = __import__("omni.kit.app").kit.app.get_app()
-                    bus = app.get_message_bus_event_stream()
-                    # Dispatch the original event name directly for legacy pipeline
-                    try:
-                        evt_native = carb.events.type_from_string(event_name)
-                        bus.dispatch(evt_native, payload=payload)
-                        try:
-                            bus.pump()
-                        except Exception:
-                            pass
-                        print(f"[AI] Legacy bus dispatched: {event_name}")
-                    except Exception as _e:
-                        print(f"[AI] Legacy bus dispatch failed for {event_name}: {_e}")
-                    evt_type = carb.events.type_from_string("playerInteractionEvent")
-                    bus.dispatch(evt_type, payload=wrapper)
-                    try:
-                        bus.pump()
-                    except Exception:
-                        pass
-                    print(f"[AI] Legacy bus dispatched: playerInteractionEvent")
-                except Exception as e:
-                    print(f"[AI] Legacy bus dispatch failed: {e}")
-            # Also emit generic customEvent which many livestream builds forward to the web client
-            try:
-                try:
-                    import omni.kit.app as _kit_app
-                    _kit_app.register_event_alias(carb.events.type_from_string("customEvent"), "customEvent")
-                except Exception:
-                    pass
-                custom_payload = {
-                    "messageType": "json",
-                    "messageRecipient": "client",
-                    "data": json.dumps(wrapper),
-                }
-                print(f"[AI] Bridging to web via customEvent: {custom_payload}")
-                self._ed.dispatch_event("customEvent", custom_payload)
-                # For ai.chat.response, skip legacy bus to avoid duplicate delivery
-                if event_name != "ai.chat.response":
-                    try:
-                        app = __import__("omni.kit.app").kit.app.get_app()
-                        bus = app.get_message_bus_event_stream()
-                        evt_type = carb.events.type_from_string("customEvent")
-                        bus.dispatch(evt_type, payload=custom_payload)
-                        try:
-                            bus.pump()
-                        except Exception:
-                            pass
-                        print(f"[AI] Legacy bus dispatched: customEvent")
-                    except Exception:
-                        pass
-            except Exception:
-                pass
-            # Emit ui_interaction as a widely-used envelope (skip for ai.chat.response to avoid duplicates)
-            try:
-                if event_name != "ai.chat.response":
-                    try:
-                        import omni.kit.app as _kit_app
-                        _kit_app.register_event_alias(carb.events.type_from_string("ui_interaction"), "ui_interaction")
-                    except Exception:
-                        pass
-                    print(f"[AI] Bridging to web via ui_interaction: {wrapper}")
-                    self._ed.dispatch_event("ui_interaction", wrapper)
-                    # Legacy bus for ui_interaction as well
-                    try:
-                        app = __import__("omni.kit.app").kit.app.get_app()
-                        bus = app.get_message_bus_event_stream()
-                        evt_type = carb.events.type_from_string("ui_interaction")
-                        bus.dispatch(evt_type, payload=wrapper)
-                        try:
-                            bus.pump()
-                        except Exception:
-                            pass
-                        print(f"[AI] Legacy bus dispatched: ui_interaction")
-                    except Exception:
-                        pass
-            except Exception:
-                pass
-            # Emit primaryStream customEvent directly (skip for ai.chat.response to avoid duplicates)
-            try:
-                if event_name != "ai.chat.response":
-                    alias = "omni.kit.livestream.app@primaryStream@customEvent"
-                    try:
-                        import omni.kit.app as _kit_app
-                        _kit_app.register_event_alias(carb.events.type_from_string(alias), alias)
-                    except Exception:
-                        pass
-                    primary_payload = {
-                        "messageType": "json",
-                        "messageRecipient": "client",
-                        "data": json.dumps(wrapper),
-                    }
-                    print(f"[AI] Bridging via {alias}: {primary_payload}")
-                    self._ed.dispatch_event(alias, primary_payload)
-                    # Legacy bus as well
-                    try:
-                        app = __import__("omni.kit.app").kit.app.get_app()
-                        bus = app.get_message_bus_event_stream()
-                        evt_type = carb.events.type_from_string(alias)
-                        bus.dispatch(evt_type, payload=primary_payload)
-                        try:
-                            bus.pump()
-                        except Exception:
-                            pass
-                        print(f"[AI] Legacy bus dispatched: {alias}")
-                    except Exception:
-                        pass
-            except Exception:
-                pass
+            from ..http_bridge import broadcast_event as _broadcast  # type: ignore
+        except Exception:
+            _broadcast = None
+        try:
+            if _broadcast is not None:
+                _broadcast(event_name, payload or {})
         except Exception as e:
-            print(f"[AI] emit bridge failed: {e}")
+            print(f"[AI] SSE bridge failed: {e}")
 
     def process_chat_request(self, text: str, session_id: str):
         try:

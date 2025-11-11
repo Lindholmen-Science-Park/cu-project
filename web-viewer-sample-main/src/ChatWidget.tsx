@@ -100,29 +100,16 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive }) => {
 		setMessages(prev => [...prev, { role: 'user', text }]);
 		setInput('');
 		
-		// Send chat request message - use AppStreamer directly like other messages
+		// Send chat request message via HTTP bridge (window.sendCustomMessage)
 		try {
-			const message = {
-				event_type: 'ai.chat.request',
-				payload: {
-					text: text,
-					sessionId: sessionIdRef.current
-				}
-			};
-			
-			// Try AppStreamer first (like fogControlRequest, skyControlRequest)
-			if ((window as any).AppStreamer) {
-				(window as any).AppStreamer.sendMessage(JSON.stringify(message));
-				console.log('✓ Message sent via AppStreamer.sendMessage:', message);
-			} else if ((window as any).sendCustomMessage) {
-				// Fallback to sendCustomMessage wrapper
+			if ((window as any).sendCustomMessage) {
+				// Use sendCustomMessage wrapper
 				((window as any).sendCustomMessage as any)('ai.chat.request', { 
 					text, 
 					sessionId: sessionIdRef.current 
 				});
-				console.log('✓ Message sent via sendCustomMessage wrapper:', message);
 			} else {
-				console.error('✗ Neither AppStreamer nor sendCustomMessage available!');
+				console.error('✗ sendCustomMessage is not available!');
 			}
 		} catch (error) {
 			console.error('✗ Error sending message:', error);
@@ -220,20 +207,20 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive }) => {
 								setInput(e.target.value);
 							}}
 							placeholder="Ask me to guide you... (Press Enter to send)"
-							onKeyDownCapture={(e) => {
+							onKeyDownCapture={(_e) => {
 								// Stop at native level first if available
 								// @ts-ignore
-								e.nativeEvent?.stopImmediatePropagation?.();
-								e.stopPropagation();
+								_e.nativeEvent?.stopImmediatePropagation?.();
+								_e.stopPropagation();
 							}}
-							onClick={(e) => {
+							onClick={() => {
 								console.log('Input clicked, focusing...');
 								inputRef.current?.focus();
 							}}
-							onKeyUpCapture={(e) => {
+							onKeyUpCapture={(_e) => {
 								// @ts-ignore
-								e.nativeEvent?.stopImmediatePropagation?.();
-								e.stopPropagation();
+								_e.nativeEvent?.stopImmediatePropagation?.();
+								_e.stopPropagation();
 							}}
 							onFocus={handleInputFocus}
 							onBlur={handleInputBlur}

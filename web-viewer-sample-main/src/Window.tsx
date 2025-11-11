@@ -85,7 +85,7 @@ const App: React.FC<AppProps> = (props) => {
             event_type: "loadingStateQuery",
             payload: {}
         };
-        AppStreamer.sendMessage(JSON.stringify(message));
+        (window as any).sendCustomMessage?.(message.event_type, message.payload);
     }, []);
 
     /**
@@ -167,7 +167,7 @@ const App: React.FC<AppProps> = (props) => {
                 url: selectedUSDAsset.url
             }
         };
-        AppStreamer.sendMessage(JSON.stringify(message));
+        (window as any).sendCustomMessage?.(message.event_type, message.payload);
     }, [selectedUSDAsset]);
 
     /**
@@ -197,7 +197,7 @@ const App: React.FC<AppProps> = (props) => {
                 filters     : ['USDGeom']
             }
         };
-        AppStreamer.sendMessage(JSON.stringify(message));
+        (window as any).sendCustomMessage?.(message.event_type, message.payload);
     }, []);
 
     /**
@@ -215,7 +215,7 @@ const App: React.FC<AppProps> = (props) => {
                 paths   : paths,
             }
         };
-        AppStreamer.sendMessage(JSON.stringify(message));
+        (window as any).sendCustomMessage?.(message.event_type, message.payload);
     }, []);
 
     /**
@@ -234,7 +234,7 @@ const App: React.FC<AppProps> = (props) => {
                 paths: paths
             }
         };
-        AppStreamer.sendMessage(JSON.stringify(message));
+        (window as any).sendCustomMessage?.(message.event_type, message.payload);
 
         selectedUsdPrims.forEach(usdPrim => {onFillUSDPrim(usdPrim)});
     }, []);
@@ -252,13 +252,13 @@ const App: React.FC<AppProps> = (props) => {
                 paths: []
             }
         };
-        AppStreamer.sendMessage(JSON.stringify(selection_message));
+        (window as any).sendCustomMessage?.(selection_message.event_type, selection_message.payload);
 
         const reset_message: AppStreamMessageType = {
             event_type: "resetStage",
             payload: {}
         };
-        AppStreamer.sendMessage(JSON.stringify(reset_message));
+        (window as any).sendCustomMessage?.(reset_message.event_type, reset_message.payload);
     }, []);
 
     /**

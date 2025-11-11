@@ -135,82 +135,46 @@ class Extension(omni.ext.IExt):
             )
             print("Messaging router and services initialized")
             
-            # Bridge important outbound Events 2.0 -> WebRTC data channel (customEvent)
+            # Register local HTTP+SSE bridge and enable CORS for local dev
+            try:
+                from omni.services.core import main as _svc_main
+                from .services.http_bridge import router as _http_router  # type: ignore
+                from .services.http_bridge import install_dispatch_pump as _install_pump  # type: ignore
+            except Exception:
+                _http_router = None
+            try:
+                if _http_router is not None:
+                    _svc_main.register_router(_http_router)
+                    try:
+                        _install_pump()
+                    except Exception:
+                        pass
+                    # Add permissive CORS for local development
+                    try:
+                        app = _svc_main.get_app()
+                        from fastapi.middleware.cors import CORSMiddleware as _CORS
+                        app.add_middleware(
+                            _CORS,
+                            allow_origins=["*"],
+                            allow_credentials=True,
+                            allow_methods=["*"],
+                            allow_headers=["*"],
+                        )
+                        print("[bridge] HTTP+SSE bridge registered at /bridge/* with CORS enabled")
+                    except Exception as _e:
+                        print(f"[bridge] Registered router but failed to add CORS: {_e}")
+            except Exception as _e:
+                print(f"[bridge] Failed to register HTTP bridge: {_e}")
+            
+            # Bridge important outbound Events 2.0 -> SSE (instead of legacy bus)
             try:
                 self._setup_outbound_bridge()
             except Exception as _e:
                 print(f"[MSG] ⚠️ Failed to set up outbound bridge: {_e}")
 
-            # The legacy messaging extension may start AFTER our extension.
-            # Schedule a deferred registration so, if it's present, it can forward our events.
-            try:
-                self._schedule_legacy_outbound_registration()
-            except Exception:
-                pass
+            # Legacy outbound registration removed (HTTP+SSE bridge replaces message bus forwarding)
 
-            # CRITICAL: Set up direct WebRTC data channel message handler
-            # The omni.kit.livestream.messaging extension is disabled, so we need to handle messages ourselves
-            self._setup_webrtc_message_handler()
-            
-            # Debug: Add catch-all observer for incoming WebRTC messages to verify event dispatch
-            try:
-                import carb.eventdispatcher
-                ed = carb.eventdispatcher.get_eventdispatcher()
-                
-                # Try to observe all events - catch everything
-                def _debug_all_events(event):
-                    try:
-                        event_type = getattr(event, 'type_id', None)
-                        payload = getattr(event, 'payload', None)
-                        # Try to get event name if possible
-                        try:
-                            event_name_str = str(event_type) if event_type else "unknown"
-                        except:
-                            event_name_str = "unknown"
-                        
-                        # Log if payload exists or if it matches our expected event names
-                        if payload is not None:
-                            payload_str = str(payload)
-                            if any(keyword in payload_str.lower() for keyword in ['sky', 'fog', 'speed', 'event_type', 'timeofday', 'dayofyear']):
-                                print(f"[DEBUG] 🔍 Event received - type_id: {event_type}, payload: {payload}")
-                        # Also try to log events by name pattern matching
-                        event_str = str(event_type) if event_type else ""
-                        if any(name in event_str.lower() for name in ['sky', 'fog', 'speed', 'control', 'request']):
-                            print(f"[DEBUG] 🔍 Event by pattern - type_id: {event_type}, payload: {payload}")
-                    except Exception as e:
-                        pass  # Silently ignore errors in debug handler
-                
-                # Subscribe to a very broad pattern - but Events 2.0 doesn't support wildcards
-                # So we need to subscribe to specific events OR find the WebRTC message dispatcher
-                # quiet
-                
-                # Try to subscribe to the WebRTC data channel message event directly
-                # The WebRTC extension might dispatch messages under a specific event name
-                webrtc_event_names = [
-                    "omni.kit.livestream.webrtc@message",
-                    "omni.kit.streamclient.webrtc@message", 
-                    "webrtc@message",
-                    "dataChannelMessage",
-                    "customMessage",
-                ]
-                
-                for webrtc_event in webrtc_event_names:
-                    try:
-                        observer = ed.observe_event(
-                            observer_name=f"younite.usd_viewer_messaging_extension/debug/{webrtc_event}",
-                            event_name=webrtc_event,
-                            on_event=_debug_all_events,
-                            order=0,
-                        )
-                        # quiet
-                    except Exception as e:
-                        pass  # Event doesn't exist, that's okay
-                
-                # quiet
-            except Exception as debug_e:
-                print(f"[DEBUG] Could not set up debug observers: {debug_e}")
-                import traceback
-                traceback.print_exc()
+            # WebRTC message handler and legacy debug observers removed in favor of HTTP+SSE bridge
                 
         except Exception as e:
             print(f"Failed to initialize router/services: {e}")
@@ -254,6 +218,7 @@ class Extension(omni.ext.IExt):
         (messageRecipient=client) and a playerInteractionEvent for compatibility.
         """
         import json as _json
+        import carb.eventdispatcher
         ed = carb.eventdispatcher.get_eventdispatcher()
 
         # Events that the web UI expects to receive
@@ -281,57 +246,13 @@ class Extension(omni.ext.IExt):
                 # Avoid duplicating ai.chat.response which AIService already bridges
                 if name == "ai.chat.response":
                     return
-                if hasattr(self, "_ai_service") and self._ai_service:
-                    # Reuse AIService bridge logic
-                    try:
-                        self._ai_service._emit(name, payload)
-                        return
-                    except Exception:
-                        pass
-                # Fallback: minimal direct bridge
+                # Forward to SSE bridge
                 try:
-                    wrapper = {"event_type": name, "payload": payload}
-                    custom_payload = {
-                        "messageType": "json",
-                        "messageRecipient": "client",
-                        "data": _json.dumps(wrapper),
-                    }
-                    # Events commonly bridged to the web UI
-                    ed.dispatch_event("customEvent", custom_payload)
-                    ed.dispatch_event("playerInteractionEvent", wrapper)
-                    # Also dispatch via streamclient/livestream customMessage variants used by different builds
-                    try:
-                        import omni.kit.app as _kit_app
-                        for alias in (
-                            "omni.kit.streamclient.webrtc@customMessage",
-                            "omni.services.streamclient.webrtc@customMessage",
-                            "omni.kit.livestream.webrtc@customMessage",
-                            "omni.kit.livestream.app@customMessage",
-                        ):
-                            try:
-                                _kit_app.register_event_alias(carb.events.type_from_string(alias), alias)
-                            except Exception:
-                                pass
-                            ed.dispatch_event(alias, custom_payload)
-                        # And send message variants some builds expect
-                        for msg_alias in (
-                            "omni.kit.streamclient.webrtc@message",
-                            "omni.services.streamclient.webrtc@message",
-                            "omni.kit.livestream.webrtc@message",
-                            "omni.kit.livestream.app@message",
-                            "omni.kit.livestream.app@primaryStream@message",
-                            "dataChannelMessage",
-                        ):
-                            try:
-                                _kit_app.register_event_alias(carb.events.type_from_string(msg_alias), msg_alias)
-                            except Exception:
-                                pass
-                            # For @message variants, forward the same custom payload
-                            ed.dispatch_event(msg_alias, custom_payload)
-                    except Exception:
-                        pass
-                except Exception as _e:
-                    print(f"[MSG] Outbound bridge fallback failed for {name}: {_e}")
+                    from .services.http_bridge import broadcast_event as _broadcast  # type: ignore
+                except Exception:
+                    _broadcast = None
+                if _broadcast:
+                    _broadcast(name, payload)
             except Exception as e:
                 print(f"[MSG] Outbound bridge error for {name}: {e}")
 
@@ -347,305 +268,7 @@ class Extension(omni.ext.IExt):
             except Exception as e:
                 print(f"[MSG] Could not observe outbound event {_name}: {e}")
 
-    def _schedule_legacy_outbound_registration(self):
-        """Retry registering legacy outbound events for several seconds after startup.
-
-        Some builds initialize omni.kit.livestream.messaging after our extension. We poll a few times
-        on the update loop and register when available, then stop polling.
-        """
-        try:
-            import carb.settings
-            import omni.kit.app as _kit_app
-            app = _kit_app.get_app()
-
-            ed = carb.eventdispatcher.get_eventdispatcher()
-
-            retries_left = 600  # ~10 seconds at 60fps
-
-            # Register only the single channel we use to forward to the browser
-            _legacy_outbound = [
-                "customEvent",
-            ]
-
-            def _try_register(_evt_list):
-                try:
-                    import omni.kit.livestream.messaging as _legacy_messaging
-                except Exception:
-                    return False
-                _register = getattr(_legacy_messaging, "register_event_type_to_send", None)
-                if not callable(_register):
-                    return False
-                ok_any = False
-                for _evt in _evt_list:
-                    try:
-                        _register(_evt)
-                        ok_any = True
-                    except Exception:
-                        pass
-                if ok_any:
-                    print("[MSG] Legacy outbound registration completed")
-                return ok_any
-
-            def _on_update(_evt):
-                nonlocal retries_left
-                if retries_left <= 0:
-                    try:
-                        sub.unsubscribe()
-                    except Exception:
-                        pass
-                    return
-                retries_left -= 1
-                if _try_register(_legacy_outbound):
-                    try:
-                        sub.unsubscribe()
-                    except Exception:
-                        pass
-
-            sub = app.get_update_event_stream().create_subscription_to_pop(
-                _on_update, name="younite.messaging/register_legacy_outbound"
-            )
-        except Exception:
-            pass
-
-    def _setup_webrtc_message_handler(self):
-        """Set up handler for WebRTC data channel messages
-        Note: With omni.kit.livestream.messaging enabled, messages are automatically routed to Events 2.0
-        and picked up by MessagingRouter. This handler serves as a backup for direct API access.
-        Movement (WASD) uses carb.input automatic forwarding, not data channel."""
-        try:
-            import carb.eventdispatcher
-            import json
-            ed = carb.eventdispatcher.get_eventdispatcher()
-            
-            def _parse_and_dispatch_message(message_str_or_dict, source="unknown"):
-                """Parse JSON message and dispatch as Events 2.0"""
-                print(f"[WEBRTC] 🔍 _parse_and_dispatch_message called from {source} with: {type(message_str_or_dict)}, value: {str(message_str_or_dict)[:200]}")
-                try:
-                    # Parse JSON string if it's a string
-                    if isinstance(message_str_or_dict, str):
-                        try:
-                            message = json.loads(message_str_or_dict)
-                        except:
-                            print(f"[WEBRTC] ⚠️ Failed to parse message JSON from {source}: {message_str_or_dict[:100]}")
-                            return
-                    elif isinstance(message_str_or_dict, dict):
-                        message = message_str_or_dict
-                    else:
-                        print(f"[WEBRTC] ⚠️ Unknown message format from {source}: {type(message_str_or_dict)}")
-                        return
-                    
-                    # Extract event_type and inner payload with robust fallbacks
-                    # Accept common key variants and envelopes
-                    event_type = (
-                        message.get('event_type')
-                        or message.get('type')
-                        or message.get('event')
-                    )
-                    inner_payload = (
-                        message.get('payload', {})
-                        if isinstance(message, dict) else {}
-                    )
-                    if not inner_payload and isinstance(message, dict):
-                        inner_payload = (
-                            message.get('data', {})
-                            or message.get('value', {})
-                        )
-                    # If `data` is a JSON string envelope, parse it and extract actual event
-                    try:
-                        if isinstance(message, dict) and message.get('data') is not None:
-                            inner_raw_any = message.get('data')
-                            inner_raw_str = str(inner_raw_any)
-                            if inner_raw_str.strip().startswith('{'):
-                                inner_msg = json.loads(inner_raw_str)
-                                if isinstance(inner_msg, dict):
-                                    event_type = inner_msg.get('event_type') or inner_msg.get('type') or event_type
-                                    inner_payload = inner_msg.get('payload', inner_payload)
-                    except Exception:
-                        pass
-                    # Unwrap common envelope { event_type: 'ui_interaction', payload: { event_type, payload } }
-                    if (event_type in ('ui_interaction', 'customEvent', 'message')
-                        and isinstance(inner_payload, dict)
-                        and 'event_type' in inner_payload
-                        and 'payload' in inner_payload):
-                        event_type = inner_payload.get('event_type')
-                        inner_payload = inner_payload.get('payload', {})
-                    
-                    if not event_type:
-                        print(f"[WEBRTC] ⚠️ Message missing event_type from {source}: {message}")
-                        return
-                    
-                    print(f"[WEBRTC] 📨 Received message from {source}: {event_type}, payload: {inner_payload}")
-                    print(f"[WEBRTC] 📦 Full message structure: {message}")
-                    
-                    # Special logging for pickRequest
-                    if event_type == 'pickRequest':
-                        print(f"[WEBRTC] 🎯 PICK REQUEST DETECTED! ndcX={inner_payload.get('ndcX')}, ndcY={inner_payload.get('ndcY')}")
-                    
-                    # Special logging for ai.chat.request
-                    if event_type == 'ai.chat.request':
-                        print(f"[WEBRTC] 🎯 AI Chat Request detected! Text: {inner_payload.get('text', 'N/A')}, SessionId: {inner_payload.get('sessionId', 'N/A')}")
-                    
-                    # Handle known commands directly via the same ingestion path as movement input
-                    # (No alternate routes; keep behavior consistent and single-pathed)
-                    try:
-                        if event_type == 'movementSpeedChange':
-                            try:
-                                val = inner_payload.get('speed', inner_payload.get('multiplier', 1.0)) if isinstance(inner_payload, dict) else 1.0
-                                spd = float(val)
-                            except Exception:
-                                spd = 1.0
-                            try:
-                                ok = self.set_movement_speed(spd)
-                                print(f"[WEBRTC] ✓ Direct speed apply: {spd}x -> {'ok' if ok else 'fail'}")
-                            except Exception as e:
-                                print(f"[WEBRTC] ❌ Direct speed apply error: {e}")
-                        if event_type == 'fogControlRequest' and hasattr(self, '_fog_service') and self._fog_service:
-                            try:
-                                enabled = bool(inner_payload.get('enabled', True)) if isinstance(inner_payload, dict) else True
-                                intensity = float(inner_payload.get('intensity', 1.0)) if isinstance(inner_payload, dict) else 1.0
-                                self._fog_service.set_fog(enabled=enabled, intensity=intensity, mode="auto")
-                                print(f"[WEBRTC] ✓ Direct fog apply: enabled={enabled}, intensity={intensity}")
-                            except Exception as e:
-                                print(f"[WEBRTC] ❌ Direct fog apply error: {e}")
-                        if event_type == 'skyControlRequest' and hasattr(self, '_router') and self._router:
-                            try:
-                                class _Evt: pass
-                                evt = _Evt()
-                                setattr(evt, 'payload', {k: v for k, v in (inner_payload or {}).items()})
-                                self._router._on_sky_control(evt)
-                                print("[WEBRTC] ✓ Direct sky control forwarded to router")
-                            except Exception as e:
-                                print(f"[WEBRTC] ❌ Direct sky control error: {e}")
-                        if event_type == 'cameraViewSwitchRequest' and hasattr(self, '_camera_service') and self._camera_service:
-                            try:
-                                view_type = (inner_payload or {}).get('viewType', 'firstPerson')
-                                self._camera_service.switch_camera_view(view_type)
-                                print(f"[WEBRTC] ✓ Direct camera switch: {view_type}")
-                            except Exception as e:
-                                print(f"[WEBRTC] ❌ Direct camera switch error: {e}")
-                        if event_type == 'physicsControlRequest':
-                            try:
-                                action = (inner_payload or {}).get('action', 'start')
-                                print(f"[WEBRTC] ⚠️ Physics control '{action}' ignored (auto-start enabled)")
-                            except Exception:
-                                pass
-                        if event_type == 'movementInputControl':
-                            try:
-                                enabled = bool((inner_payload or {}).get('enabled', True))
-                                if hasattr(self, '_movement_controller') and self._movement_controller:
-                                    self._movement_controller.set_input_enabled(enabled)
-                                    print(f"[WEBRTC] ✓ Movement input {'enabled' if enabled else 'disabled'}")
-                            except Exception as e:
-                                print(f"[WEBRTC] ❌ Movement input control error: {e}")
-                        if event_type == 'pickRequest':
-                            # Do not handle directly here; dispatch via Events 2.0 and let router call the handler
-                            try:
-                                print(f"[WEBRTC] 🎯 pickRequest received (will dispatch to Events 2.0): {inner_payload}")
-                            except Exception:
-                                pass
-                        # Do not return; allow Events 2.0 dispatch for observability
-                    except Exception:
-                        pass
-
-                    # Unknown/custom events: still dispatch via Events 2.0 for extensibility
-                    try:
-                        # Register event alias if not already registered
-                        import omni.kit.app as _kit_app
-                        type_id = carb.events.type_from_string(event_type)
-                        _kit_app.register_event_alias(type_id, event_type)
-                        
-                        # Dispatch the event with inner_payload (not the full message)
-                        # The AI orchestrator expects payload.text and payload.sessionId
-                        print(f"[WEBRTC] 📤 Dispatching Events 2.0: {event_type} with payload: {inner_payload}")
-                        ed.dispatch_event(event_type, payload=inner_payload)
-                        print(f"[WEBRTC] ✓ Dispatched Events 2.0: {event_type}")
-                    except Exception as e:
-                        print(f"[WEBRTC] ❌ Failed to dispatch {event_type}: {e}")
-                        import traceback
-                        traceback.print_exc()
-                except Exception as e:
-                    print(f"[WEBRTC] ❌ Error parsing/dispatching message from {source}: {e}")
-                    import traceback
-                    traceback.print_exc()
-            
-            # (Direct WebRTC API callback omitted in this build)
-            
-            # Method 2: Try Events 2.0 subscription to WebRTC message events
-            # Subscribe to a wide set of possible event names used by the WebRTC stack
-            webrtc_message_events = [
-                # Primary stream custom events (most likely route)
-                "omni.kit.livestream.app@primaryStream@customEvent",
-                "omni.kit.livestream.app@primaryStream@message",
-                "omni.kit.livestream.app@primaryStream@dataChannelMessage",
-                # Livestream/webrtc plugin variations
-                "omni.kit.livestream.webrtc@dataChannelMessage",
-                "omni.kit.livestream.webrtc@message",
-                "omni.kit.livestream.webrtc@customMessage",
-                "omni.kit.livestream.app@customEvent",
-                "omni.kit.livestream.app@message",
-                "omni.kit.livestream.app@dataChannelMessage",
-                # Streamclient variations (some builds route via streamclient)
-                "omni.kit.streamclient.webrtc@dataChannelMessage",
-                "omni.kit.streamclient.webrtc@message",
-                "omni.kit.streamclient.webrtc@customMessage",
-                # Services streamclient variations (server-side routing)
-                "omni.services.streamclient.webrtc@dataChannelMessage",
-                "omni.services.streamclient.webrtc@message",
-                "omni.services.streamclient.webrtc@customMessage",
-                # Generic fallbacks
-                "webrtc@dataChannelMessage",
-                "dataChannelMessage",
-                "customMessage",
-                "customEvent",
-            ]
-            
-            # (livestream.app extension callback registration omitted in this build)
-            
-            def _handle_webrtc_event(event):
-                """Handle WebRTC message events from Events 2.0"""
-                try:
-                    # Log that we received something
-                    print(f"[WEBRTC] 🔔 Events 2.0 WebRTC event received: type_id={getattr(event, 'type_id', None)}, payload={getattr(event, 'payload', None)}")
-                    
-                    payload = getattr(event, 'payload', None)
-                    if payload:
-                        # Payload might be a string, dict, or wrapped in another structure
-                        _parse_and_dispatch_message(payload, source="events_2_0")
-                    else:
-                        # Try to get the entire event as payload
-                        try:
-                            event_dict = dict(event) if hasattr(event, '__dict__') else {}
-                            if event_dict:
-                                print(f"[WEBRTC] 🔔 Event has no payload attribute, trying event dict: {event_dict}")
-                                _parse_and_dispatch_message(event_dict, source="events_2_0")
-                        except Exception:
-                            pass
-                except Exception as e:
-                    print(f"[WEBRTC] ❌ Error in event handler: {e}")
-                    import traceback
-                    traceback.print_exc()
-            
-            subscribed_count = 0
-            for event_name in webrtc_message_events:
-                try:
-                    observer = ed.observe_event(
-                        observer_name=f"younite.usd_viewer_messaging_extension/webrtc_handler/{event_name}",
-                        event_name=event_name,
-                        on_event=_handle_webrtc_event,
-                        order=0,
-                    )
-                    # quiet
-                    subscribed_count += 1
-                except Exception as e:
-                    # quiet
-                    pass  # Event doesn't exist, try next one
-            
-            # quiet summary
-                
-        except Exception as e:
-            print(f"[WEBRTC] ❌ Failed to set up WebRTC message handler: {e}")
-            import traceback
-            traceback.print_exc()
+    # WebRTC data channel handling removed: HTTP+SSE bridge is the sole custom messaging path
 
         # Try to initialize LOD management if available
         self._lod_manager = None

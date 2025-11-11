@@ -25,17 +25,13 @@ const InteractionButtons: React.FC<InteractionButtonsProps> = ({ isActive, onCus
     const [showWeather, setShowWeather] = useState(false);
     const [cameraMode, setCameraMode] = useState('first-person');
 
-    // Send custom messages via WebRTC data channel
+    // Send custom messages via HTTP bridge (window.sendCustomMessage)
     const sendCustomMessage = (eventType: string, payload: any) => {
         try {
-            const message = {
-                event_type: eventType,
-                payload: payload
-            };
-            
-            // Use global AppStreamer instance
-            if ((window as any).AppStreamer) {
-                (window as any).AppStreamer.sendMessage(JSON.stringify(message));
+            if ((window as any).sendCustomMessage) {
+                ((window as any).sendCustomMessage as any)(eventType, payload);
+            } else {
+                console.warn('sendCustomMessage is not available');
             }
         } catch (error) {
             console.warn('Failed to send custom message:', error);
@@ -119,7 +115,9 @@ const InteractionButtons: React.FC<InteractionButtonsProps> = ({ isActive, onCus
                 }
             };
             
-            AppStreamer.sendMessage(JSON.stringify(message));
+            if ((window as any).sendCustomMessage) {
+                ((window as any).sendCustomMessage as any)(message.event_type, message.payload);
+            }
             console.log('Test button clicked, message sent to USD scene');
         } catch (error) {
             console.error('Error sending test button click message:', error);
