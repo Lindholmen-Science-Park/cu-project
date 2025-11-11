@@ -50,7 +50,7 @@
         }
     }
     defaultPrim = "World"
-    endTimeCode = 100
+    endTimeCode = 36000
     metersPerUnit = 0.01
     startTimeCode = 0
     timeCodesPerSecond = 60
@@ -109,6 +109,7 @@ def Xform "Environment"
                     float inputs:NorthOrientation = 0
                     float inputs:SHA = -76.39346
                     float inputs:TimeOfDay = 6.93
+                    float inputs:TimeOfDaySpeed = 0.001
                 }
             }
         }
@@ -165,7 +166,7 @@ def "Viewport_Waypoints" (
     def "Waypoint_00"
     {
         custom string camera:path = "/OmniverseKit_Persp"
-        custom string comment = """Lampi\r
+        custom string comment = """Lampi\r\r
 """
         custom string created = "2025-11-03 08:33:38"
         custom string created_by = "User"
