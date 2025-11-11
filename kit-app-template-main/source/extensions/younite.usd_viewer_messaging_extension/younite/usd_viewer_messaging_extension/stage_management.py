@@ -326,22 +326,24 @@ class StageManager:
                 pass
             
             # Find sky shader prim (for shader-level attributes)
-            sky_shader_path = "/World/Environment/sky/Looks/SkyMaterial/Shader"
-            sky_shader_prim = stage.GetPrimAtPath(sky_shader_path)
-            
-            if not sky_shader_prim or not sky_shader_prim.IsValid():
-                # quiet
-                for alt_path in [
-                    "/Environment/sky/Looks/SkyMaterial/Shader",
-                    "/World/Environment/sky/Looks/ProceduralSky/Shader",
-                    "/Environment/sky/Looks/ProceduralSky/Shader",
-                ]:
-                    alt_prim = stage.GetPrimAtPath(alt_path)
-                    if alt_prim and alt_prim.IsValid():
-                        # quiet
-                        sky_shader_path = alt_path
-                        sky_shader_prim = alt_prim
-                        break
+            env_base = str(env_prim.GetPath())
+            # Prefer resolving relative to the detected Environment prim
+            sky_shader_candidates = [
+                f"{env_base}/sky/Looks/SkyMaterial/Shader",
+                f"{env_base}/sky/Looks/ProceduralSky/Shader",
+                "/World/Environment/sky/Looks/SkyMaterial/Shader",
+                "/Environment/sky/Looks/SkyMaterial/Shader",
+                "/World/Environment/sky/Looks/ProceduralSky/Shader",
+                "/Environment/sky/Looks/ProceduralSky/Shader",
+            ]
+            sky_shader_path = None
+            sky_shader_prim = None
+            for candidate in sky_shader_candidates:
+                prim = stage.GetPrimAtPath(candidate)
+                if prim and prim.IsValid():
+                    sky_shader_path = candidate
+                    sky_shader_prim = prim
+                    break
             
             if sky_shader_prim and sky_shader_prim.IsValid():
                 # quiet
@@ -352,16 +354,24 @@ class StageManager:
             
             # Find sun positioning prims for calculating sun position
             axis_sha_paths = [
+                f"{env_base}/sky/AxisNorth/AxisLatitude/AxisSHA",
                 "/World/Environment/sky/AxisNorth/AxisLatitude/AxisSHA",
+                "/Environment/sky/AxisNorth/AxisLatitude/AxisSHA",
             ]
             axis_declination_paths = [
+                f"{env_base}/sky/AxisNorth/AxisLatitude/AxisSHA/AxisDeclination",
                 "/World/Environment/sky/AxisNorth/AxisLatitude/AxisSHA/AxisDeclination",
+                "/Environment/sky/AxisNorth/AxisLatitude/AxisSHA/AxisDeclination",
             ]
             axis_azimuth_paths = [
+                f"{env_base}/sky/AxisNorth/AxisAzimuth",
                 "/World/Environment/sky/AxisNorth/AxisAzimuth",
+                "/Environment/sky/AxisNorth/AxisAzimuth",
             ]
             axis_elevation_paths = [
+                f"{env_base}/sky/AxisNorth/AxisAzimuth/AxisElevation",
                 "/World/Environment/sky/AxisNorth/AxisAzimuth/AxisElevation",
+                "/Environment/sky/AxisNorth/AxisAzimuth/AxisElevation",
             ]
             
             axis_sha_prim = None
@@ -394,10 +404,17 @@ class StageManager:
                     break
             
             # Find DistantLight (sun) - use canonical path under /World
-            distant_light_path = "/World/Environment/sky/AxisNorth/AxisLatitude/AxisSHA/AxisDeclination/DistantLight"
-            distant_light_prim = stage.GetPrimAtPath(distant_light_path)
-            if distant_light_prim:
-                print(f"Found DistantLight at: {distant_light_path}")
+            distant_light_candidates = [
+                f"{env_base}/sky/AxisNorth/AxisLatitude/AxisSHA/AxisDeclination/DistantLight",
+                "/World/Environment/sky/AxisNorth/AxisLatitude/AxisSHA/AxisDeclination/DistantLight",
+                "/Environment/sky/AxisNorth/AxisLatitude/AxisSHA/AxisDeclination/DistantLight",
+            ]
+            distant_light_prim = None
+            for candidate in distant_light_candidates:
+                prim = stage.GetPrimAtPath(candidate)
+                if prim and prim.IsValid():
+                    distant_light_prim = prim
+                    break
             
             # Use session layer to edit attributes (required for referenced USD files)
             edit_context = Usd.EditContext(stage, Usd.EditTarget(stage.GetSessionLayer()))

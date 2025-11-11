@@ -86,6 +86,8 @@ def Xform "PlayerSpawnPoint_01"
 
 def Xform "Environment"
 {
+    custom float time:current = 14.009137
+
     def Xform "sky" (
         prepend references = @https://omniverse-content-production.s3.us-west-2.amazonaws.com/Environments/2024_1/DomeLights/Dynamic/CumulusLight.usd@
     )
@@ -98,17 +100,17 @@ def Xform "Environment"
             {
                 over "Shader"
                 {
-                    float inputs:Azimuth = -95.65802
+                    float inputs:Azimuth = 139.93712
                     custom float inputs:CloudCoverage = 0
                     float inputs:DayOfYear = 100
                     float inputs:Declination = 7.9998345
-                    float inputs:Elevation = 14.718034
+                    float inputs:Elevation = 40.139137
                     custom float inputs:haze = 0
                     float inputs:Latitude = 51.426
                     float inputs:Longitude = -0.985
                     float inputs:NorthOrientation = 0
-                    float inputs:SHA = -76.39346
-                    float inputs:TimeOfDay = 6.93
+                    float inputs:SHA = 29.793592
+                    float inputs:TimeOfDay = 14.009137
                     float inputs:TimeOfDaySpeed = 0.001
                 }
             }
@@ -124,7 +126,7 @@ def Xform "Environment"
 
                 over "AxisSHA"
                 {
-                    double3 xformOp:rotateZYX = (256.3934655999612, 0, 0)
+                    double3 xformOp:rotateZYX = (150.20640829557885, 0, 0)
 
                     over "AxisDeclination"
                     {
@@ -132,7 +134,7 @@ def Xform "Environment"
 
                         over "DistantLight"
                         {
-                            color3f inputs:color = (0.7423431, 0.62958664, 0.5119833)
+                            color3f inputs:color = (1, 0.98, 0.95)
                             float inputs:intensity = 5000
                         }
                     }
@@ -141,11 +143,11 @@ def Xform "Environment"
 
             over "AxisAzimuth"
             {
-                double3 xformOp:rotateZYX = (0, -95.65801753838966, 0)
+                double3 xformOp:rotateZYX = (0, 139.9371142832247, 0)
 
                 over "AxisElevation"
                 {
-                    double3 xformOp:rotateZYX = (0, 0, 14.71803360499852)
+                    double3 xformOp:rotateZYX = (0, 0, 40.1391377706579)
                 }
             }
         }
@@ -166,7 +168,7 @@ def "Viewport_Waypoints" (
     def "Waypoint_00"
     {
         custom string camera:path = "/OmniverseKit_Persp"
-        custom string comment = """Lampi\r\r
+        custom string comment = """Lampi\r\r\r
 """
         custom string created = "2025-11-03 08:33:38"
         custom string created_by = "User"
