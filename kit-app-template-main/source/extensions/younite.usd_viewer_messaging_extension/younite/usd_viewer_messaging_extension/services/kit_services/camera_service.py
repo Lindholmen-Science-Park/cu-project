@@ -83,7 +83,9 @@ class CameraService:
             spawn_paths = [
                 f"/{spawn_point_name}",
                 f"/main_scene/{spawn_point_name}",
-                f"/World/{spawn_point_name}"
+                f"/World/{spawn_point_name}",
+                f"/World/main_scene/{spawn_point_name}",
+                f"/World/main_scene/World/{spawn_point_name}"
             ]
             
             # Special case: PlayerSpawnPoint_02 is named "Xform" with displayName

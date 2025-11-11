@@ -312,7 +312,7 @@ class StageManager:
             env_prim = stage.GetPrimAtPath("/Environment")
             if not env_prim or not env_prim.IsValid():
                 # Try alternative paths
-                for alt_path in ["/World/Environment", "/main_scene/Environment", "/World/SkyEnvironment"]:
+                for alt_path in ["/World/Environment", "/main_scene/Environment", "/World/SkyEnvironment", "/World/main_scene/Environment", "/World/main_scene/World/Environment"]:
                     alt_prim = stage.GetPrimAtPath(alt_path)
                     if alt_prim and alt_prim.IsValid():
                         env_prim = alt_prim

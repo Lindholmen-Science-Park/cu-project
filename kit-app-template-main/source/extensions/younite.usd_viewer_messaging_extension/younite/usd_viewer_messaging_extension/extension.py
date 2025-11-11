@@ -599,15 +599,15 @@ class Extension(omni.ext.IExt):
             if not stage:
                 return False
             
-            # Check that main_scene exists
-            main_scene = stage.GetPrimAtPath("/main_scene")
+            # Check that main_scene exists (try both old and new variant structure paths)
+            main_scene = stage.GetPrimAtPath("/main_scene") or stage.GetPrimAtPath("/World/main_scene")
             if not main_scene or not main_scene.IsValid():
                 return False
             
             print("✓ /main_scene found")
             
             # Check for PlayerCharacter (for backward compatibility) or PlayerSpawnPoint
-            player_paths = ["/PlayerCharacter", "/World/PlayerCharacter", "/main_scene/PlayerCharacter"]
+            player_paths = ["/PlayerCharacter", "/World/PlayerCharacter", "/main_scene/PlayerCharacter", "/World/main_scene/PlayerCharacter"]
             for path in player_paths:
                 prim = stage.GetPrimAtPath(path)
                 if prim and prim.IsValid():
@@ -782,7 +782,9 @@ class Extension(omni.ext.IExt):
                     "/PlayerCharacter",  # Now in mastah.usda
                     "/World/PlayerCharacter",  # Direct path
                     "/main_scene/World/PlayerCharacter",  # Through main_scene reference
-                    "/main_scene/PlayerCharacter"  # Alternative path
+                    "/main_scene/PlayerCharacter",  # Alternative path
+                    "/World/main_scene/PlayerCharacter",  # Variant structure path
+                    "/World/main_scene/World/PlayerCharacter"  # Variant structure with nested World
                 ]
                 
                 player_character = None
@@ -922,7 +924,9 @@ class Extension(omni.ext.IExt):
                 search_paths.extend([
                     f"/{preferred_spawn_point}",
                     f"/main_scene/{preferred_spawn_point}",
-                    f"/World/{preferred_spawn_point}"
+                    f"/World/{preferred_spawn_point}",
+                    f"/World/main_scene/{preferred_spawn_point}",
+                    f"/World/main_scene/World/{preferred_spawn_point}"
                 ])
             
             # Then try default spawn points
@@ -932,7 +936,9 @@ class Extension(omni.ext.IExt):
                     search_paths.extend([
                         f"/{spawn_name}",
                         f"/main_scene/{spawn_name}",
-                        f"/World/{spawn_name}"
+                        f"/World/{spawn_name}",
+                        f"/World/main_scene/{spawn_name}",
+                        f"/World/main_scene/World/{spawn_name}"
                     ])
             
             # Search for spawn point
@@ -1764,7 +1770,7 @@ class Extension(omni.ext.IExt):
                     import omni.usd as _omni_usd
                     stage = _omni_usd.get_context().get_stage()
                     if stage:
-                        for path in ["/PlayerCharacter", "/World/PlayerCharacter", "/main_scene/PlayerCharacter", "/main_scene/World/PlayerCharacter"]:
+                        for path in ["/PlayerCharacter", "/World/PlayerCharacter", "/main_scene/PlayerCharacter", "/main_scene/World/PlayerCharacter", "/World/main_scene/PlayerCharacter", "/World/main_scene/World/PlayerCharacter"]:
                             prim = stage.GetPrimAtPath(path)
                             if prim and prim.IsValid():
                                 self._player_character_path = path
