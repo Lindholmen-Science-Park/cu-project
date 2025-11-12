@@ -22,6 +22,7 @@ from .stage_readiness import stage_readiness
 import omni.ext
 import carb
 import omni.kit.app as kit_app
+import math
 
 
 # Any class derived from `omni.ext.IExt` in top level module (defined in
@@ -50,6 +51,8 @@ class Extension(omni.ext.IExt):
         
         # Movement speed multiplier (1.0 = normal speed)
         self._movement_speed_multiplier = 1.0
+        # Bird-eye mode: lock vertical height (None means unlocked)
+        self._bird_eye_locked_height = None
 
         # Initialize raycast interface for coordinate picking
         self._raycast_interface = None
@@ -2097,15 +2100,25 @@ class Extension(omni.ext.IExt):
             if not cct:
                 print("[AI] No CCT interface available; cannot teleport")
                 return False
-            # Try several API variants
-            for method in ("teleport", "set_position", "warp"):
-                if hasattr(cct, method):
-                    try:
-                        getattr(cct, method)(str(cct_path), float(x), float(y), float(z))
-                        return True
-                    except Exception:
-                        pass
-            print("[AI] Teleport APIs not available on CCT")
+            # Cache availability of teleport-like API to avoid spamming
+            if not hasattr(self, "_cct_teleport_method"):
+                self._cct_teleport_method = None
+                for method in ("teleport", "set_position", "warp"):
+                    if hasattr(cct, method):
+                        self._cct_teleport_method = method
+                        break
+                if self._cct_teleport_method is None:
+                    # Print once, then stay quiet
+                    print("[AI] Teleport APIs not available on CCT")
+                    return False
+            if self._cct_teleport_method is None:
+                return False
+            try:
+                getattr(cct, self._cct_teleport_method)(str(cct_path), float(x), float(y), float(z))
+                return True
+            except Exception:
+                # Quietly ignore runtime failures; method probing already done
+                return False
             return False
         except Exception as e:
             print(f"[AI] Teleport failure: {e}")
@@ -2116,6 +2129,88 @@ class Extension(omni.ext.IExt):
         Falls back to set_move if CharacterController is not available.
         Note: Jump is handled separately via jump() method when space bar is pressed."""
         character_controller = getattr(self, '_nv_character_controller', None)
+
+        # City-builder style: handle bird-eye movement first (planar WASD + height lock)
+        try:
+            is_bird_eye = False
+            if hasattr(self, '_camera_service') and self._camera_service:
+                view_type = getattr(self._camera_service, "_current_view_type", "firstPerson")
+                is_bird_eye = (view_type == "birdEye")
+
+            if is_bird_eye:
+                import omni.usd
+                from pxr import UsdGeom, Usd, Gf
+                stage = omni.usd.get_context().get_stage()
+                if stage:
+                    player_path = getattr(self, '_player_character_path', "/PlayerCharacter")
+                    prim = stage.GetPrimAtPath(player_path)
+                    if prim and prim.IsValid():
+                        xform = UsdGeom.Xformable(prim)
+                        m = xform.ComputeLocalToWorldTransform(Usd.TimeCode.Default())
+                        pos = m.ExtractTranslation() if hasattr(m, "ExtractTranslation") else Gf.Vec3d(m[3][0], m[3][1], m[3][2])
+                        if self._bird_eye_locked_height is None:
+                            self._bird_eye_locked_height = float(pos[1])
+
+                        move_forward = 1.0 if movement_state.get('W', False) else 0.0
+                        move_backward = 1.0 if movement_state.get('S', False) else 0.0
+                        move_right = 1.0 if movement_state.get('D', False) else 0.0
+                        move_left = 1.0 if movement_state.get('A', False) else 0.0
+                        f = move_forward - move_backward
+                        r = move_right - move_left
+
+                        # Determine yaw (ignore pitch)
+                        yaw_deg = 0.0
+                        try:
+                            cam_path = getattr(self, "_camera_path", None)
+                            if cam_path:
+                                cam_prim = stage.GetPrimAtPath(cam_path)
+                                if cam_prim and cam_prim.IsValid():
+                                    cam_xf = UsdGeom.Xformable(cam_prim)
+                                    rot_op = cam_xf.GetRotateXYZOp()
+                                    if rot_op:
+                                        rot = rot_op.Get()
+                                        yaw_deg = float(rot[1])
+                        except Exception:
+                            pass
+                        if yaw_deg == 0.0 and hasattr(self, "_movement_controller") and hasattr(self._movement_controller, "_yaw"):
+                            try:
+                                yaw_deg = float(self._movement_controller._yaw)
+                            except Exception:
+                                pass
+
+                        yaw_rad = math.radians(yaw_deg)
+                        # Basis so W = forward (world +Z at yaw 0), D = right (+X)
+                        forward_dir = Gf.Vec3d(-math.sin(yaw_rad), 0.0, math.cos(yaw_rad))
+                        right_dir = Gf.Vec3d(-math.cos(yaw_rad), 0.0, -math.sin(yaw_rad))
+
+                        if f != 0.0 or r != 0.0:
+                            mag = (f * f + r * r) ** 0.5
+                            if mag > 0.0:
+                                f /= mag
+                                r /= mag
+                            base_speed = 10000.0  # cm/s base speed for bird-eye
+                            move_speed = base_speed * getattr(self, '_movement_speed_multiplier', 1.0)
+                            delta = (forward_dir * (f * move_speed * dt)) + (right_dir * (r * move_speed * dt))
+
+                            tr_op = xform.GetTranslateOp()
+                            if not tr_op:
+                                tr_op = xform.AddTranslateOp()
+                            cur_local = tr_op.Get() if tr_op.Get() else Gf.Vec3d(0.0, 0.0, 0.0)
+                            new_pos = Gf.Vec3d(float(cur_local[0] + delta[0]), float(self._bird_eye_locked_height), float(cur_local[2] + delta[2]))
+                            tr_op.Set(new_pos)
+                        else:
+                            # No movement keys: still enforce height lock if drifted
+                            tr_op = xform.GetTranslateOp()
+                            if tr_op:
+                                cur_local = tr_op.Get()
+                                if cur_local and abs(float(cur_local[1]) - float(self._bird_eye_locked_height)) > 1e-4:
+                                    tr_op.Set(Gf.Vec3d(float(cur_local[0]), float(self._bird_eye_locked_height), float(cur_local[2])))
+
+                # Bird-eye handled completely; do not drive CCT this frame
+                return
+        except Exception:
+            # On any error, fall through to regular movement
+            pass
         
         # If CharacterController is available, use control_state.inputs (Composer method)
         if character_controller:
@@ -2174,7 +2269,7 @@ class Extension(omni.ext.IExt):
         
         # Local-space move: X forward/back, Y strafe, Z=0
         move_local = [0.0, 0.0, 0.0]
-        base_move_speed = 500.0  # cm/s base speed
+        base_move_speed = 4000.0  # cm/s base speed (faster fallback navigation)
         move_speed = base_move_speed * getattr(self, '_movement_speed_multiplier', 1.0)  # Apply speed multiplier
         if movement_state.get('W', False):
             move_local[0] += 1.0
