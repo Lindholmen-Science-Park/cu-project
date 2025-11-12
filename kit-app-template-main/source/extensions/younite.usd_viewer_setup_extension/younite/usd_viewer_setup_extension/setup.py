@@ -60,6 +60,13 @@ class SetupExtension(omni.ext.IExt):
         # load provided by setup stage.
         if stage_url:
             stage_url = carb.tokens.get_tokens_interface().resolve(stage_url)
+            # Ensure absolute filesystem path to avoid incorrect relative resolution of nested references
+            try:
+                p = Path(stage_url)
+                if not p.is_absolute():
+                    stage_url = str(p.resolve())
+            except Exception:
+                pass
             asyncio.ensure_future(self.__open_stage(stage_url))
 
         self._await_layout = asyncio.ensure_future(self._delayed_layout())

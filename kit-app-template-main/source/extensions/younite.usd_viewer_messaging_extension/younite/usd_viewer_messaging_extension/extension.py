@@ -1036,13 +1036,22 @@ class Extension(omni.ext.IExt):
                 print("❌ No stage available for creating player character")
                 return None
             
-            # Check if PlayerCharacter already exists
-            player_path = "/PlayerCharacter"
-            existing_prim = stage.GetPrimAtPath(player_path)
-            if existing_prim and existing_prim.IsValid():
-                print(f"✓ PlayerCharacter already exists at {player_path}")
-                self._player_character_path = player_path
-                return player_path
+            # Decide preferred placement path: under /World if it exists, else at root
+            preferred_path = "/PlayerCharacter"
+            world_prim = stage.GetPrimAtPath("/World")
+            if world_prim and world_prim.IsValid():
+                preferred_path = "/World/PlayerCharacter"
+
+            # Check if PlayerCharacter already exists at common paths
+            for candidate in (preferred_path, "/World/PlayerCharacter", "/PlayerCharacter"):
+                existing_prim = stage.GetPrimAtPath(candidate)
+                if existing_prim and existing_prim.IsValid():
+                    print(f"✓ PlayerCharacter already exists at {candidate}")
+                    self._player_character_path = candidate
+                    return candidate
+
+            # Use the preferred creation path
+            player_path = preferred_path
             
             # Get the path to player_character.usda relative to mastah.usda
             # mastah.usda is in source/data/, player_character.usda is in source/data/Player/
@@ -1056,21 +1065,54 @@ class Extension(omni.ext.IExt):
             if root_layer_path:
                 # Extract directory from root layer path
                 root_dir = os.path.dirname(root_layer_path)
-                abs_player_character_path = os.path.join(root_dir, player_character_usda_path).replace("\\", "/")
-                
-                # Use relative path if possible, otherwise absolute
-                # USD prefers relative paths when the referenced file is in the same directory
-                if os.path.exists(abs_player_character_path):
-                    # Use relative path notation with USD reference format
-                    # Since player_character.usda has defaultPrim = "PlayerCharacter", we can reference without prim path
-                    ref_path = player_character_usda_path
+
+                # Candidate 1: same directory level (works when root is data/)
+                cand_same = os.path.join(root_dir, player_character_usda_path)
+
+                # Candidate 2: one level up (works when root is data/scenes/)
+                cand_up_one = os.path.join(root_dir, "..", "Player", "player_character.usda")
+
+                # Candidate 3: detect 'data' folder above and use it
+                cand_from_data = None
+                try:
+                    probe = root_dir
+                    for _ in range(6):
+                        base = os.path.basename(probe)
+                        if base == "data":
+                            cand_from_data = os.path.join(probe, "Player", "player_character.usda")
+                            break
+                        new_probe = os.path.dirname(probe)
+                        if new_probe == probe:
+                            break
+                        probe = new_probe
+                except Exception:
+                    cand_from_data = None
+
+                # Normalize and pick the first existing candidate
+                def _norm(p):
+                    return os.path.normpath(p).replace("\\", "/") if p else None
+
+                candidates = [_norm(cand_same), _norm(cand_up_one), _norm(cand_from_data)]
+                chosen_abs = None
+                for c in candidates:
+                    if c and os.path.exists(c):
+                        chosen_abs = c
+                        break
+
+                if chosen_abs:
+                    # Prefer a relative path from the root layer dir for portability
+                    try:
+                        rel = os.path.relpath(chosen_abs, start=root_dir).replace("\\", "/")
+                        ref_path = rel
+                    except Exception:
+                        ref_path = chosen_abs
                 else:
-                    # Try absolute path
-                    ref_path = abs_player_character_path
+                    # Fallback to the original relative path; USD may still resolve it via search paths
+                    ref_path = player_character_usda_path
             else:
                 ref_path = player_character_usda_path
             
-            # Create PlayerCharacter prim at root
+            # Create PlayerCharacter prim
             player_prim = stage.DefinePrim(player_path)
             if not player_prim:
                 print(f"❌ Failed to create prim at {player_path}")
@@ -1084,12 +1126,14 @@ class Extension(omni.ext.IExt):
             # we can reference without specifying primPath (USD will use defaultPrim)
             references.AddReference(assetPath=ref_path)
             print(f"✓ Added reference to {ref_path} for PlayerCharacter")
-            
-            # Force stage to recompose so the reference resolves
-            # Note: The camera prim may not be immediately available, but will be available
-            # when _try_setup_nvidia_controls runs after this function returns
-            stage.Reload()
-            print(f"✓ Stage reloaded to resolve reference")
+
+            # Re-fetch the PlayerCharacter prim after adding reference (no reload to avoid losing authored prims)
+            player_prim = stage.GetPrimAtPath(player_path)
+            if not player_prim or not player_prim.IsValid():
+                print(f"⚠️ PlayerCharacter prim not immediately valid after reference add at {player_path}")
+                # Return the intended path; subsequent initialization will try to use it
+                self._player_character_path = player_path
+                return player_path
             
             # Get transform from spawn point
             spawn_translate = Gf.Vec3d(0, 0, 0)
@@ -1112,6 +1156,11 @@ class Extension(omni.ext.IExt):
                     # Apply spawn point rotation directly (will be re-applied after CCT init via async callback)
             
             # Apply transform to PlayerCharacter (capsule rotation - camera will inherit it)
+            if not player_prim or not player_prim.IsValid():
+                print("⚠️ PlayerCharacter prim invalid when applying transform - skipping transform application")
+                self._player_character_path = player_path
+                return player_path
+
             player_xform = UsdGeom.Xformable(player_prim)
             
             # Check which xformOps already exist (from the referenced file)
@@ -1256,6 +1305,73 @@ class Extension(omni.ext.IExt):
             import traceback
             traceback.print_exc()
     
+    async def _retry_bind_viewport_camera(self, cam_path: str, max_frames: int = 120):
+        """
+        Retry switching the active viewport to the given camera path until the camera prim exists.
+        This avoids races where the reference hasn't resolved yet at the first attempt.
+        """
+        try:
+            import omni.kit.app as kit_app
+            import omni.usd as _omni_usd
+            from pxr import UsdGeom
+            import omni.kit.viewport.utility as vp_utils
+
+            app = kit_app.get_app()
+            for _ in range(int(max_frames)):
+                stage = _omni_usd.get_context().get_stage()
+                cam_ok = False
+                if stage:
+                    cam_prim = stage.GetPrimAtPath(cam_path)
+                    if cam_prim and cam_prim.IsValid() and cam_prim.IsA(UsdGeom.Camera):
+                        cam_ok = True
+                vp = vp_utils.get_active_viewport()
+                if cam_ok and vp:
+                    try:
+                        vp.set_active_camera(cam_path)
+                    except Exception:
+                        try:
+                            vp.camera_path = cam_path
+                        except Exception:
+                            pass
+                    print(f"✓ Viewport bound to first-person camera (deferred): {cam_path}")
+                    return
+                await app.next_update_async()
+            print(f"⚠️ Camera remained unresolved; could not bind viewport to {cam_path} within timeout")
+        except Exception as e:
+            print(f"⚠️ Deferred camera bind failed: {e}")
+
+    async def _sync_cct_position_async(self, cct, cct_path: str, frames_wait: int = 3):
+        """Defer syncing CCT position to PlayerCharacter after physics and references settle."""
+        try:
+            import omni.kit.app as kit_app
+            import omni.usd as _omni_usd
+            from pxr import UsdGeom, Gf
+
+            app = kit_app.get_app()
+            for _ in range(int(frames_wait)):
+                await app.next_update_async()
+
+            stage = _omni_usd.get_context().get_stage()
+            if not stage:
+                return
+            player_prim = stage.GetPrimAtPath(cct_path)
+            if not player_prim or not player_prim.IsValid():
+                return
+            xform = UsdGeom.Xformable(player_prim)
+            tr_op = xform.GetTranslateOp() or xform.AddTranslateOp()
+            pos = tr_op.Get() if tr_op.Get() else Gf.Vec3d(0, 0, 0)
+
+            for method in ("teleport", "set_position", "warp"):
+                if hasattr(cct, method):
+                    try:
+                        getattr(cct, method)(str(cct_path), float(pos[0]), float(pos[1]), float(pos[2]))
+                        print(f"✓ CCT synced to PlayerCharacter after init: ({pos[0]:.2f}, {pos[1]:.2f}, {pos[2]:.2f})")
+                        break
+                    except Exception:
+                        pass
+        except Exception as e:
+            print(f"⚠️ Deferred CCT position sync failed: {e}")
+
     def _setup_physx_character_controller(self):
         """Set up PhysX character controller using NVIDIA's built-in utils.setup_controls()"""
         try:
@@ -1435,6 +1551,7 @@ class Extension(omni.ext.IExt):
                 import omni.kit.viewport.utility as vp_utils
                 from pxr import UsdGeom, Gf
                 import omni.usd as _omni_usd
+                import asyncio
                 
                 # First verify camera exists before switching
                 stage = _omni_usd.get_context().get_stage()
@@ -1444,6 +1561,8 @@ class Extension(omni.ext.IExt):
                     if not camera_prim or not camera_prim.IsValid():
                         print(f"⚠️ Camera not found at {cam_path} - reference may not be resolved yet")
                         print(f"⚠️ Attempting to switch anyway - camera should resolve shortly")
+                        # Schedule a deferred bind once the camera resolves
+                        asyncio.ensure_future(self._retry_bind_viewport_camera(cam_path, max_frames=180))
                     else:
                         # Verify it's actually a camera
                         if not camera_prim.IsA(UsdGeom.Camera):
@@ -1563,79 +1682,9 @@ class Extension(omni.ext.IExt):
             # The CCT should automatically use the PlayerCharacter prim's position, but we'll
             # explicitly sync it after a short delay to ensure collision geometry is loaded
             try:
-                def _sync_cct_position():
-                    """Sync CCT position with PlayerCharacter prim after physics initializes"""
-                    import omni.usd as _omni_usd
-                    stage = _omni_usd.get_context().get_stage()
-                    if not stage:
-                        return
-                    
-                    player_prim = stage.GetPrimAtPath(cct_path)
-                    if not player_prim or not player_prim.IsValid():
-                        return
-                    
-                    from pxr import UsdGeom, Gf
-                    xform = UsdGeom.Xformable(player_prim)
-                    translate_op = xform.GetTranslateOp()
-                    if not translate_op:
-                        translate_op = xform.AddTranslateOp()
-                    
-                    # Get the current PlayerCharacter position
-                    current_pos = translate_op.Get() if translate_op.Get() else Gf.Vec3d(0, 0, 0)
-                    
-                    # Try to teleport/set position via CCT interface
-                    try:
-                        if hasattr(cct, 'teleport'):
-                            cct.teleport(cct_path, current_pos[0], current_pos[1], current_pos[2])
-                            print(f"✓ CCT teleported to PlayerCharacter position: ({current_pos[0]:.2f}, {current_pos[1]:.2f}, {current_pos[2]:.2f})")
-                        elif hasattr(cct, 'set_position'):
-                            cct.set_position(cct_path, current_pos[0], current_pos[1], current_pos[2])
-                            print(f"✓ CCT positioned at PlayerCharacter: ({current_pos[0]:.2f}, {current_pos[1]:.2f}, {current_pos[2]:.2f})")
-                        elif hasattr(cct, 'warp'):
-                            # Some CCT interfaces use 'warp' for teleportation
-                            cct.warp(cct_path, current_pos[0], current_pos[1], current_pos[2])
-                            print(f"✓ CCT warped to PlayerCharacter position: ({current_pos[0]:.2f}, {current_pos[1]:.2f}, {current_pos[2]:.2f})")
-                    except Exception as e:
-                        # If explicit teleport fails, the CCT should still sync with the prim position
-                        print(f"CCT explicit positioning not available (CCT will sync with prim): {e}")
-                    
-                    # Ensure viewport is still using first-person camera after physics syncs
-                    try:
-                        import omni.kit.viewport.utility as vp_utils
-                        vp = vp_utils.get_active_viewport()
-                        if vp:
-                            cam_path = f"{cct_path}/first_person_camera"
-                            if str(vp.camera_path) != cam_path:
-                                vp.camera_path = cam_path
-                                print(f"✓ Viewport re-switched to first-person camera after physics sync")
-                            else:
-                                print(f"✓ Viewport confirmed using first-person camera after physics sync")
-                    except Exception as e:
-                        print(f"Could not verify viewport camera after physics sync: {e}")
-                
-                # Schedule position sync after physics initializes
-                # Use a frame counter to wait a few frames for physics/collision to be ready
-                frame_count = [0]
-                def _delayed_sync(event):
-                    try:
-                        frame_count[0] += 1
-                        # Wait 3 frames for physics to initialize and collision geometry to load
-                        if frame_count[0] >= 3:
-                            _sync_cct_position()
-                            return False  # Unsubscribe after positioning
-                        return True  # Continue waiting
-                    except Exception as e:
-                        print(f"Error in CCT position sync: {e}")
-                        return False
-                
-                app = kit_app.get_app()
-                update_stream = app.get_update_event_stream()
-                if update_stream:
-                    update_stream.create_subscription_to_push_by_type(
-                        carb.events.type_from_string("omni.kit.app.update"),
-                        _delayed_sync,
-                        name="CCTPositionSync"
-                    )
+                import asyncio as _asyncio
+                # Use an async frame wait instead of deprecated update event stream
+                _asyncio.ensure_future(self._sync_cct_position_async(cct, cct_path, frames_wait=3))
             except Exception as e:
                 print(f"Could not schedule CCT position sync: {e}")
 
@@ -1803,15 +1852,26 @@ class Extension(omni.ext.IExt):
         # Ensure viewport is bound to first_person_camera and movement controller knows the camera
         try:
             import omni.kit.viewport.utility as vp_utils
+            import omni.usd as _omni_usd
+            from pxr import UsdGeom
             cam_path = getattr(self, '_camera_path', None) or (
                 f"{getattr(self, '_player_character_path', '/PlayerCharacter')}/first_person_camera"
             )
             vp = vp_utils.get_active_viewport()
             if vp and cam_path:
-                actual = str(vp.camera_path) if vp.camera_path else ""
-                if actual != cam_path:
-                    vp.camera_path = cam_path
-                    # Quiet: avoid spamming every time this reasserts
+                # If the camera prim isn't valid yet, keep trying to set it until it is.
+                stage = _omni_usd.get_context().get_stage()
+                cam_prim = stage.GetPrimAtPath(cam_path) if stage else None
+                if not cam_prim or not cam_prim.IsValid() or not cam_prim.IsA(UsdGeom.Camera):
+                    try:
+                        vp.camera_path = cam_path
+                    except Exception:
+                        pass
+                else:
+                    actual = str(vp.camera_path) if vp.camera_path else ""
+                    if actual != cam_path:
+                        vp.camera_path = cam_path
+                        # Quiet: avoid spamming every time this reasserts
                 # Link movement controller to camera if not yet linked
                 if hasattr(self, '_movement_controller') and self._movement_controller and not hasattr(self._movement_controller, '_player_controller'):
                     pc = type('PlayerControllerShim', (), {})()

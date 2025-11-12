@@ -79,6 +79,29 @@ class CameraService:
                 carb.log_warn("No USD stage available for teleport")
                 return False
             
+            # Resolve current PlayerCharacter path robustly (root may be /World now)
+            player_path_candidates = [
+                str(self._player_character_path or "/PlayerCharacter"),
+                "/World/PlayerCharacter",
+                "/PlayerCharacter",
+                "/main_scene/PlayerCharacter",
+                "/World/main_scene/PlayerCharacter",
+                "/World/main_scene/World/PlayerCharacter",
+            ]
+            player_path = None
+            player_prim = None
+            for cand in player_path_candidates:
+                prim = stage.GetPrimAtPath(cand)
+                if prim and prim.IsValid():
+                    player_path = cand
+                    player_prim = prim
+                    break
+            if not player_prim:
+                carb.log_warn("PlayerCharacter not found at any known path")
+                return False
+            # Cache the resolved path for subsequent calls and CCT integration
+            self._player_character_path = player_path
+            
             # Find the spawn point by name or displayName
             spawn_paths = [
                 f"/{spawn_point_name}",
@@ -134,13 +157,6 @@ class CameraService:
             
             if not spawn_point_prim:
                 carb.log_warn(f"Spawn point {spawn_point_name} not found")
-                return False
-            
-            # Find the player character
-            player_path = "/PlayerCharacter"
-            player_prim = stage.GetPrimAtPath(player_path)
-            if not player_prim or not player_prim.IsValid():
-                carb.log_warn(f"PlayerCharacter not found at {player_path}")
                 return False
             
             # Read transform from spawn point
@@ -323,20 +339,36 @@ class CameraService:
                 carb.log_warn("No USD stage found")
                 return False
 
+            # Resolve PlayerCharacter path robustly (root may be /World)
+            player_path_candidates = [
+                str(self._player_character_path or "/PlayerCharacter"),
+                "/World/PlayerCharacter",
+                "/PlayerCharacter",
+                "/main_scene/PlayerCharacter",
+                "/World/main_scene/PlayerCharacter",
+                "/World/main_scene/World/PlayerCharacter",
+            ]
+            resolved_player_path = None
+            for cand in player_path_candidates:
+                prim = stage.GetPrimAtPath(cand)
+                if prim and prim.IsValid():
+                    resolved_player_path = cand
+                    break
+            if not resolved_player_path:
+                resolved_player_path = "/PlayerCharacter"  # best-effort fallback
+            # Cache resolved player path
+            self._player_character_path = resolved_player_path
+
             if view_type == "firstPerson":
-                # When switching to first-person view, teleport player to PlayerSpawnPoint_01
-                # and continue using the first-person camera attached to the player
+                # Teleport to a default spawn and enable gravity
                 self._teleport_player_to_spawn_point("PlayerSpawnPoint_01")
-                # Enable gravity when returning to first-person view
                 self._set_player_gravity(True)
-                camera_path = "/PlayerCharacter/first_person_camera"
+                camera_path = f"{resolved_player_path}/first_person_camera"
             elif view_type == "birdEye":
-                # When switching to bird-eye view, teleport player to PlayerSpawnPoint_02
-                # and continue using the first-person camera attached to the player
+                # Teleport to a high spawn and disable gravity
                 self._teleport_player_to_spawn_point("PlayerSpawnPoint_02")
-                # Disable gravity when switching to bird-eye view (high altitude)
                 self._set_player_gravity(False)
-                camera_path = "/PlayerCharacter/first_person_camera"
+                camera_path = f"{resolved_player_path}/first_person_camera"
             else:
                 carb.log_warn(f"Unknown view type: {view_type}")
                 return False
@@ -345,6 +377,8 @@ class CameraService:
             if not camera_prim:
                 # Try alternative paths for first-person camera
                 alternative_paths = [
+                    f"{resolved_player_path}/first_person_camera",
+                    "/World/PlayerCharacter/first_person_camera",
                     "/main_scene/Player/first_person_camera",
                     "/Player/first_person_camera",
                 ]
