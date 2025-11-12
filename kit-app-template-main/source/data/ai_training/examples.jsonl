@@ -1,3 +1,84 @@
+{"input": "now", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "go", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "do it", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "please go", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "go now", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "now please", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "start now", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "proceed", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "proceed please", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "continue", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "let's move", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "let's roll", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "let's head out", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "head there", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "send me there", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "bring me there", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "get me there", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "move me", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "move me now", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "move now", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "move out", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "forward", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "onwards", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "engage", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "make it happen", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "make it so", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "i'm good to go", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "i'm ready now", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "i'm set", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "i'm in", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "count me in", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "yes", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "yes, go", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "yes, please", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "sure", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "sure, let's go", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "okay", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "okay, go", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "ok", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "ok, do it", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "do it now", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "go for it", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "go for it please", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "take me now", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "there please", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "to there", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "teleport now", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "teleport me now", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "guide me there", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "lead the way", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "take me there", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "ok, let's go", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "I'm ready", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "go ahead", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "take me there then", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "move there", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "yeah now", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "yes please", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "sure, take me", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "later", "response": {"poi_id": null, "text": "Okay — just say the word if you'd like to go."}, "lang": "en"}
+{"input": "not now", "response": {"poi_id": null, "text": "Okay — just say the word if you'd like to go."}, "lang": "en"}
+{"input": "ta mig dit", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "sv"}
+{"input": "jag är redo", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "sv"}
+{"input": "okej, kör", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "sv"}
+{"input": "gå dit", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "sv"}
+{"input": "inte nu", "response": {"poi_id": null, "text": "Okej — säg bara till om du vill gå dit."}, "lang": "sv"}
+{"input": "myöhemmin", "response": {"poi_id": null, "text": "Selvä — kerro vain kun haluat mennä."}, "lang": "fi"}
+{"input": "mennään sinne", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "fi"}
+{"input": "olen valmis", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "fi"}
+{"input": "go there", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "take me to that place now", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "yes, teleport me", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "no thanks", "response": {"poi_id": null, "text": "Okay — just say the word if you'd like to go."}, "lang": "en"}
+{"input": "alright, let's go there", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "ok go", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "let's do it", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "maybe later", "response": {"poi_id": null, "text": "Okay — just say the word if you'd like to go."}, "lang": "en"}
+{"input": "can we go now?", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "teleport me there", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "en"}
+{"input": "vie minut sinne", "response": {"poi_id": "last_poi_id", "should_move": true}, "lang": "fi"}
+{"input": "ei nyt", "context": {"last_poi_id": "poi_gothia_towers"}, "response": {"poi_id": null, "text": "Selvä — kerro vain kun haluat mennä."}, "lang": "fi"}
 {"input": "Show me Gothia Towers", "response": {"poi_id": "poi_gothia_towers", "should_move": true}, "lang": "en"}
 {"input": "Take me to Gothia Towers", "response": {"poi_id": "poi_gothia_towers", "should_move": true}, "lang": "en"}
 {"input": "I want to see Gothia Towers", "response": {"poi_id": "poi_gothia_towers", "should_move": true}, "lang": "en"}

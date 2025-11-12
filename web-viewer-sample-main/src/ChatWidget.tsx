@@ -10,6 +10,9 @@ interface ChatMessage {
 	role: 'user' | 'assistant' | 'system';
 	text: string;
 	id?: string;
+	poiId?: string;
+	spawnpointName?: string;
+	suggestedAction?: string;
 	action?: {
 		actionId: string;
 		tool: string;
@@ -25,6 +28,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive }) => {
 	const [open, setOpen] = useState(false);
 	const [messages, setMessages] = useState<ChatMessage[]>([]);
 	const [input, setInput] = useState('');
+	const [typing, setTyping] = useState(false);
 	const sessionIdRef = useRef<string>(`sess_${Math.random().toString(36).slice(2)}`);
 	const inputRef = useRef<HTMLInputElement>(null);
 	const chatPanelRef = useRef<HTMLDivElement>(null);
@@ -39,11 +43,19 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive }) => {
 				
 				console.log('ChatWidget received playerInteraction:', evt.event_type, evt);
 				
-				if (evt.event_type === 'ai.chat.response') {
+				if (evt.event_type === 'ai.chat.typing') {
+					setTyping(true);
+				} else if (evt.event_type === 'ai.chat.done') {
+					setTyping(false);
+				} else if (evt.event_type === 'ai.chat.response') {
+					setTyping(false);
 					const text = evt.payload?.text ?? evt.text ?? '';
 					if (!text) return;
 					console.log('Adding assistant message:', text);
-					setMessages(prev => [...prev, { role: 'assistant', text }]);
+					const poiId = evt.payload?.poiId ?? evt.poiId;
+					const spawnpointName = evt.payload?.spawnpointName ?? evt.spawnpointName;
+					const suggestedAction = evt.payload?.suggestedAction ?? evt.suggestedAction;
+					setMessages(prev => [...prev, { role: 'assistant', text, poiId, spawnpointName, suggestedAction }]);
 				} else if (evt.event_type === 'ai.action.suggestion') {
 					const text = evt.payload?.text ?? evt.text ?? 'The assistant suggests an action.';
 					const actionId = evt.payload?.actionId ?? evt.actionId;
@@ -98,6 +110,8 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive }) => {
 		console.log('SessionId:', sessionIdRef.current);
 		
 		setMessages(prev => [...prev, { role: 'user', text }]);
+		// Immediately show typing indicator for better UX
+		setTyping(true);
 		setInput('');
 		
 		// Send chat request message via HTTP bridge (window.sendCustomMessage)
@@ -151,6 +165,46 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive }) => {
 		((window as any).sendCustomMessage as any)('ai.action.cancel', { actionId, sessionId: sessionIdRef.current });
 	};
 
+	// Handle CTA (Yes/No) to avoid repeating prompts
+	const handleMoveYes = (index: number, m: ChatMessage) => {
+		// Dismiss CTA for this message
+		setMessages(prev => {
+			const next = [...prev];
+			const original = next[index];
+			if (original) {
+				next[index] = { ...original, suggestedAction: undefined, spawnpointName: undefined };
+			}
+			return next;
+		});
+		// Notify backend that user accepted navigation and then request teleport
+		try {
+			if ((window as any).sendCustomMessage) {
+				((window as any).sendCustomMessage as any)('chat.moveAccepted', {
+					poiId: m.poiId,
+					spawnpointName: m.spawnpointName,
+				});
+				((window as any).sendCustomMessage as any)('chat.moveToSpawnpoint', {
+					spawnpointName: m.spawnpointName,
+					poiId: m.poiId,
+				});
+			}
+		} catch (e) {
+			console.warn('Failed to emit move acceptance/teleport', e);
+		}
+	};
+
+	const handleMoveNo = (index: number) => {
+		// Dismiss CTA for this message and add a single acknowledgement
+		setMessages(prev => {
+			const next = [...prev];
+			const original = next[index];
+			if (original) {
+				next[index] = { ...original, suggestedAction: undefined, spawnpointName: undefined };
+			}
+			return [...next, { role: 'assistant', text: "Okay — just say the word if you'd like to go." }];
+		});
+	};
+
 	if (!isActive) return null;
 
 	return (
@@ -185,6 +239,40 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive }) => {
 								)}
 							</div>
 						))}
+						{/* CTA below each associated assistant message on its own row */}
+						{messages.map((m, i) => (
+							(m.role === 'assistant' && m.suggestedAction === 'moveToLocation' && m.spawnpointName) ? (
+								<div key={`cta-${i}`} className="cta-block">
+									<div className="cta-question">Do you want me to take you there?</div>
+									<div className="cta-buttons">
+										<button
+											className="cta-btn cta-yes"
+											onClick={() => handleMoveYes(i, m)}
+										>
+											Yes
+										</button>
+										<button
+											className="cta-btn cta-no"
+											onClick={() => handleMoveNo(i)}
+										>
+											No
+										</button>
+									</div>
+								</div>
+							) : null
+						))}
+						{/* Typing indicator */}
+						{typing && (
+							<div className="msg assistant">
+								<div className="bubble typing-bubble">
+									<div className="typing-dots">
+										<span className="dot"></span>
+										<span className="dot"></span>
+										<span className="dot"></span>
+									</div>
+								</div>
+							</div>
+						)}
 					</div>
 					<form
 						className="chat-input"

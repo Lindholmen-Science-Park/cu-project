@@ -209,7 +209,66 @@ class Extension(omni.ext.IExt):
             )
         except Exception as e:
             print(f"[AI] Could not subscribe to teleportRequest: {e}")
-    
+		
+        # Subscribe to spawnpoint-based teleport events (preferred over raw coordinates)
+        try:
+            import carb.eventdispatcher as _ed
+            ed = _ed.get_eventdispatcher()
+            import omni.kit.app as _kit_app
+            _kit_app.register_event_alias(carb.events.type_from_string("teleportToSpawnpoint"), "teleportToSpawnpoint")
+            _kit_app.register_event_alias(carb.events.type_from_string("chat.moveToSpawnpoint"), "chat.moveToSpawnpoint")
+            _kit_app.register_event_alias(carb.events.type_from_string("chat.moveAccepted"), "chat.moveAccepted")
+
+            def _resolve_spawnpoint_name(payload: dict) -> str:
+                # Accept either a direct spawnpointName or a poiId (converted)
+                name = str(payload.get('spawnpointName') or "").strip()
+                poi_id = str(payload.get('poiId') or "").strip()
+                if name:
+                    return name
+                if poi_id:
+                    return f"spawnpoint_{poi_id}"
+                # Also accept location_name that already matches spawnpoint
+                loc = str(payload.get('location_name') or "").strip()
+                if loc:
+                    return loc
+                return ""
+
+            def _on_spawn_teleport(evt):
+                try:
+                    payload = getattr(evt, 'payload', {}) or {}
+                    spawnpoint_name = _resolve_spawnpoint_name(payload if isinstance(payload, dict) else {})
+                    if not spawnpoint_name:
+                        print("[AI] ⚠️ teleportToSpawnpoint called without spawnpointName/poiId")
+                        return
+                    # Log acceptance if event was chat.moveAccepted (no teleport)
+                    if getattr(evt, 'type', None) == carb.events.type_from_string("chat.moveAccepted") or getattr(evt, 'name', "") == "chat.moveAccepted":
+                        try:
+                            poi = payload.get('poiId')
+                            print(f"[AI] User accepted navigation to {spawnpoint_name} (poi={poi})")
+                        except Exception:
+                            print(f"[AI] User accepted navigation to {spawnpoint_name}")
+                        return
+                    if hasattr(self, "_camera_service") and self._camera_service:
+                        ok = self._camera_service._teleport_player_to_spawn_point(spawnpoint_name)
+                        if not ok:
+                            print(f"[AI] ⚠️ Teleport to '{spawnpoint_name}' failed (spawnpoint not found?)")
+                        else:
+                            print(f"[AI] ✓ Teleported to spawnpoint: {spawnpoint_name}")
+                    else:
+                        print("[AI] ⚠️ CameraService unavailable; cannot teleport to spawnpoint")
+                except Exception as e:
+                    print(f"[AI] ❌ spawnpoint teleport handler error: {e}")
+
+            for _evt_name in ("teleportToSpawnpoint", "chat.moveToSpawnpoint", "chat.moveAccepted"):
+                ed.observe_event(
+                    observer_name=f"younite.usd_viewer_messaging_extension/ai/{_evt_name}",
+                    event_name=_evt_name,
+                    on_event=_on_spawn_teleport,
+                    order=0,
+                )
+        except Exception as e:
+            print(f"[AI] Could not subscribe to spawnpoint teleport events: {e}")
+	
     def _setup_outbound_bridge(self):
         """Forward select local Events 2.0 messages to the web UI via the data channel.
 
