@@ -13,6 +13,8 @@ class CameraService:
         self._cct_interface = None
         self._player_character_path = "/PlayerCharacter"
         self._movement_controller_reset_callback = movement_controller_reset_callback
+        # Track current view type so movement logic can adapt (e.g., bird-eye planar)
+        self._current_view_type = "firstPerson"
     
     def _get_cct_interface(self):
         """Get the PhysX Character Controller interface."""
@@ -372,6 +374,9 @@ class CameraService:
             else:
                 carb.log_warn(f"Unknown view type: {view_type}")
                 return False
+
+            # Expose view type for movement logic
+            self._current_view_type = view_type
 
             camera_prim = stage.GetPrimAtPath(camera_path)
             if not camera_prim:
