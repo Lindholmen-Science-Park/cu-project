@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """
-Auto-load script for USD Composer to load mastah.usda on startup.
+Auto-load script for USD Composer to load a scene on startup.
 This script is executed when USD Composer starts up via the --exec flag.
+Behavior:
+- If environment variable YOUNITE_SCENE_NAME is set, tries to open that scene
+  from source/data/scenes (adds .usda if missing).
+- Otherwise opens source/data/scenes/main_scene.usda by default.
 """
 
 import asyncio
@@ -11,7 +15,7 @@ import os
 from pathlib import Path
 
 async def open_mastah_stage():
-    """Open the mastah.usda file automatically on startup."""
+    """Open the desired scene file automatically on startup."""
     try:
         # Wait for the USD context to be ready
         await omni.kit.app.get_app().next_update_async()
@@ -21,16 +25,34 @@ async def open_mastah_stage():
         
         # Construct the path to mastah.usda relative to this script
         script_dir = Path(__file__).parent
-        mastah_path = script_dir / "source" / "data" / "mastah.usda"
+        scenes_dir = script_dir / "source" / "data" / "scenes"
+
+        # Determine desired scene from environment variable (if provided)
+        desired_scene_name = os.environ.get("YOUNITE_SCENE_NAME", "").strip()
+        if desired_scene_name:
+            # Ensure .usda extension
+            if not desired_scene_name.lower().endswith(".usda"):
+                desired_scene_name = f"{desired_scene_name}.usda"
+            candidate_path = (scenes_dir / desired_scene_name).resolve()
+        else:
+            candidate_path = None
+
+        # Default scene path
+        default_scene_path = (scenes_dir / "main_scene.usda").resolve()
         
-        # Convert to absolute path and normalize
-        mastah_path = mastah_path.resolve()
-        
-        print(f"Auto-loading USD file: {mastah_path}")
+        # Choose which scene to open
+        if candidate_path and candidate_path.exists():
+            scene_path = candidate_path
+            print(f"Auto-loading requested scene from env YOUNITE_SCENE_NAME: {scene_path}")
+        else:
+            if candidate_path and not candidate_path.exists():
+                print(f"WARNING: Requested scene not found: {candidate_path}. Falling back to default scene.")
+            scene_path = default_scene_path
+            print(f"Auto-loading default scene: {scene_path}")
         
         # Check if file exists
-        if not mastah_path.exists():
-            print(f"ERROR: USD file not found at {mastah_path}")
+        if not scene_path.exists():
+            print(f"ERROR: USD file not found at {scene_path}")
             return False
             
         # Wait a bit more for the context to be fully ready
@@ -38,7 +60,7 @@ async def open_mastah_stage():
         
         # Open the stage asynchronously
         result, error = await usd_context.open_stage_async(
-            str(mastah_path), 
+            str(scene_path), 
             load_set=omni.usd.UsdContextInitialLoadSet.LOAD_ALL
         )
         
@@ -46,11 +68,11 @@ async def open_mastah_stage():
             print(f"ERROR: Failed to open stage: {error}")
             return False
         else:
-            print("SUCCESS: mastah.usda loaded automatically!")
+            print(f"SUCCESS: Scene loaded automatically: {scene_path.name}")
             return True
             
     except Exception as e:
-        print(f"ERROR: Exception occurred while loading mastah.usda: {e}")
+        print(f"ERROR: Exception occurred while loading scene: {e}")
         return False
 
 # Schedule the async function to run

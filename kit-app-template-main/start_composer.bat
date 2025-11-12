@@ -9,6 +9,16 @@ if not exist "repo.bat" (
     exit /b 1
 )
 
+REM Optional scene argument handling (if not already provided by caller)
+if not defined YOUNITE_SCENE_NAME (
+    if not "%~1"=="" (
+        set "YOUNITE_SCENE_NAME=%~1"
+        echo Scene argument detected: %YOUNITE_SCENE_NAME%
+    ) else (
+        echo No scene argument provided. Defaulting to main_scene.usda
+    )
+)
+
 REM Step 1: Build
 echo Building project...
 call repo.bat build
