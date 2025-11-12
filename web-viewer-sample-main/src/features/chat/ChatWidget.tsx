@@ -77,12 +77,9 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive }) => {
 		};
 	}, []);
 
-	// Removed global document capture handlers; we'll handle capture on the input itself to block WebRTC
-
 	// Auto-focus input when chat opens and send pause message
 	useEffect(() => {
 		if (open && inputRef.current) {
-			// Small delay to ensure the input is rendered
 			setTimeout(() => {
 				inputRef.current?.focus();
 				// Send message to pause movement input
@@ -330,5 +327,6 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive }) => {
 };
 
 export default ChatWidget;
+
 
 

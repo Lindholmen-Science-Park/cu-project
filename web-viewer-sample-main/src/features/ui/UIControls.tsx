@@ -52,6 +52,8 @@ const UIControls: React.FC<UIControlsProps> = ({
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [movementSpeed, setMovementSpeed] = useState(1.0); // Default speed multiplier
+    const [isEnvironmentOpen, setIsEnvironmentOpen] = useState(false);
+    const [isChatOpen, setIsChatOpen] = useState(false);
 
     
 
@@ -118,78 +120,72 @@ const UIControls: React.FC<UIControlsProps> = ({
 
                         {/* Physics Controls removed: physics auto-starts with timeline */}
 
-                        {/* Weather Controls */}
+                        {/* Environment Controls (collapsible) */}
                         <div className="controls-menu-section">
-                            <h3 className="controls-menu-title weather-title">Weather</h3>
-                            <div className="controls-menu-buttons">
-                                <button
-                                    className={`controls-menu-button weather-button ${showWeather ? 'active' : ''}`}
-                                    onClick={() => {
-                                        onWeatherToggle();
-                                        setIsMenuOpen(false);
-                                    }}
-                                >
-                                    <div className="controls-button-icon">
-                                        {showWeather ? '🌤️' : '☀️'}
-                                    </div>
-                                    <span>
-                                        {showWeather ? 'Hide Weather' : 'Show Weather'}
-                                    </span>
-                                </button>
-                            </div>
-                        </div>
+                            <button
+                                className="controls-accordion-header"
+                                onClick={() => setIsEnvironmentOpen(!isEnvironmentOpen)}
+                                aria-expanded={isEnvironmentOpen}
+                                aria-controls="environment-controls"
+                            >
+                                <span className="controls-accordion-title">Environment Controls</span>
+                                <span className={`chevron ${isEnvironmentOpen ? 'open' : ''}`}>▾</span>
+                            </button>
 
-                        {/* Environmental Light Settings */}
-                        <div className="controls-menu-section">
-                            <h3 className="controls-menu-title environmental-light-title">Dynamic Sky</h3>
-                            <div className="controls-menu-buttons">
-                                <button
-                                    className={`controls-menu-button environmental-light-button ${showEnvironmentalLight ? 'active' : ''}`}
-                                    onClick={() => {
-                                        onEnvironmentalLightToggle();
-                                        setIsMenuOpen(false);
-                                    }}
-                                >
-                                    <div className="controls-button-icon">
-                                        {showEnvironmentalLight ? '🌤️' : '☀️'}
-                                    </div>
-                                    <span>
-                                        {showEnvironmentalLight ? 'Hide Dynamic Sky Settings' : 'Show Dynamic Sky Settings'}
-                                    </span>
-                                </button>
-                            </div>
-                        </div>
+                            {isEnvironmentOpen && (
+                                <div id="environment-controls" className="controls-accordion-body">
+                                    <button
+                                        className={`controls-menu-button weather-button ${showWeather ? 'active' : ''}`}
+                                        onClick={() => {
+                                            onWeatherToggle();
+                                        }}
+                                    >
+                                        <div className="controls-button-icon">
+                                            {showWeather ? '🌤️' : '☀️'}
+                                        </div>
+                                        <span>Weather UI</span>
+                                    </button>
 
-						{/* Fog Controls - Only visible when weather is enabled */}
-                        {showWeather && (
-                            <div className="controls-menu-section">
-                                <h3 className="controls-menu-title fog-title">Simple Fog</h3>
-                                <div className="controls-menu-buttons">
-                                    <div className="fog-control">
-                                        <div className="fog-slider-container">
-                                            <input
-                                                type="range"
-                                                min="0"
-                                                max="1"
-                                                step="0.1"
-                                                value={fogIntensity}
-                                                onChange={(e) => onFogIntensityChange(parseFloat(e.target.value))}
-                                                className="fog-slider"
-                                            />
-                                            <div className="fog-display">
-                                                <span className="fog-value">{fogIntensity.toFixed(1)}</span>
-                                                <span className="fog-label">
-                                                    {fogIntensity === 0 ? 'Disabled' :
-                                                     fogIntensity < 0.3 ? 'Light' :
-                                                     fogIntensity < 0.6 ? 'Medium' :
-                                                     fogIntensity < 0.8 ? 'Heavy' : 'Dense'}
-                                                </span>
+                                    <button
+                                        className={`controls-menu-button environmental-light-button ${showEnvironmentalLight ? 'active' : ''}`}
+                                        onClick={() => {
+                                            onEnvironmentalLightToggle();
+                                        }}
+                                    >
+                                        <div className="controls-button-icon">
+                                            {showEnvironmentalLight ? '🌥️' : '☀️'}
+                                        </div>
+                                        <span>Dynamic Sky UI</span>
+                                    </button>
+
+                                    <div className="controls-menu-subsection">
+                                        <h4 className="controls-subtitle fog-title">Simple Fog</h4>
+                                        <div className="fog-control">
+                                            <div className="fog-slider-container">
+                                                <input
+                                                    type="range"
+                                                    min="0"
+                                                    max="1"
+                                                    step="0.1"
+                                                    value={fogIntensity}
+                                                    onChange={(e) => onFogIntensityChange(parseFloat(e.target.value))}
+                                                    className="fog-slider"
+                                                />
+                                                <div className="fog-display">
+                                                    <span className="fog-value">{fogIntensity.toFixed(1)}</span>
+                                                    <span className="fog-label">
+                                                        {fogIntensity === 0 ? 'Disabled' :
+                                                         fogIntensity < 0.3 ? 'Light' :
+                                                         fogIntensity < 0.6 ? 'Medium' :
+                                                         fogIntensity < 0.8 ? 'Heavy' : 'Dense'}
+                                                    </span>
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
                                 </div>
-                            </div>
-                        )}
+                            )}
+                        </div>
 
 						{/* Marker Placement Toggle */}
 						<div className="controls-menu-section">
@@ -217,11 +213,15 @@ const UIControls: React.FC<UIControlsProps> = ({
 							<h3 className="controls-menu-title">AI Tour Guide</h3>
 							<div className="controls-menu-buttons">
 								<button
-									className={`controls-menu-button`}
-									onClick={() => { try { window.dispatchEvent(new CustomEvent('toggleChat')); } catch {} setIsMenuOpen(false); }}
+									className={`controls-menu-button ${isChatOpen ? 'active' : ''}`}
+									onClick={() => {
+                                        try { window.dispatchEvent(new CustomEvent('toggleChat')); } catch {}
+                                        setIsChatOpen(prev => !prev);
+                                        setIsMenuOpen(false);
+                                    }}
 								>
 									<div className="controls-button-icon">💬</div>
-									<span>Open Chat</span>
+									<span>{isChatOpen ? 'Close AI Chat' : 'Open AI Chat'}</span>
 								</button>
 							</div>
 						</div>
@@ -295,3 +295,5 @@ const UIControls: React.FC<UIControlsProps> = ({
 };
 
 export default UIControls;
+
+

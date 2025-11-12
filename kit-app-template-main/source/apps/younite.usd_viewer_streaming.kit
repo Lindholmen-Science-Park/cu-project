@@ -19,40 +19,26 @@ template_name = "omni.usd_viewer"
 "omni.anim.curve.core" = {}
 "omni.anim.timeline" = {}
 "omni.graph.action" = {}
-"omni.graph.nodes" = {}
-"omni.graph.scriptnode" = {}
-"omni.graph.ui_nodes" = {}
 "omni.hydra.rtx" = {}
 "omni.hydra.usdrt_delegate" = {}
-"omni.kit.manipulator.camera" = {}
+"omni.kit.manipulator.camera" = {} # Right mouse click and other editor mouse controlling
 "omni.kit.renderer.core" = {}
 "omni.kit.sequencer.core" = {}
-"omni.kit.stage_template.core" = { version = "1.1.22" }
-"omni.kit.stage_templates" = { version = "2.0.1" }
 "omni.kit.commands" = { version = "1.4.10" }
 "omni.kit.actions.core" = { version = "1.0.0" }
 "omni.kit.primitive.mesh" = { version = "1.0.17" }
 "omni.usd" = {}
-"omni.kit.uiapp" = {}
-"omni.kit.viewport.utility" = {}
 "omni.kit.viewport.window" = {}
-"omni.no_code_ui.bundle" = {}
 "omni.ujitso.client" = {}
-"omni.usd_viewer.samples" = {}
 "usdrt.scenegraph" = {}
 "omni.physx.bundle" = {}
 "omni.physx.cct" = {}
-"omni.physx.ui" = {}
 "omni.timeline" = {}
 "younite.usd_viewer_setup_extension" = { order = 1000 }
 "omni.kit.livestream.app" = {}  # Livestream extension
 "omni.kit.livestream.webrtc" = {}  # WebRTC streaming server
 "omni.kit.livestream.messaging" = {}  # Messaging bridge (used only to forward customEvent)
-# omni.kit.livestream.messaging REMOVED - using direct WebRTC message handling via Events 2.0
-# Movement handled by PhysX character controller + carb.input (WASD automatic forwarding)
-# UI controls (slider, fog, sky) handled via direct WebRTC callback + Events 2.0
 "omni.kit.environment.core" = {}  # Required for dynamic sky controls (TimeOfDay, CloudCoverage, etc.)
-# "younite.waypoint_customization_extension" = {}  # DISABLED - Custom waypoint extension removed
 "omni.services.core" = {}
 "omni.services.transport.server.http" = {}
 
@@ -113,6 +99,8 @@ fillViewport = true
 guide.grid.visible = false
 guide.axis.visible = false
 hud.visible = false
+outline.enabled = false
+pickingMode = "none"
 scene.cameras.visible = true
 scene.lights.visible = true
 
@@ -132,9 +120,6 @@ size = 16
 
 [settings.app.layout]  # this is a custom setting used in our app setup to choose the Layout
 name = "default"
-
-[settings.app."omni.graph.scriptnode"]
-opt_in = true
 
 [settings.app.window]
 title = "Younite USD Viewer Streaming"
@@ -243,20 +228,6 @@ readCacheWithAssetRoot=""	# The absolute path to the root directory containing t
 
 [settings.privacy]
 externalBuild = true
-
-# Tests
-################################
-[[test]]
-
-dependencies = [
-    "younite.usd_viewer_setup_extension.tests"
-]
-
-args = [
-	"--/app/window/width=480",
-    "--/app/window/height=480",
-    "--/app/extensions/registryEnabled=0", # Make sure we can run without registry and everything is precached
-]
 
 [template]
 type = "ApplicationTemplate" # Repo Template Metadata
@@ -510,7 +481,6 @@ supportedTargets.platform = []  # Skip checking supported platform/config when b
 excluded = [
     "omni.kit.developer.bundle",
     # "omni.kit.livestream.messaging",  # enabled to route UI messages in local mode
-    # "omni.kit.stage_templates",  # Re-enabled for physics extensions
 ]
 
 [settings.app.exts]
@@ -543,8 +513,6 @@ enabled = [
 	"omni.graph.action_nodes_core-1.10.0",
 	"omni.graph.nodes-1.180.2",
 	"omni.graph.nodes_core-1.10.0",
-	"omni.graph.scriptnode-1.60.0",
-	"omni.graph.ui_nodes-1.60.2",
 	"omni.kit.data2ui.core-1.1.3",
 	"omni.kit.data2ui.usd-1.1.3",
 	"omni.kit.environment.core-1.3.22",  # Required for dynamic sky - same version as Composer
@@ -553,19 +521,15 @@ enabled = [
 	"omni.kit.livestream.webrtc-8.0.7",
 	"omni.kit.sequencer.core-108.1.0",
 	"omni.kit.sequencer.usd-108.1.0",
-	"omni.kit.stage_template.core-1.1.22",  # Required for stage_templates
-	"omni.kit.stage_templates-2.0.1",  # Required for physics extensions
 	"omni.kit.commands-1.4.10",  # Required for stage_templates
 	"omni.kit.actions.core-1.0.0",  # Required for stage_templates
 	"omni.kit.primitive.mesh-1.0.17",  # Required for stage_templates
 	"omni.usd",  # Required for stage_templates
-	"omni.no_code_ui.bundle-1.1.3",
 	"omni.usd.schema.sequence-3.1.0",
 	"omni.usd_viewer.samples-106.3.3",
 	"omni.physx",
 	"omni.physx.bundle",  # Character controller and physics extensions
 	"omni.physx.cct",  # Character controller
-	"omni.physx.ui",  # Physics UI and debugging
 	"omni.timeline",  # Timeline integration
 	# "omni.kit.waypoint.core",  # DISABLED - Waypoint support temporarily disabled
 	"omni.kit.window.console",

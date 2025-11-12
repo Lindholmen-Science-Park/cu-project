@@ -103,3 +103,5 @@ const EnvironmentalLightWidget: React.FC<EnvironmentalLightWidgetProps> = ({
 };
 
 export default EnvironmentalLightWidget;
+
+

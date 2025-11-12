@@ -11,8 +11,7 @@
  */
 
 // Define custom response types
-// src/http.ts
-// src/http.ts
+// src/services/http.ts
 
 export class Http {
   static async get<T>(url: string): Promise<{ status: number; data: T }> {
@@ -63,3 +62,5 @@ export class Http {
     return { detail: text, status: response.status };
   }
 }
+
+

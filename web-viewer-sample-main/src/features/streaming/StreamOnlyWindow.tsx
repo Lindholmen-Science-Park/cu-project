@@ -12,12 +12,12 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import AppStream from './AppStream';
 import { AppProps } from './Window';
-import StreamConfig from '../stream.config.json';
-import { CameraType, PhysicsState } from './CameraControls';
-import UIControls from './UIControls';
-import WeatherWidget from './WeatherWidget';
-import EnvironmentalLightWidget from './EnvironmentalLightWidget';
-import { WeatherData } from './WeatherService';
+import StreamConfig from '../../config/stream.config.json';
+import { CameraType, PhysicsState } from '../camera/CameraControls';
+import UIControls from '../ui/UIControls';
+import WeatherWidget from '../environment/WeatherWidget';
+import EnvironmentalLightWidget from '../environment/EnvironmentalLightWidget';
+import { WeatherData } from '../environment/WeatherService';
 
 // Extend the Window interface to include AppStreamer
 declare global {
@@ -451,3 +451,5 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
 };
 
 export default StreamOnlyWindow;
+
+

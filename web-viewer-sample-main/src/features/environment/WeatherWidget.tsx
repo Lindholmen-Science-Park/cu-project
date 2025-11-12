@@ -116,3 +116,4 @@ const WeatherWidget: React.FC<WeatherWidgetProps> = ({ isVisible, onWeatherChang
 };
 
 export default WeatherWidget;
+
