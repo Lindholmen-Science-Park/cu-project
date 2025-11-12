@@ -11,11 +11,11 @@
  */
 import React, { useState, useEffect, useRef } from 'react';
 import { AppStreamer, StreamEvent, StreamProps, DirectConfig, GFNConfig, StreamType } from '@nvidia/omniverse-webrtc-streaming-library';
-import StreamConfig from '../stream.config.json';
+import StreamConfig from '../../config/stream.config.json';
 import { connectBridge, emitEvent } from './bridge';
 // REMOVED: import MovementControls from './MovementControls';  // No longer needed - AppStreamer handles input automatically
-import InteractionButtons from './InteractionButtons';
-import ChatWidget from './ChatWidget';
+import InteractionButtons from '../ui/InteractionButtons';
+import ChatWidget from '../chat/ChatWidget';
 
 
 interface AppStreamProps {
@@ -411,3 +411,5 @@ const AppStream: React.FC<AppStreamProps> = ({
 };
 
 export default AppStream;
+
+

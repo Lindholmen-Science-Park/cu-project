@@ -11,7 +11,7 @@
  */
 
 import React, { useState, useEffect } from "react";
-import './App.css';
+import '../../app/App.css';
 import './USDAsset.css';
 
 
@@ -87,3 +87,5 @@ const USDAsset: React.FC<USDAssetProps> = ({ width, usdAssets, selectedAssetUrl,
 };
 
 export default USDAsset;
+
+

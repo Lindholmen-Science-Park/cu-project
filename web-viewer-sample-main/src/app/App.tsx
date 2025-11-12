@@ -19,15 +19,15 @@ import 'bootstrap/dist/css/bootstrap.min.css';
 import { AppStreamer } from '@nvidia/omniverse-webrtc-streaming-library';
 import React, { useState, useEffect, useCallback } from 'react';
 import "./App.css";
-import StreamOnlyWindow from './StreamOnlyWindow';
-import { Application, ServerURLsForm, ApplicationsForm, VersionsForm, ProfilesForm } from "./Forms"
-import StreamConfig from '../stream.config.json';
+import StreamOnlyWindow from '../features/streaming/StreamOnlyWindow';
+import { Application, ServerURLsForm, ApplicationsForm, VersionsForm, ProfilesForm } from "../features/streaming/Forms"
+import StreamConfig from '../config/stream.config.json';
 import {
     getStreamingSessionInfo,
     createStreamingSession,
     destroyStreamingSession,
     StreamItem
-} from './Endpoints';
+} from '../features/streaming/Endpoints';
 
 // Debug flag to control console filtering
 const ENABLE_CONSOLE_FILTERING = true; // Set to false to see all messages
@@ -445,3 +445,5 @@ const App: React.FC = () => {
 };
 
 export default App;
+
+

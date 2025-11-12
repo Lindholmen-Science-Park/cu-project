@@ -4,7 +4,7 @@
  * - emitEvent(eventType, payload, baseUrl): POST `${baseUrl}/bridge/emit`
  */
 
-import { Http } from './http';
+import { Http } from '../../services/http';
 
 export type BridgeEvent = {
   event_type: string;
@@ -47,5 +47,6 @@ export async function emitEvent(eventType: string, payload: any, baseUrl: string
     console.warn('emitEvent failed', e);
   }
 }
+
 
 

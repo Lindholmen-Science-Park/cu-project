@@ -12,8 +12,8 @@
 
 import React from "react";
 import ReactDOM from "react-dom/client";
-import App from "./App.tsx";
-import "./index.css";
+import App from "./app/App.tsx";
+import "./app/index.css";
 
 // Global console filter for verbose streaming library messages
 const ENABLE_CONSOLE_FILTERING = true; // Set to false to see all messages

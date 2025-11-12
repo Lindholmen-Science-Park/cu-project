@@ -10,7 +10,7 @@
  * its affiliates is strictly prohibited.
  */
 import React, { useState, useImperativeHandle, forwardRef } from "react";
-import './App.css';
+import '../../app/App.css';
 import './USDStage.css';
 
 
@@ -139,3 +139,5 @@ const USDStage = forwardRef<{ resetExpandedIds: () => void }, USDStageProps>((pr
 USDStage.displayName = 'USDStage';
 
 export default USDStage;
+
+

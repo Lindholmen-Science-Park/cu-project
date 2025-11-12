@@ -9,7 +9,7 @@
  * without an express license agreement from NVIDIA CORPORATION or
  * its affiliates is strictly prohibited.
  */
-import { Http } from "./http";
+import { Http } from "../../services/http";
 
 export interface ApplicationItem {
   id: string;
@@ -141,3 +141,4 @@ export async function destroyStreamingSession(streamServer: string, sessionId: s
   const response = await Http.del(endpoint, payload);
   return response;
 }
+
