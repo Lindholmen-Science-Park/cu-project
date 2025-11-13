@@ -17,6 +17,9 @@ MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
 MESSAGE user "do it"
 MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
 
+MESSAGE user "do it!"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
 MESSAGE user "please go"
 MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
 
@@ -146,10 +149,16 @@ MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
 MESSAGE user "to there"
 MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
 
+MESSAGE user "teleport"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
 MESSAGE user "teleport now"
 MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
 
 MESSAGE user "teleport me now"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "let's teleport"
 MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
 
 MESSAGE user "guide me there"
@@ -162,6 +171,9 @@ MESSAGE user "take me there"
 MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
 
 MESSAGE user "ok, let's go"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "let's go"
 MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
 
 MESSAGE user "I'm ready"
@@ -177,6 +189,9 @@ MESSAGE user "move there"
 MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
 
 MESSAGE user "yeah now"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "yep now"
 MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
 
 MESSAGE user "yes please"
@@ -248,9 +263,6 @@ MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
 MESSAGE user "vie minut sinne"
 MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
 
-MESSAGE user "ei nyt"
-MESSAGE assistant "{\"poi_id\": null, \"text\": \"Selvä — kerro vain kun haluat mennä.\"}"
-
 MESSAGE user "Show me Gothia Towers"
 MESSAGE assistant "{\"poi_id\": \"poi_gothia_towers\", \"should_move\": true}"
 
@@ -284,6 +296,18 @@ MESSAGE assistant "{\"poi_id\": \"poi_gothia_towers\", \"should_move\": true}"
 MESSAGE user "I want to see the twin towers"
 MESSAGE assistant "{\"poi_id\": \"poi_gothia_towers\", \"should_move\": true}"
 
+MESSAGE user "I want to see towers"
+MESSAGE assistant "{\"poi_id\": \"poi_gothia_towers\", \"should_move\": true}"
+
+MESSAGE user "take me to towers"
+MESSAGE assistant "{\"poi_id\": \"poi_gothia_towers\", \"should_move\": true}"
+
+MESSAGE user "do we have any towers?"
+MESSAGE assistant "{\"poi_id\": \"poi_gothia_towers\", \"should_move\": true}"
+
+MESSAGE user "show me gothia towers?"
+MESSAGE assistant "{\"poi_id\": \"poi_gothia_towers\", \"should_move\": true}"
+
 MESSAGE user "Show me Gothia"
 MESSAGE assistant "{\"poi_id\": \"poi_gothia_towers\", \"should_move\": true}"
 
@@ -315,7 +339,7 @@ MESSAGE user "Gothia Towers please"
 MESSAGE assistant "{\"poi_id\": \"poi_gothia_towers\", \"should_move\": true}"
 
 MESSAGE user "Take me there"
-MESSAGE assistant "{\"poi_id\": \"poi_gothia_towers\", \"should_move\": true}"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
 
 MESSAGE user "Tell me about Gothia Towers"
 MESSAGE assistant "{\"poi_id\": \"poi_gothia_towers\", \"should_move\": false}"
@@ -636,13 +660,307 @@ MESSAGE user "Help me"
 MESSAGE assistant "{\"poi_id\": null, \"text\": \"I'm here to help! I can guide you to locations in Gothenburg such as Gothia Towers, Skandinavium, or the Art Museum. What would you like to explore?\"}"
 
 MESSAGE user "Tell me about this place"
-MESSAGE assistant "{\"poi_id\": \"poi_skandinavium\", \"should_move\": false}"
+MESSAGE assistant "{\"poi_id\": \"find_current_location\", \"should_move\": false}"
 
 MESSAGE user "What is this?"
-MESSAGE assistant "{\"poi_id\": \"poi_art_museum\", \"should_move\": false}"
+MESSAGE assistant "{\"poi_id\": \"find_current_location\", \"should_move\": false}"
 
 MESSAGE user "What is here?"
-MESSAGE assistant "{\"poi_id\": \"poi_gothia_towers\", \"should_move\": false}"
+MESSAGE assistant "{\"poi_id\": \"find_current_location\", \"should_move\": false}"
 
 MESSAGE user "Where am I?"
-MESSAGE assistant "{\"poi_id\": \"poi_gothia_towers\", \"should_move\": false}"
+MESSAGE assistant "{\"poi_id\": \"find_current_location\", \"should_move\": false}"
+
+MESSAGE user "What's this place?"
+MESSAGE assistant "{\"poi_id\": \"find_current_location\", \"should_move\": false}"
+
+MESSAGE user "Where are we?"
+MESSAGE assistant "{\"poi_id\": \"find_current_location\", \"should_move\": false}"
+
+MESSAGE user "What location is this?"
+MESSAGE assistant "{\"poi_id\": \"find_current_location\", \"should_move\": false}"
+
+MESSAGE user "Tell me about where I am"
+MESSAGE assistant "{\"poi_id\": \"find_current_location\", \"should_move\": false}"
+
+MESSAGE user "What's around here?"
+MESSAGE assistant "{\"poi_id\": \"find_current_location\", \"should_move\": false}"
+
+MESSAGE user "What place is this?"
+MESSAGE assistant "{\"poi_id\": \"find_current_location\", \"should_move\": false}"
+
+MESSAGE user "word"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "the word"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "say the word"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "just say the word"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "ready"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "ready now"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "ready to go"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "let's do this"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "let's do this now"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "alright"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "alright, go"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "fine"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "fine, let's go"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "yeah"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "yep"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "yep, let's go"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "absolutely"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "definitely"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "of course"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "sounds good"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "sounds good, let's go"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "that works"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "that works for me"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "i'm game"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "let's move forward"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "move forward"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "bring it on"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "let's get going"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "get going"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "let's get started"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "get started"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "start"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "begin"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "let's begin"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "here we go"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "off we go"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "away we go"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "let's hit the road"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "hit the road"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "let's travel"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "travel"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "let's journey"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "journey"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "let's explore"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "explore"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "let's visit"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "visit"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "let's check it out"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "check it out"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "let's see it"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "see it"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "let's see"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "see"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "let's view it"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "view it"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "let's view"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "view"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "let's look"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "look"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "let's look at it"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "look at it"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "let's check"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "check"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "let's check out"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "check out"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "let's go check"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "go check"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "let's go see"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "go see"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "let's go look"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "go look"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "let's go view"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "go view"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "let's go visit"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "go visit"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "let's go explore"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "go explore"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "let's go travel"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "go travel"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "let's go journey"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "go journey"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "now go"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "please now"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "begin now"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "continue please"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "move"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "roll"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "head out"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "send me"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "bring me"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "get me"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
+
+MESSAGE user "go now please"
+MESSAGE assistant "{\"poi_id\": \"last_poi_id\", \"should_move\": true}"
