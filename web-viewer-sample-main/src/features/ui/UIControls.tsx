@@ -33,6 +33,8 @@ interface UIControlsProps {
     // Marker Placement
     markerPlacementEnabled: boolean;
     onMarkerPlacementToggle: () => void;
+    // Scene switching
+    onSceneSwitch?: (sceneId: string) => void;
 }
 
 const UIControls: React.FC<UIControlsProps> = ({ 
@@ -48,7 +50,8 @@ const UIControls: React.FC<UIControlsProps> = ({
     showEnvironmentalLight,
     onEnvironmentalLightToggle,
     markerPlacementEnabled,
-    onMarkerPlacementToggle
+    onMarkerPlacementToggle,
+    onSceneSwitch
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [movementSpeed, setMovementSpeed] = useState(1.0); // Default speed multiplier
@@ -119,6 +122,33 @@ const UIControls: React.FC<UIControlsProps> = ({
                         </div>
 
                         {/* Physics Controls removed: physics auto-starts with timeline */}
+
+                        {/* Scene Switching */}
+                        <div className="controls-menu-section">
+                            <h3 className="controls-menu-title">Scenes</h3>
+                            <div className="controls-menu-buttons">
+                                <button
+                                    className="controls-menu-button"
+                                    onClick={() => {
+                                        try { onSceneSwitch && onSceneSwitch('main_scene'); } catch {}
+                                        setIsMenuOpen(false);
+                                    }}
+                                >
+                                    <div className="controls-button-icon">🏙️</div>
+                                    <span>Main Scene</span>
+                                </button>
+                                <button
+                                    className="controls-menu-button"
+                                    onClick={() => {
+                                        try { onSceneSwitch && onSceneSwitch('test_scene'); } catch {}
+                                        setIsMenuOpen(false);
+                                    }}
+                                >
+                                    <div className="controls-button-icon">🧪</div>
+                                    <span>Test Scene</span>
+                                </button>
+                            </div>
+                        </div>
 
                         {/* Environment Controls (collapsible) */}
                         <div className="controls-menu-section">

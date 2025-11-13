@@ -338,6 +338,12 @@ const AppStream: React.FC<AppStreamProps> = ({
     useEffect(() => {
         if (!streamReady) return;
         connectBridge(bridgeBaseUrl);
+        // After SSE connects, inform Kit that UI is ready so it can (re)emit scene.loaded if already initialized.
+        // Small delay to ensure EventSource has started receiving before the response comes back.
+        const t = window.setTimeout(() => {
+            try { emitEvent('ui.ready', {}, bridgeBaseUrl); } catch {}
+        }, 150);
+        return () => { try { window.clearTimeout(t); } catch {} };
     }, [streamReady]);
 
 

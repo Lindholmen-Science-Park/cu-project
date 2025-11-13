@@ -10,6 +10,7 @@
 
 from .stage_loading import LoadingManager
 from .stage_management import StageManager
+from .services.kit_services.scene_switch_service import SceneSwitchService
 from .movement_controller import ModernMovementController
 from .messaging_router import MessagingRouter
 from .services.kit_services.fog_service import FogService
@@ -73,6 +74,8 @@ class Extension(omni.ext.IExt):
         # Initialize managers
         self._loading_manager: LoadingManager = LoadingManager()
         self._stage_manager: StageManager = StageManager()
+        # Scene switching service
+        self._scene_switch_service = SceneSwitchService(self)
 
         # Create our modern movement controller (desktop/mobile-friendly, no pointer lock required)
         try:
@@ -182,6 +185,65 @@ class Extension(omni.ext.IExt):
         except Exception as e:
             print(f"Failed to initialize router/services: {e}")
         
+        # Subscribe to scene switch events (keep session alive)
+        try:
+            import carb.eventdispatcher as _ed
+            ed = _ed.get_eventdispatcher()
+            import omni.kit.app as _kit_app
+            _kit_app.register_event_alias(carb.events.type_from_string("switchScene"), "switchScene")
+
+            def _normalize_payload(raw):
+                # Support wrappers from livestream messaging: { event_type, payload, _Sender, ... }
+                if isinstance(raw, dict):
+                    if 'event_type' in raw and 'payload' in raw and isinstance(raw['payload'], dict):
+                        return {k: v for k, v in raw['payload'].items() if not str(k).startswith('_')}
+                    # Filter internal fields
+                    return {k: v for k, v in raw.items() if not str(k).startswith('_') and k != 'event_type'}
+                return {}
+
+            def _on_switch_scene(evt):
+                try:
+                    raw = getattr(evt, 'payload', {}) or {}
+                    payload = _normalize_payload(raw)
+                    target = payload.get('path') or payload.get('url') or payload.get('scene') or payload.get('name')
+                    if not target or not isinstance(target, str):
+                        print("[SCENE] ⚠️ switchScene requires 'path' or 'scene' string")
+                        return
+                    self.switch_scene(target)
+                except Exception as _e:
+                    print(f"[SCENE] ❌ switchScene handler error: {_e}")
+
+            ed.observe_event(
+                observer_name="younite.usd_viewer_messaging_extension/scene/switchScene",
+                event_name="switchScene",
+                on_event=_on_switch_scene,
+                order=0,
+            )
+            # Fallback: some streamers emit all as 'customEvent'
+            try:
+                _kit_app.register_event_alias(carb.events.type_from_string("customEvent"), "customEvent")
+            except Exception:
+                pass
+            def _on_custom_event(evt):
+                try:
+                    payload = getattr(evt, 'payload', {}) or {}
+                    # Expect wrapper { event_type, payload }
+                    if isinstance(payload, dict) and payload.get('event_type') == 'switchScene':
+                        inner = payload.get('payload') or {}
+                        name = inner.get('path') or inner.get('url') or inner.get('scene') or inner.get('name')
+                        if isinstance(name, str) and name:
+                            self.switch_scene(name)
+                except Exception:
+                    pass
+            ed.observe_event(
+                observer_name="younite.usd_viewer_messaging_extension/scene/customEventSwitchScene",
+                event_name="customEvent",
+                on_event=_on_custom_event,
+                order=0,
+            )
+        except Exception as e:
+            print(f"[SCENE] Could not subscribe to switchScene: {e}")
+        
         # Subscribe to AI action events (e.g., teleportRequest)
         try:
             import carb.eventdispatcher as _ed
@@ -271,6 +333,41 @@ class Extension(omni.ext.IExt):
                 )
         except Exception as e:
             print(f"[AI] Could not subscribe to spawnpoint teleport events: {e}")
+	
+    # ---- Scene switching API ----
+    def _reset_runtime_state(self):
+        """Reset runtime flags and caches prior to scene switch or re-init."""
+        try:
+            # Init flags
+            self._stage_opened = False
+            self._assets_loaded = False
+            self._timeline_started = False
+            self._initialization_in_progress = False
+            self._initialization_complete = False
+            # Player/CCT
+            self._player_character_path = None
+            self._camera_path = None
+            self._nv_cct_interface = None
+            self._nv_character_controller = None
+            self._pending_spawn_rotation = None
+            self._physx_initialized = False
+            self._nvidia_controls_active = False
+            self._nvidia_input_bound = False
+            # Movement
+            if hasattr(self, '_movement_controller') and self._movement_controller:
+                try:
+                    self._movement_controller.reset_rotation_state()
+                except Exception:
+                    pass
+        except Exception as e:
+            print(f"[SCENE] Reset runtime state failed: {e}")
+
+    def switch_scene(self, target: str):
+        """Delegate scene switching to the SceneSwitchService."""
+        try:
+            self._scene_switch_service.switch_scene(target)
+        except Exception as e:
+            print(f"[SCENE] ❌ Scene switch failed: {e}")
 	
     def _setup_outbound_bridge(self):
         """Forward select local Events 2.0 messages to the web UI via the data channel.
@@ -529,6 +626,22 @@ class Extension(omni.ext.IExt):
                 # Guard against duplicate ASSETS_LOADED events (can happen when browser window gains focus)
                 if self._assets_loaded and self._initialization_complete:
                     print("⚠️ ASSETS_LOADED event received again after initialization complete - ignoring duplicate")
+                    # Proactively notify UI that scene is still loaded to guard against stale overlays
+                    try:
+                        from .services.http_bridge import broadcast_event as _broadcast  # type: ignore
+                        if _broadcast:
+                            try:
+                                import omni.usd as _omni_usd
+                                stage = _omni_usd.get_context().get_stage()
+                                scene_path = ""
+                                if stage:
+                                    root = stage.GetRootLayer()
+                                    scene_path = getattr(root, "identifier", "") or ""
+                                _broadcast("scene.loaded", {"scene": scene_path, "success": True})
+                            except Exception:
+                                _broadcast("scene.loaded", {"success": True})
+                    except Exception:
+                        pass
                     return
                 self._assets_loaded = True
                 try:
@@ -790,6 +903,23 @@ class Extension(omni.ext.IExt):
                 stage_readiness.mark_initialized()
             except Exception:
                 pass
+
+            # Notify web UI that scene finished loading (timeline started, CCT setup done)
+            try:
+                from .services.http_bridge import broadcast_event as _broadcast  # type: ignore
+                if _broadcast:
+                    try:
+                        import omni.usd as _omni_usd
+                        stage = _omni_usd.get_context().get_stage()
+                        scene_path = ""
+                        if stage:
+                            root = stage.GetRootLayer()
+                            scene_path = getattr(root, "identifier", "") or ""
+                        _broadcast("scene.loaded", {"scene": scene_path, "success": True})
+                    except Exception:
+                        _broadcast("scene.loaded", {"success": True})
+            except Exception:
+                pass
             
         except Exception as e:
             print(f"❌ Error in _initialize_after_loading: {e}")
@@ -823,6 +953,7 @@ class Extension(omni.ext.IExt):
                 self._router.on_shutdown()
             except Exception:
                 pass
+        # Web viewer handles scene switching UI; no local menu items to remove
     
         # Quiet
     
@@ -1003,7 +1134,7 @@ class Extension(omni.ext.IExt):
                         f"/World/main_scene/World/{spawn_name}"
                     ])
             
-            # Search for spawn point
+            # Search for spawn point by explicit paths
             for path in search_paths:
                 prim = stage.GetPrimAtPath(path)
                 if prim and prim.IsValid():
@@ -1011,6 +1142,27 @@ class Extension(omni.ext.IExt):
                     if prim.IsA(UsdGeom.Xform):
                         print(f"✓ Found spawn point at {path}")
                         return prim, path
+
+            # Fallback: traverse the stage to find any Xform with matching display name
+            try:
+                from pxr import Usd
+                target_names = [preferred_spawn_point] if preferred_spawn_point else []
+                for name in ["PlayerSpawnPoint_01", "PlayerSpawnPoint", "PlayerSpawn"]:
+                    if name not in target_names:
+                        target_names.append(name)
+
+                for prim in stage.Traverse():
+                    try:
+                        if prim and prim.IsValid() and prim.IsA(UsdGeom.Xform):
+                            dn = prim.GetDisplayName()
+                            if dn and dn in target_names:
+                                print(f"✓ Found spawn point by displayName at {prim.GetPath()} ({dn})")
+                                return prim, str(prim.GetPath())
+                    except Exception:
+                        # Defensive: continue traversal on any prim-level error
+                        continue
+            except Exception:
+                pass
             
             print("⚠️ No PlayerSpawnPoint found")
             return None, None

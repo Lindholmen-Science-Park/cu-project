@@ -31,10 +31,12 @@ class MessagingRouter:
 
         # Map event names to local dispatch methods
         handlers = {
+            "ui.ready": self._on_ui_ready,
             "getChildrenRequest": self._on_get_children,
             "fogControlRequest": self._on_fog_control,
             "physicsControlRequest": self._on_physics_control,
             "cameraViewSwitchRequest": self._on_camera_view_switch,
+            "switchScene": self._on_switch_scene,
             "resetStage": self._on_reset_camera,
             # AI chat (mirror old-method routing like movement speed)
             "ai.chat.request": self._on_ai_chat_request,
@@ -69,6 +71,40 @@ class MessagingRouter:
                 carb.log_info(f"✓ Subscribed to event: {event_name}")
             except Exception as e:
                 carb.log_error(f"Failed to subscribe to {event_name}: {e}")
+
+    def _on_ui_ready(self, event: carb.events.IEvent):
+        """
+        Web UI indicates it connected and is ready to receive scene status.
+        If initialization already completed, immediately broadcast scene.loaded so the UI can hide overlays.
+        """
+        try:
+            # Prefer extension flag; fall back to central readiness helper
+            initialized = False
+            try:
+                if self._extension_instance and getattr(self._extension_instance, "_initialization_complete", False):
+                    initialized = True
+                elif stage_readiness.is_initialized():
+                    initialized = True
+            except Exception:
+                initialized = False
+            if initialized:
+                try:
+                    from .services.http_bridge import broadcast_event as _broadcast  # type: ignore
+                    if _broadcast:
+                        try:
+                            import omni.usd as _omni_usd
+                            stage = _omni_usd.get_context().get_stage()
+                            scene_path = ""
+                            if stage:
+                                root = stage.GetRootLayer()
+                                scene_path = getattr(root, "identifier", "") or ""
+                            _broadcast("scene.loaded", {"scene": scene_path, "success": True})
+                        except Exception:
+                            _broadcast("scene.loaded", {"success": True})
+                except Exception:
+                    pass
+        except Exception as e:
+            carb.log_warn(f"[ROUTER] ui.ready handler error: {e}")
 
     # --- Helpers for deferred sky control ---
     def _is_stage_ready(self) -> bool:
@@ -175,6 +211,35 @@ class MessagingRouter:
             self._camera_service.reset_camera()
         except Exception as e:
             carb.log_error(f"Reset camera error: {e}")
+
+    def _on_switch_scene(self, event: carb.events.IEvent):
+        """Handle scene switch requests from the web UI."""
+        try:
+            raw_payload = getattr(event, 'payload', None)
+            # Normalize payload (support full wrapper and filtered message formats)
+            payload = raw_payload
+            if isinstance(raw_payload, dict):
+                if 'event_type' in raw_payload and 'payload' in raw_payload:
+                    payload = raw_payload.get('payload', {})
+                else:
+                    payload = {k: v for k, v in raw_payload.items() if not str(k).startswith('_') and k != 'event_type'}
+            else:
+                payload = raw_payload or {}
+
+            target = None
+            if isinstance(payload, dict):
+                target = payload.get('path') or payload.get('url') or payload.get('scene') or payload.get('name')
+
+            if not isinstance(target, str) or not target:
+                carb.log_warn("[SCENE] switchScene missing 'path'/'url'/'scene'")
+                return
+
+            if self._extension_instance and hasattr(self._extension_instance, 'switch_scene'):
+                self._extension_instance.switch_scene(target)
+            else:
+                carb.log_warn("[SCENE] extension_instance missing switch_scene()")
+        except Exception as e:
+            carb.log_error(f"[SCENE] switchScene handler error: {e}")
 
     def _on_physics_control(self, event: carb.events.IEvent):
         try:

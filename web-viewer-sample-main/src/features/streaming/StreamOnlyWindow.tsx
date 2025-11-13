@@ -69,6 +69,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [timeOfDay, setTimeOfDay] = useState(14.0); // Default 14:00 (2 PM) - good visibility
     const [dayOfYear, setDayOfYear] = useState(100); // Default day 100
     const timeoutRef = useRef<number | null>(null);
+    const [sceneLoading, setSceneLoading] = useState(false);
 
     // Handle stream started
     const handleStreamStarted = useCallback(() => {
@@ -81,7 +82,12 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         }
         
         setStreamReady(true);
+        // Show scene loading overlay until server signals scene.loaded
+        setSceneLoading(true);
         setLoadingText(`User ${props.userId} stream connected!`);
+        
+        // Tell Kit server the UI is ready to receive scene status; it will echo scene.loaded if already initialized
+        try { (window as any).sendCustomMessage?.('ui.ready', {}); } catch {}
         
         // Enable cumulus by default when stream starts
         const message = {
@@ -201,6 +207,20 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         console.log('Movement speed change message sent:', message);
     }, []);
 
+    // Scene switch handler (hamburger menu buttons)
+    const handleSceneSwitch = useCallback((sceneId: string) => {
+        console.log(`Switching scene to: ${sceneId}`);
+        // Show loading overlay immediately on scene switch
+        setSceneLoading(true);
+        const message = {
+            event_type: 'switchScene',
+            payload: {
+                scene: sceneId
+            }
+        };
+        (window as any).sendCustomMessage?.(message.event_type, message.payload);
+    }, []);
+
     // Marker placement toggle handler
     const handleMarkerPlacementToggle = useCallback(() => {
         const newState = !markerPlacementEnabled;
@@ -310,6 +330,25 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         };
     }, [streamReady]);
 
+    // Listen for SSE bridge events to toggle scene loading overlay
+    useEffect(() => {
+        if (!streamReady) return;
+        const onPlayerInteraction = (evt: any) => {
+            try {
+                const data = evt?.detail || {};
+                if (data.event_type === 'scene.loading') {
+                    setSceneLoading(true);
+                } else if (data.event_type === 'scene.loaded') {
+                    setSceneLoading(false);
+                }
+            } catch {}
+        };
+        window.addEventListener('playerInteraction' as any, onPlayerInteraction as any);
+        return () => {
+            window.removeEventListener('playerInteraction' as any, onPlayerInteraction as any);
+        };
+    }, [streamReady]);
+
     return (
         <div
             style={{
@@ -390,6 +429,45 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 top: 0,
                 left: 0
             }}>
+                {/* Scene Loading Overlay */}
+                {sceneLoading && (
+                    <div style={{
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                        backgroundColor: '#000000',
+                        color: '#ffffff',
+                        zIndex: 1000
+                    }}>
+                        <div style={{
+                            width: '48px',
+                            height: '48px',
+                            border: '4px solid rgba(255,255,255,0.25)',
+                            borderTop: '4px solid #76b900',
+                            borderRadius: '50%',
+                            animation: 'spin 1s linear infinite',
+                            marginBottom: '16px'
+                        }}></div>
+                        <div style={{
+                            fontSize: '16px',
+                            fontWeight: 500
+                        }}>
+                            Loading scene...
+                        </div>
+                        <style>{`
+                            @keyframes spin {
+                                0% { transform: rotate(0deg); }
+                                100% { transform: rotate(360deg); }
+                            }
+                        `}</style>
+                    </div>
+                )}
                 {/* UI Controls - Always visible on left side */}
                 <UIControls
                     currentCamera={currentCamera}
@@ -406,6 +484,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onEnvironmentalLightToggle={handleEnvironmentalLightToggle}
                     markerPlacementEnabled={markerPlacementEnabled}
                     onMarkerPlacementToggle={handleMarkerPlacementToggle}
+                    onSceneSwitch={handleSceneSwitch}
                 />
                 
                 {/* Weather Widget - Only visible when weather is enabled */}
