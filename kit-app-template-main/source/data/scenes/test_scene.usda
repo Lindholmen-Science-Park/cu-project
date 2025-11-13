@@ -7,8 +7,8 @@
                 double radius = 500
             }
             dictionary Perspective = {
-                double3 position = (981.3284615747632, 5137.004698871003, 5326.9087613922175)
-                double3 target = (46.02081680297886, 4140.959713932459, -64.88954162597383)
+                double3 position = (-23060.32891099645, 70242.47520303012, 129541.86876989822)
+                double3 target = (-14445.268485549916, -1068.4817107702838, -33317.03577740336)
             }
             dictionary Right = {
                 double3 position = (-50000, 0, 0)
@@ -27,6 +27,7 @@
             dictionary muteness = {
             }
         }
+        int refinementOverrideImplVersion = 0
         dictionary renderSettings = {
             double "rtx:directLighting:sampledLighting:maxRayUnexposedIntensity" = 6399.9990234375
             double "rtx:indirectDiffuse:maxRayUnexposedIntensity" = 6399.9990234375
@@ -40,7 +41,7 @@
         }
     }
     defaultPrim = "World"
-    endTimeCode = 100
+    endTimeCode = 3600
     metersPerUnit = 0.01
     startTimeCode = 0
     timeCodesPerSecond = 60
@@ -49,9 +50,7 @@
 
 def Xform "World"
 {
-    def Xform "Xform" (
-        displayName = "PlayerSpawnPoint_01"
-    )
+    def Xform "PlayerSpawnPoint_01"
     {
         double3 xformOp:rotateXYZ = (0, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
@@ -60,19 +59,23 @@ def Xform "World"
     }
 
     def Mesh "Cube" (
-        prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+        prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI", "MaterialBindingAPI"]
         displayName = "Floor"
     )
     {
         float3[] extent = [(-50, -50, -50), (50, 50, 50)]
         int[] faceVertexCounts = [4, 4, 4, 4, 4, 4]
         int[] faceVertexIndices = [0, 1, 3, 2, 4, 6, 7, 5, 6, 2, 3, 7, 4, 5, 1, 0, 4, 0, 2, 6, 5, 7, 3, 1]
+        rel material:binding = </World/Looks/Asphalt> (
+            bindMaterialAs = "weakerThanDescendants"
+        )
         normal3f[] normals = [(0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, -1), (0, 0, -1), (0, 0, -1), (0, 0, -1), (0, 1, 0), (0, 1, 0), (0, 1, 0), (0, 1, 0), (0, -1, 0), (0, -1, 0), (0, -1, 0), (0, -1, 0), (-1, 0, 0), (-1, 0, 0), (-1, 0, 0), (-1, 0, 0), (1, 0, 0), (1, 0, 0), (1, 0, 0), (1, 0, 0)] (
             interpolation = "faceVarying"
         )
         uniform token physics:approximation = "none"
         bool physics:collisionEnabled = 1
         point3f[] points = [(-50, -50, 50), (50, -50, 50), (-50, 50, 50), (50, 50, 50), (-50, -50, -50), (50, -50, -50), (-50, 50, -50), (50, 50, -50)]
+        bool primvars:doNotCastShadows = 0
         texCoord2f[] primvars:st = [(0, 0), (1, 0), (1, 1), (0, 1), (1, 0), (1, 1), (0, 1), (0, 0), (0, 1), (0, 0), (1, 0), (1, 1), (0, 0), (1, 0), (1, 1), (0, 1), (0, 0), (1, 0), (1, 1), (0, 1), (1, 0), (1, 1), (0, 1), (0, 0)] (
             interpolation = "faceVarying"
         )
@@ -83,74 +86,10 @@ def Xform "World"
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
-    def Xform "Environment"
+    def "Environment" (
+        prepend references = @../environment/dynamic_environment.usda@
+    )
     {
-        def Xform "sky" (
-            prepend references = @https://omniverse-content-production.s3.us-west-2.amazonaws.com/Environments/2024_1/DomeLights/Dynamic/CumulusLight.usd@
-        )
-        {
-            float3 xformOp:rotateZYX = (0, 0, 0)
-
-            over "AxisNorth"
-            {
-                double3 xformOp:rotateZYX = (0, 0, 0)
-
-                over "AxisLatitude"
-                {
-                    double3 xformOp:rotateZYX = (0, 0, 51.426)
-
-                    over "AxisSHA"
-                    {
-                        double3 xformOp:rotateZYX = (256.3934655999612, 0, 0)
-
-                        over "AxisDeclination"
-                        {
-                            double3 xformOp:rotateZYX = (0, 0, 7.999834338981633)
-
-                            over "DistantLight"
-                            {
-                                color3f inputs:color = (0.7423431, 0.62958664, 0.5119833)
-                                float inputs:intensity = 5000
-                            }
-                        }
-                    }
-                }
-
-                over "AxisAzimuth"
-                {
-                    double3 xformOp:rotateZYX = (0, -95.65801753838966, 0)
-
-                    over "AxisElevation"
-                    {
-                        double3 xformOp:rotateZYX = (0, 0, 14.71803360499852)
-                    }
-                }
-            }
-
-            over "DomeLight"
-            {
-                float3 xformOp:rotateZYX = (270, 0, 0)
-            }
-
-            over "Looks"
-            {
-                over "SkyMaterial"
-                {
-                    over "Shader"
-                    {
-                        float inputs:Azimuth = -95.65802
-                        float inputs:DayOfYear = 100
-                        float inputs:Declination = 7.9998345
-                        float inputs:Elevation = 14.718034
-                        float inputs:Latitude = 51.426
-                        float inputs:Longitude = -0.985
-                        float inputs:NorthOrientation = 0
-                        float inputs:SHA = -76.39346
-                        float inputs:TimeOfDay = 6.93
-                    }
-                }
-            }
-        }
     }
 
     def Mesh "Sphere" (
@@ -172,6 +111,31 @@ def Xform "World"
         double3 xformOp:scale = (1, 1, 1)
         double3 xformOp:translate = (46.020816802978516, 4562.551767875472, -64.88954162597656)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def Scope "Looks"
+    {
+        def Material "Asphalt"
+        {
+            token outputs:mdl:displacement.connect = </World/Looks/Asphalt/Shader.outputs:out>
+            token outputs:mdl:surface.connect = </World/Looks/Asphalt/Shader.outputs:out>
+            token outputs:mdl:volume.connect = </World/Looks/Asphalt/Shader.outputs:out>
+
+            def Shader "Shader"
+            {
+                uniform token info:implementationSource = "sourceAsset"
+                uniform asset info:mdl:sourceAsset = @https://omniverse-content-production.s3.us-west-2.amazonaws.com/Materials/2023_2_1/Base/Natural/Asphalt.mdl@
+                uniform token info:mdl:sourceAsset:subIdentifier = "Asphalt"
+                float2 inputs:detail_texture_scale = (1, 1)
+                bool inputs:project_uvw = 1
+                float2 inputs:texture_scale = (1, 1)
+                int inputs:uv_space_index = 0
+                bool inputs:world_or_object = 0
+                token outputs:out (
+                    renderType = "material"
+                )
+            }
+        }
     }
 }
 

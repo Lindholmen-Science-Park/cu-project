@@ -244,7 +244,16 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive }) => {
 						}
 					}}
 				>
-					<div className="chat-header">Virtual Tour Guide</div>
+					<div className="chat-header">
+						<span>Virtual Tour Guide</span>
+						<button 
+							className="chat-close-btn"
+							onClick={() => setOpen(false)}
+							aria-label="Close chat"
+						>
+							×
+						</button>
+					</div>
 					<div className="chat-body" ref={chatBodyRef}>
 						{messages.map((m, i) => (
 							<div key={i} className={`msg ${m.role}`}>
