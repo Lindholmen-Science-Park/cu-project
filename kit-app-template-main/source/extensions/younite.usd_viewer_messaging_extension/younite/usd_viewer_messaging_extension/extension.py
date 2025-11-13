@@ -16,6 +16,7 @@ from .messaging_router import MessagingRouter
 from .services.kit_services.fog_service import FogService
 from .services.kit_services.camera_service import CameraService
 from .services.kit_services.weather_service import WeatherService
+from .services.kit_services.teleport_service import TeleportService
 from .services.kit_services.raycast_service import RaycastService
 from .services.kit_services.marker_placement_service import MarkerPlacementService
 from .services.api_services.pick_request_service import PickRequestService
@@ -115,7 +116,8 @@ class Extension(omni.ext.IExt):
             def reset_movement_rotation():
                 if hasattr(self, '_movement_controller') and self._movement_controller:
                     self._movement_controller.reset_rotation_state()
-            self._camera_service = CameraService(self._stage_manager, movement_controller_reset_callback=reset_movement_rotation)
+            self._teleport_service = TeleportService(movement_controller_reset_callback=reset_movement_rotation)
+            self._camera_service = CameraService(self._stage_manager, movement_controller_reset_callback=reset_movement_rotation, teleport_service=self._teleport_service)
             self._weather_service = WeatherService()
             
             # Initialize raycast and marker services
@@ -258,8 +260,14 @@ class Extension(omni.ext.IExt):
                     name = payload.get('location_name')
                     # Prefer coordinates if provided
                     if pos and all(k in pos for k in ('x','y','z')):
-                        self._teleport_to(float(pos['x']), float(pos['y']), float(pos['z']))
-                        print(f"[AI] ✓ Teleported to coordinates: {pos}")
+                        if hasattr(self, '_teleport_service') and self._teleport_service:
+                            ok = self._teleport_service.teleport_to_coordinates(float(pos['x']), float(pos['y']), float(pos['z']))
+                            if ok:
+                                print(f"[AI] ✓ Teleported to coordinates: {pos}")
+                            else:
+                                print(f"[AI] ⚠️ Teleport to coordinates failed: {pos}")
+                        else:
+                            print(f"[AI] ⚠️ TeleportService unavailable; cannot teleport")
                     else:
                         # TODO: geocode location_name to coordinates; for now, ignore
                         print(f"[AI] ⚠️ location_name provided but no coords: {name}")
@@ -313,14 +321,14 @@ class Extension(omni.ext.IExt):
                         except Exception:
                             print(f"[AI] User accepted navigation to {spawnpoint_name}")
                         return
-                    if hasattr(self, "_camera_service") and self._camera_service:
-                        ok = self._camera_service._teleport_player_to_spawn_point(spawnpoint_name)
+                    if hasattr(self, "_teleport_service") and self._teleport_service:
+                        ok = self._teleport_service.teleport_to_spawn_point(spawnpoint_name)
                         if not ok:
                             print(f"[AI] ⚠️ Teleport to '{spawnpoint_name}' failed (spawnpoint not found?)")
                         else:
                             print(f"[AI] ✓ Teleported to spawnpoint: {spawnpoint_name}")
                     else:
-                        print("[AI] ⚠️ CameraService unavailable; cannot teleport to spawnpoint")
+                        print("[AI] ⚠️ TeleportService unavailable; cannot teleport to spawnpoint")
                 except Exception as e:
                     print(f"[AI] ❌ spawnpoint teleport handler error: {e}")
 
@@ -2245,36 +2253,6 @@ class Extension(omni.ext.IExt):
             traceback.print_exc()
             return False
 
-    def _teleport_to(self, x: float, y: float, z: float):
-        try:
-            cct = getattr(self, '_nv_cct_interface', None)
-            cct_path = getattr(self, '_player_character_path', "/PlayerCharacter")
-            if not cct:
-                print("[AI] No CCT interface available; cannot teleport")
-                return False
-            # Cache availability of teleport-like API to avoid spamming
-            if not hasattr(self, "_cct_teleport_method"):
-                self._cct_teleport_method = None
-                for method in ("teleport", "set_position", "warp"):
-                    if hasattr(cct, method):
-                        self._cct_teleport_method = method
-                        break
-                if self._cct_teleport_method is None:
-                    # Print once, then stay quiet
-                    print("[AI] Teleport APIs not available on CCT")
-                    return False
-            if self._cct_teleport_method is None:
-                return False
-            try:
-                getattr(cct, self._cct_teleport_method)(str(cct_path), float(x), float(y), float(z))
-                return True
-            except Exception:
-                # Quietly ignore runtime failures; method probing already done
-                return False
-            return False
-        except Exception as e:
-            print(f"[AI] Teleport failure: {e}")
-            return False
 
     def _drive_cct_move_with_local_input(self, dt: float, movement_state: dict):
         """Drive CCT movement using control_state.inputs (Composer method) when CharacterController is active.
