@@ -64,6 +64,28 @@ class CameraService:
             carb.log_error(f"Error accessing CCT interface: {e}")
             return False
     
+    def move_player_to_spawnpoint(self, spawn_point_name: str, apply_gravity: "bool | None" = None) -> bool:
+        """
+        Public API: Move player character to a spawn point and optionally set gravity.
+        
+        Args:
+            spawn_point_name: Name of the spawn point to move to.
+            apply_gravity: If True/False, explicitly enable/disable gravity after move.
+                           If None, gravity state is left unchanged.
+        
+        Returns:
+            True if teleport succeeded, False otherwise.
+        """
+        ok = self._teleport_player_to_spawn_point(spawn_point_name)
+        if not ok:
+            return False
+        if apply_gravity is not None:
+            try:
+                self._set_player_gravity(bool(apply_gravity))
+            except Exception:
+                pass
+        return True
+    
     def _teleport_player_to_spawn_point(self, spawn_point_name: str) -> bool:
         """
         Teleport the player character to a spawn point by applying its transform.
@@ -220,12 +242,18 @@ class CameraService:
             cct = self._get_cct_interface()
             if cct:
                 try:
+                    # Prefer teleport; fallback to set_position or warp across API variants
+                    px = float(spawn_translate[0]); py = float(spawn_translate[1]); pz = float(spawn_translate[2])
+                    path_str = str(player_path)
                     if hasattr(cct, 'teleport'):
-                        cct.teleport(player_path, spawn_translate[0], spawn_translate[1], spawn_translate[2])
-                        carb.log_info(f"✓ CCT teleported to position: ({spawn_translate[0]:.2f}, {spawn_translate[1]:.2f}, {spawn_translate[2]:.2f})")
+                        cct.teleport(path_str, px, py, pz)
+                        carb.log_info(f"✓ CCT teleported to position: ({px:.2f}, {py:.2f}, {pz:.2f})")
                     elif hasattr(cct, 'set_position'):
-                        cct.set_position(player_path, spawn_translate[0], spawn_translate[1], spawn_translate[2])
-                        carb.log_info(f"✓ CCT positioned at: ({spawn_translate[0]:.2f}, {spawn_translate[1]:.2f}, {spawn_translate[2]:.2f})")
+                        cct.set_position(path_str, px, py, pz)
+                        carb.log_info(f"✓ CCT positioned at: ({px:.2f}, {py:.2f}, {pz:.2f})")
+                    elif hasattr(cct, 'warp'):
+                        cct.warp(path_str, px, py, pz)
+                        carb.log_info(f"✓ CCT warped to position: ({px:.2f}, {py:.2f}, {pz:.2f})")
                 except Exception as e:
                     carb.log_info(f"CCT teleport not available, using USD transform: {e}")
             
@@ -362,14 +390,12 @@ class CameraService:
             self._player_character_path = resolved_player_path
 
             if view_type == "firstPerson":
-                # Teleport to a default spawn and enable gravity
-                self._teleport_player_to_spawn_point("PlayerSpawnPoint_01")
-                self._set_player_gravity(True)
+                # Teleport to a default spawn and enable gravity via reusable API
+                self.move_player_to_spawnpoint("PlayerSpawnPoint_01", apply_gravity=True)
                 camera_path = f"{resolved_player_path}/first_person_camera"
             elif view_type == "birdEye":
-                # Teleport to a high spawn and disable gravity
-                self._teleport_player_to_spawn_point("PlayerSpawnPoint_02")
-                self._set_player_gravity(False)
+                # Teleport to a high spawn and disable gravity via reusable API
+                self.move_player_to_spawnpoint("PlayerSpawnPoint_02", apply_gravity=False)
                 camera_path = f"{resolved_player_path}/first_person_camera"
             else:
                 carb.log_warn(f"Unknown view type: {view_type}")

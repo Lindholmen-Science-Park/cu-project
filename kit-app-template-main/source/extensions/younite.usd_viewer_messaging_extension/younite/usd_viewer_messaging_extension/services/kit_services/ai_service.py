@@ -5,7 +5,7 @@ import carb
 import carb.eventdispatcher
 import urllib.request
 import urllib.error
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Optional, Tuple, Callable
 
 
 class _LLMClient:
@@ -58,7 +58,7 @@ class _LLMClient:
 
 
 class AIService:
-    def __init__(self):
+    def __init__(self, teleport_to_spawnpoint_cb: Optional[Callable[[str], bool]] = None):
         self._ed = carb.eventdispatcher.get_eventdispatcher()
         self._llm = _LLMClient()
         print(f"[AI] Service initialized (provider={self._llm.provider or 'none'}, model={self._llm.model})")
@@ -73,6 +73,8 @@ class AIService:
         # Simple per-session memory for follow-ups like "take me there then"
         # Maps session_id -> {"last_poi_id": str}
         self._session_memory: Dict[str, Dict[str, Any]] = {}
+        # Optional direct-teleport callback provided by the extension (preferred when CCT active)
+        self._teleport_cb: Optional[Callable[[str], bool]] = teleport_to_spawnpoint_cb
 
     def _emit(self, event_name: str, payload: dict):
         # Local event
@@ -286,7 +288,7 @@ class AIService:
                 pass
 
             if str(should_move).lower() == "true" or bool(should_move):
-                # Rule 3: should_move true -> teleport immediately to spawnpoint and send description
+                # Rule 3: should_move true -> emit a single teleport event handled by the router
                 try:
                     self._emit("teleportToSpawnpoint", {"spawnpointName": spawnpoint_name, "poiId": poi_id_str})
                 except Exception as e:

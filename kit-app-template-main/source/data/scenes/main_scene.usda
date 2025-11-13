@@ -93,7 +93,6 @@ def Xform "World"
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
-
     def "City_tile_01" (
         prepend payload = @../environment/city/City_tile_01/City_tile_01.usda@
     )
@@ -141,6 +140,14 @@ def Xform "World"
         double3 xformOp:translate = (-430371.6378799835, -91.33196493946525, -227500.88774652645)
         double3 xformOp:translate:pivot = (435909.02, 4785.855457763672, 237552.953125)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+
+        over "_0086_CU_DT_8km2_Terrain_Generation" (
+            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+        )
+        {
+            uniform token physics:approximation = "none"
+            bool physics:collisionEnabled = 1
+        }
     }
 
     def "City_tile_04" (
@@ -758,6 +765,22 @@ def Xform "World"
         double3 xformOp:scale = (1, 1, 1)
         double3 xformOp:translate = (-5099.434602364263, 28897.659350295104, -52640.23456993764)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateYXZ", "xformOp:scale"]
+    }
+
+    def Xform "spawnpoint_poi_gothia_towers"
+    {
+        double3 xformOp:rotateXYZ = (0, -33.6, 0)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (1384.3858300000386, 554.0064986750767, 18699.464561869907)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def Xform "spawnpoint_poi_skandinavium"
+    {
+        double3 xformOp:rotateXYZ = (0, -144.76279851329397, 0)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-10032.508349293214, 504.7491079155037, -12781.623282846354)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
     def Xform "Environment"

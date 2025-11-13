@@ -36,6 +36,10 @@ class MessagingRouter:
             "fogControlRequest": self._on_fog_control,
             "physicsControlRequest": self._on_physics_control,
             "cameraViewSwitchRequest": self._on_camera_view_switch,
+            # Spawnpoint teleport (same path for accepted and direct moves)
+            "teleportToSpawnpoint": self._on_spawnpoint_teleport,
+            "chat.moveToSpawnpoint": self._on_spawnpoint_teleport,
+            "chat.moveAccepted": self._on_spawnpoint_teleport,
             "switchScene": self._on_switch_scene,
             "resetStage": self._on_reset_camera,
             # AI chat (mirror old-method routing like movement speed)
@@ -211,6 +215,34 @@ class MessagingRouter:
             self._camera_service.reset_camera()
         except Exception as e:
             carb.log_error(f"Reset camera error: {e}")
+
+    def _on_spawnpoint_teleport(self, event: carb.events.IEvent):
+        try:
+            if not self._camera_service:
+                carb.log_warn("[AI] CameraService not available; cannot teleport to spawnpoint")
+                return
+            raw_payload = getattr(event, 'payload', None) or {}
+            # Normalize wrapped payloads from WebRTC/AppStreamer
+            payload = raw_payload
+            if isinstance(raw_payload, dict) and 'event_type' in raw_payload and 'payload' in raw_payload:
+                payload = raw_payload.get('payload', {}) or {}
+            if not isinstance(payload, dict):
+                payload = {}
+            # Resolve spawnpoint name from spawnpointName or poiId
+            name = str(payload.get("spawnpointName") or "").strip()
+            poi_id = str(payload.get("poiId") or "").strip()
+            if not name and poi_id:
+                name = f"spawnpoint_{poi_id}"
+            if not name:
+                carb.log_warn("[AI] teleportToSpawnpoint/chat.moveToSpawnpoint missing spawnpointName/poiId")
+                return
+            ok = self._camera_service.move_player_to_spawnpoint(name, apply_gravity=None)
+            if ok:
+                carb.log_info(f"[AI] ✓ Teleported to spawnpoint via router: {name}")
+            else:
+                carb.log_warn(f"[AI] ⚠️ Teleport to '{name}' failed via router (spawnpoint not found or CCT unavailable)")
+        except Exception as e:
+            carb.log_error(f"[AI] spawnpoint teleport router error: {e}")
 
     def _on_switch_scene(self, event: carb.events.IEvent):
         """Handle scene switch requests from the web UI."""

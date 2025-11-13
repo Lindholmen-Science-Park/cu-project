@@ -32,6 +32,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive }) => {
 	const sessionIdRef = useRef<string>(`sess_${Math.random().toString(36).slice(2)}`);
 	const inputRef = useRef<HTMLInputElement>(null);
 	const chatPanelRef = useRef<HTMLDivElement>(null);
+	const chatBodyRef = useRef<HTMLDivElement>(null);
 	const isInputFocusedRef = useRef<boolean>(false);
 
 	useEffect(() => {
@@ -92,6 +93,19 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive }) => {
 			((window as any).sendCustomMessage as any)('movementInputControl', { enabled: true });
 		}
 	}, [open]);
+
+	// Auto-scroll chat to bottom when messages or typing indicator change
+	useEffect(() => {
+		if (!open) return;
+		const el = chatBodyRef.current;
+		if (!el) return;
+		// Defer to next frame to ensure DOM has rendered new nodes
+		requestAnimationFrame(() => {
+			try {
+				el.scrollTop = el.scrollHeight;
+			} catch {}
+		});
+	}, [messages, typing, open]);
 
 	const send = () => {
 		console.log('🟢 send() function called!');
@@ -175,13 +189,20 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive }) => {
 		});
 		// Notify backend that user accepted navigation and then request teleport
 		try {
+			const fallbackSpawn = m.spawnpointName || (m.poiId ? `spawnpoint_${m.poiId}` : undefined);
+			console.log('[Chat] YES clicked → sending acceptance + teleport', { poiId: m.poiId, spawnpointName: m.spawnpointName, fallbackSpawn });
 			if ((window as any).sendCustomMessage) {
 				((window as any).sendCustomMessage as any)('chat.moveAccepted', {
 					poiId: m.poiId,
-					spawnpointName: m.spawnpointName,
+					spawnpointName: fallbackSpawn,
 				});
 				((window as any).sendCustomMessage as any)('chat.moveToSpawnpoint', {
-					spawnpointName: m.spawnpointName,
+					spawnpointName: fallbackSpawn,
+					poiId: m.poiId,
+				});
+				// Extra compatibility event (same as AI immediate-move path)
+				((window as any).sendCustomMessage as any)('teleportToSpawnpoint', {
+					spawnpointName: fallbackSpawn,
 					poiId: m.poiId,
 				});
 			}
@@ -224,7 +245,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive }) => {
 					}}
 				>
 					<div className="chat-header">Virtual Tour Guide</div>
-					<div className="chat-body">
+					<div className="chat-body" ref={chatBodyRef}>
 						{messages.map((m, i) => (
 							<div key={i} className={`msg ${m.role}`}>
 								<div className="bubble">{m.text}</div>
