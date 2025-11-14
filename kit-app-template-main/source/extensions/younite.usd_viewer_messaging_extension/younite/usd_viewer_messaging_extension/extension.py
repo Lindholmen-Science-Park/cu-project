@@ -19,6 +19,7 @@ from .services.kit_services.weather_service import WeatherService
 from .services.kit_services.teleport_service import TeleportService
 from .services.kit_services.raycast_service import RaycastService
 from .services.kit_services.marker_placement_service import MarkerPlacementService
+from .services.kit_services.geo_data_service import GeoDataService
 from .services.api_services.pick_request_service import PickRequestService
 from .stage_readiness import stage_readiness
 import omni.ext
@@ -124,6 +125,9 @@ class Extension(omni.ext.IExt):
             self._marker_service = MarkerPlacementService()
             self._raycast_service = RaycastService(self._raycast_interface, marker_placement_service=self._marker_service)
             self._pick_request_service = PickRequestService(self._raycast_service, marker_placement_service=self._marker_service)
+            
+            # Initialize geo data service for POI visualization
+            self._geo_data_service = GeoDataService()
             # Register legacy messaging outbound event types so AppStreamer forwards them
             # Legacy messaging registration removed (using modern Events 2.0 bridge only)
             try:
@@ -867,6 +871,48 @@ class Extension(omni.ext.IExt):
             print("=" * 60)
             print("✅ Initialization complete - player ready!")
             print("=" * 60)
+            
+            # Load geo-referenced POI data
+            try:
+                if hasattr(self, '_geo_data_service') and self._geo_data_service:
+                    import os
+                    from pathlib import Path
+                    
+                    # Find source/data directory by ascending directory tree
+                    def find_source_data_dir():
+                        """Find source/data directory by ascending from current file location."""
+                        probe = Path(__file__).resolve()
+                        for _ in range(10):  # Try up to 10 levels up
+                            # Check if we're in a 'source' directory
+                            if probe.name == "source" and (probe / "data").exists():
+                                return probe / "data"
+                            # Also check if 'data' exists at current level
+                            data_dir = probe / "data"
+                            if data_dir.exists() and (data_dir / "geo_layer").exists():
+                                return data_dir
+                            # Check if we're in kit-app-template-main
+                            if probe.name == "kit-app-template-main" and (probe / "source" / "data").exists():
+                                return probe / "source" / "data"
+                            parent = probe.parent
+                            if parent == probe:  # Reached root
+                                break
+                            probe = parent
+                        return None
+                    
+                    data_dir = find_source_data_dir()
+                    if data_dir:
+                        geo_json_path = data_dir / "geo_layer" / "example_geo_data.json"
+                        if geo_json_path.exists():
+                            print(f"[GEO_DATA] Loading POI data from {geo_json_path}")
+                            self._geo_data_service.load_and_create_pois(str(geo_json_path), plane_height=50.0)
+                        else:
+                            print(f"[GEO_DATA] ⚠️ Geo data file not found: {geo_json_path}")
+                    else:
+                        print(f"[GEO_DATA] ⚠️ Could not find source/data directory")
+            except Exception as e:
+                print(f"[GEO_DATA] ⚠️ Error loading geo data: {e}")
+                import traceback
+                traceback.print_exc()
             
             self._initialization_in_progress = False
             self._initialization_complete = True  # Mark initialization as complete
