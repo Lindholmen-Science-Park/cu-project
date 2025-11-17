@@ -33,6 +33,9 @@ interface UIControlsProps {
     // Marker Placement
     markerPlacementEnabled: boolean;
     onMarkerPlacementToggle: () => void;
+    // POI Markers
+    poiMarkersVisible: boolean;
+    onPoiMarkersToggle: () => void;
     // Scene switching
     onSceneSwitch?: (sceneId: string) => void;
 }
@@ -51,6 +54,8 @@ const UIControls: React.FC<UIControlsProps> = ({
     onEnvironmentalLightToggle,
     markerPlacementEnabled,
     onMarkerPlacementToggle,
+    poiMarkersVisible,
+    onPoiMarkersToggle,
     onSceneSwitch
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -233,6 +238,27 @@ const UIControls: React.FC<UIControlsProps> = ({
 									</div>
 									<span>
 										{markerPlacementEnabled ? 'Disable Markers' : 'Enable Markers'}
+									</span>
+								</button>
+							</div>
+						</div>
+
+						{/* POI Markers Toggle */}
+						<div className="controls-menu-section">
+							<h3 className="controls-menu-title">POI Markers</h3>
+							<div className="controls-menu-buttons">
+								<button
+									className={`controls-menu-button ${poiMarkersVisible ? 'active' : ''}`}
+									onClick={() => {
+										onPoiMarkersToggle();
+										setIsMenuOpen(false);
+									}}
+								>
+									<div className="controls-button-icon">
+										{poiMarkersVisible ? '🗺️' : '🚫'}
+									</div>
+									<span>
+										{poiMarkersVisible ? 'Hide POI Markers' : 'Show POI Markers'}
 									</span>
 								</button>
 							</div>

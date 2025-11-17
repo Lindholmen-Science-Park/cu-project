@@ -10,7 +10,7 @@ class MessagingRouter:
     event subscriptions and handler mapping in one place.
     """
 
-    def __init__(self, *, fog_service=None, camera_service=None, weather_service=None, ai_service=None, stage_manager=None, extension_instance=None, pick_request_service=None):
+    def __init__(self, *, fog_service=None, camera_service=None, weather_service=None, ai_service=None, stage_manager=None, extension_instance=None, pick_request_service=None, geo_data_service=None):
         self._subscriptions = []
         self._fog_service = fog_service
         self._camera_service = camera_service
@@ -19,6 +19,7 @@ class MessagingRouter:
         self._stage_manager = stage_manager
         self._extension_instance = extension_instance  # Store extension instance for movement speed control
         self._pick_request_service = pick_request_service
+        self._geo_data_service = geo_data_service
 
         # Queue sky-control requests that arrive before the stage is ready
         self._pending_sky_controls = []
@@ -53,6 +54,8 @@ class MessagingRouter:
             "pickRequest": self._on_pick_request,
             # Marker placement toggle
             "markerPlacementToggle": self._on_marker_placement_toggle,
+            # POI markers toggle
+            "poiMarkersToggle": self._on_poi_markers_toggle,
         }
 
         for event_name, handler in handlers.items():
@@ -519,6 +522,46 @@ class MessagingRouter:
                 carb.log_warn(f"[ROUTER] ⚠️ Pick request service not available for marker placement toggle")
         except Exception as e:
             carb.log_error(f"[ROUTER] ❌ Marker placement toggle handler error: {e}")
+            import traceback
+            traceback.print_exc()
+
+    def _on_poi_markers_toggle(self, event: carb.events.IEvent):
+        """Handle POI markers visibility toggle request from web viewer"""
+        try:
+            # Extract payload
+            raw_payload = getattr(event, 'payload', None)
+            
+            # Normalize payload (support full wrapper and filtered message formats)
+            payload = raw_payload
+            if isinstance(raw_payload, dict):
+                # Prefer explicit inner payload if present
+                if 'event_type' in raw_payload and 'payload' in raw_payload:
+                    payload = raw_payload.get('payload', {})
+                else:
+                    # Filter out internal fields (e.g., _Sender, _Event)
+                    filtered = {k: v for k, v in raw_payload.items() if not str(k).startswith('_') and k != 'event_type'}
+                    payload = filtered or raw_payload
+            else:
+                payload = raw_payload or {}
+            
+            # Extract enabled state (default to True if not specified)
+            enabled = payload.get('enabled', True)
+            if not isinstance(enabled, bool):
+                enabled = bool(enabled)
+            
+            # Forward to geo data service if available
+            if self._geo_data_service:
+                try:
+                    self._geo_data_service.set_poi_markers_visible(enabled)
+                    carb.log_info(f"[ROUTER] ✓ POI markers {'visible' if enabled else 'hidden'}")
+                except Exception as e:
+                    carb.log_error(f"[ROUTER] ❌ Error toggling POI markers: {e}")
+                    import traceback
+                    traceback.print_exc()
+            else:
+                carb.log_warn(f"[ROUTER] ⚠️ Geo data service not available for POI markers toggle")
+        except Exception as e:
+            carb.log_error(f"[ROUTER] ❌ POI markers toggle handler error: {e}")
             import traceback
             traceback.print_exc()
 

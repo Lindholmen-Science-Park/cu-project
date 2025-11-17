@@ -152,6 +152,7 @@ class Extension(omni.ext.IExt):
                 stage_manager=self._stage_manager,
                 extension_instance=self,  # Pass extension instance for movement speed control
                 pick_request_service=self._pick_request_service,
+                geo_data_service=self._geo_data_service,
             )
             print("Messaging router and services initialized")
             

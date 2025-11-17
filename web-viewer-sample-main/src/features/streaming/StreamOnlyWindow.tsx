@@ -65,6 +65,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [showEnvironmentalLight, setShowEnvironmentalLight] = useState(false);
     const [fogIntensity, setFogIntensity] = useState(0.0); // Default to disabled (slider at 0)
     const [markerPlacementEnabled, setMarkerPlacementEnabled] = useState(false); // Default to disabled
+    const [poiMarkersVisible, setPoiMarkersVisible] = useState(false); // Default to hidden
     // Sky controls state - initialized from mastah.usda defaults
     const [timeOfDay, setTimeOfDay] = useState(14.0); // Default 14:00 (2 PM) - good visibility
     const [dayOfYear, setDayOfYear] = useState(100); // Default day 100
@@ -237,6 +238,23 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         (window as any).sendCustomMessage?.(message.event_type, message.payload);
         console.log('Marker placement toggle message sent:', message);
     }, [markerPlacementEnabled]);
+
+    // POI markers toggle handler
+    const handlePoiMarkersToggle = useCallback(() => {
+        const newState = !poiMarkersVisible;
+        setPoiMarkersVisible(newState);
+        console.log(`POI markers ${newState ? 'visible' : 'hidden'}`);
+        
+        // Send POI markers toggle message to Omniverse
+        const message = {
+            event_type: 'poiMarkersToggle',
+            payload: {
+                enabled: newState
+            }
+        };
+        (window as any).sendCustomMessage?.(message.event_type, message.payload);
+        console.log('POI markers toggle message sent:', message);
+    }, [poiMarkersVisible]);
 
     // Sky control handlers
     const handleTimeOfDayChange = useCallback((time: number) => {
@@ -484,6 +502,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onEnvironmentalLightToggle={handleEnvironmentalLightToggle}
                     markerPlacementEnabled={markerPlacementEnabled}
                     onMarkerPlacementToggle={handleMarkerPlacementToggle}
+                    poiMarkersVisible={poiMarkersVisible}
+                    onPoiMarkersToggle={handlePoiMarkersToggle}
                     onSceneSwitch={handleSceneSwitch}
                 />
                 

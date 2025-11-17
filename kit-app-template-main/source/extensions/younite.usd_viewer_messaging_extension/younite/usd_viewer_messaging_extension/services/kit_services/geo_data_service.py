@@ -62,7 +62,7 @@ class GeoDataService:
                 # Try importing
                 import geo_utils
                 self._geo_utils_path = "geo_utils"
-                carb.log_info(f"[GEO_DATA] Successfully imported geo_utils from {data_dir}")
+                print(f"[GEO_DATA] Successfully imported geo_utils from {data_dir}")
                 return geo_utils.lat_lon_to_scene_coords
             except ImportError as e:
                 carb.log_error(f"[GEO_DATA] Failed to import geo_utils: {e}")
@@ -97,7 +97,7 @@ class GeoDataService:
             with open(json_file, 'r', encoding='utf-8') as f:
                 data = json.load(f)
             
-            carb.log_info(f"[GEO_DATA] ✓ Loaded geo data from {json_path}")
+            print(f"[GEO_DATA] ✓ Loaded geo data from {json_path}")
             return data
             
         except Exception as e:
@@ -146,7 +146,7 @@ class GeoDataService:
             # So we use height_offset=0 and let the parent transform handle the plane height
             x, y, z = lat_lon_to_scene_coords(lat, lon, height_offset)
             
-            carb.log_info(f"[GEO_DATA] Converting POI '{name}': lat={lat}, lon={lon} -> scene coords ({x:.2f}, {y:.2f}, {z:.2f})")
+            print(f"[GEO_DATA] Converting POI '{name}': lat={lat}, lon={lon} -> scene coords ({x:.2f}, {y:.2f}, {z:.2f})")
             
             # Ensure POIs parent exists
             pois_parent = stage.GetPrimAtPath(self._pois_parent_path)
@@ -163,7 +163,7 @@ class GeoDataService:
                     UsdGeom.Xform.Define(stage, "/World/GeoDataLayer")
                 
                 UsdGeom.Xform.Define(stage, self._pois_parent_path)
-                carb.log_info(f"[GEO_DATA] Created POIs parent at {self._pois_parent_path}")
+                print(f"[GEO_DATA] Created POIs parent at {self._pois_parent_path}")
             
             # Create POI Xform
             poi_path = f"{self._pois_parent_path}/{poi_id}"
@@ -230,19 +230,19 @@ class GeoDataService:
                 if imageable:
                     imageable.MakeVisible()
                 
-                carb.log_info(f"[GEO_DATA] Created pole box at {pole_path} with size={DEFAULT_POLE_SIZE}, scale_y={scale_y:.2f}")
+                print(f"[GEO_DATA] Created pole box at {pole_path} with size={DEFAULT_POLE_SIZE}, scale_y={scale_y:.2f}")
             
-            # Make POI visible
+            # Make POI hidden by default (will be toggled via UI)
             imageable = UsdGeom.Imageable(poi_xform)
             if imageable:
-                imageable.MakeVisible()
+                imageable.MakeInvisible()
             
             # Verify the prim exists and is valid
             final_prim = stage.GetPrimAtPath(poi_path)
             if final_prim and final_prim.IsValid():
                 pole_prim = stage.GetPrimAtPath(pole_path)
                 if pole_prim and pole_prim.IsValid():
-                    carb.log_info(f"[GEO_DATA] ✓ Created POI marker '{name}' at ({x:.2f}, {y:.2f}, {z:.2f}), pole path: {pole_path}")
+                    print(f"[GEO_DATA] ✓ Created POI marker '{name}' at ({x:.2f}, {y:.2f}, {z:.2f}), pole path: {pole_path}")
                 else:
                     carb.log_warn(f"[GEO_DATA] ⚠️ POI created but pole prim not found at {pole_path}")
             else:
@@ -340,12 +340,12 @@ class GeoDataService:
                 if imageable:
                     imageable.MakeVisible()
             
-            # Make POI visible
+            # Make reference pole hidden by default (will be toggled via UI)
             imageable = UsdGeom.Imageable(pole_xform)
             if imageable:
-                imageable.MakeVisible()
+                imageable.MakeInvisible()
             
-            carb.log_info(f"[GEO_DATA] ✓ Created reference pole at scene (0, 0, 0)")
+            print(f"[GEO_DATA] ✓ Created reference pole at scene (0, 0, 0)")
             return pole_path
             
         except Exception as e:
@@ -374,10 +374,10 @@ class GeoDataService:
         
         # Create a test/reference pole directly at scene (0, 0, 0) - bypasses lat/lon conversion
         # This helps verify if the coordinate system is aligned correctly
-        carb.log_info("[GEO_DATA] Creating test reference pole at scene origin (0, 0, 0)")
+        print("[GEO_DATA] Creating test reference pole at scene origin (0, 0, 0)")
         test_pole_path = self._create_reference_pole_at_origin()
         if test_pole_path:
-            carb.log_info("[GEO_DATA] ✓ Created reference pole at scene origin")
+            print("[GEO_DATA] ✓ Created reference pole at scene origin")
         
         success_count = 0
         for poi_data in pois:
@@ -403,8 +403,53 @@ class GeoDataService:
             if marker_path:
                 success_count += 1
         
-        carb.log_info(f"[GEO_DATA] ✓ Created {success_count}/{len(pois)} POI markers")
+        print(f"[GEO_DATA] ✓ Created {success_count}/{len(pois)} POI markers")
         return success_count > 0
+    
+    def set_poi_markers_visible(self, visible: bool) -> bool:
+        """
+        Toggle visibility of all POI markers (including reference pole).
+        
+        Args:
+            visible: True to show markers, False to hide them
+        
+        Returns:
+            True if successful, False otherwise
+        """
+        try:
+            stage = omni.usd.get_context().get_stage()
+            if not stage:
+                carb.log_warn("[GEO_DATA] No stage available for POI visibility toggle")
+                return False
+            
+            # Toggle visibility of all loaded POIs
+            for poi_id, poi_path in self._loaded_pois.items():
+                prim = stage.GetPrimAtPath(poi_path)
+                if prim and prim.IsValid():
+                    imageable = UsdGeom.Imageable(prim)
+                    if imageable:
+                        if visible:
+                            imageable.MakeVisible()
+                        else:
+                            imageable.MakeInvisible()
+            
+            # Also toggle reference pole if it exists
+            reference_pole_path = f"{self._pois_parent_path}/ReferenceOrigin"
+            reference_prim = stage.GetPrimAtPath(reference_pole_path)
+            if reference_prim and reference_prim.IsValid():
+                imageable = UsdGeom.Imageable(reference_prim)
+                if imageable:
+                    if visible:
+                        imageable.MakeVisible()
+                    else:
+                        imageable.MakeInvisible()
+            
+            print(f"[GEO_DATA] ✓ POI markers {'shown' if visible else 'hidden'}")
+            return True
+            
+        except Exception as e:
+            carb.log_error(f"[GEO_DATA] ❌ Error toggling POI visibility: {e}")
+            return False
     
     def clear_pois(self):
         """Remove all created POI markers."""
@@ -419,7 +464,7 @@ class GeoDataService:
                     stage.RemovePrim(poi_path)
             
             self._loaded_pois.clear()
-            carb.log_info("[GEO_DATA] ✓ Cleared all POI markers")
+            print("[GEO_DATA] ✓ Cleared all POI markers")
             
         except Exception as e:
             carb.log_error(f"[GEO_DATA] ❌ Error clearing POIs: {e}")
