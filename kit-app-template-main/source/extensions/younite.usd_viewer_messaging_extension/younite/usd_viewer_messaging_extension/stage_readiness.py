@@ -7,6 +7,12 @@ class StageReadiness:
         self._assets_loaded = False
         self._timeline_started = False
         self._initialized = False
+        # Cache settings interface to avoid repeated acquisitions (performance optimization)
+        try:
+            import carb.settings
+            self._settings = carb.settings.get_settings()
+        except Exception:
+            self._settings = None
 
     # --- Setters updated by the Extension ---
     def mark_opened(self) -> None:
@@ -57,8 +63,7 @@ class StageReadiness:
 
     def _emit_settings(self) -> None:
         try:
-            import carb.settings
-            s = carb.settings.get_settings()
+            s = self._settings if self._settings else carb.settings.get_settings()
             s.set("/younite/stage/opened", self._opened)
             s.set("/younite/stage/assetsLoaded", self._assets_loaded)
             s.set("/younite/stage/timelineStarted", self._timeline_started)

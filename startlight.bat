@@ -23,7 +23,7 @@ echo ========================================
 echo SUCCESS: Streaming started (test_scene.usda, light settings)
 echo ========================================
 echo.
-echo   USD Viewer: test_scene_no_sky (no dynamic sky), 960x540, RT2, 20fps
+echo   USD Viewer: test_scene (dome light disabled), 960x540, RT2, 20fps
 echo   Web Viewer: browser interface
 echo.
 echo Run a full build once if needed: cd kit-app-template-main ^& repo.bat build

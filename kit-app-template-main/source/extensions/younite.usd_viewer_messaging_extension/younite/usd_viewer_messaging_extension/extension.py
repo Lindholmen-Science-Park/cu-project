@@ -42,6 +42,13 @@ class Extension(omni.ext.IExt):
         # Allow legacy messaging extension when present (used to route UI messages in local mode)
         # Movement remains on carb.input; custom UI uses messaging extension data-channel routing.
 
+        # Cache settings interface to avoid repeated acquisitions (performance optimization)
+        try:
+            import carb.settings
+            self._settings = carb.settings.get_settings()
+        except Exception:
+            self._settings = None
+        
         # Initialize retry flag for timeline start
         self._retry_timeline_start = False
         self._verify_timeline_retry = 0  # Counter for verifying timeline actually started
@@ -442,8 +449,7 @@ class Extension(omni.ext.IExt):
         
         # Ensure streaming/web viewer forwards input to Kit (keyboard/mouse)
         try:
-            import carb.settings
-            s = carb.settings.get_settings()
+            s = self._settings if self._settings else carb.settings.get_settings()
             # Route all keyboard input to the main app window
             s.set("/app/window/dockKeyboardInput", True)
             # Common WebRTC client settings
@@ -487,8 +493,7 @@ class Extension(omni.ext.IExt):
         try:
             # Set simulation settings to ensure physics runs with timeline
             try:
-                import carb.settings
-                settings = carb.settings.get_settings()
+                settings = self._settings if self._settings else carb.settings.get_settings()
                 settings.set("/app/runLoops/mainLoop/simulationEnabled", True)
                 print("Simulation enabled for main loop")
             except Exception as e:
@@ -809,8 +814,7 @@ class Extension(omni.ext.IExt):
             
             # Step 1: Set simulation settings
             try:
-                import carb.settings
-                settings = carb.settings.get_settings()
+                settings = self._settings if self._settings else carb.settings.get_settings()
                 settings.set("/app/runLoops/mainLoop/simulationEnabled", True)
                 print("✓ Simulation enabled")
             except Exception as e:
@@ -2002,8 +2006,7 @@ class Extension(omni.ext.IExt):
                         
                         # Also verify physics simulation is enabled
                         try:
-                            import carb.settings
-                            settings = carb.settings.get_settings()
+                            settings = self._settings if self._settings else carb.settings.get_settings()
                             sim_enabled = settings.get("/app/runLoops/mainLoop/simulationEnabled")
                             if sim_enabled:
                                 print(f"✓✓✓ Physics simulation fully verified and running")

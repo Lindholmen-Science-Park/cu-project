@@ -8,11 +8,18 @@ if not exist "repo.bat" (
     exit /b 1
 )
 
-echo Skipping build (assume project already built)...
+echo Building project...
+call repo.bat build
+if %ERRORLEVEL% neq 0 (
+    echo Build failed!
+    pause
+    exit /b 1
+)
+echo Build completed successfully!
 echo.
 
-echo Minimal mode for 3080: 960x540, RT2, no path tracing, no dynamic sky, 20fps.
-echo Scene: test_scene_no_sky.usda (dynamic sky disabled, simple sun only)
+echo Minimal mode for 3080: 960x540, RT2, no path tracing, dome light disabled, 20fps.
+echo Scene: test_scene.usda (dome light disabled via command line, simple sun only)
 echo.
 
 if "%MODEL%"=="" set MODEL=llama3.1-younite
@@ -24,7 +31,7 @@ REM RT2 (pt=false, rt2=true) = Real-Time 2.0 raster-style, much lighter than pat
 call repo.bat launch younite.usd_viewer_streaming.kit -- ^
  --no-window ^
  --enable omni.ujitso.client ^
- --/app/auto_load_usd=./source/data/scenes/test_scene_no_sky.usda ^
+ --/app/auto_load_usd=./source/data/scenes/test_scene.usda ^
  --/rtx/hydra/geometrystreaming/enabled=false ^
  --/UJITSO/enabled=false ^
  --/persistent/UJITSO/geometry=false ^
