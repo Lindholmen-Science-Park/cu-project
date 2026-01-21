@@ -18,7 +18,7 @@ if %ERRORLEVEL% neq 0 (
 echo Build completed successfully!
 echo.
 
-echo Minimal mode for 3080: 960x540, RT2, no path tracing, dome light disabled, 20fps.
+echo Normal resolution mode: 1920x1080, RT2, no path tracing, dome light disabled, 20fps.
 echo Scene: test_scene.usda (dome light disabled via command line, simple sun only)
 echo.
 
@@ -37,10 +37,10 @@ call repo.bat launch younite.usd_viewer_streaming.kit -- ^
  --/persistent/UJITSO/geometry=false ^
  --/persistent/rtx/modes/pt/enabled=false ^
  --/persistent/rtx/modes/rt2/enabled=true ^
- --/app/window/width=960 ^
- --/app/window/height=540 ^
- --/app/renderer/resolution/width=960 ^
- --/app/renderer/resolution/height=540 ^
+ --/app/window/width=1920 ^
+ --/app/window/height=1080 ^
+ --/app/renderer/resolution/width=1920 ^
+ --/app/renderer/resolution/height=1080 ^
  --/rtx/pathtracing/spp=1 ^
  --/rtx/pathtracing/totalSpp=32 ^
  --/rtx/pathtracing/maxBounces=1 ^
@@ -57,7 +57,8 @@ call repo.bat launch younite.usd_viewer_streaming.kit -- ^
  --/rtx-transient/resourcemanager/texturestreaming/streamingBudgetMB=50 ^
  --/app/rendergraph/maxFramesInFlight=1 ^
  --/app/rendergraph/targetFPS=20 ^
- --/persistent/app/viewport/defaults/tickRate=20
+ --/persistent/app/viewport/defaults/tickRate=20 ^
+ --/persistent/app/viewport/defaults/fillViewport=false
 
 set LAUNCH_EXIT_CODE=%ERRORLEVEL%
 

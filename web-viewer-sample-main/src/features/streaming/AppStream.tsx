@@ -12,7 +12,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { AppStreamer, StreamEvent, StreamProps, DirectConfig, GFNConfig, StreamType } from '@nvidia/omniverse-webrtc-streaming-library';
 import StreamConfig from '../../config/stream.config.json';
-import { connectBridge, emitEvent } from './bridge';
+// HTTP bridge removed - using AppStreamer.sendMessage() directly (Events 2.0 in Omniverse 109.0.2)
 // REMOVED: import MovementControls from './MovementControls';  // No longer needed - AppStreamer handles input automatically
 import InteractionButtons from '../ui/InteractionButtons';
 import ChatWidget from '../chat/ChatWidget';
@@ -259,16 +259,17 @@ const AppStream: React.FC<AppStreamProps> = ({
         try {
             handleCustomEvent(message);
         } catch {}
-        // With HTTP bridge, UI will receive SSE 'playerInteraction' events; avoid duplicate dispatch here.
+        // Events 2.0 messages from Kit are automatically forwarded via omni.kit.livestream.messaging
     }
 
-    // Bridge base URL (Kit omni.services HTTP server); default 8011 on localhost
-    const bridgeBaseUrl = `http://${(StreamConfig as any).local?.server || '127.0.0.1'}:8011`;
-
-    // Send custom messages (weather, interactions) via HTTP bridge
+    // Send custom messages via AppStreamer (Events 2.0 in Omniverse 109.0.2)
     const sendCustomMessage = (eventType: string, payload: any) => {
         try {
-            emitEvent(eventType, payload, bridgeBaseUrl);
+            const message = {
+                event_type: eventType,
+                payload: payload || {}
+            };
+            AppStreamer.sendMessage(JSON.stringify(message));
         } catch (error) {
             console.warn('Failed to send custom message:', error);
         }
@@ -320,7 +321,7 @@ const AppStream: React.FC<AppStreamProps> = ({
             const ndcY = 1 - (yInContent / contentHeight) * 2;
 
             try {
-                emitEvent("pickRequest", { ndcX, ndcY }, bridgeBaseUrl);
+                sendCustomMessage("pickRequest", { ndcX, ndcY });
                 console.log(`🖱️ Click sent: NDC (${ndcX.toFixed(3)}, ${ndcY.toFixed(3)})`);
             } catch (error) {
                 console.warn('Failed to send pick request:', error);
@@ -334,14 +335,12 @@ const AppStream: React.FC<AppStreamProps> = ({
         };
     }, [streamReady]);
 
-    // Connect SSE bridge when stream is ready
+    // Inform Kit that UI is ready when stream is ready (Events 2.0 in Omniverse 109.0.2)
     useEffect(() => {
         if (!streamReady) return;
-        connectBridge(bridgeBaseUrl);
-        // After SSE connects, inform Kit that UI is ready so it can (re)emit scene.loaded if already initialized.
-        // Small delay to ensure EventSource has started receiving before the response comes back.
+        // Small delay to ensure connection is established
         const t = window.setTimeout(() => {
-            try { emitEvent('ui.ready', {}, bridgeBaseUrl); } catch {}
+            try { sendCustomMessage('ui.ready', {}); } catch {}
         }, 150);
         return () => { try { window.clearTimeout(t); } catch {} };
     }, [streamReady]);
@@ -398,7 +397,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                     isActive={streamReady}
                     onCustomEvent={handleCustomEvent}
                 />
-                <ChatWidget isActive={streamReady} />
+                <ChatWidget isActive={streamReady} onCustomEvent={handleCustomEvent} />
             </div>
         );
     }

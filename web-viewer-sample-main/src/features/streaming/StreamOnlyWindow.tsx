@@ -348,24 +348,22 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         };
     }, [streamReady]);
 
-    // Listen for SSE bridge events to toggle scene loading overlay
-    useEffect(() => {
-        if (!streamReady) return;
-        const onPlayerInteraction = (evt: any) => {
-            try {
-                const data = evt?.detail || {};
-                if (data.event_type === 'scene.loading') {
-                    setSceneLoading(true);
-                } else if (data.event_type === 'scene.loaded') {
-                    setSceneLoading(false);
-                }
-            } catch {}
-        };
-        window.addEventListener('playerInteraction' as any, onPlayerInteraction as any);
-        return () => {
-            window.removeEventListener('playerInteraction' as any, onPlayerInteraction as any);
-        };
-    }, [streamReady]);
+    // Handle scene loading events via handleCustomEvent (Events 2.0 in Omniverse 109.0.2)
+    const handleSceneEvents = useCallback((event: any) => {
+        try {
+            if (event.event_type === 'scene.loading') {
+                setSceneLoading(true);
+            } else if (event.event_type === 'scene.loaded') {
+                setSceneLoading(false);
+            }
+        } catch {}
+    }, []);
+    
+    // Combine custom event handlers
+    const combinedHandleCustomEvent = useCallback((event: any) => {
+        handleCustomEvent(event);
+        handleSceneEvents(event);
+    }, [handleCustomEvent, handleSceneEvents]);
 
     return (
         <div
@@ -541,7 +539,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                         margin: 0
                     }}
                     onLoggedIn={(userId) => console.log(`User logged in: ${userId}`)}
-                    handleCustomEvent={handleCustomEvent}
+                    handleCustomEvent={combinedHandleCustomEvent}
                     onStreamFailed={handleStreamFailed}
                 />
             </div>

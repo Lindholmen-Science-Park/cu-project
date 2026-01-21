@@ -89,16 +89,8 @@ class AIService:
                 self._ed.dispatch_event(event_name, payload)
         except Exception as e:
             print(f"[AI] emit failed: {event_name}: {e}")
-        # Bridge to web client via SSE
-        try:
-            from ..http_bridge import broadcast_event as _broadcast  # type: ignore
-        except Exception:
-            _broadcast = None
-        try:
-            if _broadcast is not None:
-                _broadcast(event_name, payload or {})
-        except Exception as e:
-            print(f"[AI] SSE bridge failed: {e}")
+        # Events 2.0 messages are automatically forwarded to web client by omni.kit.livestream.messaging
+        # No need for explicit bridging - ed.dispatch_event() above is sufficient
 
     def _load_poi_index(self) -> Dict[str, Dict[str, Any]]:
         """

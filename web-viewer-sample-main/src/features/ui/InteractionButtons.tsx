@@ -25,7 +25,7 @@ const InteractionButtons: React.FC<InteractionButtonsProps> = ({ isActive, onCus
     const [showWeather, setShowWeather] = useState(false);
     const [cameraMode, setCameraMode] = useState('first-person');
 
-    // Send custom messages via HTTP bridge (window.sendCustomMessage)
+    // Send custom messages via AppStreamer (Events 2.0 in Omniverse 109.0.2)
     const sendCustomMessage = (eventType: string, payload: any) => {
         try {
             if ((window as any).sendCustomMessage) {
@@ -94,12 +94,9 @@ const InteractionButtons: React.FC<InteractionButtonsProps> = ({ isActive, onCus
             onCustomEvent(handleCustomEvent);
         }
         
-        // Listen for window custom events
-        window.addEventListener('playerInteraction', handleWindowEvent);
-
+        // Events 2.0 messages come through onCustomEvent prop (no window events needed)
         return () => {
-            // Cleanup
-            window.removeEventListener('playerInteraction', handleWindowEvent);
+            // Cleanup - no window event listeners needed with Events 2.0
         };
     }, [onCustomEvent]);
 

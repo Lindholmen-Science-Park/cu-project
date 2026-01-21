@@ -84,6 +84,7 @@ class MessagingRouter:
         Web UI indicates it connected and is ready to receive scene status.
         If initialization already completed, immediately broadcast scene.loaded so the UI can hide overlays.
         """
+        print(f"[ROUTER] ✓ Received ui.ready event: {getattr(event, 'payload', {})}")
         try:
             # Prefer extension flag; fall back to central readiness helper
             initialized = False
@@ -96,18 +97,17 @@ class MessagingRouter:
                 initialized = False
             if initialized:
                 try:
-                    from .services.http_bridge import broadcast_event as _broadcast  # type: ignore
-                    if _broadcast:
-                        try:
-                            import omni.usd as _omni_usd
-                            stage = _omni_usd.get_context().get_stage()
-                            scene_path = ""
-                            if stage:
-                                root = stage.GetRootLayer()
-                                scene_path = getattr(root, "identifier", "") or ""
-                            _broadcast("scene.loaded", {"scene": scene_path, "success": True})
-                        except Exception:
-                            _broadcast("scene.loaded", {"success": True})
+                    import omni.usd as _omni_usd
+                    ed = carb.eventdispatcher.get_eventdispatcher()
+                    stage = _omni_usd.get_context().get_stage()
+                    scene_path = ""
+                    if stage:
+                        root = stage.GetRootLayer()
+                        scene_path = getattr(root, "identifier", "") or ""
+                    # Dispatch Events 2.0 - omni.kit.livestream.messaging will forward to web client
+                    payload = {"scene": scene_path, "success": True}
+                    ed.dispatch_event("scene.loaded", payload)
+                    print(f"[ROUTER] ✓ Dispatched scene.loaded event (ui.ready response): {payload}")
                 except Exception:
                     pass
         except Exception as e:
@@ -125,25 +125,25 @@ class MessagingRouter:
             if self._sky_flush_subscription is not None:
                 return
             import omni.kit.app as _kit_app
-            app = _kit_app.get_app()
-
-            def _on_update(_evt):
-                try:
-                    if self._is_stage_ready():
-                        self._try_flush_pending_sky_controls()
-                        if not self._pending_sky_controls and self._sky_flush_subscription is not None:
-                            try:
-                                self._sky_flush_subscription.unsubscribe()
-                            except Exception:
-                                pass
-                            self._sky_flush_subscription = None
-                except Exception:
-                    # Swallow any errors to avoid breaking the update loop
-                    pass
-
-            self._sky_flush_subscription = app.get_update_event_stream().create_subscription_to_pop(
-                _on_update, name="younite.router/sky_flush"
-            )
+            import asyncio
+            
+            # Use async periodic check instead of deprecated update event stream
+            async def _periodic_flush():
+                while True:
+                    await asyncio.sleep(0.1)  # Check every 100ms
+                    try:
+                        if self._is_stage_ready():
+                            self._try_flush_pending_sky_controls()
+                            if not self._pending_sky_controls:
+                                # Stop checking once flushed
+                                self._sky_flush_subscription = None
+                                break
+                    except Exception:
+                        pass
+            
+            # Start async task
+            asyncio.ensure_future(_periodic_flush())
+            self._sky_flush_subscription = True  # Mark as active (using async)
         except Exception:
             pass
 
@@ -249,6 +249,7 @@ class MessagingRouter:
 
     def _on_switch_scene(self, event: carb.events.IEvent):
         """Handle scene switch requests from the web UI."""
+        print(f"[ROUTER] ✓ Received switchScene event: {getattr(event, 'payload', {})}")
         try:
             raw_payload = getattr(event, 'payload', None)
             # Normalize payload (support full wrapper and filtered message formats)
@@ -295,6 +296,7 @@ class MessagingRouter:
             carb.log_error(f"Weather update error: {e}")
 
     def _on_sky_control(self, event: carb.events.IEvent):
+        print(f"[ROUTER] ✓ Received skyControlRequest event: {getattr(event, 'payload', {})}")
         try:
             raw_payload = getattr(event, 'payload', None)
             

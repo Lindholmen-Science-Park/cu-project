@@ -51,14 +51,14 @@ class SceneSwitchService:
 
             # Notify UI that scene loading begins
             try:
-                from ..http_bridge import broadcast_event as _broadcast  # type: ignore
+                import carb.eventdispatcher as _ed
+                ed = _ed.get_eventdispatcher()
+                # Dispatch Events 2.0 - omni.kit.livestream.messaging will forward to web client
+                payload = {"target": resolved}
+                ed.dispatch_event("scene.loading", payload)
+                print(f"[SCENE] ✓ Dispatched scene.loading event: {payload}")
             except Exception:
-                _broadcast = None
-            if _broadcast:
-                try:
-                    _broadcast("scene.loading", {"target": resolved})
-                except Exception:
-                    pass
+                pass
 
             # Pause timeline during switch
             try:

@@ -163,46 +163,39 @@ class Extension(omni.ext.IExt):
             )
             print("Messaging router and services initialized")
             
-            # Register local HTTP+SSE bridge and enable CORS for local dev
+            # Register outbound events with omni.kit.livestream.messaging so they're forwarded to web client
             try:
-                from omni.services.core import main as _svc_main
-                from .services.http_bridge import router as _http_router  # type: ignore
-                from .services.http_bridge import install_dispatch_pump as _install_pump  # type: ignore
-            except Exception:
-                _http_router = None
-            try:
-                if _http_router is not None:
-                    _svc_main.register_router(_http_router)
+                import omni.kit.livestream.messaging as messaging
+                # Events that should be forwarded to the web client
+                outbound_events = [
+                    "scene.loaded",
+                    "scene.loading",
+                    "openedStageResult",
+                    "updateProgressAmount",
+                    "updateProgressActivity",
+                    "loadingStateResponse",
+                    "getChildrenResponse",
+                    "makePrimsPickableResponse",
+                    "resetStageResponse",
+                    "cameraViewSwitchResponse",
+                    "physicsControlResponse",
+                    "pickResult",
+                    "ai.chat.response",
+                    "ai.chat.typing",
+                    "ai.chat.done",
+                    "movementSpeedChangeResponse",
+                ]
+                for event_name in outbound_events:
                     try:
-                        _install_pump()
-                    except Exception:
-                        pass
-                    # Add permissive CORS for local development
-                    try:
-                        app = _svc_main.get_app()
-                        from fastapi.middleware.cors import CORSMiddleware as _CORS
-                        app.add_middleware(
-                            _CORS,
-                            allow_origins=["*"],
-                            allow_credentials=True,
-                            allow_methods=["*"],
-                            allow_headers=["*"],
-                        )
-                        print("[bridge] HTTP+SSE bridge registered at /bridge/* with CORS enabled")
-                    except Exception as _e:
-                        print(f"[bridge] Registered router but failed to add CORS: {_e}")
-            except Exception as _e:
-                print(f"[bridge] Failed to register HTTP bridge: {_e}")
-            
-            # Bridge important outbound Events 2.0 -> SSE (instead of legacy bus)
-            try:
-                self._setup_outbound_bridge()
-            except Exception as _e:
-                print(f"[MSG] ⚠️ Failed to set up outbound bridge: {_e}")
-
-            # Legacy outbound registration removed (HTTP+SSE bridge replaces message bus forwarding)
-
-            # WebRTC message handler and legacy debug observers removed in favor of HTTP+SSE bridge
+                        messaging.register_event_type_to_send(event_name)
+                        print(f"[MSG] ✓ Registered outbound event: {event_name}")
+                    except Exception as e:
+                        print(f"[MSG] ⚠️ Could not register {event_name}: {e}")
+                print("[MSG] ✓ Registered outbound events with omni.kit.livestream.messaging")
+            except Exception as e:
+                print(f"[MSG] ⚠️ Could not register outbound events: {e}")
+                import traceback
+                traceback.print_exc()
                 
         except Exception as e:
             print(f"Failed to initialize router/services: {e}")
@@ -241,7 +234,7 @@ class Extension(omni.ext.IExt):
                 on_event=_on_switch_scene,
                 order=0,
             )
-            # Fallback: some streamers emit all as 'customEvent'
+            # Observe customEvent from omni.kit.livestream.messaging (catches all AppStreamer messages)
             try:
                 _kit_app.register_event_alias(carb.events.type_from_string("customEvent"), "customEvent")
             except Exception:
@@ -249,39 +242,112 @@ class Extension(omni.ext.IExt):
             def _on_custom_event(evt):
                 try:
                     payload = getattr(evt, 'payload', {}) or {}
-                    # Expect wrapper { event_type, payload }
+                    print(f"[MSG] Received customEvent: {payload}")
+                    
+                    # Handle different message formats from omni.kit.livestream.messaging
+                    evt_type = None
+                    inner_payload = {}
+                    
                     if isinstance(payload, dict):
-                        evt_type = payload.get('event_type')
-                        inner = payload.get('payload') or {}
-                        # Route switchScene
-                        if evt_type == 'switchScene':
-                            name = inner.get('path') or inner.get('url') or inner.get('scene') or inner.get('name')
-                            if isinstance(name, str) and name:
-                                self.switch_scene(name)
-                            return
-                        # Route chat navigation acceptance/teleport from web client into local Events 2.0
-                        if evt_type in ('chat.moveAccepted', 'chat.moveToSpawnpoint', 'teleportToSpawnpoint'):
-                            try:
-                                # Ensure event aliases exist
-                                _kit_app.register_event_alias(carb.events.type_from_string(evt_type), evt_type)
-                            except Exception:
-                                pass
-                            try:
-                                # Dispatch the inner payload as a local event so our existing observers handle it
-                                ed.dispatch_event(evt_type, inner if isinstance(inner, dict) else {})
-                            except Exception as _e:
-                                print(f"[AI] ⚠️ Could not forward customEvent '{evt_type}': {_e}")
-                            return
-                except Exception:
-                    pass
+                        # Format 1: { event_type, payload }
+                        if 'event_type' in payload and 'payload' in payload:
+                            evt_type = payload.get('event_type')
+                            inner_payload = payload.get('payload') or {}
+                        # Format 2: Direct event_type as key
+                        elif 'event_type' in payload:
+                            evt_type = payload.get('event_type')
+                            inner_payload = {k: v for k, v in payload.items() if k != 'event_type'}
+                        # Format 3: Event type might be in the payload itself
+                        else:
+                            # Try to extract from nested structure
+                            for key in ['event_type', 'eventType', 'type']:
+                                if key in payload:
+                                    evt_type = payload[key]
+                                    inner_payload = {k: v for k, v in payload.items() if k != key}
+                                    break
+                    
+                    if not evt_type:
+                        print(f"[MSG] ⚠️ Could not extract event_type from customEvent: {payload}")
+                        return
+                    
+                    print(f"[MSG] Extracted event: {evt_type}, payload: {inner_payload}")
+                    
+                    # Register event alias if needed
+                    try:
+                        _kit_app.register_event_alias(carb.events.type_from_string(evt_type), evt_type)
+                    except Exception:
+                        pass
+                    
+                    # Dispatch to Events 2.0 so MessagingRouter can handle it
+                    try:
+                        ed.dispatch_event(evt_type, inner_payload if isinstance(inner_payload, dict) else {})
+                        print(f"[MSG] ✓ Dispatched {evt_type} to Events 2.0")
+                    except Exception as _e:
+                        print(f"[MSG] ❌ Could not dispatch {evt_type}: {_e}")
+                        import traceback
+                        traceback.print_exc()
+                except Exception as e:
+                    print(f"[MSG] ❌ Error in customEvent handler: {e}")
+                    import traceback
+                    traceback.print_exc()
             ed.observe_event(
-                observer_name="younite.usd_viewer_messaging_extension/scene/customEventSwitchScene",
+                observer_name="younite.usd_viewer_messaging_extension/scene/customEvent",
                 event_name="customEvent",
                 on_event=_on_custom_event,
                 order=0,
             )
+            print("[MSG] ✓ Subscribed to customEvent from omni.kit.livestream.messaging")
         except Exception as e:
             print(f"[SCENE] Could not subscribe to switchScene: {e}")
+        
+        # Also observe omni.kit.livestream.receive_message to catch all incoming AppStreamer messages
+        try:
+            import carb.eventdispatcher as _ed
+            ed = _ed.get_eventdispatcher()
+            import omni.kit.app as _kit_app
+            _kit_app.register_event_alias(carb.events.type_from_string("omni.kit.livestream.receive_message"), "omni.kit.livestream.receive_message")
+            
+            def _on_receive_message(evt):
+                try:
+                    payload = getattr(evt, 'payload', {}) or {}
+                    print(f"[MSG] Received omni.kit.livestream.receive_message: {payload}")
+                    
+                    # Extract event_type and payload from the message
+                    if isinstance(payload, dict):
+                        evt_type = payload.get('event_type')
+                        inner_payload = payload.get('payload') or {}
+                        
+                        if evt_type:
+                            print(f"[MSG] Extracting {evt_type} from receive_message, payload: {inner_payload}")
+                            # Register event alias
+                            try:
+                                _kit_app.register_event_alias(carb.events.type_from_string(evt_type), evt_type)
+                            except Exception:
+                                pass
+                            # Dispatch as Events 2.0 event so MessagingRouter can handle it
+                            try:
+                                ed.dispatch_event(evt_type, inner_payload if isinstance(inner_payload, dict) else {})
+                                print(f"[MSG] ✓ Dispatched {evt_type} to Events 2.0")
+                            except Exception as _e:
+                                print(f"[MSG] ❌ Could not dispatch {evt_type}: {_e}")
+                                import traceback
+                                traceback.print_exc()
+                except Exception as e:
+                    print(f"[MSG] ❌ Error in receive_message handler: {e}")
+                    import traceback
+                    traceback.print_exc()
+            
+            ed.observe_event(
+                observer_name="younite.usd_viewer_messaging_extension/messaging/receive_message",
+                event_name="omni.kit.livestream.receive_message",
+                on_event=_on_receive_message,
+                order=0,
+            )
+            print("[MSG] ✓ Subscribed to omni.kit.livestream.receive_message")
+        except Exception as e:
+            print(f"[MSG] ⚠️ Could not subscribe to omni.kit.livestream.receive_message: {e}")
+            import traceback
+            traceback.print_exc()
         
         # Subscribe to AI action events (e.g., teleportRequest)
         try:
@@ -357,65 +423,8 @@ class Extension(omni.ext.IExt):
         except Exception as e:
             print(f"[SCENE] ❌ Scene switch failed: {e}")
 	
-    def _setup_outbound_bridge(self):
-        """Forward select local Events 2.0 messages to the web UI via the data channel.
-
-        We wrap messages as { event_type, payload } and emit them using the same
-        bridging logic as AIService._emit, which dispatches both a customEvent
-        (messageRecipient=client) and a playerInteractionEvent for compatibility.
-        """
-        import json as _json
-        import carb.eventdispatcher
-        ed = carb.eventdispatcher.get_eventdispatcher()
-
-        # Events that the web UI expects to receive
-        event_names = [
-            # Stage loading/status
-            "openedStageResult",
-            "updateProgressAmount",
-            "updateProgressActivity",
-            "loadingStateResponse",
-            # Stage/scene queries
-            "getChildrenResponse",
-            "makePrimsPickableResponse",
-            # Camera and physics responses
-            "resetStageResponse",
-            "cameraViewSwitchResponse",
-            "physicsControlResponse",
-            # Coordinate picking
-            "pickResult",
-            # AI chat - handled directly by AIService._emit; don't bridge to avoid duplicates
-        ]
-
-        def _forward(evt, name: str):
-            try:
-                payload = getattr(evt, 'payload', {}) or {}
-                # Avoid duplicating ai.chat.response which AIService already bridges
-                if name == "ai.chat.response":
-                    return
-                # Forward to SSE bridge
-                try:
-                    from .services.http_bridge import broadcast_event as _broadcast  # type: ignore
-                except Exception:
-                    _broadcast = None
-                if _broadcast:
-                    _broadcast(name, payload)
-            except Exception as e:
-                print(f"[MSG] Outbound bridge error for {name}: {e}")
-
-        for _name in event_names:
-            try:
-                ed.observe_event(
-                    observer_name=f"younite.usd_viewer_messaging_extension/bridge/{_name}",
-                    event_name=_name,
-                    on_event=lambda evt, n=_name: _forward(evt, n),
-                    order=0,
-                )
-                # print(f"[MSG] Bridging outbound event: {_name}")
-            except Exception as e:
-                print(f"[MSG] Could not observe outbound event {_name}: {e}")
-
-    # WebRTC data channel handling removed: HTTP+SSE bridge is the sole custom messaging path
+    # Outbound bridge removed - Events 2.0 messages are automatically forwarded by omni.kit.livestream.messaging
+    # All Events 2.0 events dispatched via ed.dispatch_event() will be forwarded to web client
 
         # Try to initialize LOD management if available
         self._lod_manager = None
@@ -541,19 +550,29 @@ class Extension(omni.ext.IExt):
                 except Exception:
                     pass
             
-            # Set up stage change callback using Kit's native stage events
+            # Set up stage change callback using Events 2.0
             import omni.usd
+            import carb.eventdispatcher
+            ed = carb.eventdispatcher.get_eventdispatcher()
             usd_context = omni.usd.get_context()
+            
+            # Observe stage events using Events 2.0
+            # Note: Still using deprecated get_stage_event_stream for now as Events 2.0 observer may not work correctly
+            # TODO: Migrate to Events 2.0 observer once confirmed working
             self._stage_subscription = usd_context.get_stage_event_stream().create_subscription_to_pop(
                 self._on_stage_event, name="Stage Event Watcher"
             )
+            print("[STAGE] ✓ Subscribed to stage events (using deprecated API temporarily)")
             
-            # Set up update loop for fallback timeline start (only if needed)
+            # Set up update loop for movement controller (needed for frame-by-frame updates)
+            # Note: Using deprecated API as Events 2.0 doesn't have direct update event equivalent
+            # This is needed for movement controller updates and jump input reset
             import omni.kit.app
             app = omni.kit.app.get_app()
             self._update_subscription = app.get_update_event_stream().create_subscription_to_pop(
-                self._on_update, name="Timeline Fallback Check"
+                self._on_update, name="Movement Controller Update"
             )
+            print("[STAGE] ✓ Subscribed to update events (using deprecated API - needed for movement)")
             
             print("Stage watcher setup complete - checking if stage is already open")
             
@@ -598,7 +617,15 @@ class Extension(omni.ext.IExt):
         """Handle Kit's native stage events - wait for OPENED and ASSETS_LOADED before starting timeline"""
         try:
             import omni.usd
-            if event.type == int(omni.usd.StageEventType.OPENED):
+            # Event type is directly accessible (works with both old and Events 2.0)
+            event_type = event.type if hasattr(event, 'type') else None
+            
+            if event_type is None:
+                return
+            
+            # Only log important stage events (OPENED, ASSETS_LOADED, CLOSED)
+            if event_type == int(omni.usd.StageEventType.OPENED):
+                print("[STAGE] ✓ Stage OPENED event")
                 self._stage_opened = True
                 try:
                     stage_readiness.mark_opened()
@@ -607,25 +634,23 @@ class Extension(omni.ext.IExt):
                 # Don't force-load - let Kit load payloads naturally to avoid disrupting instancer initialization
                 # ASSETS_LOADED event will fire when all payloads are ready
                 # Wait for ASSETS_LOADED event - don't start initialization yet
-            elif event.type == int(omni.usd.StageEventType.ASSETS_LOADED):
-                print("✓ Stage ASSETS_LOADED event received - all payloads are loaded")
+            elif event_type == int(omni.usd.StageEventType.ASSETS_LOADED):
+                print("[STAGE] ✓ Stage ASSETS_LOADED event received - all payloads are loaded")
                 # Guard against duplicate ASSETS_LOADED events (can happen when browser window gains focus)
                 if self._assets_loaded and self._initialization_complete:
                     print("⚠️ ASSETS_LOADED event received again after initialization complete - ignoring duplicate")
                     # Proactively notify UI that scene is still loaded to guard against stale overlays
                     try:
-                        from .services.http_bridge import broadcast_event as _broadcast  # type: ignore
-                        if _broadcast:
-                            try:
-                                import omni.usd as _omni_usd
-                                stage = _omni_usd.get_context().get_stage()
-                                scene_path = ""
-                                if stage:
-                                    root = stage.GetRootLayer()
-                                    scene_path = getattr(root, "identifier", "") or ""
-                                _broadcast("scene.loaded", {"scene": scene_path, "success": True})
-                            except Exception:
-                                _broadcast("scene.loaded", {"success": True})
+                        import omni.usd as _omni_usd
+                        import carb.eventdispatcher as _ed
+                        ed = _ed.get_eventdispatcher()
+                        stage = _omni_usd.get_context().get_stage()
+                        scene_path = ""
+                        if stage:
+                            root = stage.GetRootLayer()
+                            scene_path = getattr(root, "identifier", "") or ""
+                        # Dispatch Events 2.0 - omni.kit.livestream.messaging will forward to web client
+                        ed.dispatch_event("scene.loaded", {"scene": scene_path, "success": True})
                     except Exception:
                         pass
                     return
@@ -638,8 +663,8 @@ class Extension(omni.ext.IExt):
                 # This helps prevent instanced materials from being scattered
                 import asyncio
                 asyncio.ensure_future(self._wait_then_initialize())
-            elif event.type == int(omni.usd.StageEventType.CLOSED):
-                print("Stage CLOSED event received")
+            elif event_type == int(omni.usd.StageEventType.CLOSED):
+                print("[STAGE] Stage CLOSED event received")
                 self._stage_initialized = False
                 self._physx_initialized = False
                 self._stage_opened = False
@@ -933,18 +958,18 @@ class Extension(omni.ext.IExt):
 
             # Notify web UI that scene finished loading (timeline started, CCT setup done)
             try:
-                from .services.http_bridge import broadcast_event as _broadcast  # type: ignore
-                if _broadcast:
-                    try:
-                        import omni.usd as _omni_usd
-                        stage = _omni_usd.get_context().get_stage()
-                        scene_path = ""
-                        if stage:
-                            root = stage.GetRootLayer()
-                            scene_path = getattr(root, "identifier", "") or ""
-                        _broadcast("scene.loaded", {"scene": scene_path, "success": True})
-                    except Exception:
-                        _broadcast("scene.loaded", {"success": True})
+                import omni.usd as _omni_usd
+                import carb.eventdispatcher as _ed
+                ed = _ed.get_eventdispatcher()
+                stage = _omni_usd.get_context().get_stage()
+                scene_path = ""
+                if stage:
+                    root = stage.GetRootLayer()
+                    scene_path = getattr(root, "identifier", "") or ""
+                # Dispatch Events 2.0 - omni.kit.livestream.messaging will forward to web client
+                payload = {"scene": scene_path, "success": True}
+                ed.dispatch_event("scene.loaded", payload)
+                print(f"[MSG] ✓ Dispatched scene.loaded event: {payload}")
             except Exception:
                 pass
             

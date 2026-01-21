@@ -22,9 +22,10 @@ interface ChatMessage {
 
 interface ChatWidgetProps {
 	isActive: boolean;
+	onCustomEvent?: (event: any) => void;
 }
 
-const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive }) => {
+const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive, onCustomEvent }) => {
 	const [open, setOpen] = useState(false);
 	const [messages, setMessages] = useState<ChatMessage[]>([]);
 	const [input, setInput] = useState('');
@@ -37,12 +38,11 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive }) => {
 
 	useEffect(() => {
 		const onToggle = () => setOpen(prev => !prev);
-		const onPlayerInteraction = (e: any) => {
+		const handleCustomEvent = (evt: any) => {
 			try {
-				const evt = e.detail;
 				if (!evt || !evt.event_type) return;
 				
-				console.log('ChatWidget received playerInteraction:', evt.event_type, evt);
+				console.log('ChatWidget received custom event:', evt.event_type, evt);
 				
 				if (evt.event_type === 'ai.chat.typing') {
 					setTyping(true);
@@ -66,17 +66,19 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive }) => {
 					setMessages(prev => [...prev, { role: 'assistant', text, action: { actionId, tool, arguments: args } }]);
 				}
 			} catch (error) {
-				console.error('Error handling playerInteraction:', error);
+				console.error('Error handling custom event:', error);
 			}
 		};
 
 		window.addEventListener('toggleChat', onToggle as any);
-		window.addEventListener('playerInteraction', onPlayerInteraction as any);
+		// Register custom event handler if provided (Events 2.0 in Omniverse 109.0.2)
+		if (onCustomEvent) {
+			onCustomEvent(handleCustomEvent);
+		}
 		return () => {
 			window.removeEventListener('toggleChat', onToggle as any);
-			window.removeEventListener('playerInteraction', onPlayerInteraction as any);
 		};
-	}, []);
+	}, [onCustomEvent]);
 
 	// Auto-focus input when chat opens and send pause message
 	useEffect(() => {
