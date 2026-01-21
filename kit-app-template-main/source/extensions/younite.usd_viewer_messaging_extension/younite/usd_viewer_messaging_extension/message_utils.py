@@ -89,17 +89,19 @@ def dispatch_to_events2(event_type: str, payload: Dict[str, Any]) -> bool:
 
 def register_outbound_events(event_names: list[str]) -> None:
     """
-    Register outbound events with omni.kit.livestream.messaging.
+    Register outbound events with omni.kit.livestream.messaging using the singleton instance.
     
     Args:
         event_names: List of event names to register for forwarding to web client
     """
     try:
-        import omni.kit.livestream.messaging as messaging
-        for event_name in event_names:
-            try:
-                messaging.register_event_type_to_send(event_name)
-            except Exception:
-                pass
+        import omni.kit.livestream.messaging as messaging_module
+        messaging = messaging_module.LivestreamMessaging.instance
+        if messaging:
+            for event_name in event_names:
+                try:
+                    messaging.register_event_type_to_send(event_name)
+                except Exception:
+                    pass
     except Exception:
         pass

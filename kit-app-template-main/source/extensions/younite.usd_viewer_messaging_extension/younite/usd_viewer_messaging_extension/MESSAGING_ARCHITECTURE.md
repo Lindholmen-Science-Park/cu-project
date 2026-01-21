@@ -39,13 +39,14 @@ Web Client (onCustomEvent)
 ## What's Native vs Bridge
 
 ### ✅ Fully Native Events 2.0:
-- **Internal event dispatching**: `ed.dispatch_event(event_type, payload)`
-- **Event observation**: `ed.observe_event(event_name, on_event=handler)`
-- **MessagingRouter**: Observes semantic event names directly ("ui.ready", "switchScene", etc.)
-- **Outbound forwarding**: Events 2.0 events are forwarded to web client after registration
+- **Internal event dispatching**: `ed.dispatch_event(event_type, payload)` - pure Events 2.0
+- **Event observation**: `ed.observe_event(event_name, on_event=handler)` - pure Events 2.0
+- **MessagingRouter**: Observes semantic event names directly ("ui.ready", "switchScene", etc.) - pure Events 2.0
+- **Outbound forwarding**: Uses `LivestreamMessaging.instance.register_event_type_to_send()` - proper API usage
+- **Event registration**: All events use `carb.events.type_from_string()` and `kit_app.register_event_alias()` - Events 2.0 standard
 
 ### ⚠️ Required Bridge (due to omni.kit.livestream.messaging design):
-- **Incoming message unwrapping**: `omni.kit.livestream.messaging` wraps all messages into `omni.kit.livestream.receive_message` events. We extract `event_type` and re-dispatch as native Events 2.0.
+- **Incoming message unwrapping**: `omni.kit.livestream.messaging` wraps all incoming client messages into a single Events 2.0 event type (`omni.kit.livestream.receive_message`) with payload `{event_type, payload}`. We observe this wrapper event (Events 2.0) and extract the semantic `event_type` to re-dispatch as native Events 2.0 events. This is necessary because the extension doesn't emit events directly by their semantic names.
 
 ## The "Normal Way" (Ideal)
 
@@ -54,15 +55,15 @@ In an ideal world, `omni.kit.livestream.messaging` would:
 2. Emit Events 2.0 event directly: `"ui.ready"` with payload
 3. No bridge needed - MessagingRouter observes "ui.ready" directly
 
-However, the extension wraps messages for transport, so we need the extraction step.
+However, per the [official documentation](https://docs.omniverse.nvidia.com/kit/docs/omni.kit.livestream.messaging/latest/omni.kit.livestream.messaging/omni.kit.livestream.messaging.LivestreamMessaging.html), the extension wraps all incoming messages into `omni.kit.livestream.receive_message` Events 2.0 events for transport, so we need the extraction step. This is the intended design of the extension.
 
 ## Current Implementation
 
-The bridge is minimal and clean:
-- **Single extraction point**: `_setup_incoming_message_handlers()` 
-- **No payload manipulation**: Just extract and re-dispatch
-- **Native downstream**: All handlers observe Events 2.0 events by semantic name
-- **No fallback code**: Clean, single-path implementation
+The implementation uses Events 2.0 throughout:
+- **Outbound**: Uses `LivestreamMessaging.instance.register_event_type_to_send()` - proper singleton API
+- **Inbound bridge**: Single extraction point in `_setup_incoming_message_handlers()` that observes the wrapper Events 2.0 event and re-dispatches semantic events
+- **All internal routing**: Pure Events 2.0 via `ed.observe_event()` and `ed.dispatch_event()`
+- **No fallback code**: Clean, single-path implementation using Events 2.0 APIs exclusively
 
 ## Future Migration
 
