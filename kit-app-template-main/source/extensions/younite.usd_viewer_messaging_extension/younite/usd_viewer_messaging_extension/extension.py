@@ -8,6 +8,11 @@
 # without an express license agreement from NVIDIA CORPORATION or
 # its affiliates is strictly prohibited.
 
+import carb  # Import carb first to ensure it's available
+import omni.ext
+import omni.kit.app as kit_app
+import math
+
 from .stage_loading import LoadingManager
 from .stage_management import StageManager
 from .services.kit_services.scene_switch_service import SceneSwitchService
@@ -22,10 +27,6 @@ from .services.kit_services.marker_placement_service import MarkerPlacementServi
 from .services.kit_services.geo_data_service import GeoDataService
 from .services.api_services.pick_request_service import PickRequestService
 from .stage_readiness import stage_readiness
-import omni.ext
-import carb
-import omni.kit.app as kit_app
-import math
 
 
 # Any class derived from `omni.ext.IExt` in top level module (defined in
@@ -37,15 +38,15 @@ class Extension(omni.ext.IExt):
     messaging managers with modern Events 2.0 system and carb.input"""
     def on_startup(self):
         """This is called every time the extension is activated."""
-        print("=== MODERN MESSAGING EXTENSION STARTING UP (Events 2.0 + carb.input) ===")
+        carb.log_info("Messaging extension starting (Events 2.0)")
         
         # Allow legacy messaging extension when present (used to route UI messages in local mode)
         # Movement remains on carb.input; custom UI uses messaging extension data-channel routing.
 
         # Cache settings interface to avoid repeated acquisitions (performance optimization)
         try:
-            import carb.settings
-            self._settings = carb.settings.get_settings()
+            import carb.settings as carb_settings
+            self._settings = carb_settings.get_settings()
         except Exception:
             self._settings = None
         
@@ -161,230 +162,42 @@ class Extension(omni.ext.IExt):
                 pick_request_service=self._pick_request_service,
                 geo_data_service=self._geo_data_service,
             )
-            print("Messaging router and services initialized")
+            carb.log_info("Messaging router and services initialized")
             
-            # Register outbound events with omni.kit.livestream.messaging so they're forwarded to web client
-            try:
-                import omni.kit.livestream.messaging as messaging
-                # Events that should be forwarded to the web client
-                outbound_events = [
-                    "scene.loaded",
-                    "scene.loading",
-                    "openedStageResult",
-                    "updateProgressAmount",
-                    "updateProgressActivity",
-                    "loadingStateResponse",
-                    "getChildrenResponse",
-                    "makePrimsPickableResponse",
-                    "resetStageResponse",
-                    "cameraViewSwitchResponse",
-                    "physicsControlResponse",
-                    "pickResult",
-                    "ai.chat.response",
-                    "ai.chat.typing",
-                    "ai.chat.done",
-                    "movementSpeedChangeResponse",
-                ]
-                for event_name in outbound_events:
-                    try:
-                        messaging.register_event_type_to_send(event_name)
-                        print(f"[MSG] ✓ Registered outbound event: {event_name}")
-                    except Exception as e:
-                        print(f"[MSG] ⚠️ Could not register {event_name}: {e}")
-                print("[MSG] ✓ Registered outbound events with omni.kit.livestream.messaging")
-            except Exception as e:
-                print(f"[MSG] ⚠️ Could not register outbound events: {e}")
-                import traceback
-                traceback.print_exc()
+            # Register outbound events with omni.kit.livestream.messaging
+            from .message_utils import register_outbound_events
+            outbound_events = [
+                "scene.loaded",
+                "scene.loading",
+                "openedStageResult",
+                "updateProgressAmount",
+                "updateProgressActivity",
+                "loadingStateResponse",
+                "getChildrenResponse",
+                "makePrimsPickableResponse",
+                "resetStageResponse",
+                "cameraViewSwitchResponse",
+                "physicsControlResponse",
+                "pickResult",
+                "ai.chat.response",
+                "ai.chat.typing",
+                "ai.chat.done",
+                "movementSpeedChangeResponse",
+            ]
+            register_outbound_events(outbound_events)
                 
         except Exception as e:
             print(f"Failed to initialize router/services: {e}")
         
-        # Subscribe to scene switch events (keep session alive)
-        try:
-            import carb.eventdispatcher as _ed
-            ed = _ed.get_eventdispatcher()
-            import omni.kit.app as _kit_app
-            _kit_app.register_event_alias(carb.events.type_from_string("switchScene"), "switchScene")
-
-            def _normalize_payload(raw):
-                # Support wrappers from livestream messaging: { event_type, payload, _Sender, ... }
-                if isinstance(raw, dict):
-                    if 'event_type' in raw and 'payload' in raw and isinstance(raw['payload'], dict):
-                        return {k: v for k, v in raw['payload'].items() if not str(k).startswith('_')}
-                    # Filter internal fields
-                    return {k: v for k, v in raw.items() if not str(k).startswith('_') and k != 'event_type'}
-                return {}
-
-            def _on_switch_scene(evt):
-                try:
-                    raw = getattr(evt, 'payload', {}) or {}
-                    payload = _normalize_payload(raw)
-                    target = payload.get('path') or payload.get('url') or payload.get('scene') or payload.get('name')
-                    if not target or not isinstance(target, str):
-                        print("[SCENE] ⚠️ switchScene requires 'path' or 'scene' string")
-                        return
-                    self.switch_scene(target)
-                except Exception as _e:
-                    print(f"[SCENE] ❌ switchScene handler error: {_e}")
-
-            ed.observe_event(
-                observer_name="younite.usd_viewer_messaging_extension/scene/switchScene",
-                event_name="switchScene",
-                on_event=_on_switch_scene,
-                order=0,
-            )
-            # Observe customEvent from omni.kit.livestream.messaging (catches all AppStreamer messages)
-            try:
-                _kit_app.register_event_alias(carb.events.type_from_string("customEvent"), "customEvent")
-            except Exception:
-                pass
-            def _on_custom_event(evt):
-                try:
-                    payload = getattr(evt, 'payload', {}) or {}
-                    print(f"[MSG] Received customEvent: {payload}")
-                    
-                    # Handle different message formats from omni.kit.livestream.messaging
-                    evt_type = None
-                    inner_payload = {}
-                    
-                    if isinstance(payload, dict):
-                        # Format 1: { event_type, payload }
-                        if 'event_type' in payload and 'payload' in payload:
-                            evt_type = payload.get('event_type')
-                            inner_payload = payload.get('payload') or {}
-                        # Format 2: Direct event_type as key
-                        elif 'event_type' in payload:
-                            evt_type = payload.get('event_type')
-                            inner_payload = {k: v for k, v in payload.items() if k != 'event_type'}
-                        # Format 3: Event type might be in the payload itself
-                        else:
-                            # Try to extract from nested structure
-                            for key in ['event_type', 'eventType', 'type']:
-                                if key in payload:
-                                    evt_type = payload[key]
-                                    inner_payload = {k: v for k, v in payload.items() if k != key}
-                                    break
-                    
-                    if not evt_type:
-                        print(f"[MSG] ⚠️ Could not extract event_type from customEvent: {payload}")
-                        return
-                    
-                    print(f"[MSG] Extracted event: {evt_type}, payload: {inner_payload}")
-                    
-                    # Register event alias if needed
-                    try:
-                        _kit_app.register_event_alias(carb.events.type_from_string(evt_type), evt_type)
-                    except Exception:
-                        pass
-                    
-                    # Dispatch to Events 2.0 so MessagingRouter can handle it
-                    try:
-                        ed.dispatch_event(evt_type, inner_payload if isinstance(inner_payload, dict) else {})
-                        print(f"[MSG] ✓ Dispatched {evt_type} to Events 2.0")
-                    except Exception as _e:
-                        print(f"[MSG] ❌ Could not dispatch {evt_type}: {_e}")
-                        import traceback
-                        traceback.print_exc()
-                except Exception as e:
-                    print(f"[MSG] ❌ Error in customEvent handler: {e}")
-                    import traceback
-                    traceback.print_exc()
-            ed.observe_event(
-                observer_name="younite.usd_viewer_messaging_extension/scene/customEvent",
-                event_name="customEvent",
-                on_event=_on_custom_event,
-                order=0,
-            )
-            print("[MSG] ✓ Subscribed to customEvent from omni.kit.livestream.messaging")
-        except Exception as e:
-            print(f"[SCENE] Could not subscribe to switchScene: {e}")
+        # Subscribe to incoming messages from web client via omni.kit.livestream.messaging
+        self._setup_incoming_message_handlers()
         
-        # Also observe omni.kit.livestream.receive_message to catch all incoming AppStreamer messages
-        try:
-            import carb.eventdispatcher as _ed
-            ed = _ed.get_eventdispatcher()
-            import omni.kit.app as _kit_app
-            _kit_app.register_event_alias(carb.events.type_from_string("omni.kit.livestream.receive_message"), "omni.kit.livestream.receive_message")
-            
-            def _on_receive_message(evt):
-                try:
-                    payload = getattr(evt, 'payload', {}) or {}
-                    print(f"[MSG] Received omni.kit.livestream.receive_message: {payload}")
-                    
-                    # Extract event_type and payload from the message
-                    if isinstance(payload, dict):
-                        evt_type = payload.get('event_type')
-                        inner_payload = payload.get('payload') or {}
-                        
-                        if evt_type:
-                            print(f"[MSG] Extracting {evt_type} from receive_message, payload: {inner_payload}")
-                            # Register event alias
-                            try:
-                                _kit_app.register_event_alias(carb.events.type_from_string(evt_type), evt_type)
-                            except Exception:
-                                pass
-                            # Dispatch as Events 2.0 event so MessagingRouter can handle it
-                            try:
-                                ed.dispatch_event(evt_type, inner_payload if isinstance(inner_payload, dict) else {})
-                                print(f"[MSG] ✓ Dispatched {evt_type} to Events 2.0")
-                            except Exception as _e:
-                                print(f"[MSG] ❌ Could not dispatch {evt_type}: {_e}")
-                                import traceback
-                                traceback.print_exc()
-                except Exception as e:
-                    print(f"[MSG] ❌ Error in receive_message handler: {e}")
-                    import traceback
-                    traceback.print_exc()
-            
-            ed.observe_event(
-                observer_name="younite.usd_viewer_messaging_extension/messaging/receive_message",
-                event_name="omni.kit.livestream.receive_message",
-                on_event=_on_receive_message,
-                order=0,
-            )
-            print("[MSG] ✓ Subscribed to omni.kit.livestream.receive_message")
-        except Exception as e:
-            print(f"[MSG] ⚠️ Could not subscribe to omni.kit.livestream.receive_message: {e}")
-            import traceback
-            traceback.print_exc()
+        # Subscribe to scene switch events
+        self._setup_scene_switch_handler()
         
-        # Subscribe to AI action events (e.g., teleportRequest)
-        try:
-            import carb.eventdispatcher as _ed
-            ed = _ed.get_eventdispatcher()
-            import omni.kit.app as _kit_app
-            _kit_app.register_event_alias(carb.events.type_from_string("teleportRequest"), "teleportRequest")
-
-            def _on_teleport(evt):
-                try:
-                    payload = getattr(evt, 'payload', {}) or {}
-                    pos = payload.get('position')
-                    name = payload.get('location_name')
-                    # Prefer coordinates if provided
-                    if pos and all(k in pos for k in ('x','y','z')):
-                        if hasattr(self, '_teleport_service') and self._teleport_service:
-                            ok = self._teleport_service.teleport_to_coordinates(float(pos['x']), float(pos['y']), float(pos['z']))
-                            if ok:
-                                print(f"[AI] ✓ Teleported to coordinates: {pos}")
-                            else:
-                                print(f"[AI] ⚠️ Teleport to coordinates failed: {pos}")
-                        else:
-                            print(f"[AI] ⚠️ TeleportService unavailable; cannot teleport")
-                    else:
-                        # TODO: geocode location_name to coordinates; for now, ignore
-                        print(f"[AI] ⚠️ location_name provided but no coords: {name}")
-                except Exception as e:
-                    print(f"[AI] ❌ teleport handler error: {e}")
-
-            ed.observe_event(
-                observer_name="younite.usd_viewer_messaging_extension/ai/teleportRequest",
-                event_name="teleportRequest",
-                on_event=_on_teleport,
-                order=0,
-            )
-        except Exception as e:
-            print(f"[AI] Could not subscribe to teleportRequest: {e}")
+        # Subscribe to AI action events
+        self._setup_ai_action_handlers()
+        
 		
         # Spawnpoint teleport events are routed via MessagingRouter.
 	
@@ -421,10 +234,102 @@ class Extension(omni.ext.IExt):
         try:
             self._scene_switch_service.switch_scene(target)
         except Exception as e:
-            print(f"[SCENE] ❌ Scene switch failed: {e}")
-	
-    # Outbound bridge removed - Events 2.0 messages are automatically forwarded by omni.kit.livestream.messaging
-    # All Events 2.0 events dispatched via ed.dispatch_event() will be forwarded to web client
+            carb.log_error(f"Scene switch failed: {e}")
+    
+    def _setup_incoming_message_handlers(self):
+        """
+        Set up handlers for incoming messages from web client via omni.kit.livestream.messaging.
+        
+        Note: omni.kit.livestream.messaging wraps all incoming messages into Events 2.0 events
+        with event_name "omni.kit.livestream.receive_message" or "customEvent", with payload
+        containing {event_type, payload}. We extract and dispatch to the actual event_type
+        so MessagingRouter can observe events directly by their semantic names.
+        """
+        from .message_utils import extract_event_from_message, dispatch_to_events2
+        import carb.eventdispatcher
+        import omni.kit.app as kit_app
+        
+        ed = carb.eventdispatcher.get_eventdispatcher()
+        
+        def _handle_incoming_message(evt):
+            """Extract event_type from wrapped message and dispatch natively"""
+            try:
+                payload = getattr(evt, 'payload', {}) or {}
+                result = extract_event_from_message(payload)
+                if result:
+                    evt_type, clean_payload = result
+                    dispatch_to_events2(evt_type, clean_payload)
+            except Exception:
+                pass  # Silently ignore malformed messages
+        
+        # Observe wrapper events from omni.kit.livestream.messaging
+        for wrapper_event in ["omni.kit.livestream.receive_message", "customEvent"]:
+            try:
+                kit_app.register_event_alias(
+                    carb.events.type_from_string(wrapper_event),
+                    wrapper_event
+                )
+                ed.observe_event(
+                    observer_name=f"younite.usd_viewer_messaging_extension/messaging/{wrapper_event}",
+                    event_name=wrapper_event,
+                    on_event=_handle_incoming_message,
+                    order=0,
+                )
+            except Exception:
+                pass  # Event may already be registered or unavailable
+    
+    def _setup_scene_switch_handler(self):
+        """Set up handler for scene switch requests"""
+        from .message_utils import normalize_event_payload
+        import carb.eventdispatcher
+        import omni.kit.app as kit_app
+        
+        ed = carb.eventdispatcher.get_eventdispatcher()
+        kit_app.register_event_alias(carb.events.type_from_string("switchScene"), "switchScene")
+        
+        def _on_switch_scene(evt):
+            try:
+                raw = getattr(evt, 'payload', {}) or {}
+                payload = normalize_event_payload(raw)
+                target = payload.get('path') or payload.get('url') or payload.get('scene') or payload.get('name')
+                if target and isinstance(target, str):
+                    self.switch_scene(target)
+            except Exception:
+                pass  # Silently ignore malformed messages
+        
+        ed.observe_event(
+            observer_name="younite.usd_viewer_messaging_extension/scene/switchScene",
+            event_name="switchScene",
+            on_event=_on_switch_scene,
+            order=0,
+        )
+    
+    def _setup_ai_action_handlers(self):
+        """Set up handlers for AI action events"""
+        import carb.eventdispatcher
+        import omni.kit.app as kit_app
+        
+        ed = carb.eventdispatcher.get_eventdispatcher()
+        kit_app.register_event_alias(carb.events.type_from_string("teleportRequest"), "teleportRequest")
+        
+        def _on_teleport(evt):
+            try:
+                payload = getattr(evt, 'payload', {}) or {}
+                pos = payload.get('position')
+                if pos and all(k in pos for k in ('x', 'y', 'z')):
+                    if hasattr(self, '_teleport_service') and self._teleport_service:
+                        self._teleport_service.teleport_to_coordinates(
+                            float(pos['x']), float(pos['y']), float(pos['z'])
+                        )
+            except Exception:
+                pass  # Silently ignore malformed messages
+        
+        ed.observe_event(
+            observer_name="younite.usd_viewer_messaging_extension/ai/teleportRequest",
+            event_name="teleportRequest",
+            on_event=_on_teleport,
+            order=0,
+        )
 
         # Try to initialize LOD management if available
         self._lod_manager = None
@@ -550,42 +455,27 @@ class Extension(omni.ext.IExt):
                 except Exception:
                     pass
             
-            # Set up stage change callback using Events 2.0
+            # Set up stage change callback
+            # Note: Using get_stage_event_stream() until Events 2.0 equivalent is available
             import omni.usd
-            import carb.eventdispatcher
-            ed = carb.eventdispatcher.get_eventdispatcher()
             usd_context = omni.usd.get_context()
-            
-            # Observe stage events using Events 2.0
-            # Note: Still using deprecated get_stage_event_stream for now as Events 2.0 observer may not work correctly
-            # TODO: Migrate to Events 2.0 observer once confirmed working
             self._stage_subscription = usd_context.get_stage_event_stream().create_subscription_to_pop(
                 self._on_stage_event, name="Stage Event Watcher"
             )
-            print("[STAGE] ✓ Subscribed to stage events (using deprecated API temporarily)")
             
-            # Set up update loop for movement controller (needed for frame-by-frame updates)
-            # Note: Using deprecated API as Events 2.0 doesn't have direct update event equivalent
-            # This is needed for movement controller updates and jump input reset
+            # Set up update loop for movement controller (frame-by-frame updates required)
+            # Note: Using get_update_event_stream() until Events 2.0 equivalent is available
             import omni.kit.app
             app = omni.kit.app.get_app()
             self._update_subscription = app.get_update_event_stream().create_subscription_to_pop(
                 self._on_update, name="Movement Controller Update"
             )
-            print("[STAGE] ✓ Subscribed to update events (using deprecated API - needed for movement)")
-            
-            print("Stage watcher setup complete - checking if stage is already open")
             
             # Check if stage is already open (might have loaded before we subscribed)
             stage = usd_context.get_stage()
             if stage:
-                print("✓ Stage already open when watcher set up")
                 self._stage_opened = True
-                # Don't force-load - let Kit load payloads naturally to avoid disrupting instancer initialization
-                # Wait for ASSETS_LOADED event - don't assume assets are loaded yet
-                print("⏳ Waiting for ASSETS_LOADED event before initializing...")
             else:
-                print("Stage not open yet - waiting for OPENED event...")
                 # Schedule a check after a few frames in case stage opens very quickly
                 import asyncio
                 asyncio.ensure_future(self._check_stage_after_delay())
@@ -635,10 +525,8 @@ class Extension(omni.ext.IExt):
                 # ASSETS_LOADED event will fire when all payloads are ready
                 # Wait for ASSETS_LOADED event - don't start initialization yet
             elif event_type == int(omni.usd.StageEventType.ASSETS_LOADED):
-                print("[STAGE] ✓ Stage ASSETS_LOADED event received - all payloads are loaded")
-                # Guard against duplicate ASSETS_LOADED events (can happen when browser window gains focus)
+                # Guard against duplicate ASSETS_LOADED events
                 if self._assets_loaded and self._initialization_complete:
-                    print("⚠️ ASSETS_LOADED event received again after initialization complete - ignoring duplicate")
                     # Proactively notify UI that scene is still loaded to guard against stale overlays
                     try:
                         import omni.usd as _omni_usd
@@ -664,7 +552,6 @@ class Extension(omni.ext.IExt):
                 import asyncio
                 asyncio.ensure_future(self._wait_then_initialize())
             elif event_type == int(omni.usd.StageEventType.CLOSED):
-                print("[STAGE] Stage CLOSED event received")
                 self._stage_initialized = False
                 self._physx_initialized = False
                 self._stage_opened = False
@@ -676,10 +563,8 @@ class Extension(omni.ext.IExt):
                     stage_readiness.mark_closed()
                 except Exception:
                     pass
-        except Exception as e:
-            print(f"Error in _on_stage_event: {e}")
-            import traceback
-            traceback.print_exc()
+        except Exception:
+            pass
     
     async def _wait_then_initialize(self):
         """Wait a bit after ASSETS_LOADED for Hydra to start processing instancers, then initialize"""
@@ -967,9 +852,7 @@ class Extension(omni.ext.IExt):
                     root = stage.GetRootLayer()
                     scene_path = getattr(root, "identifier", "") or ""
                 # Dispatch Events 2.0 - omni.kit.livestream.messaging will forward to web client
-                payload = {"scene": scene_path, "success": True}
-                ed.dispatch_event("scene.loaded", payload)
-                print(f"[MSG] ✓ Dispatched scene.loaded event: {payload}")
+                ed.dispatch_event("scene.loaded", {"scene": scene_path, "success": True})
             except Exception:
                 pass
             

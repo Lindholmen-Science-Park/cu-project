@@ -54,9 +54,7 @@ class SceneSwitchService:
                 import carb.eventdispatcher as _ed
                 ed = _ed.get_eventdispatcher()
                 # Dispatch Events 2.0 - omni.kit.livestream.messaging will forward to web client
-                payload = {"target": resolved}
-                ed.dispatch_event("scene.loading", payload)
-                print(f"[SCENE] ✓ Dispatched scene.loading event: {payload}")
+                ed.dispatch_event("scene.loading", {"target": resolved})
             except Exception:
                 pass
 
