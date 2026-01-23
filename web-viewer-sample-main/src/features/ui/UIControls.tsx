@@ -152,6 +152,43 @@ const UIControls: React.FC<UIControlsProps> = ({
                                     <div className="controls-button-icon">🧪</div>
                                     <span>Test Scene</span>
                                 </button>
+                                <button
+                                    className="controls-menu-button"
+                                    onClick={() => {
+                                        try { onSceneSwitch && onSceneSwitch('test_scene_nav_mesh'); } catch {}
+                                        setIsMenuOpen(false);
+                                    }}
+                                >
+                                    <div className="controls-button-icon">🧪</div>
+                                    <span>Test Scene Nav Mesh</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* NavMesh Route Calculation */}
+                        <div className="controls-menu-section">
+                            <h3 className="controls-menu-title">Navigation</h3>
+                            <div className="controls-menu-buttons">
+                                <button
+                                    className="controls-menu-button"
+                                    onClick={() => {
+                                        try {
+                                            if ((window as any).sendCustomMessage) {
+                                                ((window as any).sendCustomMessage as any)('navmeshRouteCalculate', {
+                                                    startpoint_path: '/World/PlayerCharacter',
+                                                    endpoint_path: '/World/EndPoint_Cube'
+                                                });
+                                                console.log('NavMesh route calculation requested');
+                                            }
+                                        } catch (error) {
+                                            console.error('Error sending navmesh route calculation request:', error);
+                                        }
+                                        setIsMenuOpen(false);
+                                    }}
+                                >
+                                    <div className="controls-button-icon">🗺️</div>
+                                    <span>Calculate NavMesh Route</span>
+                                </button>
                             </div>
                         </div>
 

@@ -11,7 +11,7 @@ class MessagingRouter:
     event subscriptions and handler mapping in one place.
     """
 
-    def __init__(self, *, fog_service=None, camera_service=None, weather_service=None, ai_service=None, stage_manager=None, extension_instance=None, pick_request_service=None, geo_data_service=None):
+    def __init__(self, *, fog_service=None, camera_service=None, weather_service=None, ai_service=None, stage_manager=None, extension_instance=None, pick_request_service=None, geo_data_service=None, navmesh_route_service=None):
         self._subscriptions = []
         self._fog_service = fog_service
         self._camera_service = camera_service
@@ -21,6 +21,7 @@ class MessagingRouter:
         self._extension_instance = extension_instance  # Store extension instance for movement speed control
         self._pick_request_service = pick_request_service
         self._geo_data_service = geo_data_service
+        self._navmesh_route_service = navmesh_route_service
 
         # Queue sky-control requests that arrive before the stage is ready
         self._pending_sky_controls = []
@@ -57,6 +58,8 @@ class MessagingRouter:
             "markerPlacementToggle": self._on_marker_placement_toggle,
             # POI markers toggle
             "poiMarkersToggle": self._on_poi_markers_toggle,
+            # NavMesh route calculation
+            "navmeshRouteCalculate": self._on_navmesh_route_calculate,
         }
 
         for event_name, handler in handlers.items():
@@ -348,6 +351,40 @@ class MessagingRouter:
                 self._geo_data_service.set_poi_markers_visible(enabled)
         except Exception:
             pass
+
+    def _on_navmesh_route_calculate(self, event: carb.events.IEvent):
+        """Handle NavMesh route calculation request from web viewer"""
+        try:
+            from .message_utils import normalize_event_payload
+            raw_payload = getattr(event, 'payload', None) or {}
+            payload = normalize_event_payload(raw_payload)
+            
+            if not self._navmesh_route_service:
+                carb.log_warn("[ROUTER] NavMesh route service not available")
+                return
+            
+            # Get start and end point paths from payload, with defaults
+            startpoint_path = payload.get('startpoint_path') or "/World/PlayerCharacter"
+            endpoint_path = payload.get('endpoint_path') or "/World/EndPoint_Cube"
+            path_prim = payload.get('path_prim')  # Optional, will use service default
+            curve_width = payload.get('curve_width')  # Optional, will use service default
+            
+            # Start the route calculation (will handle periodic updates)
+            success = self._navmesh_route_service.start_route_calculation(
+                startpoint_path=startpoint_path,
+                endpoint_path=endpoint_path,
+                path_prim=path_prim,
+                curve_width=curve_width
+            )
+            
+            if success:
+                carb.log_info(f"[ROUTER] ✅ NavMesh route calculation started: {startpoint_path} -> {endpoint_path}")
+            else:
+                carb.log_warn(f"[ROUTER] ❌ Failed to start NavMesh route calculation")
+        except Exception as e:
+            carb.log_error(f"[ROUTER] Error handling navmesh route calculation: {e}")
+            import traceback
+            traceback.print_exc()
 
     def on_shutdown(self):
         for sub in self._subscriptions:

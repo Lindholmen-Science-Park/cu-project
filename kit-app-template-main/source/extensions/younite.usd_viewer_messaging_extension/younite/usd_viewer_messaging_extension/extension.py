@@ -25,6 +25,7 @@ from .services.kit_services.teleport_service import TeleportService
 from .services.kit_services.raycast_service import RaycastService
 from .services.kit_services.marker_placement_service import MarkerPlacementService
 from .services.kit_services.geo_data_service import GeoDataService
+from .services.kit_services.navmesh_route_service import NavMeshRouteService
 from .services.api_services.pick_request_service import PickRequestService
 from .stage_readiness import stage_readiness
 
@@ -136,6 +137,8 @@ class Extension(omni.ext.IExt):
             
             # Initialize geo data service for POI visualization
             self._geo_data_service = GeoDataService()
+            # Initialize navmesh route service
+            self._navmesh_route_service = NavMeshRouteService()
             # Register legacy messaging outbound event types so AppStreamer forwards them
             # Legacy messaging registration removed (using modern Events 2.0 bridge only)
             try:
@@ -161,6 +164,7 @@ class Extension(omni.ext.IExt):
                 extension_instance=self,  # Pass extension instance for movement speed control
                 pick_request_service=self._pick_request_service,
                 geo_data_service=self._geo_data_service,
+                navmesh_route_service=self._navmesh_route_service,
             )
             carb.log_info("Messaging router and services initialized")
             
@@ -886,6 +890,12 @@ class Extension(omni.ext.IExt):
         if hasattr(self, '_router') and self._router:
             try:
                 self._router.on_shutdown()
+            except Exception:
+                pass
+        # NavMesh route service cleanup
+        if hasattr(self, '_navmesh_route_service') and self._navmesh_route_service:
+            try:
+                self._navmesh_route_service.stop_route_calculation()
             except Exception:
                 pass
         # Web viewer handles scene switching UI; no local menu items to remove

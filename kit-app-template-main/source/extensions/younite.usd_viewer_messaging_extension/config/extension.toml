@@ -33,6 +33,8 @@ repository = "https://github.com/NVIDIA-Omniverse/kit-app-template"  # URL of th
 # "omni.kit.livestream.messaging" = {}  # REMOVED - using direct WebRTC + Events 2.0 (no deprecated methods)
 "omni.hydra.rtx" = {}  # RTX rendering support
 "omni.rtx.settings.core" = {}  # RTX settings for streaming events
+# Note: omni.anim.navigation may be available as part of the core SDK or through a different package
+# The script handles the case where it's not available gracefully
 
 [settings]
 
