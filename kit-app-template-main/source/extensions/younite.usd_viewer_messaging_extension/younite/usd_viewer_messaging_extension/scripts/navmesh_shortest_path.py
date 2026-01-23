@@ -6,23 +6,18 @@ import carb
 import omni.usd
 from pxr import UsdGeom, Gf, Vt, Sdf, Usd
 
-# Try to import navigation module - it may not be available in all contexts
-nav = None
-try:
-    import omni.anim.navigation.core as nav
-except ImportError:
-    # Try alternative import path
-    try:
-        import omni.anim.navigation.core as nav
-    except ImportError:
-        nav = None
-        print("[NAVMESH] WARNING: omni.anim.navigation.core not available. NavMesh path calculation will not work.")
-        print("[NAVMESH] Make sure the navigation extension is loaded.")
-
 # --------- CONFIG ---------
 PATH_PRIM = "/World/ShortestPathCurve"
 CURVE_WIDTH = 10.0  # in stage units (adjust for visibility)
 # --------------------------
+
+def _get_nav() -> object | None:
+    """Import navigation lazily to avoid side effects during extension startup/scene switches."""
+    try:
+        import omni.anim.navigation.core as _nav
+        return _nav
+    except Exception:
+        return None
 
 
 def get_world_translation(stage, prim_path: str) -> Gf.Vec3d:
@@ -187,6 +182,7 @@ def calculate_path(startpoint_path: str, endpoint_path: str, path_prim: str = PA
         print(f"\n2. Getting NavMesh...")
     
     # Check if navigation module is available
+    nav = _get_nav()
     if nav is None:
         error_msg = (
             "Navigation module (omni.anim.navigation.core) is not available. "
@@ -203,6 +199,16 @@ def calculate_path(startpoint_path: str, endpoint_path: str, path_prim: str = PA
             if verbose:
                 print(f"   ❌ {error_msg}")
             return False, 0, error_msg
+
+        # If a bake is currently running, don't query yet.
+        try:
+            if hasattr(inav, "is_navmesh_baking") and inav.is_navmesh_baking():
+                error_msg = "NavMesh is currently baking. Please wait a moment and try again."
+                if verbose:
+                    print(f"   ⏳ {error_msg}")
+                return False, 0, error_msg
+        except Exception:
+            pass
         
         navmesh = inav.get_navmesh()
         if not navmesh:

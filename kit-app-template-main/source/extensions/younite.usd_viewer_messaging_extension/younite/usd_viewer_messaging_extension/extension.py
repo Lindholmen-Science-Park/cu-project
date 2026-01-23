@@ -307,6 +307,128 @@ class Extension(omni.ext.IExt):
             on_event=_on_switch_scene,
             order=0,
         )
+
+    # ---- NavMesh bake hook (stability-first) ----
+    def _on_stage_opened(self, resolved_path: str) -> None:
+        """
+        Called by `SceneSwitchService` after `open_stage_async` completes.
+
+        Important: navmesh *auto* rebake inside `omni.anim.navigation.core` can crash in
+        your "light" profile (UJITSO disabled). We keep this best-effort and enforce
+        cache-safe settings before starting a bake.
+        """
+        try:
+            import os
+            import asyncio
+
+            base = os.path.basename(resolved_path or "").lower()
+            if ("navmesh" not in base) and ("nav_mesh" not in base):
+                return
+
+            asyncio.ensure_future(self._bake_navmesh_after_stage_settle())
+        except Exception:
+            pass
+
+    async def _bake_navmesh_after_stage_settle(self) -> None:
+        """Wait a few frames, then trigger navmesh baking and wait for completion."""
+        try:
+            import carb.settings
+            import omni.kit.app as kit_app
+
+            # Let USD/Hydra settle a little after stage open
+            for _ in range(10):
+                await kit_app.get_app().next_update_async()
+
+            # Enforce safety settings (redundant with .kit, but keeps runtime consistent)
+            s = carb.settings.get_settings()
+            s.set("/exts/omni.anim.navigation.core/navMesh/cache/enabled", False)
+            s.set("/exts/omni.anim.navigation.core/navMesh/cache/enableUjitso", False)
+            s.set("/exts/omni.anim.navigation.core/navMesh/config/autoRebakeOnChanges", False)
+            s.set("/exts/omni.anim.navigation.core/navMesh/useGpu", False)
+            
+            # Verify auto-rebake is actually disabled (critical for performance)
+            auto_rebake = s.get("/exts/omni.anim.navigation.core/navMesh/config/autoRebakeOnChanges")
+            if auto_rebake:
+                print("[NAVMESH] ⚠️ WARNING: autoRebakeOnChanges is still enabled! This may cause performance issues.")
+                s.set("/exts/omni.anim.navigation.core/navMesh/config/autoRebakeOnChanges", False)
+            else:
+                print("[NAVMESH] ✓ Auto-rebake is disabled (prevents unnecessary re-baking)")
+
+            import omni.anim.navigation.core as nav
+            inav = nav.acquire_interface()
+            if not inav:
+                print("[NAVMESH] ⚠️ Failed to acquire navigation interface (cannot bake).")
+                return
+
+            # Check if already baking
+            try:
+                if hasattr(inav, "is_navmesh_baking") and inav.is_navmesh_baking():
+                    print("[NAVMESH] ⏳ Navmesh is already baking, waiting for completion...")
+                    # Wait for existing bake to complete
+                    max_wait_frames = 600  # ~10 seconds at 60fps
+                    for _ in range(max_wait_frames):
+                        await kit_app.get_app().next_update_async()
+                        try:
+                            if not inav.is_navmesh_baking():
+                                navmesh = inav.get_navmesh() if hasattr(inav, "get_navmesh") else None
+                                if navmesh:
+                                    print("[NAVMESH] ✅ Navmesh bake completed (was already in progress)")
+                                    return
+                        except Exception:
+                            pass
+                    print("[NAVMESH] ⚠️ Timeout waiting for existing bake to complete")
+                    return
+            except Exception:
+                pass
+
+            # Check if navmesh already exists
+            try:
+                existing = inav.get_navmesh() if hasattr(inav, "get_navmesh") else None
+                if existing:
+                    print("[NAVMESH] ✓ Navmesh already exists, skipping bake")
+                    return
+            except Exception:
+                pass
+
+            # Start baking
+            ok = False
+            try:
+                ok = bool(inav.start_navmesh_baking())
+            except Exception:
+                ok = False
+
+            if not ok:
+                print("[NAVMESH] ⚠️ Navmesh bake did not start (no volumes or API failure)")
+                return
+
+            print("[NAVMESH] ⏳ Navmesh bake started, waiting for completion...")
+            
+            # Wait for baking to complete (poll is_navmesh_baking)
+            max_wait_frames = 1200  # ~20 seconds at 60fps
+            for frame in range(max_wait_frames):
+                await kit_app.get_app().next_update_async()
+                try:
+                    if hasattr(inav, "is_navmesh_baking") and not inav.is_navmesh_baking():
+                        # Baking finished, verify navmesh exists
+                        navmesh = inav.get_navmesh() if hasattr(inav, "get_navmesh") else None
+                        if navmesh:
+                            print(f"[NAVMESH] ✅ Navmesh bake completed successfully (took ~{frame/60:.1f}s)")
+                            return
+                        else:
+                            print("[NAVMESH] ⚠️ Bake finished but no navmesh available")
+                            return
+                except Exception:
+                    pass
+                
+                # Progress indicator every 5 seconds
+                if frame > 0 and frame % 300 == 0:
+                    print(f"[NAVMESH] ⏳ Still baking... ({frame/60:.1f}s elapsed)")
+            
+            print("[NAVMESH] ⚠️ Timeout waiting for navmesh bake to complete")
+        except Exception as e:
+            # Never crash the app from here.
+            print(f"[NAVMESH] ❌ Error during navmesh bake: {e}")
+            return
     
     def _setup_ai_action_handlers(self):
         """Set up handlers for AI action events"""
@@ -849,6 +971,7 @@ class Extension(omni.ext.IExt):
             try:
                 import omni.usd as _omni_usd
                 import carb.eventdispatcher as _ed
+                import asyncio as _asyncio
                 ed = _ed.get_eventdispatcher()
                 stage = _omni_usd.get_context().get_stage()
                 scene_path = ""
@@ -901,6 +1024,7 @@ class Extension(omni.ext.IExt):
         # Web viewer handles scene switching UI; no local menu items to remove
     
         # Quiet
+
     
     def get_movement_controller(self):
         """Get the modern movement controller instance"""

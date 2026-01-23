@@ -87,6 +87,13 @@ class SceneSwitchService:
             result = ctx.open_stage_async(resolved_path)
             if hasattr(result, "__await__"):
                 await result
+            # Best-effort: once the stage is opened, allow the owning extension to
+            # kick off NavMesh baking for navmesh scenes (without messing with imports).
+            try:
+                if hasattr(self._ext, "_on_stage_opened"):
+                    self._ext._on_stage_opened(resolved_path)
+            except Exception:
+                pass
         except Exception as e:
             print(f"[SCENE] ❌ Async stage open failed: {e}")
 

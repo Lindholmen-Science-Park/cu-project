@@ -50,6 +50,16 @@ viewport.noPadding = true  # Remove default frame around viewport
 [settings.persistent.exts]
 "omni.kit.window.sequencer".useSequencerCamera = true  # Sequencer Camera Sync ON
 
+# Navigation / NavMesh stability (persistent defaults)
+# `omni.anim.navigation.core` reads several defaults from `/persistent/...` at startup.
+# In the "light" profile you run with UJITSO disabled, so we must prevent navmesh
+# caching/baking from touching UJITSO or GPU by default.
+[settings.persistent.exts."omni.anim.navigation.core"]
+navMesh.cache.enabled = false
+navMesh.cache.enableUjitso = false
+navMesh.config.autoRebakeOnChanges = false
+navMesh.useGpu = false
+
 [settings.persistent]
 metricsAssembler.showUnitsOverlay = false
 omnigraph.useSchemaPrims = true
@@ -138,6 +148,16 @@ experience = "Younite USD Viewer Streaming"
 "omni.kit.renderer.core".present.enabled = true  # Enable the present thread
 "omni.kit.renderer.core".present.presentAfterRendering = true  # Ensure the present thread waits for the rendering to complete
 "omni.kit.window.viewport".showContextMenu = false  # Disable context menu, viewer not editor.
+
+# Navigation / NavMesh stability (prevents auto-bake crashes during scene switch in headless/light runs)
+[settings.exts."omni.anim.navigation.core"]
+# Disable UJITSO-backed navmesh cache (your light profile disables UJITSO; core tried to use it and crashed)
+navMesh.cache.enabled = false
+navMesh.cache.enableUjitso = false
+# Disable automatic rebake on stage changes; we'll trigger baking explicitly when needed
+navMesh.config.autoRebakeOnChanges = false
+# Bake on CPU for stability (GPU baking can be fragile in headless / reduced RTX configs)
+navMesh.useGpu = false
 
 # Reduce messaging extension verbosity
 [settings.exts."omni.kit.livestream.messaging"]
