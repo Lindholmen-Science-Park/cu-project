@@ -2,6 +2,7 @@ import asyncio
 from typing import Optional, Tuple
 import omni.kit.app as kit_app
 import omni.usd
+from ...scripts.navmesh_shortest_path import calculate_path, get_world_translation
 
 
 class NavMeshRouteService:
@@ -38,10 +39,6 @@ class NavMeshRouteService:
             True if started successfully, False otherwise
         """
         try:
-            # Import lazily (standard import, no spec loader) to avoid any import-time
-            # side effects during scene switching.
-            from ...scripts.navmesh_shortest_path import calculate_path
-
             self._startpoint_path = startpoint_path
             self._endpoint_path = endpoint_path
             if path_prim:
@@ -79,12 +76,8 @@ class NavMeshRouteService:
             True if navmesh is ready, False if timeout
         """
         try:
-            from ...scripts.navmesh_shortest_path import _get_nav
-            nav = _get_nav()
-            if not nav:
-                return False
-            
-            inav = nav.acquire_interface()
+            import omni.anim.navigation.core as nav_module
+            inav = nav_module.acquire_interface()
             if not inav or not hasattr(inav, "is_navmesh_baking"):
                 return True  # Assume ready if we can't check
             
@@ -106,7 +99,6 @@ class NavMeshRouteService:
     def _cache_positions(self) -> None:
         """Cache current start/end positions for change detection."""
         try:
-            from ...scripts.navmesh_shortest_path import get_world_translation
             ctx = omni.usd.get_context()
             stage = ctx.get_stage()
             if stage and self._startpoint_path and self._endpoint_path:
@@ -122,7 +114,6 @@ class NavMeshRouteService:
             if not await self._wait_for_navmesh_ready():
                 print("[NAVMESH_ROUTE] ⚠️ Timeout waiting for navmesh, attempting calculation anyway...")
             
-            from ...scripts.navmesh_shortest_path import calculate_path
             success, count, error = calculate_path(
                 self._startpoint_path,
                 self._endpoint_path,
@@ -169,7 +160,6 @@ class NavMeshRouteService:
             Tuple of (should_recalc: bool, new_start_pos, new_end_pos)
         """
         try:
-            from ...scripts.navmesh_shortest_path import get_world_translation
             ctx = omni.usd.get_context()
             stage = ctx.get_stage()
             if not stage or not self._startpoint_path or not self._endpoint_path:
@@ -218,7 +208,6 @@ class NavMeshRouteService:
                     self._last_end_pos = new_end
                 
                 # Recalculate the path
-                from ...scripts.navmesh_shortest_path import calculate_path
                 if self._startpoint_path and self._endpoint_path:
                     success, count, error = calculate_path(
                         self._startpoint_path,

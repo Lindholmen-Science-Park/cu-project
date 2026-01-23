@@ -4,20 +4,13 @@ Creates a curve showing the shortest path between two points using NavMesh
 """
 import carb
 import omni.usd
+import omni.anim.navigation.core as nav
 from pxr import UsdGeom, Gf, Vt, Sdf, Usd
 
 # --------- CONFIG ---------
 PATH_PRIM = "/World/ShortestPathCurve"
 CURVE_WIDTH = 10.0  # in stage units (adjust for visibility)
 # --------------------------
-
-def _get_nav() -> object | None:
-    """Import navigation lazily to avoid side effects during extension startup/scene switches."""
-    try:
-        import omni.anim.navigation.core as _nav
-        return _nav
-    except Exception:
-        return None
 
 
 def get_world_translation(stage, prim_path: str) -> Gf.Vec3d:
@@ -182,17 +175,6 @@ def calculate_path(startpoint_path: str, endpoint_path: str, path_prim: str = PA
     # Nav interface + navmesh
     if verbose:
         print(f"\n2. Getting NavMesh...")
-    
-    # Check if navigation module is available
-    nav = _get_nav()
-    if nav is None:
-        error_msg = (
-            "Navigation module (omni.anim.navigation.core) is not available. "
-            "Make sure the navigation extension is loaded in your Kit app."
-        )
-        if verbose:
-            print(f"   ❌ {error_msg}")
-        return False, 0, error_msg
     
     try:
         inav = nav.acquire_interface()
