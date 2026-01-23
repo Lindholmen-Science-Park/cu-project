@@ -329,57 +329,113 @@ class Extension(omni.ext.IExt):
         except Exception:
             pass
 
+    def _enforce_navmesh_settings(self) -> None:
+        """Enforce safe navmesh settings and verify they're applied."""
+        import carb.settings
+        s = carb.settings.get_settings()
+        
+        # Set required settings
+        settings_map = {
+            "/exts/omni.anim.navigation.core/navMesh/cache/enabled": False,
+            "/exts/omni.anim.navigation.core/navMesh/cache/enableUjitso": False,
+            "/exts/omni.anim.navigation.core/navMesh/config/autoRebakeOnChanges": False,
+            "/exts/omni.anim.navigation.core/navMesh/useGpu": True,
+        }
+        
+        for key, value in settings_map.items():
+            s.set(key, value)
+        
+        # Verify critical settings
+        auto_rebake = s.get("/exts/omni.anim.navigation.core/navMesh/config/autoRebakeOnChanges")
+        if auto_rebake:
+            print("[NAVMESH] ⚠️ WARNING: autoRebakeOnChanges is still enabled! This may cause performance issues.")
+            s.set("/exts/omni.anim.navigation.core/navMesh/config/autoRebakeOnChanges", False)
+        else:
+            print("[NAVMESH] ✓ Auto-rebake is disabled (prevents unnecessary re-baking)")
+        
+        use_gpu = s.get("/exts/omni.anim.navigation.core/navMesh/useGpu")
+        if use_gpu:
+            print("[NAVMESH] ✓ GPU baking is enabled (faster performance)")
+        else:
+            print("[NAVMESH] ⚠️ GPU baking is disabled (using CPU - slower but more stable)")
+    
+    async def _wait_for_existing_bake(self, inav, max_wait_frames: int = 600) -> bool:
+        """Wait for an existing navmesh bake to complete.
+        
+        Returns:
+            True if bake completed successfully, False if timeout
+        """
+        if not hasattr(inav, "is_navmesh_baking") or not inav.is_navmesh_baking():
+            return True  # Not baking
+        
+        print("[NAVMESH] ⏳ Navmesh is already baking, waiting for completion...")
+        import omni.kit.app as kit_app
+        
+        for _ in range(max_wait_frames):
+            await kit_app.get_app().next_update_async()
+            try:
+                if not inav.is_navmesh_baking():
+                    navmesh = inav.get_navmesh() if hasattr(inav, "get_navmesh") else None
+                    if navmesh:
+                        print("[NAVMESH] ✅ Navmesh bake completed (was already in progress)")
+                        return True
+            except Exception:
+                pass
+        
+        print("[NAVMESH] ⚠️ Timeout waiting for existing bake to complete")
+        return False
+    
+    async def _wait_for_bake_completion(self, inav, max_wait_frames: int = 1200) -> bool:
+        """Wait for navmesh baking to complete.
+        
+        Returns:
+            True if bake completed successfully, False if timeout
+        """
+        import omni.kit.app as kit_app
+        
+        for frame in range(max_wait_frames):
+            await kit_app.get_app().next_update_async()
+            try:
+                if hasattr(inav, "is_navmesh_baking") and not inav.is_navmesh_baking():
+                    navmesh = inav.get_navmesh() if hasattr(inav, "get_navmesh") else None
+                    if navmesh:
+                        print(f"[NAVMESH] ✅ Navmesh bake completed successfully (took ~{frame/60:.1f}s)")
+                        return True
+                    else:
+                        print("[NAVMESH] ⚠️ Bake finished but no navmesh available")
+                        return False
+            except Exception:
+                pass
+            
+            # Progress indicator every 5 seconds
+            if frame > 0 and frame % 300 == 0:
+                print(f"[NAVMESH] ⏳ Still baking... ({frame/60:.1f}s elapsed)")
+        
+        print("[NAVMESH] ⚠️ Timeout waiting for navmesh bake to complete")
+        return False
+    
     async def _bake_navmesh_after_stage_settle(self) -> None:
         """Wait a few frames, then trigger navmesh baking and wait for completion."""
         try:
-            import carb.settings
             import omni.kit.app as kit_app
+            import omni.anim.navigation.core as nav
 
             # Let USD/Hydra settle a little after stage open
             for _ in range(10):
                 await kit_app.get_app().next_update_async()
 
-            # Enforce safety settings (redundant with .kit, but keeps runtime consistent)
-            s = carb.settings.get_settings()
-            s.set("/exts/omni.anim.navigation.core/navMesh/cache/enabled", False)
-            s.set("/exts/omni.anim.navigation.core/navMesh/cache/enableUjitso", False)
-            s.set("/exts/omni.anim.navigation.core/navMesh/config/autoRebakeOnChanges", False)
-            s.set("/exts/omni.anim.navigation.core/navMesh/useGpu", False)
-            
-            # Verify auto-rebake is actually disabled (critical for performance)
-            auto_rebake = s.get("/exts/omni.anim.navigation.core/navMesh/config/autoRebakeOnChanges")
-            if auto_rebake:
-                print("[NAVMESH] ⚠️ WARNING: autoRebakeOnChanges is still enabled! This may cause performance issues.")
-                s.set("/exts/omni.anim.navigation.core/navMesh/config/autoRebakeOnChanges", False)
-            else:
-                print("[NAVMESH] ✓ Auto-rebake is disabled (prevents unnecessary re-baking)")
+            # Enforce safety settings
+            self._enforce_navmesh_settings()
 
-            import omni.anim.navigation.core as nav
+            # Acquire navigation interface
             inav = nav.acquire_interface()
             if not inav:
                 print("[NAVMESH] ⚠️ Failed to acquire navigation interface (cannot bake).")
                 return
 
             # Check if already baking
-            try:
-                if hasattr(inav, "is_navmesh_baking") and inav.is_navmesh_baking():
-                    print("[NAVMESH] ⏳ Navmesh is already baking, waiting for completion...")
-                    # Wait for existing bake to complete
-                    max_wait_frames = 600  # ~10 seconds at 60fps
-                    for _ in range(max_wait_frames):
-                        await kit_app.get_app().next_update_async()
-                        try:
-                            if not inav.is_navmesh_baking():
-                                navmesh = inav.get_navmesh() if hasattr(inav, "get_navmesh") else None
-                                if navmesh:
-                                    print("[NAVMESH] ✅ Navmesh bake completed (was already in progress)")
-                                    return
-                        except Exception:
-                            pass
-                    print("[NAVMESH] ⚠️ Timeout waiting for existing bake to complete")
-                    return
-            except Exception:
-                pass
+            if not await self._wait_for_existing_bake(inav):
+                return
 
             # Check if navmesh already exists
             try:
@@ -391,7 +447,6 @@ class Extension(omni.ext.IExt):
                 pass
 
             # Start baking
-            ok = False
             try:
                 ok = bool(inav.start_navmesh_baking())
             except Exception:
@@ -402,29 +457,8 @@ class Extension(omni.ext.IExt):
                 return
 
             print("[NAVMESH] ⏳ Navmesh bake started, waiting for completion...")
+            await self._wait_for_bake_completion(inav)
             
-            # Wait for baking to complete (poll is_navmesh_baking)
-            max_wait_frames = 1200  # ~20 seconds at 60fps
-            for frame in range(max_wait_frames):
-                await kit_app.get_app().next_update_async()
-                try:
-                    if hasattr(inav, "is_navmesh_baking") and not inav.is_navmesh_baking():
-                        # Baking finished, verify navmesh exists
-                        navmesh = inav.get_navmesh() if hasattr(inav, "get_navmesh") else None
-                        if navmesh:
-                            print(f"[NAVMESH] ✅ Navmesh bake completed successfully (took ~{frame/60:.1f}s)")
-                            return
-                        else:
-                            print("[NAVMESH] ⚠️ Bake finished but no navmesh available")
-                            return
-                except Exception:
-                    pass
-                
-                # Progress indicator every 5 seconds
-                if frame > 0 and frame % 300 == 0:
-                    print(f"[NAVMESH] ⏳ Still baking... ({frame/60:.1f}s elapsed)")
-            
-            print("[NAVMESH] ⚠️ Timeout waiting for navmesh bake to complete")
         except Exception as e:
             # Never crash the app from here.
             print(f"[NAVMESH] ❌ Error during navmesh bake: {e}")

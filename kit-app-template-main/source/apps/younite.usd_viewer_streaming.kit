@@ -53,12 +53,12 @@ viewport.noPadding = true  # Remove default frame around viewport
 # Navigation / NavMesh stability (persistent defaults)
 # `omni.anim.navigation.core` reads several defaults from `/persistent/...` at startup.
 # In the "light" profile you run with UJITSO disabled, so we must prevent navmesh
-# caching/baking from touching UJITSO or GPU by default.
+# caching/baking from touching UJITSO by default. GPU is enabled for faster baking.
 [settings.persistent.exts."omni.anim.navigation.core"]
 navMesh.cache.enabled = false
 navMesh.cache.enableUjitso = false
 navMesh.config.autoRebakeOnChanges = false
-navMesh.useGpu = false
+navMesh.useGpu = true
 
 [settings.persistent]
 metricsAssembler.showUnitsOverlay = false
@@ -156,8 +156,8 @@ navMesh.cache.enabled = false
 navMesh.cache.enableUjitso = false
 # Disable automatic rebake on stage changes; we'll trigger baking explicitly when needed
 navMesh.config.autoRebakeOnChanges = false
-# Bake on CPU for stability (GPU baking can be fragile in headless / reduced RTX configs)
-navMesh.useGpu = false
+# Enable GPU baking for faster performance (GPU baking is now stable)
+navMesh.useGpu = true
 
 # Reduce messaging extension verbosity
 [settings.exts."omni.kit.livestream.messaging"]

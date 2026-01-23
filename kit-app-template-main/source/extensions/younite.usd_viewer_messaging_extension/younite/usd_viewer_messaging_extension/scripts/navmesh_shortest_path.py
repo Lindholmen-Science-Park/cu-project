@@ -40,42 +40,44 @@ def ensure_curve(stage, curve_path: str) -> UsdGeom.BasisCurves:
     """Create or get a BasisCurves prim for path visualization."""
     prim = stage.GetPrimAtPath(curve_path)
     
+    # Create or recreate prim if needed
     if not prim or not prim.IsValid():
-        # Create new prim
         prim = stage.DefinePrim(curve_path, "BasisCurves")
         if not prim:
             raise RuntimeError(f"Failed to create prim at {curve_path}")
     
-    # Get or create BasisCurves schema
+    # Get BasisCurves schema, recreate prim if it's not the right type
     curves = UsdGeom.BasisCurves(prim)
     if not curves:
-        # If prim exists but isn't BasisCurves, we need to recreate it
-        # First, remove the old prim
         stage.RemovePrim(curve_path)
         prim = stage.DefinePrim(curve_path, "BasisCurves")
         curves = UsdGeom.BasisCurves(prim)
     
-    # Set curve type and basis
-    type_attr = curves.CreateTypeAttr()
-    if not type_attr:
-        type_attr = curves.GetTypeAttr()
-    if type_attr:
-        type_attr.Set("linear")
-    
-    basis_attr = curves.CreateBasisAttr()
-    if not basis_attr:
-        basis_attr = curves.GetBasisAttr()
-    if basis_attr:
-        # For linear curves, basis doesn't matter much, but bezier is common
-        basis_attr.Set("bezier")
-    
-    wrap_attr = curves.CreateWrapAttr()
-    if not wrap_attr:
-        wrap_attr = curves.GetWrapAttr()
-    if wrap_attr:
-        wrap_attr.Set("nonperiodic")
+    # Configure curve attributes
+    _set_curve_attr(curves, "type", "linear")
+    _set_curve_attr(curves, "basis", "bezier")
+    _set_curve_attr(curves, "wrap", "nonperiodic")
     
     return curves
+
+
+def _set_curve_attr(curves: UsdGeom.BasisCurves, attr_name: str, value) -> None:
+    """Helper to set curve attribute, creating if needed."""
+    attr_map = {
+        "type": ("CreateTypeAttr", "GetTypeAttr"),
+        "basis": ("CreateBasisAttr", "GetBasisAttr"),
+        "wrap": ("CreateWrapAttr", "GetWrapAttr"),
+    }
+    
+    if attr_name not in attr_map:
+        return
+    
+    create_method, get_method = attr_map[attr_name]
+    attr = getattr(curves, create_method)()
+    if not attr:
+        attr = getattr(curves, get_method)()
+    if attr:
+        attr.Set(value)
 
 
 def set_curve_points(curves: UsdGeom.BasisCurves, points_gf: list[Gf.Vec3f], width: float):
