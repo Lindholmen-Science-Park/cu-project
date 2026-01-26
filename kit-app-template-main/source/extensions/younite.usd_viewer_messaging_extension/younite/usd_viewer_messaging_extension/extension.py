@@ -50,6 +50,16 @@ class Extension(omni.ext.IExt):
             self._settings = carb_settings.get_settings()
         except Exception:
             self._settings = None
+
+        # Track background tasks we start so they can be cancelled on shutdown
+        self._tasks = []
+
+        # Centralized "extra things we do": enabling optional extensions + applying global settings
+        try:
+            from .services.kit_services.runtime_config_service import configure_runtime
+            configure_runtime(settings=self._settings)
+        except Exception:
+            pass
         
         # Initialize retry flag for timeline start
         self._retry_timeline_start = False
@@ -165,6 +175,7 @@ class Extension(omni.ext.IExt):
                 pick_request_service=self._pick_request_service,
                 geo_data_service=self._geo_data_service,
                 navmesh_route_service=self._navmesh_route_service,
+                teleport_service=self._teleport_service,
             )
             carb.log_info("Messaging router and services initialized")
             
@@ -194,10 +205,13 @@ class Extension(omni.ext.IExt):
             print(f"Failed to initialize router/services: {e}")
         
         # Subscribe to incoming messages from web client via omni.kit.livestream.messaging
-        self._setup_incoming_message_handlers()
-        
-        # Subscribe to scene switch events
-        self._setup_scene_switch_handler()
+        # (single bridge point; semantic events are observed by MessagingRouter)
+        try:
+            from .services.kit_services.messaging_bridge_service import IncomingMessageBridge
+            self._incoming_bridge = IncomingMessageBridge()
+            self._incoming_bridge.start()
+        except Exception:
+            self._incoming_bridge = None
         
         # Subscribe to AI action events
         self._setup_ai_action_handlers()
@@ -239,74 +253,6 @@ class Extension(omni.ext.IExt):
             self._scene_switch_service.switch_scene(target)
         except Exception as e:
             carb.log_error(f"Scene switch failed: {e}")
-    
-    def _setup_incoming_message_handlers(self):
-        """
-        Set up handlers for incoming messages from web client via omni.kit.livestream.messaging.
-        
-        Note: omni.kit.livestream.messaging wraps all incoming messages into Events 2.0 events
-        with event_name "omni.kit.livestream.receive_message" or "customEvent", with payload
-        containing {event_type, payload}. We extract and dispatch to the actual event_type
-        so MessagingRouter can observe events directly by their semantic names.
-        """
-        from .message_utils import extract_event_from_message, dispatch_to_events2
-        import carb.eventdispatcher
-        import omni.kit.app as kit_app
-        
-        ed = carb.eventdispatcher.get_eventdispatcher()
-        
-        def _handle_incoming_message(evt):
-            """Extract event_type from wrapped message and dispatch natively"""
-            try:
-                payload = getattr(evt, 'payload', {}) or {}
-                result = extract_event_from_message(payload)
-                if result:
-                    evt_type, clean_payload = result
-                    dispatch_to_events2(evt_type, clean_payload)
-            except Exception:
-                pass  # Silently ignore malformed messages
-        
-        # Observe wrapper events from omni.kit.livestream.messaging
-        for wrapper_event in ["omni.kit.livestream.receive_message", "customEvent"]:
-            try:
-                kit_app.register_event_alias(
-                    carb.events.type_from_string(wrapper_event),
-                    wrapper_event
-                )
-                ed.observe_event(
-                    observer_name=f"younite.usd_viewer_messaging_extension/messaging/{wrapper_event}",
-                    event_name=wrapper_event,
-                    on_event=_handle_incoming_message,
-                    order=0,
-                )
-            except Exception:
-                pass  # Event may already be registered or unavailable
-    
-    def _setup_scene_switch_handler(self):
-        """Set up handler for scene switch requests"""
-        from .message_utils import normalize_event_payload
-        import carb.eventdispatcher
-        import omni.kit.app as kit_app
-        
-        ed = carb.eventdispatcher.get_eventdispatcher()
-        kit_app.register_event_alias(carb.events.type_from_string("switchScene"), "switchScene")
-        
-        def _on_switch_scene(evt):
-            try:
-                raw = getattr(evt, 'payload', {}) or {}
-                payload = normalize_event_payload(raw)
-                target = payload.get('path') or payload.get('url') or payload.get('scene') or payload.get('name')
-                if target and isinstance(target, str):
-                    self.switch_scene(target)
-            except Exception:
-                pass  # Silently ignore malformed messages
-        
-        ed.observe_event(
-            observer_name="younite.usd_viewer_messaging_extension/scene/switchScene",
-            event_name="switchScene",
-            on_event=_on_switch_scene,
-            order=0,
-        )
 
     # ---- NavMesh bake hook (stability-first) ----
     def _on_stage_opened(self, resolved_path: str) -> None:
@@ -325,7 +271,7 @@ class Extension(omni.ext.IExt):
             if ("navmesh" not in base) and ("nav_mesh" not in base):
                 return
 
-            asyncio.ensure_future(self._bake_navmesh_after_stage_settle())
+            self._track_task(asyncio.ensure_future(self._bake_navmesh_after_stage_settle()))
         except Exception:
             pass
 
@@ -466,30 +412,8 @@ class Extension(omni.ext.IExt):
     
     def _setup_ai_action_handlers(self):
         """Set up handlers for AI action events"""
-        import carb.eventdispatcher
-        import omni.kit.app as kit_app
-        
-        ed = carb.eventdispatcher.get_eventdispatcher()
-        kit_app.register_event_alias(carb.events.type_from_string("teleportRequest"), "teleportRequest")
-        
-        def _on_teleport(evt):
-            try:
-                payload = getattr(evt, 'payload', {}) or {}
-                pos = payload.get('position')
-                if pos and all(k in pos for k in ('x', 'y', 'z')):
-                    if hasattr(self, '_teleport_service') and self._teleport_service:
-                        self._teleport_service.teleport_to_coordinates(
-                            float(pos['x']), float(pos['y']), float(pos['z'])
-                        )
-            except Exception:
-                pass  # Silently ignore malformed messages
-        
-        ed.observe_event(
-            observer_name="younite.usd_viewer_messaging_extension/ai/teleportRequest",
-            event_name="teleportRequest",
-            on_event=_on_teleport,
-            order=0,
-        )
+        # AI action events (like teleportRequest) are now routed via MessagingRouter.
+        # Keep this method for optional integrations that aren't part of the message router.
 
         # Try to initialize LOD management if available
         self._lod_manager = None
@@ -503,63 +427,6 @@ class Extension(omni.ext.IExt):
                     # Quiet by default
         except Exception as e:
             # Quiet by default
-            pass
-
-            # Quiet by default
-        # Ensure default viewport RMB navigation is enabled (Composer-style) if present
-        try:
-            app = kit_app.get_app()
-            ext_mgr = app.get_extension_manager()
-            vp_ext_path = ext_mgr.get_extension_path("omni.kit.window.viewport_navigation")
-            if vp_ext_path:
-                ext_mgr.set_extension_enabled_immediate("omni.kit.window.viewport_navigation", True)
-                # Quiet by default
-            else:
-                # Quiet by default
-                pass
-        except Exception as e:
-            # Quiet by default
-            pass
-        
-        # Ensure streaming/web viewer forwards input to Kit (keyboard/mouse)
-        try:
-            s = self._settings if self._settings else carb.settings.get_settings()
-            # Route all keyboard input to the main app window
-            s.set("/app/window/dockKeyboardInput", True)
-            # Common WebRTC client settings
-            s.set("/exts/omni.kit.streamclient.webrtc/transferKeyboardEvents", True)
-            s.set("/exts/omni.kit.streamclient.webrtc/transferMouseEvents", True)
-            s.set("/exts/omni.kit.streamclient.webrtc/enablePointerLock", True)
-            s.set("/exts/omni.kit.streamclient.webrtc/captureKeyboard", True)
-            # Extra QoL flags (safe if absent)
-            s.set("/exts/omni.kit.streamclient.webrtc/consumeAltKey", True)
-            s.set("/exts/omni.kit.streamclient.webrtc/relativeMouse", True)
-            s.set("/exts/omni.kit.streamclient.webrtc/focusOnClick", True)
-            # Apply same settings for the livestream plugin variant (commonly used)
-            s.set("/exts/omni.kit.livestream.webrtc/transferKeyboardEvents", True)
-            s.set("/exts/omni.kit.livestream.webrtc/transferMouseEvents", True)
-            s.set("/exts/omni.kit.livestream.webrtc/captureKeyboard", True)
-            s.set("/exts/omni.kit.livestream.webrtc/enablePointerLock", True)
-            s.set("/exts/omni.kit.livestream.webrtc/consumeAltKey", True)
-            s.set("/exts/omni.kit.livestream.webrtc/relativeMouse", True)
-            s.set("/exts/omni.kit.livestream.webrtc/focusOnClick", True)
-            # quiet
-        except Exception as e:
-            # Quiet by default
-            pass
-
-        # Best-effort: ensure streaming extensions are enabled if present
-        try:
-            app = kit_app.get_app()
-            ext_mgr = app.get_extension_manager()
-            for ext_name in ("omni.kit.streamclient.webrtc", "omni.kit.livestream.webrtc"):
-                try:
-                    if hasattr(ext_mgr, "get_extension_path") and ext_mgr.get_extension_path(ext_name):
-                        ext_mgr.set_extension_enabled_immediate(ext_name, True)
-                        # Quiet by default
-                except Exception:
-                    pass
-        except Exception:
             pass
     
     def _start_timeline_globally(self):
@@ -638,7 +505,7 @@ class Extension(omni.ext.IExt):
             else:
                 # Schedule a check after a few frames in case stage opens very quickly
                 import asyncio
-                asyncio.ensure_future(self._check_stage_after_delay())
+                self._track_task(asyncio.ensure_future(self._check_stage_after_delay()))
             
         except Exception as e:
             print(f"Error setting up stage watcher: {e}")
@@ -710,7 +577,7 @@ class Extension(omni.ext.IExt):
                 # Wait a bit for Hydra to start processing instancers before initializing
                 # This helps prevent instanced materials from being scattered
                 import asyncio
-                asyncio.ensure_future(self._wait_then_initialize())
+                self._track_task(asyncio.ensure_future(self._wait_then_initialize()))
             elif event_type == int(omni.usd.StageEventType.CLOSED):
                 self._stage_initialized = False
                 self._physx_initialized = False
@@ -760,7 +627,7 @@ class Extension(omni.ext.IExt):
             # Both events received - start initialization
             print("✓ Both conditions met - starting initialization...")
             import asyncio
-            asyncio.ensure_future(self._initialize_after_loading())
+            self._track_task(asyncio.ensure_future(self._initialize_after_loading()))
         else:
             if not self._stage_opened:
                 print("⏳ Waiting for OPENED event...")
@@ -1023,9 +890,37 @@ class Extension(omni.ext.IExt):
             traceback.print_exc()
             self._initialization_in_progress = False
 
+    def _track_task(self, task):
+        """Track background tasks so we can cancel them on shutdown."""
+        try:
+            if hasattr(self, "_tasks") and self._tasks is not None:
+                self._tasks.append(task)
+        except Exception:
+            pass
+        return task
+
     def on_shutdown(self):
         """This is called every time the extension is deactivated. It is used to
         clean up the extension state."""
+        # Stop incoming message bridge
+        try:
+            if hasattr(self, "_incoming_bridge") and self._incoming_bridge:
+                self._incoming_bridge.stop()
+        except Exception:
+            pass
+
+        # Cancel any background tasks we started
+        try:
+            for t in getattr(self, "_tasks", []) or []:
+                try:
+                    if hasattr(t, "cancel"):
+                        t.cancel()
+                except Exception:
+                    pass
+            self._tasks = []
+        except Exception:
+            pass
+
         # Resetting the state.
         if self._loading_manager:
             self._loading_manager.on_shutdown()
@@ -1800,7 +1695,7 @@ class Extension(omni.ext.IExt):
             if hasattr(self, '_pending_spawn_rotation') and self._pending_spawn_rotation:
                 spawn_point_prim, player_path = self._pending_spawn_rotation
                 import asyncio
-                asyncio.ensure_future(self._apply_rotation_after_cct_init(player_path, spawn_point_prim))
+                self._track_task(asyncio.ensure_future(self._apply_rotation_after_cct_init(player_path, spawn_point_prim)))
                 # Clear the pending rotation
                 self._pending_spawn_rotation = None
 
@@ -1820,7 +1715,7 @@ class Extension(omni.ext.IExt):
                         print(f"⚠️ Camera not found at {cam_path} - reference may not be resolved yet")
                         print(f"⚠️ Attempting to switch anyway - camera should resolve shortly")
                         # Schedule a deferred bind once the camera resolves
-                        asyncio.ensure_future(self._retry_bind_viewport_camera(cam_path, max_frames=180))
+                        self._track_task(asyncio.ensure_future(self._retry_bind_viewport_camera(cam_path, max_frames=180)))
                     else:
                         # Verify it's actually a camera
                         if not camera_prim.IsA(UsdGeom.Camera):
@@ -1942,7 +1837,7 @@ class Extension(omni.ext.IExt):
             try:
                 import asyncio as _asyncio
                 # Use an async frame wait instead of deprecated update event stream
-                _asyncio.ensure_future(self._sync_cct_position_async(cct, cct_path, frames_wait=3))
+                self._track_task(_asyncio.ensure_future(self._sync_cct_position_async(cct, cct_path, frames_wait=3)))
             except Exception as e:
                 print(f"Could not schedule CCT position sync: {e}")
 

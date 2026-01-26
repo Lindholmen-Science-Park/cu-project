@@ -11,7 +11,7 @@ class MessagingRouter:
     event subscriptions and handler mapping in one place.
     """
 
-    def __init__(self, *, fog_service=None, camera_service=None, weather_service=None, ai_service=None, stage_manager=None, extension_instance=None, pick_request_service=None, geo_data_service=None, navmesh_route_service=None):
+    def __init__(self, *, fog_service=None, camera_service=None, weather_service=None, ai_service=None, stage_manager=None, extension_instance=None, pick_request_service=None, geo_data_service=None, navmesh_route_service=None, teleport_service=None):
         self._subscriptions = []
         self._fog_service = fog_service
         self._camera_service = camera_service
@@ -22,10 +22,11 @@ class MessagingRouter:
         self._pick_request_service = pick_request_service
         self._geo_data_service = geo_data_service
         self._navmesh_route_service = navmesh_route_service
+        self._teleport_service = teleport_service
 
         # Queue sky-control requests that arrive before the stage is ready
         self._pending_sky_controls = []
-        self._sky_flush_subscription = None
+        self._sky_flush_task = None
 
         self._subscribe_events()
 
@@ -60,6 +61,8 @@ class MessagingRouter:
             "poiMarkersToggle": self._on_poi_markers_toggle,
             # NavMesh route calculation
             "navmeshRouteCalculate": self._on_navmesh_route_calculate,
+            # AI actions (teleport-to-coordinates)
+            "teleportRequest": self._on_teleport_request,
         }
 
         for event_name, handler in handlers.items():
@@ -122,7 +125,7 @@ class MessagingRouter:
     def _ensure_sky_flush_update(self):
         """Ensure sky control flush runs when stage becomes ready"""
         try:
-            if self._sky_flush_subscription is not None:
+            if self._sky_flush_task is not None:
                 return
             import omni.kit.app as app
             import asyncio
@@ -134,13 +137,12 @@ class MessagingRouter:
                         if self._is_stage_ready():
                             self._try_flush_pending_sky_controls()
                             if not self._pending_sky_controls:
-                                self._sky_flush_subscription = None
+                                self._sky_flush_task = None
                                 break
                     except Exception:
                         pass
             
-            asyncio.ensure_future(_periodic_flush())
-            self._sky_flush_subscription = True
+            self._sky_flush_task = asyncio.ensure_future(_periodic_flush())
         except Exception:
             pass
 
@@ -386,7 +388,34 @@ class MessagingRouter:
             import traceback
             traceback.print_exc()
 
+    def _on_teleport_request(self, event: carb.events.IEvent):
+        """Handle coordinate teleport request (typically from AI actions)."""
+        try:
+            if not self._teleport_service:
+                return
+            from .message_utils import normalize_event_payload
+            raw_payload = getattr(event, 'payload', None) or {}
+            payload = normalize_event_payload(raw_payload)
+            pos = payload.get("position") if isinstance(payload, dict) else None
+            if pos and isinstance(pos, dict) and all(k in pos for k in ("x", "y", "z")):
+                self._teleport_service.teleport_to_coordinates(
+                    float(pos["x"]),
+                    float(pos["y"]),
+                    float(pos["z"]),
+                )
+        except Exception:
+            pass
+
     def on_shutdown(self):
+        try:
+            if self._sky_flush_task is not None:
+                try:
+                    self._sky_flush_task.cancel()
+                except Exception:
+                    pass
+                self._sky_flush_task = None
+        except Exception:
+            pass
         for sub in self._subscriptions:
             try:
                 sub.unsubscribe()

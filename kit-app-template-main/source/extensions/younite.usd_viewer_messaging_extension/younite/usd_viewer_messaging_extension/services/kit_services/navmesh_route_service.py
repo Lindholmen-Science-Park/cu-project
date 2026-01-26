@@ -18,6 +18,7 @@ class NavMeshRouteService:
         self._path_prim = "/World/ShortestPathCurve"
         self._curve_width = 10.0
         self._recalculation_task = None
+        self._initial_task = None
         self._recalculation_interval = 5.0  # seconds (increased from 2.0 to reduce performance impact)
         self._last_start_pos = None
         self._last_end_pos = None
@@ -53,7 +54,7 @@ class NavMeshRouteService:
             self.stop_route_calculation()
             
             # Start async task to wait for navmesh and calculate path
-            asyncio.ensure_future(self._wait_and_calculate_initial_path())
+            self._initial_task = asyncio.ensure_future(self._wait_and_calculate_initial_path())
             
             # Start periodic recalculation only if enabled (will begin after initial path is calculated)
             self._is_active = True
@@ -143,6 +144,9 @@ class NavMeshRouteService:
         """Stop the periodic route recalculation."""
         try:
             self._is_active = False
+            if self._initial_task and not self._initial_task.done():
+                self._initial_task.cancel()
+            self._initial_task = None
             if self._recalculation_task and not self._recalculation_task.done():
                 self._recalculation_task.cancel()
             self._recalculation_task = None

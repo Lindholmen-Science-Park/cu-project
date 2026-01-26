@@ -15,26 +15,10 @@ class FogService:
         self._init_extensions()
 
     def _init_extensions(self):
+        # Centralize extension enabling in bootstrap module
         try:
-            app = kit_app.get_app()
-            ext_mgr = app.get_extension_manager()
-            # Best-effort: enable common fog/post-process extensions if present
-            enabled_extensions = []
-            for ext_name in (
-                "omni.kit.postprocess.fog",
-                "omni.kit.postprocess.core",
-                "omni.kit.post.fx",
-                "omni.kit.simplefog",  # Direct simple fog extension if available
-            ):
-                try:
-                    if hasattr(ext_mgr, "get_extension_path") and ext_mgr.get_extension_path(ext_name):
-                        ext_mgr.set_extension_enabled_immediate(ext_name, True)
-                        enabled_extensions.append(ext_name)
-                        pass
-                except Exception as e:
-                    pass
-            if not enabled_extensions:
-                pass
+            from .runtime_config_service import enable_fog_extensions
+            enable_fog_extensions()
         except Exception as e:
             carb.log_warn(f"Error initializing fog extensions: {e}")
 
