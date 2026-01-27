@@ -26,7 +26,10 @@ repository = "https://github.com/NVIDIA-Omniverse/kit-app-template"  # URL of th
 "omni.activity.ui" = {order=1000}   # Progress activity messages
 "omni.kit.quicklayout" = {}
 "omni.kit.viewport.utility" = {}
-"younite.usd_viewer_messaging_extension" = {}  # Required messaging extension
+# Core extensions must start before setup opens the stage (after its frame delay).
+"younite.messaging_core_extension" = {}
+"younite.usd_viewer_stage_core_extension" = {}
+"younite.usd_viewer_player_core_extension" = {}
 
 
 [settings.app]

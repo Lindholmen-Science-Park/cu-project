@@ -1,0 +1,273 @@
+import omni.ext
+
+from .runtime_config_service import configure_runtime
+from .stage_loading import LoadingManager
+from .stage_management import StageManager
+from .stage_readiness import stage_readiness
+from .stage_watcher import StageWatcher
+from .services.kit_services.fog_service import FogService
+from .services.kit_services.teleport_service import TeleportService
+from .services.kit_services.camera_service import CameraService
+from .services.core_services.initial_stage_open_service import InitialStageOpenService
+from .services.core_services.ui_stage_service import UiStageService
+from .services.core_services.sky_control_service import SkyControlService
+from .services.core_services.feature_commands_service import FeatureCommandsService
+from .services.core_services.player_ready_service import PlayerReadyService
+
+
+class StageCoreExtension(omni.ext.IExt):
+    """
+    Stage core extension:
+    - applies global runtime settings early (streaming input, simulationEnabled)
+    - installs stage event watcher BEFORE SetupExtension opens the stage
+    - runs init timing and sets settings-backed readyForPlayer gate
+    - waits for PlayerCore readiness and then marks stage initialized + emits scene.loaded
+
+    Diagnostics: use print() (carb logs not reliably visible).
+    """
+
+    PLAYER_READY_SETTING = "/younite/player/ready"
+    READY_FOR_PLAYER_SETTING = "/younite/player/readyForPlayer"
+    APP_READY_SETTING = "/younite/app/ready"
+
+    # App bootstrap settings (moved here from SetupExtension; Option B)
+    AUTO_LOAD_USD_SETTING = "/app/auto_load_usd"
+    WARMUP_MODE_SETTING = "/app/warmupMode"
+    EMPTY_STAGE_ON_START_SETTING = "/app/content/emptyStageOnStart"
+    COMMAND_MACRO_FILE_SETTING = "/exts/omni.kit.command_macro.core/macro_file"
+
+    def on_startup(self, ext_id: str):
+        self._ext_id = ext_id
+
+        # settings
+        try:
+            import carb.settings as carb_settings
+            self._settings = carb_settings.get_settings()
+        except Exception:
+            self._settings = None
+
+        # tasks
+        self._tasks = []
+
+        # Apply runtime config early (before stage open)
+        try:
+            configure_runtime(settings=self._settings)
+            print("[stage_core] runtime configured")
+        except Exception as e:
+            print(f"[stage_core] runtime config failed: {e}")
+
+        # Enable viewport safety early to prevent highlight/selection/manipulators
+        try:
+            import omni.kit.app as kit_app
+            app = kit_app.get_app()
+            ext_mgr = app.get_extension_manager()
+            ext_mgr.set_extension_enabled_immediate("younite.viewport_safety_extension", True)
+            print("[stage_core] enabled viewport safety extension")
+        except Exception:
+            pass
+
+        # Core managers that existed in the monolith
+        self._loading_manager = LoadingManager()
+        self._stage_manager = StageManager()
+
+        # Stage-owned feature services
+        self._fog = FogService()
+        self._teleport = TeleportService()
+        self._camera = CameraService(self._stage_manager, teleport_service=self._teleport)
+
+        # Core services (split out of this extension)
+        self._ui_stage_service = UiStageService(stage_manager=self._stage_manager, stage_readiness=stage_readiness)
+        self._sky_control_service = SkyControlService(
+            stage_manager=self._stage_manager, stage_readiness=stage_readiness, track_task_cb=self._track_task
+        )
+        self._feature_commands_service = FeatureCommandsService(
+            settings=self._settings, fog=self._fog, camera=self._camera, stage_manager=self._stage_manager
+        )
+        self._player_ready_service = PlayerReadyService(
+            settings=self._settings,
+            player_ready_setting=self.PLAYER_READY_SETTING,
+            app_ready_setting=self.APP_READY_SETTING,
+        )
+        self._initial_stage_open_service = InitialStageOpenService(
+            settings=self._settings,
+            auto_load_usd_setting=self.AUTO_LOAD_USD_SETTING,
+            warmup_mode_setting=self.WARMUP_MODE_SETTING,
+            empty_stage_on_start_setting=self.EMPTY_STAGE_ON_START_SETTING,
+            command_macro_file_setting=self.COMMAND_MACRO_FILE_SETTING,
+            track_task_cb=self._track_task,
+            frame_delay=6,
+        )
+
+        # Reset app/player readiness flags on startup
+        try:
+            s = self._settings
+            if s:
+                s.set(self.PLAYER_READY_SETTING, False)
+                s.set(self.READY_FOR_PLAYER_SETTING, False)
+                s.set(self.APP_READY_SETTING, False)
+        except Exception:
+            pass
+
+        # Start stage watcher early (critical ordering)
+        self._watcher = StageWatcher(settings=self._settings, track_task_cb=self._track_task)
+        self._watcher.start()
+
+        # Start always-on services
+        try:
+            self._ui_stage_service.start()
+        except Exception:
+            pass
+        try:
+            self._sky_control_service.start()
+        except Exception:
+            pass
+        try:
+            self._feature_commands_service.start()
+        except Exception:
+            pass
+
+        # Observe player readiness and coordinate appReady behavior
+        try:
+            self._player_ready_service.start(self._on_player_ready)
+        except Exception:
+            pass
+
+        # Option B: StageCore owns initial stage open (SetupExtension is UI/layout only).
+        try:
+            self._initial_stage_open_service.start()
+        except Exception:
+            pass
+
+    def _track_task(self, task):
+        try:
+            self._tasks.append(task)
+        except Exception:
+            pass
+        return task
+
+    def _on_player_ready(self):
+        # Mark stage readiness initialized (this is the old \"appReady\" point)
+        try:
+            if not stage_readiness.is_initialized():
+                stage_readiness.mark_initialized()
+        except Exception:
+            pass
+
+        # Dispatch scene.loaded after player is ready
+        try:
+            import omni.usd as _omni_usd
+            import carb.eventdispatcher as _ed
+            ed = _ed.get_eventdispatcher()
+            stage = _omni_usd.get_context().get_stage()
+            scene_path = ""
+            if stage:
+                root = stage.GetRootLayer()
+                scene_path = getattr(root, "identifier", "") or ""
+            ed.dispatch_event("scene.loaded", {"scene": scene_path, "success": True})
+            print("[stage_core] scene.loaded dispatched (player ready)")
+        except Exception:
+            pass
+
+        # Mark appReady and (later) enable feature extensions
+        try:
+            if self._settings:
+                self._settings.set(self.APP_READY_SETTING, True)
+        except Exception:
+            pass
+
+        # Enable non-core feature extensions AFTER appReady
+        try:
+            import omni.kit.app as kit_app
+            app = kit_app.get_app()
+            ext_mgr = app.get_extension_manager()
+            for ext_name in [
+                "younite.picking_extension",
+                "younite.navmesh_route_extension",
+                "younite.markers_extension",
+                "younite.geo_poi_extension",
+                "younite.ai_chat_extension",
+            ]:
+                try:
+                    ext_mgr.set_extension_enabled_immediate(ext_name, True)
+                    print(f"[stage_core] enabled feature extension: {ext_name}")
+                except Exception:
+                    pass
+        except Exception:
+            pass
+
+    def on_shutdown(self):
+        # Stop always-on services first (unsubscribe events)
+        try:
+            if getattr(self, "_player_ready_service", None):
+                self._player_ready_service.stop()
+        except Exception:
+            pass
+        self._player_ready_service = None
+
+        try:
+            if getattr(self, "_feature_commands_service", None):
+                self._feature_commands_service.stop()
+        except Exception:
+            pass
+        self._feature_commands_service = None
+
+        try:
+            if getattr(self, "_sky_control_service", None):
+                self._sky_control_service.stop()
+        except Exception:
+            pass
+        self._sky_control_service = None
+
+        try:
+            if getattr(self, "_ui_stage_service", None):
+                self._ui_stage_service.stop()
+        except Exception:
+            pass
+        self._ui_stage_service = None
+
+        try:
+            if getattr(self, "_initial_stage_open_service", None):
+                self._initial_stage_open_service.stop()
+        except Exception:
+            pass
+        self._initial_stage_open_service = None
+
+        # Cancel tasks
+        try:
+            for t in getattr(self, "_tasks", []) or []:
+                try:
+                    if hasattr(t, "cancel"):
+                        t.cancel()
+                except Exception:
+                    pass
+        except Exception:
+            pass
+        self._tasks = []
+
+        # Stop stage watcher
+        try:
+            if getattr(self, "_watcher", None):
+                self._watcher.stop()
+        except Exception:
+            pass
+        self._watcher = None
+
+        # Managers shutdown
+        try:
+            if getattr(self, "_loading_manager", None):
+                self._loading_manager.on_shutdown()
+        except Exception:
+            pass
+        self._loading_manager = None
+
+        try:
+            if getattr(self, "_stage_manager", None):
+                self._stage_manager.on_shutdown()
+        except Exception:
+            pass
+        self._stage_manager = None
+
+        self._fog = None
+        self._teleport = None
+        self._camera = None
+

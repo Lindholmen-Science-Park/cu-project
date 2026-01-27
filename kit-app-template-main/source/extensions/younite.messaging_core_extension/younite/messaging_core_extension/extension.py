@@ -1,0 +1,62 @@
+import omni.ext
+
+from .message_utils import register_outbound_events
+from .services.kit_services.messaging_bridge_service import IncomingMessageBridge
+
+
+class MessagingCoreExtension(omni.ext.IExt):
+    """
+    Starts the inbound wrapper-message bridge and registers outbound event types early,
+    so other extensions can safely dispatch events before the stage opens.
+
+    Diagnostics: use print() (carb logs not reliably visible).
+    """
+
+    def on_startup(self, ext_id: str):
+        self._ext_id = ext_id
+
+        # Register outbound event types before any other extension dispatches them
+        outbound_events = [
+            # Scene lifecycle
+            "scene.loaded",
+            "scene.loading",
+            # Stage loading/progress
+            "openedStageResult",
+            "updateProgressAmount",
+            "updateProgressActivity",
+            "loadingStateResponse",
+            # Misc responses used by legacy UI/features (safe to register even if unused)
+            "getChildrenResponse",
+            "makePrimsPickableResponse",
+            "resetStageResponse",
+            "cameraViewSwitchResponse",
+            "physicsControlResponse",
+            "movementSpeedChangeResponse",
+            # AI chat
+            "ai.chat.response",
+            "ai.chat.typing",
+            "ai.chat.done",
+        ]
+        try:
+            register_outbound_events(outbound_events)
+            print("[messaging_core] outbound events registered")
+        except Exception as e:
+            print(f"[messaging_core] outbound registration failed: {e}")
+
+        # Start wrapper-event -> semantic event bridge
+        try:
+            self._incoming_bridge = IncomingMessageBridge()
+            self._incoming_bridge.start()
+            print("[messaging_core] incoming message bridge started")
+        except Exception as e:
+            self._incoming_bridge = None
+            print(f"[messaging_core] incoming bridge start failed: {e}")
+
+    def on_shutdown(self):
+        try:
+            if getattr(self, "_incoming_bridge", None):
+                self._incoming_bridge.stop()
+        except Exception:
+            pass
+        self._incoming_bridge = None
+
