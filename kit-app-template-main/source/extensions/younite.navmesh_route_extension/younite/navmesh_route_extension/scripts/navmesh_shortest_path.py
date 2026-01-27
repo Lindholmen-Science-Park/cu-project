@@ -120,6 +120,32 @@ def set_curve_points(curves: UsdGeom.BasisCurves, points_gf: list[Gf.Vec3f], wid
         purpose_attr.Set(UsdGeom.Tokens.default_)
 
 
+def remove_path_curve(path_prim: str = PATH_PRIM) -> bool:
+    """
+    Remove the path curve visualization from the stage.
+    
+    Args:
+        path_prim: USD path where the path curve is located (default: "/World/ShortestPathCurve")
+    
+    Returns:
+        bool: True if the curve was removed (or didn't exist), False on error
+    """
+    try:
+        ctx = omni.usd.get_context()
+        stage = ctx.get_stage()
+        if stage is None:
+            return False
+        
+        prim = stage.GetPrimAtPath(path_prim)
+        if prim and prim.IsValid():
+            stage.RemovePrim(path_prim)
+            return True
+        return True  # Prim doesn't exist, which is fine
+    except Exception as e:
+        print(f"[NAVMESH_ROUTE] ⚠️ Error removing path curve: {e}")
+        return False
+
+
 def calculate_path(startpoint_path: str, endpoint_path: str, path_prim: str = PATH_PRIM, curve_width: float = CURVE_WIDTH, verbose: bool = True):
     """
     Calculate and visualize shortest path between two points using NavMesh.

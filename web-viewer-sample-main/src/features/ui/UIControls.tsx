@@ -36,6 +36,9 @@ interface UIControlsProps {
     // POI Markers
     poiMarkersVisible: boolean;
     onPoiMarkersToggle: () => void;
+    // NavMesh Navigation
+    navmeshActive: boolean;
+    onNavmeshToggle: () => void;
     // Scene switching
     onSceneSwitch?: (sceneId: string) => void;
 }
@@ -56,6 +59,8 @@ const UIControls: React.FC<UIControlsProps> = ({
     onMarkerPlacementToggle,
     poiMarkersVisible,
     onPoiMarkersToggle,
+    navmeshActive,
+    onNavmeshToggle,
     onSceneSwitch
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -91,7 +96,7 @@ const UIControls: React.FC<UIControlsProps> = ({
         <div className="ui-controls">
             {/* Hamburger Menu Button */}
             <button 
-                className={`hamburger-menu ${isMenuOpen ? 'open' : ''}`}
+                className={`hamburger-menu ${isMenuOpen ? 'open' : ''} ${navmeshActive ? 'active' : ''}`}
                 onClick={toggleMenu}
                 title="Open Controls"
             >
@@ -170,24 +175,18 @@ const UIControls: React.FC<UIControlsProps> = ({
                             <h3 className="controls-menu-title">Navigation</h3>
                             <div className="controls-menu-buttons">
                                 <button
-                                    className="controls-menu-button"
+                                    className={`controls-menu-button ${navmeshActive ? 'active' : ''}`}
                                     onClick={() => {
-                                        try {
-                                            if ((window as any).sendCustomMessage) {
-                                                ((window as any).sendCustomMessage as any)('navmeshRouteCalculate', {
-                                                    startpoint_path: '/World/PlayerCharacter',
-                                                    endpoint_path: '/World/EndPoint_Cube'
-                                                });
-                                                console.log('NavMesh route calculation requested');
-                                            }
-                                        } catch (error) {
-                                            console.error('Error sending navmesh route calculation request:', error);
-                                        }
+                                        onNavmeshToggle();
                                         setIsMenuOpen(false);
                                     }}
                                 >
-                                    <div className="controls-button-icon">🗺️</div>
-                                    <span>Calculate NavMesh Route</span>
+                                    <div className="controls-button-icon">
+                                        {navmeshActive ? '⏹️' : '🗺️'}
+                                    </div>
+                                    <span>
+                                        {navmeshActive ? 'Stop NavMesh Navigation' : 'Start NavMesh Navigation'}
+                                    </span>
                                 </button>
                             </div>
                         </div>
@@ -380,6 +379,12 @@ const UIControls: React.FC<UIControlsProps> = ({
                     <div className="status-item">
                         <span className="status-icon">🌤️</span>
                         <span className="status-text">Light Settings On</span>
+                    </div>
+                )}
+                {navmeshActive && (
+                    <div className="status-item">
+                        <span className="status-icon">🗺️</span>
+                        <span className="status-text">NavMesh Navigation ON</span>
                     </div>
                 )}
             </div>

@@ -29,11 +29,27 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 end = str(payload.get("endpointPath") or payload.get("end") or "/World/EndPoint_Cube")
                 self._svc.start_route_calculation(start, end)
 
+            def _on_stop(evt):
+                self._svc.stop_route_calculation()
+
+            try:
+                kit_app.register_event_alias(carb.events.type_from_string("navmeshRouteStop"), "navmeshRouteStop")
+            except Exception:
+                pass
+
             self._subs.append(
                 ed.observe_event(
                     observer_name="younite.navmesh_route_extension/navmeshRouteCalculate",
                     event_name="navmeshRouteCalculate",
                     on_event=_on_calc,
+                    order=0,
+                )
+            )
+            self._subs.append(
+                ed.observe_event(
+                    observer_name="younite.navmesh_route_extension/navmeshRouteStop",
+                    event_name="navmeshRouteStop",
+                    on_event=_on_stop,
                     order=0,
                 )
             )

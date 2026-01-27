@@ -66,6 +66,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [fogIntensity, setFogIntensity] = useState(0.0); // Default to disabled (slider at 0)
     const [markerPlacementEnabled, setMarkerPlacementEnabled] = useState(false); // Default to disabled
     const [poiMarkersVisible, setPoiMarkersVisible] = useState(false); // Default to hidden
+    const [navmeshActive, setNavmeshActive] = useState(false); // NavMesh navigation state
     // Sky controls state - initialized from mastah.usda defaults
     const [timeOfDay, setTimeOfDay] = useState(14.0); // Default 14:00 (2 PM) - good visibility
     const [dayOfYear, setDayOfYear] = useState(100); // Default day 100
@@ -115,6 +116,12 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             } else {
                 console.error(`Camera switch failed: ${event.payload.error}`);
             }
+        }
+        
+        // Handle navmesh route status updates
+        if (event.event_type === 'navmeshRouteStatus') {
+            setNavmeshActive(event.payload.active === true);
+            console.log(`NavMesh navigation ${event.payload.active ? 'activated' : 'deactivated'}`);
         }
     }, []);
 
@@ -284,6 +291,34 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         (window as any).sendCustomMessage?.(message.event_type, message.payload);
         console.log('Sky control message sent:', message);
     }, []);
+
+    // NavMesh toggle handler
+    const handleNavmeshToggle = useCallback(() => {
+        const newState = !navmeshActive;
+        setNavmeshActive(newState);
+        console.log(`NavMesh navigation ${newState ? 'starting' : 'stopping'}`);
+        
+        if (newState) {
+            // Start navmesh calculation
+            const message = {
+                event_type: 'navmeshRouteCalculate',
+                payload: {
+                    startpoint_path: '/World/PlayerCharacter',
+                    endpoint_path: '/World/EndPoint_Cube'
+                }
+            };
+            (window as any).sendCustomMessage?.(message.event_type, message.payload);
+            console.log('NavMesh route calculation message sent:', message);
+        } else {
+            // Stop navmesh calculation
+            const message = {
+                event_type: 'navmeshRouteStop',
+                payload: {}
+            };
+            (window as any).sendCustomMessage?.(message.event_type, message.payload);
+            console.log('NavMesh route stop message sent:', message);
+        }
+    }, [navmeshActive]);
 
     // Handle stream failed
     const handleStreamFailed = useCallback(() => {
@@ -502,6 +537,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onMarkerPlacementToggle={handleMarkerPlacementToggle}
                     poiMarkersVisible={poiMarkersVisible}
                     onPoiMarkersToggle={handlePoiMarkersToggle}
+                    navmeshActive={navmeshActive}
+                    onNavmeshToggle={handleNavmeshToggle}
                     onSceneSwitch={handleSceneSwitch}
                 />
                 

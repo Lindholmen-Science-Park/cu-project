@@ -36,6 +36,8 @@ class MessagingCoreExtension(omni.ext.IExt):
             "ai.chat.response",
             "ai.chat.typing",
             "ai.chat.done",
+            # NavMesh route status
+            "navmeshRouteStatus",
         ]
         try:
             register_outbound_events(outbound_events)

@@ -2,7 +2,8 @@ import asyncio
 from typing import Optional, Tuple
 import omni.kit.app as kit_app
 import omni.usd
-from ...scripts.navmesh_shortest_path import calculate_path, get_world_translation
+from ...scripts.navmesh_shortest_path import calculate_path, get_world_translation, remove_path_curve
+from younite.messaging_core_extension.message_utils import dispatch_to_events2
 
 
 class NavMeshRouteService:
@@ -45,6 +46,10 @@ class NavMeshRouteService:
                 self._recalculation_task = asyncio.ensure_future(self._periodic_recalculation())
 
             print(f"[NAVMESH_ROUTE] ⏳ Starting route calculation from {startpoint_path} to {endpoint_path}...")
+            
+            # Send status update to web UI
+            dispatch_to_events2("navmeshRouteStatus", {"active": True})
+            
             return True
         except Exception as e:
             print(f"[NAVMESH_ROUTE] ❌ Error starting route calculation: {e}")
@@ -105,6 +110,7 @@ class NavMeshRouteService:
 
     def stop_route_calculation(self) -> None:
         try:
+            was_active = self._is_active
             self._is_active = False
             if self._initial_task and not self._initial_task.done():
                 self._initial_task.cancel()
@@ -112,6 +118,18 @@ class NavMeshRouteService:
             if self._recalculation_task and not self._recalculation_task.done():
                 self._recalculation_task.cancel()
             self._recalculation_task = None
+            
+            # Remove the path curve visualization
+            try:
+                remove_path_curve(self._path_prim)
+                print("[NAVMESH_ROUTE] 🗑️ Path curve removed")
+            except Exception as e:
+                print(f"[NAVMESH_ROUTE] ⚠️ Failed to remove path curve: {e}")
+            
+            # Send status update to web UI if it was active
+            if was_active:
+                dispatch_to_events2("navmeshRouteStatus", {"active": False})
+                print("[NAVMESH_ROUTE] ⏹️ Route calculation stopped")
         except Exception:
             pass
 
