@@ -54,6 +54,16 @@
     transform: rotate(-45deg) translate(7px, -6px);
 }
 
+.hamburger-menu.active {
+    border-color: #76b900;
+    box-shadow: 0 0 0 2px rgba(118, 185, 0, 0.3);
+}
+
+.hamburger-menu.active:hover {
+    border-color: #8dd400;
+    box-shadow: 0 0 0 2px rgba(141, 212, 0, 0.4);
+}
+
 /* Controls Menu Overlay */
 .controls-menu-overlay {
     position: fixed;

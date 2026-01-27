@@ -321,7 +321,9 @@ const AppStream: React.FC<AppStreamProps> = ({
             const ndcY = 1 - (yInContent / contentHeight) * 2;
 
             try {
-                sendCustomMessage("pickRequest", { ndcX, ndcY });
+                // New intent-based picking contract
+                const requestId = `${Date.now()}`;
+                sendCustomMessage("younite.pick.request", { requestId, intent: "marker", ndcX, ndcY });
                 console.log(`🖱️ Click sent: NDC (${ndcX.toFixed(3)}, ${ndcY.toFixed(3)})`);
             } catch (error) {
                 console.warn('Failed to send pick request:', error);

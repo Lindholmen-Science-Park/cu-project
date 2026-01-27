@@ -1,0 +1,158 @@
+import omni.ext
+
+
+class ViewportSafetyExtension(omni.ext.IExt):
+    """
+    Port of the old monolith's:
+      - _disable_manipulators
+      - _setup_tool_blocker
+      - _setup_selection_clearer
+
+    Purpose: prevent highlight/selection/manipulators in a viewer/streaming app.
+    Diagnostics: print() only.
+    """
+
+    def on_startup(self, ext_id: str):
+        self._ext_id = ext_id
+        try:
+            import carb.settings as carb_settings
+            self._settings = carb_settings.get_settings()
+        except Exception:
+            self._settings = None
+
+        self._tool_blocker_subscriptions = None
+        self._selection_clearer_subscription = None
+
+        self._disable_manipulators()
+
+    def _disable_manipulators(self):
+        """
+        Disable manipulator extensions and prim selection.
+        Ensures prims cannot be selected or manipulated via the viewport.
+        """
+        try:
+            from omni.kit.viewport.utility import get_active_viewport, disable_selection
+            import omni.usd
+            import carb.settings as carb_settings
+
+            settings = self._settings if self._settings else carb_settings.get_settings()
+
+            # Disable transform gizmo via settings
+            try:
+                settings.set("/app/viewport/defaults/transform/gizmoVisible", False)
+                settings.set("/app/viewport/defaults/transform/gizmoEnabled", False)
+                settings.set("/persistent/app/viewport/defaults/transform/gizmoVisible", False)
+                settings.set("/persistent/app/viewport/defaults/transform/gizmoEnabled", False)
+                # Enforce picking mode off at runtime (not just defaults)
+                settings.set("/app/viewport/pickingMode", "none")
+                settings.set("/persistent/app/viewport/pickingMode", "none")
+                # Also disable via transform manipulator extension settings
+                settings.set("/exts/omni.kit.manipulator.transform/enabled", False)
+                settings.set("/exts/omni.kit.viewport.manipulator.transform/enabled", False)
+                settings.set("/exts/omni.kit.manipulator.selector/enabled", False)
+                print("[viewport_safety] disabled transform gizmo via settings")
+            except Exception as e:
+                print(f"[viewport_safety] could not disable gizmo via settings: {e}")
+
+            # Disable selection via viewport utility API (selection/box select/highlighting)
+            viewport = get_active_viewport()
+            if viewport:
+                try:
+                    disable_selection(viewport)
+                    print("[viewport_safety] disabled viewport selection (viewport utility)")
+                except Exception as e:
+                    print(f"[viewport_safety] disable_selection failed: {e}")
+
+            # Clear any existing selection and ensure nothing is pickable
+            try:
+                ctx = omni.usd.get_context()
+                if ctx:
+                    selection = ctx.get_selection()
+                    if selection:
+                        selection.clear_selected_prim_paths()
+                    ctx.set_pickable("/", False)
+            except Exception:
+                pass
+
+            # Force tools off so transform gizmo cannot be activated
+            self._setup_tool_blocker()
+
+            # Immediately clear any selection changes
+            self._setup_selection_clearer()
+
+        except Exception as e:
+            print(f"[viewport_safety] error disabling manipulators: {e}")
+
+    def _setup_tool_blocker(self):
+        """
+        Force viewport tools to "none" and block re-activation.
+        Disables the transform gizmo without a frame loop.
+        """
+        try:
+            import carb.settings as carb_settings
+
+            settings = self._settings if self._settings else carb_settings.get_settings()
+            if not settings:
+                return
+
+            current_tool_path = "/app/viewport/currentTool"
+            modal_tool_active_path = "/app/tools/modal_tool_active"
+
+            # Avoid double subscriptions
+            if getattr(self, "_tool_blocker_subscriptions", None):
+                return
+
+            def _force_tools_off(*_args):
+                try:
+                    settings.set(current_tool_path, "none")
+                    settings.set(modal_tool_active_path, False)
+                except Exception:
+                    pass
+
+            _force_tools_off()
+
+            self._tool_blocker_subscriptions = [
+                settings.subscribe_to_node_change_events(current_tool_path, _force_tools_off),
+                settings.subscribe_to_node_change_events(modal_tool_active_path, _force_tools_off),
+            ]
+            print("[viewport_safety] tool blocker installed (currentTool forced to none)")
+        except Exception as e:
+            print(f"[viewport_safety] error setting up tool blocker: {e}")
+
+    def _setup_selection_clearer(self):
+        """
+        Clear selection on SELECTION_CHANGED so highlights/manipulators don't appear.
+        """
+        try:
+            import omni.usd
+            import carb.eventdispatcher
+
+            def _on_selection_changed(event):
+                try:
+                    if hasattr(event, "type") and event.type == int(omni.usd.StageEventType.SELECTION_CHANGED):
+                        ctx = omni.usd.get_context()
+                        if ctx:
+                            selection = ctx.get_selection()
+                            if selection:
+                                selected_paths = selection.get_selected_prim_paths()
+                                if selected_paths:
+                                    selection.clear_selected_prim_paths()
+                except Exception:
+                    pass
+
+            ed = carb.eventdispatcher.get_eventdispatcher()
+            self._selection_clearer_subscription = ed.observe_event(
+                observer_name="younite.viewport_safety_extension/selection_clearer",
+                event_name="omni.usd@stage_event",
+                on_event=_on_selection_changed,
+                order=999,
+            )
+            print("[viewport_safety] selection clearer installed")
+        except Exception as e:
+            print(f"[viewport_safety] error setting up selection clearer: {e}")
+
+    def on_shutdown(self):
+        self._selection_clearer_subscription = None
+        self._tool_blocker_subscriptions = None
+        self._settings = None
+
