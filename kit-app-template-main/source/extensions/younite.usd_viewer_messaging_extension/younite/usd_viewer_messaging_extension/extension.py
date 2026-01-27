@@ -61,6 +61,10 @@ class Extension(omni.ext.IExt):
         except Exception:
             pass
         
+        # Disable manipulator extensions and prim selection for streaming app
+        # This ensures prims cannot be selected or manipulated via the viewport
+        self._disable_manipulators()
+        
         # Initialize retry flag for timeline start
         self._retry_timeline_start = False
         self._verify_timeline_retry = 0  # Counter for verifying timeline actually started
@@ -466,6 +470,147 @@ class Extension(omni.ext.IExt):
             # Retry in update loop
             self._retry_timeline_start = True
     
+    
+    def _disable_manipulators(self):
+        """
+        Disable manipulator extensions and prim selection for streaming app.
+        This ensures prims cannot be selected or manipulated via the viewport.
+        The streaming app should only show the scene, not allow editing.
+        
+        Uses the viewport utility API and settings to disable selection and gizmos.
+        """
+        try:
+            from omni.kit.viewport.utility import get_active_viewport, disable_selection
+            import omni.usd
+            import carb.settings as carb_settings
+            
+            settings = carb_settings.get_settings()
+            
+            # Disable transform gizmo via settings
+            try:
+                settings.set("/app/viewport/defaults/transform/gizmoVisible", False)
+                settings.set("/app/viewport/defaults/transform/gizmoEnabled", False)
+                settings.set("/persistent/app/viewport/defaults/transform/gizmoVisible", False)
+                settings.set("/persistent/app/viewport/defaults/transform/gizmoEnabled", False)
+                # Enforce picking mode off at runtime (not just defaults)
+                settings.set("/app/viewport/pickingMode", "none")
+                settings.set("/persistent/app/viewport/pickingMode", "none")
+                # Also disable via transform manipulator extension settings
+                settings.set("/exts/omni.kit.manipulator.transform/enabled", False)
+                settings.set("/exts/omni.kit.viewport.manipulator.transform/enabled", False)
+                settings.set("/exts/omni.kit.manipulator.selector/enabled", False)
+                print("Disabled transform gizmo via settings")
+            except Exception as e:
+                print(f"Could not disable gizmo via settings: {e}")
+            
+            # Get the active viewport and disable selection (this handles selection, box select, and highlighting)
+            viewport = get_active_viewport()
+            if viewport:
+                disable_selection(viewport)
+                print("Disabled viewport selection using viewport utility API")
+            else:
+                print("Viewport not ready yet; selection disable skipped")
+            
+            # Clear any existing selection and ensure nothing is pickable
+            try:
+                ctx = omni.usd.get_context()
+                if ctx:
+                    selection = ctx.get_selection()
+                    if selection:
+                        selection.clear_selected_prim_paths()
+                    # Ensure stage is not pickable
+                    ctx.set_pickable("/", False)
+                    print("Cleared existing selection and set stage to not pickable")
+            except Exception as e:
+                print(f"Could not clear selection: {e}")
+            
+            # Force tools off so transform gizmo cannot be activated
+            self._setup_tool_blocker()
+
+            # Set up a handler to clear selection whenever it changes (prevents gizmo from appearing)
+            self._setup_selection_clearer()
+                
+        except Exception as e:
+            print(f"Error disabling manipulators: {e}")
+    def _setup_tool_blocker(self):
+        """
+        Force viewport tools to "none" and block re-activation.
+        This disables the transform gizmo without a frame loop.
+        """
+        try:
+            import carb.settings as carb_settings
+
+            settings = self._settings if getattr(self, "_settings", None) else carb_settings.get_settings()
+            if not settings:
+                return
+
+            current_tool_path = "/app/viewport/currentTool"
+            modal_tool_active_path = "/app/tools/modal_tool_active"
+
+            # Avoid double subscriptions if startup runs multiple times
+            if getattr(self, "_tool_blocker_subscriptions", None):
+                return
+
+            def _force_tools_off(*_args):
+                try:
+                    settings.set(current_tool_path, "none")
+                    settings.set(modal_tool_active_path, False)
+                except Exception:
+                    pass
+
+            # Apply immediately
+            _force_tools_off()
+
+            # Subscribe so any tool changes get reset to "none"
+            self._tool_blocker_subscriptions = [
+                settings.subscribe_to_node_change_events(current_tool_path, _force_tools_off),
+                settings.subscribe_to_node_change_events(modal_tool_active_path, _force_tools_off),
+            ]
+            print("Tool blocker installed (currentTool forced to none)")
+        except Exception as e:
+            print(f"Error setting up tool blocker: {e}")
+
+    def _setup_selection_clearer(self):
+        """
+        Set up a handler to immediately clear any selection changes.
+        This prevents the gizmo from appearing even if something gets selected.
+        """
+        try:
+            import omni.usd
+            import carb.eventdispatcher
+            
+            def _on_selection_changed(event):
+                """Immediately clear any selection to prevent gizmo from appearing"""
+                try:
+                    # Check if this is a selection changed event
+                    if hasattr(event, 'type') and event.type == int(omni.usd.StageEventType.SELECTION_CHANGED):
+                        ctx = omni.usd.get_context()
+                        if ctx:
+                            selection = ctx.get_selection()
+                            if selection:
+                                selected_paths = selection.get_selected_prim_paths()
+                                if selected_paths:
+                                    # Clear the selection immediately
+                                    selection.clear_selected_prim_paths()
+                                    print(f"Cleared selection to prevent gizmo - removed {len(selected_paths)} selected prims")
+                except Exception:
+                    pass  # Silently ignore errors
+            
+            # Subscribe to selection changed events (Events 2.0 only)
+            ed = carb.eventdispatcher.get_eventdispatcher()
+            try:
+                self._selection_clearer_subscription = ed.observe_event(
+                    observer_name="younite.usd_viewer_messaging_extension/selection_clearer",
+                    event_name="omni.usd@stage_event",
+                    on_event=_on_selection_changed,
+                    order=999,  # High order to run after other handlers
+                )
+                print("Selection clearer installed (Events 2.0)")
+            except Exception:
+                print("Could not install selection clearer (Events 2.0)")
+                    
+        except Exception as e:
+            print(f"Error setting up selection clearer: {e}")
     
     def _setup_stage_watcher(self):
         """Set up stage change watcher to detect when stage is loaded"""
@@ -900,6 +1045,13 @@ class Extension(omni.ext.IExt):
         return task
 
     def on_shutdown(self):
+        """Clean up extension resources"""
+        # Clean up selection blocker subscription
+        if hasattr(self, '_selection_blocker_subscription') and self._selection_blocker_subscription:
+            try:
+                self._selection_blocker_subscription = None
+            except Exception:
+                pass
         """This is called every time the extension is deactivated. It is used to
         clean up the extension state."""
         # Stop incoming message bridge
@@ -936,6 +1088,18 @@ class Extension(omni.ext.IExt):
             self._update_subscription = None
         if hasattr(self, '_stage_subscription') and self._stage_subscription:
             self._stage_subscription = None
+        # Clean up selection clearer subscription
+        if hasattr(self, '_selection_clearer_subscription') and self._selection_clearer_subscription:
+            try:
+                self._selection_clearer_subscription = None
+            except Exception:
+                pass
+        # Clean up tool blocker subscriptions
+        if hasattr(self, "_tool_blocker_subscriptions") and self._tool_blocker_subscriptions:
+            try:
+                self._tool_blocker_subscriptions = None
+            except Exception:
+                pass
         if self._lod_manager:
             self._lod_manager = None
         # Router cleanup

@@ -109,10 +109,16 @@ fillViewport = true
 guide.grid.visible = false
 guide.axis.visible = false
 hud.visible = false
-outline.enabled = false
-pickingMode = "none"
+outline.enabled = false  # Disable selection outline/highlighting
+pickingMode = "none"  # Disable picking - no prims should be selectable
 scene.cameras.visible = true
 scene.lights.visible = true
+# Disable transform gizmo and manipulator visibility
+transform.gizmoVisible = false
+transform.gizmoEnabled = false
+
+[settings.app.viewport]
+outline.enabled = false  # Disable selection outline/highlighting at viewport level
 
 [settings.app.exts.folders]
 '++' = [  # Search paths for extensions.
@@ -148,6 +154,16 @@ experience = "Younite USD Viewer Streaming"
 "omni.kit.renderer.core".present.enabled = true  # Enable the present thread
 "omni.kit.renderer.core".present.presentAfterRendering = true  # Ensure the present thread waits for the rendering to complete
 "omni.kit.window.viewport".showContextMenu = false  # Disable context menu, viewer not editor.
+# Disable manipulator extensions if they're loaded (defensive settings)
+# NOTE: These extensions must be loaded (for PhysX dependencies) but can be disabled
+"omni.kit.manipulator.prim".enabled = false  # Disable prim manipulator
+"omni.kit.manipulator.transform".enabled = false  # Disable transform manipulator (prevents gizmo)
+"omni.kit.manipulator.selection".enabled = false  # Disable selection manipulator
+"omni.kit.manipulator.selector".enabled = false  # Disable selector manipulator (selection tool)
+"omni.kit.viewport.manipulator.transform".enabled = false  # Disable viewport transform manipulator
+# Disable selection and box selection in viewport window
+"omni.kit.viewport.window".selection.enabled = false  # Disable selection
+"omni.kit.viewport.window".boxSelection.enabled = false  # Disable box/marquee selection
 
 # Navigation / NavMesh stability (prevents auto-bake crashes during scene switch in headless/light runs)
 [settings.exts."omni.anim.navigation.core"]
@@ -502,6 +518,8 @@ supportedTargets.platform = []  # Skip checking supported platform/config when b
 excluded = [
     "omni.kit.developer.bundle",
     # "omni.kit.livestream.messaging",  # enabled to route UI messages in local mode
+    # NOTE: Do NOT exclude manipulator extensions - they're needed as dependencies by PhysX extensions
+    # Instead, we disable them via settings and viewport API to prevent selection/gizmos
 ]
 
 [settings.app.exts]

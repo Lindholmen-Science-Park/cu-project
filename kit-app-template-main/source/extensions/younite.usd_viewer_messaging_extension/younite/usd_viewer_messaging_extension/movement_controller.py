@@ -430,11 +430,11 @@ class ModernMovementController:
                 print(f"Error unsubscribing mouse events: {e}")
         
         # Cleanup Events 2.0 subscriptions
-        if self._event_subscriptions:
+        if hasattr(self, "_event_subscriptions") and self._event_subscriptions:
             for sub in self._event_subscriptions:
                 try:
                     sub.unsubscribe()
-                except:
+                except Exception:
                     pass
         
         print("Modern Movement Controller shutdown complete")
