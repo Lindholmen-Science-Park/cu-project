@@ -1,0 +1,32 @@
+# Copy and paste this into Omniverse Script Editor to start playback visualization
+
+import sys
+from pathlib import Path
+
+# Clear cached modules
+modules_to_clear = [
+    'playback_visualize'
+]
+for mod in modules_to_clear:
+    if mod in sys.modules:
+        del sys.modules[mod]
+
+# Set up path
+script_dir = Path(r"C:\Users\aleksi.nokela_younit\dev\goteverse_omniverse_study\kit-app-template-main\source\data\camera_data")
+if str(script_dir) not in sys.path:
+    sys.path.insert(0, str(script_dir))
+
+# Import and run
+try:
+    from playback_visualize import main
+    print("Successfully imported playback_visualize")
+    success = main()
+    if success:
+        print("\nPlayback visualization started!")
+        print("Spheres will move automatically through the data.")
+    else:
+        print("\nFailed to start playback.")
+except Exception as e:
+    print(f"\nError: {e}")
+    import traceback
+    traceback.print_exc()
