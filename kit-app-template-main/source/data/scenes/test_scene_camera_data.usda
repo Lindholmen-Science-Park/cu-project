@@ -7,8 +7,8 @@
                 double radius = 500
             }
             dictionary Perspective = {
-                double3 position = (18385.704712789862, 1092.878092155031, 10797.627310043548)
-                double3 target = (20913.699001736713, 84.36110562981958, 937.0687213592046)
+                double3 position = (-1775.715417356866, 1337.5799019080446, 3707.5344660957)
+                double3 target = (-50.1350680293815, 244.79087584968215, -6.519066765140906)
             }
             dictionary Right = {
                 double3 position = (-50000, 0, 0)
@@ -54,7 +54,7 @@ def Xform "World"
     {
         double3 xformOp:rotateXYZ = (0, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (46.020816802978516, 4140.95971393246, -64.88954162597656)
+        double3 xformOp:translate = (46.020816802978516, 110.08867034562172, -64.88954162597656)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -142,7 +142,7 @@ def Xform "World"
     {
         double3 xformOp:rotateXYZ = (0, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (20900.993236068956, 83.37288311594588, 937.8613891601562)
+        double3 xformOp:translate = (37.261616912551034, 101.90990471127193, 1284.670494228846)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 }
@@ -240,10 +240,10 @@ over "OmniverseKit_Persp" (
     float exposure:time = 0.02
     float focalLength = 18.147562
     float focusDistance = 400
-    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -10229.29505478918)
-    float3 xformOp:rotateXYZ = (-5.658043, -14.379464, 0)
+    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -4238.632921404594)
+    float3 xformOp:rotateXYZ = (-14.940534, -24.919975, 0)
     float3 xformOp:scale = (1, 1, 1)
-    double3 xformOp:translate = (18385.704712789862, 1092.878092155031, 10797.627310043548)
+    double3 xformOp:translate = (-1775.715417356866, 1337.5799019080446, 3707.5344660957)
     uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 }
 

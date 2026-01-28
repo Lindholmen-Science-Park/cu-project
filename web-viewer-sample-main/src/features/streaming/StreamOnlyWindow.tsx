@@ -67,6 +67,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [markerPlacementEnabled, setMarkerPlacementEnabled] = useState(false); // Default to disabled
     const [poiMarkersVisible, setPoiMarkersVisible] = useState(false); // Default to hidden
     const [navmeshActive, setNavmeshActive] = useState(false); // NavMesh navigation state
+    const [cameraDataVisualizationActive, setCameraDataVisualizationActive] = useState(false); // Camera data visualization state
     // Sky controls state - initialized from mastah.usda defaults
     const [timeOfDay, setTimeOfDay] = useState(14.0); // Default 14:00 (2 PM) - good visibility
     const [dayOfYear, setDayOfYear] = useState(100); // Default day 100
@@ -122,6 +123,12 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         if (event.event_type === 'navmeshRouteStatus') {
             setNavmeshActive(event.payload.active === true);
             console.log(`NavMesh navigation ${event.payload.active ? 'activated' : 'deactivated'}`);
+        }
+        
+        // Handle camera data visualization status updates
+        if (event.event_type === 'cameraDataVisualizationStatus') {
+            setCameraDataVisualizationActive(event.payload.active === true);
+            console.log(`Camera data visualization ${event.payload.active ? 'activated' : 'deactivated'}`);
         }
     }, []);
 
@@ -277,6 +284,27 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         (window as any).sendCustomMessage?.(message.event_type, message.payload);
         console.log('Sky control message sent:', message);
     }, []);
+
+    // Camera data visualization toggle handler
+    const handleCameraDataVisualizationToggle = useCallback(() => {
+        const newState = !cameraDataVisualizationActive;
+        setCameraDataVisualizationActive(newState);
+        console.log(`Camera data visualization ${newState ? 'enabled' : 'disabled'}`);
+        
+        // Define camera IDs - can be configured or fetched from API in future
+        const cameraIds = ["cctv_1"]; // For now, hardcoded. Can be made configurable.
+        
+        // Send camera data visualization toggle message to Omniverse
+        const message = {
+            event_type: 'cameraDataVisualizationRequest',
+            payload: {
+                action: newState ? 'start' : 'stop',
+                cameraIds: cameraIds
+            }
+        };
+        (window as any).sendCustomMessage?.(message.event_type, message.payload);
+        console.log('Camera data visualization message sent:', message);
+    }, [cameraDataVisualizationActive]);
 
     const handleDayOfYearChange = useCallback((day: number) => {
         console.log(`Day of year changed to: ${day}`);
@@ -540,6 +568,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     navmeshActive={navmeshActive}
                     onNavmeshToggle={handleNavmeshToggle}
                     onSceneSwitch={handleSceneSwitch}
+                    cameraDataVisualizationActive={cameraDataVisualizationActive}
+                    onCameraDataVisualizationToggle={handleCameraDataVisualizationToggle}
                 />
                 
                 {/* Weather Widget - Only visible when weather is enabled */}

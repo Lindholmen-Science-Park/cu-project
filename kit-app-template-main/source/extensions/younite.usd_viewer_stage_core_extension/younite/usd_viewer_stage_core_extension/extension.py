@@ -186,6 +186,7 @@ class StageCoreExtension(omni.ext.IExt):
                 "younite.markers_extension",
                 "younite.geo_poi_extension",
                 "younite.ai_chat_extension",
+                "younite.camera_data_visualization_extension",
             ]:
                 try:
                     ext_mgr.set_extension_enabled_immediate(ext_name, True)

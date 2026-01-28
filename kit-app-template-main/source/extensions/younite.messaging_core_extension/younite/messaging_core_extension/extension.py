@@ -38,6 +38,8 @@ class MessagingCoreExtension(omni.ext.IExt):
             "ai.chat.done",
             # NavMesh route status
             "navmeshRouteStatus",
+            # Camera data visualization
+            "cameraDataVisualizationStatus",
         ]
         try:
             register_outbound_events(outbound_events)

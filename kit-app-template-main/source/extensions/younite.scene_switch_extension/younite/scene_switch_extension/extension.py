@@ -89,6 +89,7 @@ class SceneSwitchExtension(omni.ext.IExt):
                 "main_scene": "./source/data/scenes/main_scene.usda",
                 "test_scene_nav_mesh": "./source/data/scenes/test_scene_nav_mesh.usda",
                 "test_scene": "./source/data/scenes/test_scene.usda",
+                "test_scene_camera_data": "./source/data/scenes/test_scene_camera_data.usda",
             }
             path_str = aliases.get(target, target)
             try:

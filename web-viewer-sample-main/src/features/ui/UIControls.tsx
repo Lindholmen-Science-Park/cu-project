@@ -41,6 +41,9 @@ interface UIControlsProps {
     onNavmeshToggle: () => void;
     // Scene switching
     onSceneSwitch?: (sceneId: string) => void;
+    // Camera Data Visualization
+    cameraDataVisualizationActive: boolean;
+    onCameraDataVisualizationToggle: () => void;
 }
 
 const UIControls: React.FC<UIControlsProps> = ({ 
@@ -61,7 +64,9 @@ const UIControls: React.FC<UIControlsProps> = ({
     onPoiMarkersToggle,
     navmeshActive,
     onNavmeshToggle,
-    onSceneSwitch
+    onSceneSwitch,
+    cameraDataVisualizationActive,
+    onCameraDataVisualizationToggle
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [movementSpeed, setMovementSpeed] = useState(1.0); // Default speed multiplier
@@ -96,7 +101,7 @@ const UIControls: React.FC<UIControlsProps> = ({
         <div className="ui-controls">
             {/* Hamburger Menu Button */}
             <button 
-                className={`hamburger-menu ${isMenuOpen ? 'open' : ''} ${navmeshActive ? 'active' : ''}`}
+                className={`hamburger-menu ${isMenuOpen ? 'open' : ''} ${navmeshActive || cameraDataVisualizationActive ? 'active' : ''}`}
                 onClick={toggleMenu}
                 title="Open Controls"
             >
@@ -167,6 +172,16 @@ const UIControls: React.FC<UIControlsProps> = ({
                                     <div className="controls-button-icon">🧪</div>
                                     <span>Test Scene Nav Mesh</span>
                                 </button>
+                                <button
+                                    className="controls-menu-button"
+                                    onClick={() => {
+                                        try { onSceneSwitch && onSceneSwitch('test_scene_camera_data'); } catch {}
+                                        setIsMenuOpen(false);
+                                    }}
+                                >
+                                    <div className="controls-button-icon">🧪</div>
+                                    <span>Test Scene Camera Data</span>
+                                </button>
                             </div>
                         </div>
 
@@ -186,6 +201,27 @@ const UIControls: React.FC<UIControlsProps> = ({
                                     </div>
                                     <span>
                                         {navmeshActive ? 'Stop NavMesh Navigation' : 'Start NavMesh Navigation'}
+                                    </span>
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Camera Data Visualization */}
+                        <div className="controls-menu-section">
+                            <h3 className="controls-menu-title">Camera Data</h3>
+                            <div className="controls-menu-buttons">
+                                <button
+                                    className={`controls-menu-button ${cameraDataVisualizationActive ? 'active' : ''}`}
+                                    onClick={() => {
+                                        onCameraDataVisualizationToggle();
+                                        setIsMenuOpen(false);
+                                    }}
+                                >
+                                    <div className="controls-button-icon">
+                                        {cameraDataVisualizationActive ? '📹' : '📷'}
+                                    </div>
+                                    <span>
+                                        {cameraDataVisualizationActive ? 'Stop Camera Visualization' : 'Start Camera Visualization'}
                                     </span>
                                 </button>
                             </div>
@@ -385,6 +421,12 @@ const UIControls: React.FC<UIControlsProps> = ({
                     <div className="status-item">
                         <span className="status-icon">🗺️</span>
                         <span className="status-text">NavMesh Navigation ON</span>
+                    </div>
+                )}
+                {cameraDataVisualizationActive && (
+                    <div className="status-item">
+                        <span className="status-icon">📹</span>
+                        <span className="status-text">CCTV ON</span>
                     </div>
                 )}
             </div>
