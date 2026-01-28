@@ -29,6 +29,56 @@ def get_world_translation(stage, prim_path: str) -> Gf.Vec3d:
     return Gf.Vec3d(t[0], t[1], t[2])
 
 
+def get_ground_position(stage, prim_path: str) -> Gf.Vec3d:
+    """
+    Get the ground position by raycasting downward from the prim's position.
+    This provides accurate ground position regardless of the prim's geometry.
+    """
+    prim = stage.GetPrimAtPath(prim_path)
+    if not prim or not prim.IsValid():
+        raise RuntimeError(f"Prim not found: {prim_path}")
+
+    # Get world position of the prim's origin
+    world_pos = get_world_translation(stage, prim_path)
+    
+    # Try to use PhysX raycast to find the ground
+    try:
+        import omni.physx
+        import carb._carb as _carb_c
+        
+        sqi = omni.physx.get_physx_scene_query_interface()
+        if sqi:
+            # Start raycast from slightly above the player position (to avoid hitting the player itself)
+            # Use a small offset (50 units = 0.5m in stage units where 1 unit = 0.01m)
+            ray_start_offset = 50.0
+            ray_origin = _carb_c.Float3(float(world_pos[0]), float(world_pos[1] + ray_start_offset), float(world_pos[2]))
+            ray_direction = _carb_c.Float3(0.0, -1.0, 0.0)  # Downward
+            max_distance = 500.0  # Maximum distance to search (5m in stage units)
+            
+            hit_result = sqi.raycast_closest(ray_origin, ray_direction, float(max_distance), bool(True))
+            
+            if hit_result and hit_result.get("hit", False):
+                hit_pos = hit_result.get("position")
+                if hit_pos:
+                    try:
+                        if isinstance(hit_pos, (list, tuple)) and len(hit_pos) >= 3:
+                            return Gf.Vec3d(float(hit_pos[0]), float(hit_pos[1]), float(hit_pos[2]))
+                        elif hasattr(hit_pos, '__getitem__'):
+                            x = float(hit_pos[0]) if len(hit_pos) > 0 else world_pos[0]
+                            y = float(hit_pos[1]) if len(hit_pos) > 1 else world_pos[1]
+                            z = float(hit_pos[2]) if len(hit_pos) > 2 else world_pos[2]
+                            return Gf.Vec3d(x, y, z)
+                    except (IndexError, TypeError, ValueError):
+                        pass
+    except Exception as e:
+        # If raycast fails, fall back to original position
+        # Don't print error in normal operation to avoid spam
+        pass
+    
+    # Fallback: return original position if raycast fails or is unavailable
+    return world_pos
+
+
 def ensure_curve(stage, curve_path: str) -> UsdGeom.BasisCurves:
     """Create or get a BasisCurves prim for path visualization."""
     prim = stage.GetPrimAtPath(curve_path)
@@ -178,10 +228,11 @@ def calculate_path(startpoint_path: str, endpoint_path: str, path_prim: str = PA
         print(f"\n1. Checking start and end points...")
     
     # Get start and end positions (world)
+    # Use ground position for start point to account for player character being a capsule with center at origin
     try:
-        start_pos = get_world_translation(stage, startpoint_path)
+        start_pos = get_ground_position(stage, startpoint_path)
         if verbose:
-            print(f"   ✓ Start point ({startpoint_path}) position: ({start_pos[0]:.2f}, {start_pos[1]:.2f}, {start_pos[2]:.2f})")
+            print(f"   ✓ Start point ({startpoint_path}) ground position: ({start_pos[0]:.2f}, {start_pos[1]:.2f}, {start_pos[2]:.2f})")
     except Exception as e:
         error_msg = f"Failed to get start point position: {e}"
         if verbose:
