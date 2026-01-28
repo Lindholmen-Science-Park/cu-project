@@ -168,31 +168,10 @@ class StageCoreExtension(omni.ext.IExt):
         except Exception:
             pass
 
-        # Mark appReady and (later) enable feature extensions
+        # Mark appReady (feature extensions are now loaded via .kit file dependencies with order=1200)
         try:
             if self._settings:
                 self._settings.set(self.APP_READY_SETTING, True)
-        except Exception:
-            pass
-
-        # Enable non-core feature extensions AFTER appReady
-        try:
-            import omni.kit.app as kit_app
-            app = kit_app.get_app()
-            ext_mgr = app.get_extension_manager()
-            for ext_name in [
-                "younite.picking_extension",
-                "younite.navmesh_route_extension",
-                "younite.markers_extension",
-                "younite.geo_poi_extension",
-                "younite.ai_chat_extension",
-                "younite.camera_data_visualization_extension",
-            ]:
-                try:
-                    ext_mgr.set_extension_enabled_immediate(ext_name, True)
-                    print(f"[stage_core] enabled feature extension: {ext_name}")
-                except Exception:
-                    pass
         except Exception:
             pass
 
