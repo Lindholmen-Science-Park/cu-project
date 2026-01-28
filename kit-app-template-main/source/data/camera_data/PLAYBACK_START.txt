@@ -1,4 +1,7 @@
 # Copy and paste this into Omniverse Script Editor to start playback visualization
+# 
+# Note: This script expects an Xform named "cct_1" at /World/cct_1 in your scene.
+# The visualization will be centered on that Xform's position.
 
 import sys
 from pathlib import Path
@@ -20,12 +23,15 @@ if str(script_dir) not in sys.path:
 try:
     from playback_visualize import main
     print("Successfully imported playback_visualize")
-    success = main()
-    if success:
-        print("\nPlayback visualization started!")
-        print("Spheres will move automatically through the data.")
-    else:
-        print("\nFailed to start playback.")
+    
+    # Start playback for camera "cctv_1"
+    # The script will look for Xform at /World/cctv_1 in the scene
+    camera_id = "cctv_1"
+    print(f"Starting playback for camera: {camera_id}")
+    main(camera_id=camera_id)
+    print("\nPlayback visualization started!")
+    print(f"Camera '{camera_id}' visualization is now active.")
+    print("Spheres will move automatically through the data.")
 except Exception as e:
     print(f"\nError: {e}")
     import traceback
