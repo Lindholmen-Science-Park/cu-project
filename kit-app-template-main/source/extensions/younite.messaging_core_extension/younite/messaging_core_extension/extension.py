@@ -40,6 +40,7 @@ class MessagingCoreExtension(omni.ext.IExt):
             "navmeshRouteStatus",
             # Camera data visualization
             "cameraDataVisualizationStatus",
+            "cameraDataVisualizationStats",
         ]
         try:
             register_outbound_events(outbound_events)

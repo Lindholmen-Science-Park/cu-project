@@ -313,6 +313,59 @@
 .fog-label { font-size: 11px; color: rgba(255, 255, 255, 0.7); font-style: italic; }
 .fog-title { color: #9c27b0 !important; }
 
+/* Traffic Level Styling */
+.traffic-level-low {
+    border-color: rgba(76, 175, 80, 0.5) !important;
+}
+.traffic-level-low .status-text {
+    color: #4caf50;
+}
+
+.traffic-level-medium {
+    border-color: rgba(255, 193, 7, 0.5) !important;
+}
+.traffic-level-medium .status-text {
+    color: #ffc107;
+}
+
+.traffic-level-high {
+    border-color: rgba(255, 152, 0, 0.5) !important;
+}
+.traffic-level-high .status-text {
+    color: #ff9800;
+}
+
+.traffic-level-critical {
+    border-color: rgba(244, 67, 54, 0.7) !important;
+    background: rgba(244, 67, 54, 0.2) !important;
+    animation: pulse-critical 2s ease-in-out infinite;
+}
+.traffic-level-critical .status-text {
+    color: #f44336;
+    font-weight: 700;
+}
+.traffic-level-critical .status-icon {
+    animation: blink-critical 1s ease-in-out infinite;
+}
+
+@keyframes pulse-critical {
+    0%, 100% {
+        box-shadow: 0 0 0 0 rgba(244, 67, 54, 0.4);
+    }
+    50% {
+        box-shadow: 0 0 0 4px rgba(244, 67, 54, 0);
+    }
+}
+
+@keyframes blink-critical {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.5;
+    }
+}
+
 /* Responsive adjustments for all screen sizes */
 @media (max-width: 768px) {
     .ui-controls { top: 8px; left: 8px; }

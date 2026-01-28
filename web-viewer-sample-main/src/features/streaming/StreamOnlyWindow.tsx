@@ -68,6 +68,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [poiMarkersVisible, setPoiMarkersVisible] = useState(false); // Default to hidden
     const [navmeshActive, setNavmeshActive] = useState(false); // NavMesh navigation state
     const [cameraDataVisualizationActive, setCameraDataVisualizationActive] = useState(false); // Camera data visualization state
+    const [cameraDataStats, setCameraDataStats] = useState<{current: number, unique_last_1m: number, avg_concurrent_1m: number, traffic_level?: string} | null>(null); // Camera data statistics
     // Sky controls state - initialized from mastah.usda defaults
     const [timeOfDay, setTimeOfDay] = useState(14.0); // Default 14:00 (2 PM) - good visibility
     const [dayOfYear, setDayOfYear] = useState(100); // Default day 100
@@ -129,6 +130,19 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         if (event.event_type === 'cameraDataVisualizationStatus') {
             setCameraDataVisualizationActive(event.payload.active === true);
             console.log(`Camera data visualization ${event.payload.active ? 'activated' : 'deactivated'}`);
+            if (!event.payload.active) {
+                setCameraDataStats(null); // Clear stats when stopped
+            }
+        }
+        
+        // Handle camera data visualization statistics
+        if (event.event_type === 'cameraDataVisualizationStats') {
+            setCameraDataStats({
+                current: event.payload.current || 0,
+                unique_last_1m: event.payload.unique_last_1m || 0,
+                avg_concurrent_1m: event.payload.avg_concurrent_1m || 0,
+                traffic_level: event.payload.traffic_level || 'low',
+            });
         }
     }, []);
 
@@ -570,6 +584,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onSceneSwitch={handleSceneSwitch}
                     cameraDataVisualizationActive={cameraDataVisualizationActive}
                     onCameraDataVisualizationToggle={handleCameraDataVisualizationToggle}
+                    cameraDataStats={cameraDataStats}
                 />
                 
                 {/* Weather Widget - Only visible when weather is enabled */}

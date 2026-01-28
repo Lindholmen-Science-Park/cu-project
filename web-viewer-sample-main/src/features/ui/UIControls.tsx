@@ -44,6 +44,7 @@ interface UIControlsProps {
     // Camera Data Visualization
     cameraDataVisualizationActive: boolean;
     onCameraDataVisualizationToggle: () => void;
+    cameraDataStats?: {current: number, unique_last_1m: number, avg_concurrent_1m: number, traffic_level?: string} | null;
 }
 
 const UIControls: React.FC<UIControlsProps> = ({ 
@@ -66,7 +67,8 @@ const UIControls: React.FC<UIControlsProps> = ({
     onNavmeshToggle,
     onSceneSwitch,
     cameraDataVisualizationActive,
-    onCameraDataVisualizationToggle
+    onCameraDataVisualizationToggle,
+    cameraDataStats
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [movementSpeed, setMovementSpeed] = useState(1.0); // Default speed multiplier
@@ -424,10 +426,32 @@ const UIControls: React.FC<UIControlsProps> = ({
                     </div>
                 )}
                 {cameraDataVisualizationActive && (
-                    <div className="status-item">
-                        <span className="status-icon">📹</span>
-                        <span className="status-text">CCTV ON</span>
-                    </div>
+                    <>
+                        <div className="status-item">
+                            <span className="status-icon">📹</span>
+                            <span className="status-text">CCTV ON</span>
+                        </div>
+                        {cameraDataStats && (
+                            <>
+                                <div className="status-item">
+                                    <span className="status-icon">👥</span>
+                                    <span className="status-text">Current: {cameraDataStats.current}</span>
+                                </div>
+                                <div className="status-item">
+                                    <span className="status-icon">🔄</span>
+                                    <span className="status-text">Last 1m: {cameraDataStats.unique_last_1m} unique</span>
+                                </div>
+                                <div className="status-item">
+                                    <span className="status-icon">📊</span>
+                                    <span className="status-text">Avg: {cameraDataStats.avg_concurrent_1m}</span>
+                                </div>
+                                <div className={`status-item traffic-level traffic-level-${(cameraDataStats.traffic_level || 'low').toLowerCase()}`}>
+                                    <span className="status-icon">🚦</span>
+                                    <span className="status-text">Traffic: {(cameraDataStats.traffic_level || 'low').toUpperCase()}</span>
+                                </div>
+                            </>
+                        )}
+                    </>
                 )}
             </div>
         </div>
