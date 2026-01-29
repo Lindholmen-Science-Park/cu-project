@@ -7,8 +7,8 @@
                 double radius = 500
             }
             dictionary Perspective = {
-                double3 position = (-1775.715417356866, 1337.5799019080446, 3707.5344660957)
-                double3 target = (-50.1350680293815, 244.79087584968215, -6.519066765140906)
+                double3 position = (-1054.7670792591828, 1442.032023447243, 3581.644918170177)
+                double3 target = (479.2700241247262, -578.1338934967678, 696.6836919621328)
             }
             dictionary Right = {
                 double3 position = (-50000, 0, 0)
@@ -145,6 +145,25 @@ def Xform "World"
         double3 xformOp:translate = (37.261616912551034, 101.90990471127193, 1284.670494228846)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
+
+    def Mesh "cctv_1_heatmap"
+    {
+        float3[] extent = [(-50, 0, -50), (50, 0, 50)]
+        int[] faceVertexCounts = [4]
+        int[] faceVertexIndices = [0, 2, 3, 1]
+        normal3f[] normals = [(0, 1, 0), (0, 1, 0), (0, 1, 0), (0, 1, 0)] (
+            interpolation = "faceVarying"
+        )
+        point3f[] points = [(-50, 0, -50), (50, 0, -50), (-50, 0, 50), (50, 0, 50)]
+        texCoord2f[] primvars:st = [(0, 1), (0, 0), (1, 0), (1, 1)] (
+            interpolation = "faceVarying"
+        )
+        uniform token subdivisionScheme = "none"
+        double3 xformOp:rotateXYZ = (0, 0, 0)
+        double3 xformOp:scale = (15.960000000001678, 15.960000000001678, 15.960000000001678)
+        double3 xformOp:translate = (46.58716341421996, 84.27451981021065, 1247.2964536461268)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
 }
 
 def "Render" (
@@ -195,7 +214,7 @@ def "Render" (
                 uint omni:rtx:viewTile:limit = 4294967295
                 rel orderedVars = </Render/Vars/LdrColor>
                 custom bool overrideClipRange = 0
-                uniform int2 resolution = (1110, 446)
+                uniform int2 resolution = (1110, 445)
             }
         }
     }
@@ -240,10 +259,10 @@ over "OmniverseKit_Persp" (
     float exposure:time = 0.02
     float focalLength = 18.147562
     float focusDistance = 400
-    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -4238.632921404594)
-    float3 xformOp:rotateXYZ = (-14.940534, -24.919975, 0)
+    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -3841.5285295393223)
+    float3 xformOp:rotateXYZ = (-31.727203, -28.001177, -5.684342e-14)
     float3 xformOp:scale = (1, 1, 1)
-    double3 xformOp:translate = (-1775.715417356866, 1337.5799019080446, 3707.5344660957)
+    double3 xformOp:translate = (-1054.7670792591828, 1442.032023447243, 3581.644918170177)
     uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 }
 

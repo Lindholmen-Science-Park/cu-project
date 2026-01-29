@@ -107,12 +107,14 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
                 continue
             try:
                 from .playback_runner import main as playback_main
+                from .heatmap_runner import main as heatmap_main
                 from younite.messaging_core_extension.message_utils import dispatch_to_events2
                 data_dir = self._get_extension_data_path()
                 default_json = data_dir / "mqtt_messages.json"
                 playback_main(camera_id=camera_id, data_source=None, default_data_path=default_json)
+                heatmap_main(camera_id=camera_id, data_source=None, default_data_path=default_json, texture_dir=data_dir)
                 self._active_cameras[camera_id] = True
-                print(f"[camera_data_viz] started visualization for camera '{camera_id}'")
+                print(f"[camera_data_viz] started sphere + heatmap visualization for camera '{camera_id}'")
                 # Send status update to web UI
                 dispatch_to_events2("cameraDataVisualizationStatus", {"active": True})
                 break
@@ -121,12 +123,14 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
 
     def _stop_cameras(self, camera_ids: List[str]):
         from .playback_runner import stop_playback
+        from .heatmap_runner import stop_heatmap
         from younite.messaging_core_extension.message_utils import dispatch_to_events2
         for camera_id in camera_ids:
             if not camera_id or not isinstance(camera_id, str):
                 continue
             self._active_cameras[camera_id] = False
         stop_playback()
-        print("[camera_data_viz] stopped playback")
+        stop_heatmap()
+        print("[camera_data_viz] stopped playback and heatmap")
         # Send status update to web UI
         dispatch_to_events2("cameraDataVisualizationStatus", {"active": False})
