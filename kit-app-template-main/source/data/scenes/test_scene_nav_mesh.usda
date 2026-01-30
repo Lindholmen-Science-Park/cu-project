@@ -7,8 +7,8 @@
                 double radius = 500
             }
             dictionary Perspective = {
-                double3 position = (1875.4657835173612, 864.7101079548875, 4701.501160775956)
-                double3 target = (750.9800151479083, 243.91636642261426, 4817.139382132206)
+                double3 position = (5405.073293093058, 2813.297020875243, 4338.528550562452)
+                double3 target = (750.9800151479076, 243.91636642261437, 4817.139382132207)
             }
             dictionary Right = {
                 double3 position = (-50000, 0, 0)
@@ -91,14 +91,15 @@ def Xform "World"
     }
 
     def Mesh "Cube" (
-        prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI", "MaterialBindingAPI"]
+        delete apiSchemas = ["MaterialBindingAPI"]
+        prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
         displayName = "Floor"
     )
     {
         float3[] extent = [(-50, -50, -50), (50, 50, 50)]
         int[] faceVertexCounts = [4, 4, 4, 4, 4, 4]
         int[] faceVertexIndices = [0, 1, 3, 2, 4, 6, 7, 5, 6, 2, 3, 7, 4, 5, 1, 0, 4, 0, 2, 6, 5, 7, 3, 1]
-        rel material:binding = </World/Looks/Asphalt> (
+        rel material:binding = None (
             bindMaterialAs = "weakerThanDescendants"
         )
         normal3f[] normals = [(0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, -1), (0, 0, -1), (0, 0, -1), (0, 0, -1), (0, 1, 0), (0, 1, 0), (0, 1, 0), (0, 1, 0), (0, -1, 0), (0, -1, 0), (0, -1, 0), (0, -1, 0), (-1, 0, 0), (-1, 0, 0), (-1, 0, 0), (-1, 0, 0), (1, 0, 0), (1, 0, 0), (1, 0, 0), (1, 0, 0)] (
@@ -161,28 +162,6 @@ def Xform "World"
                 float inputs:opacityThreshold = 1
                 float inputs:roughness = 0.5
                 token outputs:surface
-            }
-        }
-
-        def Material "Asphalt"
-        {
-            token outputs:mdl:displacement.connect = </World/Looks/Asphalt/Shader.outputs:out>
-            token outputs:mdl:surface.connect = </World/Looks/Asphalt/Shader.outputs:out>
-            token outputs:mdl:volume.connect = </World/Looks/Asphalt/Shader.outputs:out>
-
-            def Shader "Shader"
-            {
-                uniform token info:implementationSource = "sourceAsset"
-                uniform asset info:mdl:sourceAsset = @https://omniverse-content-production.s3.us-west-2.amazonaws.com/Materials/2023_2_1/Base/Natural/Asphalt.mdl@
-                uniform token info:mdl:sourceAsset:subIdentifier = "Asphalt"
-                float2 inputs:detail_texture_scale = (1, 1)
-                bool inputs:project_uvw = 1
-                float2 inputs:texture_scale = (1, 1)
-                int inputs:uv_space_index = 0
-                bool inputs:world_or_object = 0
-                token outputs:out (
-                    renderType = "material"
-                )
             }
         }
     }
@@ -853,10 +832,10 @@ over "OmniverseKit_Persp" (
     float exposure:time = 0.02
     float focalLength = 18.147562
     float focusDistance = 400
-    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -1289.660928705493)
+    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -5337.7307458680925)
     float3 xformOp:rotateXYZ = (-28.774393, -1344.1285, 3.2684966e-12)
     float3 xformOp:scale = (1, 1, 1)
-    double3 xformOp:translate = (1875.4657835173612, 864.7101079548875, 4701.501160775956)
+    double3 xformOp:translate = (5405.073293093058, 2813.297020875243, 4338.528550562452)
     uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 }
 
