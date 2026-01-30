@@ -1,13 +1,19 @@
 import asyncio
-from typing import Optional, Tuple
+from typing import Optional, Tuple, Dict
 import omni.kit.app as kit_app
 import omni.usd
 from ...scripts.navmesh_shortest_path import calculate_path, get_world_translation, remove_path_curve
 from younite.messaging_core_extension.message_utils import dispatch_to_events2
 
+# Default camera area traffic costs: light=1.0, medium=5, heavy=10+
+# Higher cost = pathfinder prefers avoiding that area
+DEFAULT_CAMERA_AREA_COSTS = {"cctv1_navmesh_area": 1.0}  # Mock: light traffic for cctv1
+
 
 class NavMeshRouteService:
-    """Service for calculating and visualizing NavMesh routes between two points."""
+    """Service for calculating and visualizing NavMesh routes between two points.
+    Supports dynamic camera area costs (traffic/crowdness) to affect path scoring.
+    """
 
     def __init__(self):
         self._is_active = False
@@ -21,6 +27,7 @@ class NavMeshRouteService:
         self._last_start_pos = None
         self._last_end_pos = None
         self._enable_periodic_recalc = True
+        self._camera_area_costs: Dict[str, float] = dict(DEFAULT_CAMERA_AREA_COSTS)
 
     def start_route_calculation(self, startpoint_path: str, endpoint_path: str,
                                path_prim: Optional[str] = None,
@@ -46,6 +53,8 @@ class NavMeshRouteService:
                 self._recalculation_task = asyncio.ensure_future(self._periodic_recalculation())
 
             print(f"[NAVMESH_ROUTE] ⏳ Starting route calculation from {startpoint_path} to {endpoint_path}...")
+            if self._camera_area_costs:
+                print(f"[NAVMESH_ROUTE] Camera area costs: {self._camera_area_costs}")
             
             # Send status update to web UI
             dispatch_to_events2("navmeshRouteStatus", {"active": True})
@@ -86,6 +95,39 @@ class NavMeshRouteService:
         except Exception:
             pass
 
+    def update_camera_area_costs(self, area_name: str, cost: float) -> None:
+        """Update the cost for a camera area (e.g. cctv1_navmesh_area). Higher cost = avoid area."""
+        self._camera_area_costs[area_name] = float(cost)
+        print(f"[NAVMESH_ROUTE] Camera area cost updated: {area_name} = {cost}")
+        self._recalc_now_if_active()
+
+    def update_camera_area_costs_batch(self, costs: Dict[str, float]) -> None:
+        """Update multiple camera area costs at once."""
+        self._camera_area_costs.update({k: float(v) for k, v in costs.items()})
+        print(f"[NAVMESH_ROUTE] Camera area costs updated: {self._camera_area_costs}")
+        self._recalc_now_if_active()
+
+    def _recalc_now_if_active(self) -> None:
+        """Trigger immediate path recalculation when navmesh is active and costs changed."""
+        if not self._is_active or not self._startpoint_path or not self._endpoint_path:
+            return
+        try:
+            success, count, error = calculate_path(
+                self._startpoint_path,
+                self._endpoint_path,
+                self._path_prim,
+                self._curve_width,
+                verbose=False,
+                camera_area_costs=self._camera_area_costs
+            )
+            if success:
+                self._cache_positions()
+                print(f"[NAVMESH_ROUTE] ✅ Immediate recalc (costs changed): {count} waypoints")
+            elif error:
+                print(f"[NAVMESH_ROUTE] ⚠️ Immediate recalc failed: {error}")
+        except Exception as e:
+            print(f"[NAVMESH_ROUTE] ⚠️ Immediate recalc error: {e}")
+
     async def _wait_and_calculate_initial_path(self) -> None:
         try:
             if not await self._wait_for_navmesh_ready():
@@ -96,7 +138,8 @@ class NavMeshRouteService:
                 self._endpoint_path,
                 self._path_prim,
                 self._curve_width,
-                verbose=False
+                verbose=False,
+                camera_area_costs=self._camera_area_costs
             )
 
             if not success:
@@ -166,17 +209,24 @@ class NavMeshRouteService:
                 if not self._is_active or not self._enable_periodic_recalc:
                     break
 
+                # Always recalculate every interval: path can change due to
+                # 1) start/end position movement, or 2) camera area cost updates (traffic slider).
+                # _should_recalculate only gates position-based skip; we still run when costs change.
                 should_recalc, new_start, new_end = self._should_recalculate()
-                if not should_recalc:
-                    continue
-
                 if new_start is not None:
                     self._last_start_pos = new_start
                 if new_end is not None:
                     self._last_end_pos = new_end
 
                 if self._startpoint_path and self._endpoint_path:
-                    calculate_path(self._startpoint_path, self._endpoint_path, self._path_prim, self._curve_width, verbose=False)
+                    calculate_path(
+                        self._startpoint_path,
+                        self._endpoint_path,
+                        self._path_prim,
+                        self._curve_width,
+                        verbose=False,
+                        camera_area_costs=self._camera_area_costs
+                    )
         except Exception:
             pass
 

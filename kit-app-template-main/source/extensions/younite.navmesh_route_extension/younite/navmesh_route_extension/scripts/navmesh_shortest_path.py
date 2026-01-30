@@ -1,11 +1,13 @@
 """
 NavMesh Shortest Path Visualization
-Creates a curve showing the shortest path between two points using NavMesh
+Creates a curve showing the shortest path between two points using NavMesh.
+Supports dynamic camera area costs (traffic/crowdness) to affect path scoring.
 """
 import carb
 import omni.usd
 import omni.anim.navigation.core as nav
 from pxr import UsdGeom, Gf, Vt, Sdf, Usd
+from typing import Optional, Dict
 
 # --------- CONFIG ---------
 PATH_PRIM = "/World/ShortestPathCurve"
@@ -196,7 +198,28 @@ def remove_path_curve(path_prim: str = PATH_PRIM) -> bool:
         return False
 
 
-def calculate_path(startpoint_path: str, endpoint_path: str, path_prim: str = PATH_PRIM, curve_width: float = CURVE_WIDTH, verbose: bool = True):
+def _build_area_costs(inav, navmesh, camera_area_costs: Optional[Dict[str, float]] = None) -> list:
+    """
+    Build area_costs array for query_shortest_path.
+    Uses camera_area_costs overrides for named areas (e.g. cctv1_navmesh_area),
+    otherwise uses default area costs from the stage.
+    """
+    area_count = navmesh.get_area_count()
+    area_costs = []
+    for i in range(area_count):
+        area_name = navmesh.get_area_name(i)
+        if camera_area_costs and area_name in camera_area_costs:
+            area_costs.append(float(camera_area_costs[area_name]))
+        else:
+            try:
+                default_cost = inav.get_area_default_cost(i)
+                area_costs.append(float(default_cost) if default_cost >= 0 else 1.0)
+            except Exception:
+                area_costs.append(1.0)
+    return area_costs
+
+
+def calculate_path(startpoint_path: str, endpoint_path: str, path_prim: str = PATH_PRIM, curve_width: float = CURVE_WIDTH, verbose: bool = True, camera_area_costs: Optional[Dict[str, float]] = None):
     """
     Calculate and visualize shortest path between two points using NavMesh.
     
@@ -206,6 +229,8 @@ def calculate_path(startpoint_path: str, endpoint_path: str, path_prim: str = PA
         path_prim: USD path where the path curve will be created/updated (default: "/World/ShortestPathCurve")
         curve_width: Width of the curve visualization (default: 10.0)
         verbose: Whether to print progress messages (default: True)
+        camera_area_costs: Optional dict mapping area name -> cost (e.g. {"cctv1_navmesh_area": 5.0})
+                          Higher cost = pathfinder prefers avoiding that area (traffic/crowdness).
     
     Returns:
         tuple: (success: bool, point_count: int, error_message: str or None)
@@ -290,11 +315,20 @@ def calculate_path(startpoint_path: str, endpoint_path: str, path_prim: str = PA
     start = carb.Float3(float(start_pos[0]), float(start_pos[1]), float(start_pos[2]))
     end   = carb.Float3(float(end_pos[0]), float(end_pos[1]), float(end_pos[2]))
 
+    # Build area costs (camera traffic/crowdness overrides)
+    area_costs = _build_area_costs(inav, navmesh, camera_area_costs)
+    if verbose and camera_area_costs:
+        print(f"   Using camera area costs: {camera_area_costs}")
+
     # Query shortest path
     if verbose:
         print(f"\n3. Querying shortest path...")
     try:
-        path = navmesh.query_shortest_path(start_pos=start, end_pos=end)
+        path = navmesh.query_shortest_path(
+            start_pos=start,
+            end_pos=end,
+            area_costs=area_costs if area_costs else []
+        )
         
         count = path.get_point_count()
         if verbose:

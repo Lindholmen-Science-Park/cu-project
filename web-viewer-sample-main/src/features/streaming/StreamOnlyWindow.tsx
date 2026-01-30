@@ -10,6 +10,9 @@
  * its affiliates is strictly prohibited.
  */
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+
+// Debounce delay for traffic slider (ms) - reduces message flood when dragging
+const TRAFFIC_SLIDER_DEBOUNCE_MS = 150;
 import AppStream from './AppStream';
 import { AppProps } from './Window';
 import StreamConfig from '../../config/stream.config.json';
@@ -67,6 +70,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [markerPlacementEnabled, setMarkerPlacementEnabled] = useState(false); // Default to disabled
     const [poiMarkersVisible, setPoiMarkersVisible] = useState(false); // Default to hidden
     const [navmeshActive, setNavmeshActive] = useState(false); // NavMesh navigation state
+    const [cctv1TrafficValue, setCctv1TrafficValue] = useState(1.0); // Camera area traffic cost: light=1, medium=5, heavy=10+
     const [cameraDataVisualizationActive, setCameraDataVisualizationActive] = useState(false); // Camera data visualization state
     const [cameraDataStats, setCameraDataStats] = useState<{current: number, unique_last_1m: number, avg_concurrent_1m: number, traffic_level?: string} | null>(null); // Camera data statistics
     // Sky controls state - initialized from mastah.usda defaults
@@ -334,6 +338,25 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         console.log('Sky control message sent:', message);
     }, []);
 
+    // CCTV1 area traffic cost change (affects navmesh pathfinding)
+    const trafficDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const handleCctv1TrafficChange = useCallback((value: number) => {
+        setCctv1TrafficValue(value); // Update UI immediately
+        if (trafficDebounceRef.current) clearTimeout(trafficDebounceRef.current);
+        trafficDebounceRef.current = window.setTimeout(() => {
+            trafficDebounceRef.current = null;
+            const message = {
+                event_type: 'navmeshCameraAreaCostUpdate',
+                payload: {
+                    areaName: 'cctv1_navmesh_area',
+                    cost: value
+                }
+            };
+            (window as any).sendCustomMessage?.(message.event_type, message.payload);
+            console.log('CCTV1 traffic cost updated:', value);
+        }, TRAFFIC_SLIDER_DEBOUNCE_MS);
+    }, []);
+
     // NavMesh toggle handler
     const handleNavmeshToggle = useCallback(() => {
         const newState = !navmeshActive;
@@ -341,12 +364,13 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         console.log(`NavMesh navigation ${newState ? 'starting' : 'stopping'}`);
         
         if (newState) {
-            // Start navmesh calculation
+            // Start navmesh calculation with current camera area costs
             const message = {
                 event_type: 'navmeshRouteCalculate',
                 payload: {
                     startpoint_path: '/World/PlayerCharacter',
-                    endpoint_path: '/World/EndPoint_Cube'
+                    endpoint_path: '/World/EndPoint_Cube',
+                    cameraAreaCosts: { cctv1_navmesh_area: cctv1TrafficValue }
                 }
             };
             (window as any).sendCustomMessage?.(message.event_type, message.payload);
@@ -360,7 +384,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             (window as any).sendCustomMessage?.(message.event_type, message.payload);
             console.log('NavMesh route stop message sent:', message);
         }
-    }, [navmeshActive]);
+    }, [navmeshActive, cctv1TrafficValue]);
 
     // Handle stream failed
     const handleStreamFailed = useCallback(() => {
@@ -421,6 +445,10 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             if (timeoutRef.current) {
                 clearTimeout(timeoutRef.current);
                 timeoutRef.current = null;
+            }
+            if (trafficDebounceRef.current) {
+                clearTimeout(trafficDebounceRef.current);
+                trafficDebounceRef.current = null;
             }
         };
     }, [streamReady]);
@@ -581,6 +609,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onPoiMarkersToggle={handlePoiMarkersToggle}
                     navmeshActive={navmeshActive}
                     onNavmeshToggle={handleNavmeshToggle}
+                    cctv1TrafficValue={cctv1TrafficValue}
+                    onCctv1TrafficChange={handleCctv1TrafficChange}
                     onSceneSwitch={handleSceneSwitch}
                     cameraDataVisualizationActive={cameraDataVisualizationActive}
                     onCameraDataVisualizationToggle={handleCameraDataVisualizationToggle}

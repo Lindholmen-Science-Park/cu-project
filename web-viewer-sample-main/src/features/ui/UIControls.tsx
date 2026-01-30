@@ -39,6 +39,9 @@ interface UIControlsProps {
     // NavMesh Navigation
     navmeshActive: boolean;
     onNavmeshToggle: () => void;
+    // Camera area traffic cost for navmesh pathfinding (cctv1_navmesh_area)
+    cctv1TrafficValue?: number;
+    onCctv1TrafficChange?: (value: number) => void;
     // Scene switching
     onSceneSwitch?: (sceneId: string) => void;
     // Camera Data Visualization
@@ -65,6 +68,8 @@ const UIControls: React.FC<UIControlsProps> = ({
     onPoiMarkersToggle,
     navmeshActive,
     onNavmeshToggle,
+    cctv1TrafficValue = 1.0,
+    onCctv1TrafficChange,
     onSceneSwitch,
     cameraDataVisualizationActive,
     onCameraDataVisualizationToggle,
@@ -205,6 +210,29 @@ const UIControls: React.FC<UIControlsProps> = ({
                                         {navmeshActive ? 'Stop NavMesh Navigation' : 'Start NavMesh Navigation'}
                                     </span>
                                 </button>
+                            </div>
+                            <div className="controls-menu-subsection">
+                                <h4 className="controls-subtitle">CCTV1 Area Traffic (path cost)</h4>
+                                <div className="fog-control">
+                                    <div className="fog-slider-container">
+                                        <input
+                                            type="range"
+                                            min="1"
+                                            max="15"
+                                            step="0.5"
+                                            value={cctv1TrafficValue ?? 1.0}
+                                            onChange={(e) => onCctv1TrafficChange?.(parseFloat(e.target.value))}
+                                            className="fog-slider"
+                                        />
+                                        <div className="fog-display">
+                                            <span className="fog-value">{(cctv1TrafficValue ?? 1.0).toFixed(1)}</span>
+                                            <span className="fog-label">
+                                                {(cctv1TrafficValue ?? 1.0) <= 2 ? 'Light' :
+                                                 (cctv1TrafficValue ?? 1.0) <= 7 ? 'Medium' : 'Heavy'}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
                         </div>
 

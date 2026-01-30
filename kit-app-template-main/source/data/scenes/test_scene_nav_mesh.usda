@@ -7,8 +7,8 @@
                 double radius = 500
             }
             dictionary Perspective = {
-                double3 position = (-4235.739344903148, 4820.108046132168, 311.01913103550226)
-                double3 target = (-195.99462913046045, 134.91330459682922, 4134.742157371345)
+                double3 position = (1875.4657835173612, 864.7101079548875, 4701.501160775956)
+                double3 target = (750.9800151479083, 243.91636642261426, 4817.139382132206)
             }
             dictionary Right = {
                 double3 position = (-50000, 0, 0)
@@ -21,12 +21,12 @@
             string boundCamera = "/OmniverseKit_Persp"
         }
         dictionary navmeshSettings = {
-            double agentMaxFloorSlope = 5
+            double agentMaxFloorSlope = 45
             double agentMaxRadius = 50
-            double agentMaxStepHeight = 10
-            double agentMinHeight = 150
+            double agentMaxStepHeight = 50
+            double agentMinHeight = 100
             double agentMinIslandRadius = 500
-            double agentMinRadius = 10
+            double agentMinRadius = 25
             double agentSamplingDistance = 20
             dictionary areas = {
                 dictionary "0" = {
@@ -42,7 +42,12 @@
                 dictionary "2" = {
                     string areaName = "Hard_walk"
                     float3 color = (0.1882353, 0.4, 0.18431373)
-                    double defaultCost = 0.5
+                    double defaultCost = 5
+                }
+                dictionary "3" = {
+                    string areaName = "cctv1_navmesh_area"
+                    float3 color = (0.84313726, 0.22352941, 0.63529414)
+                    double defaultCost = 1
                 }
             }
             bool excludeRigidBodies = 1
@@ -81,7 +86,7 @@ def Xform "World"
     {
         double3 xformOp:rotateXYZ = (0, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (46.020816802978516, 4140.95971393246, -64.88954162597656)
+        double3 xformOp:translate = (1497.1122930704394, 110.45858674321016, 4484.1408640099335)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -143,6 +148,22 @@ def Xform "World"
 
     def Scope "Looks"
     {
+        def Material "Cctv1AreaTransparent"
+        {
+            token outputs:surface.connect = </World/Looks/Cctv1AreaTransparent/SurfaceShader.outputs:surface>
+
+            def Shader "SurfaceShader"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.5, 0.5, 0.5)
+                float inputs:ior = 1.5
+                float inputs:opacity = 0
+                float inputs:opacityThreshold = 1
+                float inputs:roughness = 0.5
+                token outputs:surface
+            }
+        }
+
         def Material "Asphalt"
         {
             token outputs:mdl:displacement.connect = </World/Looks/Asphalt/Shader.outputs:out>
@@ -171,6 +192,7 @@ def Xform "World"
     )
     {
         float3[] extent = [(-50, -50, -50), (50, 50, 50)]
+        string nav:area = "Walkable"
         token nav:volume:type = "Include"
         token visibility = "inherited"
         float3 xformOp:rotateXYZ = (0, -0, 0)
@@ -673,29 +695,7 @@ def Xform "World"
         uniform token subdivisionScheme = "none"
         double3 xformOp:rotateXYZ = (0, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (376.0764037500629, 233.2981336205233, 3831.3027391130936)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-    }
-
-    def Mesh "Plane" (
-        prepend apiSchemas = ["NavMeshAreaAPI"]
-    )
-    {
-        float3[] extent = [(-50, 0, -50), (50, 0, 50)]
-        int[] faceVertexCounts = [4]
-        int[] faceVertexIndices = [0, 2, 3, 1]
-        string nav:area = "Hard_walk"
-        normal3f[] normals = [(0, 1, 0), (0, 1, 0), (0, 1, 0), (0, 1, 0)] (
-            interpolation = "faceVarying"
-        )
-        point3f[] points = [(-50, 0, -50), (50, 0, -50), (-50, 0, 50), (50, 0, 50)]
-        texCoord2f[] primvars:st = [(0, 1), (0, 0), (1, 0), (1, 1)] (
-            interpolation = "faceVarying"
-        )
-        uniform token subdivisionScheme = "none"
-        double3 xformOp:rotateXYZ = (0, 0, 0)
-        double3 xformOp:scale = (3.097866375625612, 1, 6.703128130298926)
-        double3 xformOp:translate = (-625.1723307362452, 82.74639129638672, 4326.966687649182)
+        double3 xformOp:translate = (-1387.6702587799832, 150.9703330032762, 4570.1248448460865)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -719,6 +719,42 @@ def Xform "World"
         double3 xformOp:rotateXYZ = (1.7801552977767017, 2.3049240916246276, 22.782241351187082)
         double3 xformOp:scale = (3.037134942424069, 0.07999868201900986, 0.9999999999999998)
         double3 xformOp:translate = (-572.2371244107177, 117.37037564086522, 3858.698415596144)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def Mesh "cctv1_area" (
+        delete apiSchemas = ["OmniSceneVisualizationAPI"]
+        prepend apiSchemas = ["MaterialBindingAPI", "NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-50, 0, -50), (50, 0, 50)]
+        int[] faceVertexCounts = [4]
+        int[] faceVertexIndices = [0, 2, 3, 1]
+        rel material:binding = </World/Looks/Cctv1AreaTransparent> (
+            bindMaterialAs = "weakerThanDescendants"
+        )
+        string nav:area = "cctv1_navmesh_area"
+        normal3f[] normals = [(0, 1, 0), (0, 1, 0), (0, 1, 0), (0, 1, 0)] (
+            interpolation = "faceVarying"
+        )
+        point3f[] points = [(-50, 0, -50), (50, 0, -50), (-50, 0, 50), (50, 0, 50)]
+        bool primvars:doNotCastShadows = 1
+        bool primvars:enableFastRefractionShadow = 0
+        bool primvars:enableShadowTerminatorFix = 0
+        bool primvars:holdoutObject = 0
+        bool primvars:invisibleToSecondaryRays = 0
+        bool primvars:isMatteObject = 0
+        float primvars:omni:rtx:ghostFactor = -1
+        texCoord2f[] primvars:st = [(0, 1), (0, 0), (1, 0), (1, 1)] (
+            interpolation = "faceVarying"
+        )
+        uniform token purpose = "default"
+        bool refinementEnableOverride = 0
+        uniform token subdivisionScheme = "none"
+        token visibility = "inherited"
+        double3 xformOp:rotateXYZ = (0, 0, 0)
+        double3 xformOp:scale = (2.474077348658077, 5.736000000024831, 2.5766118675380723)
+        double3 xformOp:translate = (698.4967583667133, 96.7917320599972, 4514.996808206614)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 }
@@ -772,7 +808,7 @@ def "Render" (
                 uint omni:rtx:viewTile:limit = 4294967295
                 rel orderedVars = </Render/Vars/LdrColor>
                 custom bool overrideClipRange = 0
-                uniform int2 resolution = (1177, 563)
+                uniform int2 resolution = (1110, 447)
             }
         }
     }
@@ -817,10 +853,10 @@ over "OmniverseKit_Persp" (
     float exposure:time = 0.02
     float focalLength = 18.147562
     float focusDistance = 400
-    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -7272.650473991901)
-    float3 xformOp:rotateXYZ = (-40.1073, -1213.4264, 7.6738615e-13)
+    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -1289.660928705493)
+    float3 xformOp:rotateXYZ = (-28.774393, -1344.1285, 3.2684966e-12)
     float3 xformOp:scale = (1, 1, 1)
-    double3 xformOp:translate = (-4235.739344903148, 4820.108046132168, 311.01913103550226)
+    double3 xformOp:translate = (1875.4657835173612, 864.7101079548875, 4701.501160775956)
     uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 }
 
