@@ -7,8 +7,8 @@
                 double radius = 500
             }
             dictionary Perspective = {
-                double3 position = (328.8831051324287, 76279.24465815598, 101189.35728561544)
-                double3 target = (-5033.311556472073, -29445.101040833237, -22348.58469579245)
+                double3 position = (-2265.3980121012446, 7879.48087806773, 12630.218354967177)
+                double3 target = (-2221.4250715425856, 16.990673806389168, -275.9832042363778)
             }
             dictionary Right = {
                 double3 position = (-50000, 0, 0)
@@ -67,7 +67,7 @@ def Xform "World"
         float3[] extent = [(-50, -50, -50), (50, 50, 50)]
         int[] faceVertexCounts = [4, 4, 4, 4, 4, 4]
         int[] faceVertexIndices = [0, 1, 3, 2, 4, 6, 7, 5, 6, 2, 3, 7, 4, 5, 1, 0, 4, 0, 2, 6, 5, 7, 3, 1]
-        rel material:binding = None (
+        rel material:binding = </World/Looks/Concrete_Rough> (
             bindMaterialAs = "weakerThanDescendants"
         )
         normal3f[] normals = [(0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, -1), (0, 0, -1), (0, 0, -1), (0, 0, -1), (0, 1, 0), (0, 1, 0), (0, 1, 0), (0, 1, 0), (0, -1, 0), (0, -1, 0), (0, -1, 0), (0, -1, 0), (-1, 0, 0), (-1, 0, 0), (-1, 0, 0), (-1, 0, 0), (1, 0, 0), (1, 0, 0), (1, 0, 0), (1, 0, 0)] (
@@ -112,6 +112,27 @@ def Xform "World"
         double3 xformOp:scale = (1, 1, 1)
         double3 xformOp:translate = (46.020816802978516, 4562.551767875472, -64.88954162597656)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def Scope "Looks"
+    {
+        def Material "Concrete_Rough"
+        {
+            token outputs:mdl:displacement.connect = </World/Looks/Concrete_Rough/Shader.outputs:out>
+            token outputs:mdl:surface.connect = </World/Looks/Concrete_Rough/Shader.outputs:out>
+            token outputs:mdl:volume.connect = </World/Looks/Concrete_Rough/Shader.outputs:out>
+
+            def Shader "Shader"
+            {
+                uniform token info:implementationSource = "sourceAsset"
+                uniform asset info:mdl:sourceAsset = @https://omniverse-content-production.s3.us-west-2.amazonaws.com/Materials/vMaterials_2/Concrete/Concrete_Rough.mdl@
+                uniform token info:mdl:sourceAsset:subIdentifier = "Concrete_Rough"
+                float2 inputs:texture_scale = (0.01, 0.01)
+                token outputs:out (
+                    renderType = "material"
+                )
+            }
+        }
     }
 }
 
@@ -163,7 +184,7 @@ def "Render" (
                 uint omni:rtx:viewTile:limit = 4294967295
                 rel orderedVars = </Render/Vars/LdrColor>
                 custom bool overrideClipRange = 0
-                uniform int2 resolution = (1110, 447)
+                uniform int2 resolution = (1343, 444)
             }
         }
     }
@@ -208,10 +229,10 @@ over "OmniverseKit_Persp" (
     float exposure:time = 0.02
     float focalLength = 18.147562
     float focusDistance = 400
-    custom uniform vector3d omni:kit:centerOfInterest = (-1.6625746639362442e-12, -6.650298655744977e-12, -162689.930585977)
-    float3 xformOp:rotateXYZ = (-40.53043, 2.4853773, 0)
+    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -15112.601513915306)
+    float3 xformOp:rotateXYZ = (-31.34973, -0.19521268, 0)
     float3 xformOp:scale = (1, 1, 1)
-    double3 xformOp:translate = (328.8831051324287, 76279.24465815598, 101189.35728561544)
+    double3 xformOp:translate = (-2265.3980121012446, 7879.48087806773, 12630.218354967177)
     uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 }
 
