@@ -345,7 +345,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         console.log(`Joystick ${nextVisible ? 'shown' : 'hidden'}`);
     }, [joystickVisible]);
 
-    // Point & click toggle handler (draw route first; auto-move later)
+    // Point & click toggle handler (draw route + auto-move for point&click)
     const handlePointClickToggle = useCallback(() => {
         const next = !pointClickEnabled;
         // Mutually exclusive with markers for now
@@ -365,7 +365,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 movementMode: next ? 'pointClick' : 'wasd',
                 navigationEnabled: true,
                 drawPath: true,
-                autoMove: false,
+                autoMove: next, // auto-move is only used for point&click on player
                 routeId: 'player'
             });
         } catch {}

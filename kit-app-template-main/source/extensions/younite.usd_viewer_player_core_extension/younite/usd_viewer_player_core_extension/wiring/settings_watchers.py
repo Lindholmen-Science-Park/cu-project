@@ -1,0 +1,112 @@
+from __future__ import annotations
+
+from typing import Any, Optional
+
+
+class SettingsWatchers:
+    """Wires settings-backed behavior (ready gate, movement speed, view type)."""
+
+    def __init__(self, host: Any):
+        self._h = host
+        self._ready_for_player_sub: Optional[Any] = None
+        self._movement_speed_sub: Optional[Any] = None
+        self._camera_view_type_sub: Optional[Any] = None
+
+    def start(self) -> None:
+        h = self._h
+        settings = getattr(h, "_settings", None)
+        if not settings:
+            return
+
+        # StageCore -> PlayerCore gate
+        try:
+            self._ready_for_player_sub = settings.subscribe_to_node_change_events(
+                getattr(h, "READY_FOR_PLAYER_SETTING", "/younite/player/readyForPlayer"),
+                self._on_ready_for_player_changed,
+            )
+        except Exception:
+            self._ready_for_player_sub = None
+
+        # Movement speed multiplier
+        try:
+            speed_setting = getattr(h, "MOVEMENT_SPEED_SETTING", "/younite/player/movementSpeedMultiplier")
+            try:
+                cur = settings.get(speed_setting)
+                if cur is None:
+                    settings.set(speed_setting, 1.0)
+            except Exception:
+                pass
+
+            self._movement_speed_sub = settings.subscribe_to_node_change_events(
+                speed_setting, self._on_movement_speed_changed
+            )
+            try:
+                h.set_movement_speed(float(settings.get(speed_setting) or 1.0))
+            except Exception:
+                pass
+        except Exception:
+            self._movement_speed_sub = None
+
+        # Camera view type (bird-eye helper)
+        try:
+            view_setting = getattr(h, "CAMERA_VIEW_TYPE_SETTING", "/younite/camera/viewType")
+            try:
+                cur = settings.get(view_setting)
+                if cur:
+                    h._camera_view_type = str(cur)
+            except Exception:
+                pass
+
+            def _on_view_type_changed(*_a, **_k):
+                try:
+                    vt = settings.get(view_setting)
+                    if vt:
+                        h._camera_view_type = str(vt)
+                        if h._camera_view_type == "birdEye":
+                            h._bird_eye_locked_height = None
+                except Exception:
+                    pass
+
+            self._camera_view_type_sub = settings.subscribe_to_node_change_events(view_setting, _on_view_type_changed)
+        except Exception:
+            self._camera_view_type_sub = None
+
+        # Catch-up if StageCore already signaled readiness
+        try:
+            if bool(settings.get(getattr(h, "READY_FOR_PLAYER_SETTING", "/younite/player/readyForPlayer"))):
+                h._maybe_init_player()
+        except Exception:
+            pass
+
+    def stop(self) -> None:
+        for sub_name in ("_ready_for_player_sub", "_movement_speed_sub", "_camera_view_type_sub"):
+            sub = getattr(self, sub_name, None)
+            try:
+                if sub is not None and hasattr(sub, "unsubscribe"):
+                    sub.unsubscribe()
+            except Exception:
+                pass
+            setattr(self, sub_name, None)
+
+    def _on_movement_speed_changed(self, *_args, **_kwargs) -> None:
+        h = self._h
+        try:
+            settings = getattr(h, "_settings", None)
+            if not settings:
+                return
+            val = settings.get(getattr(h, "MOVEMENT_SPEED_SETTING", "/younite/player/movementSpeedMultiplier"))
+            if val is None:
+                return
+            h.set_movement_speed(float(val))
+        except Exception:
+            pass
+
+    def _on_ready_for_player_changed(self, *_args, **_kwargs) -> None:
+        h = self._h
+        try:
+            settings = getattr(h, "_settings", None)
+            if settings and bool(settings.get(getattr(h, "READY_FOR_PLAYER_SETTING", "/younite/player/readyForPlayer"))):
+                h._maybe_init_player()
+        except Exception:
+            pass
+

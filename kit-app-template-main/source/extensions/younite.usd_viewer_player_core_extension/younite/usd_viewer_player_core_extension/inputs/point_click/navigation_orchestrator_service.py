@@ -5,14 +5,14 @@ from typing import Any, Dict, Optional, Tuple
 
 @dataclass
 class NavigationState:
-    # Manual input mode (WASD/joystick are handled by ModernMovementController).
+    # Manual input mode (WASD/joystick are handled by PlayerInputController).
     movement_mode: str = "wasd"  # "wasd" | "mobileJoystick" | "pointClick" | "disabled"
 
     # Navigation/path planning
     navigation_enabled: bool = True
     draw_path: bool = True
 
-    # Auto-move (player): placeholder only (implemented later)
+    # Auto-move (player): follow navmesh shortest route waypoints when available.
     auto_move: bool = False
 
     # Target / references
@@ -34,18 +34,24 @@ class NavigationOrchestratorService:
     PlayerCore-owned orchestrator that merges UI/device state into:
     - manual input enable/disable
     - navmesh route calculation/visualization requests (routeId-scoped)
-    - (later) player auto-move for point&click
+    - player auto-move for point&click (via PointClickAutoMover)
 
     It is readiness-gated: it will not act until PlayerCore reports ready.
     """
 
-    def __init__(self, *, movement_controller=None, settings=None):
+    def __init__(self, *, movement_controller=None, auto_mover=None):
         self._movement_controller = movement_controller
-        self._settings = settings
+        self._auto_mover = auto_mover
         self._subs = []
         self._player_ready = False
         self._state = NavigationState()
-        self._last_waypoints: Dict[str, Any] = {}
+
+    def get_manual_input_enabled(self) -> bool:
+        """Whether manual input should be enabled (pointClick auto-move may still override per-frame)."""
+        try:
+            return bool(self._state.movement_mode != "disabled")
+        except Exception:
+            return True
 
     def start(self) -> None:
         try:
@@ -81,6 +87,11 @@ class NavigationOrchestratorService:
             def _on_nav_state_set(evt):
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
                 self._merge_state_from_payload(payload)
+                try:
+                    if self._auto_mover and hasattr(self._auto_mover, "on_navigation_state"):
+                        self._auto_mover.on_navigation_state(payload)
+                except Exception:
+                    pass
                 self._apply_state()
 
             def _on_pick_response(evt):
@@ -102,16 +113,15 @@ class NavigationOrchestratorService:
 
             def _on_waypoints(evt):
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
-                rid = str(payload.get("routeId") or "")
-                if not rid:
-                    return
-                self._last_waypoints[rid] = payload
+                try:
+                    if self._auto_mover and hasattr(self._auto_mover, "on_route_waypoints"):
+                        self._auto_mover.on_route_waypoints(payload)
+                except Exception:
+                    pass
 
             _observe("younite.player.ready", _on_player_ready)
             _observe("navigationStateSet", _on_nav_state_set)
-            # Option A picking response
             _observe("younite.pick.response", _on_pick_response)
-            # Consume navmesh outputs (for future auto-move)
             _observe("navmeshRouteWaypoints", _on_waypoints)
         except Exception as e:
             print(f"[player_core] navigation orchestrator start failed: {e}")
@@ -140,13 +150,11 @@ class NavigationOrchestratorService:
                 if rid:
                     s.route_id = rid
 
-            # Target
             if "startpointPath" in payload:
                 s.startpoint_path = str(payload.get("startpointPath") or "") or None
             if "endpointPath" in payload:
                 s.endpoint_path = str(payload.get("endpointPath") or "") or None
 
-            # World positions (arrays or dicts)
             def _parse_vec3(v):
                 if isinstance(v, (list, tuple)) and len(v) >= 3:
                     return (float(v[0]), float(v[1]), float(v[2]))
@@ -175,27 +183,18 @@ class NavigationOrchestratorService:
             pass
 
     def _apply_state(self) -> None:
-        # Readiness gating: do nothing until player is initialized.
         if not self._player_ready:
             return
 
         # Manual input enable/disable
         try:
             if self._movement_controller and hasattr(self._movement_controller, "set_input_enabled"):
-                self._movement_controller.set_input_enabled(self._state.movement_mode != "disabled")
+                # Only force-disable input here. Enabling is handled by the per-frame loop so that
+                # auto-move (point&click) can temporarily disable manual input without fighting this service.
+                if self._state.movement_mode == "disabled":
+                    self._movement_controller.set_input_enabled(False)
         except Exception:
             pass
-
-        # Placeholder: auto-move not implemented yet.
-        if self._state.auto_move and self._state.movement_mode == "pointClick":
-            try:
-                from younite.messaging_core_extension.message_utils import dispatch_to_events2
-                dispatch_to_events2(
-                    "navigationAutoMoveStatus",
-                    {"active": False, "reason": "not_implemented", "routeId": self._state.route_id},
-                )
-            except Exception:
-                pass
 
         # Dispatch route calculation (or stop) based on state.
         try:
@@ -221,12 +220,9 @@ class NavigationOrchestratorService:
             elif self._state.endpoint_path:
                 end_ref = self._state.endpoint_path
 
-            # No endpoint yet: do nothing (keep current route if any).
             if end_ref is None:
                 return
 
-            # Point & click targets are typically static world positions.
-            # We do NOT want periodic recalculation for that use-case.
             enable_periodic_recalc = True
             if self._state.movement_mode == "pointClick":
                 enable_periodic_recalc = False
