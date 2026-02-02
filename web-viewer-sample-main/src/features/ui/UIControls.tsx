@@ -48,6 +48,9 @@ interface UIControlsProps {
     cameraDataVisualizationActive: boolean;
     onCameraDataVisualizationToggle: () => void;
     cameraDataStats?: {current: number, unique_last_1m: number, avg_concurrent_1m: number, traffic_level?: string} | null;
+    // Joystick (Mobile View)
+    joystickVisible: boolean;
+    onJoystickToggle: () => void;
 }
 
 const UIControls: React.FC<UIControlsProps> = ({ 
@@ -73,7 +76,9 @@ const UIControls: React.FC<UIControlsProps> = ({
     onSceneSwitch,
     cameraDataVisualizationActive,
     onCameraDataVisualizationToggle,
-    cameraDataStats
+    cameraDataStats,
+    joystickVisible,
+    onJoystickToggle
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [movementSpeed, setMovementSpeed] = useState(1.0); // Default speed multiplier
@@ -384,6 +389,30 @@ const UIControls: React.FC<UIControlsProps> = ({
 							</div>
 						</div>
 
+                        {/* Joystick (Mobile View) */}
+                        <div className="controls-menu-section">
+                            <h3 className="controls-menu-title">Mobile Controls</h3>
+                            <div className="controls-menu-buttons">
+                                <button
+                                    className={`controls-menu-button ${joystickVisible ? 'active' : ''}`}
+                                    onClick={() => {
+                                        onJoystickToggle();
+                                        setIsMenuOpen(false);
+                                    }}
+                                >
+                                    <div className="controls-button-icon">
+                                        {joystickVisible ? '🕹️' : '🎮'}
+                                    </div>
+                                    <span>
+                                        {joystickVisible ? 'Hide Joystick' : 'Show Joystick'}
+                                    </span>
+                                </button>
+                            </div>
+                            <p className="controls-menu-hint">
+                                Joystick enables touch-based movement for mobile view (WASD not available).
+                            </p>
+                        </div>
+
                         {/* Movement Speed Controls */}
                         <div className="controls-menu-section">
                             <h3 className="controls-menu-title speed-title">Movement Speed</h3>
@@ -451,6 +480,12 @@ const UIControls: React.FC<UIControlsProps> = ({
                     <div className="status-item">
                         <span className="status-icon">🗺️</span>
                         <span className="status-text">NavMesh Navigation ON</span>
+                    </div>
+                )}
+                {joystickVisible && (
+                    <div className="status-item">
+                        <span className="status-icon">🕹️</span>
+                        <span className="status-text">Joystick On</span>
                     </div>
                 )}
                 {cameraDataVisualizationActive && (

@@ -97,6 +97,37 @@ class PlayerCoreExtension(omni.ext.IExt):
         except Exception:
             pass
 
+        # Joystick input from web (mobile view) - observe joystickInput event
+        self._joystick_sub = None
+        try:
+            import carb.eventdispatcher
+            ed = carb.eventdispatcher.get_eventdispatcher()
+            try:
+                kit_app.register_event_alias(carb.events.type_from_string("joystickInput"), "joystickInput")
+            except Exception:
+                pass
+
+            def _on_joystick_input(evt):
+                try:
+                    if not getattr(self, "_movement_controller", None):
+                        return
+                    payload = getattr(evt, "payload", None) or {}
+                    forward = float(payload.get("forward", 0.0))
+                    right = float(payload.get("right", 0.0))
+                    self._movement_controller.set_joystick_input(forward, right)
+                except Exception:
+                    pass
+
+            self._joystick_sub = ed.observe_event(
+                observer_name="younite.usd_viewer_player_core_extension/joystickInput",
+                event_name="joystickInput",
+                on_event=_on_joystick_input,
+                order=0,
+            )
+        except Exception as e:
+            print(f"[player_core] joystickInput subscription failed: {e}")
+            self._joystick_sub = None
+
         # Movement speed is settings-backed so UI can change it anytime
         self._movement_speed_sub = None
         try:
@@ -1102,12 +1133,17 @@ class PlayerCoreExtension(omni.ext.IExt):
                         if self._bird_eye_locked_height is None:
                             self._bird_eye_locked_height = float(pos[1])
 
-                        move_forward = 1.0 if movement_state.get('W', False) else 0.0
-                        move_backward = 1.0 if movement_state.get('S', False) else 0.0
-                        move_right = 1.0 if movement_state.get('D', False) else 0.0
-                        move_left = 1.0 if movement_state.get('A', False) else 0.0
-                        f = move_forward - move_backward
-                        r = move_right - move_left
+                        # Joystick analog (mobile) or WASD (desktop)
+                        if "forward" in movement_state and "right" in movement_state:
+                            f = float(movement_state.get("forward", 0.0))
+                            r = float(movement_state.get("right", 0.0))
+                        else:
+                            move_forward = 1.0 if movement_state.get('W', False) else 0.0
+                            move_backward = 1.0 if movement_state.get('S', False) else 0.0
+                            move_right = 1.0 if movement_state.get('D', False) else 0.0
+                            move_left = 1.0 if movement_state.get('A', False) else 0.0
+                            f = move_forward - move_backward
+                            r = move_right - move_left
 
                         yaw_deg = 0.0
                         try:
@@ -1173,21 +1209,24 @@ class PlayerCoreExtension(omni.ext.IExt):
                             elif isinstance(control_state.inputs, dict):
                                 control_state.inputs[action] = value
 
-                        forward_value = 0.0
-                        if movement_state.get('W', False):
-                            forward_value = 1.0
-                        elif movement_state.get('S', False):
-                            forward_value = -1.0
+                        # Joystick analog (mobile) or WASD (desktop)
+                        if "forward" in movement_state and "right" in movement_state:
+                            forward_value = float(movement_state.get("forward", 0.0))
+                            right_value = float(movement_state.get("right", 0.0))
+                        else:
+                            forward_value = 0.0
+                            if movement_state.get('W', False):
+                                forward_value = 1.0
+                            elif movement_state.get('S', False):
+                                forward_value = -1.0
+                            right_value = 0.0
+                            if movement_state.get('D', False):
+                                right_value = 1.0
+                            elif movement_state.get('A', False):
+                                right_value = -1.0
 
                         set_input(ControlAction.FORWARD, forward_value)
                         set_input(ControlAction.BACKWARD, 0.0)
-
-                        right_value = 0.0
-                        if movement_state.get('D', False):
-                            right_value = 1.0
-                        elif movement_state.get('A', False):
-                            right_value = -1.0
-
                         set_input(ControlAction.RIGHT, right_value)
                         set_input(ControlAction.LEFT, 0.0)
 
@@ -1203,18 +1242,30 @@ class PlayerCoreExtension(omni.ext.IExt):
         move_local = [0.0, 0.0, 0.0]
         base_move_speed = 4000.0
         move_speed = base_move_speed * getattr(self, '_movement_speed_multiplier', 1.0)
-        if movement_state.get('W', False):
-            move_local[0] += 1.0
-        if movement_state.get('S', False):
-            move_local[0] -= 1.0
-        if movement_state.get('A', False):
-            move_local[1] -= 1.0
-        if movement_state.get('D', False):
-            move_local[1] += 1.0
+        use_analog = "forward" in movement_state and "right" in movement_state
+        if use_analog:
+            move_local[0] = float(movement_state.get("forward", 0.0))
+            move_local[1] = float(movement_state.get("right", 0.0))
+        else:
+            if movement_state.get('W', False):
+                move_local[0] += 1.0
+            if movement_state.get('S', False):
+                move_local[0] -= 1.0
+            if movement_state.get('A', False):
+                move_local[1] -= 1.0
+            if movement_state.get('D', False):
+                move_local[1] += 1.0
         if any(move_local):
             mag = (move_local[0] ** 2 + move_local[1] ** 2 + move_local[2] ** 2) ** 0.5
-            move_local[0] = (move_local[0] / mag) * move_speed * dt
-            move_local[1] = (move_local[1] / mag) * move_speed * dt
+            if mag > 1e-6:
+                if use_analog:
+                    # Preserve analog magnitude; cap diagonal to avoid overspeed
+                    scale = min(1.0, 1.0 / mag) if mag > 1.0 else 1.0
+                    move_local[0] = move_local[0] * scale * move_speed * dt
+                    move_local[1] = move_local[1] * scale * move_speed * dt
+                else:
+                    move_local[0] = (move_local[0] / mag) * move_speed * dt
+                    move_local[1] = (move_local[1] / mag) * move_speed * dt
             move_local[2] = 0.0
         else:
             move_local = [0.0, 0.0, 0.0]
@@ -1263,6 +1314,11 @@ class PlayerCoreExtension(omni.ext.IExt):
         try:
             if getattr(self, "_movement_speed_sub", None) is not None and hasattr(self._movement_speed_sub, "unsubscribe"):
                 self._movement_speed_sub.unsubscribe()
+        except Exception:
+            pass
+        try:
+            if getattr(self, "_joystick_sub", None) is not None and hasattr(self._joystick_sub, "unsubscribe"):
+                self._joystick_sub.unsubscribe()
         except Exception:
             pass
 

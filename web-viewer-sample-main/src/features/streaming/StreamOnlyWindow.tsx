@@ -13,11 +13,14 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 
 // Debounce delay for traffic slider (ms) - reduces message flood when dragging
 const TRAFFIC_SLIDER_DEBOUNCE_MS = 150;
+// Throttle joystick input messages to avoid flooding WebRTC (ms)
+const JOYSTICK_INPUT_THROTTLE_MS = 33; // ~30 Hz
 import AppStream from './AppStream';
 import { AppProps } from './Window';
 import StreamConfig from '../../config/stream.config.json';
 import { CameraType, PhysicsState } from '../camera/CameraControls';
 import UIControls from '../ui/UIControls';
+import JoystickWidget from '../ui/JoystickWidget';
 import WeatherWidget from '../environment/WeatherWidget';
 import EnvironmentalLightWidget from '../environment/EnvironmentalLightWidget';
 import { WeatherData } from '../environment/WeatherService';
@@ -73,6 +76,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [cctv1TrafficValue, setCctv1TrafficValue] = useState(1.0); // Camera area traffic cost: light=1, medium=5, heavy=10+
     const [cameraDataVisualizationActive, setCameraDataVisualizationActive] = useState(false); // Camera data visualization state
     const [cameraDataStats, setCameraDataStats] = useState<{current: number, unique_last_1m: number, avg_concurrent_1m: number, traffic_level?: string} | null>(null); // Camera data statistics
+    const [joystickVisible, setJoystickVisible] = useState(false); // Virtual joystick for mobile view
     // Sky controls state - initialized from mastah.usda defaults
     const [timeOfDay, setTimeOfDay] = useState(14.0); // Default 14:00 (2 PM) - good visibility
     const [dayOfYear, setDayOfYear] = useState(100); // Default day 100
@@ -302,6 +306,53 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         (window as any).sendCustomMessage?.(message.event_type, message.payload);
         console.log('Sky control message sent:', message);
     }, []);
+
+    // Joystick toggle handler (for mobile view)
+    const handleJoystickToggle = useCallback(() => {
+        const nextVisible = !joystickVisible;
+        setJoystickVisible(nextVisible);
+        if (!nextVisible) {
+            // Clear joystick input on backend when hiding
+            try { (window as any).sendCustomMessage?.('joystickInput', { forward: 0, right: 0 }); } catch {}
+        }
+        console.log(`Joystick ${nextVisible ? 'shown' : 'hidden'}`);
+    }, [joystickVisible]);
+
+    // Joystick movement -> send to Kit (throttled; release 0,0 sent immediately)
+    const joystickThrottleRef = useRef<{ lastSend: number; pending: { f: number; r: number } | null }>({ lastSend: 0, pending: null });
+    const handleJoystickChange = useCallback((forward: number, right: number) => {
+        if (!streamReady) return;
+        const now = Date.now();
+        const ref = joystickThrottleRef.current;
+        const isRelease = Math.abs(forward) < 0.01 && Math.abs(right) < 0.01;
+        if (isRelease) {
+            ref.pending = null;
+            ref.lastSend = now;
+            try { (window as any).sendCustomMessage?.('joystickInput', { forward: 0, right: 0 }); } catch {}
+            return;
+        }
+        ref.pending = { f: forward, r: right };
+        if (now - ref.lastSend >= JOYSTICK_INPUT_THROTTLE_MS) {
+            ref.lastSend = now;
+            ref.pending = null;
+            try { (window as any).sendCustomMessage?.('joystickInput', { forward, right }); } catch {}
+        }
+    }, [streamReady]);
+
+    // Flush pending joystick updates (throttle catch-up)
+    useEffect(() => {
+        if (!streamReady || !joystickVisible) return;
+        const id = setInterval(() => {
+            const ref = joystickThrottleRef.current;
+            if (ref.pending && Date.now() - ref.lastSend >= JOYSTICK_INPUT_THROTTLE_MS) {
+                ref.lastSend = Date.now();
+                const { f, r } = ref.pending;
+                ref.pending = null;
+                try { (window as any).sendCustomMessage?.('joystickInput', { forward: f, right: r }); } catch {}
+            }
+        }, JOYSTICK_INPUT_THROTTLE_MS);
+        return () => clearInterval(id);
+    }, [streamReady, joystickVisible]);
 
     // Camera data visualization toggle handler
     const handleCameraDataVisualizationToggle = useCallback(() => {
@@ -615,8 +666,16 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     cameraDataVisualizationActive={cameraDataVisualizationActive}
                     onCameraDataVisualizationToggle={handleCameraDataVisualizationToggle}
                     cameraDataStats={cameraDataStats}
+                    joystickVisible={joystickVisible}
+                    onJoystickToggle={handleJoystickToggle}
                 />
                 
+                {/* Joystick Widget - Left bottom corner for mobile view */}
+                <JoystickWidget
+                    isVisible={streamReady && joystickVisible}
+                    onJoystickChange={handleJoystickChange}
+                />
+
                 {/* Weather Widget - Only visible when weather is enabled */}
                 <WeatherWidget
                     isVisible={streamReady && showWeather}

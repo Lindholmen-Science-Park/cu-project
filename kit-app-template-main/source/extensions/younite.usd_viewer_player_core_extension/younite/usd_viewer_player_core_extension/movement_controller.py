@@ -44,6 +44,11 @@ class ModernMovementController:
         # Movement state tracking (desktop + mobile-friendly)
         self._moving = {"W": False, "A": False, "S": False, "D": False, "Q": False, "E": False}
 
+        # Joystick input from web (mobile view) - normalized -1..1
+        self._joystick_forward = 0.0
+        self._joystick_right = 0.0
+        self._joystick_deadzone = 0.1
+
         # Input enabled/disabled state (for chat input focus)
         self._input_enabled = True
 
@@ -268,12 +273,26 @@ class ModernMovementController:
     def update(self, dt: float):
         """
         Update movement - called each frame
-        This calls the movement callback which handles actual movement logic
+        Merges joystick (mobile) and keyboard (WASD) input. Joystick takes precedence when active.
         """
-        if self._movement_callback:
-            self._movement_callback(dt, self._moving.copy())
+        movement_state = self._moving.copy()
+
+        # Joystick active when beyond deadzone
+        jf = self._joystick_forward
+        jr = self._joystick_right
+        joystick_active = abs(jf) > self._joystick_deadzone or abs(jr) > self._joystick_deadzone
+
+        if joystick_active:
+            # Use joystick: pass analog forward/right (extension will use these)
+            movement_state["forward"] = jf
+            movement_state["right"] = jr
         else:
-            pass
+            # Ensure no analog keys when using keyboard
+            movement_state.pop("forward", None)
+            movement_state.pop("right", None)
+
+        if self._movement_callback:
+            self._movement_callback(dt, movement_state)
 
         # Apply yaw/pitch to first_person_camera from mouse deltas and Q/E keys (no pointer lock required)
         try:
@@ -305,6 +324,14 @@ class ModernMovementController:
                         rot_op.Set(Gf.Vec3d(self._pitch, self._yaw, 0.0))
         except Exception:
             pass
+
+    def set_joystick_input(self, forward: float, right: float):
+        """
+        Set joystick input from web (mobile view).
+        forward, right: normalized -1..1 (0 = center)
+        """
+        self._joystick_forward = max(-1.0, min(1.0, float(forward)))
+        self._joystick_right = max(-1.0, min(1.0, float(right)))
 
     def set_player_controller(self, player_controller):
         """Set the player controller for actual movement"""
