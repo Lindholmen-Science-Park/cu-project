@@ -5,7 +5,8 @@ class PickingExtension(omni.ext.IExt):
     """
     Intent-based picking:
     - listens to `younite.pick.request`
-    - emits `younite.pick.result` with requestId+intent and hit info
+    - emits `younite.pick.response` with requestId+intent and hit info
+    - also emits legacy `younite.pick.result` for backward compatibility
 
     Diagnostics: use print() (carb logs not reliably visible).
     """
@@ -92,14 +93,15 @@ class PickingExtension(omni.ext.IExt):
             # Emit new contract
             try:
                 import carb.eventdispatcher as _ed
-                _ed.get_eventdispatcher().dispatch_event(
-                    "younite.pick.result",
-                    {
-                        "requestId": request_id,
-                        "intent": intent,
-                        "hit": hit,
-                    },
-                )
+                payload = {
+                    "requestId": request_id,
+                    "intent": intent,
+                    "hit": hit,
+                }
+                # New response event
+                _ed.get_eventdispatcher().dispatch_event("younite.pick.response", payload)
+                # Legacy event (keep existing consumers working)
+                _ed.get_eventdispatcher().dispatch_event("younite.pick.result", payload)
             except Exception:
                 pass
 

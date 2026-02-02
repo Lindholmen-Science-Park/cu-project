@@ -7,12 +7,36 @@ import carb
 import omni.usd
 import omni.anim.navigation.core as nav
 from pxr import UsdGeom, Gf, Vt, Sdf, Usd
-from typing import Optional, Dict
+from typing import Optional, Dict, Sequence, Tuple, Union
 
 # --------- CONFIG ---------
 PATH_PRIM = "/World/ShortestPathCurve"
 CURVE_WIDTH = 10.0  # in stage units (adjust for visibility)
 # --------------------------
+
+Vec3Ref = Union[str, Sequence[float], Gf.Vec3d, Gf.Vec3f]
+
+
+def _to_gf_vec3d(value: Vec3Ref) -> Gf.Vec3d:
+    if isinstance(value, Gf.Vec3d):
+        return value
+    if isinstance(value, Gf.Vec3f):
+        return Gf.Vec3d(float(value[0]), float(value[1]), float(value[2]))
+    if isinstance(value, (list, tuple)) and len(value) >= 3:
+        return Gf.Vec3d(float(value[0]), float(value[1]), float(value[2]))
+    raise TypeError(f"Unsupported Vec3Ref type: {type(value)}")
+
+
+def resolve_position(stage, ref: Vec3Ref, *, use_ground: bool = False) -> Gf.Vec3d:
+    """
+    Resolve a start/end reference into a world position.
+
+    - If ref is a USD prim path (str): uses prim world translation (or ground-projected translation if use_ground=True)
+    - If ref is a vec/sequence: uses it as a world position
+    """
+    if isinstance(ref, str):
+        return get_ground_position(stage, ref) if use_ground else get_world_translation(stage, ref)
+    return _to_gf_vec3d(ref)
 
 
 def get_world_translation(stage, prim_path: str) -> Gf.Vec3d:
@@ -219,18 +243,113 @@ def _build_area_costs(inav, navmesh, camera_area_costs: Optional[Dict[str, float
     return area_costs
 
 
-def calculate_path(startpoint_path: str, endpoint_path: str, path_prim: str = PATH_PRIM, curve_width: float = CURVE_WIDTH, verbose: bool = True, camera_area_costs: Optional[Dict[str, float]] = None):
+def calculate_path_points(
+    start_ref: Vec3Ref,
+    end_ref: Vec3Ref,
+    *,
+    start_use_ground: bool = True,
+    camera_area_costs: Optional[Dict[str, float]] = None,
+) -> Tuple[bool, list[Gf.Vec3f], Optional[str]]:
+    """
+    Compute shortest-path polyline points (no drawing).
+
+    Returns:
+        (success, points_gf, error_message)
+    """
+    ctx = omni.usd.get_context()
+    stage = ctx.get_stage()
+    if stage is None:
+        return False, [], "No USD stage loaded. Open a scene first."
+
+    try:
+        start_pos = resolve_position(stage, start_ref, use_ground=start_use_ground)
+    except Exception as e:
+        return False, [], f"Failed to get start point position: {e}"
+
+    try:
+        end_pos = resolve_position(stage, end_ref, use_ground=False)
+    except Exception as e:
+        return False, [], f"Failed to get end point position: {e}"
+
+    try:
+        inav = nav.acquire_interface()
+        if not inav:
+            return False, [], "Failed to acquire navigation interface"
+
+        try:
+            if hasattr(inav, "is_navmesh_baking") and inav.is_navmesh_baking():
+                return False, [], "NavMesh is currently baking. Please wait a moment and try again."
+        except Exception:
+            pass
+
+        navmesh = inav.get_navmesh()
+        if not navmesh:
+            return False, [], "No baked NavMesh available. Bake it first (Navigation UI)."
+    except Exception as e:
+        return False, [], f"NavMesh error: {e}"
+
+    start = carb.Float3(float(start_pos[0]), float(start_pos[1]), float(start_pos[2]))
+    end = carb.Float3(float(end_pos[0]), float(end_pos[1]), float(end_pos[2]))
+
+    area_costs = _build_area_costs(inav, navmesh, camera_area_costs)
+
+    try:
+        path = navmesh.query_shortest_path(start_pos=start, end_pos=end, area_costs=area_costs if area_costs else [])
+        count = path.get_point_count()
+        if count <= 1:
+            return (
+                False,
+                [],
+                (
+                    f"Path query returned {count} points. "
+                    "Usually means start/end are not on/near the navmesh. "
+                    "Make sure both points are on walkable surfaces within the NavMesh volume."
+                ),
+            )
+        pts = path.get_points()
+    except Exception as e:
+        return False, [], f"Path query failed: {e}"
+
+    points_gf = [Gf.Vec3f(p.x, p.y, p.z) for p in pts]
+    return True, points_gf, None
+
+
+def draw_path_curve(points_gf: list[Gf.Vec3f], path_prim: str = PATH_PRIM, curve_width: float = CURVE_WIDTH) -> Tuple[bool, Optional[str]]:
+    """Draw/update the curve for an already-computed polyline."""
+    try:
+        ctx = omni.usd.get_context()
+        stage = ctx.get_stage()
+        if stage is None:
+            return False, "No USD stage loaded. Open a scene first."
+
+        curves = ensure_curve(stage, path_prim)
+        set_curve_points(curves, points_gf, curve_width)
+        return True, None
+    except Exception as e:
+        return False, f"Failed to create curve: {e}"
+
+
+def calculate_path(
+    startpoint_path: Vec3Ref,
+    endpoint_path: Vec3Ref,
+    path_prim: str = PATH_PRIM,
+    curve_width: float = CURVE_WIDTH,
+    verbose: bool = True,
+    camera_area_costs: Optional[Dict[str, float]] = None,
+    start_use_ground: bool = True,
+):
     """
     Calculate and visualize shortest path between two points using NavMesh.
     
     Args:
-        startpoint_path: USD path to the start point prim (e.g., "/World/PlayerCharacter")
-        endpoint_path: USD path to the end point prim (e.g., "/World/EndPoint_Cube")
+        startpoint_path: USD prim path OR world position (x,y,z) for the start point
+        endpoint_path: USD prim path OR world position (x,y,z) for the end point
         path_prim: USD path where the path curve will be created/updated (default: "/World/ShortestPathCurve")
         curve_width: Width of the curve visualization (default: 10.0)
         verbose: Whether to print progress messages (default: True)
         camera_area_costs: Optional dict mapping area name -> cost (e.g. {"cctv1_navmesh_area": 5.0})
                           Higher cost = pathfinder prefers avoiding that area (traffic/crowdness).
+        start_use_ground: If start is a prim path, resolve start position using ground projection (default: True).
     
     Returns:
         tuple: (success: bool, point_count: int, error_message: str or None)
@@ -240,136 +359,27 @@ def calculate_path(startpoint_path: str, endpoint_path: str, path_prim: str = PA
         print("NAVMESH SHORTEST PATH VISUALIZATION")
         print("="*60)
     
-    # Get stage
-    ctx = omni.usd.get_context()
-    stage = ctx.get_stage()
-    if stage is None:
-        error_msg = "No USD stage loaded. Open a scene first."
-        if verbose:
-            print(f"\n❌ ERROR: {error_msg}")
-        return False, 0, error_msg
-
-    if verbose:
-        print(f"\n1. Checking start and end points...")
-    
-    # Get start and end positions (world)
-    # Use ground position for start point to account for player character being a capsule with center at origin
-    try:
-        start_pos = get_ground_position(stage, startpoint_path)
-        if verbose:
-            print(f"   ✓ Start point ({startpoint_path}) ground position: ({start_pos[0]:.2f}, {start_pos[1]:.2f}, {start_pos[2]:.2f})")
-    except Exception as e:
-        error_msg = f"Failed to get start point position: {e}"
-        if verbose:
-            print(f"   ❌ {error_msg}")
-        return False, 0, error_msg
-    
-    try:
-        end_pos = get_world_translation(stage, endpoint_path)
-        if verbose:
-            print(f"   ✓ End point ({endpoint_path}) position: ({end_pos[0]:.2f}, {end_pos[1]:.2f}, {end_pos[2]:.2f})")
-    except Exception as e:
-        error_msg = f"Failed to get end point position: {e}"
-        if verbose:
+    success, points_gf, error_msg = calculate_path_points(
+        startpoint_path,
+        endpoint_path,
+        start_use_ground=start_use_ground,
+        camera_area_costs=camera_area_costs,
+    )
+    if not success:
+        if verbose and error_msg:
             print(f"   ❌ {error_msg}")
         return False, 0, error_msg
 
-    # Nav interface + navmesh
-    if verbose:
-        print(f"\n2. Getting NavMesh...")
-    
-    try:
-        inav = nav.acquire_interface()
-        if not inav:
-            error_msg = "Failed to acquire navigation interface"
-            if verbose:
-                print(f"   ❌ {error_msg}")
-            return False, 0, error_msg
-
-        # If a bake is currently running, don't query yet.
-        try:
-            if hasattr(inav, "is_navmesh_baking") and inav.is_navmesh_baking():
-                error_msg = "NavMesh is currently baking. Please wait a moment and try again."
-                if verbose:
-                    print(f"   ⏳ {error_msg}")
-                return False, 0, error_msg
-        except Exception:
-            pass
-        
-        navmesh = inav.get_navmesh()
-        if not navmesh:
-            error_msg = "No baked NavMesh available. Bake it first (Navigation UI)."
-            if verbose:
-                print(f"   ❌ {error_msg}")
-            return False, 0, error_msg
-        
-        if verbose:
-            print("   ✓ NavMesh interface acquired")
-    except Exception as e:
-        error_msg = f"NavMesh error: {e}"
-        if verbose:
-            print(f"   ❌ {error_msg}")
-        return False, 0, error_msg
-
-    # Convert to carb.Float3 for the API
-    start = carb.Float3(float(start_pos[0]), float(start_pos[1]), float(start_pos[2]))
-    end   = carb.Float3(float(end_pos[0]), float(end_pos[1]), float(end_pos[2]))
-
-    # Build area costs (camera traffic/crowdness overrides)
-    area_costs = _build_area_costs(inav, navmesh, camera_area_costs)
-    if verbose and camera_area_costs:
-        print(f"   Using camera area costs: {camera_area_costs}")
-
-    # Query shortest path
-    if verbose:
-        print(f"\n3. Querying shortest path...")
-    try:
-        path = navmesh.query_shortest_path(
-            start_pos=start,
-            end_pos=end,
-            area_costs=area_costs if area_costs else []
-        )
-        
-        count = path.get_point_count()
-        if verbose:
-            print(f"   ✓ Path query returned {count} points")
-        
-        if count <= 1:
-            error_msg = (
-                f"Path query returned {count} points. "
-                "Usually means start/end are not on/near the navmesh. "
-                "Make sure both points are on walkable surfaces within the NavMesh volume."
-            )
-            if verbose:
-                print(f"   ❌ {error_msg}")
-            return False, 0, error_msg
-        
-        pts = path.get_points()
-        if verbose:
-            print(f"   ✓ Path computed successfully")
-        
-    except Exception as e:
-        error_msg = f"Path query failed: {e}"
-        if verbose:
-            print(f"   ❌ {error_msg}")
-        return False, 0, error_msg
-
-    # Convert returned points to USD Vec3f
-    points_gf = [Gf.Vec3f(p.x, p.y, p.z) for p in pts]
     if verbose:
         print(f"\n4. Creating curve visualization at {path_prim}...")
 
-    # Create/update curve prim
-    try:
-        curves = ensure_curve(stage, path_prim)
-        set_curve_points(curves, points_gf, curve_width)
-        if verbose:
-            print(f"   ✓ Curve created/updated successfully")
-    except Exception as e:
-        error_msg = f"Failed to create curve: {e}"
-        if verbose:
-            print(f"   ❌ {error_msg}")
-        return False, 0, error_msg
+    ok, draw_err = draw_path_curve(points_gf, path_prim=path_prim, curve_width=curve_width)
+    if not ok:
+        if verbose and draw_err:
+            print(f"   ❌ {draw_err}")
+        return False, 0, draw_err
+
+    count = len(points_gf)
 
     if verbose:
         print(f"\n" + "="*60)

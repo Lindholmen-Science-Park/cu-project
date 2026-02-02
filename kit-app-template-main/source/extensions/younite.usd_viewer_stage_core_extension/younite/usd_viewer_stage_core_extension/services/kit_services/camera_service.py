@@ -12,6 +12,7 @@ class CameraService:
         self._movement_controller_reset_callback = movement_controller_reset_callback
         self._teleport_service = teleport_service
         self._current_view_type = "firstPerson"
+        self._VIEW_TYPE_SETTING = "/younite/camera/viewType"
 
     def _get_cct_interface(self):
         if self._cct_interface is None:
@@ -131,6 +132,15 @@ class CameraService:
                 return False
 
             self._current_view_type = view_type
+            try:
+                carb.settings.get_settings().set(self._VIEW_TYPE_SETTING, str(view_type))
+            except Exception:
+                pass
+            try:
+                ed = carb.eventdispatcher.get_eventdispatcher()
+                ed.dispatch_event("younite.camera.viewTypeChanged", {"viewType": str(view_type)})
+            except Exception:
+                pass
 
             camera_prim = stage.GetPrimAtPath(camera_path)
             if not camera_prim:

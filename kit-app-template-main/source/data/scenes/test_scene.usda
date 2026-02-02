@@ -58,6 +58,14 @@ def Xform "World"
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
+      def Xform "PlayerSpawnPoint_02"
+    {
+        double3 xformOp:rotateYXZ = (32.80000048875809, -173.20000258088112, -5.200000077486038)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-1007.3405206050438, 28897.659350295104, -45547.77614032034)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateYXZ", "xformOp:scale"]
+    }
+
     def Mesh "Cube" (
         delete apiSchemas = ["MaterialBindingAPI"]
         prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI", "MaterialBindingAPI"]

@@ -1,68 +1,82 @@
 import asyncio
-from typing import Optional, Tuple, Dict
+import re
+from dataclasses import dataclass
+from typing import Optional, Tuple, Dict, Sequence, Union, Any, List, Callable
 import omni.kit.app as kit_app
 import omni.usd
-from ...scripts.navmesh_shortest_path import calculate_path, get_world_translation, remove_path_curve
+from ...scripts.navmesh_shortest_path import calculate_path_points, draw_path_curve, resolve_position, remove_path_curve
 from younite.messaging_core_extension.message_utils import dispatch_to_events2
 
 # Default camera area traffic costs: light=1.0, medium=5, heavy=10+
 # Higher cost = pathfinder prefers avoiding that area
 DEFAULT_CAMERA_AREA_COSTS = {"cctv1_navmesh_area": 1.0}  # Mock: light traffic for cctv1
 
+Vec3Ref = Union[str, Sequence[float]]
 
-class NavMeshRouteService:
-    """Service for calculating and visualizing NavMesh routes between two points.
-    Supports dynamic camera area costs (traffic/crowdness) to affect path scoring.
-    """
 
-    def __init__(self):
+def _safe_prim_name(value: str) -> str:
+    """Turn an arbitrary id into a safe USD prim name fragment."""
+    s = re.sub(r"[^A-Za-z0-9_]+", "_", str(value))
+    s = re.sub(r"_+", "_", s).strip("_")
+    return s or "route"
+
+
+@dataclass
+class RouteConfig:
+    route_id: str
+    start_ref: Vec3Ref
+    end_ref: Vec3Ref
+    start_use_ground: bool = True
+    draw_path: bool = True
+    path_prim: str = "/World/ShortestPathCurve"
+    curve_width: float = 10.0
+    enable_periodic_recalc: bool = True
+    recalc_interval: float = 5.0
+    position_recalc_threshold: float = 10.0
+
+
+class _RouteInstance:
+    def __init__(
+        self,
+        *,
+        config: RouteConfig,
+        get_camera_area_costs: Callable[[], Dict[str, float]],
+        dispatch_waypoints: Callable[[str, bool, List[Tuple[float, float, float]], Optional[str]], None],
+    ):
+        self._cfg = config
+        self._get_camera_area_costs = get_camera_area_costs
+        self._dispatch_waypoints = dispatch_waypoints
+
         self._is_active = False
-        self._startpoint_path = None
-        self._endpoint_path = None
-        self._path_prim = "/World/ShortestPathCurve"
-        self._curve_width = 10.0
-        self._recalculation_task = None
+        self._dirty = True
+        self._last_path_points: List[Tuple[float, float, float]] = []
+        self._last_start_pos: Optional[Tuple[float, float, float]] = None
+        self._last_end_pos: Optional[Tuple[float, float, float]] = None
         self._initial_task = None
-        self._recalculation_interval = 5.0
-        self._last_start_pos = None
-        self._last_end_pos = None
-        self._enable_periodic_recalc = True
-        self._camera_area_costs: Dict[str, float] = dict(DEFAULT_CAMERA_AREA_COSTS)
+        self._recalculation_task = None
 
-    def start_route_calculation(self, startpoint_path: str, endpoint_path: str,
-                               path_prim: Optional[str] = None,
-                               curve_width: Optional[float] = None,
-                               enable_periodic_recalc: bool = True) -> bool:
-        try:
-            self._startpoint_path = startpoint_path
-            self._endpoint_path = endpoint_path
-            if path_prim:
-                self._path_prim = path_prim
-            if curve_width is not None:
-                self._curve_width = curve_width
-            self._enable_periodic_recalc = enable_periodic_recalc
-            self._last_start_pos = None
-            self._last_end_pos = None
+    @property
+    def route_id(self) -> str:
+        return self._cfg.route_id
 
-            self.stop_route_calculation()
+    def update_config(self, *, cfg: RouteConfig) -> None:
+        # If path prim changes, remove old curve to avoid leaving ghosts.
+        if cfg.path_prim and cfg.path_prim != self._cfg.path_prim:
+            try:
+                remove_path_curve(self._cfg.path_prim)
+            except Exception:
+                pass
+        # If drawing is disabled, remove current curve immediately.
+        if self._cfg.draw_path and not cfg.draw_path:
+            try:
+                remove_path_curve(cfg.path_prim)
+            except Exception:
+                pass
+        self._cfg = cfg
+        self._dirty = True
 
-            self._initial_task = asyncio.ensure_future(self._wait_and_calculate_initial_path())
-
-            self._is_active = True
-            if self._enable_periodic_recalc:
-                self._recalculation_task = asyncio.ensure_future(self._periodic_recalculation())
-
-            print(f"[NAVMESH_ROUTE] ⏳ Starting route calculation from {startpoint_path} to {endpoint_path}...")
-            if self._camera_area_costs:
-                print(f"[NAVMESH_ROUTE] Camera area costs: {self._camera_area_costs}")
-            
-            # Send status update to web UI
-            dispatch_to_events2("navmeshRouteStatus", {"active": True})
-            
-            return True
-        except Exception as e:
-            print(f"[NAVMESH_ROUTE] ❌ Error starting route calculation: {e}")
-            return False
+    def get_last_path_points(self) -> List[Tuple[float, float, float]]:
+        return list(self._last_path_points)
 
     async def _wait_for_navmesh_ready(self, max_wait_frames: int = 300) -> bool:
         try:
@@ -79,19 +93,305 @@ class NavMeshRouteService:
                 if not inav.is_navmesh_baking():
                     return True
                 if frame % 60 == 0 and frame > 0:
-                    print(f"[NAVMESH_ROUTE] ⏳ Waiting for navmesh bake to complete... ({frame/60:.1f}s)")
+                    print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] ⏳ Waiting for navmesh bake... ({frame/60:.1f}s)")
 
             return False
         except Exception:
             return True
 
+    @staticmethod
+    def _is_prim_path(ref: Any) -> bool:
+        return isinstance(ref, str)
+
     def _cache_positions(self) -> None:
         try:
             ctx = omni.usd.get_context()
             stage = ctx.get_stage()
-            if stage and self._startpoint_path and self._endpoint_path:
-                self._last_start_pos = get_world_translation(stage, self._startpoint_path)
-                self._last_end_pos = get_world_translation(stage, self._endpoint_path)
+            if not stage:
+                return
+            start_pos = resolve_position(stage, self._cfg.start_ref, use_ground=self._cfg.start_use_ground)
+            end_pos = resolve_position(stage, self._cfg.end_ref, use_ground=False)
+            self._last_start_pos = (float(start_pos[0]), float(start_pos[1]), float(start_pos[2]))
+            self._last_end_pos = (float(end_pos[0]), float(end_pos[1]), float(end_pos[2]))
+        except Exception:
+            pass
+
+    def _should_recalculate_positions(self) -> bool:
+        try:
+            ctx = omni.usd.get_context()
+            stage = ctx.get_stage()
+            if not stage:
+                return True
+
+            # For static A->B (explicit positions), only recalc when marked dirty.
+            if not self._is_prim_path(self._cfg.start_ref) and not self._is_prim_path(self._cfg.end_ref):
+                return False
+
+            start_pos = resolve_position(stage, self._cfg.start_ref, use_ground=self._cfg.start_use_ground)
+            end_pos = resolve_position(stage, self._cfg.end_ref, use_ground=False)
+            current_start = (float(start_pos[0]), float(start_pos[1]), float(start_pos[2]))
+            current_end = (float(end_pos[0]), float(end_pos[1]), float(end_pos[2]))
+
+            if self._last_start_pos is None or self._last_end_pos is None:
+                self._last_start_pos = current_start
+                self._last_end_pos = current_end
+                return True
+
+            def _dist(a, b):
+                return ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2) ** 0.5
+
+            return (
+                _dist(current_start, self._last_start_pos) > self._cfg.position_recalc_threshold
+                or _dist(current_end, self._last_end_pos) > self._cfg.position_recalc_threshold
+            )
+        except Exception:
+            return True
+
+    def _compute_and_optionally_draw(self) -> Tuple[bool, List[Tuple[float, float, float]], Optional[str]]:
+        costs = self._get_camera_area_costs() or {}
+        success, points_gf, error = calculate_path_points(
+            self._cfg.start_ref,
+            self._cfg.end_ref,
+            start_use_ground=self._cfg.start_use_ground,
+            camera_area_costs=costs,
+        )
+        if not success:
+            return False, [], error
+
+        points = [(float(p[0]), float(p[1]), float(p[2])) for p in points_gf]
+
+        if self._cfg.draw_path:
+            ok, draw_err = draw_path_curve(points_gf, path_prim=self._cfg.path_prim, curve_width=self._cfg.curve_width)
+            if not ok:
+                # Drawing failure shouldn't block consumers from using waypoints.
+                print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] ⚠️ Draw failed: {draw_err}")
+
+        self._last_path_points = points
+        self._cache_positions()
+        self._dirty = False
+        return True, points, None
+
+    def recalc_now(self) -> None:
+        if not self._is_active:
+            return
+        ok, points, err = self._compute_and_optionally_draw()
+        self._dispatch_waypoints(self._cfg.route_id, ok, points, err)
+
+    async def _initial_calc(self) -> None:
+        try:
+            if not await self._wait_for_navmesh_ready():
+                print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] ⚠️ Timeout waiting for navmesh bake; attempting anyway...")
+            ok, points, err = self._compute_and_optionally_draw()
+            self._dispatch_waypoints(self._cfg.route_id, ok, points, err)
+            if ok:
+                print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] ✅ Path calculated: {len(points)} waypoints (draw={self._cfg.draw_path})")
+            else:
+                print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] ❌ Initial calc failed: {err}")
+        except Exception as e:
+            self._dispatch_waypoints(self._cfg.route_id, False, [], str(e))
+
+    async def _periodic_loop(self) -> None:
+        try:
+            while self._is_active and self._cfg.enable_periodic_recalc:
+                await asyncio.sleep(self._cfg.recalc_interval)
+                if not self._is_active or not self._cfg.enable_periodic_recalc:
+                    break
+                should = bool(self._dirty or self._should_recalculate_positions())
+                if not should:
+                    continue
+                ok, points, err = self._compute_and_optionally_draw()
+                self._dispatch_waypoints(self._cfg.route_id, ok, points, err)
+        except Exception:
+            pass
+
+    def start(self) -> None:
+        # Stop any prior tasks
+        self.stop()
+        self._dirty = True
+        self._last_path_points = []
+        self._last_start_pos = None
+        self._last_end_pos = None
+
+        self._is_active = True
+        self._initial_task = asyncio.ensure_future(self._initial_calc())
+        if self._cfg.enable_periodic_recalc:
+            self._recalculation_task = asyncio.ensure_future(self._periodic_loop())
+
+    def stop(self) -> None:
+        was_active = self._is_active
+        self._is_active = False
+        try:
+            if self._initial_task and not self._initial_task.done():
+                self._initial_task.cancel()
+        except Exception:
+            pass
+        self._initial_task = None
+        try:
+            if self._recalculation_task and not self._recalculation_task.done():
+                self._recalculation_task.cancel()
+        except Exception:
+            pass
+        self._recalculation_task = None
+
+        try:
+            remove_path_curve(self._cfg.path_prim)
+        except Exception:
+            pass
+
+        self._last_path_points = []
+        self._dirty = True
+        if was_active:
+            self._dispatch_waypoints(self._cfg.route_id, False, [], "stopped")
+
+
+class NavMeshRouteService:
+    """Manager for multiple NavMesh routes (routeId keyed)."""
+
+    def __init__(self):
+        self._routes: Dict[str, _RouteInstance] = {}
+        self._camera_area_costs: Dict[str, float] = dict(DEFAULT_CAMERA_AREA_COSTS)
+
+    # --------- Backward compatible single-route API (uses routeId="default") ---------
+
+    def start_route_calculation(self, startpoint_path: str, endpoint_path: str,
+                               path_prim: Optional[str] = None,
+                               curve_width: Optional[float] = None,
+                               enable_periodic_recalc: bool = True) -> bool:
+        return self.set_route_for_id(
+            "default",
+            startpoint_path,
+            endpoint_path,
+            path_prim=path_prim,
+            curve_width=curve_width,
+            enable_periodic_recalc=enable_periodic_recalc,
+            start_use_ground=True,
+            draw_path=True,
+            recalc_now_if_active=True,
+        )
+
+    @staticmethod
+    def _is_prim_path(ref: Any) -> bool:
+        return isinstance(ref, str)
+
+    @staticmethod
+    def _normalize_vec3_ref(ref: Any) -> Vec3Ref:
+        # Accept "/World/PrimPath"
+        if isinstance(ref, str):
+            return ref
+        # Accept (x,y,z) / [x,y,z]
+        if isinstance(ref, (list, tuple)) and len(ref) >= 3:
+            return (float(ref[0]), float(ref[1]), float(ref[2]))
+        raise TypeError(f"Unsupported start/end reference type: {type(ref)}")
+
+    def set_route(
+        self,
+        start_ref: Any,
+        end_ref: Any,
+        *,
+        path_prim: Optional[str] = None,
+        curve_width: Optional[float] = None,
+        enable_periodic_recalc: bool = True,
+        start_use_ground: Optional[bool] = None,
+        draw_path: Optional[bool] = None,
+        recalc_now_if_active: bool = True,
+    ) -> bool:
+        """Backward compatible: set default route."""
+        return self.set_route_for_id(
+            "default",
+            start_ref,
+            end_ref,
+            path_prim=path_prim,
+            curve_width=curve_width,
+            enable_periodic_recalc=enable_periodic_recalc,
+            start_use_ground=start_use_ground,
+            draw_path=draw_path,
+            recalc_now_if_active=recalc_now_if_active,
+        )
+
+    # --------- Multi-route API ---------
+
+    def set_route_for_id(
+        self,
+        route_id: str,
+        start_ref: Any,
+        end_ref: Any,
+        *,
+        path_prim: Optional[str] = None,
+        curve_width: Optional[float] = None,
+        enable_periodic_recalc: bool = True,
+        start_use_ground: Optional[bool] = None,
+        draw_path: Optional[bool] = None,
+        recalc_now_if_active: bool = True,
+        recalc_interval: Optional[float] = None,
+        position_recalc_threshold: Optional[float] = None,
+    ) -> bool:
+        """
+        Create/update a route identified by route_id.
+
+        start_ref/end_ref can be:
+        - USD prim paths (str), or
+        - world positions (x,y,z) sequences.
+        """
+        try:
+            rid = str(route_id or "default")
+            new_start = self._normalize_vec3_ref(start_ref)
+            new_end = self._normalize_vec3_ref(end_ref)
+
+            # Default path prim:
+            # - Keep old default prim for the legacy/default route
+            # - Otherwise, derive a unique curve path per routeId
+            if not path_prim:
+                if rid == "default":
+                    path_prim = "/World/ShortestPathCurve"
+                else:
+                    path_prim = f"/World/NavmeshRoutes/{_safe_prim_name(rid)}"
+
+            cfg = RouteConfig(
+                route_id=rid,
+                start_ref=new_start,
+                end_ref=new_end,
+                start_use_ground=bool(start_use_ground) if start_use_ground is not None else True,
+                draw_path=bool(draw_path) if draw_path is not None else True,
+                path_prim=str(path_prim),
+                curve_width=float(curve_width) if curve_width is not None else 10.0,
+                enable_periodic_recalc=bool(enable_periodic_recalc),
+                recalc_interval=float(recalc_interval) if recalc_interval is not None else 5.0,
+                position_recalc_threshold=float(position_recalc_threshold) if position_recalc_threshold is not None else 10.0,
+            )
+
+            route = self._routes.get(rid)
+            if route is None:
+                route = _RouteInstance(
+                    config=cfg,
+                    get_camera_area_costs=lambda: dict(self._camera_area_costs),
+                    dispatch_waypoints=self._dispatch_waypoints,
+                )
+                self._routes[rid] = route
+                route.start()
+                dispatch_to_events2("navmeshRouteStatus", {"routeId": rid, "active": True})
+                return True
+
+            # Update existing route
+            route.update_config(cfg=cfg)
+            if recalc_now_if_active:
+                route.recalc_now()
+            dispatch_to_events2("navmeshRouteStatus", {"routeId": rid, "active": True})
+            return True
+        except Exception as e:
+            print(f"[NAVMESH_ROUTE] ❌ set_route_for_id error: {e}")
+            return False
+
+    def _dispatch_waypoints(self, route_id: str, success: bool, points: List[Tuple[float, float, float]], error: Optional[str]) -> None:
+        """Publish waypoints to Events2 so other extensions (NPC AI) can consume them."""
+        payload: Dict[str, Any] = {
+            "routeId": route_id,
+            "success": bool(success),
+            "points": [[p[0], p[1], p[2]] for p in (points or [])],
+        }
+        if error:
+            payload["error"] = str(error)
+        try:
+            dispatch_to_events2("navmeshRouteWaypoints", payload)
         except Exception:
             pass
 
@@ -99,134 +399,48 @@ class NavMeshRouteService:
         """Update the cost for a camera area (e.g. cctv1_navmesh_area). Higher cost = avoid area."""
         self._camera_area_costs[area_name] = float(cost)
         print(f"[NAVMESH_ROUTE] Camera area cost updated: {area_name} = {cost}")
-        self._recalc_now_if_active()
+        # Recalc all active routes (costs are global)
+        for r in list(self._routes.values()):
+            try:
+                r.recalc_now()
+            except Exception:
+                pass
 
     def update_camera_area_costs_batch(self, costs: Dict[str, float]) -> None:
         """Update multiple camera area costs at once."""
         self._camera_area_costs.update({k: float(v) for k, v in costs.items()})
         print(f"[NAVMESH_ROUTE] Camera area costs updated: {self._camera_area_costs}")
-        self._recalc_now_if_active()
-
-    def _recalc_now_if_active(self) -> None:
-        """Trigger immediate path recalculation when navmesh is active and costs changed."""
-        if not self._is_active or not self._startpoint_path or not self._endpoint_path:
-            return
-        try:
-            success, count, error = calculate_path(
-                self._startpoint_path,
-                self._endpoint_path,
-                self._path_prim,
-                self._curve_width,
-                verbose=False,
-                camera_area_costs=self._camera_area_costs
-            )
-            if success:
-                self._cache_positions()
-                print(f"[NAVMESH_ROUTE] ✅ Immediate recalc (costs changed): {count} waypoints")
-            elif error:
-                print(f"[NAVMESH_ROUTE] ⚠️ Immediate recalc failed: {error}")
-        except Exception as e:
-            print(f"[NAVMESH_ROUTE] ⚠️ Immediate recalc error: {e}")
-
-    async def _wait_and_calculate_initial_path(self) -> None:
-        try:
-            if not await self._wait_for_navmesh_ready():
-                print("[NAVMESH_ROUTE] ⚠️ Timeout waiting for navmesh, attempting calculation anyway...")
-
-            success, count, error = calculate_path(
-                self._startpoint_path,
-                self._endpoint_path,
-                self._path_prim,
-                self._curve_width,
-                verbose=False,
-                camera_area_costs=self._camera_area_costs
-            )
-
-            if not success:
-                print(f"[NAVMESH_ROUTE] ❌ Initial path calculation failed: {error}")
-                return
-
-            print(f"[NAVMESH_ROUTE] ✅ Path calculated: {count} waypoints")
-            self._cache_positions()
-        except Exception as e:
-            print(f"[NAVMESH_ROUTE] ❌ Error in initial path calculation: {e}")
+        for r in list(self._routes.values()):
+            try:
+                r.recalc_now()
+            except Exception:
+                pass
 
     def stop_route_calculation(self) -> None:
+        """Backward compatible: stop default route."""
+        self.stop_route("default")
+
+    def stop_route(self, route_id: str) -> None:
+        rid = str(route_id or "default")
+        route = self._routes.pop(rid, None)
+        if not route:
+            return
         try:
-            was_active = self._is_active
-            self._is_active = False
-            if self._initial_task and not self._initial_task.done():
-                self._initial_task.cancel()
-            self._initial_task = None
-            if self._recalculation_task and not self._recalculation_task.done():
-                self._recalculation_task.cancel()
-            self._recalculation_task = None
-            
-            # Remove the path curve visualization
+            route.stop()
+        finally:
+            dispatch_to_events2("navmeshRouteStatus", {"routeId": rid, "active": False})
+
+    def stop_all_routes(self) -> None:
+        for rid in list(self._routes.keys()):
             try:
-                remove_path_curve(self._path_prim)
-                print("[NAVMESH_ROUTE] 🗑️ Path curve removed")
-            except Exception as e:
-                print(f"[NAVMESH_ROUTE] ⚠️ Failed to remove path curve: {e}")
-            
-            # Send status update to web UI if it was active
-            if was_active:
-                dispatch_to_events2("navmeshRouteStatus", {"active": False})
-                print("[NAVMESH_ROUTE] ⏹️ Route calculation stopped")
-        except Exception:
-            pass
+                self.stop_route(rid)
+            except Exception:
+                pass
 
-    def _should_recalculate(self, threshold: float = 10.0) -> Tuple[bool, Optional[Tuple], Optional[Tuple]]:
-        try:
-            ctx = omni.usd.get_context()
-            stage = ctx.get_stage()
-            if not stage or not self._startpoint_path or not self._endpoint_path:
-                return (True, None, None)
-
-            current_start = get_world_translation(stage, self._startpoint_path)
-            current_end = get_world_translation(stage, self._endpoint_path)
-
-            if self._last_start_pos is None or self._last_end_pos is None:
-                return (True, current_start, current_end)
-
-            def _distance(pos1, pos2):
-                return ((pos1[0] - pos2[0])**2 + (pos1[1] - pos2[1])**2 + (pos1[2] - pos2[2])**2) ** 0.5
-
-            start_delta = _distance(current_start, self._last_start_pos)
-            end_delta = _distance(current_end, self._last_end_pos)
-
-            if start_delta > threshold or end_delta > threshold:
-                return (True, current_start, current_end)
-
-            return (False, current_start, current_end)
-        except Exception:
-            return (True, None, None)
-
-    async def _periodic_recalculation(self) -> None:
-        try:
-            while self._is_active and self._enable_periodic_recalc:
-                await asyncio.sleep(self._recalculation_interval)
-                if not self._is_active or not self._enable_periodic_recalc:
-                    break
-
-                # Always recalculate every interval: path can change due to
-                # 1) start/end position movement, or 2) camera area cost updates (traffic slider).
-                # _should_recalculate only gates position-based skip; we still run when costs change.
-                should_recalc, new_start, new_end = self._should_recalculate()
-                if new_start is not None:
-                    self._last_start_pos = new_start
-                if new_end is not None:
-                    self._last_end_pos = new_end
-
-                if self._startpoint_path and self._endpoint_path:
-                    calculate_path(
-                        self._startpoint_path,
-                        self._endpoint_path,
-                        self._path_prim,
-                        self._curve_width,
-                        verbose=False,
-                        camera_area_costs=self._camera_area_costs
-                    )
-        except Exception:
-            pass
+    def get_last_path_points(self, route_id: str = "default") -> List[Tuple[float, float, float]]:
+        """Return last computed path points for a routeId."""
+        route = self._routes.get(str(route_id or "default"))
+        if not route:
+            return []
+        return route.get_last_path_points()
 

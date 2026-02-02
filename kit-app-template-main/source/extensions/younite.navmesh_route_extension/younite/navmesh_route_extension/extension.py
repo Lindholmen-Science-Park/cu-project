@@ -23,14 +23,71 @@ class NavMeshRouteExtension(omni.ext.IExt):
             except Exception:
                 pass
 
+            def _parse_vec3(payload: dict, keys: list[str]):
+                for k in keys:
+                    if k not in payload:
+                        continue
+                    v = payload.get(k)
+                    if isinstance(v, (list, tuple)) and len(v) >= 3:
+                        try:
+                            return (float(v[0]), float(v[1]), float(v[2]))
+                        except Exception:
+                            continue
+                    if isinstance(v, dict):
+                        # Accept {x,y,z} or {X,Y,Z}
+                        x = v.get("x", v.get("X"))
+                        y = v.get("y", v.get("Y"))
+                        z = v.get("z", v.get("Z"))
+                        if x is not None and y is not None and z is not None:
+                            try:
+                                return (float(x), float(y), float(z))
+                            except Exception:
+                                continue
+                return None
+
             def _on_calc(evt):
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
-                start = str(payload.get("startpointPath") or payload.get("start") or "/World/PlayerCharacter")
-                end = str(payload.get("endpointPath") or payload.get("end") or "/World/EndPoint_Cube")
+                route_id = str(payload.get("routeId") or payload.get("route_id") or "default")
+                start_pos = _parse_vec3(payload, ["startPos", "startPosition", "startWorldPos", "startPoint"])
+                end_pos = _parse_vec3(payload, ["endPos", "endPosition", "endWorldPos", "endPoint", "targetPos", "targetPosition"])
+
+                start = start_pos if start_pos is not None else str(
+                    payload.get("startpointPath") or payload.get("start") or "/World/PlayerCharacter"
+                )
+                end = end_pos if end_pos is not None else str(
+                    payload.get("endpointPath") or payload.get("end") or "/World/EndPoint_Cube"
+                )
+
+                path_prim = payload.get("pathPrim") or payload.get("path_prim")
+                curve_width = payload.get("curveWidth") or payload.get("curve_width")
+                draw_path = payload.get("drawPath")
+                if draw_path is None:
+                    draw_path = payload.get("showPath")
+                if draw_path is None:
+                    # Default draw behavior:
+                    # - legacy/default route draws by default
+                    # - non-default (e.g. NPC) routes do NOT draw unless explicitly requested
+                    draw_path = (route_id == "default")
+                enable_periodic_recalc = payload.get("enablePeriodicRecalc")
+                if enable_periodic_recalc is None:
+                    enable_periodic_recalc = True
+                start_use_ground = payload.get("startUseGround")
+                if start_use_ground is None:
+                    start_use_ground = True
                 camera_area_costs = payload.get("cameraAreaCosts")
                 if isinstance(camera_area_costs, dict):
                     self._svc.update_camera_area_costs_batch(camera_area_costs)
-                self._svc.start_route_calculation(start, end)
+                self._svc.set_route_for_id(
+                    route_id,
+                    start,
+                    end,
+                    path_prim=str(path_prim) if path_prim else None,
+                    curve_width=float(curve_width) if curve_width is not None else None,
+                    enable_periodic_recalc=bool(enable_periodic_recalc),
+                    start_use_ground=bool(start_use_ground),
+                    draw_path=bool(draw_path),
+                    recalc_now_if_active=True,
+                )
 
             def _on_camera_area_cost(evt):
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
@@ -40,7 +97,15 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     self._svc.update_camera_area_costs(str(area_name), float(cost))
 
             def _on_stop(evt):
-                self._svc.stop_route_calculation()
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                if bool(payload.get("all")):
+                    self._svc.stop_all_routes()
+                    return
+                route_id = payload.get("routeId") or payload.get("route_id")
+                if route_id:
+                    self._svc.stop_route(str(route_id))
+                else:
+                    self._svc.stop_route_calculation()
 
             try:
                 kit_app.register_event_alias(carb.events.type_from_string("navmeshRouteStop"), "navmeshRouteStop")

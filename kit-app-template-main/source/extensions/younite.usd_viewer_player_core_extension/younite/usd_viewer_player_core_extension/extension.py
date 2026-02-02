@@ -8,6 +8,7 @@ import omni.ext
 import omni.kit.app as kit_app
 
 from .movement_controller import ModernMovementController
+from .services.kit_services.navigation_orchestrator_service import NavigationOrchestratorService
 
 
 class PlayerCoreExtension(omni.ext.IExt):
@@ -24,6 +25,7 @@ class PlayerCoreExtension(omni.ext.IExt):
     READY_FOR_PLAYER_SETTING = "/younite/player/readyForPlayer"
     PLAYER_READY_SETTING = "/younite/player/ready"
     MOVEMENT_SPEED_SETTING = "/younite/player/movementSpeedMultiplier"
+    CAMERA_VIEW_TYPE_SETTING = "/younite/camera/viewType"
 
     def on_startup(self, ext_id: str):
         self._ext_id = ext_id
@@ -43,6 +45,7 @@ class PlayerCoreExtension(omni.ext.IExt):
         self._nvidia_input_bound = False
         self._movement_speed_multiplier = 1.0
         self._bird_eye_locked_height = None
+        self._camera_view_type = "firstPerson"
 
         self._player_character_path = None
         self._camera_path = None
@@ -58,6 +61,18 @@ class PlayerCoreExtension(omni.ext.IExt):
         except Exception as e:
             self._movement_controller = None
             print(f"[player_core] Could not create ModernMovementController: {e}")
+
+        # Navigation/mode orchestrator (readiness-gated; drives navmesh + input toggles)
+        self._nav_orchestrator = None
+        try:
+            self._nav_orchestrator = NavigationOrchestratorService(
+                movement_controller=getattr(self, "_movement_controller", None),
+                settings=getattr(self, "_settings", None),
+            )
+            self._nav_orchestrator.start()
+        except Exception as e:
+            self._nav_orchestrator = None
+            print(f"[player_core] nav orchestrator init failed: {e}")
 
         # Per-frame update loop (required)
         self._update_subscription = None
@@ -89,6 +104,37 @@ class PlayerCoreExtension(omni.ext.IExt):
                 )
         except Exception:
             self._ready_for_player_sub = None
+
+        # Camera view type (settings-backed): used to enable bird-eye locked-height movement reliably
+        self._camera_view_type_sub = None
+        try:
+            if self._settings:
+                # Initialize local cache (best-effort)
+                try:
+                    cur = self._settings.get(self.CAMERA_VIEW_TYPE_SETTING)
+                    if cur:
+                        self._camera_view_type = str(cur)
+                except Exception:
+                    pass
+
+                def _on_view_type_changed(*_a, **_k):
+                    try:
+                        if not self._settings:
+                            return
+                        vt = self._settings.get(self.CAMERA_VIEW_TYPE_SETTING)
+                        if vt:
+                            self._camera_view_type = str(vt)
+                            # Reset bird-eye locked height when entering birdEye
+                            if self._camera_view_type == "birdEye":
+                                self._bird_eye_locked_height = None
+                    except Exception:
+                        pass
+
+                self._camera_view_type_sub = self._settings.subscribe_to_node_change_events(
+                    self.CAMERA_VIEW_TYPE_SETTING, _on_view_type_changed
+                )
+        except Exception:
+            self._camera_view_type_sub = None
 
         # Catch-up if StageCore already signaled readiness
         try:
@@ -224,6 +270,7 @@ class PlayerCoreExtension(omni.ext.IExt):
 
             # Movement
             self._bird_eye_locked_height = None
+            self._camera_view_type = "firstPerson"
             try:
                 if getattr(self, "_movement_controller", None):
                     self._movement_controller.reset_rotation_state()
@@ -1145,10 +1192,14 @@ class PlayerCoreExtension(omni.ext.IExt):
 
         # Bird-eye movement (direct USD prim) - unchanged behavior
         try:
-            is_bird_eye = False
-            if hasattr(self, '_camera_service') and self._camera_service:
-                view_type = getattr(self._camera_service, "_current_view_type", "firstPerson")
-                is_bird_eye = (view_type == "birdEye")
+            # Prefer settings-backed viewType, with fallback to injected _camera_service if present.
+            view_type = getattr(self, "_camera_view_type", "firstPerson") or "firstPerson"
+            if view_type == "firstPerson" and hasattr(self, "_camera_service") and self._camera_service:
+                try:
+                    view_type = getattr(self._camera_service, "_current_view_type", "firstPerson") or "firstPerson"
+                except Exception:
+                    view_type = "firstPerson"
+            is_bird_eye = (view_type == "birdEye")
 
             if is_bird_eye:
                 import omni.usd
@@ -1348,6 +1399,11 @@ class PlayerCoreExtension(omni.ext.IExt):
         except Exception:
             pass
         try:
+            if getattr(self, "_camera_view_type_sub", None) is not None and hasattr(self._camera_view_type_sub, "unsubscribe"):
+                self._camera_view_type_sub.unsubscribe()
+        except Exception:
+            pass
+        try:
             if getattr(self, "_joystick_sub", None) is not None and hasattr(self._joystick_sub, "unsubscribe"):
                 self._joystick_sub.unsubscribe()
         except Exception:
@@ -1365,8 +1421,16 @@ class PlayerCoreExtension(omni.ext.IExt):
             pass
         self._movement_controller = None
 
+        try:
+            if getattr(self, "_nav_orchestrator", None):
+                self._nav_orchestrator.stop()
+        except Exception:
+            pass
+        self._nav_orchestrator = None
+
         self._update_subscription = None
         self._stage_subscription = None
         self._ready_for_player_sub = None
         self._movement_speed_sub = None
+        self._camera_view_type_sub = None
 
