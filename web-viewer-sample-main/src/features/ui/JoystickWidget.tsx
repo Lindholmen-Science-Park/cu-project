@@ -19,8 +19,11 @@ export interface JoystickMovement {
     right: number;
 }
 
+export type JoystickPosition = 'left' | 'right';
+
 interface JoystickWidgetProps {
     isVisible: boolean;
+    position?: JoystickPosition;
     onJoystickChange?: (forward: number, right: number) => void;
 }
 
@@ -33,11 +36,11 @@ interface StickPosition {
 const JOYSTICK_DEADZONE = 0.08; // Ignore small movements near center
 
 /**
- * Virtual joystick widget for mobile/touch-based movement control.
- * Positioned in the left bottom corner of the screen.
+ * Virtual joystick widget for mobile/touch-based control.
+ * position: 'left' = movement (bottom-left), 'right' = look/camera (bottom-right)
  * Calls onJoystickChange(forward, right) with normalized -1..1 values.
  */
-const JoystickWidget: React.FC<JoystickWidgetProps> = ({ isVisible, onJoystickChange }) => {
+const JoystickWidget: React.FC<JoystickWidgetProps> = ({ isVisible, position = 'left', onJoystickChange }) => {
     const [stickPos, setStickPos] = useState<StickPosition>({ x: 0, y: 0 });
     const [isDragging, setIsDragging] = useState(false);
     const baseRef = useRef<HTMLDivElement>(null);
@@ -144,7 +147,10 @@ const JoystickWidget: React.FC<JoystickWidgetProps> = ({ isVisible, onJoystickCh
     }
 
     return (
-        <div className="joystick-widget" aria-label="Virtual joystick for movement">
+        <div
+            className={`joystick-widget joystick-widget--${position}`}
+            aria-label={position === 'left' ? 'Virtual joystick for movement' : 'Virtual joystick for look'}
+        >
             <div
                 ref={baseRef}
                 className="joystick-base"

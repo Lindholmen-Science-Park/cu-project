@@ -409,7 +409,7 @@ const UIControls: React.FC<UIControlsProps> = ({
                                 </button>
                             </div>
                             <p className="controls-menu-hint">
-                                Joystick enables touch-based movement for mobile view (WASD not available).
+                                Left joystick: movement. Right joystick: look/camera. For mobile view (WASD not available).
                             </p>
                         </div>
 

@@ -1,10 +1,15 @@
-/* Joystick Widget - Left Bottom Corner (Mobile View) */
+/* Joystick Widget - Bottom Corners (Mobile View) */
 .joystick-widget {
     position: fixed;
     bottom: 24px;
     left: 24px;
     z-index: 999;
     pointer-events: auto;
+}
+
+.joystick-widget--right {
+    left: auto;
+    right: 24px;
 }
 
 .joystick-base {
@@ -46,6 +51,10 @@
         bottom: 20px;
         left: 20px;
     }
+    .joystick-widget--right {
+        left: auto;
+        right: 20px;
+    }
     .joystick-base {
         width: 100px;
         height: 100px;
@@ -60,6 +69,10 @@
     .joystick-widget {
         bottom: 16px;
         left: 16px;
+    }
+    .joystick-widget--right {
+        left: auto;
+        right: 16px;
     }
     .joystick-base {
         width: 88px;

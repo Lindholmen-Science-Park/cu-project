@@ -128,6 +128,37 @@ class PlayerCoreExtension(omni.ext.IExt):
             print(f"[player_core] joystickInput subscription failed: {e}")
             self._joystick_sub = None
 
+        # Look joystick input from web (right joystick - mobile view)
+        self._look_input_sub = None
+        try:
+            import carb.eventdispatcher
+            ed = carb.eventdispatcher.get_eventdispatcher()
+            try:
+                kit_app.register_event_alias(carb.events.type_from_string("lookInput"), "lookInput")
+            except Exception:
+                pass
+
+            def _on_look_input(evt):
+                try:
+                    if not getattr(self, "_movement_controller", None):
+                        return
+                    payload = getattr(evt, "payload", None) or {}
+                    yaw = float(payload.get("yaw", 0.0))
+                    pitch = float(payload.get("pitch", 0.0))
+                    self._movement_controller.set_look_joystick_input(yaw, pitch)
+                except Exception:
+                    pass
+
+            self._look_input_sub = ed.observe_event(
+                observer_name="younite.usd_viewer_player_core_extension/lookInput",
+                event_name="lookInput",
+                on_event=_on_look_input,
+                order=0,
+            )
+        except Exception as e:
+            print(f"[player_core] lookInput subscription failed: {e}")
+            self._look_input_sub = None
+
         # Movement speed is settings-backed so UI can change it anytime
         self._movement_speed_sub = None
         try:
@@ -1319,6 +1350,11 @@ class PlayerCoreExtension(omni.ext.IExt):
         try:
             if getattr(self, "_joystick_sub", None) is not None and hasattr(self._joystick_sub, "unsubscribe"):
                 self._joystick_sub.unsubscribe()
+        except Exception:
+            pass
+        try:
+            if getattr(self, "_look_input_sub", None) is not None and hasattr(self._look_input_sub, "unsubscribe"):
+                self._look_input_sub.unsubscribe()
         except Exception:
             pass
 

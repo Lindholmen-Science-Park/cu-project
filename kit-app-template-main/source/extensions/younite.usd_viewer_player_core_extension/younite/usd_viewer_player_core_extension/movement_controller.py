@@ -49,6 +49,12 @@ class ModernMovementController:
         self._joystick_right = 0.0
         self._joystick_deadzone = 0.1
 
+        # Look joystick (right joystick) - yaw (turn), pitch (look up/down) - normalized -1..1
+        self._look_joystick_yaw = 0.0
+        self._look_joystick_pitch = 0.0
+        self._look_joystick_deadzone = 0.1
+        self._look_joystick_pitch_max = 45.0  # Max look up/down in degrees
+
         # Input enabled/disabled state (for chat input focus)
         self._input_enabled = True
 
@@ -294,7 +300,7 @@ class ModernMovementController:
         if self._movement_callback:
             self._movement_callback(dt, movement_state)
 
-        # Apply yaw/pitch to first_person_camera from mouse deltas and Q/E keys (no pointer lock required)
+        # Apply yaw/pitch to first_person_camera from mouse, Q/E keys, and look joystick
         try:
             import omni.usd
             from pxr import UsdGeom, Gf
@@ -305,15 +311,30 @@ class ModernMovementController:
             self._mouse_delta = [0.0, 0.0]
             # Keyboard rotation (Q/E): gentle yaw when held
             yaw_step = 1.6  # 2x base yaw (~96 deg/s at 60fps)
-            # Invert signs to match expected world yaw direction
             if self._moving.get("Q", False):
                 self._yaw += yaw_step
             if self._moving.get("E", False):
                 self._yaw += -yaw_step
-            if dx != 0.0 or dy != 0.0 or self._moving.get("Q", False) or self._moving.get("E", False):
-                self._yaw += dx
-                self._pitch += -dy
-                self._pitch = max(self._pitch_min, min(self._pitch_max, self._pitch))
+            # Mouse delta
+            self._yaw += dx
+            self._pitch += -dy
+            self._pitch = max(self._pitch_min, min(self._pitch_max, self._pitch))
+            # Look joystick (right joystick - mobile): yaw like Q/E, pitch clamped to ±45 deg
+            ljy = self._look_joystick_yaw
+            ljp = self._look_joystick_pitch
+            look_joystick_yaw_active = abs(ljy) > self._look_joystick_deadzone
+            look_joystick_pitch_active = abs(ljp) > self._look_joystick_deadzone
+            look_joystick_active = look_joystick_yaw_active or look_joystick_pitch_active
+            if look_joystick_active:
+                yaw_sens = 1.6  # Same as Q/E
+                pitch_sens = 1.2
+                self._yaw += ljy * yaw_sens
+                if look_joystick_pitch_active:
+                    self._pitch += ljp * pitch_sens
+                    # Look joystick pitch: clamp to ±45 deg (look up/down only)
+                    self._pitch = max(-self._look_joystick_pitch_max, min(self._look_joystick_pitch_max, self._pitch))
+            # Apply to camera if any rotation changed
+            if dx != 0.0 or dy != 0.0 or self._moving.get("Q", False) or self._moving.get("E", False) or look_joystick_active:
                 if hasattr(self, '_player_controller') and self._player_controller and hasattr(self._player_controller, 'camera_path'):
                     cam_prim = stage.GetPrimAtPath(self._player_controller.camera_path)
                     if cam_prim and cam_prim.IsValid():
@@ -333,6 +354,16 @@ class ModernMovementController:
         self._joystick_forward = max(-1.0, min(1.0, float(forward)))
         self._joystick_right = max(-1.0, min(1.0, float(right)))
 
+    def set_look_joystick_input(self, yaw: float, pitch: float):
+        """
+        Set look joystick input from web (right joystick - mobile view).
+        yaw, pitch: normalized -1..1 (0 = center)
+        yaw: turn left/right (like Q/E)
+        pitch: look up/down (camera only, clamped to ±45 deg)
+        """
+        self._look_joystick_yaw = max(-1.0, min(1.0, float(yaw)))
+        self._look_joystick_pitch = max(-1.0, min(1.0, float(pitch)))
+
     def set_player_controller(self, player_controller):
         """Set the player controller for actual movement"""
         self._player_controller = player_controller
@@ -342,6 +373,8 @@ class ModernMovementController:
         self._yaw = 0.0
         self._pitch = 0.0
         self._mouse_delta = [0.0, 0.0]
+        self._look_joystick_yaw = 0.0
+        self._look_joystick_pitch = 0.0
 
     def dispatch_custom_command(self, command: str, payload: dict):
         """

@@ -312,8 +312,11 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         const nextVisible = !joystickVisible;
         setJoystickVisible(nextVisible);
         if (!nextVisible) {
-            // Clear joystick input on backend when hiding
-            try { (window as any).sendCustomMessage?.('joystickInput', { forward: 0, right: 0 }); } catch {}
+            // Clear both joystick inputs on backend when hiding
+            try {
+                (window as any).sendCustomMessage?.('joystickInput', { forward: 0, right: 0 });
+                (window as any).sendCustomMessage?.('lookInput', { yaw: 0, pitch: 0 });
+            } catch {}
         }
         console.log(`Joystick ${nextVisible ? 'shown' : 'hidden'}`);
     }, [joystickVisible]);
@@ -349,6 +352,45 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 const { f, r } = ref.pending;
                 ref.pending = null;
                 try { (window as any).sendCustomMessage?.('joystickInput', { forward: f, right: r }); } catch {}
+            }
+        }, JOYSTICK_INPUT_THROTTLE_MS);
+        return () => clearInterval(id);
+    }, [streamReady, joystickVisible]);
+
+    // Look joystick (right) -> send to Kit: yaw (turn), pitch (look up/down)
+    const lookJoystickThrottleRef = useRef<{ lastSend: number; pending: { y: number; p: number } | null }>({ lastSend: 0, pending: null });
+    const handleLookJoystickChange = useCallback((forward: number, right: number) => {
+        if (!streamReady) return;
+        // forward = stick up/down -> pitch (look up/down), right = stick left/right -> yaw (turn)
+        const pitch = forward;  // stick up = look up = positive pitch
+        const yaw = -right;     // stick right = turn right = negative yaw (matches Q/E convention)
+        const now = Date.now();
+        const ref = lookJoystickThrottleRef.current;
+        const isRelease = Math.abs(forward) < 0.01 && Math.abs(right) < 0.01;
+        if (isRelease) {
+            ref.pending = null;
+            ref.lastSend = now;
+            try { (window as any).sendCustomMessage?.('lookInput', { yaw: 0, pitch: 0 }); } catch {}
+            return;
+        }
+        ref.pending = { y: yaw, p: pitch };
+        if (now - ref.lastSend >= JOYSTICK_INPUT_THROTTLE_MS) {
+            ref.lastSend = now;
+            ref.pending = null;
+            try { (window as any).sendCustomMessage?.('lookInput', { yaw, pitch }); } catch {}
+        }
+    }, [streamReady]);
+
+    // Flush pending look joystick updates
+    useEffect(() => {
+        if (!streamReady || !joystickVisible) return;
+        const id = setInterval(() => {
+            const ref = lookJoystickThrottleRef.current;
+            if (ref.pending && Date.now() - ref.lastSend >= JOYSTICK_INPUT_THROTTLE_MS) {
+                ref.lastSend = Date.now();
+                const { y, p } = ref.pending;
+                ref.pending = null;
+                try { (window as any).sendCustomMessage?.('lookInput', { yaw: y, pitch: p }); } catch {}
             }
         }, JOYSTICK_INPUT_THROTTLE_MS);
         return () => clearInterval(id);
@@ -670,10 +712,16 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onJoystickToggle={handleJoystickToggle}
                 />
                 
-                {/* Joystick Widget - Left bottom corner for mobile view */}
+                {/* Joystick Widgets - Left: movement, Right: look/camera (mobile view) */}
                 <JoystickWidget
                     isVisible={streamReady && joystickVisible}
+                    position="left"
                     onJoystickChange={handleJoystickChange}
+                />
+                <JoystickWidget
+                    isVisible={streamReady && joystickVisible}
+                    position="right"
+                    onJoystickChange={handleLookJoystickChange}
                 />
 
                 {/* Weather Widget - Only visible when weather is enabled */}
