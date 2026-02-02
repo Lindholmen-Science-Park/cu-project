@@ -1,6 +1,27 @@
 @echo off
+setlocal enabledelayedexpansion
 echo Starting Younite USD Viewer Streaming (No Geometry Streaming)...
 echo =============================================================
+
+REM Optional scene argument handling (inherited from startstream.bat or passed as %~1)
+if not defined YOUNITE_SCENE_NAME (
+    if not "%~1"=="" (
+        set "YOUNITE_SCENE_NAME=%~1"
+        echo Scene argument detected: !YOUNITE_SCENE_NAME!
+    )
+)
+
+REM Build --/app/auto_load_usd arg (default: main_scene.usda)
+set "scene_name=main_scene.usda"
+if defined YOUNITE_SCENE_NAME (
+    set "scene_name=!YOUNITE_SCENE_NAME!"
+    if not "!scene_name:~-5!"==".usda" set "scene_name=!scene_name!.usda"
+    echo Loading scene: !scene_name!
+) else (
+    echo Using default scene: main_scene.usda
+)
+set "AUTO_LOAD_ARG=--/app/auto_load_usd=./source/data/scenes/!scene_name!"
+echo.
 
 if not exist "repo.bat" (
     echo ERROR: repo.bat not found. Run from kit-app-template-main.
@@ -28,6 +49,7 @@ echo Using AI model: %MODEL%
 echo.
 
 call repo.bat launch younite.usd_viewer_streaming.kit -- ^
+ !AUTO_LOAD_ARG! ^
  --no-window ^
  --enable-crash-reporter ^
  --enable-memory-monitoring ^

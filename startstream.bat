@@ -4,6 +4,15 @@ echo Starting Younite Streaming Services (Viewer Only)
 echo ========================================
 echo.
 
+REM Optional argument: scene name (without extension) to open from source/data/scenes
+IF NOT "%~1"=="" (
+    set "YOUNITE_SCENE_NAME=%~1"
+    echo Scene argument detected: %YOUNITE_SCENE_NAME%
+) ELSE (
+    echo No scene argument provided. Defaulting to main_scene.usda
+)
+echo.
+
 REM Step 0: Check if Ollama is running (non-blocking)
 echo Step 0: Checking Ollama service...
 curl -s http://localhost:11434/api/tags >nul 2>&1
@@ -64,3 +73,8 @@ echo Geometry Streaming is now enabled by default for optimal performance
 echo.
 echo Press any key to exit...
 pause >nul
+
+REM Clean up environment variable in current shell
+IF DEFINED YOUNITE_SCENE_NAME (
+    set "YOUNITE_SCENE_NAME="
+)
