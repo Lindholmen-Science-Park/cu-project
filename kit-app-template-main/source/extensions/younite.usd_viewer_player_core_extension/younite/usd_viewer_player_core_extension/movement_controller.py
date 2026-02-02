@@ -53,7 +53,7 @@ class ModernMovementController:
         self._look_joystick_yaw = 0.0
         self._look_joystick_pitch = 0.0
         self._look_joystick_deadzone = 0.1
-        self._look_joystick_pitch_max = 45.0  # Max look up/down in degrees
+        self._look_joystick_pitch_max = 15.0  # Max look up/down in degrees
 
         # Input enabled/disabled state (for chat input focus)
         self._input_enabled = True
@@ -326,8 +326,8 @@ class ModernMovementController:
             look_joystick_pitch_active = abs(ljp) > self._look_joystick_deadzone
             look_joystick_active = look_joystick_yaw_active or look_joystick_pitch_active
             if look_joystick_active:
-                yaw_sens = 1.6  # Same as Q/E
-                pitch_sens = 1.2
+                yaw_sens = 1.2  # Same as Q/E
+                pitch_sens = 1.0
                 self._yaw += ljy * yaw_sens
                 if look_joystick_pitch_active:
                     self._pitch += ljp * pitch_sens
