@@ -31,6 +31,8 @@ interface AppStreamProps {
     onStreamFailed: () => void;
     onLoggedIn: (userId: string) => void;
     handleCustomEvent: (event: any) => void;
+    markerPlacementEnabled?: boolean;
+    pointClickEnabled?: boolean;
 }
 
 const AppStream: React.FC<AppStreamProps> = ({
@@ -45,7 +47,9 @@ const AppStream: React.FC<AppStreamProps> = ({
     onStarted,
     onStreamFailed,
     onLoggedIn,
-    handleCustomEvent
+    handleCustomEvent,
+    markerPlacementEnabled = false,
+    pointClickEnabled = false,
 }) => {
     const [streamReady, setStreamReady] = useState(false);
     const connectionIdRef = useRef<string>(`conn_${Date.now()}_${Math.random()}`);
@@ -280,7 +284,7 @@ const AppStream: React.FC<AppStreamProps> = ({
         (window as any).sendCustomMessage = sendCustomMessage;
     }, [streamReady]);
 
-    // Add click handler for coordinate picking (emit via HTTP bridge)
+    // Add click handler for coordinate picking (intent-scoped; used by markers and point&click)
     useEffect(() => {
         if (!streamReady) return;
 
@@ -290,6 +294,8 @@ const AppStream: React.FC<AppStreamProps> = ({
         const handleClick = (evt: MouseEvent) => {
             // Only handle left clicks
             if (evt.button !== 0) return;
+            // Only when some click-to-pick feature is enabled
+            if (!markerPlacementEnabled && !pointClickEnabled) return;
 
             const rect = video.getBoundingClientRect();
             const videoW = (video as HTMLVideoElement).videoWidth || 1920;
@@ -321,10 +327,15 @@ const AppStream: React.FC<AppStreamProps> = ({
             const ndcY = 1 - (yInContent / contentHeight) * 2;
 
             try {
-                // New intent-based picking contract
-                const requestId = `${Date.now()}`;
-                sendCustomMessage("younite.pick.request", { requestId, intent: "marker", ndcX, ndcY });
-                console.log(`🖱️ Click sent: NDC (${ndcX.toFixed(3)}, ${ndcY.toFixed(3)})`);
+                // Intent-based picking contract.
+                // Send 1-2 requests depending on enabled features.
+                const base = `${Date.now()}_${Math.random().toString(16).slice(2)}`;
+                if (markerPlacementEnabled) {
+                    sendCustomMessage("younite.pick.request", { requestId: `marker_${base}`, intent: "marker", ndcX, ndcY });
+                }
+                if (pointClickEnabled) {
+                    sendCustomMessage("younite.pick.request", { requestId: `nav_${base}`, intent: "navigation.pointClick", ndcX, ndcY });
+                }
             } catch (error) {
                 console.warn('Failed to send pick request:', error);
             }
@@ -335,7 +346,7 @@ const AppStream: React.FC<AppStreamProps> = ({
         return () => {
             video.removeEventListener('click', handleClick);
         };
-    }, [streamReady]);
+    }, [streamReady, markerPlacementEnabled, pointClickEnabled]);
 
     // Inform Kit that UI is ready when stream is ready (Events 2.0 in Omniverse 109.0.2)
     useEffect(() => {

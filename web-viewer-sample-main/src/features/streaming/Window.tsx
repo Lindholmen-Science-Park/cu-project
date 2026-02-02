@@ -457,6 +457,8 @@ const App: React.FC<AppProps> = (props) => {
                 onLoggedIn={onLoggedIn}
                 handleCustomEvent={handleCustomEvent}
                 onStreamFailed={props.onStreamFailed}
+                markerPlacementEnabled={false}
+                pointClickEnabled={false}
                 />
             </div>
 

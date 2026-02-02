@@ -72,11 +72,12 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [fogIntensity, setFogIntensity] = useState(0.0); // Default to disabled (slider at 0)
     const [markerPlacementEnabled, setMarkerPlacementEnabled] = useState(false); // Default to disabled
     const [poiMarkersVisible, setPoiMarkersVisible] = useState(false); // Default to hidden
-    const [navmeshActive, setNavmeshActive] = useState(false); // NavMesh navigation state
+    const [navmeshActive, setNavmeshActive] = useState(false); // NavMesh navigation (experimental default route)
     const [cctv1TrafficValue, setCctv1TrafficValue] = useState(1.0); // Camera area traffic cost: light=1, medium=5, heavy=10+
     const [cameraDataVisualizationActive, setCameraDataVisualizationActive] = useState(false); // Camera data visualization state
     const [cameraDataStats, setCameraDataStats] = useState<{current: number, unique_last_1m: number, avg_concurrent_1m: number, traffic_level?: string} | null>(null); // Camera data statistics
     const [joystickVisible, setJoystickVisible] = useState(false); // Virtual joystick for mobile view
+    const [pointClickEnabled, setPointClickEnabled] = useState(false); // Point & click movement mode
     // Sky controls state - initialized from mastah.usda defaults
     const [timeOfDay, setTimeOfDay] = useState(14.0); // Default 14:00 (2 PM) - good visibility
     const [dayOfYear, setDayOfYear] = useState(100); // Default day 100
@@ -130,8 +131,13 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         
         // Handle navmesh route status updates
         if (event.event_type === 'navmeshRouteStatus') {
-            setNavmeshActive(event.payload.active === true);
-            console.log(`NavMesh navigation ${event.payload.active ? 'activated' : 'deactivated'}`);
+            // Only tie hamburger "NavMesh Navigation" toggle to the legacy/default route.
+            // Point&click uses routeId="player" and should not flip this UI state.
+            const rid = (event.payload && (event.payload.routeId || event.payload.route_id)) || 'default';
+            if (rid === 'default') {
+                setNavmeshActive(event.payload.active === true);
+                console.log(`NavMesh navigation (default route) ${event.payload.active ? 'activated' : 'deactivated'}`);
+            }
         }
         
         // Handle camera data visualization status updates
@@ -261,6 +267,24 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     // Marker placement toggle handler
     const handleMarkerPlacementToggle = useCallback(() => {
         const newState = !markerPlacementEnabled;
+
+        // Mutually exclusive with point&click for now
+        if (newState) {
+            setPointClickEnabled(false);
+            // Stop any active navmesh route draw for point&click (best-effort)
+            try { (window as any).sendCustomMessage?.('navmeshRouteStop', { routeId: 'player' }); } catch {}
+            // Revert movement mode away from point&click (best-effort)
+            try {
+                (window as any).sendCustomMessage?.('navigationStateSet', {
+                    movementMode: 'wasd',
+                    navigationEnabled: true,
+                    drawPath: false,
+                    autoMove: false,
+                    routeId: 'player'
+                });
+            } catch {}
+        }
+
         setMarkerPlacementEnabled(newState);
         console.log(`Marker placement ${newState ? 'enabled' : 'disabled'}`);
         
@@ -320,6 +344,37 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         }
         console.log(`Joystick ${nextVisible ? 'shown' : 'hidden'}`);
     }, [joystickVisible]);
+
+    // Point & click toggle handler (draw route first; auto-move later)
+    const handlePointClickToggle = useCallback(() => {
+        const next = !pointClickEnabled;
+        // Mutually exclusive with markers for now
+        if (next) {
+            setMarkerPlacementEnabled(false);
+            try {
+                (window as any).sendCustomMessage?.('markerPlacementToggle', {
+                    enabled: false
+                });
+            } catch {}
+        }
+
+        setPointClickEnabled(next);
+        try {
+            // Inform PlayerCore orchestrator about desired mode/state
+            (window as any).sendCustomMessage?.('navigationStateSet', {
+                movementMode: next ? 'pointClick' : 'wasd',
+                navigationEnabled: true,
+                drawPath: true,
+                autoMove: false,
+                routeId: 'player'
+            });
+        } catch {}
+        if (!next) {
+            // Clear current route visualization (best-effort)
+            try { (window as any).sendCustomMessage?.('navmeshRouteStop', { routeId: 'player' }); } catch {}
+        }
+        console.log(`Point & click movement ${next ? 'enabled' : 'disabled'}`);
+    }, [pointClickEnabled]);
 
     // Joystick movement -> send to Kit (throttled; release 0,0 sent immediately)
     const joystickThrottleRef = useRef<{ lastSend: number; pending: { f: number; r: number } | null }>({ lastSend: 0, pending: null });
@@ -461,8 +516,9 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             const message = {
                 event_type: 'navmeshRouteCalculate',
                 payload: {
-                    startpoint_path: '/World/PlayerCharacter',
-                    endpoint_path: '/World/EndPoint_Cube',
+                    routeId: 'default',
+                    startpointPath: '/World/PlayerCharacter',
+                    endpointPath: '/World/EndPoint_Cube',
                     cameraAreaCosts: { cctv1_navmesh_area: cctv1TrafficValue }
                 }
             };
@@ -472,7 +528,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             // Stop navmesh calculation
             const message = {
                 event_type: 'navmeshRouteStop',
-                payload: {}
+                payload: { routeId: 'default' }
             };
             (window as any).sendCustomMessage?.(message.event_type, message.payload);
             console.log('NavMesh route stop message sent:', message);
@@ -710,6 +766,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     cameraDataStats={cameraDataStats}
                     joystickVisible={joystickVisible}
                     onJoystickToggle={handleJoystickToggle}
+                    pointClickEnabled={pointClickEnabled}
+                    onPointClickToggle={handlePointClickToggle}
                 />
                 
                 {/* Joystick Widgets - Left: movement, Right: look/camera (mobile view) */}
@@ -760,6 +818,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onLoggedIn={(userId) => console.log(`User logged in: ${userId}`)}
                     handleCustomEvent={combinedHandleCustomEvent}
                     onStreamFailed={handleStreamFailed}
+                    markerPlacementEnabled={markerPlacementEnabled}
+                    pointClickEnabled={pointClickEnabled}
                 />
             </div>
         </div>

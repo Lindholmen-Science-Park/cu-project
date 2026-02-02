@@ -225,10 +225,18 @@ class NavigationOrchestratorService:
             if end_ref is None:
                 return
 
+            # Point & click targets are typically static world positions.
+            # We do NOT want periodic recalculation for that use-case.
+            enable_periodic_recalc = True
+            if self._state.movement_mode == "pointClick":
+                enable_periodic_recalc = False
+            if isinstance(end_ref, tuple):
+                enable_periodic_recalc = False
+
             payload: Dict[str, Any] = {
                 "routeId": rid,
                 "drawPath": bool(self._state.draw_path),
-                "enablePeriodicRecalc": True,
+                "enablePeriodicRecalc": bool(enable_periodic_recalc),
                 "startUseGround": True,
             }
             if isinstance(start_ref, tuple):

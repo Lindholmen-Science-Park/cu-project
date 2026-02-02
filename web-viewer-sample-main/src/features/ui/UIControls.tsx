@@ -51,6 +51,9 @@ interface UIControlsProps {
     // Joystick (Mobile View)
     joystickVisible: boolean;
     onJoystickToggle: () => void;
+    // Point & click movement
+    pointClickEnabled: boolean;
+    onPointClickToggle: () => void;
 }
 
 const UIControls: React.FC<UIControlsProps> = ({ 
@@ -78,12 +81,15 @@ const UIControls: React.FC<UIControlsProps> = ({
     onCameraDataVisualizationToggle,
     cameraDataStats,
     joystickVisible,
-    onJoystickToggle
+    onJoystickToggle,
+    pointClickEnabled,
+    onPointClickToggle
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [movementSpeed, setMovementSpeed] = useState(1.0); // Default speed multiplier
     const [isEnvironmentOpen, setIsEnvironmentOpen] = useState(false);
     const [isChatOpen, setIsChatOpen] = useState(false);
+    const [isControlModeOpen, setIsControlModeOpen] = useState(false);
 
     
 
@@ -391,26 +397,51 @@ const UIControls: React.FC<UIControlsProps> = ({
 
                         {/* Joystick (Mobile View) */}
                         <div className="controls-menu-section">
-                            <h3 className="controls-menu-title">Mobile Controls</h3>
-                            <div className="controls-menu-buttons">
-                                <button
-                                    className={`controls-menu-button ${joystickVisible ? 'active' : ''}`}
-                                    onClick={() => {
-                                        onJoystickToggle();
-                                        setIsMenuOpen(false);
-                                    }}
-                                >
-                                    <div className="controls-button-icon">
-                                        {joystickVisible ? '🕹️' : '🎮'}
-                                    </div>
-                                    <span>
-                                        {joystickVisible ? 'Hide Joystick' : 'Show Joystick'}
-                                    </span>
-                                </button>
-                            </div>
-                            <p className="controls-menu-hint">
-                                Left joystick: movement. Right joystick: look/camera. For mobile view (WASD not available).
-                            </p>
+                            <button
+                                className="controls-accordion-header"
+                                onClick={() => setIsControlModeOpen(!isControlModeOpen)}
+                                aria-expanded={isControlModeOpen}
+                                aria-controls="control-mode-controls"
+                            >
+                                <span className="controls-accordion-title">Select control mode</span>
+                                <span className={`chevron ${isControlModeOpen ? 'open' : ''}`}>▾</span>
+                            </button>
+
+                            {isControlModeOpen && (
+                                <div id="control-mode-controls" className="controls-accordion-body">
+                                    <button
+                                        className={`controls-menu-button ${joystickVisible ? 'active' : ''}`}
+                                        onClick={() => {
+                                            onJoystickToggle();
+                                            setIsMenuOpen(false);
+                                        }}
+                                    >
+                                        <div className="controls-button-icon">
+                                            {joystickVisible ? '🕹️' : '🎮'}
+                                        </div>
+                                        <span>
+                                            {joystickVisible ? 'Hide joystick' : 'Show joystick'}
+                                        </span>
+                                    </button>
+
+                                    <button
+                                        className={`controls-menu-button ${pointClickEnabled ? 'active' : ''}`}
+                                        onClick={() => {
+                                            onPointClickToggle();
+                                            setIsMenuOpen(false);
+                                        }}
+                                    >
+                                        <div className="controls-button-icon">🖱️</div>
+                                        <span>
+                                            {pointClickEnabled ? 'Disable Point & Click movement' : 'Point & Click movement'}
+                                        </span>
+                                    </button>
+
+                                    <p className="controls-menu-hint">
+                                        Joystick: mobile/touch movement + look. Point & click: click on the stream to select a destination (draws route; auto-move later).
+                                    </p>
+                                </div>
+                            )}
                         </div>
 
                         {/* Movement Speed Controls */}
