@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import time
 from typing import Any, Callable, Dict, List, Tuple
 
@@ -173,6 +174,36 @@ class PointClickAutoMover:
                 return True
             dir_x = dx / mag
             dir_z = dz / mag
+
+            # Turn camera yaw toward the next waypoint (Y-axis only).
+            try:
+                cam_path = self._get_camera_path()
+                cam_prim = stage.GetPrimAtPath(str(cam_path)) if cam_path else None
+                if cam_prim and cam_prim.IsValid():
+                    cam_xf = UsdGeom.Xformable(cam_prim)
+                    rot_op = cam_xf.GetRotateXYZOp() or cam_xf.AddRotateXYZOp()
+                    cur_rot = rot_op.Get() or Gf.Vec3d(0.0, 0.0, 0.0)
+                    cur_pitch = float(cur_rot[0])
+                    cur_yaw = float(cur_rot[1])
+                    cur_roll = float(cur_rot[2])
+
+                    # USD cameras look down -Z in local space, so negate Z to match "forward".
+                    target_yaw = math.degrees(math.atan2(-dir_x, -dir_z))
+                    delta = (target_yaw - cur_yaw + 180.0) % 360.0 - 180.0
+                    max_step = float(self._turn_rate) * float(dt)
+                    if abs(delta) > max_step:
+                        delta = max_step if delta > 0.0 else -max_step
+                    new_yaw = cur_yaw + delta
+                    rot_op.Set(Gf.Vec3d(cur_pitch, float(new_yaw), cur_roll))
+
+                    mc = self._get_movement_controller()
+                    if mc and hasattr(mc, "set_view_angles"):
+                        try:
+                            mc.set_view_angles(float(new_yaw), cur_pitch)
+                        except Exception:
+                            pass
+            except Exception:
+                pass
 
             move_speed = 4000.0 * float(self._get_speed_multiplier() or 1.0)
             step = min(float(move_speed) * float(dt), float(mag))
