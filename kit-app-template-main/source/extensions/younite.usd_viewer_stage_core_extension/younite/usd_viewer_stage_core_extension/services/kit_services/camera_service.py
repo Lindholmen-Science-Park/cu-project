@@ -1,6 +1,12 @@
 import carb
 from pxr import Usd, UsdGeom, Gf
 
+from ..core_services.world_conventions import (
+    PLAYER_CHARACTER_PATH,
+    PLAYER_FIRST_PERSON_CAMERA_NAME,
+    player_camera_path,
+)
+
 
 class CameraService:
     """Camera view switching and reset."""
@@ -8,7 +14,8 @@ class CameraService:
     def __init__(self, stage_manager, movement_controller_reset_callback=None, teleport_service=None):
         self._stage_manager = stage_manager
         self._cct_interface = None
-        self._player_character_path = "/PlayerCharacter"
+        # Canonical convention in this app: PlayerCharacter is under /World.
+        self._player_character_path = PLAYER_CHARACTER_PATH
         self._movement_controller_reset_callback = movement_controller_reset_callback
         self._teleport_service = teleport_service
         self._current_view_type = "firstPerson"
@@ -103,30 +110,19 @@ class CameraService:
                 print("No USD stage found")
                 return False
 
-            player_path_candidates = [
-                str(self._player_character_path or "/PlayerCharacter"),
-                "/World/PlayerCharacter",
-                "/PlayerCharacter",
-                "/main_scene/PlayerCharacter",
-                "/World/main_scene/PlayerCharacter",
-                "/World/main_scene/World/PlayerCharacter",
-            ]
-            resolved_player_path = None
-            for cand in player_path_candidates:
-                prim = stage.GetPrimAtPath(cand)
-                if prim and prim.IsValid():
-                    resolved_player_path = cand
-                    break
-            if not resolved_player_path:
-                resolved_player_path = "/PlayerCharacter"
+            resolved_player_path = str(self._player_character_path or PLAYER_CHARACTER_PATH)
+            prim = stage.GetPrimAtPath(resolved_player_path)
+            if not (prim and prim.IsValid()):
+                print(f"PlayerCharacter not found at {resolved_player_path}")
+                return False
             self._player_character_path = resolved_player_path
 
             if view_type == "firstPerson":
                 self.move_player_to_spawnpoint("PlayerSpawnPoint_01", apply_gravity=True)
-                camera_path = f"{resolved_player_path}/first_person_camera"
+                camera_path = player_camera_path(player_path=resolved_player_path, camera_name=PLAYER_FIRST_PERSON_CAMERA_NAME)
             elif view_type == "birdEye":
                 self.move_player_to_spawnpoint("PlayerSpawnPoint_02", apply_gravity=False)
-                camera_path = f"{resolved_player_path}/first_person_camera"
+                camera_path = player_camera_path(player_path=resolved_player_path, camera_name=PLAYER_FIRST_PERSON_CAMERA_NAME)
             else:
                 print(f"Unknown view type: {view_type}")
                 return False
@@ -144,21 +140,8 @@ class CameraService:
 
             camera_prim = stage.GetPrimAtPath(camera_path)
             if not camera_prim:
-                alternative_paths = [
-                    f"{resolved_player_path}/first_person_camera",
-                    "/World/PlayerCharacter/first_person_camera",
-                    "/main_scene/Player/first_person_camera",
-                    "/Player/first_person_camera",
-                ]
-                for alt_path in alternative_paths:
-                    alt_prim = stage.GetPrimAtPath(alt_path)
-                    if alt_prim:
-                        camera_path = alt_path
-                        camera_prim = alt_prim
-                        break
-                if not camera_prim:
-                    print(f"Camera not found at {camera_path}")
-                    return False
+                print(f"Camera not found at {camera_path}")
+                return False
 
             viewport = get_active_viewport()
             if not viewport:

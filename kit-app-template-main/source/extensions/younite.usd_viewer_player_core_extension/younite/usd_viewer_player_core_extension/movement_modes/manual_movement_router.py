@@ -4,6 +4,7 @@ from typing import Any, Dict, Optional
 
 from .bird_eye_usd_translate_mover import BirdEyeUsdTranslateMover
 from .first_person_cct_mover import FirstPersonCctMover
+from younite.usd_viewer_stage_core_extension.services.core_services.world_conventions import PLAYER_CHARACTER_PATH
 
 
 class ManualMovementRouter:
@@ -54,7 +55,7 @@ class ManualMovementRouter:
 
             handled = self._bird_eye.drive(
                 stage=stage,
-                player_path=str(getattr(h, "_player_character_path", "/PlayerCharacter")),
+                player_path=str(getattr(h, "_player_character_path", PLAYER_CHARACTER_PATH)),
                 camera_path=getattr(h, "_camera_path", None),
                 movement_state=movement_state,
                 dt=float(dt),

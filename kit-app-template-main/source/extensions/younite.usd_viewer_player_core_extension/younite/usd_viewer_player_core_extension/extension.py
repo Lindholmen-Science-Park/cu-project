@@ -7,6 +7,7 @@ from .movement_modes import ManualMovementRouter
 from .movement_modes.cct_driver import drive_set_move
 from .player_core import JumpController, PhysxBootstrap, MovementSpeedTuner
 from .runtime.update_loop import PlayerUpdateLoop
+from .services import PlayerLocationService
 from .wiring.settings_watchers import SettingsWatchers
 from .wiring.stage_events import StageEventWiring
 
@@ -108,6 +109,21 @@ class PlayerCoreExtension(omni.ext.IExt):
         except Exception as e:
             self._nav_orchestrator = None
             print(f"[player_core] nav orchestrator init failed: {e}")
+
+        # Player world-space location tracker (diagnostics; used by other features later).
+        try:
+            self._player_location_service = PlayerLocationService(
+                # Canonical path in this app: PlayerCharacter always exists under /World.
+                # (PhysxBootstrap also prefers /World/PlayerCharacter when /World exists.)
+                get_player_path=lambda: getattr(self, "_player_character_path", None) or "/World/PlayerCharacter",
+                # Avoid per-frame spam; prints at most ~10 Hz while moving.
+                min_distance=1.0,
+                min_print_interval_s=0.10,
+                print_on_change=True,
+            )
+        except Exception as e:
+            self._player_location_service = None
+            print(f"[player_core] location service init failed: {e}")
 
         # Wiring modules
         self._settings_watchers = SettingsWatchers(self)
@@ -277,6 +293,13 @@ class PlayerCoreExtension(omni.ext.IExt):
         except Exception:
             pass
         self._nav_orchestrator = None
+
+        try:
+            if getattr(self, "_player_location_service", None):
+                self._player_location_service.stop()
+        except Exception:
+            pass
+        self._player_location_service = None
 
         self._point_click_mover = None
 

@@ -53,39 +53,50 @@ class PhysxBootstrap:
         """Set up PhysX character controller using NVIDIA's built-in utils.setup_controls()"""
         h = self._h
         try:
-            # Step 1: Find spawn point or use existing PlayerCharacter
+            # Canonical app convention: player lives at /World/PlayerCharacter and spawn points are under /World.
+            from younite.usd_viewer_stage_core_extension.services.core_services.world_conventions import (
+                DEFAULT_PLAYER_SPAWNPOINT_NAME,
+                PLAYER_CHARACTER_PATH,
+                find_spawn_point_prim,
+                get_valid_prim,
+            )
+
+            cct_path = PLAYER_CHARACTER_PATH
+
+            import omni.usd as _omni_usd
+
+            stage = _omni_usd.get_context().get_stage()
+            if not stage:
+                print("❌ No stage available for player init")
+                return
+
+            # Ensure /World exists (scenes should provide it, but keep this tiny guard).
+            try:
+                world = stage.GetPrimAtPath("/World")
+                if not (world and world.IsValid()):
+                    stage.DefinePrim("/World", "Xform")
+            except Exception:
+                pass
+
             spawn_point_prim = None
             spawn_point_path = None
-            player_path = getattr(h, "_player_character_path", None)
 
-            # Check if PlayerCharacter already exists (backward compatibility)
-            if player_path:
-                import omni.usd as _omni_usd
+            # If PlayerCharacter doesn't exist yet, create it at the canonical path using spawn point.
+            existing_player = get_valid_prim(stage, cct_path)
 
-                stage = _omni_usd.get_context().get_stage()
-                if stage:
-                    existing_prim = stage.GetPrimAtPath(player_path)
-                    if existing_prim and existing_prim.IsValid():
-                        print(f"✓ Using existing PlayerCharacter at {player_path}")
-                        cct_path = player_path
-                    else:
-                        player_path = None
+            if not (existing_player and existing_player.IsValid()):
+                spawn_point_prim, spawn_point_path = find_spawn_point_prim(stage, DEFAULT_PLAYER_SPAWNPOINT_NAME)
+                if not (spawn_point_prim and spawn_point_path):
+                    print("❌ No /World/PlayerSpawnPoint_01 found; cannot spawn PlayerCharacter")
+                    return
 
-            # If no existing PlayerCharacter, create from spawn point
-            if not player_path:
-                spawn_point_prim, spawn_point_path = self.find_player_spawn_point(preferred_spawn_point="PlayerSpawnPoint_01")
-
-                if spawn_point_prim and spawn_point_path:
-                    player_path = self.create_player_character_from_reference(spawn_point_prim, spawn_point_path)
-                    if not player_path:
-                        print("❌ Failed to create PlayerCharacter from reference")
-                        return
-                    cct_path = player_path
-                else:
-                    print("⚠️ No spawn point found - using default PlayerCharacter path")
-                    cct_path = "/PlayerCharacter"
+                player_path = self.create_player_character_from_reference(spawn_point_prim, spawn_point_path)
+                if not player_path:
+                    print("❌ Failed to create PlayerCharacter from reference")
+                    return
+                cct_path = str(player_path)
             else:
-                cct_path = player_path
+                h._player_character_path = cct_path
 
             if spawn_point_prim and spawn_point_path:
                 h._pending_spawn_rotation = (spawn_point_prim, cct_path)
@@ -429,64 +440,13 @@ class PhysxBootstrap:
     def find_player_spawn_point(self, preferred_spawn_point: str = "PlayerSpawnPoint_01"):
         try:
             import omni.usd as _omni_usd
-            from pxr import UsdGeom
+            from younite.usd_viewer_stage_core_extension.services.core_services.world_conventions import find_spawn_point_prim
 
             stage = _omni_usd.get_context().get_stage()
             if not stage:
                 return None, None
 
-            search_paths = []
-            if preferred_spawn_point:
-                search_paths.extend(
-                    [
-                        f"/{preferred_spawn_point}",
-                        f"/main_scene/{preferred_spawn_point}",
-                        f"/World/{preferred_spawn_point}",
-                        f"/World/main_scene/{preferred_spawn_point}",
-                        f"/World/main_scene/World/{preferred_spawn_point}",
-                    ]
-                )
-
-            default_spawn_names = ["PlayerSpawnPoint_01", "PlayerSpawnPoint", "PlayerSpawn"]
-            for spawn_name in default_spawn_names:
-                if spawn_name not in [preferred_spawn_point]:
-                    search_paths.extend(
-                        [
-                            f"/{spawn_name}",
-                            f"/main_scene/{spawn_name}",
-                            f"/World/{spawn_name}",
-                            f"/World/main_scene/{spawn_name}",
-                            f"/World/main_scene/World/{spawn_name}",
-                        ]
-                    )
-
-            for path in search_paths:
-                prim = stage.GetPrimAtPath(path)
-                if prim and prim.IsValid():
-                    if prim.IsA(UsdGeom.Xform):
-                        print(f"✓ Found spawn point at {path}")
-                        return prim, path
-
-            try:
-                target_names = [preferred_spawn_point] if preferred_spawn_point else []
-                for name in ["PlayerSpawnPoint_01", "PlayerSpawnPoint", "PlayerSpawn"]:
-                    if name not in target_names:
-                        target_names.append(name)
-
-                for prim in stage.Traverse():
-                    try:
-                        if prim and prim.IsValid() and prim.IsA(UsdGeom.Xform):
-                            dn = prim.GetDisplayName()
-                            if dn and dn in target_names:
-                                print(f"✓ Found spawn point by displayName at {prim.GetPath()} ({dn})")
-                                return prim, str(prim.GetPath())
-                    except Exception:
-                        continue
-            except Exception:
-                pass
-
-            print("⚠️ No PlayerSpawnPoint found")
-            return None, None
+            return find_spawn_point_prim(stage, preferred_spawn_point)
         except Exception as e:
             print(f"Error finding spawn point: {e}")
             return None, None
@@ -502,19 +462,18 @@ class PhysxBootstrap:
                 print("❌ No stage available for creating player character")
                 return None
 
-            preferred_path = "/PlayerCharacter"
-            world_prim = stage.GetPrimAtPath("/World")
-            if world_prim and world_prim.IsValid():
-                preferred_path = "/World/PlayerCharacter"
+            # Canonical convention for this app.
+            from younite.usd_viewer_stage_core_extension.services.core_services.world_conventions import PLAYER_CHARACTER_PATH
 
-            for candidate in (preferred_path, "/World/PlayerCharacter", "/PlayerCharacter"):
-                existing_prim = stage.GetPrimAtPath(candidate)
+            player_path = PLAYER_CHARACTER_PATH
+
+            try:
+                existing_prim = stage.GetPrimAtPath(player_path)
                 if existing_prim and existing_prim.IsValid():
-                    print(f"✓ PlayerCharacter already exists at {candidate}")
-                    h._player_character_path = candidate
-                    return candidate
-
-            player_path = preferred_path
+                    h._player_character_path = player_path
+                    return player_path
+            except Exception:
+                pass
 
             player_character_usda_path = "Player/player_character.usda"
 

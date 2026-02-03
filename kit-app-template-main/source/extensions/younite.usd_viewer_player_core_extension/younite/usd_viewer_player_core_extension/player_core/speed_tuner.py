@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from younite.usd_viewer_stage_core_extension.services.core_services.world_conventions import PLAYER_CHARACTER_PATH
+
 
 class MovementSpeedTuner:
     """
@@ -32,7 +34,7 @@ class MovementSpeedTuner:
 
             try:
                 cct = getattr(h, "_nv_cct_interface", None)
-                cct_path = getattr(h, "_player_character_path", "/PlayerCharacter")
+                cct_path = getattr(h, "_player_character_path", PLAYER_CHARACTER_PATH)
                 if cct is not None:
                     scaled_speed = 500.0 * float(h._movement_speed_multiplier)
 

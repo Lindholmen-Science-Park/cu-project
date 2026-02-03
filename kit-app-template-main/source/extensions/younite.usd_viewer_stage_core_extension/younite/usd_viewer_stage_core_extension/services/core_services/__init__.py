@@ -3,6 +3,15 @@ from .ui_stage_service import UiStageService
 from .sky_control_service import SkyControlService
 from .feature_commands_service import FeatureCommandsService
 from .player_ready_service import PlayerReadyService
+from .world_conventions import (
+    DEFAULT_PLAYER_SPAWNPOINT_NAME,
+    PLAYER_CHARACTER_PATH,
+    PLAYER_FIRST_PERSON_CAMERA_PATH,
+    WORLD_ROOT_PATH,
+    find_spawn_point_prim,
+    player_camera_path,
+    spawn_point_path,
+)
 
 __all__ = [
     "InitialStageOpenService",
@@ -10,5 +19,12 @@ __all__ = [
     "SkyControlService",
     "FeatureCommandsService",
     "PlayerReadyService",
+    "WORLD_ROOT_PATH",
+    "PLAYER_CHARACTER_PATH",
+    "PLAYER_FIRST_PERSON_CAMERA_PATH",
+    "DEFAULT_PLAYER_SPAWNPOINT_NAME",
+    "spawn_point_path",
+    "player_camera_path",
+    "find_spawn_point_prim",
 ]
 

@@ -1,13 +1,19 @@
 import carb
 from pxr import UsdGeom, Gf
 
+from ..core_services.world_conventions import (
+    PLAYER_CHARACTER_PATH,
+    find_spawn_point_prim,
+)
+
 
 class TeleportService:
     """Service for teleporting the player character to spawn points or coordinates."""
 
     def __init__(self, movement_controller_reset_callback=None):
         self._cct_interface = None
-        self._player_character_path = "/PlayerCharacter"
+        # Canonical convention in this app: PlayerCharacter is under /World.
+        self._player_character_path = PLAYER_CHARACTER_PATH
         self._movement_controller_reset_callback = movement_controller_reset_callback
         self._cct_teleport_method = None
 
@@ -27,20 +33,11 @@ class TeleportService:
             if not stage:
                 return None, None
 
-            player_path_candidates = [
-                str(self._player_character_path or "/PlayerCharacter"),
-                "/World/PlayerCharacter",
-                "/PlayerCharacter",
-                "/main_scene/PlayerCharacter",
-                "/World/main_scene/PlayerCharacter",
-                "/World/main_scene/World/PlayerCharacter",
-            ]
-
-            for cand in player_path_candidates:
-                prim = stage.GetPrimAtPath(cand)
-                if prim and prim.IsValid():
-                    self._player_character_path = cand
-                    return cand, prim
+            path = str(self._player_character_path or PLAYER_CHARACTER_PATH)
+            prim = stage.GetPrimAtPath(path)
+            if prim and prim.IsValid():
+                self._player_character_path = path
+                return path, prim
 
             return None, None
         except Exception as e:
@@ -54,35 +51,7 @@ class TeleportService:
             if not stage:
                 return None, None
 
-            spawn_paths = [
-                f"/{spawn_point_name}",
-                f"/main_scene/{spawn_point_name}",
-                f"/World/{spawn_point_name}",
-                f"/World/main_scene/{spawn_point_name}",
-                f"/World/main_scene/World/{spawn_point_name}",
-            ]
-
-            for path in spawn_paths:
-                prim = stage.GetPrimAtPath(path)
-                if prim and prim.IsValid():
-                    print(f"Found spawn point at {path}")
-                    return prim, path
-
-            try:
-                for prim in stage.Traverse():
-                    if prim.IsValid() and prim.IsA(UsdGeom.Xform):
-                        try:
-                            display_name = prim.GetDisplayName() or prim.GetMetadata("displayName")
-                            if display_name == spawn_point_name:
-                                print(f"Found spawn point by displayName at {prim.GetPath()}")
-                                return prim, str(prim.GetPath())
-                        except Exception:
-                            pass
-            except Exception as e:
-                print(f"Error searching by displayName: {e}")
-
-            print(f"Spawn point {spawn_point_name} not found")
-            return None, None
+            return find_spawn_point_prim(stage, spawn_point_name)
         except Exception as e:
             print(f"Error finding spawn point: {e}")
             return None, None

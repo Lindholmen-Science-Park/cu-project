@@ -23,19 +23,8 @@ def apply_sky_control(raw_payload) -> None:
             print("[sky] No USD stage available for sky control")
             return
 
-        env_prim = stage.GetPrimAtPath("/Environment")
-        if not env_prim or not env_prim.IsValid():
-            for alt_path in [
-                "/World/Environment",
-                "/main_scene/Environment",
-                "/World/SkyEnvironment",
-                "/World/main_scene/Environment",
-                "/World/main_scene/World/Environment",
-            ]:
-                alt_prim = stage.GetPrimAtPath(alt_path)
-                if alt_prim and alt_prim.IsValid():
-                    env_prim = alt_prim
-                    break
+        # Canonical convention: environment prim is under /World.
+        env_prim = stage.GetPrimAtPath("/World/Environment")
 
         if not env_prim or not env_prim.IsValid():
             return
@@ -44,10 +33,6 @@ def apply_sky_control(raw_payload) -> None:
         sky_shader_candidates = [
             f"{env_base}/sky/Looks/SkyMaterial/Shader",
             f"{env_base}/sky/Looks/ProceduralSky/Shader",
-            "/World/Environment/sky/Looks/SkyMaterial/Shader",
-            "/Environment/sky/Looks/SkyMaterial/Shader",
-            "/World/Environment/sky/Looks/ProceduralSky/Shader",
-            "/Environment/sky/Looks/ProceduralSky/Shader",
         ]
         sky_shader_prim = None
         for candidate in sky_shader_candidates:
@@ -58,23 +43,15 @@ def apply_sky_control(raw_payload) -> None:
 
         axis_sha_paths = [
             f"{env_base}/sky/AxisNorth/AxisLatitude/AxisSHA",
-            "/World/Environment/sky/AxisNorth/AxisLatitude/AxisSHA",
-            "/Environment/sky/AxisNorth/AxisLatitude/AxisSHA",
         ]
         axis_declination_paths = [
             f"{env_base}/sky/AxisNorth/AxisLatitude/AxisSHA/AxisDeclination",
-            "/World/Environment/sky/AxisNorth/AxisLatitude/AxisSHA/AxisDeclination",
-            "/Environment/sky/AxisNorth/AxisLatitude/AxisSHA/AxisDeclination",
         ]
         axis_azimuth_paths = [
             f"{env_base}/sky/AxisNorth/AxisAzimuth",
-            "/World/Environment/sky/AxisNorth/AxisAzimuth",
-            "/Environment/sky/AxisNorth/AxisAzimuth",
         ]
         axis_elevation_paths = [
             f"{env_base}/sky/AxisNorth/AxisAzimuth/AxisElevation",
-            "/World/Environment/sky/AxisNorth/AxisAzimuth/AxisElevation",
-            "/Environment/sky/AxisNorth/AxisAzimuth/AxisElevation",
         ]
 
         axis_sha_prim = next((stage.GetPrimAtPath(p) for p in axis_sha_paths if stage.GetPrimAtPath(p)), None)

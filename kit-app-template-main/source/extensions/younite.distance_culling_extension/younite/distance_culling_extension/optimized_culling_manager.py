@@ -654,10 +654,7 @@ class OptimizedDistanceCullingManager:
             
             # Fallback: try common camera paths
             camera_paths = [
-                "/main_scene/Player/first_person_camera",
-                "/main_scene/Player/bird_eye_camera", 
-                "/Player/first_person_camera",
-                "/Player/bird_eye_camera"
+                "/World/PlayerCharacter/first_person_camera",
             ]
             
             for path in camera_paths:

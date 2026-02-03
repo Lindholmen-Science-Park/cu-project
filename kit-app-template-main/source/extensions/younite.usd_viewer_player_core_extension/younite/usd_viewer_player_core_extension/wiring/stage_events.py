@@ -45,10 +45,22 @@ class StageEventWiring:
             if event_type == int(omni.usd.StageEventType.CLOSED):
                 print("[player_core] [STAGE] Stage CLOSED -> resetting player state")
                 reset_runtime_state(self._h)
+                try:
+                    pls = getattr(self._h, "_player_location_service", None)
+                    if pls and hasattr(pls, "reset"):
+                        pls.reset()
+                except Exception:
+                    pass
 
             if event_type == int(omni.usd.StageEventType.OPENED):
                 print("[player_core] [STAGE] Stage OPENED -> ensuring fresh init on readyForPlayer")
                 reset_runtime_state(self._h)
+                try:
+                    pls = getattr(self._h, "_player_location_service", None)
+                    if pls and hasattr(pls, "reset"):
+                        pls.reset()
+                except Exception:
+                    pass
         except Exception:
             pass
 
