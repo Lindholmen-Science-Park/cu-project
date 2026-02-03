@@ -136,11 +136,12 @@ class GeoPoiExtension(omni.ext.IExt):
                             if self._svc:
                                 self._svc.clear_pois()
                         elif et == int(StageEventType.OPENED):
-                            # Reload for the new stage
+                            # Stage switched: reset, but do NOT auto-load.
+                            # Geo data + prim creation should happen only on user action
+                            # (poiMarkersToggle enabled).
                             self._loaded = False
                             if self._svc:
                                 self._svc.clear_pois()
-                            _schedule_load()
                     except Exception:
                         pass
 
@@ -148,8 +149,7 @@ class GeoPoiExtension(omni.ext.IExt):
             except Exception as e:
                 print(f"[geo_poi] stage event subscribe failed: {e}")
 
-            # Initial load for the current stage (stage_core enables this after appReady).
-            _schedule_load()
+            # Intentionally no initial load: we lazy-load on first enable toggle.
         except Exception as e:
             print(f"[geo_poi] subscribe failed: {e}")
 
