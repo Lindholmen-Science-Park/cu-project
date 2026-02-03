@@ -63,7 +63,9 @@ class SettingsWatchers:
                     if vt:
                         h._camera_view_type = str(vt)
                         if h._camera_view_type == "birdEye":
-                            h._bird_eye_locked_height = None
+                            mm = getattr(h, "_manual_movement", None)
+                            if mm and hasattr(mm, "reset"):
+                                mm.reset()
                 except Exception:
                     pass
 

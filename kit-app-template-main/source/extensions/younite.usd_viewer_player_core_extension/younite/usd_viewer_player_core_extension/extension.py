@@ -3,7 +3,7 @@ import omni.ext
 from .inputs import PlayerInputController
 from .inputs.mobile import WebInputWiring, WebJoystickInput
 from .inputs.point_click import NavigationOrchestratorService, PointClickAutoMover
-from .movement_modes import CctLocalInputMover
+from .movement_modes import ManualMovementRouter
 from .movement_modes.cct_driver import drive_set_move
 from .player_core import JumpController, PhysxBootstrap, MovementSpeedTuner
 from .runtime.update_loop import PlayerUpdateLoop
@@ -49,7 +49,6 @@ class PlayerCoreExtension(omni.ext.IExt):
         self._nvidia_controls_active = False
         self._nvidia_input_bound = False
         self._movement_speed_multiplier = 1.0
-        self._bird_eye_locked_height = None
         self._camera_view_type = "firstPerson"
 
         self._manual_input_enabled = True
@@ -96,7 +95,7 @@ class PlayerCoreExtension(omni.ext.IExt):
         except Exception:
             pass
 
-        self._local_input_mover = CctLocalInputMover(self)
+        self._manual_movement = ManualMovementRouter(self)
 
         # Navigation/mode orchestrator (readiness-gated; drives navmesh + manual input gate + auto-move feed)
         self._nav_orchestrator = None
@@ -200,8 +199,8 @@ class PlayerCoreExtension(omni.ext.IExt):
 
     def _drive_cct_move_with_local_input(self, dt: float, movement_state: dict):
         try:
-            if getattr(self, "_local_input_mover", None):
-                self._local_input_mover.drive(dt, movement_state)
+            if getattr(self, "_manual_movement", None):
+                self._manual_movement.drive(dt, movement_state)
         except Exception:
             pass
 

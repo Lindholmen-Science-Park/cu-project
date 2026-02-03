@@ -25,8 +25,13 @@ def reset_runtime_state(host: Any) -> None:
         host._nvidia_input_bound = False
 
         # Movement
-        host._bird_eye_locked_height = None
         host._camera_view_type = "firstPerson"
+        try:
+            mm = getattr(host, "_manual_movement", None)
+            if mm and hasattr(mm, "reset"):
+                mm.reset()
+        except Exception:
+            pass
         try:
             mc = getattr(host, "_movement_controller", None)
             if mc:
