@@ -46,7 +46,7 @@ class PlayerLocationService:
 
     def get_player_world_position(self) -> Optional[Tuple[float, float, float]]:
         loc = self._last_location
-        return tuple(loc.pos) if loc else None
+        return loc.pos if loc else None
 
     def update(self, _dt: float = 0.0) -> None:
         try:
@@ -116,7 +116,8 @@ class PlayerLocationService:
         if last is None:
             # First observation after reset: print once.
             try:
-                print(f"[player_location] {player_path} @ ({pos[0]:.2f}, {pos[1]:.2f}, {pos[2]:.2f})")
+                # print(f"[player_location] {player_path} @ ({pos[0]:.2f}, {pos[1]:.2f}, {pos[2]:.2f})")
+                pass
             except Exception:
                 pass
             self._last_print_s = now_s
@@ -134,7 +135,8 @@ class PlayerLocationService:
             return
 
         try:
-            print(f"[player_location] {player_path} @ ({pos[0]:.2f}, {pos[1]:.2f}, {pos[2]:.2f})")
+            # print(f"[player_location] {player_path} @ ({pos[0]:.2f}, {pos[1]:.2f}, {pos[2]:.2f})")
+            pass
         except Exception:
             pass
         self._last_print_s = now_s
