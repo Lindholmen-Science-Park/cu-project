@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import math
 import time
 from typing import Any, Callable, Dict, List, Tuple
 
@@ -47,6 +46,7 @@ class PointClickAutoMover:
         self._waypoints: List[Tuple[float, float, float]] = []
         self._wp_idx = 0
         self._last_updated_ms = int(time.time() * 1000)
+        self._height_offset: float | None = None
 
     def start(self) -> None:
         # Subscription ownership is in NavigationOrchestratorService.
@@ -56,6 +56,7 @@ class PointClickAutoMover:
         self._active = False
         self._waypoints = []
         self._wp_idx = 0
+        self._height_offset = None
         # Do NOT force-enable manual input here; that is controlled by navigation state / UI.
 
     def shutdown(self) -> None:
@@ -105,6 +106,7 @@ class PointClickAutoMover:
                 return
             self._waypoints = waypoints
             self._wp_idx = 0
+            self._height_offset = None
             if self._enabled and self._auto_move:
                 self._active = True
                 # Do NOT disable manual input; point&click auto-move should coexist with WASD.
@@ -140,6 +142,14 @@ class PointClickAutoMover:
             m = xf.ComputeLocalToWorldTransform(Usd.TimeCode.Default())
             pos = m.ExtractTranslation() if hasattr(m, "ExtractTranslation") else Gf.Vec3d(m[3][0], m[3][1], m[3][2])
             cur = (float(pos[0]), float(pos[1]), float(pos[2]))
+            if self._height_offset is None and self._waypoints:
+                self._height_offset = float(cur[1]) - float(self._waypoints[0][1])
+
+            def dist_3d(a, b):
+                dx = a[0] - b[0]
+                dy = a[1] - b[1]
+                dz = a[2] - b[2]
+                return (dx * dx + dy * dy + dz * dz) ** 0.5
 
             def dist_xz(a, b):
                 dx = a[0] - b[0]
@@ -147,7 +157,7 @@ class PointClickAutoMover:
                 return (dx * dx + dz * dz) ** 0.5
 
             idx = int(self._wp_idx)
-            while idx < len(self._waypoints) and dist_xz(cur, self._waypoints[idx]) <= float(self._arrive_threshold):
+            if idx < len(self._waypoints) and dist_xz(cur, self._waypoints[idx]) <= float(self._arrive_threshold):
                 idx += 1
             self._wp_idx = idx
 
@@ -164,94 +174,16 @@ class PointClickAutoMover:
             dir_x = dx / mag
             dir_z = dz / mag
 
-            desired_yaw = math.degrees(math.atan2(-dir_x, dir_z))
+            move_speed = 4000.0 * float(self._get_speed_multiplier() or 1.0)
+            step = min(float(move_speed) * float(dt), float(mag))
+            height_offset = float(self._height_offset or 0.0)
+            new_y = float(tgt[1]) + height_offset
+            new_pos = (cur[0] + (dir_x * step), new_y, cur[2] + (dir_z * step))
 
-            # Read current yaw/pitch from movement controller, fallback to camera prim
-            cur_yaw = 0.0
-            cur_pitch = 0.0
-            mc = self._get_movement_controller()
-            try:
-                if mc is not None:
-                    if hasattr(mc, "get_view_angles"):
-                        cur_yaw, cur_pitch = mc.get_view_angles()
-                        cur_yaw = float(cur_yaw)
-                        cur_pitch = float(cur_pitch)
-                    elif hasattr(mc, "_yaw"):
-                        cur_yaw = float(getattr(mc, "_yaw", 0.0))
-                        cur_pitch = float(getattr(mc, "_pitch", 0.0)) if hasattr(mc, "_pitch") else 0.0
-            except Exception:
-                pass
-
-            cam_path = self._get_camera_path() or f"{player_path}/first_person_camera"
-            cam_prim = stage.GetPrimAtPath(str(cam_path))
-            if cam_prim and cam_prim.IsValid():
-                try:
-                    cam_xf = UsdGeom.Xformable(cam_prim)
-                    rot_op = cam_xf.GetRotateXYZOp()
-                    if rot_op:
-                        rot = rot_op.Get()
-                        cur_pitch = float(rot[0])
-                        if abs(cur_yaw) < 1e-6:
-                            cur_yaw = float(rot[1])
-                except Exception:
-                    pass
-
-            def wrap_deg(a):
-                while a > 180.0:
-                    a -= 360.0
-                while a < -180.0:
-                    a += 360.0
-                return a
-
-            yaw_err = wrap_deg(desired_yaw - cur_yaw)
-            max_step = float(self._turn_rate) * float(dt)
-            step = max(-max_step, min(max_step, yaw_err))
-            new_yaw = cur_yaw + step
-
-            # Apply yaw to camera and keep movement controller state aligned
-            try:
-                if mc is not None:
-                    try:
-                        if hasattr(mc, "set_view_angles"):
-                            mc.set_view_angles(float(new_yaw), None)
-                        else:
-                            setattr(mc, "_yaw", float(new_yaw))
-                    except Exception:
-                        pass
-            except Exception:
-                pass
-
-            try:
-                if cam_prim and cam_prim.IsValid():
-                    cam_xf = UsdGeom.Xformable(cam_prim)
-                    rot_op = cam_xf.GetRotateXYZOp()
-                    if not rot_op:
-                        rot_op = cam_xf.AddRotateXYZOp()
-                    rot_op.Set(Gf.Vec3d(float(cur_pitch), float(new_yaw), 0.0))
-            except Exception:
-                pass
-
-            # Basis from yaw (same mapping as bird-eye)
-            yaw_rad = math.radians(new_yaw)
-            forward_dir = (-math.sin(yaw_rad), 0.0, math.cos(yaw_rad))
-            right_dir = (-math.cos(yaw_rad), 0.0, -math.sin(yaw_rad))
-            f = (dir_x * forward_dir[0]) + (dir_z * forward_dir[2])
-            r = (dir_x * right_dir[0]) + (dir_z * right_dir[2])
-            f = max(-1.0, min(1.0, float(f)))
-            r = max(-1.0, min(1.0, float(r)))
-
-            cct = self._get_cct()
-            if not cct:
-                return True
-
-            self._drive_set_move(
-                cct=cct,
-                cct_path=str(player_path),
-                dt=float(dt),
-                forward=float(f),
-                right=float(r),
-                speed_multiplier=float(self._get_speed_multiplier() or 1.0),
-            )
+            tr_op = xf.GetTranslateOp()
+            if not tr_op:
+                tr_op = xf.AddTranslateOp()
+            tr_op.Set(Gf.Vec3d(float(new_pos[0]), float(new_pos[1]), float(new_pos[2])))
             return True
         except Exception:
             return True
