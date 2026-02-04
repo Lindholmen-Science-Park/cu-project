@@ -35,6 +35,29 @@ interface AppStreamProps {
     pointClickEnabled?: boolean;
 }
 
+const BASELINE_WIDTH = 1280;
+const BASELINE_HEIGHT = 720;
+const MIN_WIDTH = 640;
+const MIN_HEIGHT = 360;
+const MAX_WIDTH = 1920;
+const MAX_HEIGHT = 1080;
+const RESIZE_DEBOUNCE_MS = 250;
+const RECONNECT_DEBOUNCE_MS = 1200;
+const RECONNECT_COOLDOWN_MS = 5000;
+const RECONNECT_MIN_AREA_RATIO = 0.1;
+const CONNECT_TIMEOUT_MS = 15000;
+const MAX_CONNECT_RETRIES = 1;
+
+const clampEven = (value: number, min: number, max: number) => {
+    const clamped = Math.min(Math.max(Math.round(value), min), max);
+    return clamped % 2 === 0 ? clamped : clamped - 1;
+};
+
+const clampAlignedWidth = (value: number, min: number, max: number) => {
+    const clamped = Math.min(Math.max(Math.round(value), min), max);
+    return Math.floor(clamped / 32) * 32;
+};
+
 const AppStream: React.FC<AppStreamProps> = ({
     sessionId,
     backendUrl,
@@ -52,12 +75,22 @@ const AppStream: React.FC<AppStreamProps> = ({
     pointClickEnabled = false,
 }) => {
     const [streamReady, setStreamReady] = useState(false);
+    const [desiredResolution, setDesiredResolution] = useState({ width: BASELINE_WIDTH, height: BASELINE_HEIGHT });
+    const [reconnectNonce, setReconnectNonce] = useState(0);
     const connectionIdRef = useRef<string>(`conn_${Date.now()}_${Math.random()}`);
+    const lastResolutionRef = useRef<{ width: number; height: number } | null>(null);
+    const resizeTimerRef = useRef<number | null>(null);
+    const reconnectTimerRef = useRef<number | null>(null);
+    const lastReconnectRef = useRef<number>(0);
+    const reconnectTargetRef = useRef<{ width: number; height: number } | null>(null);
+    const connectTimeoutRef = useRef<number | null>(null);
+    const connectRetryRef = useRef<number>(0);
 
     useEffect(() => {
         // Generate a new unique connection ID for this attempt
         const currentConnectionId = `conn_${Date.now()}_${Math.random()}`;
         connectionIdRef.current = currentConnectionId;
+        connectRetryRef.current = 0;
         
         // Reset stream ready state when connection parameters change
         setStreamReady(false);
@@ -106,8 +139,8 @@ const AppStream: React.FC<AppStreamProps> = ({
                     mediaServer: StreamConfig.local.server,
                     ...(StreamConfig.local.mediaPort != null && { mediaPort: StreamConfig.local.mediaPort }),
                     nativeTouchEvents: true,
-                    width: 1920,
-                    height: 1080,
+                    width: desiredResolution.width,
+                    height: desiredResolution.height,
                     fps: 60,
                     // Input capture handled via click handler (pointer/keyboard lock)
                     onUpdate: (message: StreamEvent) => onUpdate(message),
@@ -145,8 +178,8 @@ const AppStream: React.FC<AppStreamProps> = ({
                     authenticate: false,
                     maxReconnects: 3, // Increased for better reliability in game-like environment
                     nativeTouchEvents: true,
-                    width: 1920,
-                    height: 1080,
+                    width: desiredResolution.width,
+                    height: desiredResolution.height,
                     fps: 60, // Increased FPS for better game-like experience
                     // Input capture handled via click handler (pointer/keyboard lock)
                     onUpdate: (message: StreamEvent) => onUpdate(message),
@@ -193,8 +226,23 @@ const AppStream: React.FC<AppStreamProps> = ({
             }
         };
         
+        const startConnectTimeout = () => {
+            if (connectTimeoutRef.current) {
+                window.clearTimeout(connectTimeoutRef.current);
+            }
+            connectTimeoutRef.current = window.setTimeout(() => {
+                if (connectionIdRef.current !== currentConnectionId) return;
+                if (streamReady) return;
+                if (connectRetryRef.current >= MAX_CONNECT_RETRIES) return;
+                connectRetryRef.current += 1;
+                AppStreamer.terminate();
+                setReconnectNonce((value) => value + 1);
+            }, CONNECT_TIMEOUT_MS);
+        };
+
         // Start the delayed connection
         connectWithDelay();
+        startConnectTimeout();
 
         // Cleanup function to disconnect when component unmounts or dependencies change
         return () => {
@@ -202,12 +250,20 @@ const AppStream: React.FC<AppStreamProps> = ({
             if (connectionIdRef.current === currentConnectionId) {
                 connectionIdRef.current = `cancelled_${currentConnectionId}`;
             }
+            if (connectTimeoutRef.current) {
+                window.clearTimeout(connectTimeoutRef.current);
+                connectTimeoutRef.current = null;
+            }
             AppStreamer.terminate();
         };
-    }, [sessionId, backendUrl, signalingserver, signalingport, mediaserver, mediaport, accessToken]);
+    }, [sessionId, backendUrl, signalingserver, signalingport, mediaserver, mediaport, accessToken, desiredResolution, reconnectNonce]);
 
     useEffect(() => {
         if (!streamReady) return;
+        if (connectTimeoutRef.current) {
+            window.clearTimeout(connectTimeoutRef.current);
+            connectTimeoutRef.current = null;
+        }
         // GFN player extras
         const gfnPlayer = document.getElementById("gfn-stream-player-video") as HTMLVideoElement | null;
         if (gfnPlayer) {
@@ -278,6 +334,84 @@ const AppStream: React.FC<AppStreamProps> = ({
             console.warn('Failed to send custom message:', error);
         }
     };
+
+    useEffect(() => {
+        if (!streamReady) return;
+
+        const container = document.getElementById('main-div') as HTMLDivElement | null;
+        if (!container) return;
+
+        const maybeReconnect = (width: number, height: number) => {
+            if (!streamReady) return;
+            const now = Date.now();
+            if (now - lastReconnectRef.current < RECONNECT_COOLDOWN_MS) return;
+
+            const current = desiredResolution;
+            const currentArea = current.width * current.height;
+            const targetArea = width * height;
+            if (currentArea <= 0) return;
+            const areaRatio = Math.abs(targetArea - currentArea) / currentArea;
+            if (areaRatio < RECONNECT_MIN_AREA_RATIO) return;
+
+            if (reconnectTimerRef.current) {
+                window.clearTimeout(reconnectTimerRef.current);
+            }
+            reconnectTargetRef.current = { width, height };
+            reconnectTimerRef.current = window.setTimeout(() => {
+                const target = reconnectTargetRef.current;
+                if (!target) return;
+                lastReconnectRef.current = Date.now();
+                setStreamReady(false);
+                setDesiredResolution(target);
+            }, RECONNECT_DEBOUNCE_MS);
+        };
+
+        const sendResolution = () => {
+            const rect = container.getBoundingClientRect();
+            if (!rect.width || !rect.height) return;
+
+            const width = clampAlignedWidth(rect.width, MIN_WIDTH, MAX_WIDTH);
+            const height = clampEven(rect.height, MIN_HEIGHT, MAX_HEIGHT);
+
+            const last = lastResolutionRef.current;
+            if (last && last.width === width && last.height === height) return;
+            lastResolutionRef.current = { width, height };
+
+            sendCustomMessage('changeResolutionRequest', { width, height });
+            maybeReconnect(width, height);
+        };
+
+        const scheduleSend = () => {
+            if (resizeTimerRef.current) {
+                window.clearTimeout(resizeTimerRef.current);
+            }
+            resizeTimerRef.current = window.setTimeout(sendResolution, RESIZE_DEBOUNCE_MS);
+        };
+
+        scheduleSend();
+
+        let observer: ResizeObserver | null = null;
+        if (typeof ResizeObserver !== 'undefined') {
+            observer = new ResizeObserver(scheduleSend);
+            observer.observe(container);
+        }
+
+        const handleWindowResize = () => scheduleSend();
+        window.addEventListener('resize', handleWindowResize);
+
+        return () => {
+            if (observer) observer.disconnect();
+            window.removeEventListener('resize', handleWindowResize);
+            if (resizeTimerRef.current) {
+                window.clearTimeout(resizeTimerRef.current);
+                resizeTimerRef.current = null;
+            }
+            if (reconnectTimerRef.current) {
+                window.clearTimeout(reconnectTimerRef.current);
+                reconnectTimerRef.current = null;
+            }
+        };
+    }, [streamReady]);
 
     // Make sendCustomMessage available globally for other components
     useEffect(() => {

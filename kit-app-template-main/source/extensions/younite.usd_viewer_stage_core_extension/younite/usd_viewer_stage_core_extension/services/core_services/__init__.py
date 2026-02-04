@@ -2,6 +2,7 @@ from .initial_stage_open_service import InitialStageOpenService
 from .ui_stage_service import UiStageService
 from .sky_control_service import SkyControlService
 from .feature_commands_service import FeatureCommandsService
+from .resolution_service import ResolutionService
 from .player_ready_service import PlayerReadyService
 from .world_conventions import (
     DEFAULT_PLAYER_SPAWNPOINT_NAME,
@@ -18,6 +19,7 @@ __all__ = [
     "UiStageService",
     "SkyControlService",
     "FeatureCommandsService",
+    "ResolutionService",
     "PlayerReadyService",
     "WORLD_ROOT_PATH",
     "PLAYER_CHARACTER_PATH",

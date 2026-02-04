@@ -32,6 +32,7 @@ class MessagingCoreExtension(omni.ext.IExt):
             "cameraViewSwitchResponse",
             "physicsControlResponse",
             "movementSpeedChangeResponse",
+            "changeResolutionConfirmation",
             # AI chat
             "ai.chat.response",
             "ai.chat.typing",

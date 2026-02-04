@@ -12,6 +12,7 @@ from .services.core_services.initial_stage_open_service import InitialStageOpenS
 from .services.core_services.ui_stage_service import UiStageService
 from .services.core_services.sky_control_service import SkyControlService
 from .services.core_services.feature_commands_service import FeatureCommandsService
+from .services.core_services.resolution_service import ResolutionService
 from .services.core_services.player_ready_service import PlayerReadyService
 
 
@@ -83,6 +84,7 @@ class StageCoreExtension(omni.ext.IExt):
         self._feature_commands_service = FeatureCommandsService(
             settings=self._settings, fog=self._fog, camera=self._camera, stage_manager=self._stage_manager
         )
+        self._resolution_service = ResolutionService(settings=self._settings)
         self._player_ready_service = PlayerReadyService(
             settings=self._settings,
             player_ready_setting=self.PLAYER_READY_SETTING,
@@ -123,6 +125,10 @@ class StageCoreExtension(omni.ext.IExt):
             pass
         try:
             self._feature_commands_service.start()
+        except Exception:
+            pass
+        try:
+            self._resolution_service.start()
         except Exception:
             pass
 
