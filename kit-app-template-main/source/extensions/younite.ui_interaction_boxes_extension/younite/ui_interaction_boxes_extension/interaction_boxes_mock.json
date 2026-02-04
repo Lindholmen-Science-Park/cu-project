@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "boxes": [
+    {
+      "id": "iBox_000001",
+      "rangeMeters": 5.0,
+      "ui": {
+        "title": "Inspect box",
+        "subtitle": "uses USD prim transform (no coords in JSON)",
+        "body": "Only visible within 5m",
+        "severity": "info"
+      }
+    },
+    {
+      "id": "iBox_000002",
+      "rangeMeters": 10.0,
+      "ui": {
+        "title": "Interact box",
+        "subtitle": "uses USD prim transform (no coords in JSON)",
+        "body": "Only visible within 10m",
+        "severity": "warning"
+      }
+    },
+    {
+      "id": "iBox_000003",
+      "usdWorldCoordinates": [1702.64, 142.75, 3336.81],
+      "rangeMeters": 10.0,
+      "ui": {
+        "title": "Virtual box A",
+        "subtitle": "coordinates (no Xform)",
+        "body": "Placed at recorded player_location (1702.64, 142.75, 3336.81)",
+        "severity": "info"
+      }
+    },
+    {
+      "id": "iBox_000004",
+      "usdWorldCoordinates": [933.52, 142.75, 5040.08],
+      "rangeMeters": 10.0,
+      "ui": {
+        "title": "Virtual box B",
+        "subtitle": "coordinates (no Xform)",
+        "body": "Placed at recorded player_location (933.52, 142.75, 5040.08)",
+        "severity": "critical"
+      }
+    },
+    {
+      "id": "iBox_000005",
+      "realWorldCoordinates": {
+        "latitude": 60.1699,
+        "longitude": 24.9384
+      },
+      "rangeMeters": 25.0,
+      "ui": {
+        "title": "Real-world POI (example)",
+        "subtitle": "lat/lon (not rendered yet)",
+        "body": "This will be used once we have geo -> USD mapping.",
+        "severity": "info"
+      }
+    }
+  ]
+}
+
