@@ -54,9 +54,6 @@ interface UIControlsProps {
     // Point & click movement
     pointClickEnabled: boolean;
     onPointClickToggle: () => void;
-    // Interaction boxes overlay (backend-projected DOM UI)
-    interactionBoxesEnabled: boolean;
-    onInteractionBoxesToggle: () => void;
 }
 
 const UIControls: React.FC<UIControlsProps> = ({ 
@@ -86,9 +83,7 @@ const UIControls: React.FC<UIControlsProps> = ({
     joystickVisible,
     onJoystickToggle,
     pointClickEnabled,
-    onPointClickToggle,
-    interactionBoxesEnabled,
-    onInteractionBoxesToggle
+    onPointClickToggle
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [movementSpeed, setMovementSpeed] = useState(1.0); // Default speed multiplier
@@ -204,6 +199,16 @@ const UIControls: React.FC<UIControlsProps> = ({
                                 >
                                     <div className="controls-button-icon">🧪</div>
                                     <span>Test Scene Camera Data</span>
+                                </button>
+                                <button
+                                    className="controls-menu-button"
+                                    onClick={() => {
+                                        try { onSceneSwitch && onSceneSwitch('test_scene_interactions'); } catch {}
+                                        setIsMenuOpen(false);
+                                    }}
+                                >
+                                    <div className="controls-button-icon">🧪</div>
+                                    <span>Test Scene Interactions</span>
                                 </button>
                             </div>
                         </div>
@@ -381,27 +386,6 @@ const UIControls: React.FC<UIControlsProps> = ({
 								</button>
 							</div>
 						</div>
-
-                        {/* Interaction Boxes (DOM overlay) */}
-                        <div className="controls-menu-section">
-                            <h3 className="controls-menu-title">Interaction Boxes</h3>
-                            <div className="controls-menu-buttons">
-                                <button
-                                    className={`controls-menu-button ${interactionBoxesEnabled ? 'active' : ''}`}
-                                    onClick={() => {
-                                        onInteractionBoxesToggle();
-                                        setIsMenuOpen(false);
-                                    }}
-                                >
-                                    <div className="controls-button-icon">
-                                        {interactionBoxesEnabled ? '✅' : '⬜'}
-                                    </div>
-                                    <span>
-                                        {interactionBoxesEnabled ? 'Hide interaction boxes' : 'Show interaction boxes'}
-                                    </span>
-                                </button>
-                            </div>
-                        </div>
 
 						{/* AI Tour Guide */}
 						<div className="controls-menu-section">

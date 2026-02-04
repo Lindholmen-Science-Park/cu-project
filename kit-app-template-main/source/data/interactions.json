@@ -1,8 +1,9 @@
 {
   "version": 1,
-  "boxes": [
+  "interactions": [
     {
       "id": "iBox_000001",
+      "scene": "test_scene_interactions",
       "rangeMeters": 5.0,
       "ui": {
         "title": "Inspect box",
@@ -13,6 +14,7 @@
     },
     {
       "id": "iBox_000002",
+      "scene": "test_scene_interactions",
       "rangeMeters": 10.0,
       "ui": {
         "title": "Interact box",
@@ -23,6 +25,7 @@
     },
     {
       "id": "iBox_000003",
+      "scene": "test_scene_interactions",
       "usdWorldCoordinates": [1702.64, 142.75, 3336.81],
       "rangeMeters": 10.0,
       "ui": {
@@ -34,6 +37,7 @@
     },
     {
       "id": "iBox_000004",
+      "scene": "test_scene_interactions",
       "usdWorldCoordinates": [933.52, 142.75, 5040.08],
       "rangeMeters": 10.0,
       "ui": {
@@ -45,6 +49,7 @@
     },
     {
       "id": "iBox_000005",
+      "scene": "test_scene_interactions",
       "realWorldCoordinates": {
         "latitude": 60.1699,
         "longitude": 24.9384
@@ -57,6 +62,26 @@
         "severity": "info"
       }
     }
+  ],
+  "clickables": [
+    {
+      "id": "cube1_test",
+      "scene": "test_scene_interactions",
+      "primPath": "/World/Cube1",
+      "actions": {
+        "onClick": [
+          {
+            "target": "3d",
+            "action": "debug.print",
+            "params": { "message": "Cube1 clicked (Kit)" }
+          },
+          {
+            "target": "web",
+            "action": "debug.consoleLog",
+            "payload": { "message": "Cube1 clicked (web)" }
+          }
+        ]
+      }
+    }
   ]
 }
-

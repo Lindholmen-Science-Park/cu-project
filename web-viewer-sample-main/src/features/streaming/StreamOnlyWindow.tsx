@@ -80,7 +80,6 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [joystickVisible, setJoystickVisible] = useState(false); // Virtual joystick for mobile view
     const [pointClickEnabled, setPointClickEnabled] = useState(false); // Point & click movement mode
     const [uiInteractionBoxes, setUiInteractionBoxes] = useState<UiInteractionBoxesUpdate | null>(null);
-    const [interactionBoxesEnabled, setInteractionBoxesEnabled] = useState(false);
     // Sky controls state - initialized from mastah.usda defaults
     const [timeOfDay, setTimeOfDay] = useState(14.0); // Default 14:00 (2 PM) - good visibility
     const [dayOfYear, setDayOfYear] = useState(100); // Default day 100
@@ -171,6 +170,28 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     viewport: p.viewport && p.viewport.width && p.viewport.height ? { width: Number(p.viewport.width), height: Number(p.viewport.height) } : null,
                     items: Array.isArray(p.items) ? p.items : [],
                 });
+            } catch {
+                // ignore malformed payloads
+            }
+        }
+
+        // Clickable interaction actions (Kit -> web)
+        if (event.event_type === 'interactionTriggered') {
+            try {
+                const p = event.payload || {};
+                const action = String(p.action || '');
+                const interactableId = String(p.interactableId || '');
+                const payload = (p.payload && typeof p.payload === 'object') ? p.payload : {};
+
+                // Single web-side action dispatcher entrypoint (start with debug actions)
+                if (action === 'debug.consoleLog') {
+                    const msg = String((payload as any).message || `${interactableId} triggered`);
+                    // eslint-disable-next-line no-console
+                    console.log(`[interactionTriggered] ${msg}`, { interactableId, payload });
+                } else {
+                    // eslint-disable-next-line no-console
+                    console.log(`[interactionTriggered] action=${action}`, { interactableId, payload });
+                }
             } catch {
                 // ignore malformed payloads
             }
@@ -394,17 +415,6 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     }, [pointClickEnabled]);
 
     // Interaction boxes overlay toggle handler (also enables/disables backend computation)
-    const handleInteractionBoxesToggle = useCallback(() => {
-        const next = !interactionBoxesEnabled;
-        setInteractionBoxesEnabled(next);
-        if (!next) {
-            setUiInteractionBoxes(null);
-        }
-        try {
-            (window as any).sendCustomMessage?.('uiInteractionBoxesToggle', { enabled: next });
-        } catch {}
-        console.log(`Interaction boxes ${next ? 'enabled' : 'disabled'}`);
-    }, [interactionBoxesEnabled]);
 
     // Joystick movement -> send to Kit (throttled; release 0,0 sent immediately)
     const joystickThrottleRef = useRef<{ lastSend: number; pending: { f: number; r: number } | null }>({ lastSend: 0, pending: null });
@@ -730,7 +740,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 left: 0
             }}>
                 {/* Screen-space overlay for iBox_* anchors */}
-                <InteractionBoxesOverlay update={interactionBoxesEnabled ? uiInteractionBoxes : null} videoElementId="remote-video" />
+                {/* Interaction boxes: hidden during scene load to avoid showing stale/transient boxes */}
+                <InteractionBoxesOverlay update={sceneLoading ? null : uiInteractionBoxes} videoElementId="remote-video" />
 
                 {/* Scene Loading Overlay */}
                 {sceneLoading && (
@@ -801,8 +812,6 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onJoystickToggle={handleJoystickToggle}
                     pointClickEnabled={pointClickEnabled}
                     onPointClickToggle={handlePointClickToggle}
-                    interactionBoxesEnabled={interactionBoxesEnabled}
-                    onInteractionBoxesToggle={handleInteractionBoxesToggle}
                 />
                 
                 {/* Joystick Widgets - Left: movement, Right: look/camera (mobile view) */}

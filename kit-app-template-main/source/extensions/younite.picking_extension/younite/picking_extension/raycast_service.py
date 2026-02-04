@@ -14,7 +14,7 @@ class RaycastService:
         try:
             viewport = vp_util.get_active_viewport()
             if not viewport:
-                return (None, None)
+                return (None, None, {})
 
             viewport_api = viewport.viewport_api if hasattr(viewport, 'viewport_api') else viewport
             ndc_to_world = viewport_api.ndc_to_world
@@ -25,8 +25,62 @@ class RaycastService:
             direction = (p_far - p_near)
             direction.Normalize()
 
+            # Try RTX first so we hit visible geometry (e.g. Mesh like Cube1) and get prim path.
+            # PhysX only hits colliders, so it often returns position but no primPath, and can hit ground "through" a mesh.
+            if self._raycast_interface:
+                import omni.kit.app as kit_app
+                import time
+                app = kit_app.get_app()
+                try:
+                    for _ in range(5):
+                        app.update()
+                    time.sleep(0.05)
+                except Exception:
+                    pass
+                ray = rcq.Ray(
+                    origin=p_near,
+                    direction=direction,
+                    min_t=0.0,
+                    max_t=1e6
+                )
+                seq_id = self._raycast_interface.add_raycast_sequence()
+                try:
+                    self._raycast_interface.set_raycast_sequence_array_size(seq_id, 1)
+                    self._raycast_interface.submit_ray_to_raycast_sequence(seq_id, ray)
+                    max_wait_time = 0.3
+                    poll_interval = 0.01
+                    start_time = time.time()
+                    result = None
+                    hit = None
+                    while time.time() - start_time < max_wait_time:
+                        result, _, hit = self._raycast_interface.get_latest_result_from_raycast_sequence(seq_id)
+                        if result == rcq.Result.SUCCESS:
+                            break
+                        time.sleep(poll_interval)
+                    if result == rcq.Result.SUCCESS and hit and hit.valid:
+                        hit_position = hit.hit_position
+                        hit_normal = hit.normal if hasattr(hit, 'normal') else None
+                        world_pos = (hit_position[0], hit_position[1], hit_position[2])
+                        normal = (hit_normal[0], hit_normal[1], hit_normal[2]) if hit_normal else None
+                        meta = {}
+                        try:
+                            for attr in ["prim_path", "primPath", "path", "colliderPrimPath", "bodyPrimPath", "rigidBodyPrimPath"]:
+                                v = getattr(hit, attr, None)
+                                if isinstance(v, str) and v.strip():
+                                    meta[attr] = v.strip()
+                        except Exception:
+                            pass
+                        return (world_pos, normal, meta)
+                finally:
+                    try:
+                        self._raycast_interface.remove_raycast_sequence(seq_id)
+                    except Exception:
+                        pass
+
+            # Fallback: PhysX (hits colliders only; good for navmesh/ground)
             physx_hit_position = None
             physx_hit_normal = None
+            physx_meta = {}
             try:
                 import omni.physx
                 import carb._carb as _carb_c
@@ -38,6 +92,22 @@ class RaycastService:
                     hit_result = sqi.raycast_closest(origin_f3, dir_f3, float(1e6), bool(True))
 
                     if hit_result and hit_result.get("hit", False):
+                        try:
+                            if isinstance(hit_result, dict):
+                                for k in [
+                                    "colliderPrimPath",
+                                    "bodyPrimPath",
+                                    "primPath",
+                                    "path",
+                                    "collider_path",
+                                    "body_path",
+                                    "rigidBodyPrimPath",
+                                ]:
+                                    v = hit_result.get(k)
+                                    if isinstance(v, str) and v.strip():
+                                        physx_meta[k] = v.strip()
+                        except Exception:
+                            pass
                         hit_pos = hit_result.get("position")
                         if hit_pos:
                             try:
@@ -50,7 +120,6 @@ class RaycastService:
                                     physx_hit_position = (x, y, z)
                             except (IndexError, TypeError, ValueError):
                                 pass
-
                         hit_norm = hit_result.get("normal")
                         if hit_norm:
                             try:
@@ -67,59 +136,10 @@ class RaycastService:
                 pass
 
             if physx_hit_position:
-                return (physx_hit_position, physx_hit_normal)
+                return (physx_hit_position, physx_hit_normal, physx_meta)
 
-            if not self._raycast_interface:
-                return (None, None)
+            return (None, None, {})
 
-            import omni.kit.app as kit_app
-            import time
-            app = kit_app.get_app()
-            try:
-                for _ in range(5):
-                    app.update()
-                time.sleep(0.05)
-            except Exception:
-                pass
-
-            ray = rcq.Ray(
-                origin=p_near,
-                direction=direction,
-                min_t=0.0,
-                max_t=1e6
-            )
-
-            seq_id = self._raycast_interface.add_raycast_sequence()
-            try:
-                self._raycast_interface.set_raycast_sequence_array_size(seq_id, 1)
-                self._raycast_interface.submit_ray_to_raycast_sequence(seq_id, ray)
-
-                max_wait_time = 0.3
-                poll_interval = 0.01
-                start_time = time.time()
-                result = None
-                hit = None
-
-                while time.time() - start_time < max_wait_time:
-                    result, _, hit = self._raycast_interface.get_latest_result_from_raycast_sequence(seq_id)
-                    if result == rcq.Result.SUCCESS:
-                        break
-                    time.sleep(poll_interval)
-
-                if result == rcq.Result.SUCCESS and hit and hit.valid:
-                    hit_position = hit.hit_position
-                    hit_normal = hit.normal if hasattr(hit, 'normal') else None
-                    world_pos = (hit_position[0], hit_position[1], hit_position[2])
-                    normal = (hit_normal[0], hit_normal[1], hit_normal[2]) if hit_normal else None
-                    return (world_pos, normal)
-                return (None, None)
-            finally:
-                try:
-                    self._raycast_interface.remove_raycast_sequence(seq_id)
-                except Exception:
-                    pass
-
-        except Exception as e:
-            print(f"[picking] raycast error: {e}")
-            return (None, None)
+        except Exception:
+            return (None, None, {})
 

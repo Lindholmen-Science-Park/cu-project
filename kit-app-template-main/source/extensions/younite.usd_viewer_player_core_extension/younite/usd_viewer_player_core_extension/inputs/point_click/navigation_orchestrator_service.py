@@ -111,6 +111,20 @@ class NavigationOrchestratorService:
                     return
                 self._apply_state()
 
+            def _on_navigation_request_point(evt):
+                # New contract: interactions extension emits this only when no clickable matched.
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                world = payload.get("world") if isinstance(payload, dict) else None
+                if not (isinstance(world, dict) and world):
+                    return
+                try:
+                    self._state.end_pos = (float(world.get("x")), float(world.get("y")), float(world.get("z")))
+                    self._state.endpoint_path = None
+                    self._state.last_updated_ms = int(time.time() * 1000)
+                except Exception:
+                    return
+                self._apply_state()
+
             def _on_waypoints(evt):
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
                 try:
@@ -121,6 +135,8 @@ class NavigationOrchestratorService:
 
             _observe("younite.player.ready", _on_player_ready)
             _observe("navigationStateSet", _on_nav_state_set)
+            # Prefer navigation.requestPoint (deterministic click routing). Keep legacy pick.response handler too.
+            _observe("younite.navigation.requestPoint", _on_navigation_request_point)
             _observe("younite.pick.response", _on_pick_response)
             _observe("navmeshRouteWaypoints", _on_waypoints)
         except Exception as e:

@@ -428,9 +428,7 @@ const AppStream: React.FC<AppStreamProps> = ({
         const handleClick = (evt: MouseEvent) => {
             // Only handle left clicks
             if (evt.button !== 0) return;
-            // Only when some click-to-pick feature is enabled
-            if (!markerPlacementEnabled && !pointClickEnabled) return;
-
+            // Always send pick for clickable interaction detection; marker/pointClick send additional requests when enabled
             const rect = video.getBoundingClientRect();
             const videoW = (video as HTMLVideoElement).videoWidth || 1920;
             const videoH = (video as HTMLVideoElement).videoHeight || 1080;
@@ -461,15 +459,18 @@ const AppStream: React.FC<AppStreamProps> = ({
             const ndcY = 1 - (yInContent / contentHeight) * 2;
 
             try {
-                // Intent-based picking contract.
-                // Send 1-2 requests depending on enabled features.
+                // Always send pointClick so Kit can run clickable actions (e.g. Cube1). allowNavigation controls whether non-clickable hits trigger navigation.
                 const base = `${Date.now()}_${Math.random().toString(16).slice(2)}`;
                 if (markerPlacementEnabled) {
                     sendCustomMessage("younite.pick.request", { requestId: `marker_${base}`, intent: "marker", ndcX, ndcY });
                 }
-                if (pointClickEnabled) {
-                    sendCustomMessage("younite.pick.request", { requestId: `nav_${base}`, intent: "navigation.pointClick", ndcX, ndcY });
-                }
+                sendCustomMessage("younite.pick.request", {
+                    requestId: `pc_${base}`,
+                    intent: "pointClick",
+                    ndcX,
+                    ndcY,
+                    allowNavigation: pointClickEnabled,
+                });
             } catch (error) {
                 console.warn('Failed to send pick request:', error);
             }
