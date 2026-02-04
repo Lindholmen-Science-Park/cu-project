@@ -24,9 +24,9 @@
             double agentMaxFloorSlope = 45
             double agentMaxRadius = 50
             double agentMaxStepHeight = 50
-            double agentMinHeight = 100
+            double agentMinHeight = 170
             double agentMinIslandRadius = 500
-            double agentMinRadius = 25
+            double agentMinRadius = 20
             double agentSamplingDistance = 20
             dictionary areas = {
                 dictionary "0" = {
@@ -86,7 +86,7 @@ def Xform "World"
     {
         double3 xformOp:rotateXYZ = (0, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (1497.1122930704394, 110.45858674321016, 4484.1408640099335)
+        double3 xformOp:translate = (1497.1122930704394, 497.00091342548933, 4484.1408640099335)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -1237,7 +1237,11 @@ def "Render" (
                 uint omni:rtx:viewTile:limit = 4294967295
                 rel orderedVars = </Render/Vars/LdrColor>
                 custom bool overrideClipRange = 0
+<<<<<<< HEAD
                 uniform int2 resolution = (1110, 481)
+=======
+                uniform int2 resolution = (1110, 446)
+>>>>>>> 3fbf4651f97567ba4b4d8f470524155e39758d9e
             }
         }
     }
@@ -1282,10 +1286,17 @@ over "OmniverseKit_Persp" (
     float exposure:time = 0.02
     float focalLength = 18.147562
     float focusDistance = 400
+<<<<<<< HEAD
     custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -6613.848215115117)
     float3 xformOp:rotateXYZ = (-37.675503, -1284.8881, 3.126388e-13)
     float3 xformOp:scale = (1, 1, 1)
     double3 xformOp:translate = (2113.9353537917295, 3906.9691040915686, -322.1188682346037)
+=======
+    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -2490.708475551287)
+    float3 xformOp:rotateXYZ = (-32.02537, -1258.6177, 3.126388e-13)
+    float3 xformOp:scale = (1, 1, 1)
+    double3 xformOp:translate = (-1035.5038527731117, 1527.8848703816395, 2837.010098658599)
+>>>>>>> 3fbf4651f97567ba4b4d8f470524155e39758d9e
     uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 }
 
