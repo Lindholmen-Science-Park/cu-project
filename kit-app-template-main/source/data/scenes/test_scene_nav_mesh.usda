@@ -1174,22 +1174,6 @@ def Xform "World"
         double3 xformOp:translate = (208.12652639856057, 82.74715423583984, 4173.452252574851)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
-
-    def Xform "iBox_000001"
-    {
-        double3 xformOp:rotateXYZ = (0, 0, 0)
-        double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-1379.4449462890625, 200.9704132080078, 4565.130859375)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-    }
-
-    def Xform "iBox_000002"
-    {
-        double3 xformOp:rotateXYZ = (0, 0, 0)
-        double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (46.681602478027344, 82.74710083007812, 3997.344970703125)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-    }
 }
 
 def "Render" (

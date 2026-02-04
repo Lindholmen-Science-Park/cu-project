@@ -161,3 +161,10 @@ class PlayerInputController:
             except Exception:
                 pass
 
+    def set_player_controller(self, pc: Any) -> None:
+        """
+        Called by physx_bootstrap after camera path is set on the host.
+        Camera path is read via get_camera_path() from the host; this exists so bootstrap can call it without error.
+        """
+        pass
+
