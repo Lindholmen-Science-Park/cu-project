@@ -7,8 +7,8 @@
                 double radius = 500
             }
             dictionary Perspective = {
-                double3 position = (10965.682228179909, 19808.919805918293, -21399.605996586397)
-                double3 target = (-497.62473340037104, -1224.919334551978, 3309.454938764822)
+                double3 position = (2113.9353537917295, 3906.9691040915686, -322.1188682346037)
+                double3 target = (-89.09716260679579, -135.34012887727795, 4426.499036938124)
             }
             dictionary Right = {
                 double3 position = (-50000, 0, 0)
@@ -1170,6 +1170,22 @@ def Xform "World"
         double3 xformOp:translate = (208.12652639856057, 82.74715423583984, 4173.452252574851)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
+
+    def Xform "iBox_000001"
+    {
+        double3 xformOp:rotateXYZ = (0, 0, 0)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-1379.4449462890625, 200.9704132080078, 4565.130859375)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def Xform "iBox_000002"
+    {
+        double3 xformOp:rotateXYZ = (0, 0, 0)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (46.681602478027344, 82.74710083007812, 3997.344970703125)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
 }
 
 def "Render" (
@@ -1221,7 +1237,7 @@ def "Render" (
                 uint omni:rtx:viewTile:limit = 4294967295
                 rel orderedVars = </Render/Vars/LdrColor>
                 custom bool overrideClipRange = 0
-                uniform int2 resolution = (1343, 520)
+                uniform int2 resolution = (1110, 481)
             }
         }
     }
@@ -1266,10 +1282,10 @@ over "OmniverseKit_Persp" (
     float exposure:time = 0.02
     float focalLength = 18.147562
     float focusDistance = 400
-    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -34414.64060235837)
+    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -6613.848215115117)
     float3 xformOp:rotateXYZ = (-37.675503, -1284.8881, 3.126388e-13)
     float3 xformOp:scale = (1, 1, 1)
-    double3 xformOp:translate = (10965.682228179909, 19808.919805918293, -21399.605996586397)
+    double3 xformOp:translate = (2113.9353537917295, 3906.9691040915686, -322.1188682346037)
     uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 }
 
