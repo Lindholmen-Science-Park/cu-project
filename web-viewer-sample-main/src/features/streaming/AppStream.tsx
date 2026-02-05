@@ -161,7 +161,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                     videoElementId: 'remote-video',
                     audioElementId: 'remote-audio',
                     authenticate: true,
-                    maxReconnects: 3, // Increased for better reliability in game-like environment
+                    maxReconnects: 0, // Disabled - we use our own retry logic to avoid zombie connections from library's internal retries
                     signalingServer: StreamConfig.local.server,
                     signalingPort: StreamConfig.local.signalingPort,
                     mediaServer: StreamConfig.local.server,
@@ -209,7 +209,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                     videoElementId: 'remote-video',
                     audioElementId: 'remote-audio',
                     authenticate: false,
-                    maxReconnects: 3, // Increased for better reliability in game-like environment
+                    maxReconnects: 0, // Disabled - we use our own retry logic to avoid zombie connections from library's internal retries
                     nativeTouchEvents: true,
                     width: effectiveRes.width,
                     height: effectiveRes.height,

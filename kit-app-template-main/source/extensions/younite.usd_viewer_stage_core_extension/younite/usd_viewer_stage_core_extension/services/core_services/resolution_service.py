@@ -71,10 +71,6 @@ class ResolutionService:
                 return
             from younite.messaging_core_extension.message_utils import normalize_event_payload
             payload = normalize_event_payload(getattr(event, "payload", None) or {})
-            try:
-                print(f"[resolution] request payload: {payload}")
-            except Exception:
-                pass
             width = float(payload.get("width", 0))
             height = float(payload.get("height", 0))
             if width <= 0 or height <= 0:
@@ -86,10 +82,6 @@ class ResolutionService:
 
             target_width = _clamp_width_aligned(width, MIN_RESOLUTION[0], MAX_RESOLUTION[0])
             target_height = _clamp_even(height, MIN_RESOLUTION[1], MAX_RESOLUTION[1])
-            try:
-                print(f"[resolution] apply {target_width}x{target_height}")
-            except Exception:
-                pass
 
             try:
                 self._settings.set("/app/window/width", int(target_width))
@@ -110,10 +102,6 @@ class ResolutionService:
                         "resolution": f"{int(target_width)}x{int(target_height)}",
                     },
                 )
-                try:
-                    print(f"[resolution] confirmation sent: {target_width}x{target_height}")
-                except Exception:
-                    pass
             except Exception:
                 pass
         except Exception:
