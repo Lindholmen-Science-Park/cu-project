@@ -68,6 +68,11 @@ class InteractionsExtension(omni.ext.IExt):
         except Exception:
             pass
 
+        # Player location from player core (dependency: always available; no app.get_extension() in this Kit)
+        from younite.usd_viewer_player_core_extension import extension as _player_core_mod
+        _instance = getattr(_player_core_mod, "_instance", None)
+        self._player_location_service = _instance.get_player_location_service() if _instance else None
+
         # Subscribe to picking responses (click routing)
         self._subscribe_events()
 
@@ -366,24 +371,10 @@ class InteractionsExtension(omni.ext.IExt):
         except Exception:
             return 0.01
 
-    @staticmethod
-    def _get_player_world_pos(stage):
-        try:
-            from pxr import UsdGeom
-        except Exception:
-            return None
-        try:
-            prim = stage.GetPrimAtPath("/World/PlayerCharacter")
-            if not (prim and prim.IsValid()):
-                return None
-            cache = UsdGeom.XformCache()
-            m = cache.GetLocalToWorldTransform(prim)
-            if hasattr(m, "ExtractTranslation"):
-                t = m.ExtractTranslation()
-                return (float(t[0]), float(t[1]), float(t[2]))
-            return (float(m[3][0]), float(m[3][1]), float(m[3][2]))
-        except Exception:
-            return None
+    def _get_player_world_pos(self):
+        """Player world position from player core's PlayerLocationService (None if no player)."""
+        pls = getattr(self, "_player_location_service", None)
+        return pls.get_player_world_position() if pls else None
 
     def _on_update(self, _e=None):
         if not getattr(self, "_enabled_range", True):
@@ -415,7 +406,7 @@ class InteractionsExtension(omni.ext.IExt):
             self._last_sent_ms = now_ms
 
             meters_per_unit = self._get_stage_meters_per_unit(stage)
-            player_pos = self._get_player_world_pos(stage)
+            player_pos = self._get_player_world_pos()
 
             self._projection.maybe_refresh_cache(stage=stage, now_ms=now_ms)
 
@@ -494,5 +485,6 @@ class InteractionsExtension(omni.ext.IExt):
 
         self._projection = None
         self._action_handler = None
+        self._player_location_service = None
         self._settings = None
 

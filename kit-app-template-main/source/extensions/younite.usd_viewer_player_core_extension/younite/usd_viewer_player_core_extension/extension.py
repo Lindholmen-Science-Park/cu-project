@@ -28,6 +28,10 @@ class PlayerCoreExtension(omni.ext.IExt):
     MOVEMENT_SPEED_SETTING = "/younite/player/movementSpeedMultiplier"
     CAMERA_VIEW_TYPE_SETTING = "/younite/camera/viewType"
 
+    def get_player_location_service(self):
+        """Return the PlayerLocationService for use by other extensions (e.g. interactions range gating)."""
+        return getattr(self, "_player_location_service", None)
+
     def on_startup(self, ext_id: str):
         self._ext_id = ext_id
 
@@ -137,6 +141,12 @@ class PlayerCoreExtension(omni.ext.IExt):
 
         self._update_loop = PlayerUpdateLoop(self)
         self._update_loop.start()
+
+        # Expose instance for dependent extensions (this Kit build has no app.get_extension())
+        import sys
+        _mod = sys.modules.get(__name__)
+        if _mod is not None:
+            _mod._instance = self
 
         print("[player_core] started")
 
@@ -300,6 +310,11 @@ class PlayerCoreExtension(omni.ext.IExt):
         except Exception:
             pass
         self._player_location_service = None
+
+        import sys
+        _mod = sys.modules.get(__name__)
+        if _mod is not None and getattr(_mod, "_instance", None) is self:
+            setattr(_mod, "_instance", None)
 
         self._point_click_mover = None
 
