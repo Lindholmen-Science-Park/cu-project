@@ -54,7 +54,7 @@ def Xform "World"
     {
         double3 xformOp:rotateXYZ = (0, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (46.020816802978516, 110.08867034562172, -64.88954162597656)
+        double3 xformOp:translate = (46.020816802978516, 410.08867034562172, -64.88954162597656)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 

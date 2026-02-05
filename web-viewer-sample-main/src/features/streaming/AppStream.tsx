@@ -9,9 +9,10 @@
  * without an express license agreement from NVIDIA CORPORATION or
  * its affiliates is strictly prohibited.
  */
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { AppStreamer, StreamEvent, StreamProps, DirectConfig, GFNConfig, StreamType } from '@nvidia/omniverse-webrtc-streaming-library';
 import StreamConfig from '../../config/stream.config.json';
+import { safeTerminateStream } from './streamUtils';
 // HTTP bridge removed - using AppStreamer.sendMessage() directly (Events 2.0 in Omniverse 109.0.2)
 // REMOVED: import MovementControls from './MovementControls';  // No longer needed - AppStreamer handles input automatically
 import InteractionButtons from '../ui/InteractionButtons';
@@ -78,6 +79,10 @@ const AppStream: React.FC<AppStreamProps> = ({
 }) => {
     const [streamReady, setStreamReady] = useState(false);
     const [desiredResolution, setDesiredResolution] = useState({ width: BASELINE_WIDTH, height: BASELINE_HEIGHT });
+    /** Server-applied resolution from changeResolutionConfirmation; used in streamConfig so WebRTC stream matches backend cap */
+    const [serverAppliedResolution, setServerAppliedResolution] = useState<{ width: number; height: number } | null>(null);
+    /** Viewport size at mount; used for initial connection so stream fills screen instead of default 1280x720 */
+    const initialViewportRef = useRef<{ width: number; height: number } | null>(null);
     const [reconnectNonce, setReconnectNonce] = useState(0);
     const connectionIdRef = useRef<string>(`conn_${Date.now()}_${Math.random()}`);
     const lastResolutionRef = useRef<{ width: number; height: number } | null>(null);
@@ -89,6 +94,21 @@ const AppStream: React.FC<AppStreamProps> = ({
     const connectRetryRef = useRef<number>(0);
     const streamReadySinceRef = useRef<number>(0);
 
+    // Capture viewport size at mount so initial connection can request a stream that fills the screen.
+    // Align to encoder rules (width 32-aligned, height even) to avoid livestream plugin "invalid extents" warning.
+    useLayoutEffect(() => {
+        const w = typeof window !== 'undefined' ? window.innerWidth : 0;
+        const h = typeof window !== 'undefined' ? window.innerHeight : 0;
+        if (w >= 64 && h >= 64) {
+            const width = Math.floor(Math.round(w) / 32) * 32;
+            const height = Math.round(h) % 2 === 0 ? Math.round(h) : Math.round(h) - 1;
+            initialViewportRef.current = {
+                width: Math.max(256, width),
+                height: Math.max(256, height),
+            };
+        }
+    }, []);
+
     useEffect(() => {
         // Generate a new unique connection ID for this attempt
         const currentConnectionId = `conn_${Date.now()}_${Math.random()}`;
@@ -98,8 +118,8 @@ const AppStream: React.FC<AppStreamProps> = ({
         // Reset stream ready state when connection parameters change
         setStreamReady(false);
         
-        // Terminate any existing connection first
-        AppStreamer.terminate();
+        // Terminate any existing connection first (safe when no controller yet)
+        safeTerminateStream();
         
         // Wait a bit for termination to complete with exponential backoff
         const connectWithDelay = async (retryCount = 0) => {
@@ -131,6 +151,11 @@ const AppStream: React.FC<AppStreamProps> = ({
             }
 
             else if (StreamConfig.source === 'local') {
+                const raw = serverAppliedResolution ?? initialViewportRef.current ?? desiredResolution;
+                const effectiveRes = {
+                    width: Math.max(256, Math.floor(raw.width / 32) * 32),
+                    height: Math.max(256, raw.height % 2 === 0 ? raw.height : raw.height - 1),
+                };
                 streamSource = StreamType.DIRECT;
                 streamConfig = {
                     videoElementId: 'remote-video',
@@ -142,8 +167,8 @@ const AppStream: React.FC<AppStreamProps> = ({
                     mediaServer: StreamConfig.local.server,
                     ...(StreamConfig.local.mediaPort != null && { mediaPort: StreamConfig.local.mediaPort }),
                     nativeTouchEvents: true,
-                    width: desiredResolution.width,
-                    height: desiredResolution.height,
+                    width: effectiveRes.width,
+                    height: effectiveRes.height,
                     fps: 60,
                     // Input capture handled via click handler (pointer/keyboard lock)
                     onUpdate: (message: StreamEvent) => onUpdate(message),
@@ -165,6 +190,11 @@ const AppStream: React.FC<AppStreamProps> = ({
             }
                 
             else if (StreamConfig.source === 'stream') {
+                const raw = serverAppliedResolution ?? initialViewportRef.current ?? desiredResolution;
+                const effectiveRes = {
+                    width: Math.max(256, Math.floor(raw.width / 32) * 32),
+                    height: Math.max(256, raw.height % 2 === 0 ? raw.height : raw.height - 1),
+                };
                 streamSource =  StreamType.DIRECT;
                 streamConfig = {
                     signalingServer: signalingserver,
@@ -181,8 +211,8 @@ const AppStream: React.FC<AppStreamProps> = ({
                     authenticate: false,
                     maxReconnects: 3, // Increased for better reliability in game-like environment
                     nativeTouchEvents: true,
-                    width: desiredResolution.width,
-                    height: desiredResolution.height,
+                    width: effectiveRes.width,
+                    height: effectiveRes.height,
                     fps: 60, // Increased FPS for better game-like experience
                     // Input capture handled via click handler (pointer/keyboard lock)
                     onUpdate: (message: StreamEvent) => onUpdate(message),
@@ -238,7 +268,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                 if (streamReady) return;
                 if (connectRetryRef.current >= MAX_CONNECT_RETRIES) return;
                 connectRetryRef.current += 1;
-                AppStreamer.terminate();
+                safeTerminateStream();
                 setReconnectNonce((value) => value + 1);
             }, CONNECT_TIMEOUT_MS);
         };
@@ -257,7 +287,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                 window.clearTimeout(connectTimeoutRef.current);
                 connectTimeoutRef.current = null;
             }
-            AppStreamer.terminate();
+            safeTerminateStream();
         };
     }, [sessionId, backendUrl, signalingserver, signalingport, mediaserver, mediaport, accessToken, desiredResolution, reconnectNonce]);
 
@@ -281,6 +311,21 @@ const AppStream: React.FC<AppStreamProps> = ({
             try { (video as any).tabIndex = 0; } catch {}
             try { video.focus(); } catch {}
         }
+
+        // Log remote video stream dimensions (videoWidth / videoHeight = actual decoded stream size)
+        const logRemoteVideoDimensions = () => {
+            const el = document.getElementById('remote-video') as HTMLVideoElement | null;
+            const w = el?.videoWidth;
+            const h = el?.videoHeight;
+            console.log('[stream] remote-video dimensions:', { videoWidth: w, videoHeight: h });
+        };
+        logRemoteVideoDimensions();
+        const t1 = window.setTimeout(logRemoteVideoDimensions, 500);
+        const t2 = window.setTimeout(logRemoteVideoDimensions, 2000);
+        return () => {
+            window.clearTimeout(t1);
+            window.clearTimeout(t2);
+        };
     }, [streamReady]);
 
     // No pointer/keyboard lock; inputs remain free for desktop/mobile
@@ -316,6 +361,16 @@ const AppStream: React.FC<AppStreamProps> = ({
     const onCustomEvent = (message: any) => {
         try {
             console.log('onCustomEvent received:', message);
+        } catch {}
+        // Remember server-applied resolution so reconnects use it (stream stays within backend cap)
+        try {
+            if (message?.event_type === 'changeResolutionConfirmation' && message?.payload) {
+                const w = message.payload.width;
+                const h = message.payload.height;
+                if (typeof w === 'number' && typeof h === 'number' && w > 0 && h > 0) {
+                    setServerAppliedResolution({ width: w, height: h });
+                }
+            }
         } catch {}
         // Handle only non-input events (weather, interactions, etc.)
         // Movement is handled automatically by AppStreamer → WebRTC → carb.input

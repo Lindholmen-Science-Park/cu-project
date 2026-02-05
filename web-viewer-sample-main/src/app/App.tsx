@@ -18,6 +18,7 @@
 import 'bootstrap/dist/css/bootstrap.min.css';
 import { AppStreamer } from '@nvidia/omniverse-webrtc-streaming-library';
 import React, { useState, useEffect, useCallback } from 'react';
+import { safeTerminateStream } from '../features/streaming/streamUtils';
 import "./App.css";
 import StreamOnlyWindow from '../features/streaming/StreamOnlyWindow';
 import { Application, ServerURLsForm, ApplicationsForm, VersionsForm, ProfilesForm } from "../features/streaming/Forms"
@@ -149,7 +150,7 @@ const App: React.FC = () => {
                     console.warn('Failed to cleanup session on unmount:', error);
                 });
             }
-            AppStreamer.terminate();
+            safeTerminateStream();
         };
     }, [sessionId, endStream]);
 
@@ -305,7 +306,7 @@ const App: React.FC = () => {
     const resetStream = useCallback(async () => {
         await endStream();
         resetState();
-        AppStreamer.terminate();
+        safeTerminateStream();
     }, [resetState, endStream]);
 
     /**
@@ -321,7 +322,7 @@ const App: React.FC = () => {
                 console.warn('Failed to cleanup session:', error);
             }
         }
-        AppStreamer.terminate();
+        safeTerminateStream();
     }, [sessionId, endStream]);
             
     return (
