@@ -45,6 +45,8 @@ const RESIZE_DEBOUNCE_MS = 250;
 const RECONNECT_DEBOUNCE_MS = 1200;
 const RECONNECT_COOLDOWN_MS = 5000;
 const RECONNECT_MIN_AREA_RATIO = 0.1;
+/** Don't reconnect for this long after stream first becomes ready (let scene.loaded arrive first) */
+const RECONNECT_GRACE_MS = 4000;
 const CONNECT_TIMEOUT_MS = 15000;
 const MAX_CONNECT_RETRIES = 1;
 
@@ -85,6 +87,7 @@ const AppStream: React.FC<AppStreamProps> = ({
     const reconnectTargetRef = useRef<{ width: number; height: number } | null>(null);
     const connectTimeoutRef = useRef<number | null>(null);
     const connectRetryRef = useRef<number>(0);
+    const streamReadySinceRef = useRef<number>(0);
 
     useEffect(() => {
         // Generate a new unique connection ID for this attempt
@@ -285,8 +288,8 @@ const AppStream: React.FC<AppStreamProps> = ({
     const onStart = (message: any) => {
         if (message.action === 'start' && message.status === 'success' && !streamReady) {
             console.info('streamReady - AppStreamer will handle input automatically');
+            streamReadySinceRef.current = Date.now();
             setStreamReady(true);
-            // Make AppStreamer globally available for camera switching
             (window as any).AppStreamer = AppStreamer;
             onStarted();
         }
@@ -345,6 +348,7 @@ const AppStream: React.FC<AppStreamProps> = ({
             if (!streamReady) return;
             const now = Date.now();
             if (now - lastReconnectRef.current < RECONNECT_COOLDOWN_MS) return;
+            if (streamReadySinceRef.current && now - streamReadySinceRef.current < RECONNECT_GRACE_MS) return;
 
             const current = desiredResolution;
             const currentArea = current.width * current.height;

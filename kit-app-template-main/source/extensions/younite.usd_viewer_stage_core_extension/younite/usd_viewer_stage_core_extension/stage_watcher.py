@@ -5,6 +5,13 @@ import carb
 import omni.kit.app as kit_app
 
 from .stage_readiness import stage_readiness
+from .stage_loading_phase import (
+    stage_loading_phase,
+    PHASE_LOADING_ASSETS,
+    PHASE_INITIALIZING,
+    PHASE_READY_FOR_PLAYER,
+    PHASE_IDLE,
+)
 
 
 class StageWatcher:
@@ -72,6 +79,10 @@ class StageWatcher:
                     stage_readiness.mark_opened()
                 except Exception:
                     pass
+                try:
+                    stage_loading_phase.set_phase(PHASE_LOADING_ASSETS, "Loading assets...")
+                except Exception:
+                    pass
 
             elif event_type == int(omni.usd.StageEventType.ASSETS_LOADED):
                 if self._assets_loaded and self._initialization_complete:
@@ -91,6 +102,10 @@ class StageWatcher:
                 self._initialization_complete = False
                 try:
                     stage_readiness.mark_closed()
+                except Exception:
+                    pass
+                try:
+                    stage_loading_phase.set_phase(PHASE_IDLE, "Stage closed")
                 except Exception:
                     pass
                 try:
@@ -145,6 +160,10 @@ class StageWatcher:
             if self._initialization_in_progress:
                 return
             self._initialization_in_progress = True
+            try:
+                stage_loading_phase.set_phase(PHASE_INITIALIZING, "Initializing simulation...")
+            except Exception:
+                pass
 
             # Step 1: enable simulation loop
             try:
@@ -189,6 +208,10 @@ class StageWatcher:
             await kit_app.get_app().next_update_async()
 
             # Instead of setting up CCT here, signal PlayerCore via settings-backed gate
+            try:
+                stage_loading_phase.set_phase(PHASE_READY_FOR_PLAYER, "Preparing player...")
+            except Exception:
+                pass
             try:
                 s = self._settings if self._settings else carb.settings.get_settings()
                 s.set(self.READY_FOR_PLAYER_SETTING, True)

@@ -85,23 +85,40 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [dayOfYear, setDayOfYear] = useState(100); // Default day 100
     const timeoutRef = useRef<number | null>(null);
     const [sceneLoading, setSceneLoading] = useState(false);
+    // Centralized loading phase from backend (loading.phase events) for clearer UI and debugging
+    const [loadingPhase, setLoadingPhase] = useState<{ phase: string; message: string }>({ phase: 'idle', message: '' });
+    const sceneLoadedTimeoutRef = useRef<number | null>(null);
+    // Once we've received scene.loaded once, don't show "waiting for scene" again on reconnect (e.g. resolution change)
+    const sceneLoadedOnceRef = useRef(false);
 
-    // Handle stream started
+    // Handle stream started (can fire again after resolution reconnect – don't re-show overlay if scene already loaded)
     const handleStreamStarted = useCallback(() => {
         console.log("The streaming session has started!");
         
-        // Clear the connection timeout
         if (timeoutRef.current) {
             clearTimeout(timeoutRef.current);
             timeoutRef.current = null;
         }
         
         setStreamReady(true);
-        // Show scene loading overlay until server signals scene.loaded
-        setSceneLoading(true);
         setLoadingText(`User ${props.userId} stream connected!`);
         
-        // Tell Kit server the UI is ready to receive scene status; it will echo scene.loaded if already initialized
+        // Only show "waiting for scene" overlay on first stream start; after reconnect we keep previous state
+        if (!sceneLoadedOnceRef.current) {
+            setSceneLoading(true);
+            setLoadingPhase({ phase: 'connecting', message: 'Stream connected, waiting for scene...' });
+            if (sceneLoadedTimeoutRef.current) window.clearTimeout(sceneLoadedTimeoutRef.current);
+            const SCENE_LOADED_TIMEOUT_MS = 90000;
+            sceneLoadedTimeoutRef.current = window.setTimeout(() => {
+                sceneLoadedTimeoutRef.current = null;
+                setSceneLoading((prev) => {
+                    if (!prev) return prev;
+                    setLoadingPhase((p) => ({ ...p, message: 'Loading is taking longer than expected. Try "Re-request scene status" or refresh the page.' }));
+                    return true;
+                });
+            }, SCENE_LOADED_TIMEOUT_MS);
+        }
+        
         try { (window as any).sendCustomMessage?.('ui.ready', {}); } catch {}
         
         // Enable cumulus by default when stream starts
@@ -288,11 +305,20 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         console.log('Movement speed change message sent:', message);
     }, []);
 
+    // Re-request scene status from backend (e.g. if scene.loaded was lost or loading is stuck)
+    const handleRerequestSceneStatus = useCallback(() => {
+        setLoadingPhase({ phase: 'waiting', message: 'Re-requesting scene status...' });
+        try {
+            (window as any).sendCustomMessage?.('ui.ready', {});
+        } catch {}
+    }, []);
+
     // Scene switch handler (hamburger menu buttons)
     const handleSceneSwitch = useCallback((sceneId: string) => {
         console.log(`Switching scene to: ${sceneId}`);
         // Show loading overlay immediately on scene switch
         setSceneLoading(true);
+        setLoadingPhase({ phase: 'loading', message: 'Loading scene...' });
         const message = {
             event_type: 'switchScene',
             payload: {
@@ -579,13 +605,19 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const handleStreamFailed = useCallback(() => {
         console.log('Stream connection failed');
         
-        // Clear the existing timeout
         if (timeoutRef.current) {
             clearTimeout(timeoutRef.current);
             timeoutRef.current = null;
         }
+        if (sceneLoadedTimeoutRef.current) {
+            window.clearTimeout(sceneLoadedTimeoutRef.current);
+            sceneLoadedTimeoutRef.current = null;
+        }
         
         setStreamReady(false);
+        setSceneLoading(false);
+        setLoadingPhase({ phase: 'idle', message: '' });
+        sceneLoadedOnceRef.current = false;
         setLoadingText(`User ${props.userId} connection failed. Cleaning up...`);
         
         // Call the parent cleanup function first
@@ -635,6 +667,10 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 clearTimeout(timeoutRef.current);
                 timeoutRef.current = null;
             }
+            if (sceneLoadedTimeoutRef.current) {
+                window.clearTimeout(sceneLoadedTimeoutRef.current);
+                sceneLoadedTimeoutRef.current = null;
+            }
             if (trafficDebounceRef.current) {
                 clearTimeout(trafficDebounceRef.current);
                 trafficDebounceRef.current = null;
@@ -642,13 +678,33 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         };
     }, [streamReady]);
 
-    // Handle scene loading events via handleCustomEvent (Events 2.0 in Omniverse 109.0.2)
+    // Handle scene loading and loading-phase events (Events 2.0; backend sends loading.phase for each step)
     const handleSceneEvents = useCallback((event: any) => {
         try {
             if (event.event_type === 'scene.loading') {
                 setSceneLoading(true);
+                setLoadingPhase((p) => ({ phase: 'loading', message: p.message || 'Loading scene...' }));
             } else if (event.event_type === 'scene.loaded') {
+                if (sceneLoadedTimeoutRef.current) {
+                    window.clearTimeout(sceneLoadedTimeoutRef.current);
+                    sceneLoadedTimeoutRef.current = null;
+                }
+                sceneLoadedOnceRef.current = true;
                 setSceneLoading(false);
+                setLoadingPhase({ phase: 'ready', message: 'Ready' });
+            } else if (event.event_type === 'loading.phase') {
+                const payload = event.payload || {};
+                const phase = String(payload.phase || 'idle');
+                const message = String(payload.message || phase);
+                setLoadingPhase({ phase, message });
+                if (phase === 'ready') {
+                    sceneLoadedOnceRef.current = true;
+                    if (sceneLoadedTimeoutRef.current) {
+                        window.clearTimeout(sceneLoadedTimeoutRef.current);
+                        sceneLoadedTimeoutRef.current = null;
+                    }
+                    setSceneLoading(false);
+                }
             }
         } catch {}
     }, []);
@@ -743,7 +799,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 {/* Interaction boxes: hidden during scene load to avoid showing stale/transient boxes */}
                 <InteractionBoxesOverlay update={sceneLoading ? null : uiInteractionBoxes} videoElementId="remote-video" />
 
-                {/* Scene Loading Overlay */}
+                {/* Scene Loading Overlay - shows backend loading phase for clarity and debugging */}
                 {sceneLoading && (
                     <div style={{
                         position: 'absolute',
@@ -770,10 +826,31 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                         }}></div>
                         <div style={{
                             fontSize: '16px',
-                            fontWeight: 500
+                            fontWeight: 500,
+                            textAlign: 'center',
+                            marginBottom: loadingPhase.message.includes('longer than expected') ? 12 : 0
                         }}>
-                            Loading scene...
+                            {loadingPhase.message || 'Loading scene...'}
                         </div>
+                        {(loadingPhase.message.includes('longer than expected') || loadingPhase.phase === 'waiting') && (
+                            <button
+                                type="button"
+                                onClick={handleRerequestSceneStatus}
+                                style={{
+                                    marginTop: 12,
+                                    padding: '8px 16px',
+                                    backgroundColor: '#76b900',
+                                    color: '#000',
+                                    border: 'none',
+                                    borderRadius: 4,
+                                    fontSize: 14,
+                                    fontWeight: 600,
+                                    cursor: 'pointer'
+                                }}
+                            >
+                                Re-request scene status
+                            </button>
+                        )}
                         <style>{`
                             @keyframes spin {
                                 0% { transform: rotate(0deg); }

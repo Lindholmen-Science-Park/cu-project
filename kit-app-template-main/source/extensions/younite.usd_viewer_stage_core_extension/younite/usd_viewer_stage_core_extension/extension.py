@@ -2,6 +2,7 @@ import omni.ext
 
 from .runtime_config_service import configure_runtime
 from .stage_loading import LoadingManager
+from .stage_loading_phase import stage_loading_phase, PHASE_READY
 from .stage_management import StageManager
 from .stage_readiness import stage_readiness
 from .stage_watcher import StageWatcher
@@ -156,6 +157,11 @@ class StageCoreExtension(omni.ext.IExt):
         try:
             if not stage_readiness.is_initialized():
                 stage_readiness.mark_initialized()
+        except Exception:
+            pass
+
+        try:
+            stage_loading_phase.set_phase(PHASE_READY, "Ready")
         except Exception:
             pass
 

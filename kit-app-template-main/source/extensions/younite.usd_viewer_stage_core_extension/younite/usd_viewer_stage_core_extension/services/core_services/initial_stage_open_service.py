@@ -115,6 +115,15 @@ class InitialStageOpenService:
             except Exception:
                 pass
 
+            try:
+                from younite.usd_viewer_stage_core_extension.stage_loading_phase import (
+                    stage_loading_phase,
+                    PHASE_OPENING_STAGE,
+                )
+                stage_loading_phase.set_phase(PHASE_OPENING_STAGE, "Opening scene...")
+            except Exception:
+                pass
+
             print(f"[stage_core] opening initial stage: {stage_url}")
 
             try:

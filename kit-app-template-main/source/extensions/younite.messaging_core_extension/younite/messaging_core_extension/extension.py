@@ -20,6 +20,8 @@ class MessagingCoreExtension(omni.ext.IExt):
             # Scene lifecycle
             "scene.loaded",
             "scene.loading",
+            # Loading phase (step-by-step for client UI and debugging)
+            "loading.phase",
             # Stage loading/progress
             "openedStageResult",
             "updateProgressAmount",
