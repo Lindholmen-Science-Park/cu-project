@@ -317,7 +317,7 @@ const UIControls: React.FC<UIControlsProps> = ({
                                     </button>
 
                                     <div className="controls-menu-subsection">
-                                        <h4 className="controls-subtitle fog-title">Simple Fog</h4>
+                                        <h4 className="controls-subtitle fog-title">Fog</h4>
                                         <div className="fog-control">
                                             <div className="fog-slider-container">
                                                 <input

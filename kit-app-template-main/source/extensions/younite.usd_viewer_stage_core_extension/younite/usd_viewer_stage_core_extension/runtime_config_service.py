@@ -28,18 +28,6 @@ def enable_optional_extensions() -> None:
     enable_extension_if_present("omni.kit.window.viewport_navigation")
     enable_extension_if_present("omni.kit.streamclient.webrtc")
     enable_extension_if_present("omni.kit.livestream.webrtc")
-    enable_fog_extensions()
-
-
-def enable_fog_extensions() -> None:
-    """Enable common fog/post-process extensions when present."""
-    for name in (
-        "omni.kit.postprocess.fog",
-        "omni.kit.postprocess.core",
-        "omni.kit.post.fx",
-        "omni.kit.simplefog",
-    ):
-        enable_extension_if_present(name)
 
 
 def apply_streaming_input_settings(settings=None) -> None:
