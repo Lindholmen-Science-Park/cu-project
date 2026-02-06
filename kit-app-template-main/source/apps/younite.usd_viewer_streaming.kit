@@ -213,23 +213,9 @@ dlssg.enabled=true  # Enable DLSS for better performance and quality
 scenedb.forceMaxTLASInstancesLimit = 500000  # Increased TLAS instances
 scenedb.instanceBudget = 250000  # Increased scene database instances
 
-[settings.gpu]
-# GPU sharing settings for UE5 compatibility
-sharing.enabled = true  # Enable GPU sharing with UE5
-sharing.mode = "cooperative"  # Cooperative sharing mode
-sharing.maxMemoryUsage = 0.15  # Limit to 15% of GPU memory
-contextSharing = true  # Enable GPU context sharing
-asyncOperations = true  # Enable async GPU operations
-
 [settings.rtx.hydra]
-# High-quality GPU settings for better model quality
-geometrystreaming.gpuBudgetMB = 2048  # Increased to 2GB for better quality
-geometrystreaming.instanceBudget = 500000  # 5x more instances for better detail
-enableGPUSharing = false  # Disable GPU sharing for better quality
-gpuSharingMode = "exclusive"  # Exclusive GPU access for better quality
-maxGPUMemoryUsage = 0.6  # Increased to 60% of total GPU memory
-enableAsyncGPU = true  # Enable async GPU operations
-gpuContextSharing = false  # Disable context sharing for better quality
+# RTX Geometry Streaming settings (only active when geometry streaming is enabled)
+geometrystreaming.instanceBudget = 500000  # Max instances to render
 
 [settings.rtx.post]
 aa.op = 3
@@ -281,33 +267,6 @@ externalBuild = true
 [template]
 type = "ApplicationTemplate" # Repo Template Metadata
 
-# UJITSO Geometry Streaming Settings - PROPER DISTANCE-BASED LOD (Documented Parameters Only)
-UJITSO.enabled = true  # Enable UJITSO client
-persistent.UJITSO.geometry = true  # Enable geometry streaming
-UJITSO.geometrystreaming.LODAutogenerate = true  # Auto-generate LODs
-UJITSO.geometrystreaming.LODReductionPerLevel = 0.15  # 15% reduction per LOD level (balanced)
-UJITSO.geometrystreaming.LODStopAtVertexCount = 5000  # Stop LOD generation at 5000 vertices (standard threshold)
-UJITSO.geometrystreaming.forceLODGeneration = false  # Don't force LOD generation for simple objects
-UJITSO.geometrystreaming.minLODDistance = 50.0  # Start LOD at 50 units (keep close objects detailed)
-UJITSO.geometrystreaming.maxLODDistance = 1000.0  # Maximum LOD distance (standard range)
-UJITSO.geometrystreaming.LODMaxLevels = 4  # Standard LOD levels
-UJITSO.geometrystreaming.LODBias = 2.0  # Strong bias towards higher quality LODs (keep close objects detailed)
-
-livestream.idleTimeout = 30000  # 30 seconds idle timeout
-livestream.enableIdleRecovery = true  # Enable idle state recovery
-livestream.idleRecoveryDelay = 2000  # Delay before idle recovery
-# Server stability settings
-crashreporter.enabled = true  # Enable crash reporting for debugging
-crashreporter.compressDumpFiles = true  # Compress crash dumps
-crashreporter.data.experience = "Younite USD Viewer Streaming"  # Crash report identifier
-# Memory management - Optimized for UE5 coexistence
-memory.poolSize = 512  # MB - Reduced memory pool size
-memory.maxAllocations = 5000  # Reduced maximum allocations
-# Error handling
-errorHandling.enabled = true  # Enable error handling
-errorHandling.maxRetries = 3  # Maximum retries for failed operations
-errorHandling.retryDelay = 1000  # Delay between retries in ms
-
 [settings.app.livestream]
 maxPushStreamDataAttempts = 5  # Increased attempts to push stream data
 # webrtcEtli = false  # Disable ETLI to reduce error logging (deprecated)
@@ -357,32 +316,9 @@ fogEndDist = 20000.0   # 200 meters in world units
 fogColor = [0.75, 0.75, 0.75]
 fogColorIntensity = 0.0  # Start at 0 intensity
 
-[settings.rtx]
-
 [settings.app.rendergraph]
-# Multi-user renderer optimizations
-maxFramesInFlight = 3  # Increased for multiple concurrent users
-maxFramesInQueue = 8  # Increased queue size for better buffering
-enableAsyncRendering = true  # Enable async rendering for better performance
-enableFramePacing = true  # Enable frame pacing for consistent FPS
-targetFPS = 60  # Target FPS for game-like experience
-enableAdaptiveRendering = true  # Enable adaptive rendering based on load
+maxFramesInFlight = 3  # Allow more frames in flight for streaming
 
-# Path Tracing Settings - Documented Parameters Only
-rtx.pathtracing.spp = 1  # Samples per pixel per frame
-rtx.pathtracing.totalSpp = 256  # Total accumulation cap (reduced from 1024)
-rtx.pathtracing.maxBounces = 6  # Reduced from 8 for better performance
-rtx.pathtracing.fireflyFilter.enabled = true  # Enable firefly filtering
-
-[settings.exts."omni.kit.renderer.core"]
-present.enabled = true  # Enable the present thread
-present.presentAfterRendering = true  # Ensure the present thread waits for the rendering to complete
-# Renderer stability settings
-renderer.enableErrorRecovery = true  # Enable error recovery for renderer
-renderer.maxErrorRecoveryAttempts = 3  # Maximum error recovery attempts
-renderer.errorRecoveryTimeout = 5000  # Error recovery timeout in ms
-
-# Using direct WebRTC data channel with Events 2.0 - no deprecated messaging extension needed
 
 [settings.exts."omni.kit.livestream.webrtc"]
 # Multi-user WebRTC plugin settings for game-like environment
@@ -397,25 +333,7 @@ bufferSize = 2048  # Increased buffer size for multiple streams
 enableConnectionPooling = true  # Enable connection pooling
 connectionPoolSize = 64  # Pool size for multiple users
 enableSessionIsolation = true  # Enable session isolation for user privacy
-dynamicResize = true  # Enable dynamic resize to handle resolution changes (e.g., when OS resizes window or viewport resolution changes)
-
-
-# GPU Budget Priority Settings (balance textures vs geometry)
-/rtx/resourcemanager/gpuBudgetPriority = 0.5  # 50% priority for textures
-/rtx/hydra/geometrystreaming/gpuBudgetPriority = 0.5  # 50% priority for geometry
-
-# RTX Geometry Streaming Settings - Documented Parameters Only
-rtx.hydra.geometrystreaming.enabled = true  # Enable RTX Geometry Streaming
-rtx.hydra.geometrystreaming.instanceBudget = 1000000  # 1M instances as recommended baseline
-rtx.hydra.geometrystreaming.gpuBudgetPriority = 0.5  # 50/50 split as recommended
-
-# Streaming Request Pacing (helps hitching during loads)
-/rtx-transient/resourcemanager/texturestreaming/memoryBudget = 0.6  # 60% VRAM for textures
-/rtx-transient/resourcemanager/texturestreaming/streamingBudgetMB = 200  # 200 MB per request
-/rtx-transient/hydra/geometrystreaming/streamingBudgetMB = 250  # 250 MB per geometry request
-
-# Note: Path Tracing settings are defined earlier in [settings.app.rendergraph] section
-# Only documented RTX and UJITSO parameters are used
+dynamicResize = true  # Enable dynamic resize to handle resolution changes
 
 # Warning suppression settings
 [settings.warnings]
@@ -429,50 +347,6 @@ suppressIObjectWarnings = true
 suppressUJITSOWarnings = true
 suppressNVMLWarnings = true
 suppressArchitectureWarnings = true
-
-# System stability settings - Optimized for UE5 coexistence
-[settings.system]
-# Process management - Reduced for UE5 coexistence
-process.maxMemoryUsage = 4096  # MB - Reduced to 4GB to leave room for UE5
-process.enableMemoryMonitoring = true  # Enable memory monitoring
-process.memoryCleanupThreshold = 0.6  # Earlier cleanup for stability
-process.enableGarbageCollection = true  # Enable automatic garbage collection
-process.gcInterval = 15000  # More frequent GC every 15 seconds
-# Thread management - Reduced for UE5 coexistence
-threading.maxWorkerThreads = 8  # Reduced worker threads to leave room for UE5
-threading.enableThreadPooling = true  # Enable thread pooling
-threading.threadPoolSize = 6  # Reduced thread pool size
-threading.enableAsyncProcessing = true  # Enable async processing
-# Error handling
-system.enableExceptionHandling = true  # Enable system exception handling
-system.maxExceptionRetries = 2  # Allow 2 retries for better reliability
-system.exceptionTimeout = 3000  # Faster exception timeout
-# Log level control - Enable verbose logging for debugging
-system.logLevel = "verbose"  # Enable verbose logging for debugging
-system.enableErrorLogging = true  # Enable error logging for monitoring
-# Suppress deprecation warnings
-system.suppressDeprecationWarnings = true  # Suppress deprecation warnings
-system.suppressEventStreamWarnings = true  # Suppress event stream warnings
-system.suppressMessageBusWarnings = true  # Suppress message bus warnings
-# Carb-specific warning suppression
-carb.suppressDeprecationWarnings = true  # Suppress carb deprecation warnings
-carb.suppressEventStreamWarnings = true  # Suppress carb event stream warnings
-carb.suppressMessageBusWarnings = true  # Suppress carb message bus warnings
-carb.suppressPythonWarnings = true  # Suppress carb python warnings (IObject conversion)
-
-# Console severity filtering to suppress warnings (dev profile only)
-[settings.app.console]
-minSeverity = "error"  # Only show errors, suppress warnings
-
-# Additional carb warning suppression
-[settings.carb]
-suppressDeprecationWarnings = true
-suppressEventStreamWarnings = true
-suppressMessageBusWarnings = true
-suppressPythonWarnings = true
-suppressIObjectWarnings = true  # Suppress IObject conversion warnings
-
-# Messaging extension removed - using Events 2.0 directly
 
 # MDL compiler warning suppression  
 [settings.exts."rtx.neuraylib.plugin"]
@@ -502,28 +376,6 @@ logLevel = "error"  # Only log errors, not warnings
 # Enable event tracing for WebRTC to see actual event names
 [settings.exts."omni.kit.livestream.app"]
 primaryStream.enableEventTracing = true  # Enable event tracing to see actual event names
-# Session management for game-like environment
-system.enableSessionManagement = true  # Enable session management
-system.maxSessions = 50  # Maximum concurrent sessions
-system.sessionTimeout = 300000  # 5 minute session timeout
-system.enableUserIsolation = true  # Enable user isolation
-system.sessionCleanupInterval = 60000  # Cleanup inactive sessions every minute
-system.enableSessionPersistence = false  # Disable persistence for game-like experience
-system.sessionHeartbeatInterval = 30000  # Heartbeat every 30 seconds
-
-# Game-like environment optimizations
-[settings.game]
-# Performance optimizations for real-time gaming
-enableLowLatencyMode = true  # Enable low latency mode
-targetLatency = 50  # Target latency in milliseconds
-enableFrameSkipping = true  # Enable frame skipping for performance
-maxFrameSkip = 2  # Maximum frames to skip
-enableAdaptiveQuality = true  # Enable adaptive quality based on connection
-# User experience settings
-enableQuickStart = true  # Enable quick start for faster loading
-enableBackgroundProcessing = false  # Disable background processing for performance
-enableResourcePreloading = true  # Enable resource preloading
-preloadTimeout = 10000  # Preload timeout in milliseconds
 
 [settings.app.extensions]
 registryEnabled = true

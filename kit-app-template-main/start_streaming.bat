@@ -1,6 +1,6 @@
 @echo off
 setlocal enabledelayedexpansion
-echo Starting Younite USD Viewer Streaming (No Geometry Streaming)...
+echo Starting Younite USD Viewer Streaming...
 echo =============================================================
 
 REM Optional scene argument handling (inherited from startstream.bat or passed as %~1)
@@ -39,8 +39,8 @@ if %ERRORLEVEL% neq 0 (
 echo Build completed successfully!
 echo.
 
-echo Launching USD Viewer Streaming without any geometry streaming...
-echo All buildings will be at full detail.
+echo Launching USD Viewer Streaming with RTX Geometry Streaming...
+echo UJITSO LOD disabled (full-quality geometry for walkthrough experience).
 echo.
 
 REM Set the trained model to use
@@ -54,7 +54,7 @@ call repo.bat launch younite.usd_viewer_streaming.kit -- ^
  --enable-crash-reporter ^
  --enable-memory-monitoring ^
  --enable omni.ujitso.client ^
- --/rtx/hydra/geometrystreaming/enabled=false ^
+ --/rtx/hydra/geometrystreaming/enabled=true ^
  --/UJITSO/enabled=false ^
  --/persistent/UJITSO/geometry=false
 
