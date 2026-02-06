@@ -210,8 +210,24 @@ class PhysxBootstrap:
 
             if hasattr(h, "_pending_spawn_rotation") and h._pending_spawn_rotation:
                 spawn_point_prim, player_path = h._pending_spawn_rotation
-                h._track_task(asyncio.ensure_future(self.apply_rotation_after_cct_init(player_path, spawn_point_prim)))
                 h._pending_spawn_rotation = None
+                # Single placement path: use TeleportService when available (init + scene switch).
+                try:
+                    from younite.usd_viewer_stage_core_extension.teleport_registry import get_teleport_service
+                    from younite.usd_viewer_stage_core_extension.services.core_services.world_conventions import DEFAULT_PLAYER_SPAWNPOINT_NAME
+                    teleport = get_teleport_service()
+                    if teleport:
+                        async def _place_via_teleport():
+                            for _ in range(3):
+                                await kit_app.get_app().next_update_async()
+                            t = get_teleport_service()
+                            if t and t.teleport_to_spawn_point(DEFAULT_PLAYER_SPAWNPOINT_NAME):
+                                print("✓ Initial/scene-switch placement via TeleportService")
+                        h._track_task(asyncio.ensure_future(_place_via_teleport()))
+                    else:
+                        h._track_task(asyncio.ensure_future(self.apply_rotation_after_cct_init(player_path, spawn_point_prim)))
+                except Exception:
+                    h._track_task(asyncio.ensure_future(self.apply_rotation_after_cct_init(player_path, spawn_point_prim)))
 
             try:
                 import omni.kit.viewport.utility as vp_utils

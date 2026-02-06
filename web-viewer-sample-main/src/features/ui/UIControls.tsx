@@ -163,7 +163,7 @@ const UIControls: React.FC<UIControlsProps> = ({
                                 <button
                                     className="controls-menu-button"
                                     onClick={() => {
-                                        try { onSceneSwitch && onSceneSwitch('main_scene'); } catch {}
+                                        try { onSceneSwitch && onSceneSwitch('main_scene.usda'); } catch {}
                                         setIsMenuOpen(false);
                                     }}
                                 >
@@ -173,7 +173,7 @@ const UIControls: React.FC<UIControlsProps> = ({
                                 <button
                                     className="controls-menu-button"
                                     onClick={() => {
-                                        try { onSceneSwitch && onSceneSwitch('test_scene'); } catch {}
+                                        try { onSceneSwitch && onSceneSwitch('test_scene.usda'); } catch {}
                                         setIsMenuOpen(false);
                                     }}
                                 >
@@ -183,7 +183,7 @@ const UIControls: React.FC<UIControlsProps> = ({
                                 <button
                                     className="controls-menu-button"
                                     onClick={() => {
-                                        try { onSceneSwitch && onSceneSwitch('test_scene_nav_mesh'); } catch {}
+                                        try { onSceneSwitch && onSceneSwitch('test_scene_nav_mesh.usda'); } catch {}
                                         setIsMenuOpen(false);
                                     }}
                                 >
@@ -193,7 +193,7 @@ const UIControls: React.FC<UIControlsProps> = ({
                                 <button
                                     className="controls-menu-button"
                                     onClick={() => {
-                                        try { onSceneSwitch && onSceneSwitch('test_scene_camera_data'); } catch {}
+                                        try { onSceneSwitch && onSceneSwitch('test_scene_camera_data.usda'); } catch {}
                                         setIsMenuOpen(false);
                                     }}
                                 >
@@ -203,7 +203,7 @@ const UIControls: React.FC<UIControlsProps> = ({
                                 <button
                                     className="controls-menu-button"
                                     onClick={() => {
-                                        try { onSceneSwitch && onSceneSwitch('test_scene_interactions'); } catch {}
+                                        try { onSceneSwitch && onSceneSwitch('test_scene_interactions.usda'); } catch {}
                                         setIsMenuOpen(false);
                                     }}
                                 >

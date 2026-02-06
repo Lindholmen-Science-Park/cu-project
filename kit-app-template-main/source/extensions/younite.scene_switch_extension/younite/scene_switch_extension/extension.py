@@ -1,6 +1,7 @@
 import asyncio
 import os
 from pathlib import Path
+from typing import Optional
 
 import omni.ext
 
@@ -9,8 +10,14 @@ class SceneSwitchExtension(omni.ext.IExt):
     """
     Optional scene switching extension.
 
-    Listens to `switchScene` and opens the requested stage path (or alias).
+    Listens to `switchScene` and opens the requested stage path (suffix under ./source/data/scenes/).
     It also resets readiness settings so StageCore/PlayerCore can re-initialize.
+
+    Scene switch does not call TeleportService directly. After the new stage opens,
+    the same bootstrap path as first load runs: StageWatcher sets readyForPlayer,
+    PlayerCore runs PhysxBootstrap. PhysxBootstrap creates the player and then
+    performs a single placement via TeleportService (from the stage_core registry),
+    so initial load and scene switch both use one placement path.
     """
 
     PLAYER_READY_SETTING = "/younite/player/ready"
@@ -83,16 +90,14 @@ class SceneSwitchExtension(omni.ext.IExt):
         except Exception:
             pass
 
-    def _resolve_stage_path(self, target: str) -> str:
         try:
-            aliases = {
-                "main_scene": "./source/data/scenes/main_scene.usda",
-                "test_scene_nav_mesh": "./source/data/scenes/test_scene_nav_mesh.usda",
-                "test_scene": "./source/data/scenes/test_scene.usda",
-                "test_scene_camera_data": "./source/data/scenes/test_scene_camera_data.usda",
-                "test_scene_interactions": "./source/data/scenes/test_scene_interactions.usda",
-            }
-            path_str = aliases.get(target, target)
+            # Normalize: strip slashes, use forward slashes, disallow path traversal
+            suffix = (target or "").strip().replace("\\", "/").lstrip("/")
+            if ".." in suffix or suffix.startswith("/"):
+                print(f"[scene_switch] ❌ Invalid path suffix (no '..' or absolute paths): {target!r}")
+                return None
+
+            path_str = (self.SCENES_BASE.rstrip("/") + "/" + suffix).replace("//", "/")
             try:
                 import carb.tokens
 
@@ -107,9 +112,24 @@ class SceneSwitchExtension(omni.ext.IExt):
                     p = p.resolve()
                 except Exception:
                     p = Path(os.getcwd()) / path_str
+
+            base_resolved = (Path(os.getcwd()) / self.SCENES_BASE).resolve()
+            p = p.resolve()
+            # Ensure result stays under scenes base (path traversal safety)
+            try:
+                p.relative_to(base_resolved)
+            except (ValueError, OSError):
+                print(f"[scene_switch] ❌ Path escapes scenes directory: {target!r}")
+                return None
+
+            if not p.is_file():
+                print(f"[scene_switch] ❌ Scene file not found: {p}")
+                return None
+
             return str(p)
-        except Exception:
-            return target
+        except Exception as e:
+            print(f"[scene_switch] ❌ Failed to resolve path for {target!r}: {e}")
+            return None
 
     def _reset_readiness_settings(self):
         try:
@@ -127,6 +147,8 @@ class SceneSwitchExtension(omni.ext.IExt):
             import carb.eventdispatcher as _ed
 
             resolved = self._resolve_stage_path(target)
+            if resolved is None:
+                return
             print(f"[scene_switch] Switching scene to: {resolved}")
 
             try:

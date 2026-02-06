@@ -75,6 +75,11 @@ class StageCoreExtension(omni.ext.IExt):
         # Stage-owned feature services
         self._fog = FogService()
         self._teleport = TeleportService()
+        try:
+            from .teleport_registry import set_teleport_service
+            set_teleport_service(self._teleport)
+        except Exception:
+            pass
         self._camera = CameraService(self._stage_manager, teleport_service=self._teleport)
 
         # Core services (split out of this extension)
@@ -260,6 +265,11 @@ class StageCoreExtension(omni.ext.IExt):
         self._stage_manager = None
 
         self._fog = None
+        try:
+            from .teleport_registry import set_teleport_service
+            set_teleport_service(None)
+        except Exception:
+            pass
         self._teleport = None
         self._camera = None
 
