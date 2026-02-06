@@ -63,7 +63,7 @@ class FeatureCommandsService:
             payload = normalize_event_payload(getattr(event, "payload", None) or {})
             enabled = bool(payload.get("enabled", True))
             intensity = float(payload.get("intensity", 1.0))
-            self._fog.set_fog(enabled=enabled, intensity=intensity, mode="auto")
+            self._fog.set_fog(enabled=enabled, intensity=intensity)
         except Exception:
             pass
 
