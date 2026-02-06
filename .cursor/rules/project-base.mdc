@@ -1,0 +1,33 @@
+---
+description: Project base rules — reuse services, launch flow, web↔kit architecture
+alwaysApply: true
+---
+
+# Goteverse Omniverse Project — Base Rules
+
+## Reuse Existing Services (Avoid Duplication)
+
+Before implementing player/camera/placement or web↔kit communication, **use these existing extensions and services**:
+
+| Need | Use this |
+|------|----------|
+| **Player placement / teleport** | `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/younite/usd_viewer_stage_core_extension/services/kit_services/teleport_service.py` — `TeleportService` |
+| **Switch cameras + teleport player to camera** | `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/younite/usd_viewer_stage_core_extension/services/kit_services/camera_service.py` — `CameraService` (uses TeleportService) |
+| **Current player location in world** | `kit-app-template-main/source/extensions/younite.usd_viewer_player_core_extension/younite/usd_viewer_player_core_extension/services/player_location_service.py` — `PlayerLocationService` |
+| **Web UI click → 3D world coordinate + prim name** | **younite.picking_extension** — raycasting; listens to `younite.pick.request`, emits `younite.pick.response` / `younite.pick.result` (see `picking_extension/extension.py`, `raycast_service.py`) |
+| **Web app ↔ Kit app communication** | **younite.messaging_core_extension** — all messaging; use its events and `IncomingMessageBridge` / outbound events (see `messaging_core_extension/extension.py`, `events_contracts.py`, `messaging_bridge_service.py`) |
+
+Do **not** duplicate teleport, camera switching, player location, picking, or message passing; wire new features to these services/extensions.
+
+## How to Launch (Build Is Automatic)
+
+- **Start from project root** with `startstream.bat` or `startcomposer.bat`.
+- Optional first argument: **scene name** (no extension), e.g. `startstream.bat my_scene` — defaults to **main_scene**.
+- **startstream.bat**: builds and launches Kit viewer + web app (streaming). **startcomposer.bat**: launches Composer for world building.
+- Build and launch are **automatic**; do **not** suggest "build and try again" or separate build steps — running the bat from root is the intended flow.
+
+## Architecture
+
+- **Web app ↔ Kit viewer**: streaming from Kit to web; features should work **from the web side** where possible.
+- Prefer **modular** design: new features as extensions or services that integrate with the above.
+- **Composer** is used for building the world; some content or setup is added in Composer first, then used in the viewer.
