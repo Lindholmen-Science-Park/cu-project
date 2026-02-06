@@ -20,6 +20,7 @@ class SceneSwitchExtension(omni.ext.IExt):
     so initial load and scene switch both use one placement path.
     """
 
+    SCENES_BASE = "./source/data/scenes"
     PLAYER_READY_SETTING = "/younite/player/ready"
     READY_FOR_PLAYER_SETTING = "/younite/player/readyForPlayer"
     APP_READY_SETTING = "/younite/app/ready"
@@ -90,6 +91,8 @@ class SceneSwitchExtension(omni.ext.IExt):
         except Exception:
             pass
 
+    def _resolve_stage_path(self, target: str) -> Optional[str]:
+        """Resolve a scene name/suffix into an absolute file path under SCENES_BASE."""
         try:
             # Normalize: strip slashes, use forward slashes, disallow path traversal
             suffix = (target or "").strip().replace("\\", "/").lstrip("/")
