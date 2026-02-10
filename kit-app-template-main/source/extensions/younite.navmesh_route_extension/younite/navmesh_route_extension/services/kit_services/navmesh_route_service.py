@@ -82,21 +82,66 @@ class _RouteInstance:
         try:
             import omni.anim.navigation.core as nav_module
             inav = nav_module.acquire_interface()
-            if not inav or not hasattr(inav, "is_navmesh_baking"):
+            if not inav:
                 return True
 
-            if not inav.is_navmesh_baking():
-                return True
+            # If a bake is already in progress, wait for it to finish
+            if hasattr(inav, "is_navmesh_baking") and inav.is_navmesh_baking():
+                print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] ⏳ NavMesh bake already in progress, waiting...")
+                for frame in range(max_wait_frames):
+                    await kit_app.get_app().next_update_async()
+                    if not inav.is_navmesh_baking():
+                        print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] ✓ NavMesh bake completed")
+                        return True
+                    if frame % 60 == 0 and frame > 0:
+                        print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] ⏳ Waiting for navmesh bake... ({frame/60:.1f}s)")
+                return False
 
-            for frame in range(max_wait_frames):
-                await kit_app.get_app().next_update_async()
-                if not inav.is_navmesh_baking():
+            # No navmesh available and no bake in progress -> trigger bake automatically
+            navmesh = inav.get_navmesh()
+            if not navmesh:
+                print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] 🔧 No baked NavMesh found — triggering auto-bake...")
+                try:
+                    if hasattr(inav, "start_navmesh_baking"):
+                        inav.start_navmesh_baking()
+                    elif hasattr(inav, "bake"):
+                        inav.bake()
+                    elif hasattr(inav, "bake_navmesh"):
+                        inav.bake_navmesh()
+                    else:
+                        print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] ⚠️ No bake API found on navigation interface")
+                        return True
+                except Exception as e:
+                    print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] ⚠️ Auto-bake trigger failed: {e}")
                     return True
-                if frame % 60 == 0 and frame > 0:
-                    print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] ⏳ Waiting for navmesh bake... ({frame/60:.1f}s)")
 
-            return False
-        except Exception:
+                # Wait a few frames for baking to start
+                for _ in range(10):
+                    await kit_app.get_app().next_update_async()
+
+                # Wait for baking to complete
+                for frame in range(max_wait_frames):
+                    await kit_app.get_app().next_update_async()
+                    is_baking = hasattr(inav, "is_navmesh_baking") and inav.is_navmesh_baking()
+                    if not is_baking:
+                        # Verify navmesh is now available
+                        nm = inav.get_navmesh()
+                        if nm:
+                            print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] ✓ NavMesh auto-bake completed successfully")
+                            return True
+                        # Bake may not have started yet, give it more time
+                        if frame < 30:
+                            continue
+                        print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] ⚠️ Bake finished but no navmesh available")
+                        return False
+                    if frame % 60 == 0 and frame > 0:
+                        print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] ⏳ Auto-bake in progress... ({frame/60:.1f}s)")
+                print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] ⚠️ Auto-bake timed out")
+                return False
+
+            return True
+        except Exception as e:
+            print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] ⚠️ _wait_for_navmesh_ready exception: {e}")
             return True
 
     @staticmethod
