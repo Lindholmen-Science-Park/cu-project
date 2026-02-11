@@ -7,8 +7,8 @@
                 double radius = 500
             }
             dictionary Perspective = {
-                double3 position = (2440.9633015892973, 3520.129381655014, -8727.166839046715)
-                double3 target = (-1833.2991242960566, 2589.367711624144, -6469.00898827654)
+                double3 position = (-22821.103673514317, 13062.692493994167, -12983.015609495094)
+                double3 target = (-5005.345699113692, 4643.979560285421, -7147.277957308117)
             }
             dictionary Right = {
                 double3 position = (-50000, 0, 0)
@@ -444,310 +444,13 @@ def Xform "World"
         }
     }
 
-    def Xform "Xform" (
-        displayName = "Oak_tree"
-    )
-    {
-        double3 xformOp:rotateXYZ = (0, 0, 0)
-        double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (399550.0940817592, 2506.999999999989, 215581.4584296173)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-
-        def "Black_Oak" (
-            prepend payload = @../Assets/Black_Oak/Black_Oak.usd@
-        )
-        {
-            double xformOp:rotateX:unitsResolve = -90
-            float3 xformOp:rotateXYZ = (0, 0, 0)
-            float3 xformOp:scale = (1, 1, 1)
-            double3 xformOp:translate = (-410152.3125, -1995.2406005859375, -220351.5625)
-            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
-
-            over "Black_Oak_branch1_instancer"
-            {
-                rel material:binding (
-                    bindMaterialAs = "weakerThanDescendants"
-                )
-
-                over "Black_Oak_branch1" (
-                    prepend apiSchemas = ["MaterialBindingAPI"]
-                )
-                {
-                    rel material:binding = None
-                }
-            }
-
-            over "Looks"
-            {
-                over "TreeBark_7" (
-                    instanceable = false
-                )
-                {
-                }
-            }
-
-            def Xform "Group" (
-                kind = "group"
-            )
-            {
-                float3 xformOp:rotateXYZ = (0, 0, 0)
-                float3 xformOp:scale = (1, 1, 1)
-                double3 xformOp:translate = (0, 0, 0)
-                float3 xformOp:translate:pivot = (0, 0, 0)
-                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
-            }
-        }
-    }
-
-    def Xform "Xform_01" (
-        displayName = "Oak_tree"
-    )
-    {
-        double3 xformOp:rotateXYZ = (0, 0, 0)
-        double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (400202.8343772949, 2506.999999999989, 217859.75673616843)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-
-        def "Black_Oak" (
-            prepend payload = @../Assets/Black_Oak/Black_Oak.usd@
-        )
-        {
-            double xformOp:rotateX:unitsResolve = -90
-            float3 xformOp:rotateXYZ = (0, 0, 0)
-            float3 xformOp:scale = (1, 1, 1)
-            double3 xformOp:translate = (-410152.3125, -1995.2406005859375, -220351.5625)
-            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
-
-            over "Black_Oak_branch1_instancer"
-            {
-                rel material:binding (
-                    bindMaterialAs = "weakerThanDescendants"
-                )
-
-                over "Black_Oak_branch1" (
-                    prepend apiSchemas = ["MaterialBindingAPI"]
-                )
-                {
-                    rel material:binding = None
-                }
-            }
-
-            over "Looks"
-            {
-                over "TreeBark_7" (
-                    instanceable = false
-                )
-                {
-                }
-            }
-
-            def Xform "Group" (
-                kind = "group"
-            )
-            {
-                float3 xformOp:rotateXYZ = (0, 0, 0)
-                float3 xformOp:scale = (1, 1, 1)
-                double3 xformOp:translate = (0, 0, 0)
-                float3 xformOp:translate:pivot = (0, 0, 0)
-                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
-            }
-        }
-    }
-
-    def "Blue_Berry_Elder" (
-        prepend payload = @../Assets/Blue_Berry_Elder/Blue_Berry_Elder.usd@
-    )
-    {
-        double xformOp:rotateX:unitsResolve = -90
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (3398.6795269824365, 265.54150074737026, -7756.658242313044)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
-    }
-
-    def "Blue_Berry_Elder_01" (
-        prepend payload = @../Assets/Blue_Berry_Elder/Blue_Berry_Elder.usd@
-    )
-    {
-        double xformOp:rotateX:unitsResolve = -90
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (2828.5664913425308, 265.54150074737026, -7756.658242313044)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
-    }
-
-    def "Blue_Berry_Elder_02" (
-        prepend payload = @../Assets/Blue_Berry_Elder/Blue_Berry_Elder.usd@
-    )
-    {
-        double xformOp:rotateX:unitsResolve = -90
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (1981.2792502182433, 287.1591228813113, -7575.086048962015)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
-    }
-
-    def "Blue_Berry_Elder_03" (
-        prepend payload = @../Assets/Blue_Berry_Elder/Blue_Berry_Elder.usd@
-    )
-    {
-        double xformOp:rotateX:unitsResolve = -90
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (1343.141553415263, 287.1591228813113, -7434.604155669718)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
-    }
-
-    def "Blue_Berry_Elder_04" (
-        prepend payload = @../Assets/Blue_Berry_Elder/Blue_Berry_Elder.usd@
-    )
-    {
-        double xformOp:rotateX:unitsResolve = -90
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (701.8524174829467, 287.1591228813113, -7346.406579971363)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
-    }
-
-    def "Blue_Berry_Elder_05" (
-        prepend payload = @../Assets/Blue_Berry_Elder/Blue_Berry_Elder.usd@
-    )
-    {
-        double xformOp:rotateX:unitsResolve = -90
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-44.909372440423795, 287.15912288131403, -7354.692338707571)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
-    }
-
-    def "Blue_Berry_Elder_06" (
-        prepend payload = @../Assets/Blue_Berry_Elder/Blue_Berry_Elder.usd@
-    )
-    {
-        double xformOp:rotateX:unitsResolve = -90
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-683.0470692434037, 287.1591228813113, -7214.210445415274)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
-    }
-
-    def "Blue_Berry_Elder_07" (
-        prepend payload = @../Assets/Blue_Berry_Elder/Blue_Berry_Elder.usd@
-    )
-    {
-        double xformOp:rotateX:unitsResolve = -90
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-1324.3362051757204, 287.1591228813113, -7126.012869716918)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
-    }
-
-    def "Blue_Berry_Elder_08" (
-        prepend payload = @../Assets/Blue_Berry_Elder/Blue_Berry_Elder.usd@
-    )
-    {
-        double xformOp:rotateX:unitsResolve = -90
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-1906.7020912341895, 287.1591228813186, -6969.220123293651)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
-    }
-
-    def "Blue_Berry_Elder_09" (
-        prepend payload = @../Assets/Blue_Berry_Elder/Blue_Berry_Elder.usd@
-    )
-    {
-        double xformOp:rotateX:unitsResolve = -90
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-2544.8397880371695, 287.1591228813104, -6828.738230001354)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
-    }
-
-    def "Blue_Berry_Elder_10" (
-        prepend payload = @../Assets/Blue_Berry_Elder/Blue_Berry_Elder.usd@
-    )
-    {
-        double xformOp:rotateX:unitsResolve = -90
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-3186.1289239694843, 287.1591228813113, -6740.5406543029985)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
-    }
-
-    def "Blue_Berry_Elder_11" (
-        prepend payload = @../Assets/Blue_Berry_Elder/Blue_Berry_Elder.usd@
-    )
-    {
-        double xformOp:rotateX:unitsResolve = -90
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-3825.830298376811, 287.15912288132586, -6606.97339246599)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
-    }
-
-    def "Blue_Berry_Elder_12" (
-        prepend payload = @../Assets/Blue_Berry_Elder/Blue_Berry_Elder.usd@
-    )
-    {
-        double xformOp:rotateX:unitsResolve = -90
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-4463.967995179791, 287.1591228813104, -6466.491499173693)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
-    }
-
-    def "Blue_Berry_Elder_13" (
-        prepend payload = @../Assets/Blue_Berry_Elder/Blue_Berry_Elder.usd@
-    )
-    {
-        double xformOp:rotateX:unitsResolve = -90
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-5105.257131112104, 287.1591228813113, -6378.293923475338)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
-    }
-
-    def "Dogwood" (
-        prepend payload = @../Assets/Dogwood/Dogwood.usd@
-    )
-    {
-        double xformOp:rotateX:unitsResolve = -90
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-6741.738926053281, 567.8767700195312, 1801.121027273557)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
-    }
-
-    def "Japanese_Cherry" (
-        prepend payload = @../Assets/Japanese_Cherry/Japanese_Cherry.usd@
-    )
-    {
-        double xformOp:rotateX:unitsResolve = -90
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-6598.466465115781, 571.9348754882812, 2880.155695242307)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
-    }
-
-    def "Shumard_Oak" (
-        prepend payload = @../Assets/Shumard_Oak/Shumard_Oak.usd@
-    )
-    {
-        double xformOp:rotateX:unitsResolve = -90
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-6347.148105740781, 573.1321411132812, 4540.420343679807)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
-    }
-
     def "Skandinavium" (
         prepend payload = @../Assets/Skandinavium/Skandinavium.usda@
     )
     {
         float3 xformOp:rotateXYZ = (0, -81.4, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-102.82866925538201, -1043.5662026594116, 1512.3748926125081)
+        double3 xformOp:translate = (-102.8286692553829, -1006.9205317400684, 1512.3748926125006)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 
         over "Ground_Scand_ext" (
@@ -809,6 +512,11 @@ def Xform "World"
                     uniform token physics:approximation = "none"
                     bool physics:collisionEnabled = 1
                 }
+
+                over "LS_Black_Bollards"
+                {
+                    matrix4d xformOp:transform = ( (-0.11039819271012075, 3.433767948928435e-17, -0.9938874378149365, 0), (-2.0069227184421392e-17, 1, 3.677809428791632e-17, 0), (0.9938874378149365, 2.4006787925958822e-17, -0.11039819271012075, 0), (-8626.178711, 1419.6976855720645, 5211.24169900001, 1) )
+                }
             }
         }
 
@@ -859,8 +567,20 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, -81.4, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-102.82866925538201, -1103.146094066402, 1512.3748926125081)
+        double3 xformOp:translate = (-104.33510715185697, -993.1574001079275, 1502.4140344181783)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+
+        over "L_Glod_Around_Lights46"
+        {
+            float inputs:exposure = 0
+            float inputs:intensity = 1124.25
+        }
+
+        over "L_Glod_Around_Lights16"
+        {
+            float inputs:exposure = 0
+            float inputs:intensity = 933.8234
+        }
     }
 
     def Xform "PlayerSpawnPoint_01"
@@ -983,7 +703,7 @@ def "Render" (
                 uint omni:rtx:viewTile:limit = 4294967295
                 rel orderedVars = </Render/Vars/LdrColor>
                 custom bool overrideClipRange = 0
-                uniform int2 resolution = (1110, 445)
+                uniform int2 resolution = (1110, 632)
             }
         }
     }
@@ -1028,10 +748,10 @@ over "OmniverseKit_Persp" (
     float exposure:time = 0.02
     float focalLength = 18.147562
     float focusDistance = 400
-    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -4922.896855585027)
-    float3 xformOp:rotateXYZ = (169.10161, -297.84818, 180)
+    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -20550.712727488728)
+    float3 xformOp:rotateXYZ = (155.8168, -431.86325, 180)
     float3 xformOp:scale = (1, 1, 1)
-    double3 xformOp:translate = (2440.9633015892973, 3520.129381655014, -8727.166839046715)
+    double3 xformOp:translate = (-22821.103673514317, 13062.692493994167, -12983.015609495094)
     uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 }
 
