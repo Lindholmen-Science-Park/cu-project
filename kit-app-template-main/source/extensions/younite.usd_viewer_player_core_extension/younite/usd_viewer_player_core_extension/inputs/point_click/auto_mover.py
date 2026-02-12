@@ -187,8 +187,26 @@ class PointClickAutoMover:
                     cur_yaw = float(cur_rot[1])
                     cur_roll = float(cur_rot[2])
 
-                    # USD cameras look down -Z in local space, so negate Z to match "forward".
-                    target_yaw = math.degrees(math.atan2(-dir_x, -dir_z))
+                    # The camera is a child of the player capsule. cur_yaw is the
+                    # camera's LOCAL yaw, but the direction to the waypoint is in
+                    # world space.  Subtract the capsule's Y rotation so the
+                    # target is also in camera-local space.
+                    parent_yaw = 0.0
+                    try:
+                        _p_rot = xf.GetRotateXYZOp()
+                        if _p_rot and _p_rot.Get():
+                            # RotateXYZ stores (X, Y, Z) — Y at index 1
+                            parent_yaw = float(_p_rot.Get()[1])
+                        else:
+                            _p_rot = xf.GetRotateYXZOp()
+                            if _p_rot and _p_rot.Get():
+                                # RotateYXZ stores (Y, X, Z) — Y at index 0
+                                parent_yaw = float(_p_rot.Get()[0])
+                    except Exception:
+                        pass
+
+                    # World-space yaw toward waypoint, converted to camera-local.
+                    target_yaw = math.degrees(math.atan2(-dir_x, -dir_z)) - parent_yaw
                     delta = (target_yaw - cur_yaw + 180.0) % 360.0 - 180.0
                     max_step = float(self._turn_rate) * float(dt)
                     if abs(delta) > max_step:
