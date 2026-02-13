@@ -7,8 +7,8 @@
                 double radius = 500
             }
             dictionary Perspective = {
-                double3 position = (-22821.103673514317, 13062.692493994167, -12983.015609495094)
-                double3 target = (-5005.345699113692, 4643.979560285421, -7147.277957308117)
+                double3 position = (390520.0935032729, 23930.600087708975, 80088.30932533494)
+                double3 target = (417628.17443232087, -51486.94695343082, 192944.6565732914)
             }
             dictionary Right = {
                 double3 position = (-50000, 0, 0)
@@ -30,6 +30,8 @@
             dictionary "/World/Blue_Berry_Elder_01" = {
             }
             dictionary "/World/Blue_Berry_Elder_02" = {
+            }
+            dictionary "/World/CU_DT_8km2_Project_Scene" = {
             }
             dictionary "/World/Common_Apple" = {
             }
@@ -111,216 +113,8 @@ def Xform "World"
         custom bool app:cull:disabled = 0
         double3 xformOp:rotateXYZ = (0, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (415963.8675298071, 2013.1809020465407, 238779.82143316985)
+        double3 xformOp:translate = (843823.0731191076, 3719.8283935176514, 454026.1996135618)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-    }
-
-    def "City_tile_01" (
-        prepend payload = @../environment/city/City_tile_01/City_tile_01.usda@
-    )
-    {
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-426279.54379822436, -91.3319649394873, -220408.429316909)
-        double3 xformOp:translate:pivot = (414015.82176544715, 1731.6122973632812, 212315.378125)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
-
-        over "_0071_CU_DT_8km2_Terrain_Generation" (
-            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-        )
-        {
-            uniform token physics:approximation = "none"
-            bool physics:collisionEnabled = 1
-        }
-    }
-
-    def "City_tile_02" (
-        prepend payload = @../environment/city/City_tile_02/City_tile_02.usda@
-    )
-    {
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-426279.5437982245, -91.33196493949436, -220408.42931690905)
-        double3 xformOp:translate:pivot = (437497.27893386956, 971.6825561523438, 212320.5625)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
-
-        over "_0087_CU_DT_8km2_Terrain_Generation" (
-            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-        )
-        {
-            uniform token physics:approximation = "none"
-            bool physics:collisionEnabled = 1
-        }
-    }
-
-    def "City_tile_03" (
-        prepend payload = @../environment/city/City_tile_03/City_tile_03.usda@
-    )
-    {
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-426279.54379822436, -91.33196493946525, -220408.42931690902)
-        double3 xformOp:translate:pivot = (435909.02, 4785.855457763672, 237552.953125)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
-
-        over "_0086_CU_DT_8km2_Terrain_Generation" (
-            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-        )
-        {
-            uniform token physics:approximation = "none"
-            bool physics:collisionEnabled = 1
-        }
-    }
-
-    def "City_tile_04" (
-        prepend payload = @../environment/city/City_tile_04/City_tile_04.usda@
-    )
-    {
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-426279.5437982245, -91.33196493949436, -220408.42931690902)
-        double3 xformOp:translate:pivot = (412487.3876098103, 972.3499755859375, 239066.7734375)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
-
-        over "_0070_CU_DT_8km2_Terrain_Generation" (
-            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-        )
-        {
-            uniform token physics:approximation = "none"
-            bool physics:collisionEnabled = 1
-        }
-    }
-
-    def "City_tile_05" (
-        prepend payload = @../environment/city/City_tile_05/City_tile_05.usda@
-    )
-    {
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-426279.54379822436, -91.33196493891955, -220408.42931690908)
-        double3 xformOp:translate:pivot = (412808.785625, 2756.6342242431638, 187861.7109375)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
-    }
-
-    def "City_tile_06" (
-        prepend payload = @../environment/city/City_tile_06/City_tile_06.usda@
-    )
-    {
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-426279.54379822436, -91.33196493949436, -220408.42931690914)
-        double3 xformOp:translate:pivot = (437486.0625, 574.6743774414062, 187095.5859375)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
-    }
-
-    def "City_tile_07" (
-        prepend payload = @../environment/city/City_tile_07/City_tile_07.usda@
-    )
-    {
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-426279.54379822436, -91.33196493949436, -220408.42931690908)
-        double3 xformOp:translate:pivot = (462498.734375, 794.8864135742188, 187890.6328125)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
-    }
-
-    def "City_tile_08" (
-        prepend payload = @../environment/city/City_tile_08/City_tile_08.usda@
-    )
-    {
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-426279.54379822436, -91.33196493949436, -220408.42931690905)
-        double3 xformOp:translate:pivot = (462552.71875, 2126.8245544433594, 212477.8203125)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
-    }
-
-    def "City_tile_09" (
-        prepend payload = @../environment/city/City_tile_09/City_tile_09.usda@
-    )
-    {
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-426279.54379822436, -91.33196493949436, -220408.42931690905)
-        double3 xformOp:translate:pivot = (462111.66312499996, 152.3052978515625, 236758.7734375)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
-    }
-
-    def "City_tile_10" (
-        prepend payload = @../environment/city/City_tile_10/City_tile_10.usda@
-    )
-    {
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-426279.54379822436, -91.33196493949436, -220408.4293169088)
-        double3 xformOp:translate:pivot = (462618.921875, 579.3448486328125, 262505.890625)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
-    }
-
-    def "City_tile_11" (
-        prepend payload = @../environment/city/City_tile_11/City_tile_11.usda@
-    )
-    {
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-426279.54379822436, -91.33196493946525, -220408.4293169088)
-        double3 xformOp:translate:pivot = (437503.125, 5806.724208984375, 262854.81125)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
-    }
-
-    def "City_tile_12" (
-        prepend payload = @../environment/city/City_tile_12/City_tile_12.usda@
-    )
-    {
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-426279.54379822436, -91.33196493949436, -220408.4293169088)
-        double3 xformOp:translate:pivot = (412475.078125, 1555.1599731445312, 262386.521875)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
-    }
-
-    def "City_tile_13" (
-        prepend payload = @../environment/city/City_tile_13/City_tile_13.usda@
-    )
-    {
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-426279.54379822436, -91.33196493949436, -220408.42931690856)
-        double3 xformOp:translate:pivot = (386680.59375, 2825.707416534424, 259831.258125)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
-    }
-
-    def "City_tile_14" (
-        prepend payload = @../environment/city/City_tile_14/City_tile_14.usda@
-    )
-    {
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-426279.54379822436, -91.33196493949436, -220408.42931690897)
-        double3 xformOp:translate:pivot = (384951.224375, 1718.2337646484375, 239232.06937500002)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
-    }
-
-    def "City_tile_15" (
-        prepend payload = @../environment/city/City_tile_15/City_tile_15.usda@
-    )
-    {
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-426279.5437982245, -91.33196493949436, -220408.42931690905)
-        double3 xformOp:translate:pivot = (387865.96276307007, 2461.543388366699, 212497.1796875)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
-    }
-
-    def "City_tile_16" (
-        prepend payload = @../environment/city/City_tile_16/City_tile_16.usda@
-    )
-    {
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-426279.54379822436, -91.33196493949436, -220408.42931690914)
-        double3 xformOp:translate:pivot = (387504.75, 1367.8682556152344, 187499.328125)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
     }
 
     def Mesh "Water_body" (
@@ -343,7 +137,7 @@ def Xform "World"
         uniform token subdivisionScheme = "none"
         double3 xformOp:rotateXYZ = (0, 95.59120862776615, -0.7000000104308128)
         double3 xformOp:scale = (131.20939899386377, 1, 222.82462856262657)
-        double3 xformOp:translate = (-180.93716824089734, 474.82067465484215, 34465.630304617356)
+        double3 xformOp:translate = (427678.2684210601, 2181.4681661259538, 249712.0084850104)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -450,7 +244,7 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, -81.4, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-102.8286692553829, -1006.9205317400684, 1512.3748926125006)
+        double3 xformOp:translate = (427756.37692004564, 699.7269597310428, 216758.753073005)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 
         over "Ground_Scand_ext" (
@@ -567,7 +361,7 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, -81.4, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-104.33510715185697, -993.1574001079275, 1502.4140344181783)
+        double3 xformOp:translate = (427754.8704821491, 713.4900913631841, 216748.79221481067)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 
         over "L_Glod_Around_Lights46"
@@ -587,7 +381,7 @@ def Xform "World"
     {
         double3 xformOp:rotateXYZ = (0, -144.76279851329397, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-5940.4142675339945, 504.7491079155034, -5689.164853229047)
+        double3 xformOp:translate = (421918.791321767, 2211.396599386615, 209557.21332716342)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -595,7 +389,7 @@ def Xform "World"
     {
         double3 xformOp:rotateYXZ = (32.80000048875809, -173.20000258088112, -5.200000077486038)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-1007.3405206050438, 28897.659350295104, -45547.77614032034)
+        double3 xformOp:translate = (426851.865068696, 30604.30684176621, 169698.60204007215)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateYXZ", "xformOp:scale"]
     }
 
@@ -603,7 +397,7 @@ def Xform "World"
     {
         double3 xformOp:rotateXYZ = (0, -33.6, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (5476.479911759257, 554.0064986750767, 25791.922991487212)
+        double3 xformOp:translate = (433335.6855010603, 2260.6539901461883, 241038.30117187975)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -611,7 +405,7 @@ def Xform "World"
     {
         double3 xformOp:rotateXYZ = (0, -144.76279851329397, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-5940.4142675339945, 504.7491079155034, -5689.164853229047)
+        double3 xformOp:translate = (421918.791321767, 2211.396599386615, 209557.21332716342)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -621,7 +415,7 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (4092.094081759219, 0, 7092.458429617307)
+        double3 xformOp:translate = (431951.29967106023, 1706.6474914711116, 222338.83661000978)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -631,7 +425,7 @@ def Xform "World"
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (0, 5000, 0)
+        double3 xformOp:translate = (427859.205589301, 6706.647491471112, 215246.3781803925)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -650,8 +444,120 @@ def Xform "World"
         uniform token subdivisionScheme = "none"
         double3 xformOp:rotateXYZ = (0, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-2613.582763671875, 760.3260636889446, -1887.196533203125)
+        double3 xformOp:translate = (425245.62282562914, 2466.973555160056, 213359.18164718937)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def "CU_DT_8km2_Project_Scene" (
+        prepend payload = @../environment/city/Tiles/CU-DT-8km2.Project.Scene.usd@
+    )
+    {
+        double3 xformOp:rotateXYZ = (0, 0, 0)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:scale:unitsResolve = (100, 100, 100)
+        double3 xformOp:translate = (1225.02880859375, 1699.85888671875, -5106.455078125)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:scale:unitsResolve"]
+
+        over "Geometry"
+        {
+            over "_00053_CU_DT_8km2"
+            {
+                over "_00053_CU_DT_8km2_Buildings"
+                {
+                }
+            }
+
+            over "_00054_CU_DT_8km2"
+            {
+                over "_00054_CU_DT_8km2_Buildings"
+                {
+                }
+            }
+        }
+    }
+
+    def "legacy_buildings" (
+        prepend payload = @../environment/city/legacy_buildings.usda@
+    )
+    {
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (1636.9132828870788, 1575.8428069142874, -5224.999822226877)
+        double3 xformOp:translate:pivot = (408751.91998806584, 7055.598505859375, 226174.7799880659)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+
+        over "City_tile_11"
+        {
+            float3 xformOp:rotateXYZ = (0, 0, 0)
+            float3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (291.14676582766697, 91.05228152307791, -0.000011934083886444569)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+        }
+
+        over "City_tile_05"
+        {
+            over "Untitled_Bergakungen_001"
+            {
+                matrix4d xformOp:transform = ( (0.01, 0, 0, 0), (0, 0.01, 0, 0), (0, 0, 0.01, 0), (-486.69735065847635, 141.50554731456214, 122.9829022437334, 1) )
+                uniform token[] xformOpOrder = ["xformOp:transform"]
+            }
+
+            over "Untitled_Hotell_Opalen_001"
+            {
+                matrix4d xformOp:transform = ( (0.01, 0, 0, 0), (0, 0.01, 0, 0), (0, 0, 0.01, 0), (-441.703574642539, 3372.155210394082, 66.34572584182024, 1) )
+                uniform token[] xformOpOrder = ["xformOp:transform"]
+            }
+
+            over "Untitled_Phus_Skaanegatan_001"
+            {
+                matrix4d xformOp:transform = ( (0.01, 0, 0, 0), (0, 0.01, 0, 0), (0, 0, 0.01, 0), (-397.3352563306689, 233.98968111994327, 22.391883678734303, 1) )
+                uniform token[] xformOpOrder = ["xformOp:transform"]
+            }
+        }
+
+        over "City_tile_12"
+        {
+            over "Untitled_Temporaera_Pressbyraan_Korsvaegen_001"
+            {
+                matrix4d xformOp:transform = ( (0.01, 0, 0, 0), (0, 0.01, 0, 0), (0, 0, 0.01, 0), (-384.280335791409, 66.63207131616946, 93.9145916737616, 1) )
+                uniform token[] xformOpOrder = ["xformOp:transform"]
+            }
+
+            over "Untitled_Johannebergs_landeri_001"
+            {
+                matrix4d xformOp:transform = ( (0.01, 0, 0, 0), (0, 0.01, 0, 0), (0, 0, 0.01, 0), (-617.9309379085898, 2554.7791208248454, 0, 1) )
+                uniform token[] xformOpOrder = ["xformOp:transform"]
+            }
+        }
+
+        over "City_tile_13"
+        {
+            over "Untitled_Konstmuseet_001"
+            {
+                matrix4d xformOp:transform = ( (0.01, 0, 0, 0), (0, 0.01, 0, 0), (0, 0, 0.01, 0), (-431.7084058523178, 153.64395921019604, 177.18397070467472, 1) )
+                uniform token[] xformOpOrder = ["xformOp:transform"]
+            }
+
+            over "Untitled_Konstmuseets_trappa_001"
+            {
+                matrix4d xformOp:transform = ( (0.01, 0, 0, 0), (0, 0.01, 0, 0), (0, 0, 0.01, 0), (-431.7084060460329, 153.6439592022216, 177.18397063016891, 1) )
+                uniform token[] xformOpOrder = ["xformOp:transform"]
+            }
+
+            over "Untitled_Konsthallen_001"
+            {
+                matrix4d xformOp:transform = ( (0.01, 0, 0, 0), (0, 0.01, 0, 0), (0, 0, 0.01, 0), (-431.7084057703614, 153.64395919715753, 177.18397070094943, 1) )
+                uniform token[] xformOpOrder = ["xformOp:transform"]
+            }
+        }
+
+        over "City_tile_14"
+        {
+            float3 xformOp:rotateXYZ = (0, 0, 0)
+            float3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (-431.8057776829228, 91.72137422121659, 131.41361088404665)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+        }
     }
 }
 
@@ -703,7 +609,7 @@ def "Render" (
                 uint omni:rtx:viewTile:limit = 4294967295
                 rel orderedVars = </Render/Vars/LdrColor>
                 custom bool overrideClipRange = 0
-                uniform int2 resolution = (1110, 632)
+                uniform int2 resolution = (1247, 597)
             }
         }
     }
@@ -748,10 +654,10 @@ over "OmniverseKit_Persp" (
     float exposure:time = 0.02
     float focalLength = 18.147562
     float focusDistance = 400
-    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -20550.712727488728)
-    float3 xformOp:rotateXYZ = (155.8168, -431.86325, 180)
+    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -138416.79655124826)
+    float3 xformOp:rotateXYZ = (146.98502, -373.50656, 180)
     float3 xformOp:scale = (1, 1, 1)
-    double3 xformOp:translate = (-22821.103673514317, 13062.692493994167, -12983.015609495094)
+    double3 xformOp:translate = (390520.0935032729, 23930.600087708975, 80088.30932533494)
     uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 }
 
