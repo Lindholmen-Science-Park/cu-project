@@ -10,8 +10,16 @@ class PointClickAutoMover:
     Point&click waypoint follower (player only).
 
     - Consumes normalized `navigationStateSet` + `navmeshRouteWaypoints` payloads from the orchestrator.
-    - On update(dt), smoothly turns camera yaw toward the next waypoint and moves via CCT.set_move().
+    - On update(dt), walks along the navmesh polyline and smoothly rotates camera yaw via look-ahead.
+
+    Anti-jitter features:
+      1. Look-ahead direction (camera aims further along the path, not just the next point)
+      2. Exponential smoothing on camera target yaw (low-pass filter)
     """
+
+    # --- Tuning constants (class-level so they're easy to tweak) ---
+    LOOK_AHEAD_DIST: float = 800.0      # How far ahead to aim the camera (stage units)
+    YAW_SMOOTH_FACTOR: float = 0.08     # Exponential smoothing alpha (0 = no change, 1 = instant)
 
     def __init__(
         self,
@@ -48,6 +56,7 @@ class PointClickAutoMover:
         self._wp_idx = 0
         self._last_updated_ms = int(time.time() * 1000)
         self._height_offset: float | None = None
+        self._smoothed_yaw: float | None = None   # for exponential yaw smoothing
 
     def start(self) -> None:
         # Subscription ownership is in NavigationOrchestratorService.
@@ -58,6 +67,7 @@ class PointClickAutoMover:
         self._waypoints = []
         self._wp_idx = 0
         self._height_offset = None
+        self._smoothed_yaw = None
         # Do NOT force-enable manual input here; that is controlled by navigation state / UI.
 
     def shutdown(self) -> None:
@@ -105,9 +115,11 @@ class PointClickAutoMover:
                     waypoints.append((float(p[0]), float(p[1]), float(p[2])))
             if len(waypoints) < 2:
                 return
+
             self._waypoints = waypoints
             self._wp_idx = 0
             self._height_offset = None
+            self._smoothed_yaw = None  # reset smoothing for new path
             if self._enabled and self._auto_move:
                 self._active = True
                 # Do NOT disable manual input; point&click auto-move should coexist with WASD.
@@ -123,6 +135,62 @@ class PointClickAutoMover:
             return bool(self._active and self._waypoints and (int(self._wp_idx) < len(self._waypoints)))
         except Exception:
             return bool(self._active)
+
+    # ------------------------------------------------------------------
+    # Helpers used by update()
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _dist_xz(a: Tuple[float, float, float], b: Tuple[float, float, float]) -> float:
+        dx = a[0] - b[0]
+        dz = a[2] - b[2]
+        return math.sqrt(dx * dx + dz * dz)
+
+    def _look_ahead_direction(
+        self,
+        cur: Tuple[float, float, float],
+        start_idx: int,
+    ) -> Tuple[float, float]:
+        """
+        Compute a smooth look-ahead direction (XZ) by walking *LOOK_AHEAD_DIST*
+        along the remaining path from the player's current position.
+
+        Returns (dir_x, dir_z) — a unit vector on the XZ plane, or the
+        direction to the immediate waypoint if the path is too short.
+        """
+        wps = self._waypoints
+        budget = self.LOOK_AHEAD_DIST
+        # Start from current position toward the first upcoming waypoint
+        prev = cur
+        target = wps[start_idx]
+        for i in range(start_idx, len(wps)):
+            seg_len = self._dist_xz(prev, wps[i])
+            if seg_len <= 1e-6:
+                prev = wps[i]
+                continue
+            if budget <= seg_len:
+                # Interpolate within this segment
+                t = budget / seg_len
+                target = (
+                    prev[0] + (wps[i][0] - prev[0]) * t,
+                    prev[1] + (wps[i][1] - prev[1]) * t,
+                    prev[2] + (wps[i][2] - prev[2]) * t,
+                )
+                break
+            budget -= seg_len
+            prev = wps[i]
+            target = wps[i]
+
+        dx = target[0] - cur[0]
+        dz = target[2] - cur[2]
+        mag = math.sqrt(dx * dx + dz * dz)
+        if mag < 1e-6:
+            return 0.0, -1.0
+        return dx / mag, dz / mag
+
+    # ------------------------------------------------------------------
+    # Main per-frame update
+    # ------------------------------------------------------------------
 
     def update(self, dt: float) -> bool:
         if not self._active or not self._waypoints:
@@ -146,36 +214,64 @@ class PointClickAutoMover:
             if self._height_offset is None and self._waypoints:
                 self._height_offset = float(cur[1]) - float(self._waypoints[0][1])
 
-            def dist_3d(a, b):
-                dx = a[0] - b[0]
-                dy = a[1] - b[1]
-                dz = a[2] - b[2]
-                return (dx * dx + dy * dy + dz * dz) ** 0.5
-
-            def dist_xz(a, b):
-                dx = a[0] - b[0]
-                dz = a[2] - b[2]
-                return (dx * dx + dz * dz) ** 0.5
+            # --- Consume movement budget across multiple waypoints ---
+            # NavMesh paths can have many closely-spaced points.  Instead of
+            # advancing one waypoint per frame (which caps speed at
+            # waypoint_spacing * fps), we walk along the polyline consuming
+            # the full distance budget for this frame.
 
             idx = int(self._wp_idx)
-            if idx < len(self._waypoints) and dist_xz(cur, self._waypoints[idx]) <= float(self._arrive_threshold):
+            # Skip past any waypoints we're already on top of
+            while idx < len(self._waypoints) and self._dist_xz(cur, self._waypoints[idx]) <= float(self._arrive_threshold):
                 idx += 1
-            self._wp_idx = idx
-
             if idx >= len(self._waypoints):
                 self.stop()
                 return True
 
-            tgt = self._waypoints[idx]
-            dx = float(tgt[0] - cur[0])
-            dz = float(tgt[2] - cur[2])
-            mag = (dx * dx + dz * dz) ** 0.5
-            if mag < 1e-6:
-                return True
-            dir_x = dx / mag
-            dir_z = dz / mag
+            move_speed = 1000.0 * float(self._get_speed_multiplier() or 1.0)
+            budget = float(move_speed) * float(dt)
+            height_offset = float(self._height_offset or 0.0)
+            pos_x, pos_z = cur[0], cur[2]
 
-            # Turn camera yaw toward the next waypoint (Y-axis only).
+            # Walk along the polyline, consuming budget segment by segment
+            while budget > 1e-6 and idx < len(self._waypoints):
+                tgt = self._waypoints[idx]
+                seg_dx = tgt[0] - pos_x
+                seg_dz = tgt[2] - pos_z
+                seg_len = math.sqrt(seg_dx * seg_dx + seg_dz * seg_dz)
+
+                if seg_len < 1e-6:
+                    # Already at this waypoint, advance
+                    idx += 1
+                    continue
+
+                if budget >= seg_len:
+                    # Can reach this waypoint — consume it and move on
+                    pos_x = tgt[0]
+                    pos_z = tgt[2]
+                    budget -= seg_len
+                    idx += 1
+                else:
+                    # Partial segment — move as far as budget allows
+                    t = budget / seg_len
+                    pos_x += seg_dx * t
+                    pos_z += seg_dz * t
+                    budget = 0.0
+
+            self._wp_idx = idx
+
+            if idx >= len(self._waypoints):
+                # Arrived at final waypoint
+                last = self._waypoints[-1]
+                pos_x, pos_z = last[0], last[2]
+                self.stop()
+
+            # Determine the current target waypoint for height and camera
+            cam_target_idx = min(idx, len(self._waypoints) - 1)
+            tgt = self._waypoints[cam_target_idx]
+            new_y = float(tgt[1]) + height_offset
+
+            # --- Camera yaw: look-ahead + exponential smoothing ---
             try:
                 cam_path = self._get_camera_path()
                 cam_prim = stage.GetPrimAtPath(str(cam_path)) if cam_path else None
@@ -187,26 +283,36 @@ class PointClickAutoMover:
                     cur_yaw = float(cur_rot[1])
                     cur_roll = float(cur_rot[2])
 
-                    # The camera is a child of the player capsule. cur_yaw is the
-                    # camera's LOCAL yaw, but the direction to the waypoint is in
-                    # world space.  Subtract the capsule's Y rotation so the
-                    # target is also in camera-local space.
+                    # Resolve parent (capsule) yaw so target is in camera-local space.
                     parent_yaw = 0.0
                     try:
                         _p_rot = xf.GetRotateXYZOp()
                         if _p_rot and _p_rot.Get():
-                            # RotateXYZ stores (X, Y, Z) — Y at index 1
                             parent_yaw = float(_p_rot.Get()[1])
                         else:
                             _p_rot = xf.GetRotateYXZOp()
                             if _p_rot and _p_rot.Get():
-                                # RotateYXZ stores (Y, X, Z) — Y at index 0
                                 parent_yaw = float(_p_rot.Get()[0])
                     except Exception:
                         pass
 
-                    # World-space yaw toward waypoint, converted to camera-local.
-                    target_yaw = math.degrees(math.atan2(-dir_x, -dir_z)) - parent_yaw
+                    # Look-ahead: aim at a point further along the path
+                    new_cur = (pos_x, new_y, pos_z)
+                    la_x, la_z = self._look_ahead_direction(new_cur, cam_target_idx)
+
+                    # World-space yaw toward look-ahead point, converted to camera-local.
+                    raw_target_yaw = math.degrees(math.atan2(-la_x, -la_z)) - parent_yaw
+
+                    # Exponential smoothing (low-pass filter) on the target yaw.
+                    if self._smoothed_yaw is None:
+                        self._smoothed_yaw = raw_target_yaw
+                    else:
+                        sm_delta = (raw_target_yaw - self._smoothed_yaw + 180.0) % 360.0 - 180.0
+                        self._smoothed_yaw += sm_delta * self.YAW_SMOOTH_FACTOR
+
+                    target_yaw = self._smoothed_yaw
+
+                    # Rate-limited rotation toward the smoothed target
                     delta = (target_yaw - cur_yaw + 180.0) % 360.0 - 180.0
                     max_step = float(self._turn_rate) * float(dt)
                     if abs(delta) > max_step:
@@ -223,16 +329,11 @@ class PointClickAutoMover:
             except Exception:
                 pass
 
-            move_speed = 4000.0 * float(self._get_speed_multiplier() or 1.0)
-            step = min(float(move_speed) * float(dt), float(mag))
-            height_offset = float(self._height_offset or 0.0)
-            new_y = float(tgt[1]) + height_offset
-            new_pos = (cur[0] + (dir_x * step), new_y, cur[2] + (dir_z * step))
-
+            # Apply final position
             tr_op = xf.GetTranslateOp()
             if not tr_op:
                 tr_op = xf.AddTranslateOp()
-            tr_op.Set(Gf.Vec3d(float(new_pos[0]), float(new_pos[1]), float(new_pos[2])))
+            tr_op.Set(Gf.Vec3d(float(pos_x), float(new_y), float(pos_z)))
             return True
         except Exception:
             return True
