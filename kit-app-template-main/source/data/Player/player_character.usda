@@ -11,7 +11,7 @@ def Capsule "PlayerCharacter" (
 {
     uniform token axis = "Y"
     float3[] extent = [(-25, -50, -25), (25, 50, 25)]
-    double height = 170
+    double height = 150
     float physxCharacterController:stepOffset = 0.5
     uniform token physxCharacterController:upAxis = "Y"
     double radius = 25
