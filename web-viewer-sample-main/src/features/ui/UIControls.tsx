@@ -16,6 +16,26 @@ import './UIControls.css';
 export type CameraType = 'first_person' | 'bird_eye';
 export type PhysicsState = 'disabled' | 'enabled';
 
+/** A named navigation destination in the scene (data-driven, easy to extend). */
+export interface NavigationSpot {
+    id: string;
+    label: string;
+    icon: string;
+    primPath: string;
+}
+
+/**
+ * Spots available for "navigate to" buttons.
+ * To add a new spot: place an Xform in navigation_layer.usda via Composer,
+ * then append one entry here.  No Kit-side code changes needed.
+ */
+export const NAVIGATION_SPOTS: NavigationSpot[] = [
+    { id: 'wheelchair_location_01', label: 'Wheelchair Spot 1', icon: '♿', primPath: '/World/wheelchair_location_01' },
+    { id: 'wheelchair_location_02', label: 'Wheelchair Spot 2', icon: '♿', primPath: '/World/wheelchair_location_02' },
+    { id: 'seat_location_01',      label: 'Seat 1',            icon: '💺', primPath: '/World/seat_location_01' },
+    { id: 'seat_location_02',      label: 'Seat 2',            icon: '💺', primPath: '/World/seat_location_02' },
+];
+
 interface UIControlsProps {
     currentCamera: CameraType;
     onCameraChange: (cameraType: CameraType) => void;
@@ -54,6 +74,9 @@ interface UIControlsProps {
     // Point & click movement
     pointClickEnabled: boolean;
     onPointClickToggle: () => void;
+    // Spot navigation (navigate-to buttons)
+    activeSpotRouteId: string | null;
+    onSpotNavigate: (spot: NavigationSpot) => void;
 }
 
 const UIControls: React.FC<UIControlsProps> = ({ 
@@ -83,7 +106,9 @@ const UIControls: React.FC<UIControlsProps> = ({
     joystickVisible,
     onJoystickToggle,
     pointClickEnabled,
-    onPointClickToggle
+    onPointClickToggle,
+    activeSpotRouteId,
+    onSpotNavigate
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [movementSpeed, setMovementSpeed] = useState(1.0); // Default speed multiplier
@@ -254,6 +279,30 @@ const UIControls: React.FC<UIControlsProps> = ({
                                         </div>
                                     </div>
                                 </div>
+                            </div>
+
+                            {/* Navigate-to spot buttons (data-driven) */}
+                            <h4 className="controls-subtitle" style={{ marginTop: 8 }}>Navigate to</h4>
+                            <div className="controls-menu-buttons">
+                                {NAVIGATION_SPOTS.map((spot) => {
+                                    const isActive = activeSpotRouteId === spot.id;
+                                    return (
+                                        <button
+                                            key={spot.id}
+                                            className={`controls-menu-button ${isActive ? 'active' : ''}`}
+                                            onClick={() => {
+                                                onSpotNavigate(spot);
+                                            }}
+                                        >
+                                            <div className="controls-button-icon">
+                                                {isActive ? '⏹️' : spot.icon}
+                                            </div>
+                                            <span>
+                                                {isActive ? `Stop ${spot.label}` : spot.label}
+                                            </span>
+                                        </button>
+                                    );
+                                })}
                             </div>
                         </div>
 
@@ -521,6 +570,14 @@ const UIControls: React.FC<UIControlsProps> = ({
                     <div className="status-item">
                         <span className="status-icon">🗺️</span>
                         <span className="status-text">NavMesh Navigation ON</span>
+                    </div>
+                )}
+                {activeSpotRouteId && (
+                    <div className="status-item">
+                        <span className="status-icon">📍</span>
+                        <span className="status-text">
+                            Route: {NAVIGATION_SPOTS.find(s => s.id === activeSpotRouteId)?.label ?? activeSpotRouteId}
+                        </span>
                     </div>
                 )}
                 {joystickVisible && (

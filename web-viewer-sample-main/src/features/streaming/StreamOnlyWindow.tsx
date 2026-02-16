@@ -19,7 +19,7 @@ import AppStream from './AppStream';
 import { AppProps } from './Window';
 import StreamConfig from '../../config/stream.config.json';
 import { CameraType, PhysicsState } from '../camera/CameraControls';
-import UIControls from '../ui/UIControls';
+import UIControls, { NavigationSpot } from '../ui/UIControls';
 import JoystickWidget from '../ui/JoystickWidget';
 import WeatherWidget from '../environment/WeatherWidget';
 import EnvironmentalLightWidget from '../environment/EnvironmentalLightWidget';
@@ -79,6 +79,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [cameraDataStats, setCameraDataStats] = useState<{current: number, unique_last_1m: number, avg_concurrent_1m: number, traffic_level?: string} | null>(null); // Camera data statistics
     const [joystickVisible, setJoystickVisible] = useState(false); // Virtual joystick for mobile view
     const [pointClickEnabled, setPointClickEnabled] = useState(false); // Point & click movement mode
+    const [activeSpotRouteId, setActiveSpotRouteId] = useState<string | null>(null); // Currently active spot navigation route
     const [uiInteractionBoxes, setUiInteractionBoxes] = useState<UiInteractionBoxesUpdate | null>(null);
     // Sky controls state - initialized from mastah.usda defaults
     const [timeOfDay, setTimeOfDay] = useState(14.0); // Default 14:00 (2 PM) - good visibility
@@ -156,6 +157,10 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             if (rid === 'default') {
                 setNavmeshActive(event.payload.active === true);
                 console.log(`NavMesh navigation (default route) ${event.payload.active ? 'activated' : 'deactivated'}`);
+            }
+            // Keep spot navigation state in sync if Kit stops a spot route
+            if (event.payload.active === false) {
+                setActiveSpotRouteId((prev) => (prev === rid ? null : prev));
             }
         }
         
@@ -601,6 +606,39 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         }
     }, [navmeshActive, cctv1TrafficValue]);
 
+    // Spot navigation handler: one route at a time, toggle same spot to stop
+    const handleSpotNavigate = useCallback((spot: NavigationSpot) => {
+        const isSameSpot = activeSpotRouteId === spot.id;
+
+        // Stop the currently active spot route (if any)
+        if (activeSpotRouteId) {
+            try {
+                (window as any).sendCustomMessage?.('navmeshRouteStop', { routeId: activeSpotRouteId });
+            } catch {}
+            console.log(`Spot route stopped: ${activeSpotRouteId}`);
+        }
+
+        if (isSameSpot) {
+            // Toggling off the same spot
+            setActiveSpotRouteId(null);
+            return;
+        }
+
+        // Start new spot route
+        setActiveSpotRouteId(spot.id);
+        try {
+            (window as any).sendCustomMessage?.('navmeshRouteCalculate', {
+                routeId: spot.id,
+                startpointPath: '/World/PlayerCharacter',
+                endpointPath: spot.primPath,
+                drawPath: true,
+                enablePeriodicRecalc: true,
+                startUseGround: true,
+            });
+        } catch {}
+        console.log(`Spot route started: ${spot.id} -> ${spot.primPath}`);
+    }, [activeSpotRouteId]);
+
     // Handle stream failed
     const handleStreamFailed = useCallback(() => {
         console.log('Stream connection failed');
@@ -889,6 +927,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onJoystickToggle={handleJoystickToggle}
                     pointClickEnabled={pointClickEnabled}
                     onPointClickToggle={handlePointClickToggle}
+                    activeSpotRouteId={activeSpotRouteId}
+                    onSpotNavigate={handleSpotNavigate}
                 />
                 
                 {/* Joystick Widgets - Left: movement, Right: look/camera (mobile view) */}

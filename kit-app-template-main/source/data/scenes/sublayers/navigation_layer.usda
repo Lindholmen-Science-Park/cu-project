@@ -33,5 +33,17 @@ over "World"
         double3 xformOp:translate = (426671.951086896, 2710.142823530892, 221578.55154239564)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
+
+    def NavMeshVolume "NavMeshVolume" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-50, -50, -50), (50, 50, 50)]
+        token nav:volume:type = "Include"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (139.97966, 14.869841, 186.24164)
+        double3 xformOp:translate = (426926.85308946756, 2140.7373046874995, 215049.23307709754)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
 }
 

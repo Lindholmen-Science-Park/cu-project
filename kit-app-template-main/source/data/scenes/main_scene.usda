@@ -7,8 +7,8 @@
                 double radius = 500
             }
             dictionary Perspective = {
-                double3 position = (366983.68299684394, 47247.39681306073, 196299.87691821594)
-                double3 target = (421322.74163296976, 13812.342980995498, 205533.9092106981)
+                double3 position = (224134.61530672354, 124585.79510533197, 283215.89187985467)
+                double3 target = (286339.65098655375, 83416.02304049418, 291634.5715424098)
             }
             dictionary Right = {
                 double3 position = (-50000, 0, 0)
@@ -58,8 +58,8 @@
         dictionary navmeshSettings = {
             double agentMaxFloorSlope = 45
             double agentMaxRadius = 50
-            double agentMaxStepHeight = 40
-            double agentMinHeight = 170
+            double agentMaxStepHeight = 5
+            double agentMinHeight = 150
             double agentMinIslandRadius = 500
             double agentMinRadius = 10
             double agentSamplingDistance = 20
@@ -438,6 +438,14 @@ def Xform "World"
         float3 xformOp:scale = (1, 1, 1)
         double3 xformOp:translate = (427597.7791483226, 711.8000106066465, 216898.90323204547)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+
+        over "sky"
+        {
+            float3 xformOp:rotateZYX = (0, 0, 0)
+            float3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (0, 464723.50461641053, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZYX", "xformOp:scale"]
+        }
     }
 
     def "GeoDataLayer" (
@@ -728,7 +736,7 @@ def "Render" (
                 uint omni:rtx:viewTile:limit = 4294967295
                 rel orderedVars = </Render/Vars/LdrColor>
                 custom bool overrideClipRange = 0
-                uniform int2 resolution = (1110, 446)
+                uniform int2 resolution = (754, 446)
             }
         }
     }
@@ -773,10 +781,10 @@ over "OmniverseKit_Persp" (
     float exposure:time = 0.02
     float focalLength = 18.147562
     float focusDistance = 400
-    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -64466.29716830351)
-    float3 xformOp:rotateXYZ = (148.75867, -80.35565, 180)
+    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -75068.57373801878)
+    float3 xformOp:rotateXYZ = (146.7407, -82.29256, 180)
     float3 xformOp:scale = (1, 1, 1)
-    double3 xformOp:translate = (366983.68299684394, 47247.39681306073, 196299.87691821594)
+    double3 xformOp:translate = (224134.61530672354, 124585.79510533197, 283215.89187985467)
     uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 }
 
