@@ -706,34 +706,6 @@ def "Render" (
             )
             {
                 rel camera = </OmniverseKit_Persp>
-                token omni:rtx:ambientOcclusion:denoiserMode = "none"
-                token omni:rtx:background:source:texture:textureMode = "repeatMirrored"
-                token omni:rtx:background:source:type = "domeLight"
-                bool omni:rtx:debug:view:pixelDebug:enableFixedTextPos = 1
-                token omni:rtx:directLighting:sampledLighting:denoisingTechnique = "None"
-                bool omni:rtx:dlss:frameGeneration = 1
-                bool omni:rtx:indirectDiffuse:denoiser:enabled = 0
-                bool omni:rtx:post:registeredCompositing:invertColorCorrection = 1
-                bool omni:rtx:post:registeredCompositing:invertToneMap = 1
-                float omni:rtx:pt:fireflyFilter:maxPerEmissiveUnexposedIntensity = 3199.9995
-                float omni:rtx:pt:fireflyFilter:maxUnexposedIntensityPerSample = 3199.9995
-                float omni:rtx:pt:fireflyFilter:maxUnexposedIntensityPerSampleDiffuse = 3199.9995
-                int omni:rtx:pt:maxSamplesPerLaunch = 2073600
-                int omni:rtx:pt:mgpu:maxPixelsPerRegionExponent = 12
-                bool omni:rtx:reflections:denoiser:enabled = 0
-                token omni:rtx:rendermode = "RealTimePathTracing"
-                color3f omni:rtx:rt:ambientLight:color = (0.1, 0.1, 0.1)
-                bool omni:rtx:rt:demoire = 0
-                float omni:rtx:rt:directLighting:maxRayUnexposedIntensity = 6399.999
-                float omni:rtx:rt:indirectdiffuse:maxRayUnexposedIntensity = 6399.999
-                float omni:rtx:rt:inscattering:maxRTSampleUnexposedIntensity = 204799.97
-                bool omni:rtx:rt:lightcache:spatialCache:dontResolveConflicts = 1
-                float omni:rtx:rt:refractions:maxRayUnexposedIntensity = 19199.998
-                int omni:rtx:rt:sss:samples = 1
-                int omni:rtx:rtpt:maxVolumeBounces = 15
-                float omni:rtx:rtpt:modulatingRoughnessThreshold = 0.08
-                bool omni:rtx:scene:useViewLightingMode
-                uint omni:rtx:viewTile:limit = 4294967295
                 rel orderedVars = </Render/Vars/LdrColor>
                 custom bool overrideClipRange = 0
                 uniform int2 resolution = (754, 446)

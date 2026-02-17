@@ -260,7 +260,11 @@ folders = [
 ]
 
 [settings.exts."omni.kit.viewport.menubar.lighting"]
+autoLightRig.enableWithoutMenu = true  # Enable light rig detection even before menu loads
 rigs = "${omni.light_rigs}/light_rig_data/light_rigs"  # Setup path to the light-rig items in the lighting menu
+
+[settings.persistent.exts."omni.kit.viewport.menubar.lighting"]
+autoLightRig.enabled = true  # Auto-detect stage lights and activate Stage Lights mode on open
 
 [settings.exts."omni.kit.window.content_browser"]
 enable_thumbnail_generation_images = false # temp fix to avoid leaking python processes
