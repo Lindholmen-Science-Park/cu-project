@@ -45,5 +45,82 @@ over "World"
         double3 xformOp:translate = (426926.85308946756, 2140.7373046874995, 215049.23307709754)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
+
+    over "Skandinavium"
+    {
+        over "SC_Extension"
+        {
+            over "EXTENSION_NULL"
+            {
+                over "FLOOR1_NULL"
+                {
+                    over "SC_Black_Extension_Door_2" (
+                        prepend apiSchemas = ["NavMeshExcludeAPI"]
+                    )
+                    {
+                        token visibility = "inherited"
+                    }
+
+                    over "SC_Linoleum_Extension_Flooring005"
+                    {
+                        token visibility = "inherited"
+                    }
+                }
+            }
+        }
+
+        over "SM_MERGED_StaticMeshActor_64"
+        {
+            token visibility = "inherited"
+        }
+    }
+
+    def NavMeshVolume "NavMeshVolume_01" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-50, -50, -50), (50, 50, 50)]
+        token nav:volume:type = "Exclude"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (2, 2, 2)
+        double3 xformOp:translate = (427905.33138665, 2261.800048828125, 211173.73388767213)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_02" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-50, -50, -50), (50, 50, 50)]
+        token nav:volume:type = "Exclude"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (5.406052, 2, 2)
+        double3 xformOp:translate = (426458.160366946, 2329.7381661436098, 209691.86134406758)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_03" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-50, -50, -50), (50, 50, 50)]
+        token nav:volume:type = "Exclude"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (5.406052, 0.86466146, -1.9198294)
+        double3 xformOp:translate = (425989.6010890739, 2298.3218969666036, 209806.02434600485)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_04" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-50, -50, -50), (50, 50, 50)]
+        token nav:volume:type = "Exclude"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (5.406052, 0.86466146, -1.9198294)
+        double3 xformOp:translate = (425449.2841527653, 2298.3218969666036, 209956.1728410985)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
 }
 

@@ -94,6 +94,7 @@
     endTimeCode = 3600
     metersPerUnit = 0.01
     subLayers = [
+        @./sublayers/collider_layer.usda@,
         @./sublayers/navigation_layer.usda@,
         @./sublayers/deactivation_layer.usda@
     ]
@@ -260,66 +261,18 @@ def Xform "World"
         double3 xformOp:translate = (427597.7791483226, 711.8000106066465, 216898.90323204547)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 
-        over "Ground_Scand_ext" (
-            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-        )
-        {
-            uniform token physics:approximation = "none"
-            bool physics:collisionEnabled = 1
-        }
-
         over "SC_Landscape"
         {
             over "LANDSCAPE_NULL"
             {
-                over "LS_Granite_Stairs_2" (
-                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-                )
+                over "LS_Concrete_Plates_Light"
                 {
-                    uniform token physics:approximation = "none"
-                    bool physics:collisionEnabled = 1
-                }
-
-                over "LS_Concrete_Bricks_Light000" (
-                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-                )
-                {
-                    uniform token physics:approximation = "none"
-                    bool physics:collisionEnabled = 1
-                }
-
-                over "LS_Concrete_Plates_Light" (
-                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-                )
-                {
-                    uniform token physics:approximation = "none"
-                    bool physics:collisionEnabled = 1
                     matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (-3982.034424, 1521.398682, 435.086426, 1) )
                 }
 
-                over "LS_Concrete_Bricks_Light002" (
-                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-                )
+                over "LS_Concrete_Bricks_Light002"
                 {
-                    uniform token physics:approximation = "none"
-                    bool physics:collisionEnabled = 1
                     matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (-5631.230957, 1585.499878, 1231.328613, 1) )
-                }
-
-                over "LS_Concrete_Bricks_Light001" (
-                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-                )
-                {
-                    uniform token physics:approximation = "none"
-                    bool physics:collisionEnabled = 1
-                }
-
-                over "LS_Concrete_Bricks_Light003" (
-                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-                )
-                {
-                    uniform token physics:approximation = "none"
-                    bool physics:collisionEnabled = 1
                 }
 
                 over "LS_Black_Bollards"
@@ -335,24 +288,9 @@ def Xform "World"
             {
                 over "EXTFACADE_NULL"
                 {
-                    over "SC_Concrete_Extension_Stairs" (
-                        prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-                    )
+                    over "SC_Concrete_Extension_Stairs"
                     {
-                        uniform token physics:approximation = "none"
-                        bool physics:collisionEnabled = 1
                         matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (-6296.406738, 2004.033813, 224.139648, 1) )
-                    }
-                }
-
-                over "FLOOR2_NULL"
-                {
-                    over "SC_Grey_Extension_Floor001" (
-                        prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
-                    )
-                    {
-                        uniform token physics:approximation = "none"
-                        bool physics:collisionEnabled = 1
                     }
                 }
             }
