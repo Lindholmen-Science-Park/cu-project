@@ -1,17 +1,25 @@
 """
 NavMesh Shortest Path Visualization
-Creates a curve showing the shortest path between two points using NavMesh.
+Creates floating glowing spheres showing the shortest path between two points using NavMesh.
 Supports dynamic camera area costs (traffic/crowdness) to affect path scoring.
 """
+import math
 import carb
 import omni.usd
 import omni.anim.navigation.core as nav
-from pxr import UsdGeom, Gf, Vt, Sdf, Usd
-from typing import Optional, Dict, Sequence, Tuple, Union
+from pxr import UsdGeom, UsdShade, Gf, Vt, Sdf, Usd
+from typing import Optional, Dict, List, Sequence, Tuple, Union
 
 # --------- CONFIG ---------
 PATH_PRIM = "/World/ShortestPathCurve"
-CURVE_WIDTH = 10.0  # in stage units (adjust for visibility)
+CURVE_WIDTH = 10.0  # legacy, kept for API compat
+
+# Sphere waypoint visualization settings (stage units = centimeters)
+SPHERE_RADIUS = 8.0        # radius of each waypoint sphere (cm)
+SPHERE_SPACING = 100.0     # distance between consecutive spheres along the path (cm)
+SPHERE_Y_OFFSET = 30.0     # how far above the ground the spheres float (cm)
+SPHERE_COLOR = (0.15, 0.95, 0.1)          # bright green (diffuse)
+SPHERE_EMISSIVE_INTENSITY = 4.0           # multiplier for emissive glow
 # --------------------------
 
 Vec3Ref = Union[str, Sequence[float], Gf.Vec3d, Gf.Vec3f]
@@ -105,95 +113,159 @@ def get_ground_position(stage, prim_path: str) -> Gf.Vec3d:
     return world_pos
 
 
-def ensure_curve(stage, curve_path: str) -> UsdGeom.BasisCurves:
-    """Create or get a BasisCurves prim for path visualization."""
-    prim = stage.GetPrimAtPath(curve_path)
-    
-    # Create or recreate prim if needed
-    if not prim or not prim.IsValid():
-        prim = stage.DefinePrim(curve_path, "BasisCurves")
-        if not prim:
-            raise RuntimeError(f"Failed to create prim at {curve_path}")
-    
-    # Get BasisCurves schema, recreate prim if it's not the right type
-    curves = UsdGeom.BasisCurves(prim)
-    if not curves:
-        stage.RemovePrim(curve_path)
-        prim = stage.DefinePrim(curve_path, "BasisCurves")
-        curves = UsdGeom.BasisCurves(prim)
-    
-    # Configure curve attributes
-    _set_curve_attr(curves, "type", "linear")
-    _set_curve_attr(curves, "basis", "bezier")
-    _set_curve_attr(curves, "wrap", "nonperiodic")
-    
-    return curves
+def _resample_path(points: List[Gf.Vec3f], spacing: float) -> List[Gf.Vec3f]:
+    """Resample a polyline into evenly-spaced points along its length."""
+    if len(points) < 2:
+        return list(points)
 
+    result: List[Gf.Vec3f] = [points[0]]
+    leftover = 0.0
 
-def _set_curve_attr(curves: UsdGeom.BasisCurves, attr_name: str, value) -> None:
-    """Helper to set curve attribute, creating if needed."""
-    attr_map = {
-        "type": ("CreateTypeAttr", "GetTypeAttr"),
-        "basis": ("CreateBasisAttr", "GetBasisAttr"),
-        "wrap": ("CreateWrapAttr", "GetWrapAttr"),
-    }
-    
-    if attr_name not in attr_map:
-        return
-    
-    create_method, get_method = attr_map[attr_name]
-    attr = getattr(curves, create_method)()
-    if not attr:
-        attr = getattr(curves, get_method)()
-    if attr:
-        attr.Set(value)
+    for i in range(1, len(points)):
+        p0 = points[i - 1]
+        p1 = points[i]
+        dx = p1[0] - p0[0]
+        dy = p1[1] - p0[1]
+        dz = p1[2] - p0[2]
+        seg_len = math.sqrt(dx * dx + dy * dy + dz * dz)
 
+        if seg_len < 1e-6:
+            continue
 
-def set_curve_points(curves: UsdGeom.BasisCurves, points_gf: list[Gf.Vec3f], width: float):
-    """Set the points and attributes for the curve."""
-    if not points_gf or len(points_gf) < 2:
-        raise RuntimeError(f"Need at least 2 points, got {len(points_gf)}")
-    
-    # Points
-    points_attr = curves.CreatePointsAttr()
-    if not points_attr:
-        points_attr = curves.GetPointsAttr()
-    if points_attr:
-        points_attr.Set(Vt.Vec3fArray(points_gf))
+        inv = 1.0 / seg_len
+        ux, uy, uz = dx * inv, dy * inv, dz * inv
+
+        d = spacing - leftover
+        while d <= seg_len:
+            result.append(Gf.Vec3f(
+                p0[0] + ux * d,
+                p0[1] + uy * d,
+                p0[2] + uz * d,
+            ))
+            d += spacing
+
+        leftover = seg_len - (d - spacing)
+
+    last = points[-1]
+    if len(result) > 0:
+        prev = result[-1]
+        gap = math.sqrt(
+            (last[0] - prev[0]) ** 2 +
+            (last[1] - prev[1]) ** 2 +
+            (last[2] - prev[2]) ** 2
+        )
+        if gap > spacing * 0.3:
+            result.append(last)
     else:
-        raise RuntimeError("Failed to create/set points attribute")
+        result.append(last)
 
-    # Curve vertex counts - single curve with all points
-    num_points = len(points_gf)
-    vertex_counts_attr = curves.CreateCurveVertexCountsAttr()
-    if not vertex_counts_attr:
-        vertex_counts_attr = curves.GetCurveVertexCountsAttr()
-    if vertex_counts_attr:
-        vertex_counts_attr.Set(Vt.IntArray([num_points]))
-    else:
-        raise RuntimeError("Failed to create/set curveVertexCounts attribute")
+    return result
 
-    # Widths - constant width for all points
-    widths_attr = curves.CreateWidthsAttr()
-    if not widths_attr:
-        widths_attr = curves.GetWidthsAttr()
-    if widths_attr:
-        widths_attr.Set(Vt.FloatArray([width] * num_points))
+
+def _ensure_path_group(stage, group_path: str):
+    """Create the parent Xform if it doesn't exist yet (no teardown)."""
+    prim = stage.GetPrimAtPath(group_path)
+    if prim and prim.IsValid():
+        if not UsdGeom.Xform(prim):
+            stage.RemovePrim(group_path)
+            stage.DefinePrim(group_path, "Xform")
     else:
-        # Widths are optional, so this is not critical
-        print("Warning: Could not set widths attribute (optional)")
-    
-    # Make it visible - set display color to bright yellow/green
-    display_color_attr = curves.CreateDisplayColorAttr()
-    if display_color_attr:
-        # Bright yellow for visibility
-        color = Gf.Vec3f(1.0, 1.0, 0.0)  # Yellow
-        display_color_attr.Set(Vt.Vec3fArray([color] * num_points))
-    
-    # Set purpose to default (visible)
-    purpose_attr = curves.CreatePurposeAttr()
-    if purpose_attr:
-        purpose_attr.Set(UsdGeom.Tokens.default_)
+        stage.DefinePrim(group_path, "Xform")
+
+
+def _ensure_glow_material(stage, mat_path: str) -> UsdShade.Material:
+    """Get or create the shared green emissive material (created once, reused)."""
+    prim = stage.GetPrimAtPath(mat_path)
+    if prim and prim.IsValid():
+        mat = UsdShade.Material(prim)
+        if mat:
+            return mat
+
+    mat = UsdShade.Material.Define(stage, mat_path)
+
+    shader_path = f"{mat_path}/Shader"
+    shader = UsdShade.Shader.Define(stage, shader_path)
+    shader.CreateIdAttr("UsdPreviewSurface")
+
+    color = Gf.Vec3f(SPHERE_COLOR[0], SPHERE_COLOR[1], SPHERE_COLOR[2])
+    emissive = Gf.Vec3f(
+        color[0] * SPHERE_EMISSIVE_INTENSITY,
+        color[1] * SPHERE_EMISSIVE_INTENSITY,
+        color[2] * SPHERE_EMISSIVE_INTENSITY,
+    )
+
+    shader.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).Set(color)
+    shader.CreateInput("emissiveColor", Sdf.ValueTypeNames.Color3f).Set(emissive)
+    shader.CreateInput("roughness", Sdf.ValueTypeNames.Float).Set(1.0)
+    shader.CreateInput("metallic", Sdf.ValueTypeNames.Float).Set(0.0)
+    shader.CreateInput("opacity", Sdf.ValueTypeNames.Float).Set(0.85)
+
+    mat.CreateSurfaceOutput().ConnectToSource(shader.ConnectableAPI(), "surface")
+    return mat
+
+
+def _place_spheres(
+    stage,
+    group_path: str,
+    positions: List[Gf.Vec3f],
+    radius: float = SPHERE_RADIUS,
+    y_offset: float = SPHERE_Y_OFFSET,
+) -> None:
+    """Incrementally update sphere positions — reuse existing prims, add/remove only as needed."""
+    mat_path = f"{group_path}/GlowMaterial"
+    mat = _ensure_glow_material(stage, mat_path)
+    needed = len(positions)
+
+    # Collect existing waypoint sphere prims (wp_NNNN naming convention)
+    group_prim = stage.GetPrimAtPath(group_path)
+    existing: List[str] = []
+    if group_prim and group_prim.IsValid():
+        for child in group_prim.GetChildren():
+            name = child.GetName()
+            if name.startswith("wp_"):
+                existing.append(str(child.GetPath()))
+        existing.sort()
+
+    # Update positions on spheres we can reuse
+    reuse_count = min(needed, len(existing))
+    for i in range(reuse_count):
+        prim = stage.GetPrimAtPath(existing[i])
+        xform = UsdGeom.Xformable(prim)
+        ops = xform.GetOrderedXformOps()
+        pos = positions[i]
+        new_pos = Gf.Vec3d(float(pos[0]), float(pos[1]) + y_offset, float(pos[2]))
+        if ops:
+            ops[0].Set(new_pos)
+        else:
+            xform.ClearXformOpOrder()
+            xform.AddTranslateOp().Set(new_pos)
+
+    # Create new spheres if we need more
+    for i in range(reuse_count, needed):
+        sphere_path = f"{group_path}/wp_{i:04d}"
+        prim = stage.DefinePrim(sphere_path, "Sphere")
+        sphere = UsdGeom.Sphere(prim)
+        sphere.CreateRadiusAttr().Set(float(radius))
+
+        xform = UsdGeom.Xformable(prim)
+        xform.ClearXformOpOrder()
+        pos = positions[i]
+        xform.AddTranslateOp().Set(Gf.Vec3d(
+            float(pos[0]),
+            float(pos[1]) + y_offset,
+            float(pos[2]),
+        ))
+
+        UsdShade.MaterialBindingAPI.Apply(prim)
+        UsdShade.MaterialBindingAPI(prim).Bind(mat)
+
+        sphere.CreateDisplayColorAttr().Set(Vt.Vec3fArray([
+            Gf.Vec3f(SPHERE_COLOR[0], SPHERE_COLOR[1], SPHERE_COLOR[2])
+        ]))
+
+    # Remove excess spheres if we have too many
+    for i in range(needed, len(existing)):
+        stage.RemovePrim(existing[i])
 
 
 def remove_path_curve(path_prim: str = PATH_PRIM) -> bool:
@@ -315,18 +387,22 @@ def calculate_path_points(
 
 
 def draw_path_curve(points_gf: list[Gf.Vec3f], path_prim: str = PATH_PRIM, curve_width: float = CURVE_WIDTH) -> Tuple[bool, Optional[str]]:
-    """Draw/update the curve for an already-computed polyline."""
+    """Draw floating glowing spheres along an already-computed polyline."""
     try:
         ctx = omni.usd.get_context()
         stage = ctx.get_stage()
         if stage is None:
             return False, "No USD stage loaded. Open a scene first."
 
-        curves = ensure_curve(stage, path_prim)
-        set_curve_points(curves, points_gf, curve_width)
+        if len(points_gf) < 2:
+            return False, f"Need at least 2 path points, got {len(points_gf)}"
+
+        resampled = _resample_path(points_gf, SPHERE_SPACING)
+        _ensure_path_group(stage, path_prim)
+        _place_spheres(stage, path_prim, resampled)
         return True, None
     except Exception as e:
-        return False, f"Failed to create curve: {e}"
+        return False, f"Failed to create path spheres: {e}"
 
 
 def calculate_path(
@@ -371,7 +447,7 @@ def calculate_path(
         return False, 0, error_msg
 
     if verbose:
-        print(f"\n4. Creating curve visualization at {path_prim}...")
+        print(f"\n4. Creating sphere visualization at {path_prim}...")
 
     ok, draw_err = draw_path_curve(points_gf, path_prim=path_prim, curve_width=curve_width)
     if not ok:
@@ -385,12 +461,11 @@ def calculate_path(
         print(f"\n" + "="*60)
         print(f"SUCCESS!")
         print(f"="*60)
-        print(f"Path with {count} waypoints visualized at: {path_prim}")
-        print(f"The curve should appear in yellow in the viewport.")
-        print(f"\nIf you don't see it:")
-        print(f"  - Make sure the viewport is showing curves/lines")
+        print(f"Path with {count} waypoints visualized as glowing spheres at: {path_prim}")
+        print(f"Green glowing spheres should appear floating above the path.")
+        print(f"\nIf you don't see them:")
         print(f"  - Check that {path_prim} is visible in the Stage panel")
-        print(f"  - The curve is yellow - look for it between the points")
+        print(f"  - The spheres are bright green and hover ~30cm above ground")
         print(f"="*60)
     
     return True, count, None
