@@ -118,10 +118,11 @@ class CameraService:
             self._player_character_path = resolved_player_path
 
             if view_type == "firstPerson":
-                self.move_player_to_spawnpoint("PlayerSpawnPoint_01", apply_gravity=True)
+                # Gravity is managed by CCT activate/deactivate, not camera switches.
+                self.move_player_to_spawnpoint("PlayerSpawnPoint_01", apply_gravity=None)
                 camera_path = player_camera_path(player_path=resolved_player_path, camera_name=PLAYER_FIRST_PERSON_CAMERA_NAME)
             elif view_type == "birdEye":
-                self.move_player_to_spawnpoint("PlayerSpawnPoint_02", apply_gravity=False)
+                self.move_player_to_spawnpoint("PlayerSpawnPoint_02", apply_gravity=None)
                 camera_path = player_camera_path(player_path=resolved_player_path, camera_name=PLAYER_FIRST_PERSON_CAMERA_NAME)
             else:
                 print(f"Unknown view type: {view_type}")

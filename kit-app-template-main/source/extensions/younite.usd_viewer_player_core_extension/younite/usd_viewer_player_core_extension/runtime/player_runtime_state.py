@@ -19,8 +19,8 @@ def reset_runtime_state(host: Any) -> None:
         host._camera_path = None
         host._nv_cct_interface = None
         host._nv_character_controller = None
-        host._pending_spawn_rotation = None
         host._physx_initialized = False
+        host._player_initialized = False
         host._nvidia_controls_active = False
         host._nvidia_input_bound = False
 

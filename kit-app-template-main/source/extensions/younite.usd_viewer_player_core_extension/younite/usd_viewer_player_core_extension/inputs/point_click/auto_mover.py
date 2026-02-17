@@ -30,11 +30,8 @@ class PointClickAutoMover:
         get_stage: Callable[[], Any],
         get_player_path: Callable[[], str],
         get_camera_path: Callable[[], str],
-        get_cct: Callable[[], Any],
         get_speed_multiplier: Callable[[], float],
         get_movement_controller: Callable[[], Any],
-        set_manual_input_enabled: Callable[[bool], None],
-        drive_set_move: Callable[..., bool],
     ):
         self._enabled = False  # pointClick mode
         self._auto_move = False
@@ -46,17 +43,14 @@ class PointClickAutoMover:
         self._get_stage = get_stage
         self._get_player_path = get_player_path
         self._get_camera_path = get_camera_path
-        self._get_cct = get_cct
         self._get_speed_multiplier = get_speed_multiplier
         self._get_movement_controller = get_movement_controller
-        self._set_manual_input_enabled = set_manual_input_enabled
-        self._drive_set_move = drive_set_move
 
         self._waypoints: List[Tuple[float, float, float]] = []
         self._wp_idx = 0
         self._last_updated_ms = int(time.time() * 1000)
         self._height_offset: float | None = None
-        self._smoothed_yaw: float | None = None   # for exponential yaw smoothing
+        self._smoothed_yaw: float | None = None
 
     def start(self) -> None:
         # Subscription ownership is in NavigationOrchestratorService.
@@ -310,8 +304,10 @@ class PointClickAutoMover:
                     raw_target_yaw = math.degrees(math.atan2(-la_x, -la_z)) - parent_yaw
 
                     # Exponential smoothing (low-pass filter) on the target yaw.
+                    # Initialize from the camera's CURRENT heading so the first
+                    # path doesn't snap the view to the movement direction.
                     if self._smoothed_yaw is None:
-                        self._smoothed_yaw = raw_target_yaw
+                        self._smoothed_yaw = cur_yaw
                     else:
                         sm_delta = (raw_target_yaw - self._smoothed_yaw + 180.0) % 360.0 - 180.0
                         self._smoothed_yaw += sm_delta * self.YAW_SMOOTH_FACTOR

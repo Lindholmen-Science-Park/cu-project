@@ -1,3 +1,5 @@
+import asyncio
+
 import omni.ext
 
 
@@ -22,6 +24,29 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 kit_app.register_event_alias(carb.events.type_from_string("navmeshRouteCalculate"), "navmeshRouteCalculate")
             except Exception:
                 pass
+
+            # Pre-bake navmesh when player is ready (point-and-click is the default mode)
+            def _on_player_ready(evt):
+                try:
+                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    if bool(payload.get("success", True)):
+                        print("[navmesh_route] Player ready -> ensuring navmesh is baked for point-and-click...")
+                        asyncio.ensure_future(self._svc.ensure_navmesh_ready())
+                except Exception as e:
+                    print(f"[navmesh_route] Pre-bake trigger failed: {e}")
+
+            try:
+                kit_app.register_event_alias(carb.events.type_from_string("younite.player.ready"), "younite.player.ready")
+            except Exception:
+                pass
+            self._subs.append(
+                ed.observe_event(
+                    observer_name="younite.navmesh_route_extension/younite.player.ready",
+                    event_name="younite.player.ready",
+                    on_event=_on_player_ready,
+                    order=0,
+                )
+            )
 
             def _parse_vec3(payload: dict, keys: list[str]):
                 for k in keys:

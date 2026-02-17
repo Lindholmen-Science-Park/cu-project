@@ -62,10 +62,31 @@ class SettingsWatchers:
                     vt = settings.get(view_setting)
                     if vt:
                         h._camera_view_type = str(vt)
+                        # Reset bird-eye mover's locked height when entering bird-eye
                         if h._camera_view_type == "birdEye":
                             mm = getattr(h, "_manual_movement", None)
                             if mm and hasattr(mm, "reset"):
                                 mm.reset()
+                        # Sync PlayerInputController's yaw/pitch with the
+                        # camera prim after teleport (TeleportService resets the
+                        # camera rotation to (0,0,0) but does not update the
+                        # controller's internal state, causing a snap).
+                        mc = getattr(h, "_movement_controller", None)
+                        if mc and hasattr(mc, "reset_rotation_state"):
+                            mc.reset_rotation_state()
+                        # Snap player to ground when returning to first-person
+                        # (bird's eye spawn point may be at a different height)
+                        if h._camera_view_type == "firstPerson":
+                            try:
+                                import asyncio
+                                pb = getattr(h, "_physx_bootstrap", None)
+                                pp = getattr(h, "_player_character_path", None) or "/World/PlayerCharacter"
+                                if pb:
+                                    h._track_task(asyncio.ensure_future(
+                                        pb.snap_player_to_ground(pp, frames_wait=5)
+                                    ))
+                            except Exception:
+                                pass
                 except Exception:
                     pass
 

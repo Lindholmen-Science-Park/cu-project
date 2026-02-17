@@ -120,23 +120,5 @@ class PlayerUpdateLoop:
         except Exception:
             pass
 
-        # Legacy fallback: try to locate PlayerCharacter prim and init CCT (kept for compatibility)
-        try:
-            if not getattr(h, "_nvidia_controls_active", False):
-                h._nv_try_counter = getattr(h, "_nv_try_counter", 0) + 1
-                if h._nv_try_counter % 30 == 0:
-                    import omni.usd as _omni_usd
-
-                    stage = _omni_usd.get_context().get_stage()
-                    if stage:
-                        # Canonical convention: player lives at /World/PlayerCharacter.
-                        path = "/World/PlayerCharacter"
-                        prim = stage.GetPrimAtPath(path)
-                        if prim and prim.IsValid():
-                            h._player_character_path = path
-                            pb = getattr(h, "_physx_bootstrap", None)
-                            if pb and hasattr(pb, "setup_physx_character_controller"):
-                                pb.setup_physx_character_controller()
-        except Exception:
-            pass
+        # CCT is now managed on-demand via mode_change_callback (no legacy polling needed).
 

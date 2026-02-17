@@ -74,6 +74,9 @@ interface UIControlsProps {
     // Point & click movement
     pointClickEnabled: boolean;
     onPointClickToggle: () => void;
+    // WASD / physics movement (lazy CCT activation)
+    wasdEnabled: boolean;
+    onWasdToggle: () => void;
     // Spot navigation (navigate-to buttons)
     activeSpotRouteId: string | null;
     onSpotNavigate: (spot: NavigationSpot) => void;
@@ -107,6 +110,8 @@ const UIControls: React.FC<UIControlsProps> = ({
     onJoystickToggle,
     pointClickEnabled,
     onPointClickToggle,
+    wasdEnabled,
+    onWasdToggle,
     activeSpotRouteId,
     onSpotNavigate
 }) => {
@@ -469,6 +474,34 @@ const UIControls: React.FC<UIControlsProps> = ({
                             {isControlModeOpen && (
                                 <div id="control-mode-controls" className="controls-accordion-body">
                                     <button
+                                        className={`controls-menu-button ${pointClickEnabled ? 'active' : ''}`}
+                                        onClick={() => {
+                                            onPointClickToggle();
+                                            setIsMenuOpen(false);
+                                        }}
+                                    >
+                                        <div className="controls-button-icon">🖱️</div>
+                                        <span>
+                                            {pointClickEnabled ? 'Point & Click active' : 'Enable Point & Click'}
+                                        </span>
+                                    </button>
+
+                                    <button
+                                        className={`controls-menu-button ${wasdEnabled ? 'active' : ''}`}
+                                        onClick={() => {
+                                            onWasdToggle();
+                                            setIsMenuOpen(false);
+                                        }}
+                                    >
+                                        <div className="controls-button-icon">
+                                            {wasdEnabled ? '⌨️' : '🎯'}
+                                        </div>
+                                        <span>
+                                            {wasdEnabled ? 'Disable WASD movement' : 'Enable WASD movement'}
+                                        </span>
+                                    </button>
+
+                                    <button
                                         className={`controls-menu-button ${joystickVisible ? 'active' : ''}`}
                                         onClick={() => {
                                             onJoystickToggle();
@@ -483,21 +516,8 @@ const UIControls: React.FC<UIControlsProps> = ({
                                         </span>
                                     </button>
 
-                                    <button
-                                        className={`controls-menu-button ${pointClickEnabled ? 'active' : ''}`}
-                                        onClick={() => {
-                                            onPointClickToggle();
-                                            setIsMenuOpen(false);
-                                        }}
-                                    >
-                                        <div className="controls-button-icon">🖱️</div>
-                                        <span>
-                                            {pointClickEnabled ? 'Disable Point & Click movement' : 'Point & Click movement'}
-                                        </span>
-                                    </button>
-
                                     <p className="controls-menu-hint">
-                                        Joystick: mobile/touch movement + look. Point & click: click on the stream to select a destination (draws route; auto-move later).
+                                        Point & Click is the default (lightweight). WASD activates physics movement (heavier, for testing). Joystick: mobile/touch movement.
                                     </p>
                                 </div>
                             )}

@@ -4,7 +4,6 @@ from .inputs import PlayerInputController
 from .inputs.mobile import WebInputWiring, WebJoystickInput
 from .inputs.point_click import NavigationOrchestratorService, PointClickAutoMover
 from .movement_modes import ManualMovementRouter
-from .movement_modes.cct_driver import drive_set_move
 from .player_core import JumpController, PhysxBootstrap, MovementSpeedTuner
 from .runtime.update_loop import PlayerUpdateLoop
 from .services import PlayerLocationService
@@ -14,13 +13,11 @@ from .wiring.stage_events import StageEventWiring
 
 class PlayerCoreExtension(omni.ext.IExt):
     """
-    Player core extension (CCT + movement loop).
+    Player core extension (movement loop + lazy CCT).
 
-    This is intentionally a \"copy the working code\" port of the old monolithic
-    movement/CCT logic, with only the
-    minimum wiring needed to integrate with StageCore via settings-backed gates.
-
-    Diagnostics: use print() (carb logs not reliably visible).
+    On startup, creates PlayerCharacter and binds camera (lightweight, no PhysX CCT).
+    Point-and-click is the default mode (direct USD translate, navmesh waypoints).
+    PhysX CCT is only activated on-demand when user selects WASD/joystick mode.
     """
 
     READY_FOR_PLAYER_SETTING = "/younite/player/readyForPlayer"
@@ -35,22 +32,20 @@ class PlayerCoreExtension(omni.ext.IExt):
     def on_startup(self, ext_id: str):
         self._ext_id = ext_id
 
-        # Cache settings interface
         try:
             import carb.settings as carb_settings
             self._settings = carb_settings.get_settings()
         except Exception:
             self._settings = None
 
-        # Track tasks so we can cancel on shutdown
         self._tasks = []
 
-        # Heavy PhysX/CCT bootstrapping extracted for readability
+        # PhysX/CCT bootstrapping (now supports lightweight + on-demand CCT)
         self._physx_bootstrap = PhysxBootstrap(self)
         self._speed_tuner = MovementSpeedTuner(self)
         self._jump_controller = JumpController(self)
 
-        # Movement / player state (copied variable names)
+        # Movement / player state
         self._nvidia_controls_active = False
         self._nvidia_input_bound = False
         self._movement_speed_multiplier = 1.0
@@ -62,9 +57,8 @@ class PlayerCoreExtension(omni.ext.IExt):
         self._camera_path = None
         self._nv_cct_interface = None
         self._nv_character_controller = None
-        self._pending_spawn_rotation = None
         self._physx_initialized = False
-        self._initialization_in_progress = False
+        self._player_initialized = False
 
         # Input controller (aggregates desktop + mobile joystick)
         try:
@@ -80,8 +74,7 @@ class PlayerCoreExtension(omni.ext.IExt):
             self._movement_controller = None
             print(f"[player_core] Could not create PlayerInputController: {e}")
 
-        # Point&click auto-move (player only) extracted into module for readability.
-        # Event subscription ownership is in NavigationOrchestratorService to avoid duplicate parsing.
+        # Point&click auto-move (player only)
         self._point_click_mover = PointClickAutoMover(
             route_id="player",
             arrive_threshold=50.0,
@@ -89,11 +82,8 @@ class PlayerCoreExtension(omni.ext.IExt):
             get_stage=lambda: __import__("omni.usd").usd.get_context().get_stage(),
             get_player_path=lambda: getattr(self, "_player_character_path", None) or "/World/PlayerCharacter",
             get_camera_path=lambda: getattr(self, "_camera_path", None) or f"{getattr(self, '_player_character_path', '/World/PlayerCharacter')}/first_person_camera",
-            get_cct=lambda: getattr(self, "_nv_cct_interface", None),
             get_speed_multiplier=lambda: float(getattr(self, "_movement_speed_multiplier", 1.0)),
             get_movement_controller=lambda: getattr(self, "_movement_controller", None),
-            set_manual_input_enabled=self._set_manual_input_enabled,
-            drive_set_move=drive_set_move,
         )
         try:
             self._point_click_mover.start()
@@ -102,25 +92,23 @@ class PlayerCoreExtension(omni.ext.IExt):
 
         self._manual_movement = ManualMovementRouter(self)
 
-        # Navigation/mode orchestrator (readiness-gated; drives navmesh + manual input gate + auto-move feed)
+        # Navigation/mode orchestrator with mode-change callback for lazy CCT
         self._nav_orchestrator = None
         try:
             self._nav_orchestrator = NavigationOrchestratorService(
                 movement_controller=getattr(self, "_movement_controller", None),
                 auto_mover=getattr(self, "_point_click_mover", None),
+                mode_change_callback=self._on_movement_mode_changed,
             )
             self._nav_orchestrator.start()
         except Exception as e:
             self._nav_orchestrator = None
             print(f"[player_core] nav orchestrator init failed: {e}")
 
-        # Player world-space location tracker (diagnostics; used by other features later).
+        # Player world-space location tracker
         try:
             self._player_location_service = PlayerLocationService(
-                # Canonical path in this app: PlayerCharacter always exists under /World.
-                # (PhysxBootstrap also prefers /World/PlayerCharacter when /World exists.)
                 get_player_path=lambda: getattr(self, "_player_character_path", None) or "/World/PlayerCharacter",
-                # Avoid per-frame spam; prints at most ~10 Hz while moving.
                 min_distance=1.0,
                 min_print_interval_s=0.10,
                 print_on_change=True,
@@ -142,7 +130,7 @@ class PlayerCoreExtension(omni.ext.IExt):
         self._update_loop = PlayerUpdateLoop(self)
         self._update_loop.start()
 
-        # Expose instance for dependent extensions (this Kit build has no app.get_extension())
+        # Expose instance for dependent extensions
         import sys
         _mod = sys.modules.get(__name__)
         if _mod is not None:
@@ -159,13 +147,17 @@ class PlayerCoreExtension(omni.ext.IExt):
         return task
 
     def _maybe_init_player(self):
-        """Run CCT setup once StageCore says the stage/timeline are ready."""
+        """
+        Run lightweight player setup once StageCore says the stage/timeline are ready.
+        Creates PlayerCharacter and binds camera but does NOT activate CCT.
+        Point-and-click is the default mode.
+        """
         try:
-            if getattr(self, "_physx_initialized", False):
+            if getattr(self, "_player_initialized", False):
                 return
-            print("[player_core] readyForPlayer received -> setting up player character controller...")
-            self._physx_bootstrap.setup_physx_character_controller()
-            if getattr(self, "_physx_initialized", False):
+            print("[player_core] readyForPlayer received -> setting up player character (lightweight)...")
+            self._physx_bootstrap.setup_player_character()
+            if getattr(self, "_player_initialized", False):
                 try:
                     if self._settings:
                         self._settings.set(self.PLAYER_READY_SETTING, True)
@@ -176,14 +168,42 @@ class PlayerCoreExtension(omni.ext.IExt):
                     _ed.get_eventdispatcher().dispatch_event("younite.player.ready", {"success": True})
                 except Exception:
                     pass
-                print("[player_core] ✓ playerReady")
+                # Set default navigation state to point-and-click
+                try:
+                    from younite.messaging_core_extension.message_utils import dispatch_to_events2
+                    dispatch_to_events2("navigationStateSet", {
+                        "movementMode": "pointClick",
+                        "navigationEnabled": True,
+                        "drawPath": True,
+                        "autoMove": True,
+                        "routeId": "player",
+                    })
+                    print("[player_core] ✓ Default mode set to point-and-click")
+                except Exception as e:
+                    print(f"[player_core] Could not dispatch default navigation state: {e}")
+                print("[player_core] ✓ playerReady (point-and-click default, no CCT)")
         except Exception as e:
             print(f"[player_core] player init failed: {e}")
 
+    def _on_movement_mode_changed(self, new_mode: str):
+        """
+        Callback from NavigationOrchestratorService when movement mode changes.
+        Activates/deactivates PhysX CCT on demand.
+        """
+        try:
+            if new_mode in ("wasd", "mobileJoystick"):
+                if not getattr(self, "_physx_initialized", False):
+                    print(f"[player_core] Mode changed to '{new_mode}' -> activating PhysX CCT...")
+                    self._physx_bootstrap.activate_cct()
+            elif new_mode == "pointClick":
+                if getattr(self, "_physx_initialized", False):
+                    print(f"[player_core] Mode changed to '{new_mode}' -> deactivating PhysX CCT...")
+                    self._physx_bootstrap.deactivate_cct()
+        except Exception as e:
+            print(f"[player_core] mode change CCT toggle failed: {e}")
+
     def _on_movement_update(self, dt: float, movement_state: dict):
-        """Handle movement updates - prefer NVIDIA controls; fallback to direct CCT move if not bound"""
-        # Cache whether there is any active manual movement input this frame.
-        # Used so point&click auto-move doesn't block WASD (manual input should override auto-move).
+        """Handle WASD/joystick movement updates via ManualMovementRouter."""
         try:
             manual_active = False
             if isinstance(movement_state, dict):
@@ -205,14 +225,9 @@ class PlayerCoreExtension(omni.ext.IExt):
         except Exception:
             self._manual_move_active = False
 
-        cct = getattr(self, '_nv_cct_interface', None)
-        if cct is not None:
-            self._drive_cct_move_with_local_input(dt, movement_state)
-            return
-
-        active_keys = [k for k, v in movement_state.items() if v]
-        if active_keys:
-            print("Movement disabled - NVIDIA CCT interface not available")
+        # Route through ManualMovementRouter — dispatches to
+        # BirdEyeUsdTranslateMover or FirstPersonCctMover based on view type.
+        self._drive_manual_movement(dt, movement_state)
 
     def set_movement_speed(self, speed_multiplier: float):
         return bool(self._speed_tuner.set_movement_speed(speed_multiplier))
@@ -223,7 +238,8 @@ class PlayerCoreExtension(omni.ext.IExt):
         except Exception:
             return False
 
-    def _drive_cct_move_with_local_input(self, dt: float, movement_state: dict):
+    def _drive_manual_movement(self, dt: float, movement_state: dict):
+        """Forward manual input to the ManualMovementRouter."""
         try:
             if getattr(self, "_manual_movement", None):
                 self._manual_movement.drive(dt, movement_state)
@@ -244,7 +260,6 @@ class PlayerCoreExtension(omni.ext.IExt):
             pass
 
     def on_shutdown(self):
-        # Cancel tasks
         try:
             for t in getattr(self, "_tasks", []) or []:
                 try:
@@ -256,7 +271,6 @@ class PlayerCoreExtension(omni.ext.IExt):
         except Exception:
             pass
 
-        # Stop wiring modules (avoid duplicate callbacks on reload)
         try:
             if getattr(self, "_update_loop", None):
                 self._update_loop.stop()
@@ -317,4 +331,3 @@ class PlayerCoreExtension(omni.ext.IExt):
             setattr(_mod, "_instance", None)
 
         self._point_click_mover = None
-

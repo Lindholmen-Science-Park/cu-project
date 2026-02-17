@@ -6,14 +6,16 @@ from typing import Any, Dict, Optional, Tuple
 @dataclass
 class NavigationState:
     # Manual input mode (WASD/joystick are handled by PlayerInputController).
-    movement_mode: str = "wasd"  # "wasd" | "mobileJoystick" | "pointClick" | "disabled"
+    # Default is pointClick (lightweight, no PhysX CCT). WASD activates CCT on demand.
+    movement_mode: str = "pointClick"  # "wasd" | "mobileJoystick" | "pointClick" | "disabled"
 
     # Navigation/path planning
     navigation_enabled: bool = True
     draw_path: bool = True
 
     # Auto-move (player): follow navmesh shortest route waypoints when available.
-    auto_move: bool = False
+    # Default True for point-and-click mode.
+    auto_move: bool = True
 
     # Target / references
     route_id: str = "player"
@@ -39,9 +41,10 @@ class NavigationOrchestratorService:
     It is readiness-gated: it will not act until PlayerCore reports ready.
     """
 
-    def __init__(self, *, movement_controller=None, auto_mover=None):
+    def __init__(self, *, movement_controller=None, auto_mover=None, mode_change_callback=None):
         self._movement_controller = movement_controller
         self._auto_mover = auto_mover
+        self._mode_change_callback = mode_change_callback
         self._subs = []
         self._player_ready = False
         self._state = NavigationState()
@@ -154,7 +157,14 @@ class NavigationOrchestratorService:
         s = self._state
         try:
             if "movementMode" in payload:
+                old_mode = s.movement_mode
                 s.movement_mode = str(payload.get("movementMode") or s.movement_mode)
+                # Notify extension about mode change so it can activate/deactivate CCT
+                if s.movement_mode != old_mode and self._mode_change_callback:
+                    try:
+                        self._mode_change_callback(s.movement_mode)
+                    except Exception as e:
+                        print(f"[player_core] mode_change_callback error: {e}")
             if "navigationEnabled" in payload:
                 s.navigation_enabled = bool(payload.get("navigationEnabled"))
             if "drawPath" in payload:

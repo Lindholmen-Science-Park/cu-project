@@ -78,7 +78,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [cameraDataVisualizationActive, setCameraDataVisualizationActive] = useState(false); // Camera data visualization state
     const [cameraDataStats, setCameraDataStats] = useState<{current: number, unique_last_1m: number, avg_concurrent_1m: number, traffic_level?: string} | null>(null); // Camera data statistics
     const [joystickVisible, setJoystickVisible] = useState(false); // Virtual joystick for mobile view
-    const [pointClickEnabled, setPointClickEnabled] = useState(false); // Point & click movement mode
+    const [pointClickEnabled, setPointClickEnabled] = useState(true); // Point & click movement mode (default)
+    const [wasdEnabled, setWasdEnabled] = useState(false); // WASD/physics movement (off by default, activates CCT)
     const [activeSpotRouteId, setActiveSpotRouteId] = useState<string | null>(null); // Currently active spot navigation route
     const [uiInteractionBoxes, setUiInteractionBoxes] = useState<UiInteractionBoxesUpdate | null>(null);
     // Sky controls state - initialized from mastah.usda defaults
@@ -425,25 +426,58 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     enabled: false
                 });
             } catch {}
+            // Mutually exclusive with WASD
+            setWasdEnabled(false);
         }
 
         setPointClickEnabled(next);
         try {
-            // Inform PlayerCore orchestrator about desired mode/state
             (window as any).sendCustomMessage?.('navigationStateSet', {
                 movementMode: next ? 'pointClick' : 'wasd',
                 navigationEnabled: true,
                 drawPath: true,
-                autoMove: next, // auto-move is only used for point&click on player
+                autoMove: next,
                 routeId: 'player'
             });
         } catch {}
         if (!next) {
-            // Clear current route visualization (best-effort)
             try { (window as any).sendCustomMessage?.('navmeshRouteStop', { routeId: 'player' }); } catch {}
         }
         console.log(`Point & click movement ${next ? 'enabled' : 'disabled'}`);
     }, [pointClickEnabled]);
+
+    // WASD / physics movement toggle handler (activates/deactivates PhysX CCT on Kit side)
+    const handleWasdToggle = useCallback(() => {
+        const next = !wasdEnabled;
+        setWasdEnabled(next);
+        if (next) {
+            // Disable point-and-click when enabling WASD
+            setPointClickEnabled(false);
+            try { (window as any).sendCustomMessage?.('navmeshRouteStop', { routeId: 'player' }); } catch {}
+            try {
+                (window as any).sendCustomMessage?.('navigationStateSet', {
+                    movementMode: 'wasd',
+                    navigationEnabled: true,
+                    drawPath: false,
+                    autoMove: false,
+                    routeId: 'player'
+                });
+            } catch {}
+        } else {
+            // Return to point-and-click when disabling WASD
+            setPointClickEnabled(true);
+            try {
+                (window as any).sendCustomMessage?.('navigationStateSet', {
+                    movementMode: 'pointClick',
+                    navigationEnabled: true,
+                    drawPath: true,
+                    autoMove: true,
+                    routeId: 'player'
+                });
+            } catch {}
+        }
+        console.log(`WASD movement ${next ? 'enabled (CCT active)' : 'disabled (back to point & click)'}`);
+    }, [wasdEnabled]);
 
     // Interaction boxes overlay toggle handler (also enables/disables backend computation)
 
@@ -730,6 +764,17 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 sceneLoadedOnceRef.current = true;
                 setSceneLoading(false);
                 setLoadingPhase({ phase: 'ready', message: 'Ready' });
+                // Send default point-and-click navigation state on scene load
+                try {
+                    (window as any).sendCustomMessage?.('navigationStateSet', {
+                        movementMode: 'pointClick',
+                        navigationEnabled: true,
+                        drawPath: true,
+                        autoMove: true,
+                        routeId: 'player'
+                    });
+                    console.log('Default navigation state sent: point-and-click mode');
+                } catch {}
             } else if (event.event_type === 'loading.phase') {
                 const payload = event.payload || {};
                 const phase = String(payload.phase || 'idle');
@@ -927,6 +972,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onJoystickToggle={handleJoystickToggle}
                     pointClickEnabled={pointClickEnabled}
                     onPointClickToggle={handlePointClickToggle}
+                    wasdEnabled={wasdEnabled}
+                    onWasdToggle={handleWasdToggle}
                     activeSpotRouteId={activeSpotRouteId}
                     onSpotNavigate={handleSpotNavigate}
                 />
