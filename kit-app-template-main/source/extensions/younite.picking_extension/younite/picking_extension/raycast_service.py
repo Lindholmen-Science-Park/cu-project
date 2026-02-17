@@ -5,141 +5,162 @@ from pxr import Gf
 
 
 class RaycastService:
-    """Service for performing raycasts from screen coordinates."""
+    """Viewport raycast service with sync (PhysX) and async (PhysX + RTX) modes."""
 
     def __init__(self, raycast_interface):
         self._raycast_interface = raycast_interface
 
+    # ── ray construction ─────────────────────────────────────────────
+
+    def _get_ray_from_ndc(self, ndc_x: float, ndc_y: float):
+        """Convert NDC screen coordinates to a world-space ray (origin, direction)."""
+        viewport = vp_util.get_active_viewport()
+        if not viewport:
+            return None, None
+
+        viewport_api = viewport.viewport_api if hasattr(viewport, "viewport_api") else viewport
+        ndc_to_world = viewport_api.ndc_to_world
+
+        p_near = ndc_to_world.Transform(Gf.Vec3d(ndc_x, ndc_y, 0.0))
+        p_far = ndc_to_world.Transform(Gf.Vec3d(ndc_x, ndc_y, 1.0))
+
+        direction = p_far - p_near
+        direction.Normalize()
+        return p_near, direction
+
+    # ── public API ───────────────────────────────────────────────────
+
     def raycast_from_ndc(self, ndc_x: float, ndc_y: float):
+        """
+        Synchronous raycast (PhysX only — instant, no frame pump).
+        Returns (world_pos, normal, meta) or (None, None, {}).
+        """
         try:
-            viewport = vp_util.get_active_viewport()
-            if not viewport:
+            p_near, direction = self._get_ray_from_ndc(ndc_x, ndc_y)
+            if p_near is None:
                 return (None, None, {})
 
-            viewport_api = viewport.viewport_api if hasattr(viewport, 'viewport_api') else viewport
-            ndc_to_world = viewport_api.ndc_to_world
-
-            p_near = ndc_to_world.Transform(Gf.Vec3d(ndc_x, ndc_y, 0.0))
-            p_far = ndc_to_world.Transform(Gf.Vec3d(ndc_x, ndc_y, 1.0))
-
-            direction = (p_far - p_near)
-            direction.Normalize()
-
-            # Try RTX first so we hit visible geometry (e.g. Mesh like Cube1) and get prim path.
-            # PhysX only hits colliders, so it often returns position but no primPath, and can hit ground "through" a mesh.
-            if self._raycast_interface:
-                import omni.kit.app as kit_app
-                import time
-                app = kit_app.get_app()
-                try:
-                    for _ in range(5):
-                        app.update()
-                    time.sleep(0.05)
-                except Exception:
-                    pass
-                ray = rcq.Ray(
-                    origin=p_near,
-                    direction=direction,
-                    min_t=0.0,
-                    max_t=1e6
-                )
-                seq_id = self._raycast_interface.add_raycast_sequence()
-                try:
-                    self._raycast_interface.set_raycast_sequence_array_size(seq_id, 1)
-                    self._raycast_interface.submit_ray_to_raycast_sequence(seq_id, ray)
-                    max_wait_time = 0.3
-                    poll_interval = 0.01
-                    start_time = time.time()
-                    result = None
-                    hit = None
-                    while time.time() - start_time < max_wait_time:
-                        result, _, hit = self._raycast_interface.get_latest_result_from_raycast_sequence(seq_id)
-                        if result == rcq.Result.SUCCESS:
-                            break
-                        time.sleep(poll_interval)
-                    if result == rcq.Result.SUCCESS and hit and hit.valid:
-                        hit_position = hit.hit_position
-                        hit_normal = hit.normal if hasattr(hit, 'normal') else None
-                        world_pos = (hit_position[0], hit_position[1], hit_position[2])
-                        normal = (hit_normal[0], hit_normal[1], hit_normal[2]) if hit_normal else None
-                        meta = {}
-                        try:
-                            for attr in ["prim_path", "primPath", "path", "colliderPrimPath", "bodyPrimPath", "rigidBodyPrimPath"]:
-                                v = getattr(hit, attr, None)
-                                if isinstance(v, str) and v.strip():
-                                    meta[attr] = v.strip()
-                        except Exception:
-                            pass
-                        return (world_pos, normal, meta)
-                finally:
-                    try:
-                        self._raycast_interface.remove_raycast_sequence(seq_id)
-                    except Exception:
-                        pass
-
-            # Fallback: PhysX (hits colliders only; good for navmesh/ground)
-            physx_hit_position = None
-            physx_hit_normal = None
-            physx_meta = {}
-            try:
-                import omni.physx
-                import carb._carb as _carb_c
-
-                sqi = omni.physx.get_physx_scene_query_interface()
-                if sqi:
-                    origin_f3 = _carb_c.Float3(float(p_near[0]), float(p_near[1]), float(p_near[2]))
-                    dir_f3 = _carb_c.Float3(float(direction[0]), float(direction[1]), float(direction[2]))
-                    hit_result = sqi.raycast_closest(origin_f3, dir_f3, float(1e6), bool(True))
-
-                    if hit_result and hit_result.get("hit", False):
-                        try:
-                            if isinstance(hit_result, dict):
-                                for k in [
-                                    "colliderPrimPath",
-                                    "bodyPrimPath",
-                                    "primPath",
-                                    "path",
-                                    "collider_path",
-                                    "body_path",
-                                    "rigidBodyPrimPath",
-                                ]:
-                                    v = hit_result.get(k)
-                                    if isinstance(v, str) and v.strip():
-                                        physx_meta[k] = v.strip()
-                        except Exception:
-                            pass
-                        hit_pos = hit_result.get("position")
-                        if hit_pos:
-                            try:
-                                if isinstance(hit_pos, (list, tuple)) and len(hit_pos) >= 3:
-                                    physx_hit_position = (float(hit_pos[0]), float(hit_pos[1]), float(hit_pos[2]))
-                                elif hasattr(hit_pos, '__getitem__'):
-                                    x = float(hit_pos[0]) if len(hit_pos) > 0 else 0.0
-                                    y = float(hit_pos[1]) if len(hit_pos) > 1 else 0.0
-                                    z = float(hit_pos[2]) if len(hit_pos) > 2 else 0.0
-                                    physx_hit_position = (x, y, z)
-                            except (IndexError, TypeError, ValueError):
-                                pass
-                        hit_norm = hit_result.get("normal")
-                        if hit_norm:
-                            try:
-                                if isinstance(hit_norm, (list, tuple)) and len(hit_norm) >= 3:
-                                    physx_hit_normal = (float(hit_norm[0]), float(hit_norm[1]), float(hit_norm[2]))
-                                elif hasattr(hit_norm, '__getitem__'):
-                                    x = float(hit_norm[0]) if len(hit_norm) > 0 else 0.0
-                                    y = float(hit_norm[1]) if len(hit_norm) > 1 else 0.0
-                                    z = float(hit_norm[2]) if len(hit_norm) > 2 else 0.0
-                                    physx_hit_normal = (x, y, z)
-                            except (IndexError, TypeError, ValueError):
-                                pass
-            except Exception:
-                pass
-
-            if physx_hit_position:
-                return (physx_hit_position, physx_hit_normal, physx_meta)
+            result = self._physx_raycast(p_near, direction)
+            if result[0] is not None:
+                return result
 
             return (None, None, {})
-
         except Exception:
             return (None, None, {})
 
+    async def raycast_from_ndc_async(self, ndc_x: float, ndc_y: float):
+        """
+        Non-blocking raycast: PhysX first (instant), RTX if PhysX misses
+        (awaits natural frame ticks — never blocks the main thread).
+        Returns (world_pos, normal, meta) or (None, None, {}).
+        """
+        try:
+            p_near, direction = self._get_ray_from_ndc(ndc_x, ndc_y)
+            if p_near is None:
+                return (None, None, {})
+
+            result = self._physx_raycast(p_near, direction)
+            if result[0] is not None:
+                return result
+
+            if self._raycast_interface:
+                result = await self._rtx_raycast_async(p_near, direction)
+                if result[0] is not None:
+                    return result
+
+            return (None, None, {})
+        except Exception:
+            return (None, None, {})
+
+    # ── PhysX (synchronous) ──────────────────────────────────────────
+
+    def _physx_raycast(self, origin, direction):
+        """Synchronous PhysX scene-query raycast (fast, no frame pump)."""
+        try:
+            import omni.physx
+            import carb._carb as _carb_c
+
+            sqi = omni.physx.get_physx_scene_query_interface()
+            if not sqi:
+                return (None, None, {})
+
+            origin_f3 = _carb_c.Float3(float(origin[0]), float(origin[1]), float(origin[2]))
+            dir_f3 = _carb_c.Float3(float(direction[0]), float(direction[1]), float(direction[2]))
+            hit_result = sqi.raycast_closest(origin_f3, dir_f3, 1e6, True)
+
+            if not hit_result or not hit_result.get("hit", False):
+                return (None, None, {})
+
+            meta = {}
+            if isinstance(hit_result, dict):
+                for k in (
+                    "colliderPrimPath", "bodyPrimPath", "primPath", "path",
+                    "collider_path", "body_path", "rigidBodyPrimPath",
+                ):
+                    v = hit_result.get(k)
+                    if isinstance(v, str) and v.strip():
+                        meta[k] = v.strip()
+
+            world_pos = self._extract_vec3(hit_result.get("position"))
+            normal = self._extract_vec3(hit_result.get("normal"))
+            return (world_pos, normal, meta)
+        except Exception:
+            return (None, None, {})
+
+    # ── RTX (async — non-blocking) ───────────────────────────────────
+
+    async def _rtx_raycast_async(self, origin, direction):
+        """Non-blocking RTX raycast — awaits natural frame ticks instead of
+        pumping app.update() or sleeping."""
+        try:
+            import omni.kit.app
+            app = omni.kit.app.get_app()
+
+            ray = rcq.Ray(origin=origin, direction=direction, min_t=0.0, max_t=1e6)
+            seq_id = self._raycast_interface.add_raycast_sequence()
+            try:
+                self._raycast_interface.set_raycast_sequence_array_size(seq_id, 1)
+                self._raycast_interface.submit_ray_to_raycast_sequence(seq_id, ray)
+
+                for _ in range(3):
+                    await app.next_update_async()
+                    result, _, hit = (
+                        self._raycast_interface.get_latest_result_from_raycast_sequence(seq_id)
+                    )
+                    if result == rcq.Result.SUCCESS and hit and hit.valid:
+                        world_pos = (hit.hit_position[0], hit.hit_position[1], hit.hit_position[2])
+                        normal = None
+                        if hasattr(hit, "normal") and hit.normal:
+                            normal = (hit.normal[0], hit.normal[1], hit.normal[2])
+                        meta = {}
+                        for attr in (
+                            "prim_path", "primPath", "path",
+                            "colliderPrimPath", "bodyPrimPath", "rigidBodyPrimPath",
+                        ):
+                            v = getattr(hit, attr, None)
+                            if isinstance(v, str) and v.strip():
+                                meta[attr] = v.strip()
+                        return (world_pos, normal, meta)
+            finally:
+                try:
+                    self._raycast_interface.remove_raycast_sequence(seq_id)
+                except Exception:
+                    pass
+
+            return (None, None, {})
+        except Exception:
+            return (None, None, {})
+
+    # ── helpers ───────────────────────────────────────────────────────
+
+    @staticmethod
+    def _extract_vec3(val):
+        """Extract a (x, y, z) tuple from various vector-like objects."""
+        if val is None:
+            return None
+        try:
+            if hasattr(val, "__getitem__") and hasattr(val, "__len__") and len(val) >= 3:
+                return (float(val[0]), float(val[1]), float(val[2]))
+        except (IndexError, TypeError, ValueError):
+            pass
+        return None

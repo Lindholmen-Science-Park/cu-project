@@ -1,27 +1,52 @@
+import asyncio
 import omni.ext
 
 
-def _resolve_prim_at_world_point(stage, world_pos, tolerance=0.1):
+# ── module-level BBoxCache for _resolve_prim_at_world_point ──────────
+_bbox_cache = None
+_bbox_cache_stage_id = None
+
+
+def _resolve_prim_at_world_point(stage, world_pos, tolerance=0.1, max_prims=5000):
     """
-    When PhysX/RTX don't return a prim path, resolve the prim at the given world position
-    by finding the smallest USD prim whose world bounds contain the point (e.g. Mesh like Cube1).
+    Last-resort prim resolver: find the smallest UsdGeom.Gprim whose world
+    bounding box contains *world_pos*.
+
+    Uses a module-level BBoxCache so computed bounds persist across calls
+    (cleared automatically when the stage object changes).
+    *max_prims* caps the iteration to avoid stalling on very large scenes.
     """
+    global _bbox_cache, _bbox_cache_stage_id
     if not stage or not world_pos or len(world_pos) < 3:
         return None
     try:
         from pxr import Usd, UsdGeom, Gf
 
         x, y, z = float(world_pos[0]), float(world_pos[1]), float(world_pos[2])
-        cache = UsdGeom.BBoxCache(Usd.TimeCode.Default(), ["default", "render"])
+
+        current_id = id(stage)
+        if _bbox_cache is None or _bbox_cache_stage_id != current_id:
+            _bbox_cache = UsdGeom.BBoxCache(Usd.TimeCode.Default(), ["default", "render"])
+            _bbox_cache_stage_id = current_id
+        cache = _bbox_cache
+
         candidates = []
+        checked = 0
         for prim in stage.Traverse():
             if not prim.IsA(UsdGeom.Gprim):
                 continue
+            checked += 1
+            if checked > max_prims:
+                break
             try:
                 bbox = cache.ComputeWorldBound(prim)
                 r = bbox.ComputeAlignedBox() if hasattr(bbox, "ComputeAlignedBox") else bbox.GetRange()
                 mn, mx = r.GetMin(), r.GetMax()
-                if not (mn[0] - tolerance <= x <= mx[0] + tolerance and mn[1] - tolerance <= y <= mx[1] + tolerance and mn[2] - tolerance <= z <= mx[2] + tolerance):
+                if not (
+                    mn[0] - tolerance <= x <= mx[0] + tolerance
+                    and mn[1] - tolerance <= y <= mx[1] + tolerance
+                    and mn[2] - tolerance <= z <= mx[2] + tolerance
+                ):
                     continue
                 vol = (mx[0] - mn[0]) * (mx[1] - mn[1]) * (mx[2] - mn[2])
                 if vol <= 0:
@@ -43,15 +68,12 @@ class PickingExtension(omni.ext.IExt):
     - listens to `younite.pick.request`
     - emits `younite.pick.response` with requestId+intent and hit info
     - also emits legacy `younite.pick.result` for backward compatibility
-
-    Diagnostics: use print() (carb logs not reliably visible).
     """
 
     def on_startup(self, ext_id: str):
         self._ext_id = ext_id
         self._subs = []
 
-        # Init RTX raycast interface (fallback) and our raycast helper
         self._raycast_interface = None
         try:
             import omni.kit.raycast.query as rcq
@@ -63,7 +85,6 @@ class PickingExtension(omni.ext.IExt):
         from .raycast_service import RaycastService
         self._raycast_service = RaycastService(self._raycast_interface)
 
-        # Subscribe to events
         try:
             import carb.eventdispatcher
             import omni.kit.app as kit_app
@@ -89,18 +110,19 @@ class PickingExtension(omni.ext.IExt):
         except Exception as e:
             print(f"[picking] subscribe failed: {e}")
 
+    # ── event handler (sync entry → async work) ─────────────────────
+
     def _on_pick_request(self, event):
         try:
             from younite.messaging_core_extension.message_utils import normalize_event_payload
+
             payload = normalize_event_payload(getattr(event, "payload", None) or {})
-            request_id = str(payload.get("requestId") or "")
+            request_id = str(payload.get("requestId") or "") or "missing_requestId"
             intent = str(payload.get("intent") or "")
             ndc_x = float(payload.get("ndcX", 0.0))
             ndc_y = float(payload.get("ndcY", 0.0))
-            if not request_id:
-                request_id = "missing_requestId"
+
             if not intent:
-                # Robust default: if marker mode is enabled, treat clicks as marker intent
                 try:
                     import carb.settings as carb_settings
                     s = carb_settings.get_settings()
@@ -110,37 +132,60 @@ class PickingExtension(omni.ext.IExt):
                     pass
             if not intent:
                 intent = "unknown"
+
             allow_navigation = bool(payload.get("allowNavigation", False))
-            self._handle_pick(
-                ndc_x, ndc_y,
-                request_id=request_id,
-                intent=intent,
-                allow_navigation=allow_navigation,
+
+            asyncio.ensure_future(
+                self._handle_pick_async(
+                    ndc_x, ndc_y,
+                    request_id=request_id,
+                    intent=intent,
+                    allow_navigation=allow_navigation,
+                )
             )
         except Exception:
             pass
 
-    def _handle_pick(self, ndc_x: float, ndc_y: float, *, request_id: str, intent: str, allow_navigation: bool = False):
+    # ── async pick handler ───────────────────────────────────────────
+
+    async def _handle_pick_async(
+        self,
+        ndc_x: float,
+        ndc_y: float,
+        *,
+        request_id: str,
+        intent: str,
+        allow_navigation: bool = False,
+    ):
         try:
-            res = self._raycast_service.raycast_from_ndc(ndc_x, ndc_y)
-            world_pos, normal, meta = (None, None, {})
+            res = await self._raycast_service.raycast_from_ndc_async(ndc_x, ndc_y)
+
+            world_pos, normal, meta = None, None, {}
             try:
                 if isinstance(res, (list, tuple)) and len(res) >= 3:
                     world_pos, normal, meta = res[0], res[1], res[2] or {}
                 elif isinstance(res, (list, tuple)) and len(res) >= 2:
                     world_pos, normal = res[0], res[1]
-                    meta = {}
             except Exception:
-                meta = {}
+                pass
 
             hit = None
             if world_pos:
                 hit = {
-                    "world": {"x": float(world_pos[0]), "y": float(world_pos[1]), "z": float(world_pos[2])},
+                    "world": {
+                        "x": float(world_pos[0]),
+                        "y": float(world_pos[1]),
+                        "z": float(world_pos[2]),
+                    },
                 }
                 if normal:
-                    hit["normal"] = {"x": float(normal[0]), "y": float(normal[1]), "z": float(normal[2])}
-                # Best-effort: include hit prim identity if available
+                    hit["normal"] = {
+                        "x": float(normal[0]),
+                        "y": float(normal[1]),
+                        "z": float(normal[2]),
+                    }
+
+                # Extract prim identity from raycast meta
                 try:
                     if isinstance(meta, dict):
                         prim_path = (
@@ -153,19 +198,16 @@ class PickingExtension(omni.ext.IExt):
                         )
                         if isinstance(prim_path, str) and prim_path.strip():
                             hit["primPath"] = prim_path.strip()
-                            # convenience: prim name
                             try:
                                 hit["primName"] = prim_path.strip().rstrip("/").rsplit("/", 1)[-1]
                             except Exception:
                                 pass
-                        # Preserve raw meta too (debug-friendly)
                         hit["meta"] = dict(meta or {})
                 except Exception:
                     pass
 
-                # Fallback: PhysX often returns hit position but no prim path (e.g. plain Mesh like Cube1).
-                # Resolve prim at world position using USD bounds.
-                if hit and not hit.get("primPath") and world_pos:
+                # Last resort: resolve prim via USD bounding-box search
+                if not hit.get("primPath") and world_pos:
                     try:
                         import omni.usd
 
@@ -185,9 +227,10 @@ class PickingExtension(omni.ext.IExt):
                     except Exception:
                         pass
 
-            # Emit new contract (allowNavigation so interactions extension can decide whether to trigger navigation)
+            # Dispatch results (same contract as before)
             try:
                 import carb.eventdispatcher as _ed
+
                 payload = {
                     "requestId": request_id,
                     "intent": intent,
@@ -196,11 +239,14 @@ class PickingExtension(omni.ext.IExt):
                 }
                 _ed.get_eventdispatcher().dispatch_event("younite.pick.response", payload)
                 _ed.get_eventdispatcher().dispatch_event("younite.pick.result", payload)
-                # Log every hit (name + coordinate) for debugging any extension
+
                 if hit and world_pos:
                     name = hit.get("primName") or hit.get("primPath") or "world"
                     try:
-                        print(f"[picking] hit: {name} at ({world_pos[0]:.1f}, {world_pos[1]:.1f}, {world_pos[2]:.1f})")
+                        print(
+                            f"[picking] hit: {name} at "
+                            f"({world_pos[0]:.1f}, {world_pos[1]:.1f}, {world_pos[2]:.1f})"
+                        )
                     except Exception:
                         pass
             except Exception as ex:
@@ -216,4 +262,3 @@ class PickingExtension(omni.ext.IExt):
             except Exception:
                 pass
         self._subs = []
-
