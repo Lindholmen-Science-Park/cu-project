@@ -25,7 +25,7 @@ class PointClickAutoMover:
         self,
         *,
         route_id: str = "player",
-        arrive_threshold: float = 120.0,
+        arrive_threshold: float = 50.0,
         turn_rate_deg_per_s: float = 140.0,
         get_stage: Callable[[], Any],
         get_player_path: Callable[[], str],
@@ -221,17 +221,23 @@ class PointClickAutoMover:
             # the full distance budget for this frame.
 
             idx = int(self._wp_idx)
-            # Skip past any waypoints we're already on top of
-            while idx < len(self._waypoints) and self._dist_xz(cur, self._waypoints[idx]) <= float(self._arrive_threshold):
+            pos_x, pos_z = cur[0], cur[2]
+
+            # Advance past the current target if we've reached it (one at a
+            # time to avoid cutting corners through walls).  Snap to the
+            # reached waypoint so the budget walk starts ON the polyline
+            # instead of taking a straight-line shortcut through geometry.
+            if idx < len(self._waypoints) and self._dist_xz(cur, self._waypoints[idx]) <= float(self._arrive_threshold):
+                pos_x = self._waypoints[idx][0]
+                pos_z = self._waypoints[idx][2]
                 idx += 1
             if idx >= len(self._waypoints):
                 self.stop()
                 return True
 
-            move_speed = 1000.0 * float(self._get_speed_multiplier() or 1.0)
+            move_speed = 300.0 * float(self._get_speed_multiplier() or 1.0)
             budget = float(move_speed) * float(dt)
             height_offset = float(self._height_offset or 0.0)
-            pos_x, pos_z = cur[0], cur[2]
 
             # Walk along the polyline, consuming budget segment by segment
             while budget > 1e-6 and idx < len(self._waypoints):

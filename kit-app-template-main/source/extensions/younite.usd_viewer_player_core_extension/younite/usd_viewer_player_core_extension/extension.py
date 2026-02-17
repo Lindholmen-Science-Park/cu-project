@@ -84,7 +84,7 @@ class PlayerCoreExtension(omni.ext.IExt):
         # Event subscription ownership is in NavigationOrchestratorService to avoid duplicate parsing.
         self._point_click_mover = PointClickAutoMover(
             route_id="player",
-            arrive_threshold=120.0,
+            arrive_threshold=50.0,
             turn_rate_deg_per_s=140.0,
             get_stage=lambda: __import__("omni.usd").usd.get_context().get_stage(),
             get_player_path=lambda: getattr(self, "_player_character_path", None) or "/World/PlayerCharacter",
