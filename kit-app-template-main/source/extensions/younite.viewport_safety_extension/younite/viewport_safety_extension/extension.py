@@ -22,6 +22,7 @@ class ViewportSafetyExtension(omni.ext.IExt):
 
         self._tool_blocker_subscriptions = None
         self._selection_clearer_subscription = None
+        self._selection_disable_guard = None
 
         self._disable_manipulators()
 
@@ -54,14 +55,10 @@ class ViewportSafetyExtension(omni.ext.IExt):
             except Exception as e:
                 print(f"[viewport_safety] could not disable gizmo via settings: {e}")
 
-            # Disable selection via viewport utility API (selection/box select/highlighting)
-            viewport = get_active_viewport()
-            if viewport:
-                try:
-                    disable_selection(viewport)
-                    print("[viewport_safety] disabled viewport selection (viewport utility)")
-                except Exception as e:
-                    print(f"[viewport_safety] disable_selection failed: {e}")
+            # Disable selection rect + click selection via viewport utility API.
+            # The returned guard object MUST be stored — it re-enables selection
+            # when garbage-collected.
+            self._apply_disable_selection(get_active_viewport, disable_selection)
 
             # Clear any existing selection and ensure nothing is pickable
             try:
@@ -82,6 +79,43 @@ class ViewportSafetyExtension(omni.ext.IExt):
 
         except Exception as e:
             print(f"[viewport_safety] error disabling manipulators: {e}")
+
+    def _apply_disable_selection(self, get_active_viewport, disable_selection):
+        """
+        Call disable_selection and keep the guard alive.  If the viewport
+        isn't available yet (common at startup), retry after a short delay.
+        """
+        viewport = get_active_viewport()
+        if viewport:
+            try:
+                self._selection_disable_guard = disable_selection(viewport)
+                print("[viewport_safety] disabled viewport selection (guard stored)")
+            except Exception as e:
+                print(f"[viewport_safety] disable_selection failed: {e}")
+            return
+
+        # Viewport not ready yet — retry once the app has settled
+        import asyncio
+        import omni.kit.app as kit_app
+
+        async def _retry():
+            app = kit_app.get_app()
+            for _ in range(60):
+                await app.next_update_async()
+                vp = get_active_viewport()
+                if vp:
+                    try:
+                        self._selection_disable_guard = disable_selection(vp)
+                        print("[viewport_safety] disabled viewport selection (deferred, guard stored)")
+                    except Exception as e:
+                        print(f"[viewport_safety] deferred disable_selection failed: {e}")
+                    return
+            print("[viewport_safety] viewport never became available for disable_selection")
+
+        try:
+            self._retry_task = asyncio.ensure_future(_retry())
+        except Exception:
+            pass
 
     def _setup_tool_blocker(self):
         """
@@ -152,7 +186,15 @@ class ViewportSafetyExtension(omni.ext.IExt):
             print(f"[viewport_safety] error setting up selection clearer: {e}")
 
     def on_shutdown(self):
+        self._selection_disable_guard = None
         self._selection_clearer_subscription = None
         self._tool_blocker_subscriptions = None
+        try:
+            task = getattr(self, "_retry_task", None)
+            if task and hasattr(task, "cancel"):
+                task.cancel()
+        except Exception:
+            pass
+        self._retry_task = None
         self._settings = None
 

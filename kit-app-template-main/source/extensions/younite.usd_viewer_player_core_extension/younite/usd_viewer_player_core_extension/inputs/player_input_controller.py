@@ -4,6 +4,7 @@ from typing import Any, Callable, Dict, Optional, Tuple
 
 from .desktop import KeyboardMouseInput
 from .mobile import WebJoystickInput
+from .point_click import TouchLookHandler
 
 
 class PlayerInputController:
@@ -11,6 +12,7 @@ class PlayerInputController:
     Aggregates multiple input sources into the legacy `movement_state` dict:
     - Desktop: W/A/S/D (+ Q/E for yaw), mouse look, Space jump
     - Mobile: web joystick move (forward/right), web joystick look (yaw/pitch)
+    - Touch look: hold+drag on stream viewport (touchLookDelta events)
 
     Exposes `get_view_angles`/`set_view_angles` so movement modes (bird-eye, point&click)
     can keep operating without knowing about input sources.
@@ -23,12 +25,14 @@ class PlayerInputController:
         jump_callback: Optional[Callable[[], bool]] = None,
         get_camera_path: Optional[Callable[[], Optional[str]]] = None,
         mobile_joystick: Optional[WebJoystickInput] = None,
+        touch_look: Optional[TouchLookHandler] = None,
     ):
         self._movement_callback = movement_callback
         self._get_camera_path = get_camera_path
 
         self._desktop = KeyboardMouseInput(on_jump=jump_callback)
         self._mobile = mobile_joystick or WebJoystickInput()
+        self._touch_look = touch_look
 
         self._input_enabled = True
 
@@ -109,11 +113,20 @@ class PlayerInputController:
                 pitch_sens = 1.0
                 self._yaw += float(lj_yaw) * float(yaw_sens)
                 self._pitch += float(lj_pitch) * float(pitch_sens)
-                # Clamp for mobile look
                 pmax = float(getattr(self._mobile, "look_pitch_max_deg", 15.0))
                 self._pitch = max(-pmax, min(pmax, float(self._pitch)))
 
-            if dx == 0.0 and dy == 0.0 and not movement_state.get("Q", False) and not movement_state.get("E", False) and not mobile_look_active:
+            # Touch look deltas (hold+drag on stream viewport)
+            touch_look_active = False
+            if self._touch_look:
+                t_yaw, t_pitch = self._touch_look.consume_delta()
+                if abs(t_yaw) > 1e-6 or abs(t_pitch) > 1e-6:
+                    touch_look_active = True
+                    self._yaw += float(t_yaw)
+                    self._pitch += -float(t_pitch)
+                    self._pitch = max(self._pitch_min, min(self._pitch_max, float(self._pitch)))
+
+            if dx == 0.0 and dy == 0.0 and not movement_state.get("Q", False) and not movement_state.get("E", False) and not mobile_look_active and not touch_look_active:
                 return
 
             cam_path = None
