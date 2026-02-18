@@ -87,6 +87,7 @@ class PlayerCoreExtension(omni.ext.IExt):
             get_camera_path=lambda: getattr(self, "_camera_path", None) or f"{getattr(self, '_player_character_path', '/World/PlayerCharacter')}/first_person_camera",
             get_speed_multiplier=lambda: float(getattr(self, "_movement_speed_multiplier", 1.0)),
             get_movement_controller=lambda: getattr(self, "_movement_controller", None),
+            get_touch_look=lambda: getattr(self, "_touch_look_handler", None),
             on_complete=self._on_auto_move_complete,
         )
         try:
