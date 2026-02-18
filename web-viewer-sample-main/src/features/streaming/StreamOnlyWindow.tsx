@@ -19,7 +19,7 @@ import AppStream from './AppStream';
 import { AppProps } from './Window';
 import StreamConfig from '../../config/stream.config.json';
 import { CameraType, PhysicsState } from '../camera/CameraControls';
-import UIControls, { NavigationSpot } from '../ui/UIControls';
+import UIControls, { NavigationSpot, NAVIGATION_SPOTS } from '../ui/UIControls';
 import JoystickWidget from '../ui/JoystickWidget';
 import WeatherWidget from '../environment/WeatherWidget';
 import EnvironmentalLightWidget from '../environment/EnvironmentalLightWidget';
@@ -81,6 +81,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [pointClickEnabled, setPointClickEnabled] = useState(true); // Point & click movement mode (default)
     const [wasdEnabled, setWasdEnabled] = useState(false); // WASD/physics movement (off by default, activates CCT)
     const [activeSpotRouteId, setActiveSpotRouteId] = useState<string | null>(null); // Currently active spot navigation route
+    const [movingToSpotId, setMovingToSpotId] = useState<string | null>(null); // Spot the player is currently auto-moving toward
     const [uiInteractionBoxes, setUiInteractionBoxes] = useState<UiInteractionBoxesUpdate | null>(null);
     // Sky controls state - initialized from mastah.usda defaults
     const [timeOfDay, setTimeOfDay] = useState(14.0); // Default 14:00 (2 PM) - good visibility
@@ -196,6 +197,51 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             } catch {
                 // ignore malformed payloads
             }
+        }
+
+        // Auto-move completion/cancellation (Kit -> web)
+        if (event.event_type === 'autoMoveStatus') {
+            const p = event.payload || {};
+            const rid = String(p.routeId || '');
+            const reason = String(p.reason || 'cancelled');
+            console.log(`Auto-move status: routeId=${rid}, active=${p.active}, reason=${reason}`);
+
+            setMovingToSpotId((prev) => {
+                if (!prev || prev !== rid) return prev;
+
+                if (reason === 'arrived') {
+                    // Player arrived — stop the spot route entirely and reset
+                    try { (window as any).sendCustomMessage?.('navmeshRouteStop', { routeId: rid }); } catch {}
+                    setActiveSpotRouteId((cur) => (cur === rid ? null : cur));
+                } else {
+                    // Cancelled / interrupted — resume periodic recalc for the spot route
+                    const spot = NAVIGATION_SPOTS.find((s) => s.id === rid);
+                    if (spot) {
+                        try {
+                            (window as any).sendCustomMessage?.('navmeshRouteCalculate', {
+                                routeId: rid,
+                                startpointPath: '/World/PlayerCharacter',
+                                endpointPath: spot.primPath,
+                                drawPath: true,
+                                enablePeriodicRecalc: true,
+                                startUseGround: true,
+                            });
+                        } catch {}
+                    }
+                }
+
+                // Restore default orchestrator state (autoMove: false — clicking on
+                // the world will re-enable it via _on_pick_response).
+                try {
+                    (window as any).sendCustomMessage?.('navigationStateSet', {
+                        movementMode: 'pointClick',
+                        autoMove: false,
+                        routeId: 'player',
+                    });
+                } catch {}
+
+                return null;
+            });
         }
 
         // Clickable interaction actions (Kit -> web)
@@ -644,6 +690,21 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const handleSpotNavigate = useCallback((spot: NavigationSpot) => {
         const isSameSpot = activeSpotRouteId === spot.id;
 
+        // If auto-moving, stop movement first and restore orchestrator state
+        if (movingToSpotId) {
+            try {
+                (window as any).sendCustomMessage?.('navigationStateSet', {
+                    movementMode: 'pointClick', autoMove: false,
+                });
+            } catch {}
+            try {
+                (window as any).sendCustomMessage?.('navigationStateSet', {
+                    movementMode: 'pointClick', autoMove: true, routeId: 'player',
+                });
+            } catch {}
+            setMovingToSpotId(null);
+        }
+
         // Stop the currently active spot route (if any)
         if (activeSpotRouteId) {
             try {
@@ -671,7 +732,69 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             });
         } catch {}
         console.log(`Spot route started: ${spot.id} -> ${spot.primPath}`);
+    }, [activeSpotRouteId, movingToSpotId]);
+
+    // Start auto-moving to the currently active spot route destination
+    const handleSpotMoveStart = useCallback((spot: NavigationSpot) => {
+        if (!activeSpotRouteId || activeSpotRouteId !== spot.id) return;
+        setMovingToSpotId(spot.id);
+
+        // Configure the auto-mover to follow this spot's route.
+        // Clear endPos (null) to prevent a stale point-and-click position from
+        // overriding the spot's endpointPath in the orchestrator's _apply_state.
+        // The orchestrator dispatches navmeshRouteCalculate with enablePeriodicRecalc=false
+        // (pointClick mode), which pauses periodic recalc and emits waypoints immediately.
+        try {
+            (window as any).sendCustomMessage?.('navigationStateSet', {
+                movementMode: 'pointClick',
+                autoMove: true,
+                routeId: spot.id,
+                endpointPath: spot.primPath,
+                endPos: null,
+            });
+        } catch {}
+        console.log(`Spot auto-move started: ${spot.id}`);
     }, [activeSpotRouteId]);
+
+    // Stop auto-moving and resume periodic recalc for the spot route
+    const handleSpotMoveStop = useCallback(() => {
+        const rid = movingToSpotId;
+        if (!rid) return;
+
+        // Stop the auto-mover
+        try {
+            (window as any).sendCustomMessage?.('navigationStateSet', {
+                movementMode: 'pointClick', autoMove: false,
+            });
+        } catch {}
+
+        // Resume periodic recalc for the spot route from the player's current position
+        const spot = NAVIGATION_SPOTS.find((s) => s.id === rid);
+        if (spot) {
+            try {
+                (window as any).sendCustomMessage?.('navmeshRouteCalculate', {
+                    routeId: rid,
+                    startpointPath: '/World/PlayerCharacter',
+                    endpointPath: spot.primPath,
+                    drawPath: true,
+                    enablePeriodicRecalc: true,
+                    startUseGround: true,
+                });
+            } catch {}
+        }
+
+        // Restore default orchestrator state (autoMove: false so the player route's
+        // periodic recalc doesn't immediately re-activate the auto-mover; clicking on
+        // the world will re-enable autoMove via _on_pick_response).
+        try {
+            (window as any).sendCustomMessage?.('navigationStateSet', {
+                movementMode: 'pointClick', autoMove: false, routeId: 'player',
+            });
+        } catch {}
+
+        setMovingToSpotId(null);
+        console.log(`Spot auto-move stopped: ${rid}`);
+    }, [movingToSpotId]);
 
     // Handle stream failed
     const handleStreamFailed = useCallback(() => {
@@ -976,6 +1099,9 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onWasdToggle={handleWasdToggle}
                     activeSpotRouteId={activeSpotRouteId}
                     onSpotNavigate={handleSpotNavigate}
+                    movingToSpotId={movingToSpotId}
+                    onSpotMoveStart={handleSpotMoveStart}
+                    onSpotMoveStop={handleSpotMoveStop}
                 />
                 
                 {/* Joystick Widgets - Left: movement, Right: look/camera (mobile view) */}

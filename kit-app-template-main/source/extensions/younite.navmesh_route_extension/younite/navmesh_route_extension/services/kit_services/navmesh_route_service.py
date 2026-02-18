@@ -72,8 +72,13 @@ class _RouteInstance:
                 remove_path_curve(cfg.path_prim)
             except Exception:
                 pass
+        was_periodic = self._cfg.enable_periodic_recalc
         self._cfg = cfg
         self._dirty = True
+        # Restart periodic loop when re-enabled (e.g. after spot auto-move stops)
+        if not was_periodic and cfg.enable_periodic_recalc and self._is_active:
+            if self._recalculation_task is None or self._recalculation_task.done():
+                self._recalculation_task = asyncio.ensure_future(self._periodic_loop())
 
     def get_last_path_points(self) -> List[Tuple[float, float, float]]:
         return list(self._last_path_points)

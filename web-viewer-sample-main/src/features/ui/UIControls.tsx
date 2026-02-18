@@ -80,6 +80,10 @@ interface UIControlsProps {
     // Spot navigation (navigate-to buttons)
     activeSpotRouteId: string | null;
     onSpotNavigate: (spot: NavigationSpot) => void;
+    // Spot auto-move
+    movingToSpotId?: string | null;
+    onSpotMoveStart?: (spot: NavigationSpot) => void;
+    onSpotMoveStop?: () => void;
 }
 
 const UIControls: React.FC<UIControlsProps> = ({ 
@@ -113,7 +117,10 @@ const UIControls: React.FC<UIControlsProps> = ({
     wasdEnabled,
     onWasdToggle,
     activeSpotRouteId,
-    onSpotNavigate
+    onSpotNavigate,
+    movingToSpotId,
+    onSpotMoveStart,
+    onSpotMoveStop,
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [movementSpeed, setMovementSpeed] = useState(1.0); // Default speed multiplier
@@ -594,9 +601,11 @@ const UIControls: React.FC<UIControlsProps> = ({
                 )}
                 {activeSpotRouteId && (
                     <div className="status-item">
-                        <span className="status-icon">📍</span>
+                        <span className="status-icon">{movingToSpotId ? '🚶' : '📍'}</span>
                         <span className="status-text">
-                            Route: {NAVIGATION_SPOTS.find(s => s.id === activeSpotRouteId)?.label ?? activeSpotRouteId}
+                            {movingToSpotId
+                                ? `Moving to ${NAVIGATION_SPOTS.find(s => s.id === activeSpotRouteId)?.label ?? activeSpotRouteId}`
+                                : `Route: ${NAVIGATION_SPOTS.find(s => s.id === activeSpotRouteId)?.label ?? activeSpotRouteId}`}
                         </span>
                     </div>
                 )}
@@ -635,6 +644,34 @@ const UIControls: React.FC<UIControlsProps> = ({
                     </>
                 )}
             </div>
+
+            {/* Floating "Move there" / "Stop moving" button — always visible when a spot route is active */}
+            {activeSpotRouteId && (() => {
+                const activeSpot = NAVIGATION_SPOTS.find(s => s.id === activeSpotRouteId);
+                if (!activeSpot) return null;
+                const isMoving = movingToSpotId === activeSpotRouteId;
+                return (
+                    <button
+                        className={`spot-move-fab ${isMoving ? 'moving' : ''}`}
+                        onClick={() => {
+                            if (isMoving) {
+                                onSpotMoveStop?.();
+                            } else {
+                                onSpotMoveStart?.(activeSpot);
+                            }
+                        }}
+                    >
+                        <span className="spot-move-fab-icon">
+                            {isMoving ? '⏹' : '🚶'}
+                        </span>
+                        <span className="spot-move-fab-label">
+                            {isMoving
+                                ? 'Stop moving'
+                                : `Move to ${activeSpot.label}`}
+                        </span>
+                    </button>
+                );
+            })()}
         </div>
     );
 };

@@ -84,6 +84,7 @@ class PlayerCoreExtension(omni.ext.IExt):
             get_camera_path=lambda: getattr(self, "_camera_path", None) or f"{getattr(self, '_player_character_path', '/World/PlayerCharacter')}/first_person_camera",
             get_speed_multiplier=lambda: float(getattr(self, "_movement_speed_multiplier", 1.0)),
             get_movement_controller=lambda: getattr(self, "_movement_controller", None),
+            on_complete=self._on_auto_move_complete,
         )
         try:
             self._point_click_mover.start()
@@ -201,6 +202,18 @@ class PlayerCoreExtension(omni.ext.IExt):
                     self._physx_bootstrap.deactivate_cct()
         except Exception as e:
             print(f"[player_core] mode change CCT toggle failed: {e}")
+
+    def _on_auto_move_complete(self, route_id: str, reason: str):
+        """Notify web UI when auto-move stops (arrival or cancellation)."""
+        try:
+            from younite.messaging_core_extension.message_utils import dispatch_to_events2
+            dispatch_to_events2("autoMoveStatus", {
+                "routeId": route_id,
+                "active": False,
+                "reason": reason,
+            })
+        except Exception as e:
+            print(f"[player_core] autoMoveStatus dispatch failed: {e}")
 
     def _on_movement_update(self, dt: float, movement_state: dict):
         """Handle WASD/joystick movement updates via ManualMovementRouter."""

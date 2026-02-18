@@ -234,6 +234,57 @@
     text-align: left;
 }
 
+/* Floating spot auto-move action button (always visible when a spot route is active) */
+.spot-move-fab {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    padding: 10px 16px;
+    background: rgba(0, 150, 255, 0.35);
+    border: 1px solid rgba(0, 150, 255, 0.6);
+    border-radius: 10px;
+    color: #ffffff;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    backdrop-filter: blur(12px);
+    transition: all 0.2s ease;
+    white-space: nowrap;
+}
+
+.spot-move-fab:hover {
+    background: rgba(0, 150, 255, 0.5);
+    border-color: rgba(0, 150, 255, 0.8);
+    transform: translateY(-1px);
+}
+
+.spot-move-fab.moving {
+    background: rgba(255, 80, 80, 0.35);
+    border-color: rgba(255, 80, 80, 0.6);
+    color: #ff9999;
+    animation: spot-move-pulse 2s ease-in-out infinite;
+}
+
+.spot-move-fab.moving:hover {
+    background: rgba(255, 80, 80, 0.5);
+    border-color: rgba(255, 80, 80, 0.8);
+}
+
+.spot-move-fab-icon {
+    font-size: 18px;
+    line-height: 1;
+}
+
+.spot-move-fab-label {
+    line-height: 1;
+}
+
+@keyframes spot-move-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(255, 80, 80, 0.3); }
+    50% { box-shadow: 0 0 8px 2px rgba(255, 80, 80, 0.2); }
+}
+
 /* Quick Status Indicator */
 .quick-status {
     display: flex;

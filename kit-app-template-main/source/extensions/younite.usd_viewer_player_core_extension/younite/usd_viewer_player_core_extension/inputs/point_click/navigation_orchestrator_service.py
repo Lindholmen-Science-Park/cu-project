@@ -97,6 +97,25 @@ class NavigationOrchestratorService:
                     pass
                 self._apply_state()
 
+            def _ensure_auto_move(self_ref=self):
+                """Re-enable auto_move on both orchestrator state and auto-mover.
+                Clicking on the world implies the user wants to move there."""
+                s = self_ref._state
+                if not s.auto_move:
+                    s.auto_move = True
+                    try:
+                        if self_ref._auto_mover and hasattr(self_ref._auto_mover, "on_navigation_state"):
+                            self_ref._auto_mover.on_navigation_state({"autoMove": True})
+                    except Exception:
+                        pass
+                if s.route_id != "player":
+                    s.route_id = "player"
+                    try:
+                        if self_ref._auto_mover and hasattr(self_ref._auto_mover, "on_navigation_state"):
+                            self_ref._auto_mover.on_navigation_state({"routeId": "player"})
+                    except Exception:
+                        pass
+
             def _on_pick_response(evt):
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
                 intent = str(payload.get("intent") or "")
@@ -112,6 +131,7 @@ class NavigationOrchestratorService:
                     self._state.last_updated_ms = int(time.time() * 1000)
                 except Exception:
                     return
+                _ensure_auto_move()
                 self._apply_state()
 
             def _on_navigation_request_point(evt):
@@ -126,6 +146,7 @@ class NavigationOrchestratorService:
                     self._state.last_updated_ms = int(time.time() * 1000)
                 except Exception:
                     return
+                _ensure_auto_move()
                 self._apply_state()
 
             def _on_waypoints(evt):
@@ -178,8 +199,12 @@ class NavigationOrchestratorService:
 
             if "startpointPath" in payload:
                 s.startpoint_path = str(payload.get("startpointPath") or "") or None
+                if s.startpoint_path:
+                    s.start_pos = None
             if "endpointPath" in payload:
                 s.endpoint_path = str(payload.get("endpointPath") or "") or None
+                if s.endpoint_path:
+                    s.end_pos = None
 
             def _parse_vec3(v):
                 if isinstance(v, (list, tuple)) and len(v) >= 3:
@@ -194,8 +219,12 @@ class NavigationOrchestratorService:
 
             if "startPos" in payload:
                 s.start_pos = _parse_vec3(payload.get("startPos"))
+                if s.start_pos is not None:
+                    s.startpoint_path = None
             if "endPos" in payload:
                 s.end_pos = _parse_vec3(payload.get("endPos"))
+                if s.end_pos is not None:
+                    s.endpoint_path = None
 
             if "cameraAreaCosts" in payload and isinstance(payload.get("cameraAreaCosts"), dict):
                 s.camera_area_costs = dict(payload.get("cameraAreaCosts") or {})

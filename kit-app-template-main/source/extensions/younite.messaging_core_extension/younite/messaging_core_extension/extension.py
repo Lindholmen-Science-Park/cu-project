@@ -41,6 +41,8 @@ class MessagingCoreExtension(omni.ext.IExt):
             "ai.chat.done",
             # NavMesh route status
             "navmeshRouteStatus",
+            # Auto-move status (arrival / cancellation notifications for web UI)
+            "autoMoveStatus",
             # Camera data visualization
             "cameraDataVisualizationStatus",
             "cameraDataVisualizationStats",

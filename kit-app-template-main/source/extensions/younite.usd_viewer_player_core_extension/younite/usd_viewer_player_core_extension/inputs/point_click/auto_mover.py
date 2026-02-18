@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import math
 import time
-from typing import Any, Callable, Dict, List, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 
 class PointClickAutoMover:
@@ -32,6 +32,7 @@ class PointClickAutoMover:
         get_camera_path: Callable[[], str],
         get_speed_multiplier: Callable[[], float],
         get_movement_controller: Callable[[], Any],
+        on_complete: Optional[Callable[[str, str], None]] = None,
     ):
         self._enabled = False  # pointClick mode
         self._auto_move = False
@@ -45,6 +46,7 @@ class PointClickAutoMover:
         self._get_camera_path = get_camera_path
         self._get_speed_multiplier = get_speed_multiplier
         self._get_movement_controller = get_movement_controller
+        self._on_complete = on_complete
 
         self._waypoints: List[Tuple[float, float, float]] = []
         self._wp_idx = 0
@@ -56,15 +58,23 @@ class PointClickAutoMover:
         # Subscription ownership is in NavigationOrchestratorService.
         return
 
-    def stop(self) -> None:
+    def stop(self, *, _reason: str = "cancelled") -> None:
+        was_active = self._active
+        rid = self._route_id
         self._active = False
         self._waypoints = []
         self._wp_idx = 0
         self._height_offset = None
         self._smoothed_yaw = None
         # Do NOT force-enable manual input here; that is controlled by navigation state / UI.
+        if was_active and self._on_complete:
+            try:
+                self._on_complete(rid, _reason)
+            except Exception:
+                pass
 
     def shutdown(self) -> None:
+        self._on_complete = None
         self.stop()
 
     def on_navigation_state(self, payload: Dict[str, Any]) -> None:
@@ -226,7 +236,7 @@ class PointClickAutoMover:
                 pos_z = self._waypoints[idx][2]
                 idx += 1
             if idx >= len(self._waypoints):
-                self.stop()
+                self.stop(_reason="arrived")
                 return True
 
             move_speed = 300.0 * float(self._get_speed_multiplier() or 1.0)
@@ -264,7 +274,7 @@ class PointClickAutoMover:
                 # Arrived at final waypoint
                 last = self._waypoints[-1]
                 pos_x, pos_z = last[0], last[2]
-                self.stop()
+                self.stop(_reason="arrived")
 
             # Determine the current target waypoint for height and camera
             cam_target_idx = min(idx, len(self._waypoints) - 1)
