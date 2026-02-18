@@ -32,6 +32,7 @@ class PointClickAutoMover:
         get_camera_path: Callable[[], str],
         get_speed_multiplier: Callable[[], float],
         get_movement_controller: Callable[[], Any],
+        get_touch_look: Optional[Callable[[], Any]] = None,
         on_complete: Optional[Callable[[str, str], None]] = None,
     ):
         self._enabled = False  # pointClick mode
@@ -46,6 +47,7 @@ class PointClickAutoMover:
         self._get_camera_path = get_camera_path
         self._get_speed_multiplier = get_speed_multiplier
         self._get_movement_controller = get_movement_controller
+        self._get_touch_look = get_touch_look
         self._on_complete = on_complete
 
         self._waypoints: List[Tuple[float, float, float]] = []
@@ -53,6 +55,7 @@ class PointClickAutoMover:
         self._last_updated_ms = int(time.time() * 1000)
         self._height_offset: float | None = None
         self._smoothed_yaw: float | None = None
+        self._user_looking: bool = False  # True while user is swiping the camera
 
     def start(self) -> None:
         # Subscription ownership is in NavigationOrchestratorService.
@@ -282,64 +285,87 @@ class PointClickAutoMover:
             new_y = float(tgt[1]) + height_offset
 
             # --- Camera yaw: look-ahead + exponential smoothing ---
+            # If the user is swiping (hold+drag), let them control the camera
+            # freely.  When the swipe ends, smoothly transition back to the
+            # path's look-ahead direction.
+            touch_active = False
             try:
-                cam_path = self._get_camera_path()
-                cam_prim = stage.GetPrimAtPath(str(cam_path)) if cam_path else None
-                if cam_prim and cam_prim.IsValid():
-                    cam_xf = UsdGeom.Xformable(cam_prim)
-                    rot_op = cam_xf.GetRotateXYZOp() or cam_xf.AddRotateXYZOp()
-                    cur_rot = rot_op.Get() or Gf.Vec3d(0.0, 0.0, 0.0)
-                    cur_pitch = float(cur_rot[0])
-                    cur_yaw = float(cur_rot[1])
-                    cur_roll = float(cur_rot[2])
-
-                    # Resolve parent (capsule) yaw so target is in camera-local space.
-                    parent_yaw = 0.0
-                    try:
-                        _p_rot = xf.GetRotateXYZOp()
-                        if _p_rot and _p_rot.Get():
-                            parent_yaw = float(_p_rot.Get()[1])
-                        else:
-                            _p_rot = xf.GetRotateYXZOp()
-                            if _p_rot and _p_rot.Get():
-                                parent_yaw = float(_p_rot.Get()[0])
-                    except Exception:
-                        pass
-
-                    # Look-ahead: aim at a point further along the path
-                    new_cur = (pos_x, new_y, pos_z)
-                    la_x, la_z = self._look_ahead_direction(new_cur, cam_target_idx)
-
-                    # World-space yaw toward look-ahead point, converted to camera-local.
-                    raw_target_yaw = math.degrees(math.atan2(-la_x, -la_z)) - parent_yaw
-
-                    # Exponential smoothing (low-pass filter) on the target yaw.
-                    # Initialize from the camera's CURRENT heading so the first
-                    # path doesn't snap the view to the movement direction.
-                    if self._smoothed_yaw is None:
-                        self._smoothed_yaw = cur_yaw
-                    else:
-                        sm_delta = (raw_target_yaw - self._smoothed_yaw + 180.0) % 360.0 - 180.0
-                        self._smoothed_yaw += sm_delta * self.YAW_SMOOTH_FACTOR
-
-                    target_yaw = self._smoothed_yaw
-
-                    # Rate-limited rotation toward the smoothed target
-                    delta = (target_yaw - cur_yaw + 180.0) % 360.0 - 180.0
-                    max_step = float(self._turn_rate) * float(dt)
-                    if abs(delta) > max_step:
-                        delta = max_step if delta > 0.0 else -max_step
-                    new_yaw = cur_yaw + delta
-                    rot_op.Set(Gf.Vec3d(cur_pitch, float(new_yaw), cur_roll))
-
-                    mc = self._get_movement_controller()
-                    if mc and hasattr(mc, "set_view_angles"):
-                        try:
-                            mc.set_view_angles(float(new_yaw), cur_pitch)
-                        except Exception:
-                            pass
+                tl = self._get_touch_look() if self._get_touch_look else None
+                if tl and hasattr(tl, "is_active"):
+                    touch_active = bool(tl.is_active())
             except Exception:
                 pass
+
+            if touch_active:
+                # User is swiping — mark that we need to re-acquire the
+                # heading smoothly once the swipe ends.
+                self._user_looking = True
+            else:
+                try:
+                    cam_path = self._get_camera_path()
+                    cam_prim = stage.GetPrimAtPath(str(cam_path)) if cam_path else None
+                    if cam_prim and cam_prim.IsValid():
+                        cam_xf = UsdGeom.Xformable(cam_prim)
+                        rot_op = cam_xf.GetRotateXYZOp() or cam_xf.AddRotateXYZOp()
+                        cur_rot = rot_op.Get() or Gf.Vec3d(0.0, 0.0, 0.0)
+                        cur_pitch = float(cur_rot[0])
+                        cur_yaw = float(cur_rot[1])
+                        cur_roll = float(cur_rot[2])
+
+                        # If user just released a swipe, re-seed the smoother
+                        # from wherever the camera is now so the transition is
+                        # gradual, not a snap.
+                        if self._user_looking:
+                            self._smoothed_yaw = None
+                            self._user_looking = False
+
+                        # Resolve parent (capsule) yaw so target is in camera-local space.
+                        parent_yaw = 0.0
+                        try:
+                            _p_rot = xf.GetRotateXYZOp()
+                            if _p_rot and _p_rot.Get():
+                                parent_yaw = float(_p_rot.Get()[1])
+                            else:
+                                _p_rot = xf.GetRotateYXZOp()
+                                if _p_rot and _p_rot.Get():
+                                    parent_yaw = float(_p_rot.Get()[0])
+                        except Exception:
+                            pass
+
+                        # Look-ahead: aim at a point further along the path
+                        new_cur = (pos_x, new_y, pos_z)
+                        la_x, la_z = self._look_ahead_direction(new_cur, cam_target_idx)
+
+                        # World-space yaw toward look-ahead point, converted to camera-local.
+                        raw_target_yaw = math.degrees(math.atan2(-la_x, -la_z)) - parent_yaw
+
+                        # Exponential smoothing (low-pass filter) on the target yaw.
+                        # Initialize from the camera's CURRENT heading so the first
+                        # path doesn't snap the view to the movement direction.
+                        if self._smoothed_yaw is None:
+                            self._smoothed_yaw = cur_yaw
+                        else:
+                            sm_delta = (raw_target_yaw - self._smoothed_yaw + 180.0) % 360.0 - 180.0
+                            self._smoothed_yaw += sm_delta * self.YAW_SMOOTH_FACTOR
+
+                        target_yaw = self._smoothed_yaw
+
+                        # Rate-limited rotation toward the smoothed target
+                        delta = (target_yaw - cur_yaw + 180.0) % 360.0 - 180.0
+                        max_step = float(self._turn_rate) * float(dt)
+                        if abs(delta) > max_step:
+                            delta = max_step if delta > 0.0 else -max_step
+                        new_yaw = cur_yaw + delta
+                        rot_op.Set(Gf.Vec3d(cur_pitch, float(new_yaw), cur_roll))
+
+                        mc = self._get_movement_controller()
+                        if mc and hasattr(mc, "set_view_angles"):
+                            try:
+                                mc.set_view_angles(float(new_yaw), cur_pitch)
+                            except Exception:
+                                pass
+                except Exception:
+                    pass
 
             # Apply final position
             tr_op = xf.GetTranslateOp()

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 from typing import Optional, Tuple
 
 
@@ -13,11 +14,14 @@ class TouchLookHandler:
     deltas here for camera rotation.
     """
 
+    ACTIVE_TIMEOUT_S: float = 0.15  # consider drag "active" if a delta arrived within this window
+
     def __init__(self, *, sensitivity: float = 0.15):
         self._sensitivity = float(sensitivity)
         self._delta_yaw = 0.0
         self._delta_pitch = 0.0
         self._sub: Optional[object] = None
+        self._last_delta_time: float = 0.0
 
     def start(self) -> None:
         try:
@@ -43,6 +47,7 @@ class TouchLookHandler:
                     dy = float(payload.get("dy", 0.0))
                     self._delta_yaw += -dx * self._sensitivity
                     self._delta_pitch += dy * self._sensitivity
+                    self._last_delta_time = time.monotonic()
                 except Exception:
                     pass
 
@@ -63,6 +68,12 @@ class TouchLookHandler:
             except Exception:
                 pass
             self._sub = None
+
+    def is_active(self) -> bool:
+        """True if the user is currently dragging (delta received within ACTIVE_TIMEOUT_S)."""
+        if self._last_delta_time == 0.0:
+            return False
+        return (time.monotonic() - self._last_delta_time) < self.ACTIVE_TIMEOUT_S
 
     def consume_delta(self) -> Tuple[float, float]:
         """Returns accumulated (yaw_delta, pitch_delta) and resets."""
