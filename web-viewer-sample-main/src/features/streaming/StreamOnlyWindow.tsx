@@ -82,6 +82,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [wasdEnabled, setWasdEnabled] = useState(false); // WASD/physics movement (off by default, activates CCT)
     const [activeSpotRouteId, setActiveSpotRouteId] = useState<string | null>(null); // Currently active spot navigation route
     const [movingToSpotId, setMovingToSpotId] = useState<string | null>(null); // Spot the player is currently auto-moving toward
+    const [navmeshMode, setNavmeshMode] = useState<'wheelchair' | 'walking'>('wheelchair'); // NavMesh bake mode
+    const [navmeshBaking, setNavmeshBaking] = useState(false); // True while a mode-change rebake is in progress
     const [uiInteractionBoxes, setUiInteractionBoxes] = useState<UiInteractionBoxesUpdate | null>(null);
     // Sky controls state - initialized from mastah.usda defaults
     const [timeOfDay, setTimeOfDay] = useState(14.0); // Default 14:00 (2 PM) - good visibility
@@ -242,6 +244,21 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
 
                 return null;
             });
+        }
+
+        // NavMesh mode change status (Kit -> web)
+        if (event.event_type === 'navmeshModeStatus') {
+            const p = event.payload || {};
+            const status = String(p.status || '');
+            const mode = String(p.mode || '');
+            if (status === 'baking') {
+                setNavmeshBaking(true);
+            } else {
+                setNavmeshBaking(false);
+                if (status === 'ready' && (mode === 'wheelchair' || mode === 'walking')) {
+                    setNavmeshMode(mode);
+                }
+            }
         }
 
         // Clickable interaction actions (Kit -> web)
@@ -796,6 +813,14 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         console.log(`Spot auto-move stopped: ${rid}`);
     }, [movingToSpotId]);
 
+    // Switch navmesh mode (wheelchair / walking) — changes agentMaxStepHeight and rebakes
+    const handleNavmeshModeChange = useCallback((mode: 'wheelchair' | 'walking') => {
+        if (navmeshBaking) return;
+        try {
+            (window as any).sendCustomMessage?.('navmeshModeSet', { mode });
+        } catch {}
+    }, [navmeshBaking]);
+
     // Handle stream failed
     const handleStreamFailed = useCallback(() => {
         console.log('Stream connection failed');
@@ -1102,6 +1127,9 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     movingToSpotId={movingToSpotId}
                     onSpotMoveStart={handleSpotMoveStart}
                     onSpotMoveStop={handleSpotMoveStop}
+                    navmeshMode={navmeshMode}
+                    navmeshBaking={navmeshBaking}
+                    onNavmeshModeChange={handleNavmeshModeChange}
                 />
                 
                 {/* Joystick Widgets - Left: movement, Right: look/camera (mobile view) */}

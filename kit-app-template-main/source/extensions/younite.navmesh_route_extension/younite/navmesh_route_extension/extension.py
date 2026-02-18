@@ -132,12 +132,39 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 else:
                     self._svc.stop_route_calculation()
 
+            def _on_mode_set(evt):
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                mode = str(payload.get("mode") or "").strip().lower()
+                STEP_HEIGHTS = {"wheelchair": 5.0, "walking": 50.0}
+                step_height = STEP_HEIGHTS.get(mode)
+                if step_height is None:
+                    step_height = payload.get("stepHeight")
+                    if step_height is None:
+                        return
+                    step_height = float(step_height)
+
+                async def _do():
+                    from younite.messaging_core_extension.message_utils import dispatch_to_events2 as d2e
+                    d2e("navmeshModeStatus", {"mode": mode or "custom", "stepHeight": step_height, "status": "baking"})
+                    ok = await self._svc.change_step_height_and_rebake(step_height)
+                    d2e("navmeshModeStatus", {
+                        "mode": mode or "custom",
+                        "stepHeight": step_height,
+                        "status": "ready" if ok else "error",
+                    })
+
+                asyncio.ensure_future(_do())
+
             try:
                 kit_app.register_event_alias(carb.events.type_from_string("navmeshRouteStop"), "navmeshRouteStop")
             except Exception:
                 pass
             try:
                 kit_app.register_event_alias(carb.events.type_from_string("navmeshCameraAreaCostUpdate"), "navmeshCameraAreaCostUpdate")
+            except Exception:
+                pass
+            try:
+                kit_app.register_event_alias(carb.events.type_from_string("navmeshModeSet"), "navmeshModeSet")
             except Exception:
                 pass
 
@@ -162,6 +189,14 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     observer_name="younite.navmesh_route_extension/navmeshCameraAreaCostUpdate",
                     event_name="navmeshCameraAreaCostUpdate",
                     on_event=_on_camera_area_cost,
+                    order=0,
+                )
+            )
+            self._subs.append(
+                ed.observe_event(
+                    observer_name="younite.navmesh_route_extension/navmeshModeSet",
+                    event_name="navmeshModeSet",
+                    on_event=_on_mode_set,
                     order=0,
                 )
             )

@@ -84,6 +84,10 @@ interface UIControlsProps {
     movingToSpotId?: string | null;
     onSpotMoveStart?: (spot: NavigationSpot) => void;
     onSpotMoveStop?: () => void;
+    // NavMesh mode (wheelchair / walking)
+    navmeshMode?: 'wheelchair' | 'walking';
+    navmeshBaking?: boolean;
+    onNavmeshModeChange?: (mode: 'wheelchair' | 'walking') => void;
 }
 
 const UIControls: React.FC<UIControlsProps> = ({ 
@@ -121,6 +125,9 @@ const UIControls: React.FC<UIControlsProps> = ({
     movingToSpotId,
     onSpotMoveStart,
     onSpotMoveStop,
+    navmeshMode,
+    navmeshBaking,
+    onNavmeshModeChange,
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [movementSpeed, setMovementSpeed] = useState(1.0); // Default speed multiplier
@@ -292,6 +299,28 @@ const UIControls: React.FC<UIControlsProps> = ({
                                     </div>
                                 </div>
                             </div>
+
+                            {/* NavMesh mode toggle (wheelchair / walking) */}
+                            <h4 className="controls-subtitle" style={{ marginTop: 8 }}>Accessibility Mode</h4>
+                            <div className="navmesh-mode-toggle">
+                                <button
+                                    className={`navmesh-mode-btn ${navmeshMode === 'wheelchair' ? 'active' : ''}`}
+                                    disabled={navmeshBaking}
+                                    onClick={() => onNavmeshModeChange?.('wheelchair')}
+                                >
+                                    ♿ Wheelchair
+                                </button>
+                                <button
+                                    className={`navmesh-mode-btn ${navmeshMode === 'walking' ? 'active' : ''}`}
+                                    disabled={navmeshBaking}
+                                    onClick={() => onNavmeshModeChange?.('walking')}
+                                >
+                                    🚶 Walking
+                                </button>
+                            </div>
+                            {navmeshBaking && (
+                                <div className="navmesh-baking-indicator">Rebaking NavMesh...</div>
+                            )}
 
                             {/* Navigate-to spot buttons (data-driven) */}
                             <h4 className="controls-subtitle" style={{ marginTop: 8 }}>Navigate to</h4>
@@ -597,6 +626,12 @@ const UIControls: React.FC<UIControlsProps> = ({
                     <div className="status-item">
                         <span className="status-icon">🗺️</span>
                         <span className="status-text">NavMesh Navigation ON</span>
+                    </div>
+                )}
+                {navmeshBaking && (
+                    <div className="status-item baking">
+                        <span className="status-icon">⏳</span>
+                        <span className="status-text">Rebaking NavMesh...</span>
                     </div>
                 )}
                 {activeSpotRouteId && (

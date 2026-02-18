@@ -369,6 +369,90 @@ class NavMeshRouteService:
             print(f"[NAVMESH_ROUTE] ⚠️ ensure_navmesh_ready exception: {e}")
             return True
 
+    # --------- NavMesh agent settings + rebake ---------
+
+    async def change_step_height_and_rebake(self, step_height: float) -> bool:
+        """
+        Update agentMaxStepHeight via carb settings (which the baker reads)
+        and in stage customLayerData (for persistence), then rebake.
+        Returns True on success.
+        """
+        try:
+            import carb.settings
+            import omni.usd
+            import omni.anim.navigation.core as nav_module
+
+            settings = carb.settings.get_settings()
+            _CFG = "/exts/omni.anim.navigation.core/navMesh/config"
+            old_val = settings.get(f"{_CFG}/agentMaxStepHeight")
+
+            settings.set(f"{_CFG}/agentMaxStepHeight", float(step_height))
+            settings.set(f"/persistent{_CFG}/agentMaxStepHeight", float(step_height))
+            print(f"[NAVMESH_ROUTE] agentMaxStepHeight: {old_val} -> {step_height} (carb settings)")
+
+            ctx = omni.usd.get_context()
+            stage = ctx.get_stage() if ctx else None
+            if stage:
+                try:
+                    root_layer = stage.GetRootLayer()
+                    custom_data = dict(root_layer.customLayerData)
+                    nav_settings = dict(custom_data.get("navmeshSettings", {}))
+                    nav_settings["agentMaxStepHeight"] = float(step_height)
+                    custom_data["navmeshSettings"] = nav_settings
+                    root_layer.customLayerData = custom_data
+                except Exception as e:
+                    print(f"[NAVMESH_ROUTE] ⚠️ customLayerData update failed (non-fatal): {e}")
+
+            inav = nav_module.acquire_interface()
+            if not inav:
+                print("[NAVMESH_ROUTE] ⚠️ No navigation interface for rebake")
+                return False
+
+            if hasattr(inav, "clear_cache_dir"):
+                try:
+                    inav.clear_cache_dir()
+                except Exception:
+                    pass
+
+            if hasattr(inav, "start_navmesh_baking"):
+                inav.start_navmesh_baking()
+            elif hasattr(inav, "bake"):
+                inav.bake()
+            elif hasattr(inav, "bake_navmesh"):
+                inav.bake_navmesh()
+            else:
+                print("[NAVMESH_ROUTE] ⚠️ No bake API found")
+                return False
+
+            for _ in range(10):
+                await kit_app.get_app().next_update_async()
+
+            for frame in range(600):
+                await kit_app.get_app().next_update_async()
+                is_baking = hasattr(inav, "is_navmesh_baking") and inav.is_navmesh_baking()
+                if not is_baking:
+                    nm = inav.get_navmesh()
+                    if nm:
+                        actual = nm.get_agent_max_step_height() if hasattr(nm, "get_agent_max_step_height") else "?"
+                        print(f"[NAVMESH_ROUTE] ✓ Rebake completed (requested={step_height}, baked={actual})")
+                        for r in list(self._routes.values()):
+                            try:
+                                r.recalc_now()
+                            except Exception:
+                                pass
+                        return True
+                    if frame < 30:
+                        continue
+                    print("[NAVMESH_ROUTE] ⚠️ Rebake finished but no navmesh available")
+                    return False
+                if frame % 60 == 0 and frame > 0:
+                    print(f"[NAVMESH_ROUTE] ⏳ Rebake in progress... ({frame / 60:.1f}s)")
+            print("[NAVMESH_ROUTE] ⚠️ Rebake timed out")
+            return False
+        except Exception as e:
+            print(f"[NAVMESH_ROUTE] ⚠️ change_step_height_and_rebake error: {e}")
+            return False
+
     # --------- Backward compatible single-route API (uses routeId="default") ---------
 
     def start_route_calculation(self, startpoint_path: str, endpoint_path: str,
