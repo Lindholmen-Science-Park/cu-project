@@ -477,20 +477,68 @@ const AppStream: React.FC<AppStreamProps> = ({
         (window as any).sendCustomMessage = sendCustomMessage;
     }, [streamReady]);
 
-    // Add click handler for coordinate picking (intent-scoped; used by markers and point&click)
+    // Pointer gesture handler: tap = pick request, hold+drag = touch look (camera rotation).
+    // Works with both mouse (left button) and touch for mobile-first UX.
     useEffect(() => {
         if (!streamReady) return;
 
         const video = document.getElementById('remote-video') as HTMLVideoElement | null;
         if (!video) return;
 
-        const handleClick = (evt: MouseEvent) => {
-            // Only handle left clicks
+        const DRAG_THRESHOLD_PX = 8;
+        let activePointerId: number | null = null;
+        let startX = 0;
+        let startY = 0;
+        let lastX = 0;
+        let lastY = 0;
+        let isDragging = false;
+
+        const handlePointerDown = (evt: PointerEvent) => {
             if (evt.button !== 0) return;
-            // Always send pick for clickable interaction detection; marker/pointClick send additional requests when enabled
+            if (activePointerId !== null) return;
+            evt.preventDefault();
+            activePointerId = evt.pointerId;
+            startX = lastX = evt.clientX;
+            startY = lastY = evt.clientY;
+            isDragging = false;
+            video.setPointerCapture(evt.pointerId);
+        };
+
+        const handlePointerMove = (evt: PointerEvent) => {
+            if (evt.pointerId !== activePointerId) return;
+            evt.preventDefault();
+
+            const dx = evt.clientX - lastX;
+            const dy = evt.clientY - lastY;
+            lastX = evt.clientX;
+            lastY = evt.clientY;
+
+            if (!isDragging) {
+                const totalDx = evt.clientX - startX;
+                const totalDy = evt.clientY - startY;
+                if (Math.sqrt(totalDx * totalDx + totalDy * totalDy) > DRAG_THRESHOLD_PX) {
+                    isDragging = true;
+                } else {
+                    return;
+                }
+            }
+
+            sendCustomMessage('touchLookDelta', { dx, dy });
+        };
+
+        const handlePointerUp = (evt: PointerEvent) => {
+            if (evt.pointerId !== activePointerId) return;
+            const wasDragging = isDragging;
+            activePointerId = null;
+            isDragging = false;
+            try { video.releasePointerCapture(evt.pointerId); } catch {}
+
+            if (wasDragging) return;
+
+            // Quick tap — send pick request (same NDC conversion as before)
             const rect = video.getBoundingClientRect();
-            const videoW = (video as HTMLVideoElement).videoWidth || 1920;
-            const videoH = (video as HTMLVideoElement).videoHeight || 1080;
+            const videoW = video.videoWidth || 1920;
+            const videoH = video.videoHeight || 1080;
             const elementAspect = rect.width / rect.height;
             const videoAspect = videoW / videoH;
 
@@ -499,26 +547,20 @@ const AppStream: React.FC<AppStreamProps> = ({
             let contentWidth = rect.width;
             let contentHeight = rect.height;
 
-            // With objectFit: 'contain', the video is letterboxed to fit
             if (elementAspect > videoAspect) {
-                // Bars left/right
                 contentWidth = rect.height * videoAspect;
                 contentLeft = rect.left + (rect.width - contentWidth) / 2;
             } else if (elementAspect < videoAspect) {
-                // Bars top/bottom
                 contentHeight = rect.width / videoAspect;
                 contentTop = rect.top + (rect.height - contentHeight) / 2;
             }
 
-            const xInContent = Math.min(Math.max(evt.clientX - contentLeft, 0), contentWidth);
-            const yInContent = Math.min(Math.max(evt.clientY - contentTop, 0), contentHeight);
-
-            // Convert pixels → NDC in [-1, +1]; note Y is flipped
+            const xInContent = Math.min(Math.max(startX - contentLeft, 0), contentWidth);
+            const yInContent = Math.min(Math.max(startY - contentTop, 0), contentHeight);
             const ndcX = (xInContent / contentWidth) * 2 - 1;
             const ndcY = 1 - (yInContent / contentHeight) * 2;
 
             try {
-                // Always send pointClick so Kit can run clickable actions (e.g. Cube1). allowNavigation controls whether non-clickable hits trigger navigation.
                 const base = `${Date.now()}_${Math.random().toString(16).slice(2)}`;
                 if (markerPlacementEnabled) {
                     sendCustomMessage("younite.pick.request", { requestId: `marker_${base}`, intent: "marker", ndcX, ndcY });
@@ -535,10 +577,23 @@ const AppStream: React.FC<AppStreamProps> = ({
             }
         };
 
-        video.addEventListener('click', handleClick);
+        const handlePointerCancel = (evt: PointerEvent) => {
+            if (evt.pointerId !== activePointerId) return;
+            activePointerId = null;
+            isDragging = false;
+            try { video.releasePointerCapture(evt.pointerId); } catch {}
+        };
+
+        video.addEventListener('pointerdown', handlePointerDown);
+        video.addEventListener('pointermove', handlePointerMove);
+        video.addEventListener('pointerup', handlePointerUp);
+        video.addEventListener('pointercancel', handlePointerCancel);
 
         return () => {
-            video.removeEventListener('click', handleClick);
+            video.removeEventListener('pointerdown', handlePointerDown);
+            video.removeEventListener('pointermove', handlePointerMove);
+            video.removeEventListener('pointerup', handlePointerUp);
+            video.removeEventListener('pointercancel', handlePointerCancel);
         };
     }, [streamReady, markerPlacementEnabled, pointClickEnabled]);
 
@@ -589,11 +644,13 @@ const AppStream: React.FC<AppStreamProps> = ({
                         width: '100%',
                         height: '100%',
                         objectFit: 'contain',
-                        objectPosition: 'center'
+                        objectPosition: 'center',
+                        touchAction: 'none',
                     }}
                     tabIndex={-1}
                     playsInline muted
                     autoPlay
+                    draggable={false}
                 />
                 <audio id="remote-audio" muted></audio>
                 <h3 style={{ visibility: 'hidden' }} id="message-display">...</h3>

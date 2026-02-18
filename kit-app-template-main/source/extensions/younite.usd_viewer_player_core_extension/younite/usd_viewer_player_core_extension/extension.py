@@ -2,7 +2,7 @@ import omni.ext
 
 from .inputs import PlayerInputController
 from .inputs.mobile import WebInputWiring, WebJoystickInput
-from .inputs.point_click import NavigationOrchestratorService, PointClickAutoMover
+from .inputs.point_click import NavigationOrchestratorService, PointClickAutoMover, TouchLookHandler
 from .movement_modes import ManualMovementRouter
 from .player_core import JumpController, PhysxBootstrap, MovementSpeedTuner
 from .runtime.update_loop import PlayerUpdateLoop
@@ -60,18 +60,21 @@ class PlayerCoreExtension(omni.ext.IExt):
         self._physx_initialized = False
         self._player_initialized = False
 
-        # Input controller (aggregates desktop + mobile joystick)
+        # Input controller (aggregates desktop + mobile joystick + touch look)
         try:
             self._web_joystick = WebJoystickInput()
+            self._touch_look_handler = TouchLookHandler()
             self._movement_controller = PlayerInputController(
                 movement_callback=self._on_movement_update,
                 jump_callback=self.jump,
                 get_camera_path=lambda: getattr(self, "_camera_path", None)
                 or f"{getattr(self, '_player_character_path', '/World/PlayerCharacter')}/first_person_camera",
                 mobile_joystick=self._web_joystick,
+                touch_look=self._touch_look_handler,
             )
         except Exception as e:
             self._movement_controller = None
+            self._touch_look_handler = None
             print(f"[player_core] Could not create PlayerInputController: {e}")
 
         # Point&click auto-move (player only)
@@ -123,6 +126,9 @@ class PlayerCoreExtension(omni.ext.IExt):
 
         self._web_input = WebInputWiring(joystick=getattr(self, "_web_joystick", WebJoystickInput()))
         self._web_input.start()
+
+        if getattr(self, "_touch_look_handler", None):
+            self._touch_look_handler.start()
 
         self._stage_events = StageEventWiring(self)
         self._stage_events.start()
@@ -298,6 +304,14 @@ class PlayerCoreExtension(omni.ext.IExt):
         except Exception:
             pass
         self._web_input = None
+
+        try:
+            if getattr(self, "_touch_look_handler", None):
+                self._touch_look_handler.stop()
+        except Exception:
+            pass
+        self._touch_look_handler = None
+
         try:
             if getattr(self, "_point_click_mover", None):
                 self._point_click_mover.shutdown()
