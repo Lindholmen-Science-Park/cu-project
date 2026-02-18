@@ -292,15 +292,6 @@ class PhysxBootstrap:
             if not gravity_ok:
                 print("[player_core] Could not enable gravity for CCT")
 
-            # Sync CCT position to current USD translate (player may have
-            # moved via point-and-click since startup).
-            try:
-                h._track_task(asyncio.ensure_future(
-                    self.sync_cct_position_async(cct, cct_path, frames_wait=3)
-                ))
-            except Exception:
-                pass
-
             h._nv_cct_interface = cct
             h._player_character_path = cct_path
 
@@ -668,36 +659,6 @@ class PhysxBootstrap:
     # ------------------------------------------------------------------
     # Shared helpers
     # ------------------------------------------------------------------
-
-    async def sync_cct_position_async(self, cct, cct_path: str, frames_wait: int = 3):
-        """Defer syncing CCT position to PlayerCharacter after physics and references settle."""
-        try:
-            import omni.usd as _omni_usd
-            from pxr import UsdGeom, Gf
-
-            app = kit_app.get_app()
-            for _ in range(int(frames_wait)):
-                await app.next_update_async()
-
-            stage = _omni_usd.get_context().get_stage()
-            if not stage:
-                return
-            player_prim = stage.GetPrimAtPath(cct_path)
-            if not player_prim or not player_prim.IsValid():
-                return
-            xform = UsdGeom.Xformable(player_prim)
-            tr_op = xform.GetTranslateOp() or xform.AddTranslateOp()
-            pos = tr_op.Get() if tr_op.Get() else Gf.Vec3d(0, 0, 0)
-
-            for method in ("teleport", "set_position", "warp"):
-                if hasattr(cct, method):
-                    try:
-                        getattr(cct, method)(str(cct_path), float(pos[0]), float(pos[1]), float(pos[2]))
-                        break
-                    except Exception:
-                        pass
-        except Exception:
-            pass
 
     async def retry_bind_viewport_camera(self, cam_path: str, max_frames: int = 120):
         try:

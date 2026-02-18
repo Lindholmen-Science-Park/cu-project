@@ -10,11 +10,11 @@ def Capsule "PlayerCharacter" (
 )
 {
     uniform token axis = "Y"
-    float3[] extent = [(-25, -50, -25), (25, 50, 25)]
-    double height = 150
-    float physxCharacterController:stepOffset = 0.5
+    float3[] extent = [(-10, -11, -10), (10, 11, 10)]
+    double height = 2
+    float physxCharacterController:stepOffset = 40
     uniform token physxCharacterController:upAxis = "Y"
-    double radius = 25
+    double radius = 10
     custom bool refinementEnableOverride = 1
     custom int refinementLevel = 2
     double3 xformOp:scale = (1, 1, 1)

@@ -223,10 +223,12 @@ class PlayerCoreExtension(omni.ext.IExt):
 
     def _on_movement_update(self, dt: float, movement_state: dict):
         """Handle WASD/joystick movement updates via ManualMovementRouter."""
+        is_analog = False
         try:
             manual_active = False
             if isinstance(movement_state, dict):
                 if "forward" in movement_state and "right" in movement_state:
+                    is_analog = True
                     try:
                         manual_active = (abs(float(movement_state.get("forward", 0.0))) > 1e-3) or (
                             abs(float(movement_state.get("right", 0.0))) > 1e-3
@@ -243,6 +245,21 @@ class PlayerCoreExtension(omni.ext.IExt):
             self._manual_move_active = bool(manual_active)
         except Exception:
             self._manual_move_active = False
+
+        # Auto-activate CCT when manual input arrives but CCT isn't active.
+        # Covers mobile joystick (sends joystickInput events without a prior
+        # navigationStateSet mode change) and acts as a safety net for WASD.
+        if manual_active and not getattr(self, "_physx_initialized", False):
+            try:
+                new_mode = "mobileJoystick" if is_analog else "wasd"
+                print(f"[player_core] Auto-activating CCT for detected {new_mode} input")
+                self._on_movement_mode_changed(new_mode)
+                nav = getattr(self, "_nav_orchestrator", None)
+                if nav and hasattr(nav, "_state"):
+                    nav._state.movement_mode = new_mode
+                    nav._state.auto_move = False
+            except Exception:
+                pass
 
         # Route through ManualMovementRouter — dispatches to
         # BirdEyeUsdTranslateMover or FirstPersonCctMover based on view type.
