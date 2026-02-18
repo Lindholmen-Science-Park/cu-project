@@ -1,33 +1,42 @@
 ---
-description: Project base rules — reuse services, launch flow, web↔kit architecture
+description: Project base rules
 alwaysApply: true
 ---
 
-# Goteverse Omniverse Project — Base Rules
+# Goteverse — Base Rules
 
-## Reuse Existing Services (Avoid Duplication)
+## Existing Services (Do NOT Duplicate)
 
-Before implementing player/camera/placement or web↔kit communication, **use these existing extensions and services**:
+- **Teleport**: `TeleportService` in `younite.usd_viewer_stage_core_extension/.../teleport_service.py`
+- **Camera switch + teleport**: `CameraService` in `younite.usd_viewer_stage_core_extension/.../camera_service.py`
+- **Player location**: `PlayerLocationService` in `younite.usd_viewer_player_core_extension/.../player_location_service.py`
+- **Picking (click → 3D coord + prim)**: `younite.picking_extension` — events: `younite.pick.request` / `.response` / `.result`
+- **Web ↔ Kit messaging**: `younite.messaging_core_extension` — `IncomingMessageBridge`, `events_contracts.py`
 
-| Need | Use this |
-|------|----------|
-| **Player placement / teleport** | `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/younite/usd_viewer_stage_core_extension/services/kit_services/teleport_service.py` — `TeleportService` |
-| **Switch cameras + teleport player to camera** | `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/younite/usd_viewer_stage_core_extension/services/kit_services/camera_service.py` — `CameraService` (uses TeleportService) |
-| **Current player location in world** | `kit-app-template-main/source/extensions/younite.usd_viewer_player_core_extension/younite/usd_viewer_player_core_extension/services/player_location_service.py` — `PlayerLocationService` |
-| **Web UI click → 3D world coordinate + prim name** | **younite.picking_extension** — raycasting; listens to `younite.pick.request`, emits `younite.pick.response` / `younite.pick.result` (see `picking_extension/extension.py`, `raycast_service.py`) |
-| **Web app ↔ Kit app communication** | **younite.messaging_core_extension** — all messaging; use its events and `IncomingMessageBridge` / outbound events (see `messaging_core_extension/extension.py`, `events_contracts.py`, `messaging_bridge_service.py`) |
+Wire new features to these; never reimplement them.
 
-Do **not** duplicate teleport, camera switching, player location, picking, or message passing; wire new features to these services/extensions.
+## Launch
 
-## How to Launch (Build Is Automatic)
+Run `startstream.bat [scene]` or `startcomposer.bat [scene]` from project root. Defaults to `main_scene`. Build is automatic — never suggest separate build steps.
 
-- **Start from project root** with `startstream.bat` or `startcomposer.bat`.
-- Optional first argument: **scene name** (no extension), e.g. `startstream.bat my_scene` — defaults to **main_scene**.
-- **startstream.bat**: builds and launches Kit viewer + web app (streaming). **startcomposer.bat**: launches Composer for world building.
-- Build and launch are **automatic**; do **not** suggest "build and try again" or separate build steps — running the bat from root is the intended flow.
+## New Extension Checklist
+
+All four required (missing any = extension silently won't load):
+
+1. **Folder**: `source/extensions/younite.<name>/` with `younite/<name>/` Python package
+2. **`premake5.lua`** in extension root (registers with build system, symlinks source):
+   ```lua
+   local ext = get_current_extension_info()
+   project_ext (ext)
+   repo_build.prebuild_link {
+       { "younite", ext.target_dir.."/younite" },
+   }
+   ```
+3. **`config/extension.toml`**: `[package]`, `[dependencies]`, `[[python.module]]`, `[build]`
+4. **`.kit` app file** (`source/apps/younite.usd_viewer_streaming.kit`): add to `[dependencies]` with `order` (core ≤ 1000, feature = 1200)
 
 ## Architecture
 
-- **Web app ↔ Kit viewer**: streaming from Kit to web; features should work **from the web side** where possible.
-- Prefer **modular** design: new features as extensions or services that integrate with the above.
-- **Composer** is used for building the world; some content or setup is added in Composer first, then used in the viewer.
+- Web app streams from Kit viewer — implement features **web-side** when possible
+- New features as modular extensions/services wired to existing ones
+- Composer for world building; viewer for runtime
