@@ -336,6 +336,41 @@
     50% { opacity: 0.4; }
 }
 
+/* Control mode toggle (pointClick / wasd / joystick) */
+.control-mode-toggle {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 4px;
+}
+
+.control-mode-btn {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 8px 6px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.06);
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+}
+
+.control-mode-btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.3);
+}
+
+.control-mode-btn.active {
+    background: rgba(0, 150, 255, 0.3);
+    border-color: rgba(0, 150, 255, 0.6);
+    color: #fff;
+}
+
 .status-item.baking .status-text {
     color: rgba(255, 200, 50, 0.9);
 }

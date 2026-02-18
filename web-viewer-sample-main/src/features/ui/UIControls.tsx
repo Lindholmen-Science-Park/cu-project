@@ -15,6 +15,7 @@ import './UIControls.css';
 
 export type CameraType = 'first_person' | 'bird_eye';
 export type PhysicsState = 'disabled' | 'enabled';
+export type ControlMode = 'pointClick' | 'wasd' | 'joystick';
 
 /** A named navigation destination in the scene (data-driven, easy to extend). */
 export interface NavigationSpot {
@@ -68,15 +69,9 @@ interface UIControlsProps {
     cameraDataVisualizationActive: boolean;
     onCameraDataVisualizationToggle: () => void;
     cameraDataStats?: {current: number, unique_last_1m: number, avg_concurrent_1m: number, traffic_level?: string} | null;
-    // Joystick (Mobile View)
-    joystickVisible: boolean;
-    onJoystickToggle: () => void;
-    // Point & click movement
-    pointClickEnabled: boolean;
-    onPointClickToggle: () => void;
-    // WASD / physics movement (lazy CCT activation)
-    wasdEnabled: boolean;
-    onWasdToggle: () => void;
+    // Unified control mode (pointClick | wasd | joystick)
+    controlMode: ControlMode;
+    onControlModeChange: (mode: ControlMode) => void;
     // Spot navigation (navigate-to buttons)
     activeSpotRouteId: string | null;
     onSpotNavigate: (spot: NavigationSpot) => void;
@@ -114,12 +109,8 @@ const UIControls: React.FC<UIControlsProps> = ({
     cameraDataVisualizationActive,
     onCameraDataVisualizationToggle,
     cameraDataStats,
-    joystickVisible,
-    onJoystickToggle,
-    pointClickEnabled,
-    onPointClickToggle,
-    wasdEnabled,
-    onWasdToggle,
+    controlMode,
+    onControlModeChange,
     activeSpotRouteId,
     onSpotNavigate,
     movingToSpotId,
@@ -133,7 +124,6 @@ const UIControls: React.FC<UIControlsProps> = ({
     const [movementSpeed, setMovementSpeed] = useState(1.0); // Default speed multiplier
     const [isEnvironmentOpen, setIsEnvironmentOpen] = useState(false);
     const [isChatOpen, setIsChatOpen] = useState(false);
-    const [isControlModeOpen, setIsControlModeOpen] = useState(false);
 
     
 
@@ -495,68 +485,41 @@ const UIControls: React.FC<UIControlsProps> = ({
 							</div>
 						</div>
 
-                        {/* Joystick (Mobile View) */}
+                        {/* Control Mode */}
                         <div className="controls-menu-section">
-                            <button
-                                className="controls-accordion-header"
-                                onClick={() => setIsControlModeOpen(!isControlModeOpen)}
-                                aria-expanded={isControlModeOpen}
-                                aria-controls="control-mode-controls"
-                            >
-                                <span className="controls-accordion-title">Select control mode</span>
-                                <span className={`chevron ${isControlModeOpen ? 'open' : ''}`}>▾</span>
-                            </button>
-
-                            {isControlModeOpen && (
-                                <div id="control-mode-controls" className="controls-accordion-body">
-                                    <button
-                                        className={`controls-menu-button ${pointClickEnabled ? 'active' : ''}`}
-                                        onClick={() => {
-                                            onPointClickToggle();
-                                            setIsMenuOpen(false);
-                                        }}
-                                    >
-                                        <div className="controls-button-icon">🖱️</div>
-                                        <span>
-                                            {pointClickEnabled ? 'Point & Click active' : 'Enable Point & Click'}
-                                        </span>
-                                    </button>
-
-                                    <button
-                                        className={`controls-menu-button ${wasdEnabled ? 'active' : ''}`}
-                                        onClick={() => {
-                                            onWasdToggle();
-                                            setIsMenuOpen(false);
-                                        }}
-                                    >
-                                        <div className="controls-button-icon">
-                                            {wasdEnabled ? '⌨️' : '🎯'}
-                                        </div>
-                                        <span>
-                                            {wasdEnabled ? 'Disable WASD movement' : 'Enable WASD movement'}
-                                        </span>
-                                    </button>
-
-                                    <button
-                                        className={`controls-menu-button ${joystickVisible ? 'active' : ''}`}
-                                        onClick={() => {
-                                            onJoystickToggle();
-                                            setIsMenuOpen(false);
-                                        }}
-                                    >
-                                        <div className="controls-button-icon">
-                                            {joystickVisible ? '🕹️' : '🎮'}
-                                        </div>
-                                        <span>
-                                            {joystickVisible ? 'Hide joystick' : 'Show joystick'}
-                                        </span>
-                                    </button>
-
-                                    <p className="controls-menu-hint">
-                                        Point & Click is the default (lightweight). WASD activates physics movement (heavier, for testing). Joystick: mobile/touch movement.
-                                    </p>
-                                </div>
-                            )}
+                            <h3 className="controls-menu-title">Control Mode</h3>
+                            <div className="control-mode-toggle">
+                                <button
+                                    className={`control-mode-btn ${controlMode === 'pointClick' ? 'active' : ''}`}
+                                    onClick={() => {
+                                        onControlModeChange('pointClick');
+                                        setIsMenuOpen(false);
+                                    }}
+                                >
+                                    🖱️ Point & Click
+                                </button>
+                                <button
+                                    className={`control-mode-btn ${controlMode === 'wasd' ? 'active' : ''}`}
+                                    onClick={() => {
+                                        onControlModeChange('wasd');
+                                        setIsMenuOpen(false);
+                                    }}
+                                >
+                                    ⌨️ WASD
+                                </button>
+                                <button
+                                    className={`control-mode-btn ${controlMode === 'joystick' ? 'active' : ''}`}
+                                    onClick={() => {
+                                        onControlModeChange('joystick');
+                                        setIsMenuOpen(false);
+                                    }}
+                                >
+                                    🕹️ Joystick
+                                </button>
+                            </div>
+                            <p className="controls-menu-hint">
+                                Point & Click is the default. WASD activates physics movement. Joystick: mobile/touch.
+                            </p>
                         </div>
 
                         {/* Movement Speed Controls */}
@@ -644,12 +607,14 @@ const UIControls: React.FC<UIControlsProps> = ({
                         </span>
                     </div>
                 )}
-                {joystickVisible && (
-                    <div className="status-item">
-                        <span className="status-icon">🕹️</span>
-                        <span className="status-text">Joystick On</span>
-                    </div>
-                )}
+                <div className="status-item">
+                    <span className="status-icon">
+                        {controlMode === 'pointClick' ? '🖱️' : controlMode === 'wasd' ? '⌨️' : '🕹️'}
+                    </span>
+                    <span className="status-text">
+                        {controlMode === 'pointClick' ? 'Point & Click' : controlMode === 'wasd' ? 'WASD' : 'Joystick'}
+                    </span>
+                </div>
                 {cameraDataVisualizationActive && (
                     <>
                         <div className="status-item">

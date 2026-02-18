@@ -19,7 +19,7 @@ import AppStream from './AppStream';
 import { AppProps } from './Window';
 import StreamConfig from '../../config/stream.config.json';
 import { CameraType, PhysicsState } from '../camera/CameraControls';
-import UIControls, { NavigationSpot, NAVIGATION_SPOTS } from '../ui/UIControls';
+import UIControls, { ControlMode, NavigationSpot, NAVIGATION_SPOTS } from '../ui/UIControls';
 import JoystickWidget from '../ui/JoystickWidget';
 import WeatherWidget from '../environment/WeatherWidget';
 import EnvironmentalLightWidget from '../environment/EnvironmentalLightWidget';
@@ -77,9 +77,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [cctv1TrafficValue, setCctv1TrafficValue] = useState(1.0); // Camera area traffic cost: light=1, medium=5, heavy=10+
     const [cameraDataVisualizationActive, setCameraDataVisualizationActive] = useState(false); // Camera data visualization state
     const [cameraDataStats, setCameraDataStats] = useState<{current: number, unique_last_1m: number, avg_concurrent_1m: number, traffic_level?: string} | null>(null); // Camera data statistics
-    const [joystickVisible, setJoystickVisible] = useState(false); // Virtual joystick for mobile view
-    const [pointClickEnabled, setPointClickEnabled] = useState(true); // Point & click movement mode (default)
-    const [wasdEnabled, setWasdEnabled] = useState(false); // WASD/physics movement (off by default, activates CCT)
+    const [controlMode, setControlMode] = useState<ControlMode>('pointClick'); // Unified movement mode
     const [activeSpotRouteId, setActiveSpotRouteId] = useState<string | null>(null); // Currently active spot navigation route
     const [movingToSpotId, setMovingToSpotId] = useState<string | null>(null); // Spot the player is currently auto-moving toward
     const [navmeshMode, setNavmeshMode] = useState<'wheelchair' | 'walking'>('wheelchair'); // NavMesh bake mode
@@ -397,16 +395,43 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         (window as any).sendCustomMessage?.(message.event_type, message.payload);
     }, []);
 
-    // Marker placement toggle handler
-    const handleMarkerPlacementToggle = useCallback(() => {
-        const newState = !markerPlacementEnabled;
+    // Unified control mode handler (pointClick | wasd | joystick)
+    const handleControlModeChange = useCallback((mode: ControlMode) => {
+        if (mode === controlMode) return;
+        const prevMode = controlMode;
+        setControlMode(mode);
 
-        // Mutually exclusive with point&click for now
-        if (newState) {
-            setPointClickEnabled(false);
-            // Stop any active navmesh route draw for point&click (best-effort)
+        // Clear joystick inputs when leaving joystick mode
+        if (prevMode === 'joystick') {
+            try {
+                (window as any).sendCustomMessage?.('joystickInput', { forward: 0, right: 0 });
+                (window as any).sendCustomMessage?.('lookInput', { yaw: 0, pitch: 0 });
+            } catch {}
+        }
+
+        // Stop point-and-click navmesh route when leaving pointClick mode
+        if (prevMode === 'pointClick' && mode !== 'pointClick') {
             try { (window as any).sendCustomMessage?.('navmeshRouteStop', { routeId: 'player' }); } catch {}
-            // Revert movement mode away from point&click (best-effort)
+        }
+
+        // Disable marker placement when switching to pointClick
+        if (mode === 'pointClick') {
+            setMarkerPlacementEnabled(false);
+            try { (window as any).sendCustomMessage?.('markerPlacementToggle', { enabled: false }); } catch {}
+        }
+
+        // Send the appropriate navigationStateSet to Kit
+        if (mode === 'pointClick') {
+            try {
+                (window as any).sendCustomMessage?.('navigationStateSet', {
+                    movementMode: 'pointClick',
+                    navigationEnabled: true,
+                    drawPath: true,
+                    autoMove: true,
+                    routeId: 'player'
+                });
+            } catch {}
+        } else if (mode === 'wasd') {
             try {
                 (window as any).sendCustomMessage?.('navigationStateSet', {
                     movementMode: 'wasd',
@@ -416,12 +441,33 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     routeId: 'player'
                 });
             } catch {}
+        } else if (mode === 'joystick') {
+            try {
+                (window as any).sendCustomMessage?.('navigationStateSet', {
+                    movementMode: 'mobileJoystick',
+                    navigationEnabled: true,
+                    drawPath: false,
+                    autoMove: false,
+                    routeId: 'player'
+                });
+            } catch {}
+        }
+
+        console.log(`Control mode: ${prevMode} -> ${mode}`);
+    }, [controlMode]);
+
+    // Marker placement toggle handler
+    const handleMarkerPlacementToggle = useCallback(() => {
+        const newState = !markerPlacementEnabled;
+
+        // Mutually exclusive with point&click
+        if (newState && controlMode === 'pointClick') {
+            handleControlModeChange('wasd');
         }
 
         setMarkerPlacementEnabled(newState);
         console.log(`Marker placement ${newState ? 'enabled' : 'disabled'}`);
         
-        // Send marker placement toggle message to Omniverse
         const message = {
             event_type: 'markerPlacementToggle',
             payload: {
@@ -430,7 +476,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         };
         (window as any).sendCustomMessage?.(message.event_type, message.payload);
         console.log('Marker placement toggle message sent:', message);
-    }, [markerPlacementEnabled]);
+    }, [markerPlacementEnabled, controlMode, handleControlModeChange]);
 
     // POI markers toggle handler
     const handlePoiMarkersToggle = useCallback(() => {
@@ -464,84 +510,6 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         console.log('Sky control message sent:', message);
     }, []);
 
-    // Joystick toggle handler (for mobile view)
-    const handleJoystickToggle = useCallback(() => {
-        const nextVisible = !joystickVisible;
-        setJoystickVisible(nextVisible);
-        if (!nextVisible) {
-            // Clear both joystick inputs on backend when hiding
-            try {
-                (window as any).sendCustomMessage?.('joystickInput', { forward: 0, right: 0 });
-                (window as any).sendCustomMessage?.('lookInput', { yaw: 0, pitch: 0 });
-            } catch {}
-        }
-        console.log(`Joystick ${nextVisible ? 'shown' : 'hidden'}`);
-    }, [joystickVisible]);
-
-    // Point & click toggle handler (draw route + auto-move for point&click)
-    const handlePointClickToggle = useCallback(() => {
-        const next = !pointClickEnabled;
-        // Mutually exclusive with markers for now
-        if (next) {
-            setMarkerPlacementEnabled(false);
-            try {
-                (window as any).sendCustomMessage?.('markerPlacementToggle', {
-                    enabled: false
-                });
-            } catch {}
-            // Mutually exclusive with WASD
-            setWasdEnabled(false);
-        }
-
-        setPointClickEnabled(next);
-        try {
-            (window as any).sendCustomMessage?.('navigationStateSet', {
-                movementMode: next ? 'pointClick' : 'wasd',
-                navigationEnabled: true,
-                drawPath: true,
-                autoMove: next,
-                routeId: 'player'
-            });
-        } catch {}
-        if (!next) {
-            try { (window as any).sendCustomMessage?.('navmeshRouteStop', { routeId: 'player' }); } catch {}
-        }
-        console.log(`Point & click movement ${next ? 'enabled' : 'disabled'}`);
-    }, [pointClickEnabled]);
-
-    // WASD / physics movement toggle handler (activates/deactivates PhysX CCT on Kit side)
-    const handleWasdToggle = useCallback(() => {
-        const next = !wasdEnabled;
-        setWasdEnabled(next);
-        if (next) {
-            // Disable point-and-click when enabling WASD
-            setPointClickEnabled(false);
-            try { (window as any).sendCustomMessage?.('navmeshRouteStop', { routeId: 'player' }); } catch {}
-            try {
-                (window as any).sendCustomMessage?.('navigationStateSet', {
-                    movementMode: 'wasd',
-                    navigationEnabled: true,
-                    drawPath: false,
-                    autoMove: false,
-                    routeId: 'player'
-                });
-            } catch {}
-        } else {
-            // Return to point-and-click when disabling WASD
-            setPointClickEnabled(true);
-            try {
-                (window as any).sendCustomMessage?.('navigationStateSet', {
-                    movementMode: 'pointClick',
-                    navigationEnabled: true,
-                    drawPath: true,
-                    autoMove: true,
-                    routeId: 'player'
-                });
-            } catch {}
-        }
-        console.log(`WASD movement ${next ? 'enabled (CCT active)' : 'disabled (back to point & click)'}`);
-    }, [wasdEnabled]);
-
     // Interaction boxes overlay toggle handler (also enables/disables backend computation)
 
     // Joystick movement -> send to Kit (throttled; release 0,0 sent immediately)
@@ -567,7 +535,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
 
     // Flush pending joystick updates (throttle catch-up)
     useEffect(() => {
-        if (!streamReady || !joystickVisible) return;
+        if (!streamReady || controlMode !== 'joystick') return;
         const id = setInterval(() => {
             const ref = joystickThrottleRef.current;
             if (ref.pending && Date.now() - ref.lastSend >= JOYSTICK_INPUT_THROTTLE_MS) {
@@ -578,7 +546,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             }
         }, JOYSTICK_INPUT_THROTTLE_MS);
         return () => clearInterval(id);
-    }, [streamReady, joystickVisible]);
+    }, [streamReady, controlMode]);
 
     // Look joystick (right) -> send to Kit: yaw (turn), pitch (look up/down)
     const lookJoystickThrottleRef = useRef<{ lastSend: number; pending: { y: number; p: number } | null }>({ lastSend: 0, pending: null });
@@ -606,7 +574,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
 
     // Flush pending look joystick updates
     useEffect(() => {
-        if (!streamReady || !joystickVisible) return;
+        if (!streamReady || controlMode !== 'joystick') return;
         const id = setInterval(() => {
             const ref = lookJoystickThrottleRef.current;
             if (ref.pending && Date.now() - ref.lastSend >= JOYSTICK_INPUT_THROTTLE_MS) {
@@ -617,7 +585,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             }
         }, JOYSTICK_INPUT_THROTTLE_MS);
         return () => clearInterval(id);
-    }, [streamReady, joystickVisible]);
+    }, [streamReady, controlMode]);
 
     // Camera data visualization toggle handler
     const handleCameraDataVisualizationToggle = useCallback(() => {
@@ -1116,12 +1084,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     cameraDataVisualizationActive={cameraDataVisualizationActive}
                     onCameraDataVisualizationToggle={handleCameraDataVisualizationToggle}
                     cameraDataStats={cameraDataStats}
-                    joystickVisible={joystickVisible}
-                    onJoystickToggle={handleJoystickToggle}
-                    pointClickEnabled={pointClickEnabled}
-                    onPointClickToggle={handlePointClickToggle}
-                    wasdEnabled={wasdEnabled}
-                    onWasdToggle={handleWasdToggle}
+                    controlMode={controlMode}
+                    onControlModeChange={handleControlModeChange}
                     activeSpotRouteId={activeSpotRouteId}
                     onSpotNavigate={handleSpotNavigate}
                     movingToSpotId={movingToSpotId}
@@ -1134,12 +1098,12 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 
                 {/* Joystick Widgets - Left: movement, Right: look/camera (mobile view) */}
                 <JoystickWidget
-                    isVisible={streamReady && joystickVisible}
+                    isVisible={streamReady && controlMode === 'joystick'}
                     position="left"
                     onJoystickChange={handleJoystickChange}
                 />
                 <JoystickWidget
-                    isVisible={streamReady && joystickVisible}
+                    isVisible={streamReady && controlMode === 'joystick'}
                     position="right"
                     onJoystickChange={handleLookJoystickChange}
                 />
@@ -1181,7 +1145,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     handleCustomEvent={combinedHandleCustomEvent}
                     onStreamFailed={handleStreamFailed}
                     markerPlacementEnabled={markerPlacementEnabled}
-                    pointClickEnabled={pointClickEnabled}
+                    pointClickEnabled={controlMode === 'pointClick'}
                 />
             </div>
         </div>

@@ -390,13 +390,6 @@ class PhysxBootstrap:
                     except Exception:
                         pass
 
-        # Disable the omni.physx.cct extension entirely
-        try:
-            ext_mgr = kit_app.get_app().get_extension_manager()
-            ext_mgr.set_extension_enabled_immediate("omni.physx.cct", False)
-        except Exception:
-            pass
-
         # Clear CCT state
         h._nv_cct_interface = None
         h._nv_character_controller = None
