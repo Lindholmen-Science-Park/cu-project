@@ -69,6 +69,7 @@ class PlayerCoreExtension(omni.ext.IExt):
                 jump_callback=self.jump,
                 get_camera_path=lambda: getattr(self, "_camera_path", None)
                 or f"{getattr(self, '_player_character_path', '/World/PlayerCharacter')}/first_person_camera",
+                get_view_type=lambda: getattr(self, "_camera_view_type", "firstPerson"),
                 mobile_joystick=self._web_joystick,
                 touch_look=self._touch_look_handler,
             )
@@ -250,7 +251,9 @@ class PlayerCoreExtension(omni.ext.IExt):
         # Auto-activate CCT when manual input arrives but CCT isn't active.
         # Covers mobile joystick (sends joystickInput events without a prior
         # navigationStateSet mode change) and acts as a safety net for WASD.
-        if manual_active and not getattr(self, "_physx_initialized", False):
+        # Bird-eye touch drag uses direct USD translate (no CCT needed).
+        bird_eye_touch = bool(movement_state.get("_bird_eye_touch_drag", False))
+        if manual_active and not bird_eye_touch and not getattr(self, "_physx_initialized", False):
             try:
                 new_mode = "mobileJoystick" if is_analog else "wasd"
                 print(f"[player_core] Auto-activating CCT for detected {new_mode} input")

@@ -13,6 +13,7 @@ class PlayerInputController:
     - Desktop: W/A/S/D (+ Q/E for yaw), mouse look, Space jump
     - Mobile: web joystick move (forward/right), web joystick look (yaw/pitch)
     - Touch look: hold+drag on stream viewport (touchLookDelta events)
+    - Bird's-eye touch drag: in bird-eye view, touch drag drives XZ movement instead of camera rotation
 
     Exposes `get_view_angles`/`set_view_angles` so movement modes (bird-eye, point&click)
     can keep operating without knowing about input sources.
@@ -24,11 +25,13 @@ class PlayerInputController:
         movement_callback: Optional[Callable[[float, Dict[str, Any]], None]] = None,
         jump_callback: Optional[Callable[[], bool]] = None,
         get_camera_path: Optional[Callable[[], Optional[str]]] = None,
+        get_view_type: Optional[Callable[[], str]] = None,
         mobile_joystick: Optional[WebJoystickInput] = None,
         touch_look: Optional[TouchLookHandler] = None,
     ):
         self._movement_callback = movement_callback
         self._get_camera_path = get_camera_path
+        self._get_view_type = get_view_type
 
         self._desktop = KeyboardMouseInput(on_jump=jump_callback)
         self._mobile = mobile_joystick or WebJoystickInput()
@@ -62,10 +65,19 @@ class PlayerInputController:
         except Exception:
             pass
 
+    def _is_bird_eye(self) -> bool:
+        try:
+            if callable(self._get_view_type):
+                return str(self._get_view_type()) == "birdEye"
+        except Exception:
+            pass
+        return False
+
     def update(self, dt: float) -> None:
         """
         Called each frame by `PlayerUpdateLoop`.
         - Builds movement_state (digital keys + optional analog forward/right)
+        - In bird-eye view: converts touch-drag deltas into XZ movement instead of camera rotation
         - Calls movement_callback(dt, movement_state)
         - Applies view yaw/pitch to camera prim (mouse/QE + mobile look)
         """
@@ -81,6 +93,20 @@ class PlayerInputController:
         else:
             movement_state.pop("forward", None)
             movement_state.pop("right", None)
+
+        # Bird's-eye touch drag: consume touch deltas as XZ movement.
+        # In bird-eye view the camera angle is locked, so drag = pan, not look.
+        bird_eye_touch_active = False
+        if self._input_enabled and self._is_bird_eye() and self._touch_look:
+            t_yaw, t_pitch = self._touch_look.consume_delta()
+            if abs(t_yaw) > 1e-6 or abs(t_pitch) > 1e-6:
+                bird_eye_touch_active = True
+                # Map-pan style (inverted): dragging "grabs" the world.
+                #   drag right → player moves left (world slides right)
+                #   drag up   → player moves backward (world slides up)
+                movement_state["forward"] = float(t_pitch)
+                movement_state["right"] = float(t_yaw)
+                movement_state["_bird_eye_touch_drag"] = True
 
         if self._movement_callback:
             try:
@@ -116,9 +142,10 @@ class PlayerInputController:
                 pmax = float(getattr(self._mobile, "look_pitch_max_deg", 15.0))
                 self._pitch = max(-pmax, min(pmax, float(self._pitch)))
 
-            # Touch look deltas (hold+drag on stream viewport)
+            # Touch look deltas (hold+drag on stream viewport) — skip if already
+            # consumed above for bird's-eye movement.
             touch_look_active = False
-            if self._touch_look:
+            if self._touch_look and not bird_eye_touch_active:
                 t_yaw, t_pitch = self._touch_look.consume_delta()
                 if abs(t_yaw) > 1e-6 or abs(t_pitch) > 1e-6:
                     touch_look_active = True
