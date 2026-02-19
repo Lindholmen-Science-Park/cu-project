@@ -1,0 +1,93 @@
+#usda 1.0
+(
+    customLayerData = {
+        string description = "Animated people layer for main_scene. Toggled on/off via web UI."
+    }
+)
+
+over "World"
+{
+    def "test_people" (
+        prepend payload = @../../Assets/People/test_people.usd@
+    )
+    {
+        double xformOp:rotateX:unitsResolve = -90
+        float3 xformOp:rotateXYZ = (0, -72.158226, -2.842171e-14)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (430171.7717262148, 2591.4409179687964, 214975.5468749933)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
+
+        over "Draken_ani_cwom0309m4_ANI_00007_AnimSequence"
+        {
+            quatd xformOp:orient = (1, 0, 0, 0)
+            double3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (-168.0754145369865, 0.7944673482561484, -101)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+        }
+
+        over "Draken_ani_bman21092m4_ANI_00009_AnimSequence"
+        {
+            quatd xformOp:orient = (1, 0, 0, 0)
+            double3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (-854.8938237148104, -426.6921300779213, -282.00000000000273)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+        }
+
+        over "Draken_ani_bman21096m4_ANI_00010_AnimSequence"
+        {
+            quatd xformOp:orient = (1, 0, 0, 0)
+            double3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (648.2713286101352, -285.9700421835296, -225)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+        }
+
+        over "Draken_ani_bman21108m4_ANI_00006_AnimSequence"
+        {
+            quatd xformOp:orient = (0.9612616959383189, 0, 0, -0.27563735581699905)
+            double3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (3240.5039040394477, -616.5657650734647, -107.00000000000455)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+        }
+
+        over "Draken_ani_bwom0324m4_ANI_00004_AnimSequence"
+        {
+            quatd xformOp:orient = (1, 0, 0, 0)
+            double3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (2194.6710328136105, -550.8717139045475, -231.99999999999636)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+        }
+
+        over "Draken_ani_bwom0325m4_ANI_00005_AnimSequence"
+        {
+            quatd xformOp:orient = (1, 0, 0, 0)
+            double3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (1666.6396108508343, -103.03939047816675, -56.999999999995)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+        }
+
+        over "Draken_ani_bwom0328m4_ANI_00011_AnimSequence"
+        {
+            quatd xformOp:orient = (0.9271838545667874, 0, 0, -0.3746065934159119)
+            double3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (4673.23734967818, -1416.3900334429345, -98.00000000000273)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+        }
+
+        over "Draken_ani_bwom20008m4_ANI_00012_AnimSequence"
+        {
+            quatd xformOp:orient = (1, 0, 0, 0)
+            double3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (2926.808718600194, -926.1737088451046, -270.0000000000068)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+        }
+
+        over "Draken_ani_cman20003m4_ANI_00008_AnimSequence"
+        {
+            quatd xformOp:orient = (0.9659258262890681, 0, 0, 0.25881904510252146)
+            double3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (-2333.556127099786, -544.4094717533444, -99.00000000000364)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+        }
+    }
+}
+

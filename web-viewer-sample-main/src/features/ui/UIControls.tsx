@@ -83,6 +83,9 @@ interface UIControlsProps {
     navmeshMode?: 'wheelchair' | 'walking';
     navmeshBaking?: boolean;
     onNavmeshModeChange?: (mode: 'wheelchair' | 'walking') => void;
+    // Animated People
+    peopleVisible: boolean;
+    onPeopleToggle: () => void;
 }
 
 const UIControls: React.FC<UIControlsProps> = ({ 
@@ -119,6 +122,8 @@ const UIControls: React.FC<UIControlsProps> = ({
     navmeshMode,
     navmeshBaking,
     onNavmeshModeChange,
+    peopleVisible,
+    onPeopleToggle,
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [movementSpeed, setMovementSpeed] = useState(1.0); // Default speed multiplier
@@ -358,6 +363,27 @@ const UIControls: React.FC<UIControlsProps> = ({
                             </div>
                         </div>
 
+                        {/* Animated People Toggle */}
+                        <div className="controls-menu-section">
+                            <h3 className="controls-menu-title">Animated People</h3>
+                            <div className="controls-menu-buttons">
+                                <button
+                                    className={`controls-menu-button ${peopleVisible ? 'active' : ''}`}
+                                    onClick={() => {
+                                        onPeopleToggle();
+                                        setIsMenuOpen(false);
+                                    }}
+                                >
+                                    <div className="controls-button-icon">
+                                        {peopleVisible ? '🚶' : '👥'}
+                                    </div>
+                                    <span>
+                                        {peopleVisible ? 'Hide People' : 'Show People'}
+                                    </span>
+                                </button>
+                            </div>
+                        </div>
+
                         {/* Environment Controls (collapsible) */}
                         <div className="controls-menu-section">
                             <button
@@ -583,6 +609,12 @@ const UIControls: React.FC<UIControlsProps> = ({
                     <div className="status-item">
                         <span className="status-icon">🌤️</span>
                         <span className="status-text">Light Settings On</span>
+                    </div>
+                )}
+                {peopleVisible && (
+                    <div className="status-item">
+                        <span className="status-icon">🚶</span>
+                        <span className="status-text">People ON</span>
                     </div>
                 )}
                 {navmeshActive && (

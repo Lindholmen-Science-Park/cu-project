@@ -48,6 +48,8 @@ class MessagingCoreExtension(omni.ext.IExt):
             # Camera data visualization
             "cameraDataVisualizationStatus",
             "cameraDataVisualizationStats",
+            # People layer toggle
+            "peopleToggleStatus",
         ]
         try:
             register_outbound_events(outbound_events)
