@@ -11,7 +11,7 @@
 [package]
 title = "Younite USD Viewer Streaming"
 version = "0.1.0"
-description = "Streaming application for Younite USD content with PhysX character controller"
+description = "Streaming application for Younite USD content with on-demand PhysX character controller"
 keywords = ["experience", "app", "streaming"]
 template_name = "omni.usd_viewer"
 
@@ -32,7 +32,7 @@ template_name = "omni.usd_viewer"
 "omni.ujitso.client" = {}
 "usdrt.scenegraph" = {}
 "omni.physx.bundle" = {}
-"omni.physx.cct" = {}
+"omni.physx.cct" = {}  # loaded for stage_core (teleport); player CCT activation is on-demand
 "omni.timeline" = {}
 # Core extensions - explicit ordering for clarity (they're also transitive deps of setup_extension)
 "younite.messaging_core_extension" = { order = 900 }  # Loads first (no younite dependencies)

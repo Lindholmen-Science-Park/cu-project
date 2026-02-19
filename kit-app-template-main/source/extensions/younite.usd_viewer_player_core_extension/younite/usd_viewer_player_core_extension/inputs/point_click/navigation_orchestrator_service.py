@@ -50,7 +50,12 @@ class NavigationOrchestratorService:
         self._state = NavigationState()
 
     def get_manual_input_enabled(self) -> bool:
-        """Whether manual input should be enabled (pointClick auto-move may still override per-frame)."""
+        """Whether input processing should be enabled.
+
+        Returns False only for "disabled" mode.  Camera look (touch/mouse)
+        needs to work in all other modes including pointClick.  WASD/joystick
+        movement gating is handled in _on_movement_update, not here.
+        """
         try:
             return bool(self._state.movement_mode != "disabled")
         except Exception:

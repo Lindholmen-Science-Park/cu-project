@@ -198,6 +198,9 @@ class PlayerCoreExtension(omni.ext.IExt):
         """
         Callback from NavigationOrchestratorService when movement mode changes.
         Activates/deactivates PhysX CCT on demand.
+
+        Camera look (touch/mouse) stays active in all modes.  WASD/joystick
+        movement is gated in _on_movement_update based on current mode.
         """
         try:
             if new_mode in ("wasd", "mobileJoystick"):
@@ -224,13 +227,17 @@ class PlayerCoreExtension(omni.ext.IExt):
             print(f"[player_core] autoMoveStatus dispatch failed: {e}")
 
     def _on_movement_update(self, dt: float, movement_state: dict):
-        """Handle WASD/joystick movement updates via ManualMovementRouter."""
-        is_analog = False
+        """Handle WASD/joystick movement updates via ManualMovementRouter.
+
+        In pointClick mode, WASD/joystick input is ignored (no CCT needed).
+        Bird-eye touch drag still works because it uses direct USD translate.
+        CCT is only active in wasd/mobileJoystick modes (activated via
+        _on_movement_mode_changed when user explicitly switches mode).
+        """
         try:
             manual_active = False
             if isinstance(movement_state, dict):
                 if "forward" in movement_state and "right" in movement_state:
-                    is_analog = True
                     try:
                         manual_active = (abs(float(movement_state.get("forward", 0.0))) > 1e-3) or (
                             abs(float(movement_state.get("right", 0.0))) > 1e-3
@@ -248,25 +255,22 @@ class PlayerCoreExtension(omni.ext.IExt):
         except Exception:
             self._manual_move_active = False
 
-        # Auto-activate CCT when manual input arrives but CCT isn't active.
-        # Covers mobile joystick (sends joystickInput events without a prior
-        # navigationStateSet mode change) and acts as a safety net for WASD.
-        # Bird-eye touch drag uses direct USD translate (no CCT needed).
         bird_eye_touch = bool(movement_state.get("_bird_eye_touch_drag", False))
-        if manual_active and not bird_eye_touch and not getattr(self, "_physx_initialized", False):
-            try:
-                new_mode = "mobileJoystick" if is_analog else "wasd"
-                print(f"[player_core] Auto-activating CCT for detected {new_mode} input")
-                self._on_movement_mode_changed(new_mode)
-                nav = getattr(self, "_nav_orchestrator", None)
-                if nav and hasattr(nav, "_state"):
-                    nav._state.movement_mode = new_mode
-                    nav._state.auto_move = False
-            except Exception:
-                pass
 
-        # Route through ManualMovementRouter — dispatches to
-        # BirdEyeUsdTranslateMover or FirstPersonCctMover based on view type.
+        # In pointClick mode, only allow bird-eye touch drag (direct USD translate).
+        # WASD/joystick input is suppressed — user must explicitly switch mode first.
+        nav = getattr(self, "_nav_orchestrator", None)
+        current_mode = "pointClick"
+        try:
+            if nav and hasattr(nav, "_state"):
+                current_mode = nav._state.movement_mode
+        except Exception:
+            pass
+
+        if current_mode == "pointClick" and not bird_eye_touch:
+            self._manual_move_active = False
+            return
+
         self._drive_manual_movement(dt, movement_state)
 
     def set_movement_speed(self, speed_multiplier: float):
