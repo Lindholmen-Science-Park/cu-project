@@ -9,7 +9,7 @@
  * without an express license agreement from NVIDIA CORPORATION or
  * its affiliates is strictly prohibited.
  */
-import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { AppStreamer, StreamEvent, StreamProps, DirectConfig, GFNConfig, StreamType } from '@nvidia/omniverse-webrtc-streaming-library';
 import StreamConfig from '../../config/stream.config.json';
 import { safeTerminateStream } from './streamUtils';
@@ -36,29 +36,24 @@ interface AppStreamProps {
     pointClickEnabled?: boolean;
 }
 
-const BASELINE_WIDTH = 1280;
-const BASELINE_HEIGHT = 720;
-const MIN_WIDTH = 640;
-const MIN_HEIGHT = 360;
-const MAX_WIDTH = 1920;
-const MAX_HEIGHT = 1080;
-const RESIZE_DEBOUNCE_MS = 250;
-const RECONNECT_DEBOUNCE_MS = 1200;
-const RECONNECT_COOLDOWN_MS = 5000;
-const RECONNECT_MIN_AREA_RATIO = 0.1;
-/** Don't reconnect for this long after stream first becomes ready (let scene.loaded arrive first) */
-const RECONNECT_GRACE_MS = 4000;
 const CONNECT_TIMEOUT_MS = 15000;
 const MAX_CONNECT_RETRIES = 1;
+const ORIENTATION_DEBOUNCE_MS = 500;
 
-const clampEven = (value: number, min: number, max: number) => {
-    const clamped = Math.min(Math.max(Math.round(value), min), max);
-    return clamped % 2 === 0 ? clamped : clamped - 1;
-};
+// Compute an encoder-safe resolution that preserves the viewport's aspect ratio.
+// Width is 32-aligned, height is 16-aligned — satisfies NVENC macroblock constraints.
+// Certain heights (e.g. 1384, 1386) cause FrameGrabFailed on NVIDIA encoders;
+// 16-alignment avoids these values while keeping the aspect ratio nearly identical.
+const getAlignedResolution = (vpWidth: number, vpHeight: number): { width: number; height: number } => {
+    const MIN_W = 640;
+    const MAX_W = 1920;
+    const MAX_H = 1440;
+    const ar = vpHeight / vpWidth;
 
-const clampAlignedWidth = (value: number, min: number, max: number) => {
-    const clamped = Math.min(Math.max(Math.round(value), min), max);
-    return Math.floor(clamped / 32) * 32;
+    const scale = Math.min(MAX_W / vpWidth, MAX_H / vpHeight, 1.0);
+    let w = Math.max(Math.floor((vpWidth * scale) / 32) * 32, MIN_W);
+    let h = Math.round((w * ar) / 16) * 16;
+    return { width: w, height: h };
 };
 
 const AppStream: React.FC<AppStreamProps> = ({
@@ -78,36 +73,18 @@ const AppStream: React.FC<AppStreamProps> = ({
     pointClickEnabled = false,
 }) => {
     const [streamReady, setStreamReady] = useState(false);
-    const [desiredResolution, setDesiredResolution] = useState({ width: BASELINE_WIDTH, height: BASELINE_HEIGHT });
-    /** Server-applied resolution from changeResolutionConfirmation; used in streamConfig so WebRTC stream matches backend cap */
-    const [serverAppliedResolution, setServerAppliedResolution] = useState<{ width: number; height: number } | null>(null);
-    /** Viewport size at mount; used for initial connection so stream fills screen instead of default 1280x720 */
-    const initialViewportRef = useRef<{ width: number; height: number } | null>(null);
+    const [desiredResolution, setDesiredResolution] = useState(() =>
+        getAlignedResolution(
+            typeof window !== 'undefined' ? window.innerWidth : 1280,
+            typeof window !== 'undefined' ? window.innerHeight : 720,
+        ),
+    );
     const [reconnectNonce, setReconnectNonce] = useState(0);
     const connectionIdRef = useRef<string>(`conn_${Date.now()}_${Math.random()}`);
-    const lastResolutionRef = useRef<{ width: number; height: number } | null>(null);
-    const resizeTimerRef = useRef<number | null>(null);
-    const reconnectTimerRef = useRef<number | null>(null);
-    const lastReconnectRef = useRef<number>(0);
-    const reconnectTargetRef = useRef<{ width: number; height: number } | null>(null);
     const connectTimeoutRef = useRef<number | null>(null);
     const connectRetryRef = useRef<number>(0);
-    const streamReadySinceRef = useRef<number>(0);
-
-    // Capture viewport size at mount so initial connection can request a stream that fills the screen.
-    // Align to encoder rules (width 32-aligned, height even) to avoid livestream plugin "invalid extents" warning.
-    useLayoutEffect(() => {
-        const w = typeof window !== 'undefined' ? window.innerWidth : 0;
-        const h = typeof window !== 'undefined' ? window.innerHeight : 0;
-        if (w >= 64 && h >= 64) {
-            const width = Math.floor(Math.round(w) / 32) * 32;
-            const height = Math.round(h) % 2 === 0 ? Math.round(h) : Math.round(h) - 1;
-            initialViewportRef.current = {
-                width: Math.max(256, width),
-                height: Math.max(256, height),
-            };
-        }
-    }, []);
+    // Two-phase connection: phase 1 pushes the desired resolution to Kit, phase 2 starts a clean stream.
+    const resolutionSyncedRef = useRef(false);
 
     useEffect(() => {
         // Generate a new unique connection ID for this attempt
@@ -151,11 +128,6 @@ const AppStream: React.FC<AppStreamProps> = ({
             }
 
             else if (StreamConfig.source === 'local') {
-                const raw = serverAppliedResolution ?? initialViewportRef.current ?? desiredResolution;
-                const effectiveRes = {
-                    width: Math.max(256, Math.floor(raw.width / 32) * 32),
-                    height: Math.max(256, raw.height % 2 === 0 ? raw.height : raw.height - 1),
-                };
                 streamSource = StreamType.DIRECT;
                 streamConfig = {
                     videoElementId: 'remote-video',
@@ -167,8 +139,8 @@ const AppStream: React.FC<AppStreamProps> = ({
                     mediaServer: StreamConfig.local.server,
                     ...(StreamConfig.local.mediaPort != null && { mediaPort: StreamConfig.local.mediaPort }),
                     nativeTouchEvents: true,
-                    width: effectiveRes.width,
-                    height: effectiveRes.height,
+                    width: desiredResolution.width,
+                    height: desiredResolution.height,
                     fps: 60,
                     // Input capture handled via click handler (pointer/keyboard lock)
                     onUpdate: (message: StreamEvent) => onUpdate(message),
@@ -190,11 +162,6 @@ const AppStream: React.FC<AppStreamProps> = ({
             }
                 
             else if (StreamConfig.source === 'stream') {
-                const raw = serverAppliedResolution ?? initialViewportRef.current ?? desiredResolution;
-                const effectiveRes = {
-                    width: Math.max(256, Math.floor(raw.width / 32) * 32),
-                    height: Math.max(256, raw.height % 2 === 0 ? raw.height : raw.height - 1),
-                };
                 streamSource =  StreamType.DIRECT;
                 streamConfig = {
                     signalingServer: signalingserver,
@@ -211,8 +178,8 @@ const AppStream: React.FC<AppStreamProps> = ({
                     authenticate: false,
                     maxReconnects: 0, // Disabled - we use our own retry logic to avoid zombie connections from library's internal retries
                     nativeTouchEvents: true,
-                    width: effectiveRes.width,
-                    height: effectiveRes.height,
+                    width: desiredResolution.width,
+                    height: desiredResolution.height,
                     fps: 60, // Increased FPS for better game-like experience
                     // Input capture handled via click handler (pointer/keyboard lock)
                     onUpdate: (message: StreamEvent) => onUpdate(message),
@@ -332,11 +299,12 @@ const AppStream: React.FC<AppStreamProps> = ({
 
     const onStart = (message: any) => {
         if (message.action === 'start' && message.status === 'success' && !streamReady) {
-            console.info('streamReady - AppStreamer will handle input automatically');
-            streamReadySinceRef.current = Date.now();
+            console.info(`streamReady (synced=${resolutionSyncedRef.current})`);
             setStreamReady(true);
             (window as any).AppStreamer = AppStreamer;
-            onStarted();
+            if (resolutionSyncedRef.current) {
+                onStarted();
+            }
         }
 
         if (message.status === "error" && StreamConfig.source === "stream")
@@ -362,16 +330,6 @@ const AppStream: React.FC<AppStreamProps> = ({
         try {
             console.log('onCustomEvent received:', message);
         } catch {}
-        // Remember server-applied resolution so reconnects use it (stream stays within backend cap)
-        try {
-            if (message?.event_type === 'changeResolutionConfirmation' && message?.payload) {
-                const w = message.payload.width;
-                const h = message.payload.height;
-                if (typeof w === 'number' && typeof h === 'number' && w > 0 && h > 0) {
-                    setServerAppliedResolution({ width: w, height: h });
-                }
-            }
-        } catch {}
         // Handle only non-input events (weather, interactions, etc.)
         // Movement is handled automatically by AppStreamer → WebRTC → carb.input
         try {
@@ -392,85 +350,6 @@ const AppStream: React.FC<AppStreamProps> = ({
             console.warn('Failed to send custom message:', error);
         }
     };
-
-    useEffect(() => {
-        if (!streamReady) return;
-
-        const container = document.getElementById('main-div') as HTMLDivElement | null;
-        if (!container) return;
-
-        const maybeReconnect = (width: number, height: number) => {
-            if (!streamReady) return;
-            const now = Date.now();
-            if (now - lastReconnectRef.current < RECONNECT_COOLDOWN_MS) return;
-            if (streamReadySinceRef.current && now - streamReadySinceRef.current < RECONNECT_GRACE_MS) return;
-
-            const current = desiredResolution;
-            const currentArea = current.width * current.height;
-            const targetArea = width * height;
-            if (currentArea <= 0) return;
-            const areaRatio = Math.abs(targetArea - currentArea) / currentArea;
-            if (areaRatio < RECONNECT_MIN_AREA_RATIO) return;
-
-            if (reconnectTimerRef.current) {
-                window.clearTimeout(reconnectTimerRef.current);
-            }
-            reconnectTargetRef.current = { width, height };
-            reconnectTimerRef.current = window.setTimeout(() => {
-                const target = reconnectTargetRef.current;
-                if (!target) return;
-                lastReconnectRef.current = Date.now();
-                setStreamReady(false);
-                setDesiredResolution(target);
-            }, RECONNECT_DEBOUNCE_MS);
-        };
-
-        const sendResolution = () => {
-            const rect = container.getBoundingClientRect();
-            if (!rect.width || !rect.height) return;
-
-            const width = clampAlignedWidth(rect.width, MIN_WIDTH, MAX_WIDTH);
-            const height = clampEven(rect.height, MIN_HEIGHT, MAX_HEIGHT);
-
-            const last = lastResolutionRef.current;
-            if (last && last.width === width && last.height === height) return;
-            lastResolutionRef.current = { width, height };
-
-            sendCustomMessage('changeResolutionRequest', { width, height });
-            maybeReconnect(width, height);
-        };
-
-        const scheduleSend = () => {
-            if (resizeTimerRef.current) {
-                window.clearTimeout(resizeTimerRef.current);
-            }
-            resizeTimerRef.current = window.setTimeout(sendResolution, RESIZE_DEBOUNCE_MS);
-        };
-
-        scheduleSend();
-
-        let observer: ResizeObserver | null = null;
-        if (typeof ResizeObserver !== 'undefined') {
-            observer = new ResizeObserver(scheduleSend);
-            observer.observe(container);
-        }
-
-        const handleWindowResize = () => scheduleSend();
-        window.addEventListener('resize', handleWindowResize);
-
-        return () => {
-            if (observer) observer.disconnect();
-            window.removeEventListener('resize', handleWindowResize);
-            if (resizeTimerRef.current) {
-                window.clearTimeout(resizeTimerRef.current);
-                resizeTimerRef.current = null;
-            }
-            if (reconnectTimerRef.current) {
-                window.clearTimeout(reconnectTimerRef.current);
-                reconnectTimerRef.current = null;
-            }
-        };
-    }, [streamReady]);
 
     // Make sendCustomMessage available globally for other components
     useEffect(() => {
@@ -607,6 +486,69 @@ const AppStream: React.FC<AppStreamProps> = ({
         return () => { try { window.clearTimeout(t); } catch {} };
     }, [streamReady]);
 
+    // Two-phase resolution sync.
+    // Phase 1: push desired resolution to Kit via a throwaway connection, then reconnect.
+    // Phase 2: Kit renderer is already at the right resolution — stream starts cleanly.
+    useEffect(() => {
+        if (!streamReady) return;
+
+        if (!resolutionSyncedRef.current) {
+            const t1 = window.setTimeout(() => {
+                console.log(`[resolution] phase 1: pushing ${desiredResolution.width}x${desiredResolution.height} to Kit`);
+                sendCustomMessage('changeResolutionRequest', {
+                    width: desiredResolution.width,
+                    height: desiredResolution.height,
+                });
+            }, 100);
+            const t2 = window.setTimeout(() => {
+                console.log('[resolution] phase 1 complete, reconnecting for clean stream');
+                resolutionSyncedRef.current = true;
+                setStreamReady(false);
+                safeTerminateStream();
+                setReconnectNonce((v) => v + 1);
+            }, 800);
+            return () => { window.clearTimeout(t1); window.clearTimeout(t2); };
+        }
+
+        const t = window.setTimeout(() => {
+            console.log(`[resolution] phase 2: confirmed ${desiredResolution.width}x${desiredResolution.height}`);
+            sendCustomMessage('changeResolutionRequest', {
+                width: desiredResolution.width,
+                height: desiredResolution.height,
+            });
+            onStarted();
+        }, 300);
+        return () => window.clearTimeout(t);
+    }, [streamReady]);
+
+    // Reconnect when the aligned resolution changes (orientation flip, significant resize)
+    useEffect(() => {
+        let debounceTimer: number | null = null;
+
+        const handleResize = () => {
+            if (debounceTimer) window.clearTimeout(debounceTimer);
+            debounceTimer = window.setTimeout(() => {
+                const next = getAlignedResolution(window.innerWidth, window.innerHeight);
+                setDesiredResolution((prev) => {
+                    if (prev.width === next.width && prev.height === next.height) return prev;
+                    console.log(`[resolution] change: ${prev.width}x${prev.height} -> ${next.width}x${next.height}`);
+                    resolutionSyncedRef.current = false;
+                    setStreamReady(false);
+                    return next;
+                });
+            }, ORIENTATION_DEBOUNCE_MS);
+        };
+
+        window.addEventListener('resize', handleResize);
+        window.addEventListener('orientationchange', handleResize);
+
+        return () => {
+            window.removeEventListener('resize', handleResize);
+            window.removeEventListener('orientationchange', handleResize);
+            if (debounceTimer) window.clearTimeout(debounceTimer);
+        };
+    }, []);
+
 
     const source = StreamConfig.source;
 
@@ -624,13 +566,14 @@ const AppStream: React.FC<AppStreamProps> = ({
             />
         );
     } else if (source === 'local' || source === 'stream') {
+        const showStream = streamReady && resolutionSyncedRef.current;
         return (
             <div
                 key={'stream-canvas'}
                 id={'main-div'}
                 style={{
-                    backgroundColor: streamReady ? 'white': '#dddddd',
-                    visibility: streamReady ? 'visible' : 'hidden',
+                    backgroundColor: showStream ? 'white': '#dddddd',
+                    visibility: showStream ? 'visible' : 'hidden',
                     ...style
                 }}
             >
