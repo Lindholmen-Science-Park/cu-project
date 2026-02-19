@@ -41,8 +41,9 @@ const MAX_CONNECT_RETRIES = 1;
 const ORIENTATION_DEBOUNCE_MS = 500;
 
 // Compute an encoder-safe resolution that preserves the viewport's aspect ratio.
-// Width is 32-aligned, height is even — satisfies NVST encoder constraints.
-// Scaled proportionally so the aspect ratio matches and object-fit:contain has no bars.
+// Width is 32-aligned, height is 16-aligned — satisfies NVENC macroblock constraints.
+// Certain heights (e.g. 1384, 1386) cause FrameGrabFailed on NVIDIA encoders;
+// 16-alignment avoids these values while keeping the aspect ratio nearly identical.
 const getAlignedResolution = (vpWidth: number, vpHeight: number): { width: number; height: number } => {
     const MIN_W = 640;
     const MAX_W = 1920;
@@ -51,8 +52,7 @@ const getAlignedResolution = (vpWidth: number, vpHeight: number): { width: numbe
 
     const scale = Math.min(MAX_W / vpWidth, MAX_H / vpHeight, 1.0);
     let w = Math.max(Math.floor((vpWidth * scale) / 32) * 32, MIN_W);
-    let h = Math.round(w * ar);
-    if (h % 2 !== 0) h -= 1;
+    let h = Math.round((w * ar) / 16) * 16;
     return { width: w, height: h };
 };
 
@@ -83,6 +83,8 @@ const AppStream: React.FC<AppStreamProps> = ({
     const connectionIdRef = useRef<string>(`conn_${Date.now()}_${Math.random()}`);
     const connectTimeoutRef = useRef<number | null>(null);
     const connectRetryRef = useRef<number>(0);
+    // Two-phase connection: phase 1 pushes the desired resolution to Kit, phase 2 starts a clean stream.
+    const resolutionSyncedRef = useRef(false);
 
     useEffect(() => {
         // Generate a new unique connection ID for this attempt
@@ -297,10 +299,12 @@ const AppStream: React.FC<AppStreamProps> = ({
 
     const onStart = (message: any) => {
         if (message.action === 'start' && message.status === 'success' && !streamReady) {
-            console.info('streamReady - AppStreamer will handle input automatically');
+            console.info(`streamReady (synced=${resolutionSyncedRef.current})`);
             setStreamReady(true);
             (window as any).AppStreamer = AppStreamer;
-            onStarted();
+            if (resolutionSyncedRef.current) {
+                onStarted();
+            }
         }
 
         if (message.status === "error" && StreamConfig.source === "stream")
@@ -482,12 +486,37 @@ const AppStream: React.FC<AppStreamProps> = ({
         return () => { try { window.clearTimeout(t); } catch {} };
     }, [streamReady]);
 
-    // Sync Kit renderer to the tier resolution once after stream becomes ready
+    // Two-phase resolution sync.
+    // Phase 1: push desired resolution to Kit via a throwaway connection, then reconnect.
+    // Phase 2: Kit renderer is already at the right resolution — stream starts cleanly.
     useEffect(() => {
         if (!streamReady) return;
+
+        if (!resolutionSyncedRef.current) {
+            const t1 = window.setTimeout(() => {
+                console.log(`[resolution] phase 1: pushing ${desiredResolution.width}x${desiredResolution.height} to Kit`);
+                sendCustomMessage('changeResolutionRequest', {
+                    width: desiredResolution.width,
+                    height: desiredResolution.height,
+                });
+            }, 100);
+            const t2 = window.setTimeout(() => {
+                console.log('[resolution] phase 1 complete, reconnecting for clean stream');
+                resolutionSyncedRef.current = true;
+                setStreamReady(false);
+                safeTerminateStream();
+                setReconnectNonce((v) => v + 1);
+            }, 800);
+            return () => { window.clearTimeout(t1); window.clearTimeout(t2); };
+        }
+
         const t = window.setTimeout(() => {
-            console.log(`[resolution] syncing Kit renderer: ${desiredResolution.width}x${desiredResolution.height}`);
-            sendCustomMessage('changeResolutionRequest', { width: desiredResolution.width, height: desiredResolution.height });
+            console.log(`[resolution] phase 2: confirmed ${desiredResolution.width}x${desiredResolution.height}`);
+            sendCustomMessage('changeResolutionRequest', {
+                width: desiredResolution.width,
+                height: desiredResolution.height,
+            });
+            onStarted();
         }, 300);
         return () => window.clearTimeout(t);
     }, [streamReady]);
@@ -503,6 +532,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                 setDesiredResolution((prev) => {
                     if (prev.width === next.width && prev.height === next.height) return prev;
                     console.log(`[resolution] change: ${prev.width}x${prev.height} -> ${next.width}x${next.height}`);
+                    resolutionSyncedRef.current = false;
                     setStreamReady(false);
                     return next;
                 });
@@ -536,13 +566,14 @@ const AppStream: React.FC<AppStreamProps> = ({
             />
         );
     } else if (source === 'local' || source === 'stream') {
+        const showStream = streamReady && resolutionSyncedRef.current;
         return (
             <div
                 key={'stream-canvas'}
                 id={'main-div'}
                 style={{
-                    backgroundColor: streamReady ? 'white': '#dddddd',
-                    visibility: streamReady ? 'visible' : 'hidden',
+                    backgroundColor: showStream ? 'white': '#dddddd',
+                    visibility: showStream ? 'visible' : 'hidden',
                     ...style
                 }}
             >
