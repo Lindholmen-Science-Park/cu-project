@@ -73,6 +73,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [fogIntensity, setFogIntensity] = useState(0.0); // Default to disabled (slider at 0)
     const [markerPlacementEnabled, setMarkerPlacementEnabled] = useState(false); // Default to disabled
     const [poiMarkersVisible, setPoiMarkersVisible] = useState(false); // Default to hidden
+    const [peopleVisible, setPeopleVisible] = useState(false); // Animated people layer (default off)
     const [navmeshActive, setNavmeshActive] = useState(false); // NavMesh navigation (experimental default route)
     const [cctv1TrafficValue, setCctv1TrafficValue] = useState(1.0); // Camera area traffic cost: light=1, medium=5, heavy=10+
     const [cameraDataVisualizationActive, setCameraDataVisualizationActive] = useState(false); // Camera data visualization state
@@ -175,6 +176,12 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             }
         }
         
+        // Handle people toggle status updates
+        if (event.event_type === 'peopleToggleStatus') {
+            setPeopleVisible(event.payload.enabled === true);
+            console.log(`People: enabled=${event.payload.enabled}`);
+        }
+
         // Handle camera data visualization statistics
         if (event.event_type === 'cameraDataVisualizationStats') {
             setCameraDataStats({
@@ -494,6 +501,21 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         (window as any).sendCustomMessage?.(message.event_type, message.payload);
         console.log('POI markers toggle message sent:', message);
     }, [poiMarkersVisible]);
+
+    // Animated people toggle handler
+    const handlePeopleToggle = useCallback(() => {
+        const newState = !peopleVisible;
+        setPeopleVisible(newState);
+        console.log(`Animated people ${newState ? 'visible' : 'hidden'}`);
+        const message = {
+            event_type: 'peopleToggle',
+            payload: {
+                enabled: newState
+            }
+        };
+        (window as any).sendCustomMessage?.(message.event_type, message.payload);
+        console.log('People toggle message sent:', message);
+    }, [peopleVisible]);
 
     // Sky control handlers
     const handleTimeOfDayChange = useCallback((time: number) => {
@@ -1094,6 +1116,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     navmeshMode={navmeshMode}
                     navmeshBaking={navmeshBaking}
                     onNavmeshModeChange={handleNavmeshModeChange}
+                    peopleVisible={peopleVisible}
+                    onPeopleToggle={handlePeopleToggle}
                 />
                 
                 {/* Joystick Widgets - Left: movement, Right: look/camera (mobile view) */}
