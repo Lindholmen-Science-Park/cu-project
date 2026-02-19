@@ -63,7 +63,7 @@
             double agentMaxStepHeight = 5
             double agentMinHeight = 150
             double agentMinIslandRadius = 500
-            double agentMinRadius = 10
+            double agentMinRadius = 25
             double agentSamplingDistance = 20
             dictionary areas = {
                 dictionary "0" = {
