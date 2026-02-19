@@ -76,6 +76,11 @@
                     float3 color = (1, 0, 0)
                     double defaultCost = -1
                 }
+                dictionary "2" = {
+                    string areaName = "cctv1_navmesh_area"
+                    float3 color = (0.22352941, 1, 0.007843138)
+                    double defaultCost = 1
+                }
             }
             bool excludeRigidBodies = 1
         }
@@ -275,7 +280,7 @@ def Xform "World"
 
                 over "LS_Concrete_Bricks_Light002"
                 {
-                    matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (-5631.230957, 1585.499878, 1231.328613, 1) )
+                    matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (-5641, 1588, 1233, 1) )
                 }
 
                 over "LS_Black_Bollards"

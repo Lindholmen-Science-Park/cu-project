@@ -135,7 +135,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
             def _on_mode_set(evt):
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
                 mode = str(payload.get("mode") or "").strip().lower()
-                STEP_HEIGHTS = {"wheelchair": 5.0, "walking": 50.0}
+                STEP_HEIGHTS = {"wheelchair": 5.0, "walking": 45.0}
                 step_height = STEP_HEIGHTS.get(mode)
                 if step_height is None:
                     step_height = payload.get("stepHeight")
