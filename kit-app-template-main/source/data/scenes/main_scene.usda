@@ -101,6 +101,7 @@
     endTimeCode = 3600
     metersPerUnit = 0.01
     subLayers = [
+        @./sublayers/heatmap_layer.usda@,
         @./sublayers/people_layer.usda@,
         @./sublayers/collider_layer.usda@,
         @./sublayers/navigation_layer.usda@,
