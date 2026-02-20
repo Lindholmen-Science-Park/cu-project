@@ -27,7 +27,7 @@ from pxr import Usd, UsdGeom, UsdShade, Sdf, Gf
 # -----------------------------
 HEATMAP_GRID_W = 64
 HEATMAP_GRID_H = 64
-HEATMAP_FPS = 20.0
+HEATMAP_FPS = 5.0
 HEATMAP_DECAY = 0.92
 HEATMAP_ADD_SCALE = 2.0
 HEATMAP_GAUSSIAN_SIGMA = 1.5
@@ -37,6 +37,7 @@ HEATMAP_GAMMA = 0.6
 HEATMAP_BG_BRIGHTNESS = 0.2
 PLAY_EVERY_NTH = 1
 PLANE_EXTENT = 50.0  # local space -50 to 50 in X and Z
+FRAMES_PER_TICK = 4  # process multiple data frames per visual update to compensate for lower FPS
 
 
 def _parse_message_ts_ms(msg: dict) -> Optional[int]:
@@ -171,6 +172,20 @@ def _gaussian_kernel(sigma: float, half_size: int) -> np.ndarray:
     return g / g.sum()
 
 
+_cached_kernel: Optional[np.ndarray] = None
+_cached_kernel_sigma: Optional[float] = None
+
+
+def _get_cached_kernel(sigma: float) -> np.ndarray:
+    global _cached_kernel, _cached_kernel_sigma
+    if _cached_kernel is not None and _cached_kernel_sigma == sigma:
+        return _cached_kernel
+    half = max(2, int(sigma * 3))
+    _cached_kernel = _gaussian_kernel(sigma, half)
+    _cached_kernel_sigma = sigma
+    return _cached_kernel
+
+
 def _add_detections_to_grid(
     grid: np.ndarray,
     points: List[Tuple[float, float]],
@@ -183,8 +198,7 @@ def _add_detections_to_grid(
     span_x = max(max_rx - min_rx, 1.0)
     span_y = max(max_ry - min_ry, 1.0)
     w, h = grid.shape[0], grid.shape[1]
-    half = max(2, int(sigma * 3))
-    kernel = _gaussian_kernel(sigma, half)
+    kernel = _get_cached_kernel(sigma)
     kh, kw = kernel.shape
     for (x, y) in points:
         rx = (x - focal[0]) * SCALE
@@ -207,45 +221,64 @@ def _add_detections_to_grid(
 
 
 def _grid_to_display_colors(grid: np.ndarray) -> np.ndarray:
-    """Convert density grid to RGB for displayColor primvar (vertex interpolation)."""
+    """Convert density grid to RGB for displayColor primvar (vertex interpolation).
+
+    Uses padded numpy arrays to average adjacent cell colors at each vertex,
+    replacing the original O(vertices * 4) Python loop.
+    """
     g = np.asarray(grid, dtype=np.float64)
-    nv = (HEATMAP_GRID_W + 1) * (HEATMAP_GRID_H + 1)
-    rgb = np.zeros((nv, 3), dtype=np.float32)
+    nw, nh = HEATMAP_GRID_W, HEATMAP_GRID_H
+    nv = (nw + 1) * (nh + 1)
+    bg = HEATMAP_BG_BRIGHTNESS
+
     if g.size == 0:
-        rgb[:] = (0, 0, HEATMAP_BG_BRIGHTNESS)
+        rgb = np.empty((nv, 3), dtype=np.float32)
+        rgb[:] = (0, 0, bg)
         return rgb
+
     gmax = float(np.max(g))
     if gmax <= 0:
-        rgb[:] = (0, 0, HEATMAP_BG_BRIGHTNESS)
+        rgb = np.empty((nv, 3), dtype=np.float32)
+        rgb[:] = (0, 0, bg)
         return rgb
-    g = g / gmax
-    g = np.clip(g, 0, 1)
+
+    g = np.clip(g / gmax, 0, 1)
     g = np.power(g, HEATMAP_GAMMA)
+
     r = np.clip(np.where(g < 0.5, 4 * g - 1, 1), 0, 1)
     gr = np.clip(np.where(g < 0.25, 4 * g, np.where(g < 0.75, 1, 3 - 4 * g)), 0, 1)
     b = np.clip(np.where(g < 0.25, 1, np.where(g < 0.5, 2 - 4 * g, 0)), 0, 1)
-    bg = HEATMAP_BG_BRIGHTNESS
+
     mask = g > 0.01
     r = np.where(mask, r, bg * 0.2)
     gr = np.where(mask, gr, bg * 0.2)
     b = np.where(mask, b, bg)
-    # Vertex colors: vertex (i,j) = average of 4 adjacent cells (or cell at corner)
-    # For grid cell (row, col), vertex at (col, row) in our layout
-    # Vertices: (nx+1)*(ny+1), vertex index = col + row*(nx+1)
-    # Vertex (c,r) touches cells (r,c), (r-1,c), (r,c-1), (r-1,c-1) - with bounds
-    for row in range(HEATMAP_GRID_H + 1):
-        for col in range(HEATMAP_GRID_W + 1):
-            idx = col + row * (HEATMAP_GRID_W + 1)
-            vals = []
-            for dr, dc in [(0, 0), (-1, 0), (0, -1), (-1, -1)]:
-                rr, cc = row + dr, col + dc
-                if 0 <= rr < HEATMAP_GRID_H and 0 <= cc < HEATMAP_GRID_W:
-                    vals.append((r[rr, cc], gr[rr, cc], b[rr, cc]))
-            if vals:
-                rgb[idx] = np.mean(vals, axis=0)
-            else:
-                rgb[idx] = (0, 0, HEATMAP_BG_BRIGHTNESS)
-    return rgb
+
+    cell_rgb = np.stack([r, gr, b], axis=-1).astype(np.float32)  # (nh, nw, 3)
+
+    # Pad on both sides so slicing produces (nh+1, nw+1) vertices.
+    # cell_rgb is (nh, nw, 3) -> padded is (nh+2, nw+2, 3)
+    padded = np.zeros((nh + 2, nw + 2, 3), dtype=np.float32)
+    padded[1:-1, 1:-1] = cell_rgb
+
+    ones = np.zeros((nh + 2, nw + 2), dtype=np.float32)
+    ones[1:-1, 1:-1] = 1.0
+
+    # Vertex (r, c) averages the up-to-4 adjacent cells.
+    # In padded coordinates those are (r, c), (r+1, c), (r, c+1), (r+1, c+1)
+    # for r in [0..nh], c in [0..nw] — yielding (nh+1, nw+1) vertices.
+    v_sum = (padded[:-1, :-1] + padded[1:, :-1] + padded[:-1, 1:] + padded[1:, 1:])
+    v_cnt = (ones[:-1, :-1] + ones[1:, :-1] + ones[:-1, 1:] + ones[1:, 1:])
+
+    v_cnt = np.maximum(v_cnt, 1)[:, :, None]
+    vertex_rgb = v_sum / v_cnt  # (nh+1, nw+1, 3)
+
+    # Fill border vertices that had zero valid neighbours with bg color
+    zero_mask = (v_cnt[:, :, 0] == 0)
+    if np.any(zero_mask):
+        vertex_rgb[zero_mask] = [0, 0, bg]
+
+    return vertex_rgb.reshape(nv, 3)
 
 
 def _create_heatmap_grid_mesh(stage, mesh_path: str, existing_prim=None) -> UsdGeom.Mesh:
@@ -381,23 +414,24 @@ def _heatmap_on_update(e) -> None:
         return
     _heatmap_state["accum"] = 0.0
     timestamps = _heatmap_state["timestamps"]
-    idx = _heatmap_state["idx"]
-    if idx >= len(timestamps):
-        idx = 0
-        _heatmap_state["grid"] = np.zeros((HEATMAP_GRID_H, HEATMAP_GRID_W), dtype=np.float64)
-    _heatmap_state["idx"] = idx + PLAY_EVERY_NTH
-    t = timestamps[idx]
     grid = _heatmap_state["grid"]
-    grid *= HEATMAP_DECAY
-    points = _heatmap_state["frames"].get(t, [])
-    _add_detections_to_grid(
-        grid,
-        points,
-        _heatmap_state["focal_point"],
-        _heatmap_state["bounds"],
-        HEATMAP_ADD_SCALE,
-        HEATMAP_GAUSSIAN_SIGMA,
-    )
+    focal = _heatmap_state["focal_point"]
+    bounds = _heatmap_state["bounds"]
+
+    # Process multiple data frames per visual tick to keep playback speed
+    # consistent despite the lower visual refresh rate.
+    for _ in range(FRAMES_PER_TICK):
+        idx = _heatmap_state["idx"]
+        if idx >= len(timestamps):
+            idx = 0
+            grid[:] = 0
+        _heatmap_state["idx"] = idx + PLAY_EVERY_NTH
+        t = timestamps[idx]
+        grid *= HEATMAP_DECAY
+        points = _heatmap_state["frames"].get(t, [])
+        _add_detections_to_grid(grid, points, focal, bounds,
+                                HEATMAP_ADD_SCALE, HEATMAP_GAUSSIAN_SIGMA)
+
     rgb = _grid_to_display_colors(grid)
     hp = _heatmap_state["heatmap_prim_path"]
     if hp:
@@ -405,7 +439,7 @@ def _heatmap_on_update(e) -> None:
         if mesh:
             display_color = mesh.GetDisplayColorPrimvar()
             if display_color:
-                colors = [Gf.Vec3f(float(r), float(g), float(b)) for r, g, b in rgb]
+                colors = [Gf.Vec3f(*c) for c in rgb.tolist()]
                 display_color.Set(colors)
 
 
