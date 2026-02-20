@@ -19,7 +19,8 @@ import AppStream from './AppStream';
 import { AppProps } from './Window';
 import StreamConfig from '../../config/stream.config.json';
 import { CameraType, PhysicsState } from '../camera/CameraControls';
-import UIControls, { ControlMode, NavigationSpot, NAVIGATION_SPOTS } from '../ui/UIControls';
+import UIControls, { ControlMode, NavigationSpot, NAVIGATION_SPOTS, TRIGGER_ZONE_DEFS } from '../ui/UIControls';
+import { playTriggerSound } from '../ui/triggerSounds';
 import JoystickWidget from '../ui/JoystickWidget';
 import WeatherWidget from '../environment/WeatherWidget';
 import EnvironmentalLightWidget from '../environment/EnvironmentalLightWidget';
@@ -300,6 +301,11 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 const message = String((zonePayload as any).message || `Arrived at ${(zonePayload as any).label || zoneId}`);
 
                 console.log(`[triggerZone] Entered: ${zoneId} (type=${zoneType})`, zonePayload);
+
+                // Play sound — look up from zone def first, fall back to payload
+                const zoneDef = TRIGGER_ZONE_DEFS.find((z) => z.id === zoneId);
+                const soundName = zoneDef?.sound || (zonePayload as any).sound || (zoneType === 'navigation_arrival' ? 'arrival' : 'info');
+                playTriggerSound(soundName);
 
                 // Show notification
                 if (triggerZoneTimerRef.current) window.clearTimeout(triggerZoneTimerRef.current);
@@ -773,17 +779,15 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 startUseGround: true,
             });
         } catch {}
+        const zoneDef = TRIGGER_ZONE_DEFS.find((z) => z.id === spot.id);
         try {
             (window as any).sendCustomMessage?.('triggerZoneCreate', {
                 zoneId: spot.id,
                 primPath: spot.primPath,
-                radius: 150.0,
-                zoneType: 'navigation_arrival',
-                oneShot: true,
-                payload: {
-                    label: spot.label,
-                    message: `You have arrived at ${spot.label}`,
-                },
+                radius: zoneDef?.radius ?? 150.0,
+                zoneType: zoneDef?.zoneType ?? 'navigation_arrival',
+                oneShot: zoneDef?.oneShot ?? true,
+                payload: zoneDef?.payload ?? { message: `You have arrived at ${spot.label}` },
             });
         } catch {}
         console.log(`Spot route started: ${spot.id} -> ${spot.primPath}`);
@@ -965,6 +969,24 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     });
                     console.log('Default navigation state sent: point-and-click mode');
                 } catch {}
+                // Create ambient trigger zones (POIs, safety, etc.) from the JSON config.
+                // Navigation zones are created on-demand when the user clicks a spot.
+                const ambientZones = TRIGGER_ZONE_DEFS.filter((z) => z.category !== 'navigation');
+                for (const z of ambientZones) {
+                    try {
+                        (window as any).sendCustomMessage?.('triggerZoneCreate', {
+                            zoneId: z.id,
+                            primPath: z.primPath,
+                            radius: z.radius,
+                            zoneType: z.zoneType,
+                            oneShot: z.oneShot,
+                            payload: { ...z.payload, label: z.label },
+                        });
+                    } catch {}
+                }
+                if (ambientZones.length) {
+                    console.log(`Created ${ambientZones.length} ambient trigger zones from config`);
+                }
             } else if (event.event_type === 'loading.phase') {
                 const payload = event.payload || {};
                 const phase = String(payload.phase || 'idle');

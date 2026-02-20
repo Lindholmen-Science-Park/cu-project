@@ -1,0 +1,109 @@
+{
+    "triggerZones": [
+        {
+            "id": "wheelchair_location_01",
+            "label": "Wheelchair Spot 1",
+            "icon": "♿",
+            "primPath": "/World/wheelchair_location_01",
+            "radius": 300.0,
+            "zoneType": "navigation_arrival",
+            "category": "navigation",
+            "oneShot": true,
+            "sound": "arrival",
+            "payload": {
+                "message": "You have arrived at Wheelchair Spot 1"
+            }
+        },
+        {
+            "id": "wheelchair_location_02",
+            "label": "Wheelchair Spot 2",
+            "icon": "♿",
+            "primPath": "/World/wheelchair_location_02",
+            "radius": 300.0,
+            "zoneType": "navigation_arrival",
+            "category": "navigation",
+            "oneShot": true,
+            "sound": "arrival",
+            "payload": {
+                "message": "You have arrived at Wheelchair Spot 2"
+            }
+        },
+        {
+            "id": "seat_location_01",
+            "label": "Seat 1",
+            "icon": "💺",
+            "primPath": "/World/seat_location_01",
+            "radius": 300.0,
+            "zoneType": "navigation_arrival",
+            "category": "navigation",
+            "oneShot": true,
+            "sound": "arrival",
+            "payload": {
+                "message": "You have arrived at Seat 1"
+            }
+        },
+        {
+            "id": "seat_location_02",
+            "label": "Seat 2",
+            "icon": "💺",
+            "primPath": "/World/seat_location_02",
+            "radius": 300.0,
+            "zoneType": "navigation_arrival",
+            "category": "navigation",
+            "oneShot": true,
+            "sound": "arrival",
+            "payload": {
+                "message": "You have arrived at Seat 2"
+            }
+        }
+    ],
+
+    "_mock_examples__comment": "Examples below show future zone types. Uncomment and update primPath when the prims exist in the scene.",
+    "_mock_examples": [
+        {
+            "id": "info_main_entrance",
+            "label": "Main Entrance",
+            "icon": "ℹ️",
+            "primPath": "/World/info_main_entrance",
+            "radius": 300.0,
+            "zoneType": "info_point",
+            "category": "poi",
+            "oneShot": false,
+            "sound": "info",
+            "payload": {
+                "message": "Welcome to the Main Entrance",
+                "description": "This is the main entrance of the venue. Accessible routes are marked in green."
+            }
+        },
+        {
+            "id": "info_stage_area",
+            "label": "Stage Area",
+            "icon": "🎵",
+            "primPath": "/World/info_stage_area",
+            "radius": 400.0,
+            "zoneType": "info_point",
+            "category": "poi",
+            "oneShot": false,
+            "sound": "info",
+            "payload": {
+                "message": "You are near the Stage Area",
+                "description": "The main stage hosts live performances and events."
+            }
+        },
+        {
+            "id": "info_emergency_exit",
+            "label": "Emergency Exit",
+            "icon": "🚪",
+            "primPath": "/World/info_emergency_exit",
+            "radius": 200.0,
+            "zoneType": "alert_point",
+            "category": "safety",
+            "oneShot": false,
+            "sound": "alert",
+            "payload": {
+                "message": "Emergency Exit nearby",
+                "description": "In case of emergency, proceed through this exit."
+            }
+        }
+    ]
+}

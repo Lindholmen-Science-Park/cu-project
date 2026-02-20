@@ -17,6 +17,22 @@ export type CameraType = 'first_person' | 'bird_eye';
 export type PhysicsState = 'disabled' | 'enabled';
 export type ControlMode = 'pointClick' | 'wasd' | 'joystick';
 
+import triggerZonesData from '../../config/trigger-zones.json';
+
+/** A single trigger zone definition loaded from trigger-zones.json. */
+export interface TriggerZoneDef {
+    id: string;
+    label: string;
+    icon: string;
+    primPath: string;
+    radius: number;
+    zoneType: string;
+    category: string;
+    oneShot: boolean;
+    sound?: string;
+    payload: Record<string, any>;
+}
+
 /** A named navigation destination in the scene (data-driven, easy to extend). */
 export interface NavigationSpot {
     id: string;
@@ -25,17 +41,13 @@ export interface NavigationSpot {
     primPath: string;
 }
 
-/**
- * Spots available for "navigate to" buttons.
- * To add a new spot: place an Xform in navigation_layer.usda via Composer,
- * then append one entry here.  No Kit-side code changes needed.
- */
-export const NAVIGATION_SPOTS: NavigationSpot[] = [
-    { id: 'wheelchair_location_01', label: 'Wheelchair Spot 1', icon: '♿', primPath: '/World/wheelchair_location_01' },
-    { id: 'wheelchair_location_02', label: 'Wheelchair Spot 2', icon: '♿', primPath: '/World/wheelchair_location_02' },
-    { id: 'seat_location_01',      label: 'Seat 1',            icon: '💺', primPath: '/World/seat_location_01' },
-    { id: 'seat_location_02',      label: 'Seat 2',            icon: '💺', primPath: '/World/seat_location_02' },
-];
+/** All trigger zone definitions from the JSON config. */
+export const TRIGGER_ZONE_DEFS: TriggerZoneDef[] = triggerZonesData.triggerZones as TriggerZoneDef[];
+
+/** Navigation spots (category === "navigation") shown as "navigate to" buttons. */
+export const NAVIGATION_SPOTS: NavigationSpot[] = TRIGGER_ZONE_DEFS
+    .filter((z) => z.category === 'navigation')
+    .map(({ id, label, icon, primPath }) => ({ id, label, icon, primPath }));
 
 interface UIControlsProps {
     currentCamera: CameraType;
