@@ -9,7 +9,7 @@
  * without an express license agreement from NVIDIA CORPORATION or
  * its affiliates is strictly prohibited.
  */
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 
 // Debounce delay for traffic slider (ms) - reduces message flood when dragging
 const TRAFFIC_SLIDER_DEBOUNCE_MS = 150;
@@ -19,7 +19,7 @@ import AppStream from './AppStream';
 import { AppProps } from './Window';
 import StreamConfig from '../../config/stream.config.json';
 import { CameraType, PhysicsState } from '../camera/CameraControls';
-import UIControls, { ControlMode, NavigationSpot, NAVIGATION_SPOTS, TRIGGER_ZONE_DEFS } from '../ui/UIControls';
+import UIControls, { ControlMode, NavigationSpot, InteractionPointDef, InteractionBehavior } from '../ui/UIControls';
 import { playTriggerSound } from '../ui/triggerSounds';
 import JoystickWidget from '../ui/JoystickWidget';
 import WeatherWidget from '../environment/WeatherWidget';
@@ -57,6 +57,11 @@ const shouldLogEvent = (event: any): boolean => {
         }
     }
     
+    // Skip high-frequency per-frame update events
+    if (event.event_type === 'uiInteractionBoxesUpdate') {
+        return false;
+    }
+
     // Only log important events
     return !!(event.event_type || event.action || event.type === 'error');
 };
@@ -85,6 +90,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [navmeshMode, setNavmeshMode] = useState<'wheelchair' | 'walking'>('wheelchair'); // NavMesh bake mode
     const [navmeshBaking, setNavmeshBaking] = useState(false); // True while a mode-change rebake is in progress
     const [uiInteractionBoxes, setUiInteractionBoxes] = useState<UiInteractionBoxesUpdate | null>(null);
+    const [interactionPointDefs, setInteractionPointDefs] = useState<InteractionPointDef[]>([]);
     const [triggerZoneNotification, setTriggerZoneNotification] = useState<{ message: string; zoneType: string } | null>(null);
     const triggerZoneTimerRef = useRef<number | null>(null);
     // Sky controls state - initialized from mastah.usda defaults
@@ -97,6 +103,26 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const sceneLoadedTimeoutRef = useRef<number | null>(null);
     // Once we've received scene.loaded once, don't show "waiting for scene" again on reconnect (e.g. resolution change)
     const sceneLoadedOnceRef = useRef(false);
+    // Ref mirror of sceneLoading so memoized callbacks can check it without re-rendering
+    const sceneLoadingRef = useRef(false);
+    sceneLoadingRef.current = sceneLoading;
+
+    // Navigation spots derived from Kit-pushed interaction point definitions
+    const navigationSpots: NavigationSpot[] = useMemo(() =>
+        interactionPointDefs
+            .filter((p) => p.category === 'navigation' && p.position?.primPath)
+            .map((p) => ({
+                id: p.id,
+                label: p.label || p.id,
+                icon: p.id.startsWith('wheelchair') ? '♿' : '💺',
+                primPath: p.position!.primPath!,
+            })),
+        [interactionPointDefs]
+    );
+
+    // Keep a ref to navigationSpots so memoized callbacks always see the latest
+    const navigationSpotsRef = useRef(navigationSpots);
+    navigationSpotsRef.current = navigationSpots;
 
     // Handle stream started (can fire again after resolution reconnect – don't re-show overlay if scene already loaded)
     const handleStreamStarted = useCallback(() => {
@@ -197,6 +223,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
 
         // UI Interaction Boxes overlay (world -> screen projection from Kit)
         if (event.event_type === 'uiInteractionBoxesUpdate') {
+            if (sceneLoadingRef.current) return;
             try {
                 const p = event.payload || {};
                 setUiInteractionBoxes({
@@ -225,7 +252,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     setActiveSpotRouteId((cur) => (cur === rid ? null : cur));
                 } else {
                     // Cancelled / interrupted — resume periodic recalc for the spot route
-                    const spot = NAVIGATION_SPOTS.find((s) => s.id === rid);
+                    const spot = navigationSpotsRef.current.find((s) => s.id === rid);
                     if (spot) {
                         try {
                             (window as any).sendCustomMessage?.('navmeshRouteCalculate', {
@@ -291,39 +318,54 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             }
         }
 
-        // Trigger zone proximity events (Kit -> web)
-        if (event.event_type === 'triggerZoneEntered') {
+        // Interaction points sync (Kit -> web): cache definitions for UI
+        if (event.event_type === 'interactionPointsSync') {
             try {
                 const p = event.payload || {};
-                const zoneId = String(p.zoneId || '');
-                const zoneType = String(p.zoneType || 'generic');
-                const zonePayload = (p.payload && typeof p.payload === 'object') ? p.payload : {};
-                const message = String((zonePayload as any).message || `Arrived at ${(zonePayload as any).label || zoneId}`);
+                const points = Array.isArray(p.points) ? p.points : [];
+                setInteractionPointDefs(points as InteractionPointDef[]);
+                console.log(`[interactions] Synced ${points.length} interaction point definitions from Kit`);
+            } catch {}
+        }
 
-                console.log(`[triggerZone] Entered: ${zoneId} (type=${zoneType})`, zonePayload);
+        // Spatial trigger fired (Kit -> web) — behaviors array
+        if (event.event_type === 'interactionPointTriggered') {
+            try {
+                const p = event.payload || {};
+                const pointId = String(p.pointId || '');
+                const triggerType = String(p.triggerType || 'proximity');
+                const behaviors: InteractionBehavior[] = Array.isArray(p.behaviors) ? p.behaviors : [];
 
-                // Play sound — look up from zone def first, fall back to payload
-                const zoneDef = TRIGGER_ZONE_DEFS.find((z) => z.id === zoneId);
-                const soundName = zoneDef?.sound || (zonePayload as any).sound || (zoneType === 'navigation_arrival' ? 'arrival' : 'info');
-                playTriggerSound(soundName);
+                console.log(`[interactions] Triggered: ${pointId} (trigger=${triggerType}, behaviors=${behaviors.length})`, behaviors);
 
-                // Show notification
-                if (triggerZoneTimerRef.current) window.clearTimeout(triggerZoneTimerRef.current);
-                setTriggerZoneNotification({ message, zoneType });
-                triggerZoneTimerRef.current = window.setTimeout(() => {
-                    setTriggerZoneNotification(null);
-                    triggerZoneTimerRef.current = null;
-                }, 5000);
+                for (const beh of behaviors) {
+                    const behType = String(beh.type || '');
 
-                // For navigation arrivals, also stop the spot route and clean up
-                if (zoneType === 'navigation_arrival' && zoneId) {
-                    try { (window as any).sendCustomMessage?.('navmeshRouteStop', { routeId: zoneId }); } catch {}
-                    setActiveSpotRouteId((cur) => (cur === zoneId ? null : cur));
-                    setMovingToSpotId((cur) => (cur === zoneId ? null : cur));
+                    if (behType === 'notification') {
+                        const soundName = String(beh.sound || 'info');
+                        const message = String(beh.message || `Arrived at ${pointId}`);
+                        playTriggerSound(soundName);
+
+                        if (triggerZoneTimerRef.current) window.clearTimeout(triggerZoneTimerRef.current);
+                        setTriggerZoneNotification({ message, zoneType: triggerType });
+                        triggerZoneTimerRef.current = window.setTimeout(() => {
+                            setTriggerZoneNotification(null);
+                            triggerZoneTimerRef.current = null;
+                        }, 5000);
+
+                        // For navigation arrivals, stop the spot route
+                        setInteractionPointDefs((defs) => {
+                            const def = defs.find((d) => d.id === pointId);
+                            if (def?.category === 'navigation' && pointId) {
+                                try { (window as any).sendCustomMessage?.('navmeshRouteStop', { routeId: pointId }); } catch {}
+                                setActiveSpotRouteId((cur) => (cur === pointId ? null : cur));
+                                setMovingToSpotId((cur) => (cur === pointId ? null : cur));
+                            }
+                            return defs;
+                        });
+                    }
                 }
-            } catch {
-                // ignore malformed payloads
-            }
+            } catch {}
         }
     }, []);
 
@@ -428,7 +470,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     // Scene switch handler (hamburger menu buttons)
     const handleSceneSwitch = useCallback((sceneId: string) => {
         console.log(`Switching scene to: ${sceneId}`);
-        // Show loading overlay immediately on scene switch
+        setUiInteractionBoxes(null);
         setSceneLoading(true);
         setLoadingPhase({ phase: 'loading', message: 'Loading scene...' });
         const message = {
@@ -750,24 +792,19 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             setMovingToSpotId(null);
         }
 
-        // Stop the currently active spot route and remove its trigger zone
+        // Stop the currently active spot route and deactivate its trigger
         if (activeSpotRouteId) {
-            try {
-                (window as any).sendCustomMessage?.('navmeshRouteStop', { routeId: activeSpotRouteId });
-            } catch {}
-            try {
-                (window as any).sendCustomMessage?.('triggerZoneRemove', { zoneId: activeSpotRouteId });
-            } catch {}
+            try { (window as any).sendCustomMessage?.('navmeshRouteStop', { routeId: activeSpotRouteId }); } catch {}
+            try { (window as any).sendCustomMessage?.('interactionPointDeactivate', { pointId: activeSpotRouteId }); } catch {}
             console.log(`Spot route stopped: ${activeSpotRouteId}`);
         }
 
         if (isSameSpot) {
-            // Toggling off the same spot
             setActiveSpotRouteId(null);
             return;
         }
 
-        // Start new spot route and create trigger zone at destination
+        // Start new spot route and activate its trigger in Kit
         setActiveSpotRouteId(spot.id);
         try {
             (window as any).sendCustomMessage?.('navmeshRouteCalculate', {
@@ -779,17 +816,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 startUseGround: true,
             });
         } catch {}
-        const zoneDef = TRIGGER_ZONE_DEFS.find((z) => z.id === spot.id);
-        try {
-            (window as any).sendCustomMessage?.('triggerZoneCreate', {
-                zoneId: spot.id,
-                primPath: spot.primPath,
-                radius: zoneDef?.radius ?? 150.0,
-                zoneType: zoneDef?.zoneType ?? 'navigation_arrival',
-                oneShot: zoneDef?.oneShot ?? true,
-                payload: zoneDef?.payload ?? { message: `You have arrived at ${spot.label}` },
-            });
-        } catch {}
+        try { (window as any).sendCustomMessage?.('interactionPointActivate', { pointId: spot.id }); } catch {}
         console.log(`Spot route started: ${spot.id} -> ${spot.primPath}`);
     }, [activeSpotRouteId, movingToSpotId]);
 
@@ -828,7 +855,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         } catch {}
 
         // Resume periodic recalc for the spot route from the player's current position
-        const spot = NAVIGATION_SPOTS.find((s) => s.id === rid);
+        const spot = navigationSpotsRef.current.find((s) => s.id === rid);
         if (spot) {
             try {
                 (window as any).sendCustomMessage?.('navmeshRouteCalculate', {
@@ -949,6 +976,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         try {
             if (event.event_type === 'scene.loading') {
                 setSceneLoading(true);
+                setUiInteractionBoxes(null);
                 setLoadingPhase((p) => ({ phase: 'loading', message: p.message || 'Loading scene...' }));
             } else if (event.event_type === 'scene.loaded') {
                 if (sceneLoadedTimeoutRef.current) {
@@ -956,6 +984,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     sceneLoadedTimeoutRef.current = null;
                 }
                 sceneLoadedOnceRef.current = true;
+                setUiInteractionBoxes(null);
                 setSceneLoading(false);
                 setLoadingPhase({ phase: 'ready', message: 'Ready' });
                 // Send default point-and-click navigation state on scene load
@@ -969,24 +998,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     });
                     console.log('Default navigation state sent: point-and-click mode');
                 } catch {}
-                // Create ambient trigger zones (POIs, safety, etc.) from the JSON config.
-                // Navigation zones are created on-demand when the user clicks a spot.
-                const ambientZones = TRIGGER_ZONE_DEFS.filter((z) => z.category !== 'navigation');
-                for (const z of ambientZones) {
-                    try {
-                        (window as any).sendCustomMessage?.('triggerZoneCreate', {
-                            zoneId: z.id,
-                            primPath: z.primPath,
-                            radius: z.radius,
-                            zoneType: z.zoneType,
-                            oneShot: z.oneShot,
-                            payload: { ...z.payload, label: z.label },
-                        });
-                    } catch {}
-                }
-                if (ambientZones.length) {
-                    console.log(`Created ${ambientZones.length} ambient trigger zones from config`);
-                }
+                // Kit handles always-active interaction points (ambient triggers, overlays).
+                // No web-side trigger zone creation needed — Kit pushes definitions via interactionPointsSync.
             } else if (event.event_type === 'loading.phase') {
                 const payload = event.payload || {};
                 const phase = String(payload.phase || 'idle');
@@ -1231,6 +1244,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     cameraDataStats={cameraDataStats}
                     controlMode={controlMode}
                     onControlModeChange={handleControlModeChange}
+                    navigationSpots={navigationSpots}
                     activeSpotRouteId={activeSpotRouteId}
                     onSpotNavigate={handleSpotNavigate}
                     movingToSpotId={movingToSpotId}

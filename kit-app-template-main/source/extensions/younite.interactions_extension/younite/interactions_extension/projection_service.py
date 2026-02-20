@@ -1,66 +1,12 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Dict, List, Optional, Tuple
-
-
-@dataclass
-class AnchorInfo:
-    prim_path: str
-    name: str
-    world: Tuple[float, float, float]
+from typing import Optional, Tuple
 
 
 class ProjectionService:
     """
-    Discovers anchor prims (by name prefix) and projects world positions to viewport pixels.
-    Copied/adapted from the iBox projection service, but kept local to interactions_extension.
+    Projects USD world positions to viewport pixel coordinates.
     """
-
-    def __init__(self, *, name_prefix: str = "iBox_"):
-        self._name_prefix = (name_prefix or "iBox_").strip() or "iBox_"
-        self._anchor_paths: List[str] = []
-        self._anchor_name_to_path: Dict[str, str] = {}
-        self._last_scan_ms: int = 0
-
-    def maybe_refresh_cache(self, *, stage, now_ms: int, min_rescan_interval_ms: int = 1000) -> None:
-        if not stage:
-            self._anchor_paths = []
-            self._anchor_name_to_path = {}
-            return
-        if (now_ms - int(self._last_scan_ms)) < int(min_rescan_interval_ms):
-            return
-        self._last_scan_ms = int(now_ms)
-        self._anchor_paths, self._anchor_name_to_path = self._scan_stage(stage)
-
-    def _scan_stage(self, stage) -> Tuple[List[str], Dict[str, str]]:
-        prefix = self._name_prefix
-        out: List[str] = []
-        by_name: Dict[str, str] = {}
-        try:
-            for prim in stage.Traverse():
-                try:
-                    if not prim or not prim.IsValid():
-                        continue
-                    name = prim.GetName() or ""
-                    if not name.startswith(prefix):
-                        continue
-                    p = str(prim.GetPath())
-                    out.append(p)
-                    if name and name not in by_name:
-                        by_name[name] = p
-                except Exception:
-                    continue
-        except Exception:
-            return ([], {})
-        return out, by_name
-
-    def get_anchor_path(self, anchor_id: str) -> Optional[str]:
-        try:
-            p = str(self._anchor_name_to_path.get(str(anchor_id), "") or "")
-            return p or None
-        except Exception:
-            return None
 
     @staticmethod
     def _get_viewport_resolution(viewport_api) -> Optional[Tuple[int, int]]:
@@ -120,7 +66,6 @@ class ProjectionService:
 
         pos = Gf.Vec3d(float(world[0]), float(world[1]), float(world[2]))
 
-        # Path 1: viewport world_to_ndc (preferred)
         try:
             wtndc = getattr(viewport_api, "world_to_ndc", None)
             if wtndc is not None and hasattr(wtndc, "Transform"):
@@ -136,7 +81,6 @@ class ProjectionService:
         except Exception:
             pass
 
-        # Path 2: camera prim projection
         try:
             from pxr import UsdGeom
 
@@ -186,4 +130,3 @@ class ProjectionService:
             return (float(t[0]), float(t[1]), float(t[2]))
         except Exception:
             return None
-

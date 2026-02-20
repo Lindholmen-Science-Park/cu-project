@@ -328,7 +328,9 @@ const AppStream: React.FC<AppStreamProps> = ({
 
     const onCustomEvent = (message: any) => {
         try {
-            console.log('onCustomEvent received:', message);
+            if (message?.event_type !== 'uiInteractionBoxesUpdate') {
+                console.log('onCustomEvent received:', message);
+            }
         } catch {}
         // Handle only non-input events (weather, interactions, etc.)
         // Movement is handled automatically by AppStreamer → WebRTC → carb.input

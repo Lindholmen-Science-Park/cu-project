@@ -17,37 +17,46 @@ export type CameraType = 'first_person' | 'bird_eye';
 export type PhysicsState = 'disabled' | 'enabled';
 export type ControlMode = 'pointClick' | 'wasd' | 'joystick';
 
-import triggerZonesData from '../../config/trigger-zones.json';
-
-/** A single trigger zone definition loaded from trigger-zones.json. */
-export interface TriggerZoneDef {
-    id: string;
-    label: string;
-    icon: string;
-    primPath: string;
-    radius: number;
-    zoneType: string;
-    category: string;
-    oneShot: boolean;
+/** A single behavior attached to an interaction point. */
+export interface InteractionBehavior {
+    type: string;
     sound?: string;
-    payload: Record<string, any>;
+    message?: string;
+    ui?: Record<string, any>;
+    actions?: Record<string, any>;
 }
 
-/** A named navigation destination in the scene (data-driven, easy to extend). */
+/** An interaction point definition received from Kit via interactionPointsSync. */
+export interface InteractionPointDef {
+    id: string;
+    label?: string;
+    category?: string;
+    scene?: string;
+    position?: {
+        type: string;
+        primPath?: string;
+        coordinates?: number[];
+        latitude?: number;
+        longitude?: number;
+    };
+    trigger?: {
+        type: string;
+        radius?: number;
+        radiusMeters?: number;
+        xzOnly?: boolean;
+        oneShot?: boolean;
+        activation?: string;
+    };
+    behaviors?: InteractionBehavior[];
+}
+
+/** A named navigation destination in the scene (derived from Kit data). */
 export interface NavigationSpot {
     id: string;
     label: string;
     icon: string;
     primPath: string;
 }
-
-/** All trigger zone definitions from the JSON config. */
-export const TRIGGER_ZONE_DEFS: TriggerZoneDef[] = triggerZonesData.triggerZones as TriggerZoneDef[];
-
-/** Navigation spots (category === "navigation") shown as "navigate to" buttons. */
-export const NAVIGATION_SPOTS: NavigationSpot[] = TRIGGER_ZONE_DEFS
-    .filter((z) => z.category === 'navigation')
-    .map(({ id, label, icon, primPath }) => ({ id, label, icon, primPath }));
 
 interface UIControlsProps {
     currentCamera: CameraType;
@@ -84,7 +93,8 @@ interface UIControlsProps {
     // Unified control mode (pointClick | wasd | joystick)
     controlMode: ControlMode;
     onControlModeChange: (mode: ControlMode) => void;
-    // Spot navigation (navigate-to buttons)
+    // Spot navigation (navigate-to buttons, data-driven from Kit)
+    navigationSpots: NavigationSpot[];
     activeSpotRouteId: string | null;
     onSpotNavigate: (spot: NavigationSpot) => void;
     // Spot auto-move
@@ -126,6 +136,7 @@ const UIControls: React.FC<UIControlsProps> = ({
     cameraDataStats,
     controlMode,
     onControlModeChange,
+    navigationSpots,
     activeSpotRouteId,
     onSpotNavigate,
     movingToSpotId,
@@ -332,7 +343,7 @@ const UIControls: React.FC<UIControlsProps> = ({
                             {/* Navigate-to spot buttons (data-driven) */}
                             <h4 className="controls-subtitle" style={{ marginTop: 8 }}>Navigate to</h4>
                             <div className="controls-menu-buttons">
-                                {NAVIGATION_SPOTS.map((spot) => {
+                                {navigationSpots.map((spot) => {
                                     const isActive = activeSpotRouteId === spot.id;
                                     return (
                                         <button
@@ -646,8 +657,8 @@ const UIControls: React.FC<UIControlsProps> = ({
                         <span className="status-icon">{movingToSpotId ? '🚶' : '📍'}</span>
                         <span className="status-text">
                             {movingToSpotId
-                                ? `Moving to ${NAVIGATION_SPOTS.find(s => s.id === activeSpotRouteId)?.label ?? activeSpotRouteId}`
-                                : `Route: ${NAVIGATION_SPOTS.find(s => s.id === activeSpotRouteId)?.label ?? activeSpotRouteId}`}
+                                ? `Moving to ${navigationSpots.find(s => s.id === activeSpotRouteId)?.label ?? activeSpotRouteId}`
+                                : `Route: ${navigationSpots.find(s => s.id === activeSpotRouteId)?.label ?? activeSpotRouteId}`}
                         </span>
                     </div>
                 )}
@@ -691,7 +702,7 @@ const UIControls: React.FC<UIControlsProps> = ({
 
             {/* Floating "Move there" / "Stop moving" button — always visible when a spot route is active */}
             {activeSpotRouteId && (() => {
-                const activeSpot = NAVIGATION_SPOTS.find(s => s.id === activeSpotRouteId);
+                const activeSpot = navigationSpots.find(s => s.id === activeSpotRouteId);
                 if (!activeSpot) return null;
                 const isMoving = movingToSpotId === activeSpotRouteId;
                 return (

@@ -3,25 +3,84 @@ from __future__ import annotations
 import omni.ext
 
 
+def _resolve_prim_position(prim_path: str):
+    """Resolve a USD prim path to its world-space (x, y, z) position."""
+    try:
+        import omni.usd
+        from pxr import Usd, UsdGeom
+
+        stage = omni.usd.get_context().get_stage()
+        if not stage:
+            return None
+        prim = stage.GetPrimAtPath(prim_path)
+        if not prim or not prim.IsValid():
+            return None
+        cache = UsdGeom.XformCache(Usd.TimeCode.Default())
+        m = cache.GetLocalToWorldTransform(prim)
+        if hasattr(m, "ExtractTranslation"):
+            t = m.ExtractTranslation()
+            return (float(t[0]), float(t[1]), float(t[2]))
+        return (float(m[3][0]), float(m[3][1]), float(m[3][2]))
+    except Exception:
+        return None
+
+
+def _resolve_prim_bounds(prim_path: str):
+    """Resolve a USD prim to its world-space AABB: ((minX,minY,minZ),(maxX,maxY,maxZ))."""
+    try:
+        import omni.usd
+        from pxr import Usd, UsdGeom
+
+        stage = omni.usd.get_context().get_stage()
+        if not stage:
+            return None, None
+        prim = stage.GetPrimAtPath(prim_path)
+        if not prim or not prim.IsValid():
+            return None, None
+        imageable = UsdGeom.Imageable(prim)
+        bbox = imageable.ComputeWorldBound(Usd.TimeCode.Default(), "default")
+        rng = bbox.GetRange()
+        if rng.IsEmpty():
+            return None, None
+        mn = rng.GetMin()
+        mx = rng.GetMax()
+        bounds = (
+            (float(mn[0]), float(mn[1]), float(mn[2])),
+            (float(mx[0]), float(mx[1]), float(mx[2])),
+        )
+        center = (
+            (bounds[0][0] + bounds[1][0]) / 2.0,
+            (bounds[0][1] + bounds[1][1]) / 2.0,
+            (bounds[0][2] + bounds[1][2]) / 2.0,
+        )
+        return center, bounds
+    except Exception:
+        return None, None
+
+
 class InteractionsExtension(omni.ext.IExt):
     """
-    Range-based interactions (overlay) + clickables (actions) extension.
+    Unified spatial interactions extension.
 
-    - Range-based interactions: project anchors/world points to screen and publish `uiInteractionBoxesUpdate`
-    - Clickables: consume `younite.pick.response` (intent pointClick), match hit primPath to config clickables,
-      run actions via ActionHandlerService, else emit `younite.navigation.requestPoint`
+    - Proximity / volume triggers: per-frame check, dispatch ``interactionPointTriggered``
+    - Projectable overlays: throttled projection to screen coordinates
+    - Clickables: consume ``younite.pick.response``, route to ActionHandlerService
+    - Kit is the single source of truth; web receives definitions via ``interactionPointsSync``
     """
 
     UPDATE_EVENT = "uiInteractionBoxesUpdate"
     WEB_ACTION_EVENT = "interactionTriggered"
     NAV_REQUEST_EVENT = "younite.navigation.requestPoint"
+    POINT_TRIGGERED_EVENT = "interactionPointTriggered"
+    POINTS_SYNC_EVENT = "interactionPointsSync"
 
     def on_startup(self, ext_id: str):
         self._ext_id = ext_id
         self._subs = []
         self._update_sub = None
+        self._stage_sub = None
 
-        self._enabled_range = True  # Auto-on when scene has interactions; web can send uiInteractionBoxesToggle(enabled: false) to hide
+        self._enabled_range = True
         self._min_interval_ms = 100
         self._last_sent_ms = 0
 
@@ -39,56 +98,85 @@ class InteractionsExtension(omni.ext.IExt):
 
         from .projection_service import ProjectionService
         from .action_handler_service import ActionHandlerService
+        from .spatial_trigger_service import SpatialTriggerService
         from younite.messaging_core_extension.message_utils import register_outbound_events
 
-        self._projection = ProjectionService(name_prefix="iBox_")
+        self._projection = ProjectionService()
 
         def _dispatch(name: str, payload: dict) -> None:
             try:
                 import carb.eventdispatcher
 
-                carb.eventdispatcher.get_eventdispatcher().dispatch_event(name, payload if isinstance(payload, dict) else {})
+                carb.eventdispatcher.get_eventdispatcher().dispatch_event(
+                    name, payload if isinstance(payload, dict) else {}
+                )
             except Exception:
                 pass
 
         self._action_handler = ActionHandlerService(dispatch_event=_dispatch, emit_web_event=_dispatch)
 
-        # Config
+        # Config state
         self._cfg_mtime = 0
         self._cfg_last_check_ms = 0
         self._cfg_warned_missing = False
         self._raw_cfg = None
         self._last_scene_key = ""
-        self._interactions = []  # filtered list
-        self._clickables_by_path = {}
 
-        # Ensure outbound events are forwarded to web client
+        # Classified interaction points (populated on config load)
+        self._all_points: list = []             # raw v2 dicts for sync
+        self._projectable_points: list = []     # any behaviors[].type == projectable
+        self._click_points_by_path: dict = {}   # trigger.type == click, keyed by primPath
+        self._last_items_count: int = 0         # track items sent to avoid spamming empty updates
+
         try:
-            register_outbound_events([self.UPDATE_EVENT, self.WEB_ACTION_EVENT])
+            register_outbound_events([
+                self.UPDATE_EVENT,
+                self.WEB_ACTION_EVENT,
+                self.POINTS_SYNC_EVENT,
+                self.POINT_TRIGGERED_EVENT,
+            ])
         except Exception:
             pass
 
-        # Player location from player core (dependency: always available; no app.get_extension() in this Kit)
+        # Player location from player core
         from younite.usd_viewer_player_core_extension import extension as _player_core_mod
         _instance = getattr(_player_core_mod, "_instance", None)
         self._player_location_service = _instance.get_player_location_service() if _instance else None
 
-        # Subscribe to picking responses (click routing)
-        self._subscribe_events()
+        # Spatial trigger service
+        self._spatial_service = SpatialTriggerService(
+            get_player_position=self._get_player_world_pos,
+        )
 
-        # Start update loop for range-based overlays
+        def _on_trigger_entered(trigger):
+            try:
+                from younite.messaging_core_extension.message_utils import dispatch_to_events2
+
+                dispatch_to_events2(self.POINT_TRIGGERED_EVENT, {
+                    "pointId": trigger.trigger_id,
+                    "triggerType": trigger.trigger_type,
+                    "behaviors": trigger.behaviors,
+                })
+                print(f"[interactions] Triggered: {trigger.trigger_id} (type={trigger.trigger_type}, behaviors={len(trigger.behaviors)})")
+            except Exception as e:
+                print(f"[interactions] trigger dispatch failed: {e}")
+
+        self._spatial_service.on_enter(_on_trigger_entered)
+
+        self._subscribe_events()
         self._start_update_loop()
+        self._subscribe_stage_events()
 
         try:
-            print(f"[interactions] started (rangeOverlays=auto when scene has data, intervalMs={self._min_interval_ms})")
+            print(f"[interactions] started (intervalMs={self._min_interval_ms})")
         except Exception:
             pass
 
-    # ----------------------------
-    # Config loading + scene filter
-    # ----------------------------
+    # ------------------------------------------------------------------
+    # Config loading
+    # ------------------------------------------------------------------
+
     def _get_config_path(self) -> str:
-        # Settings override
         try:
             if self._settings:
                 p = str(self._settings.get("/exts/younite.interactions_extension/data_file") or "").strip()
@@ -97,7 +185,6 @@ class InteractionsExtension(omni.ext.IExt):
         except Exception:
             pass
 
-        # Default: `<kit_root>/source/data/interactions.json`
         try:
             from pathlib import Path
 
@@ -116,7 +203,7 @@ class InteractionsExtension(omni.ext.IExt):
         return ""
 
     @staticmethod
-    def _scene_candidates_from_stage(stage) -> set[str]:
+    def _scene_candidates_from_stage(stage) -> set:
         out = set()
         try:
             if not stage:
@@ -125,7 +212,6 @@ class InteractionsExtension(omni.ext.IExt):
             ident = str(getattr(root, "identifier", "") or "").strip()
             if ident:
                 out.add(ident)
-                # basename without extension
                 try:
                     import os
 
@@ -144,8 +230,7 @@ class InteractionsExtension(omni.ext.IExt):
         try:
             last_check = int(getattr(self, "_cfg_last_check_ms", 0) or 0)
             if (now_ms - last_check) < 1000:
-                # Still allow re-filter when scene changes
-                pass
+                return
             self._cfg_last_check_ms = int(now_ms)
         except Exception:
             self._cfg_last_check_ms = int(now_ms)
@@ -168,11 +253,10 @@ class InteractionsExtension(omni.ext.IExt):
         except Exception:
             if not self._cfg_warned_missing:
                 self._cfg_warned_missing = True
-                print(f"[interactions] ⚠️ config missing/unreadable: {path}")
+                print(f"[interactions] config missing/unreadable: {path}")
             return
 
         raw = None
-        # Load from disk only when file changed or we have no cached raw config
         if not same_file or self._raw_cfg is None:
             try:
                 import json
@@ -185,51 +269,241 @@ class InteractionsExtension(omni.ext.IExt):
         else:
             raw = self._raw_cfg or {}
 
+        version = int(raw.get("version", 1) or 1)
+        if version >= 2:
+            self._load_v2(raw, candidates)
+        else:
+            self._load_v1(raw, candidates)
+
+        self._last_scene_key = scene_key
+
+    # ------------------------------------------------------------------
+    # V2 config loading
+    # ------------------------------------------------------------------
+
+    def _load_v2(self, raw: dict, scene_candidates: set) -> None:
         def _scene_match(entry: dict) -> bool:
             s = entry.get("scene", None)
             if s is None or str(s).strip() == "":
                 return True
-            return str(s) in candidates
+            return str(s) in scene_candidates
 
-        interactions = []
+        all_points = []
+        projectable = []
+        click_by_path = {}
+
+        self._spatial_service.clear_all()
+
         try:
-            for it in list(raw.get("interactions") or []):
-                if not isinstance(it, dict):
-                    continue
-                if not _scene_match(it):
-                    continue
-                _id = str(it.get("id") or "").strip()
-                if not _id:
-                    continue
-                interactions.append(dict(it))
+            import omni.usd
+            stage = omni.usd.get_context().get_stage()
         except Exception:
-            interactions = []
+            stage = None
 
-        clickables_by_path = {}
-        try:
-            for c in list(raw.get("clickables") or []):
-                if not isinstance(c, dict):
-                    continue
-                if not _scene_match(c):
-                    continue
-                prim_path = str(c.get("primPath") or "").strip()
-                if not prim_path:
-                    continue
-                clickables_by_path[prim_path] = dict(c)
-        except Exception:
-            clickables_by_path = {}
+        meters_per_unit = self._get_stage_meters_per_unit(stage) if stage else 0.01
+        self._spatial_service.meters_per_unit = meters_per_unit
 
-        self._interactions = interactions
-        self._clickables_by_path = clickables_by_path
-        self._last_scene_key = scene_key
+        for pt in list(raw.get("interactionPoints") or []):
+            if not isinstance(pt, dict):
+                continue
+            if pt.get("_comment"):
+                pass
+            if not _scene_match(pt):
+                continue
+            _id = str(pt.get("id") or "").strip()
+            if not _id:
+                continue
+
+            all_points.append(pt)
+
+            pos_cfg = pt.get("position") or {}
+            trigger_cfg = pt.get("trigger") or {}
+            behaviors_cfg = pt.get("behaviors") or []
+            if not isinstance(behaviors_cfg, list):
+                behaviors_cfg = [behaviors_cfg] if behaviors_cfg else []
+
+            pos_type = str(pos_cfg.get("type") or "xform")
+            trigger_type = str(trigger_cfg.get("type") or "proximity")
+            behavior_types = {str(b.get("type") or "") for b in behaviors_cfg if isinstance(b, dict)}
+
+            # Resolve world position
+            world_pos = None
+            bounds = None
+
+            if pos_type == "xform":
+                prim_path = str(pos_cfg.get("primPath") or "")
+                if prim_path:
+                    world_pos = _resolve_prim_position(prim_path)
+            elif pos_type == "coordinates":
+                coords = pos_cfg.get("coordinates")
+                if isinstance(coords, (list, tuple)) and len(coords) >= 3:
+                    world_pos = (float(coords[0]), float(coords[1]), float(coords[2]))
+            elif pos_type == "volume":
+                prim_path = str(pos_cfg.get("primPath") or "")
+                if prim_path:
+                    world_pos, bounds = _resolve_prim_bounds(prim_path)
+            elif pos_type == "geoCoords":
+                print(f"[interactions] geoCoords position not yet supported, skipping: {_id}")
+                continue
+
+            if world_pos is None:
+                continue
+
+            # Classify by trigger type
+            if trigger_type == "click":
+                prim_path = str(pos_cfg.get("primPath") or "")
+                if prim_path:
+                    click_by_path[prim_path] = pt
+            elif trigger_type in ("proximity", "volume"):
+                activation = str(trigger_cfg.get("activation") or "always")
+                one_shot = bool(trigger_cfg.get("oneShot", False))
+                xz_only = bool(trigger_cfg.get("xzOnly", False))
+                radius = float(trigger_cfg.get("radius", 150.0) or 150.0)
+                radius_meters = trigger_cfg.get("radiusMeters")
+                if radius_meters is not None:
+                    radius_meters = float(radius_meters)
+                else:
+                    radius_meters = None
+
+                is_active = activation == "always"
+
+                self._spatial_service.add_trigger(
+                    trigger_id=_id,
+                    position=world_pos,
+                    trigger_type=trigger_type,
+                    radius=radius,
+                    radius_meters=radius_meters,
+                    xz_only=xz_only,
+                    one_shot=one_shot,
+                    activation=activation,
+                    behaviors=list(behaviors_cfg),
+                    bounds=bounds,
+                    active=is_active,
+                )
+
+            if "projectable" in behavior_types:
+                projectable.append(pt)
+
+        self._all_points = all_points
+        self._projectable_points = projectable
+        self._click_points_by_path = click_by_path
+
         try:
-            print(f"[interactions] loaded config: interactions={len(interactions)}, clickables={len(clickables_by_path)} ({path})")
+            print(
+                f"[interactions] v2 loaded: {len(all_points)} points "
+                f"(projectable={len(projectable)}, clickable={len(click_by_path)}, "
+                f"spatial={len(self._spatial_service._triggers)})"
+            )
         except Exception:
             pass
 
-    # ----------------------------
+        self._sync_to_web()
+
+    # ------------------------------------------------------------------
+    # V1 fallback (legacy interactions + clickables format)
+    # ------------------------------------------------------------------
+
+    def _load_v1(self, raw: dict, scene_candidates: set) -> None:
+        def _scene_match(entry: dict) -> bool:
+            s = entry.get("scene", None)
+            if s is None or str(s).strip() == "":
+                return True
+            return str(s) in scene_candidates
+
+        projectable = []
+        click_by_path = {}
+        all_points = []
+
+        for it in list(raw.get("interactions") or []):
+            if not isinstance(it, dict) or not _scene_match(it):
+                continue
+            _id = str(it.get("id") or "").strip()
+            if not _id:
+                continue
+            v2 = {
+                "id": _id,
+                "label": it.get("ui", {}).get("title", _id) if isinstance(it.get("ui"), dict) else _id,
+                "scene": it.get("scene"),
+                "position": {},
+                "trigger": {
+                    "type": "proximity",
+                    "radiusMeters": it.get("rangeMeters"),
+                    "activation": "always",
+                },
+                "behaviors": [
+                    {
+                        "type": "projectable",
+                        "ui": it.get("ui") if isinstance(it.get("ui"), dict) else {},
+                    },
+                ],
+            }
+            wc = it.get("usdWorldCoordinates")
+            if isinstance(wc, (list, tuple)) and len(wc) >= 3:
+                v2["position"] = {"type": "coordinates", "coordinates": list(wc)}
+            elif it.get("realWorldCoordinates"):
+                rc = it["realWorldCoordinates"]
+                v2["position"] = {
+                    "type": "geoCoords",
+                    "latitude": rc.get("latitude"),
+                    "longitude": rc.get("longitude"),
+                }
+            else:
+                v2["position"] = {"type": "xform", "primPath": f"/World/{_id}"}
+
+            projectable.append(v2)
+            all_points.append(v2)
+
+        for c in list(raw.get("clickables") or []):
+            if not isinstance(c, dict) or not _scene_match(c):
+                continue
+            prim_path = str(c.get("primPath") or "").strip()
+            if not prim_path:
+                continue
+            v2 = {
+                "id": c.get("id", prim_path),
+                "scene": c.get("scene"),
+                "position": {"type": "xform", "primPath": prim_path},
+                "trigger": {"type": "click", "activation": "always"},
+                "behaviors": [
+                    {
+                        "type": "action",
+                        "actions": c.get("actions") or {},
+                    },
+                ],
+            }
+            click_by_path[prim_path] = v2
+            all_points.append(v2)
+
+        self._all_points = all_points
+        self._projectable_points = projectable
+        self._click_points_by_path = click_by_path
+
+        try:
+            print(f"[interactions] v1 loaded: projectable={len(projectable)}, clickable={len(click_by_path)}")
+        except Exception:
+            pass
+
+        self._sync_to_web()
+
+    # ------------------------------------------------------------------
+    # Sync definitions to web
+    # ------------------------------------------------------------------
+
+    def _sync_to_web(self) -> None:
+        try:
+            from younite.messaging_core_extension.message_utils import dispatch_to_events2
+
+            dispatch_to_events2(self.POINTS_SYNC_EVENT, {
+                "points": self._all_points,
+            })
+            print(f"[interactions] synced {len(self._all_points)} points to web")
+        except Exception as e:
+            print(f"[interactions] sync failed: {e}")
+
+    # ------------------------------------------------------------------
     # Event subscriptions
-    # ----------------------------
+    # ------------------------------------------------------------------
+
     def _subscribe_events(self) -> None:
         try:
             import carb.eventdispatcher
@@ -239,7 +513,7 @@ class InteractionsExtension(omni.ext.IExt):
 
             ed = carb.eventdispatcher.get_eventdispatcher()
 
-            def _observe(name, handler):
+            def _observe(name, handler, order=0):
                 try:
                     kit_app.register_event_alias(carb.events.type_from_string(name), name)
                 except Exception:
@@ -249,9 +523,11 @@ class InteractionsExtension(omni.ext.IExt):
                         observer_name=f"younite.interactions_extension/{name}",
                         event_name=name,
                         on_event=handler,
-                        order=0,
+                        order=order,
                     )
                 )
+
+            # ---- Picking / click routing ----
 
             def _on_pick_response(evt):
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
@@ -259,10 +535,8 @@ class InteractionsExtension(omni.ext.IExt):
                 if intent != "pointClick":
                     return
 
-                # Ensure config is loaded and scene-filtered for current stage even if range overlays are disabled.
                 try:
                     import omni.usd
-
                     stage = omni.usd.get_context().get_stage()
                 except Exception:
                     stage = None
@@ -274,10 +548,11 @@ class InteractionsExtension(omni.ext.IExt):
                 hit = payload.get("hit") or {}
                 if not isinstance(hit, dict):
                     hit = {}
-                prim_path = str(hit.get("primPath") or hit.get("colliderPrimPath") or hit.get("bodyPrimPath") or "").strip()
-                by_path = getattr(self, "_clickables_by_path", {}) or {}
+                prim_path = str(
+                    hit.get("primPath") or hit.get("colliderPrimPath") or hit.get("bodyPrimPath") or ""
+                ).strip()
+                by_path = getattr(self, "_click_points_by_path", {}) or {}
 
-                # Match clickables (ancestor walk)
                 clickable = None
                 if prim_path:
                     probe = prim_path
@@ -304,7 +579,9 @@ class InteractionsExtension(omni.ext.IExt):
                     interactable_id = str(clickable.get("id") or probe or prim_path or "clickable")
                     actions = []
                     try:
-                        actions = list(((clickable.get("actions") or {}).get("onClick") or []))
+                        for b in (clickable.get("behaviors") or []):
+                            if isinstance(b, dict) and b.get("type") == "action":
+                                actions.extend(list(((b.get("actions") or {}).get("onClick") or [])))
                     except Exception:
                         actions = []
                     try:
@@ -315,7 +592,6 @@ class InteractionsExtension(omni.ext.IExt):
                     self._action_handler.execute_onclick(interactable_id=interactable_id, actions=actions)
                     return
 
-                # Not clickable → navigation request only when web has point-click movement enabled
                 allow_nav = bool(payload.get("allowNavigation", False))
                 if world is not None and allow_nav:
                     try:
@@ -334,12 +610,98 @@ class InteractionsExtension(omni.ext.IExt):
 
             _observe("younite.pick.response", _on_pick_response)
             _observe("uiInteractionBoxesToggle", _on_interaction_boxes_toggle)
+
+            # ---- Activate / deactivate on-demand triggers ----
+
+            def _on_activate(evt):
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                point_id = str(payload.get("pointId") or payload.get("id") or "")
+                if not point_id or not self._spatial_service:
+                    return
+                if self._spatial_service.activate(point_id):
+                    print(f"[interactions] Activated: {point_id}")
+                else:
+                    print(f"[interactions] Activate failed (not found): {point_id}")
+
+            def _on_deactivate(evt):
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                point_id = str(payload.get("pointId") or payload.get("id") or "")
+                if not point_id or not self._spatial_service:
+                    return
+                if self._spatial_service.deactivate(point_id):
+                    print(f"[interactions] Deactivated: {point_id}")
+
+            _observe("interactionPointActivate", _on_activate)
+            _observe("interactionPointDeactivate", _on_deactivate)
+
+            # ---- Navmesh waypoint refinement ----
+
+            def _on_waypoints(evt):
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                route_id = str(payload.get("routeId") or payload.get("route_id") or "")
+                if not route_id or not self._spatial_service:
+                    return
+                if not bool(payload.get("success", True)):
+                    return
+
+                points = payload.get("points") or []
+                if not points:
+                    return
+
+                last = points[-1]
+                if not isinstance(last, (list, tuple)) or len(last) < 3:
+                    return
+
+                new_pos = (float(last[0]), float(last[1]), float(last[2]))
+                if self._spatial_service.update_position(route_id, new_pos):
+                    print(
+                        f"[interactions] {route_id} refined to navmesh endpoint "
+                        f"({new_pos[0]:.1f}, {new_pos[1]:.1f}, {new_pos[2]:.1f})"
+                    )
+
+            _observe("navmeshRouteWaypoints", _on_waypoints, order=10)
+
         except Exception as e:
             print(f"[interactions] subscribe failed: {e}")
 
-    # ----------------------------
-    # Update loop (range-based overlays)
-    # ----------------------------
+    # ------------------------------------------------------------------
+    # Stage events
+    # ------------------------------------------------------------------
+
+    def _subscribe_stage_events(self) -> None:
+        try:
+            ctx = __import__("omni.usd").usd.get_context()
+            stream = ctx.get_stage_event_stream()
+
+            def _on_stage_event(e):
+                try:
+                    from omni.usd import StageEventType
+
+                    if int(getattr(e, "type", 0)) == int(StageEventType.OPENED):
+                        if self._spatial_service:
+                            self._spatial_service.clear_all()
+                        self._all_points = []
+                        self._projectable_points = []
+                        self._click_points_by_path = {}
+                        self._last_items_count = 0
+                        self._cfg_mtime = 0
+                        self._cfg_last_check_ms = 0
+                        self._last_scene_key = ""
+                        print("[interactions] Stage opened - all state cleared, config will reload")
+                except Exception:
+                    pass
+
+            self._stage_sub = stream.create_subscription_to_pop(
+                _on_stage_event,
+                name="younite.interactions_extension/stage_events",
+            )
+        except Exception:
+            self._stage_sub = None
+
+    # ------------------------------------------------------------------
+    # Update loop
+    # ------------------------------------------------------------------
+
     def _start_update_loop(self) -> None:
         try:
             import omni.kit.app as kit_app
@@ -372,11 +734,19 @@ class InteractionsExtension(omni.ext.IExt):
             return 0.01
 
     def _get_player_world_pos(self):
-        """Player world position from player core's PlayerLocationService (None if no player)."""
         pls = getattr(self, "_player_location_service", None)
         return pls.get_player_world_position() if pls else None
 
     def _on_update(self, _e=None):
+        # Spatial triggers: every frame, no throttle
+        try:
+            svc = getattr(self, "_spatial_service", None)
+            if svc:
+                svc.update()
+        except Exception:
+            pass
+
+        # Projectable overlays: throttled
         if not getattr(self, "_enabled_range", True):
             return
 
@@ -391,12 +761,10 @@ class InteractionsExtension(omni.ext.IExt):
             viewport = vp_util.get_active_viewport()
             viewport_api = viewport.viewport_api if viewport and hasattr(viewport, "viewport_api") else viewport
 
-            # Reload config (scene-filtered) as needed
             self._maybe_reload_config(now_ms=now_ms, stage=stage)
 
-            # No interactions for this scene: skip all work (no polling, no projection, no dispatch)
-            interactions = list(getattr(self, "_interactions", []) or [])
-            if not interactions:
+            points = list(getattr(self, "_projectable_points", []) or [])
+            if not points:
                 return
             if not stage or not viewport_api:
                 return
@@ -408,67 +776,97 @@ class InteractionsExtension(omni.ext.IExt):
             meters_per_unit = self._get_stage_meters_per_unit(stage)
             player_pos = self._get_player_world_pos()
 
-            self._projection.maybe_refresh_cache(stage=stage, now_ms=now_ms)
-
             items = []
-            for cfg in interactions:
+            for pt in points:
                 try:
-                    _id = str(cfg.get("id") or "").strip()
+                    _id = str(pt.get("id") or "").strip()
                     if not _id:
                         continue
 
-                    # Determine world position (USD prim anchor preferred, else coords in cfg)
+                    pos_cfg = pt.get("position") or {}
+                    pos_type = str(pos_cfg.get("type") or "xform")
+
                     world = None
-                    prim_path = self._projection.get_anchor_path(_id)
-                    if prim_path:
-                        world = self._projection.get_anchor_world(stage, prim_path)
-                    if world is None:
-                        wc = cfg.get("usdWorldCoordinates", None)
-                        if isinstance(wc, (list, tuple)) and len(wc) >= 3:
-                            world = (float(wc[0]), float(wc[1]), float(wc[2]))
+                    prim_path = None
+                    if pos_type == "xform":
+                        prim_path = str(pos_cfg.get("primPath") or "")
+                        if prim_path:
+                            world = self._projection.get_anchor_world(stage, prim_path)
+                    elif pos_type == "coordinates":
+                        coords = pos_cfg.get("coordinates")
+                        if isinstance(coords, (list, tuple)) and len(coords) >= 3:
+                            world = (float(coords[0]), float(coords[1]), float(coords[2]))
                             prim_path = f"/VirtualInteractions/{_id}"
                     if world is None:
                         continue
 
                     # Range gating
-                    r = cfg.get("rangeMeters", None)
-                    if r is not None and player_pos is not None:
+                    trigger_cfg = pt.get("trigger") or {}
+                    r_meters = trigger_cfg.get("radiusMeters")
+                    r_units = trigger_cfg.get("radius")
+                    if r_meters is not None and player_pos is not None:
                         dx = float(world[0]) - float(player_pos[0])
                         dy = float(world[1]) - float(player_pos[1])
                         dz = float(world[2]) - float(player_pos[2])
                         dist_units = (dx * dx + dy * dy + dz * dz) ** 0.5
                         dist_m = float(dist_units) * float(meters_per_unit)
-                        if dist_m > float(r):
+                        if dist_m > float(r_meters):
+                            continue
+                    elif r_units is not None and player_pos is not None:
+                        dx = float(world[0]) - float(player_pos[0])
+                        dy = float(world[1]) - float(player_pos[1])
+                        dz = float(world[2]) - float(player_pos[2])
+                        dist_units = (dx * dx + dy * dy + dz * dz) ** 0.5
+                        if dist_units > float(r_units):
                             continue
 
-                    screen, in_view = self._projection.world_to_screen(world=world, viewport_api=viewport_api, usd_context=usd_context)
+                    screen, in_view = self._projection.world_to_screen(
+                        world=world, viewport_api=viewport_api, usd_context=usd_context
+                    )
                     if not in_view or screen is None:
                         continue
 
-                    ui = cfg.get("ui") if isinstance(cfg.get("ui"), dict) else {}
+                    ui = {}
+                    for b in (pt.get("behaviors") or []):
+                        if isinstance(b, dict) and b.get("type") == "projectable" and isinstance(b.get("ui"), dict):
+                            ui = b["ui"]
+                            break
 
-                    items.append(
-                        {
-                            "id": _id,
-                            "path": prim_path or f"/VirtualInteractions/{_id}",
-                            "world": {"x": float(world[0]), "y": float(world[1]), "z": float(world[2])},
-                            "screen": {"x": int(screen[0]), "y": int(screen[1])},
-                            "inView": True,
-                            "ui": dict(ui or {}),
-                        }
-                    )
+                    items.append({
+                        "id": _id,
+                        "path": prim_path or f"/VirtualInteractions/{_id}",
+                        "world": {"x": float(world[0]), "y": float(world[1]), "z": float(world[2])},
+                        "screen": {"x": int(screen[0]), "y": int(screen[1])},
+                        "inView": True,
+                        "ui": dict(ui or {}),
+                    })
                 except Exception:
                     continue
 
-            # Viewport resolution for coordinate mapping on web
+            prev_count = int(getattr(self, "_last_items_count", 0) or 0)
+            if not items and prev_count == 0:
+                return
+            self._last_items_count = len(items)
+
             res = self._projection._get_viewport_resolution(viewport_api)
-            payload = {"timestampMs": now_ms, "viewport": {"width": int(res[0]), "height": int(res[1])} if res else None, "items": items}
+            payload = {
+                "timestampMs": now_ms,
+                "viewport": {"width": int(res[0]), "height": int(res[1])} if res else None,
+                "items": items,
+            }
 
             ed.get_eventdispatcher().dispatch_event(self.UPDATE_EVENT, payload)
         except Exception:
             return
 
+    # ------------------------------------------------------------------
+    # Shutdown
+    # ------------------------------------------------------------------
+
     def on_shutdown(self):
+        if getattr(self, "_stage_sub", None):
+            self._stage_sub = None
+
         for sub in getattr(self, "_subs", []) or []:
             try:
                 sub.unsubscribe()
@@ -483,8 +881,14 @@ class InteractionsExtension(omni.ext.IExt):
             pass
         self._update_sub = None
 
+        try:
+            if getattr(self, "_spatial_service", None):
+                self._spatial_service.clear_all()
+        except Exception:
+            pass
+        self._spatial_service = None
+
         self._projection = None
         self._action_handler = None
         self._player_location_service = None
         self._settings = None
-

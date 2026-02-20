@@ -1,87 +1,335 @@
 {
-  "version": 1,
-  "interactions": [
+  "version": 2,
+  "interactionPoints": [
+    {
+      "id": "wheelchair_location_01",
+      "label": "Wheelchair Spot 1",
+      "category": "navigation",
+      "scene": "main_scene",
+      "position": {
+        "type": "xform",
+        "primPath": "/World/wheelchair_location_01"
+      },
+      "trigger": {
+        "type": "proximity",
+        "radius": 300.0,
+        "xzOnly": true,
+        "oneShot": true,
+        "activation": "onDemand"
+      },
+      "behaviors": [
+        {
+          "type": "notification",
+          "sound": "arrival",
+          "message": "You have arrived at Wheelchair Spot 1"
+        }
+      ]
+    },
+    {
+      "id": "wheelchair_location_02",
+      "label": "Wheelchair Spot 2",
+      "category": "navigation",
+      "scene": "main_scene",
+      "position": {
+        "type": "xform",
+        "primPath": "/World/wheelchair_location_02"
+      },
+      "trigger": {
+        "type": "proximity",
+        "radius": 300.0,
+        "xzOnly": true,
+        "oneShot": true,
+        "activation": "onDemand"
+      },
+      "behaviors": [
+        {
+          "type": "notification",
+          "sound": "arrival",
+          "message": "You have arrived at Wheelchair Spot 2"
+        }
+      ]
+    },
+    {
+      "id": "seat_location_01",
+      "label": "Seat 1",
+      "category": "navigation",
+      "scene": "main_scene",
+      "position": {
+        "type": "xform",
+        "primPath": "/World/seat_location_01"
+      },
+      "trigger": {
+        "type": "proximity",
+        "radius": 300.0,
+        "xzOnly": true,
+        "oneShot": true,
+        "activation": "onDemand"
+      },
+      "behaviors": [
+        {
+          "type": "notification",
+          "sound": "arrival",
+          "message": "You have arrived at Seat 1"
+        }
+      ]
+    },
+    {
+      "id": "seat_location_02",
+      "label": "Seat 2",
+      "category": "navigation",
+      "scene": "main_scene",
+      "position": {
+        "type": "xform",
+        "primPath": "/World/seat_location_02"
+      },
+      "trigger": {
+        "type": "proximity",
+        "radius": 300.0,
+        "xzOnly": true,
+        "oneShot": true,
+        "activation": "onDemand"
+      },
+      "behaviors": [
+        {
+          "type": "notification",
+          "sound": "arrival",
+          "message": "You have arrived at Seat 2"
+        }
+      ]
+    },
+
     {
       "id": "iBox_000001",
+      "label": "Inspect box",
+      "category": "poi",
       "scene": "test_scene_interactions",
-      "rangeMeters": 5.0,
-      "ui": {
-        "title": "Inspect box",
-        "subtitle": "uses USD prim transform (no coords in JSON)",
-        "body": "Only visible within 5m",
-        "severity": "info"
-      }
+      "position": {
+        "type": "xform",
+        "primPath": "/World/iBox_000001"
+      },
+      "trigger": {
+        "type": "proximity",
+        "radiusMeters": 5.0,
+        "activation": "always"
+      },
+      "behaviors": [
+        {
+          "type": "projectable",
+          "ui": {
+            "title": "Inspect box",
+            "subtitle": "uses USD prim transform (no coords in JSON)",
+            "body": "Only visible within 5m",
+            "severity": "info"
+          }
+        }
+      ]
     },
     {
       "id": "iBox_000002",
+      "label": "Interact box",
+      "category": "poi",
       "scene": "test_scene_interactions",
-      "rangeMeters": 10.0,
-      "ui": {
-        "title": "Interact box",
-        "subtitle": "uses USD prim transform (no coords in JSON)",
-        "body": "Only visible within 10m",
-        "severity": "warning"
-      }
+      "position": {
+        "type": "xform",
+        "primPath": "/World/iBox_000002"
+      },
+      "trigger": {
+        "type": "proximity",
+        "radiusMeters": 10.0,
+        "activation": "always"
+      },
+      "behaviors": [
+        {
+          "type": "projectable",
+          "ui": {
+            "title": "Interact box",
+            "subtitle": "uses USD prim transform (no coords in JSON)",
+            "body": "Only visible within 10m",
+            "severity": "warning"
+          }
+        }
+      ]
     },
     {
       "id": "iBox_000003",
+      "label": "Virtual box A",
+      "category": "poi",
       "scene": "test_scene_interactions",
-      "usdWorldCoordinates": [1702.64, 142.75, 3336.81],
-      "rangeMeters": 10.0,
-      "ui": {
-        "title": "Virtual box A",
-        "subtitle": "coordinates (no Xform)",
-        "body": "Placed at recorded player_location (1702.64, 142.75, 3336.81)",
-        "severity": "info"
-      }
+      "position": {
+        "type": "coordinates",
+        "coordinates": [1702.64, 142.75, 3336.81]
+      },
+      "trigger": {
+        "type": "proximity",
+        "radiusMeters": 10.0,
+        "activation": "always"
+      },
+      "behaviors": [
+        {
+          "type": "projectable",
+          "ui": {
+            "title": "Virtual box A",
+            "subtitle": "coordinates (no Xform)",
+            "body": "Placed at recorded player_location (1702.64, 142.75, 3336.81)",
+            "severity": "info"
+          }
+        }
+      ]
     },
     {
       "id": "iBox_000004",
+      "label": "Virtual box B",
+      "category": "poi",
       "scene": "test_scene_interactions",
-      "usdWorldCoordinates": [933.52, 142.75, 5040.08],
-      "rangeMeters": 10.0,
-      "ui": {
-        "title": "Virtual box B",
-        "subtitle": "coordinates (no Xform)",
-        "body": "Placed at recorded player_location (933.52, 142.75, 5040.08)",
-        "severity": "critical"
-      }
+      "position": {
+        "type": "coordinates",
+        "coordinates": [933.52, 142.75, 5040.08]
+      },
+      "trigger": {
+        "type": "proximity",
+        "radiusMeters": 10.0,
+        "activation": "always"
+      },
+      "behaviors": [
+        {
+          "type": "projectable",
+          "ui": {
+            "title": "Virtual box B",
+            "subtitle": "coordinates (no Xform)",
+            "body": "Placed at recorded player_location (933.52, 142.75, 5040.08)",
+            "severity": "critical"
+          }
+        }
+      ]
     },
     {
       "id": "iBox_000005",
+      "label": "Real-world POI (example)",
+      "category": "poi",
       "scene": "test_scene_interactions",
-      "realWorldCoordinates": {
+      "position": {
+        "type": "geoCoords",
         "latitude": 60.1699,
         "longitude": 24.9384
       },
-      "rangeMeters": 25.0,
-      "ui": {
-        "title": "Real-world POI (example)",
-        "subtitle": "lat/lon (not rendered yet)",
-        "body": "This will be used once we have geo -> USD mapping.",
-        "severity": "info"
-      }
-    }
-  ],
-  "clickables": [
+      "trigger": {
+        "type": "proximity",
+        "radiusMeters": 25.0,
+        "activation": "always"
+      },
+      "behaviors": [
+        {
+          "type": "projectable",
+          "ui": {
+            "title": "Real-world POI (example)",
+            "subtitle": "lat/lon (not rendered yet)",
+            "body": "This will be used once we have geo -> USD mapping.",
+            "severity": "info"
+          }
+        }
+      ]
+    },
+
     {
       "id": "cube1_test",
+      "label": "Clickable Cube",
+      "category": "interactive",
       "scene": "test_scene_interactions",
-      "primPath": "/World/Cube1",
-      "actions": {
-        "onClick": [
-          {
-            "target": "3d",
-            "action": "debug.print",
-            "params": { "message": "Cube1 clicked (Kit)" }
-          },
-          {
-            "target": "web",
-            "action": "debug.consoleLog",
-            "payload": { "message": "Cube1 clicked (web)" }
+      "position": {
+        "type": "xform",
+        "primPath": "/World/Cube1"
+      },
+      "trigger": {
+        "type": "click",
+        "activation": "always"
+      },
+      "behaviors": [
+        {
+          "type": "action",
+          "actions": {
+            "onClick": [
+              {
+                "target": "3d",
+                "action": "debug.print",
+                "params": { "message": "Cube1 clicked (Kit)" }
+              },
+              {
+                "target": "web",
+                "action": "debug.consoleLog",
+                "payload": { "message": "Cube1 clicked (web)" }
+              }
+            ]
           }
-        ]
-      }
+        }
+      ]
+    },
+
+    {
+      "_comment": "Mock examples below -- update primPath when prims exist in the scene",
+      "id": "info_main_entrance",
+      "label": "Main Entrance",
+      "category": "poi",
+      "scene": "main_scene",
+      "position": {
+        "type": "xform",
+        "primPath": "/World/info_main_entrance"
+      },
+      "trigger": {
+        "type": "proximity",
+        "radius": 300.0,
+        "activation": "always"
+      },
+      "behaviors": [
+        {
+          "type": "notification",
+          "sound": "info",
+          "message": "Welcome to the Main Entrance"
+        }
+      ]
+    },
+    {
+      "id": "info_stage_area",
+      "label": "Stage Area",
+      "category": "poi",
+      "scene": "main_scene",
+      "position": {
+        "type": "xform",
+        "primPath": "/World/info_stage_area"
+      },
+      "trigger": {
+        "type": "proximity",
+        "radius": 400.0,
+        "activation": "always"
+      },
+      "behaviors": [
+        {
+          "type": "notification",
+          "sound": "info",
+          "message": "You are near the Stage Area"
+        }
+      ]
+    },
+    {
+      "id": "trigger_volume_example",
+      "label": "Restricted Area",
+      "category": "safety",
+      "scene": "main_scene",
+      "position": {
+        "type": "volume",
+        "primPath": "/World/TriggerVolume_RestrictedArea"
+      },
+      "trigger": {
+        "type": "volume",
+        "oneShot": false,
+        "activation": "always"
+      },
+      "behaviors": [
+        {
+          "type": "notification",
+          "sound": "alert",
+          "message": "You have entered a restricted area"
+        }
+      ]
     }
   ]
 }

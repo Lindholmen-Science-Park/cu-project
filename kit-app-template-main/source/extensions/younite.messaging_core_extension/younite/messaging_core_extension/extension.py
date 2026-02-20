@@ -50,8 +50,9 @@ class MessagingCoreExtension(omni.ext.IExt):
             "cameraDataVisualizationStats",
             # People layer toggle
             "peopleToggleStatus",
-            # Trigger zone proximity events
-            "triggerZoneEntered",
+            # Unified interaction points
+            "interactionPointsSync",
+            "interactionPointTriggered",
         ]
         try:
             register_outbound_events(outbound_events)

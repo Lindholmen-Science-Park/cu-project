@@ -41,12 +41,16 @@ if (ENABLE_CONSOLE_FILTERING) {
         const shouldFilter = args.some(arg => {
             if (typeof arg === 'string') {
                 return arg.includes('"type":"info","title":"unknown","status":100') ||
+                       arg.includes('"type":"info","title":"success","status":200') ||
                        (arg.includes('"detail":"{') && arg.includes('}##[')) ||
                        arg.includes('"detail":"{') && arg.includes('}","request":"message"');
             }
             if (typeof arg === 'object' && arg !== null) {
+                const o = arg as Record<string, any>;
+                if (o.type === 'info' && o.title === 'success' && o.status === 200) return true;
                 const str = JSON.stringify(arg);
                 return str.includes('"type":"info","title":"unknown","status":100') ||
+                       str.includes('"type":"info","title":"success","status":200') ||
                        (str.includes('"detail":"{') && str.includes('}##[')) ||
                        (str.includes('"detail":"{') && str.includes('}","request":"message"'));
             }
