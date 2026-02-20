@@ -25,6 +25,8 @@ interface ChatWidgetProps {
 	onCustomEvent?: (event: any) => void;
 }
 
+const DEFAULT_WELCOME = "I'm a tour guide for Gothenburg. I can help you explore locations like Gothia Towers, Skandinavium, or the Art Museum. What would you like to see?";
+
 const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive, onCustomEvent }) => {
 	const [open, setOpen] = useState(false);
 	const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -35,6 +37,13 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive, onCustomEvent }) => {
 	const chatPanelRef = useRef<HTMLDivElement>(null);
 	const chatBodyRef = useRef<HTMLDivElement>(null);
 	const isInputFocusedRef = useRef<boolean>(false);
+
+	// Show default welcome message when user first opens the chat (matches Kit ai_service default)
+	useEffect(() => {
+		if (open && messages.length === 0) {
+			setMessages([{ role: 'assistant', text: DEFAULT_WELCOME }]);
+		}
+	}, [open, messages.length]);
 
 	useEffect(() => {
 		const onToggle = () => setOpen(prev => !prev);

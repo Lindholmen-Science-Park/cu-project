@@ -1,189 +1,148 @@
-# AI Training for Younite AI Orchestrator
+# AI Training — Ollama Setup & Guide
 
-This directory contains tools for training/fine-tuning the AI model used by the Younite AI Orchestrator extension.
+One guide for setting up the Younite AI (Ollama) on a fresh computer and day-to-day use.
 
-## 📖 New to AI Training? Start Here!
+---
 
-**👉 See [QUICKSTART.md](QUICKSTART.md) for a complete step-by-step guide!**
+## Setup on a New Computer
 
-This covers:
-- Installing Ollama
-- Training your first model
-- Using it in your application
-- Troubleshooting
+### 1. Install Ollama
 
-## Quick Start
+1. Download the **Windows** installer from [ollama.ai](https://ollama.ai) and run it.
+2. Open a **new** Command Prompt or PowerShell and run:
+   ```batch
+   ollama --version
+   ```
+   You should see something like `ollama version is 0.x.x`.
 
-### Option 1: Using Batch File (Easiest)
+**If `ollama` is not found:** Ollama is installed but not in PATH.
 
-From the project root, run:
+- **Quick test (this session):**
+  ```batch
+  "%USERPROFILE%\AppData\Local\Programs\Ollama\ollama.exe" --version
+  ```
+- **Add to PATH (permanent):** In PowerShell (as Administrator):
+  ```powershell
+  $ollamaPath = "$env:USERPROFILE\AppData\Local\Programs\Ollama"
+  $currentPath = [Environment]::GetEnvironmentVariable("Path", "User")
+  if ($currentPath -notlike "*$ollamaPath*") {
+      [Environment]::SetEnvironmentVariable("Path", "$currentPath;$ollamaPath", "User")
+  }
+  ```
+  Then close and reopen your terminal. Or add `%USERPROFILE%\AppData\Local\Programs\Ollama` via: Win → "Environment Variables" → User "Path" → Edit → New.
 
+### 2. Pull the base model
+
+```batch
+ollama pull llama3.1
+```
+
+Wait for the download (~4.7GB). You can use another base (e.g. `llama3.2`, `mistral`) and pass it when training in step 4.
+
+### 3. Create the custom Younite model
+
+From the **project root** (where `startstream.bat` and `starttraining.bat` are):
+
+1. Generate the Modelfile:
+   ```batch
+   starttraining.bat
+   ```
+   Or with a specific base: `starttraining.bat ollama llama3.2`
+
+2. Create the Ollama model (required after each training run):
+   ```batch
+   ollama create llama3.1-younite -f kit-app-template-main\tools\ai_training\output\Modelfile
+   ```
+   Use `llama3.2-younite` (or your base name + `-younite`) if you used a different base.
+
+3. Test in the terminal:
+   ```batch
+   ollama run llama3.1-younite
+   ```
+   Try: *"Show me Gothia Towers"* — you should get JSON like `{"poi_id":"...", "should_move": true}`. Type `/bye` to exit.
+
+### 4. Run the app with your model
+
+**This session only:**
+```batch
+set MODEL=llama3.1-younite
+startstream.bat
+```
+
+**Permanent (Windows):** Win + Pause → Advanced system settings → Environment Variables → User variables → New → Name: `MODEL`, Value: `llama3.1-younite`. Restart terminal, then `startstream.bat`.
+
+In the app, try the AI chat: *"Show me Gothia Towers"*, *"Tell me about Skandinavium"*. In the console you should see `[AI] Service initialized (provider=ollama, model=llama3.1-younite)`.
+
+---
+
+## Basic Guidance
+
+### How it works
+
+- **Training:** `examples.jsonl` maps user phrases to `poi_id` and `should_move`. The script builds a Modelfile; you run `ollama create ...` to create the model.
+- **Runtime:** The app uses `poi_index.json` for positions and descriptions. The AI only returns `poi_id`; the orchestrator decides navigation vs. description from `should_move`.
+
+### Important paths and files
+
+- **Examples (training):** `tools/ai_training/data/examples.jsonl` — one JSON object per line (`input`, `response` with `poi_id` / `should_move` / `text`, optional `lang`).
+- **Catalog (reference):** `tools/ai_training/data/catalog.json` — POI IDs, names, tags (for reference; positions/descriptions are in `poi_index.json` at runtime).
+- **Output:** `tools/ai_training/output/Modelfile` — used by `ollama create`.
+
+### Environment variables
+
+| Variable         | Purpose                    | Default              |
+|------------------|----------------------------|----------------------|
+| `MODEL`          | Model name                 | `llama3.1`           |
+| `AI_PROVIDER`    | Provider                   | `ollama`             |
+| `OLLAMA_BASE_URL`| Ollama API base            | `http://localhost:11434` |
+
+### Updating the model
+
+1. Edit `tools/ai_training/data/examples.jsonl` (add or fix lines).
+2. From project root: `starttraining.bat`
+3. Recreate the model:
+   ```batch
+   ollama rm llama3.1-younite
+   ollama create llama3.1-younite -f kit-app-template-main\tools\ai_training\output\Modelfile
+   ```
+4. Run the app with `set MODEL=llama3.1-younite` (or your model name).
+
+### Running training only (no Ollama create)
+
+From project root:
 ```batch
 starttraining.bat
 ```
+Or from `kit-app-template-main`: `python tools\ai_training\train.py`. To only convert, no create: `python tools\ai_training\train.py --convert-only`.
 
-Or use the alias:
-
-```batch
-startai.bat
-```
-
-### Option 2: Direct Python Script
-
-```batch
-cd kit-app-template-main
-python tools\ai_training\train.py
-```
-
-## Architecture
-
-The system separates training data from runtime location data:
-
-- **`poi_index.json`** (runtime): Contains positions, descriptions, names, tags, and aliases for all POIs. Loaded by the orchestrator at runtime.
-- **`examples.jsonl`** (training): Contains user queries mapped to `poi_id` values. The AI learns to map natural language to POI IDs only.
-- **`catalog.json`** (reference): Lightweight reference catalog with IDs, names, tags, and aliases for training context (no positions/descriptions).
-
-**Flow:**
-1. User query → AI returns `poi_id`
-2. System looks up `poi_id` in `poi_index.json` to get position and description
-3. System navigates to position and displays description
-
-## Training Data
-
-Training examples are stored in `source/data/ai_training/examples.jsonl`.
-
-Each line is a JSON object with:
-- `input`: User's natural language input
-- `response`: The expected AI response
-  - `poi_id`: POI identifier (string or null)
-  - `should_move`: Boolean indicating if user wants to navigate (true) or get info (false)
-  - `text`: Optional text response for unknown queries (when poi_id is null)
-- `lang`: Language code (optional)
-
-### Examples
-
-**Navigation query:**
-```json
-{"input": "Show me Gothia Towers", "response": {"poi_id": "poi-gothia-towers", "should_move": true}, "lang": "en"}
-```
-
-**Information query:**
-```json
-{"input": "Tell me about the arena", "response": {"poi_id": "poi-skandinavium", "should_move": false}, "lang": "en"}
-```
-
-**Unknown query:**
-```json
-{"input": "What's the weather?", "response": {"poi_id": null, "text": "I'm a tour guide for Gothenburg. I can help you explore locations..."}, "lang": "en"}
-```
-
-**Note:** Training examples only contain `poi_id` references. Positions and descriptions are stored in `poi_index.json` and loaded at runtime by the orchestrator. The system automatically selects the appropriate tool (`go_to` or `describe_location`) based on `should_move`.
-
-## Supported Providers
-
-### Ollama (Default)
-
-Ollama is the default provider. It's free, runs locally, and perfect for development.
-
-**Prerequisites:**
-1. Install Ollama from https://ollama.ai
-2. Pull a base model: `ollama pull llama3.1`
-
-**Training:**
-```batch
-starttraining.bat ollama
-```
-
-Or with a specific model:
-```batch
-starttraining.bat ollama llama3.2
-```
-
-**Using the trained model:**
-After training, the model will be named `{base_model}-younite` (e.g., `llama3.1-younite`).
-
-Set the environment variable:
-```batch
-set MODEL=llama3.1-younite
-```
-
-Then restart your application.
-
-### OpenAI
-
-OpenAI fine-tuning requires an API key and costs money, but can produce higher quality results.
-
-**Prerequisites:**
-1. Get an OpenAI API key
-2. Set environment variable: `set OPENAI_API_KEY=your_key_here`
-
-**Training:**
-```batch
-starttraining.bat openai
-```
-
-**Using the trained model:**
-1. Wait for fine-tuning to complete (check status at https://platform.openai.com/finetune)
-2. Once complete, get your fine-tuned model name (e.g., `ft:gpt-4o-mini-2024-...`)
-3. Set environment variable: `set MODEL=ft:gpt-4o-mini-2024-...`
-4. Restart your application
-
-## Adding More Training Examples
-
-Edit `source/data/ai_training/examples.jsonl` and add one example per line:
-
-```json
-{"input": "Your user input here", "tool_call": {"tool": "tool_name", "arguments": {...}}, "lang": "en"}
-```
-
-Then run training again to incorporate the new examples.
-
-## Output Files
-
-Converted training files are saved to `tools/ai_training/output/`:
-- `Modelfile` - For Ollama training
-- `openai_training.jsonl` - For OpenAI fine-tuning
+---
 
 ## Troubleshooting
 
-### "Python is not installed"
-Install Python 3.8+ from https://www.python.org and add it to your PATH.
+| Issue | What to do |
+|-------|------------|
+| `ollama` not found | New terminal after install; or use full path above; or add Ollama to PATH (see step 1). |
+| Connection refused | Ollama must be running (service or `ollama serve`). Check http://localhost:11434 or `ollama list`. |
+| Model not found in app | `ollama list` — confirm `llama3.1-younite` exists. Set `MODEL=llama3.1-younite` before `startstream.bat`. |
+| Wrong or no AI responses | Check console for `[AI]` errors; confirm `MODEL` and provider; retrain and run `ollama create` again. |
+| Invalid JSON in examples | Fix the reported line in `tools/ai_training/data/examples.jsonl`, save, run `starttraining.bat` again. |
 
-### "ollama command not found"
-Install Ollama from https://ollama.ai and ensure it's in your PATH.
+---
 
-### "OPENAI_API_KEY not set"
-Set the environment variable:
-```batch
-set OPENAI_API_KEY=your_key_here
-```
-
-### Training fails
-- Check that your training examples file is valid JSONL
-- Ensure you have enough examples (at least 10-20 recommended)
-- For OpenAI: Check that you have sufficient API credits
-
-## Advanced Usage
-
-### Convert Only (No Training)
-
-To just convert the files without starting training:
+## Quick reference
 
 ```batch
-python tools\ai_training\train.py --convert-only
+REM Fresh machine: install Ollama, then in a NEW terminal:
+ollama pull llama3.1
+
+REM From project root:
+starttraining.bat
+ollama create llama3.1-younite -f kit-app-template-main\tools\ai_training\output\Modelfile
+
+REM Test model
+ollama run llama3.1-younite
+
+REM Run app with your model
+set MODEL=llama3.1-younite
+startstream.bat
 ```
-
-### Custom Paths
-
-```batch
-python tools\ai_training\train.py --examples path\to\examples.jsonl --output-dir path\to\output
-```
-
-### Manual Ollama Training
-
-If automatic training fails, you can create the model manually:
-
-```batch
-ollama create llama3.1-younite -f tools\ai_training\output\Modelfile
-```
-
