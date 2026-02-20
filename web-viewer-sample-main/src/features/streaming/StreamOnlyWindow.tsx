@@ -97,6 +97,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const sceneLoadedTimeoutRef = useRef<number | null>(null);
     // Once we've received scene.loaded once, don't show "waiting for scene" again on reconnect (e.g. resolution change)
     const sceneLoadedOnceRef = useRef(false);
+    // Handlers registered by children (e.g. ChatWidget, InteractionButtons) via onCustomEvent(handler)
+    const customEventHandlersRef = useRef<Array<(event: any) => void>>([]);
 
     // Handle stream started (can fire again after resolution reconnect – don't re-show overlay if scene already loaded)
     const handleStreamStarted = useCallback(() => {
@@ -109,7 +111,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         
         setStreamReady(true);
         setLoadingText(`User ${props.userId} stream connected!`);
-        
+
         // Only show "waiting for scene" overlay on first stream start; after reconnect we keep previous state
         if (!sceneLoadedOnceRef.current) {
             setSceneLoading(true);
@@ -905,6 +907,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         
         // Reset state and restart connection with new key to force remount
         setStreamReady(false);
+        customEventHandlersRef.current = []; // Clear so remounted children (e.g. ChatWidget) register once
         setLoadingText(StreamConfig.source === "local" ? "Retrying connection to local stream..." : `User ${props.userId} retrying connection to stream...`);
         setAppStreamKey(prev => prev + 1);
         
@@ -1004,10 +1007,26 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         } catch {}
     }, []);
     
-    // Combine custom event handlers
-    const combinedHandleCustomEvent = useCallback((event: any) => {
-        handleCustomEvent(event);
-        handleSceneEvents(event);
+    // Combine custom event handlers. Children (ChatWidget, InteractionButtons) register by calling
+    // onCustomEvent(handler); when a real event arrives from Kit, we invoke all registered handlers.
+    // Dedupe by identity so React Strict Mode / double-mount doesn't register the same handler twice (avoids double messages).
+    const combinedHandleCustomEvent = useCallback((eventOrHandler: any) => {
+        if (typeof eventOrHandler === 'function') {
+            const arr = customEventHandlersRef.current;
+            if (!arr.includes(eventOrHandler)) {
+                arr.push(eventOrHandler);
+            }
+            return;
+        }
+        handleCustomEvent(eventOrHandler);
+        handleSceneEvents(eventOrHandler);
+        for (const handler of customEventHandlersRef.current) {
+            try {
+                handler(eventOrHandler);
+            } catch (e) {
+                console.warn('[StreamOnlyWindow] custom event handler error:', e);
+            }
+        }
     }, [handleCustomEvent, handleSceneEvents]);
 
     return (

@@ -302,10 +302,9 @@ Examples:
     
     args = parser.parse_args()
     
-    # Determine paths
+    # Determine paths (training data lives next to this script)
     script_dir = Path(__file__).parent
-    project_root = script_dir.parent.parent
-    data_dir = project_root / "source" / "data" / "ai_training"
+    data_dir = script_dir / "data"
     
     examples_path = args.examples or (data_dir / "examples.jsonl")
     output_dir = args.output_dir or (script_dir / "output")
