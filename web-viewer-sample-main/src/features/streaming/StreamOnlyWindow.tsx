@@ -84,6 +84,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [navmeshMode, setNavmeshMode] = useState<'wheelchair' | 'walking'>('wheelchair'); // NavMesh bake mode
     const [navmeshBaking, setNavmeshBaking] = useState(false); // True while a mode-change rebake is in progress
     const [uiInteractionBoxes, setUiInteractionBoxes] = useState<UiInteractionBoxesUpdate | null>(null);
+    const [triggerZoneNotification, setTriggerZoneNotification] = useState<{ message: string; zoneType: string } | null>(null);
+    const triggerZoneTimerRef = useRef<number | null>(null);
     // Sky controls state - initialized from mastah.usda defaults
     const [timeOfDay, setTimeOfDay] = useState(14.0); // Default 14:00 (2 PM) - good visibility
     const [dayOfYear, setDayOfYear] = useState(100); // Default day 100
@@ -282,6 +284,36 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 } else {
                     // eslint-disable-next-line no-console
                     console.log(`[interactionTriggered] action=${action}`, { interactableId, payload });
+                }
+            } catch {
+                // ignore malformed payloads
+            }
+        }
+
+        // Trigger zone proximity events (Kit -> web)
+        if (event.event_type === 'triggerZoneEntered') {
+            try {
+                const p = event.payload || {};
+                const zoneId = String(p.zoneId || '');
+                const zoneType = String(p.zoneType || 'generic');
+                const zonePayload = (p.payload && typeof p.payload === 'object') ? p.payload : {};
+                const message = String((zonePayload as any).message || `Arrived at ${(zonePayload as any).label || zoneId}`);
+
+                console.log(`[triggerZone] Entered: ${zoneId} (type=${zoneType})`, zonePayload);
+
+                // Show notification
+                if (triggerZoneTimerRef.current) window.clearTimeout(triggerZoneTimerRef.current);
+                setTriggerZoneNotification({ message, zoneType });
+                triggerZoneTimerRef.current = window.setTimeout(() => {
+                    setTriggerZoneNotification(null);
+                    triggerZoneTimerRef.current = null;
+                }, 5000);
+
+                // For navigation arrivals, also stop the spot route and clean up
+                if (zoneType === 'navigation_arrival' && zoneId) {
+                    try { (window as any).sendCustomMessage?.('navmeshRouteStop', { routeId: zoneId }); } catch {}
+                    setActiveSpotRouteId((cur) => (cur === zoneId ? null : cur));
+                    setMovingToSpotId((cur) => (cur === zoneId ? null : cur));
                 }
             } catch {
                 // ignore malformed payloads
@@ -712,10 +744,13 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             setMovingToSpotId(null);
         }
 
-        // Stop the currently active spot route (if any)
+        // Stop the currently active spot route and remove its trigger zone
         if (activeSpotRouteId) {
             try {
                 (window as any).sendCustomMessage?.('navmeshRouteStop', { routeId: activeSpotRouteId });
+            } catch {}
+            try {
+                (window as any).sendCustomMessage?.('triggerZoneRemove', { zoneId: activeSpotRouteId });
             } catch {}
             console.log(`Spot route stopped: ${activeSpotRouteId}`);
         }
@@ -726,7 +761,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             return;
         }
 
-        // Start new spot route
+        // Start new spot route and create trigger zone at destination
         setActiveSpotRouteId(spot.id);
         try {
             (window as any).sendCustomMessage?.('navmeshRouteCalculate', {
@@ -736,6 +771,19 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 drawPath: true,
                 enablePeriodicRecalc: true,
                 startUseGround: true,
+            });
+        } catch {}
+        try {
+            (window as any).sendCustomMessage?.('triggerZoneCreate', {
+                zoneId: spot.id,
+                primPath: spot.primPath,
+                radius: 150.0,
+                zoneType: 'navigation_arrival',
+                oneShot: true,
+                payload: {
+                    label: spot.label,
+                    message: `You have arrived at ${spot.label}`,
+                },
             });
         } catch {}
         console.log(`Spot route started: ${spot.id} -> ${spot.primPath}`);
@@ -885,6 +933,10 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 clearTimeout(trafficDebounceRef.current);
                 trafficDebounceRef.current = null;
             }
+            if (triggerZoneTimerRef.current) {
+                window.clearTimeout(triggerZoneTimerRef.current);
+                triggerZoneTimerRef.current = null;
+            }
         };
     }, [streamReady]);
 
@@ -1019,6 +1071,55 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 {/* Screen-space overlay for iBox_* anchors */}
                 {/* Interaction boxes: hidden during scene load to avoid showing stale/transient boxes */}
                 <InteractionBoxesOverlay update={sceneLoading ? null : uiInteractionBoxes} videoElementId="remote-video" />
+
+                {/* Trigger zone notification toast */}
+                {triggerZoneNotification && (
+                    <div style={{
+                        position: 'absolute',
+                        bottom: 40,
+                        left: '50%',
+                        transform: 'translateX(-50%)',
+                        backgroundColor: 'rgba(0, 0, 0, 0.85)',
+                        color: '#fff',
+                        padding: '14px 28px',
+                        borderRadius: 12,
+                        fontSize: 16,
+                        fontWeight: 500,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 10,
+                        zIndex: 2000,
+                        backdropFilter: 'blur(8px)',
+                        border: '1px solid rgba(118, 185, 0, 0.4)',
+                        boxShadow: '0 4px 24px rgba(0,0,0,0.5)',
+                        animation: 'triggerZoneToastIn 0.3s ease-out',
+                        pointerEvents: 'auto',
+                        maxWidth: '90vw',
+                    }}>
+                        <span style={{ fontSize: 22, lineHeight: 1 }}>
+                            {triggerZoneNotification.zoneType === 'navigation_arrival' ? '\u2714' : '\u26A0'}
+                        </span>
+                        <span>{triggerZoneNotification.message}</span>
+                        <button
+                            onClick={() => setTriggerZoneNotification(null)}
+                            style={{
+                                background: 'none',
+                                border: 'none',
+                                color: 'rgba(255,255,255,0.6)',
+                                fontSize: 18,
+                                cursor: 'pointer',
+                                padding: '0 0 0 8px',
+                                lineHeight: 1,
+                            }}
+                        >{'\u2715'}</button>
+                    </div>
+                )}
+                <style>{`
+                    @keyframes triggerZoneToastIn {
+                        from { opacity: 0; transform: translateX(-50%) translateY(20px); }
+                        to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+                    }
+                `}</style>
 
                 {/* Scene Loading Overlay - shows backend loading phase for clarity and debugging */}
                 {sceneLoading && (
