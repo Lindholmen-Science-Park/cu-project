@@ -87,7 +87,9 @@ class BirdEyeUsdTranslateMover:
                     f /= mag
                     r /= mag
                 base_speed = 10000.0
-                move_speed = float(base_speed) * float(speed_multiplier)
+                # 4x overall speed in bird's-eye view (WASD, joystick, touch-drag pan).
+                bird_eye_speed_multiplier = 4.0
+                move_speed = float(base_speed) * float(speed_multiplier) * float(bird_eye_speed_multiplier)
                 delta = (forward_dir * (f * move_speed * float(dt))) + (right_dir * (r * move_speed * float(dt)))
                 new_pos = Gf.Vec3d(
                     float(cur_local[0] + delta[0]),

@@ -98,35 +98,20 @@ class KeyboardMouseInput:
             self._mouse_sub_id = None
 
     def _on_mouse_event(self, e: ci.MouseEvent):
-        """Enable pointer lock/mouse capture for mouselook on RMB; accumulate deltas."""
+        """Accumulate mouse deltas for look. Scroll and RMB are disabled (handled by viewport_safety)."""
         if not self._input:
             return 0
+        # Right/middle mouse and scroll are disabled for streaming: point-and-click / touch look only.
+        # Swallow so viewport never gets them; camera bindings also disable these gestures.
         try:
-            import omni.kit.viewport.utility as vp_utils, omni.appwindow as aw
-
-            vp = vp_utils.get_active_viewport()
-            win = aw.get_default_app_window()
-            if e.type == ci.MouseEventType.RIGHT_BUTTON_DOWN and vp:
-                try:
-                    if hasattr(vp, "set_mouse_capture"):
-                        vp.set_mouse_capture(True)
-                    if hasattr(vp, "set_mouse_input_enabled"):
-                        vp.set_mouse_input_enabled(True)
-                    if hasattr(vp, "set_keyboard_input_enabled"):
-                        vp.set_keyboard_input_enabled(True)
-                    if hasattr(win, "set_cursor_visible"):
-                        win.set_cursor_visible(False)
-                except Exception:
-                    pass
+            if e.type in (
+                ci.MouseEventType.RIGHT_BUTTON_DOWN,
+                ci.MouseEventType.RIGHT_BUTTON_UP,
+                ci.MouseEventType.MIDDLE_BUTTON_DOWN,
+                ci.MouseEventType.MIDDLE_BUTTON_UP,
+            ):
                 return 0
-            if e.type == ci.MouseEventType.RIGHT_BUTTON_UP and vp:
-                try:
-                    if hasattr(vp, "set_mouse_capture"):
-                        vp.set_mouse_capture(False)
-                    if hasattr(win, "set_cursor_visible"):
-                        win.set_cursor_visible(True)
-                except Exception:
-                    pass
+            if getattr(ci.MouseEventType, "SCROLL", None) is not None and e.type == getattr(ci.MouseEventType, "SCROLL", -1):
                 return 0
         except Exception:
             pass

@@ -77,8 +77,55 @@ class ViewportSafetyExtension(omni.ext.IExt):
             # Immediately clear any selection changes
             self._setup_selection_clearer()
 
+            # Disable scroll, RMB, and MMB camera controls so point-and-click
+            # (left click / touch drag) is the only look; avoids camera rotation conflicts.
+            self._disable_scroll_and_mouse_camera_gestures()
+
         except Exception as e:
             print(f"[viewport_safety] error disabling manipulators: {e}")
+
+    def _disable_scroll_and_mouse_camera_gestures(self):
+        """
+        Disable viewport scroll (zoom), right-mouse (look/orbit), and middle-mouse (pan)
+        so only point-and-click / touch look drive the camera. Removes gesture keys
+        entirely (empty string causes "Unparsable binding" errors).
+        """
+        try:
+            import carb.settings as carb_settings
+
+            settings = self._settings if self._settings else carb_settings.get_settings()
+            if not settings:
+                return
+
+            bindings_path = "/exts/omni.kit.viewport.window/bindings/camera"
+            current = settings.get(bindings_path)
+            if current is None:
+                current = {}
+
+            custom = dict(current)
+
+            # Remove scroll zoom (setting to "" causes "Unparsable binding").
+            custom.pop("ZoomScrollGesture", None)
+
+            # Remove RMB gestures so right mouse does nothing.
+            for key in ("LookGesture", "ZoomGesture", "FlightSpeedGesture", "FlightMode"):
+                val = custom.get(key)
+                if val and "RightButton" in str(val):
+                    custom.pop(key, None)
+
+            # Remove MMB (middle-mouse) so pan/look with middle button is disabled.
+            if custom.get("PanGesture") and "MiddleButton" in str(custom.get("PanGesture", "")):
+                custom.pop("PanGesture", None)
+            for key in ("LookGesture", "TumbleGesture"):
+                val = custom.get(key)
+                if val and "MiddleButton" in str(val):
+                    custom.pop(key, None)
+
+            settings.set(bindings_path, custom)
+            settings.set("/persistent" + bindings_path, custom)
+            print("[viewport_safety] disabled scroll, RMB, and MMB camera gestures (bindings updated)")
+        except Exception as e:
+            print(f"[viewport_safety] could not disable camera gestures: {e}")
 
     def _apply_disable_selection(self, get_active_viewport, disable_selection):
         """
