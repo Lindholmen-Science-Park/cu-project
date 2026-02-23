@@ -215,7 +215,7 @@ class PlayerCoreExtension(omni.ext.IExt):
             print(f"[player_core] mode change CCT toggle failed: {e}")
 
     def _on_auto_move_complete(self, route_id: str, reason: str):
-        """Notify web UI when auto-move stops (arrival or cancellation)."""
+        """Notify web UI when auto-move stops (arrival or cancellation). Clear path spheres when arrived so point-click trail is removed and does not linger when user then requests e.g. path to seats."""
         try:
             from younite.messaging_core_extension.message_utils import dispatch_to_events2
             dispatch_to_events2("autoMoveStatus", {
@@ -223,6 +223,8 @@ class PlayerCoreExtension(omni.ext.IExt):
                 "active": False,
                 "reason": reason,
             })
+            if reason == "arrived" and route_id:
+                dispatch_to_events2("navmeshRouteStop", {"routeId": route_id})
         except Exception as e:
             print(f"[player_core] autoMoveStatus dispatch failed: {e}")
 
