@@ -111,6 +111,9 @@ interface UIControlsProps {
     // Fixed (scene) camera view — watch-only, no movement. null = off.
     activeFixedCamera: string | null;
     onFixedCameraChange: (cameraId: string | null) => void;
+    // Camera area debug cubes
+    cameraAreaCubesVisible?: boolean;
+    onCameraAreaCubesToggle?: () => void;
 }
 
 const UIControls: React.FC<UIControlsProps> = ({ 
@@ -152,6 +155,8 @@ const UIControls: React.FC<UIControlsProps> = ({
     onPeopleToggle,
     activeFixedCamera,
     onFixedCameraChange,
+    cameraAreaCubesVisible = false,
+    onCameraAreaCubesToggle,
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [movementSpeed, setMovementSpeed] = useState(1.0); // Default speed multiplier
@@ -412,6 +417,7 @@ const UIControls: React.FC<UIControlsProps> = ({
                             </div>
                         </div>
 
+
                         {/* Environment Controls (collapsible) */}
                         <div className="controls-menu-section">
                             <button
@@ -621,6 +627,36 @@ const UIControls: React.FC<UIControlsProps> = ({
                                 Watch from a fixed camera. Movement disabled until you switch back to Off.
                             </p>
                         </div>
+
+                        {/* Camera Coverage Areas Toggle */}
+                        {onCameraAreaCubesToggle && (
+                        <div className="controls-menu-section">
+                            <h3 className="controls-menu-title">Camera Coverage</h3>
+                            <div className="control-mode-toggle">
+                                <button
+                                    className={`control-mode-btn ${!cameraAreaCubesVisible ? 'active' : ''}`}
+                                    onClick={() => {
+                                        if (cameraAreaCubesVisible) onCameraAreaCubesToggle();
+                                        setIsMenuOpen(false);
+                                    }}
+                                >
+                                    Off
+                                </button>
+                                <button
+                                    className={`control-mode-btn ${cameraAreaCubesVisible ? 'active' : ''}`}
+                                    onClick={() => {
+                                        if (!cameraAreaCubesVisible) onCameraAreaCubesToggle();
+                                        setIsMenuOpen(false);
+                                    }}
+                                >
+                                    Show Areas
+                                </button>
+                            </div>
+                            <p className="controls-menu-hint">
+                                Show coloured coverage areas for each fixed camera.
+                            </p>
+                        </div>
+                        )}
 
                         {/* Movement Speed Controls */}
                         <div className="controls-menu-section">

@@ -90,6 +90,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [navmeshMode, setNavmeshMode] = useState<'wheelchair' | 'walking'>('wheelchair'); // NavMesh bake mode
     const [navmeshBaking, setNavmeshBaking] = useState(false); // True while a mode-change rebake is in progress
     const [activeFixedCamera, setActiveFixedCamera] = useState<string | null>(null); // Scene camera view (watch-only): null = off, else camera id
+    const [cameraAreaCubesVisible, setCameraAreaCubesVisible] = useState(false); // Debug: show camera navmesh area cubes
     const [uiInteractionBoxes, setUiInteractionBoxes] = useState<UiInteractionBoxesUpdate | null>(null);
     const [interactionPointDefs, setInteractionPointDefs] = useState<InteractionPointDef[]>([]);
     const [triggerZoneNotification, setTriggerZoneNotification] = useState<{ message: string; zoneType: string } | null>(null);
@@ -636,6 +637,14 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         (window as any).sendCustomMessage?.(message.event_type, message.payload);
         console.log('People toggle message sent:', message);
     }, [peopleVisible]);
+
+    // Camera area debug cubes toggle
+    const handleCameraAreaCubesToggle = useCallback(() => {
+        const newState = !cameraAreaCubesVisible;
+        setCameraAreaCubesVisible(newState);
+        (window as any).sendCustomMessage?.('showNavmeshCameraAreasRequest', { visible: newState });
+        console.log(`Camera area cubes ${newState ? 'shown' : 'hidden'}`);
+    }, [cameraAreaCubesVisible]);
 
     // Sky control handlers
     const handleTimeOfDayChange = useCallback((time: number) => {
@@ -1322,6 +1331,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onPeopleToggle={handlePeopleToggle}
                     activeFixedCamera={activeFixedCamera}
                     onFixedCameraChange={handleFixedCameraChange}
+                    cameraAreaCubesVisible={cameraAreaCubesVisible}
+                    onCameraAreaCubesToggle={handleCameraAreaCubesToggle}
                 />
                 
                 {/* Joystick Widgets - Left: movement, Right: look/camera (mobile view) */}

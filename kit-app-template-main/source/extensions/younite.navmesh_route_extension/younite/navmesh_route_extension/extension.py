@@ -30,7 +30,15 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 try:
                     payload = normalize_event_payload(getattr(evt, "payload", None) or {})
                     if bool(payload.get("success", True)):
-                        print("[navmesh_route] Player ready -> ensuring navmesh is baked for point-and-click...")
+                        print("[navmesh_route] Player ready -> creating camera area debug cubes + ensuring navmesh baked...")
+                        try:
+                            from .scripts.camera_navmesh_areas import ensure_camera_area_cubes, set_camera_area_cubes_visible
+                            created = ensure_camera_area_cubes()
+                            if created:
+                                set_camera_area_cubes_visible(False)
+                                print(f"[navmesh_route] Camera area cubes created (hidden): {created}")
+                        except Exception as ce:
+                            print(f"[navmesh_route] Camera area cube creation failed (non-fatal): {ce}")
                         asyncio.ensure_future(self._svc.ensure_navmesh_ready())
                 except Exception as e:
                     print(f"[navmesh_route] Pre-bake trigger failed: {e}")
@@ -167,6 +175,20 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 kit_app.register_event_alias(carb.events.type_from_string("navmeshModeSet"), "navmeshModeSet")
             except Exception:
                 pass
+            try:
+                kit_app.register_event_alias(carb.events.type_from_string("showNavmeshCameraAreasRequest"), "showNavmeshCameraAreasRequest")
+            except Exception:
+                pass
+
+            def _on_show_camera_areas(evt):
+                try:
+                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    visible = bool(payload.get("visible", True))
+                    from .scripts.camera_navmesh_areas import set_camera_area_cubes_visible
+                    set_camera_area_cubes_visible(visible)
+                    print(f"[navmesh_route] Camera area cubes visibility: {visible}")
+                except Exception as e:
+                    print(f"[navmesh_route] showNavmeshCameraAreasRequest failed: {e}")
 
             self._subs.append(
                 ed.observe_event(
@@ -197,6 +219,14 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     observer_name="younite.navmesh_route_extension/navmeshModeSet",
                     event_name="navmeshModeSet",
                     on_event=_on_mode_set,
+                    order=0,
+                )
+            )
+            self._subs.append(
+                ed.observe_event(
+                    observer_name="younite.navmesh_route_extension/showNavmeshCameraAreasRequest",
+                    event_name="showNavmeshCameraAreasRequest",
+                    on_event=_on_show_camera_areas,
                     order=0,
                 )
             )
