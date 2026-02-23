@@ -2,7 +2,7 @@ import omni.ext
 
 
 PEOPLE_PRIM_PATH = "/World/test_people"
-TRAFFIC_PEOPLE_PRIM_PATH = "/World/peoples_test_02"
+TRAFFIC_PEOPLE_PRIM_PATH = "/World/cctv1_crowd"
 
 
 class PeopleToggleExtension(omni.ext.IExt):
@@ -14,7 +14,7 @@ class PeopleToggleExtension(omni.ext.IExt):
     (default = off) and toggles visibility on demand.
     Visibility is NOT baked into the USDA so Composer can always see them.
 
-    Additionally manages traffic-density people (/World/peoples_test_02):
+    Additionally manages traffic-density people (/World/cctv1_crowd):
     the slider sends peopleDensityUpdate with a density value (1-15) and
     this extension shows a proportional number of child prims.
     """

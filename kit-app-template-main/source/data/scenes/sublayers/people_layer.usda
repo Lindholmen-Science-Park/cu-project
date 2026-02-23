@@ -90,149 +90,6 @@ over "World"
         }
     }
 
-    def "peoples_test_02" (
-        prepend payload = @../../Assets/People/PeopleStanding/peoples_test_02.usd@
-    )
-    {
-        double xformOp:rotateX:unitsResolve = -90
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (425868.9142714149, 2465.700036741793, 211770.60979186502)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
-
-        over "Gala_ani_cwom0303m4_ANI_00809_AnimSequence"
-        {
-            float3 xformOp:rotateXYZ = (0, 0, 0)
-            float3 xformOp:scale = (1, 1, 1)
-            double3 xformOp:translate = (265.2353543381323, 45.101520905358484, -202.28369293645983)
-            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-        }
-
-        over "Gala_ani_cman21065m4_ANI_00804_AnimSequence" (
-            active = true
-        )
-        {
-            float3 xformOp:rotateXYZ = (0, 0, 0)
-            float3 xformOp:scale = (1, 1, 1)
-            double3 xformOp:translate = (290.25861507229274, 284.95205646238173, -202.67063675779627)
-            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-        }
-
-        over "Gala_ani_cman20003m4_ANI_00797_AnimSequence"
-        {
-            float3 xformOp:rotateXYZ = (0, 0, 0)
-            float3 xformOp:scale = (1, 1, 1)
-            double3 xformOp:translate = (287.6865955898538, 177.25135948433308, -202.40604912856497)
-            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-        }
-
-        over "Gala_ani_cwom21078m4_ANI_00803_AnimSequence" (
-            active = true
-        )
-        {
-            float3 xformOp:rotateXYZ = (0, 0, 0)
-            float3 xformOp:scale = (1, 1, 1)
-            double3 xformOp:translate = (190.39589141559554, 213.05456644718652, -203.73613732393324)
-            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-        }
-
-        over "Gala_ani_shp0010m4_ANI_00808_AnimSequence"
-        {
-            float3 xformOp:rotateXYZ = (0, 0, 0)
-            float3 xformOp:scale = (1, 1, 1)
-            double3 xformOp:translate = (104.45023766427767, 266.98994646643405, -203.5827536112547)
-            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-        }
-
-        over "Gala_ani_bman0308m4_00791_AnimSequence" (
-            active = true
-        )
-        {
-            float3 xformOp:rotateXYZ = (0, 0, 0)
-            float3 xformOp:scale = (1, 1, 1)
-            double3 xformOp:translate = (144.25589153869078, 369.74099205742823, -203.3668367217756)
-            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-        }
-
-        over "Gala_ani_bman0308m4_ANI_00800_AnimSequence"
-        {
-            float3 xformOp:rotateXYZ = (0, 0, 0)
-            float3 xformOp:scale = (1, 1, 1)
-            double3 xformOp:translate = (227.2965559894801, 304.53053394300514, -202.79211562770706)
-            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-        }
-
-        over "Gala_ani_bman21066m4_ANI_00779_AnimSequence" (
-            active = true
-        )
-        {
-            float3 xformOp:rotateXYZ = (0, 0, 0)
-            float3 xformOp:scale = (1, 1, 1)
-            double3 xformOp:translate = (554.8802370721241, 354.5944716151571, -203.14520439251828)
-            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-        }
-
-        over "Gala_ani_bwom0302m4_ANI_00785_AnimSequence" (
-            active = true
-        )
-        {
-            float3 xformOp:rotateXYZ = (0, 0, 0)
-            float3 xformOp:scale = (1, 1, 1)
-            double3 xformOp:translate = (55.42704221972963, 386.3971947290411, -202.63590825810434)
-            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-        }
-
-        over "Gala_ani_bwom0318m4_ANI_00795_AnimSequence"
-        {
-            float3 xformOp:rotateXYZ = (0, 0, 0)
-            float3 xformOp:scale = (1, 1, 1)
-            double3 xformOp:translate = (237.18989835778484, 369.54217731946846, -204.29233227910981)
-            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-        }
-
-        over "Gala_ani_bwom0323m4_ANI_00790_AnimSequence" (
-            active = true
-        )
-        {
-            float3 xformOp:rotateXYZ = (0, 0, 0)
-            float3 xformOp:scale = (1, 1, 1)
-            double3 xformOp:translate = (368.1611609531101, 315.6125713834481, -209.45459240202308)
-            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-        }
-
-        over "Gala_ani_bwom0324m4_ANI_00794_AnimSequence"
-        {
-            float3 xformOp:rotateXYZ = (0, 0, 0)
-            float3 xformOp:scale = (1, 1, 1)
-            double3 xformOp:translate = (328.5129115941818, 387.2922946988838, -202.15056090579446)
-            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-        }
-
-        over "Gala_ani_bwom0326m4_ANI_00806_AnimSequence"
-        {
-            float3 xformOp:rotateXYZ = (0, 0, 0)
-            float3 xformOp:scale = (1, 1, 1)
-            double3 xformOp:translate = (66.22706826694775, 169.92177921172697, -204.05535560377484)
-            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-        }
-
-        over "Gala_ani_bwom0410m4_ANI_00805_AnimSequence"
-        {
-            float3 xformOp:rotateXYZ = (0, 0, 0)
-            float3 xformOp:scale = (1, 1, 1)
-            double3 xformOp:translate = (431.62879678281024, 389.8786684770603, -202.15618784440358)
-            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-        }
-
-        over "Gala_ani_ewom0312m4_ANI_00796_AnimSequence"
-        {
-            float3 xformOp:rotateXYZ = (0, 0, 0)
-            float3 xformOp:scale = (1, 1, 1)
-            double3 xformOp:translate = (228.1819091004436, 432.86769222459407, -201.8472386906551)
-            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-        }
-    }
-
     over "Gala_ani_cwom0303m4_ANI_00809_AnimSequence"
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
@@ -240,11 +97,291 @@ over "World"
         double3 xformOp:translate = (265.2353543381323, 45.101520905358484, -202.28369293645983)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
+
+    def Xform "cctv1_crowd"
+    {
+        double3 xformOp:rotateXYZ = (0, 57.645413805153225, 0)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (427361.7252507436, 2261.7764330785276, 212292.4341318499)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+
+        def "char_03_cman20003m4_ANI_00797" (
+            prepend payload = @../../Assets/People/PeopleStanding/characters/char_03_cman20003m4_ANI_00797.usda@
+        )
+        {
+            float3 xformOp:rotateXYZ = (-86.441414, 0, 0)
+            float3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (-703.5891378441011, -76.16278944655323, -206.15931506117704)
+            double3 xformOp:translate:pivot = (724.9168498357176, 167.82960750118946, -89.06220510528874)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+        }
+
+        def "char_05_shp0010m4_ANI_00808" (
+            prepend payload = @../../Assets/People/PeopleStanding/characters/char_05_shp0010m4_ANI_00808.usda@
+        )
+        {
+            float3 xformOp:rotateXYZ = (-93.14425, 0, 0)
+            float3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (-510.5337819790002, -167.42415836926102, -263.37316749911406)
+            double3 xformOp:translate:pivot = (692.2539130643127, 256.80010995612247, -110.84119462390663)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+
+            over "Gala_ani_shp0010m4_ANI_00808_AnimSequence"
+            {
+                float3 xformOp:rotateXYZ = (-4.2339687, -2.9495525, 110.28736)
+                float3 xformOp:scale = (1, 1, 1)
+                double3 xformOp:translate = (430.29598050913773, 141.2483613229415, -205.28892482487026)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+            }
+        }
+
+        def "char_07_bman0308m4_ANI_00800" (
+            prepend payload = @../../Assets/People/PeopleStanding/characters/char_07_bman0308m4_ANI_00800.usda@
+        )
+        {
+            float3 xformOp:rotateXYZ = (-86.14468, 0, 0)
+            float3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (-704.6603733401862, 370.0725878798271, -362.06623529961325)
+            double3 xformOp:translate:pivot = (688.7921194204828, -288.2736246752611, -102.70174142423093)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+
+            over "Gala_ani_bman0308m4_ANI_00800_AnimSequence"
+            {
+                float3 xformOp:rotateXYZ = (0, 0, 0)
+                float3 xformOp:scale = (1, 1, 1)
+                double3 xformOp:translate = (847.1732829143293, -279.56808117136825, -182.01867269096329)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+            }
+        }
+
+        def "char_10_bwom0318m4_ANI_00795" (
+            prepend payload = @../../Assets/People/PeopleStanding/characters/char_10_bwom0318m4_ANI_00795.usda@
+        )
+        {
+            float3 xformOp:rotateXYZ = (-98.26235, 0, 0)
+            float3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (-775.9759976649657, 412.6164768438266, -432.5362547702389)
+            double3 xformOp:translate:pivot = (666.6494181481539, -326.74984595920296, -119.59992800894543)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+        }
+
+        def "char_12_bwom0324m4_ANI_00794" (
+            prepend payload = @../../Assets/People/PeopleStanding/characters/char_12_bwom0324m4_ANI_00794.usda@
+        )
+        {
+            float3 xformOp:rotateXYZ = (0, 0, 0)
+            float3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (-343.68032893695636, -1.1368683772161603e-13, -274.4188160931445)
+            double3 xformOp:translate:pivot = (246.31435314088594, 88.1980873997519, -204.37796126658932)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+
+            over "Gala_ani_bwom0324m4_ANI_00794_AnimSequence"
+            {
+                float3 xformOp:rotateXYZ = (-85.12113, 0, 0)
+                float3 xformOp:scale = (1, 1, 1)
+                double3 xformOp:translate = (246.69815364747774, 1.9049360241219802, -217.92430270108161)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+            }
+        }
+
+        def "char_13_bwom0326m4_ANI_00806" (
+            prepend payload = @../../Assets/People/PeopleStanding/characters/char_13_bwom0326m4_ANI_00806.usda@
+        )
+        {
+            float3 xformOp:rotateXYZ = (-84.180664, 0, 0)
+            float3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (-827.1778780277818, 273.4609381363216, -274.9195191380859)
+            double3 xformOp:translate:pivot = (710.4264496786636, -186.86733184188233, -140.27110607695067)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+        }
+
+        def "char_14_bwom0410m4_ANI_00805" (
+            prepend payload = @../../Assets/People/PeopleStanding/characters/char_14_bwom0410m4_ANI_00805.usda@
+        )
+        {
+            float3 xformOp:rotateXYZ = (-95.133316, 0, 0)
+            float3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (-833.3547096657567, -124.24965291235094, -220.23739127197769)
+            double3 xformOp:translate:pivot = (701.5053165322752, 212.06074992610047, -138.46492438510177)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+        }
+
+        def "char_15_ewom0312m4_ANI_00796" (
+            prepend payload = @../../Assets/People/PeopleStanding/characters/char_15_ewom0312m4_ANI_00796.usda@
+        )
+        {
+            float3 xformOp:rotateXYZ = (-90.46377, 0, 0)
+            float3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (-982.5339817588683, 460.1979880719982, -497.30086500314064)
+            double3 xformOp:translate:pivot = (645.101929386321, -373.8709467534527, -108.64607074073865)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+
+            over "Gala_ani_ewom0312m4_ANI_00796_AnimSequence"
+            {
+                float3 xformOp:rotateXYZ = (0, 0, 0)
+                float3 xformOp:scale = (1, 1, 1)
+                double3 xformOp:translate = (795.1401503190864, -441.45887990904157, -194.51281632072846)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+            }
+        }
+
+        def "char_03_cman20003m4_ANI_798" (
+            prepend payload = @../../Assets/People/PeopleStanding/characters/char_03_cman20003m4_ANI_00797.usda@
+        )
+        {
+            float3 xformOp:rotateXYZ = (-86.441414, -99.11378, 5.684342e-14)
+            float3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (-600.359183442255, -76.16278944690248, -476.64690778905424)
+            double3 xformOp:translate:pivot = (724.9168498357176, 167.82960750118946, -89.06220510528874)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+
+            over "Gala_ani_cman20003m4_ANI_00797_AnimSequence"
+            {
+                float3 xformOp:rotateXYZ = (0, 0, 0)
+                float3 xformOp:scale = (1, 1, 1)
+                double3 xformOp:translate = (920.7651572802279, 159.10380476078717, -180.1897154827093)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+            }
+        }
+
+        def "char_05_shp0010m4_ANI_809" (
+            prepend payload = @../../Assets/People/PeopleStanding/characters/char_05_shp0010m4_ANI_00808.usda@
+        )
+        {
+            float3 xformOp:rotateXYZ = (-93.14425, -82.99306, -8.526513e-14)
+            float3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (-547.3055655845674, -169.96342168003594, -317.82040438230615)
+            double3 xformOp:translate:pivot = (692.2539130643127, 256.80010995612247, -110.84119462390663)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+
+            over "Gala_ani_shp0010m4_ANI_00808_AnimSequence"
+            {
+                float3 xformOp:rotateXYZ = (0, 0, 0)
+                float3 xformOp:scale = (1, 1, 1)
+                double3 xformOp:translate = (579.5025981366343, 161.84163164458005, -204.15768187410504)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+            }
+        }
+
+        def "char_07_bman0308m4_ANI_801" (
+            prepend payload = @../../Assets/People/PeopleStanding/characters/char_07_bman0308m4_ANI_00800.usda@
+        )
+        {
+            float3 xformOp:rotateXYZ = (-86.14468, 107.68536, 0)
+            float3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (-768.2670433303574, 370.0725878798853, -698.4202887622359)
+            double3 xformOp:translate:pivot = (688.7921194204828, -288.2736246752611, -102.70174142423093)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+
+            over "Gala_ani_bman0308m4_ANI_00800_AnimSequence"
+            {
+                float3 xformOp:rotateXYZ = (0, 0, 0)
+                float3 xformOp:scale = (1, 1, 1)
+                double3 xformOp:translate = (583.1984956441447, -172.36984661465976, -189.24274363419318)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+            }
+        }
+
+        def "char_10_bwom0318m4_ANI_796" (
+            prepend payload = @../../Assets/People/PeopleStanding/characters/char_10_bwom0318m4_ANI_00795.usda@
+        )
+        {
+            float3 xformOp:rotateXYZ = (-98.26235, -234.53961, 0)
+            float3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (-853.936971080082, 412.6164768437775, -19.055102501966758)
+            double3 xformOp:translate:pivot = (666.6494181481539, -326.74984595920296, -119.59992800894543)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+
+            over "Gala_ani_bwom0318m4_ANI_00795_AnimSequence"
+            {
+                float3 xformOp:rotateXYZ = (0, 0, 0)
+                float3 xformOp:scale = (1, 1, 1)
+                double3 xformOp:translate = (594.4988524276996, -525.1478682007291, -233.94576954385775)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+            }
+        }
+
+        def "char_12_bwom0324m4_ANI_795" (
+            prepend payload = @../../Assets/People/PeopleStanding/characters/char_12_bwom0324m4_ANI_00794.usda@
+        )
+        {
+            float3 xformOp:rotateXYZ = (0, -87.04124, 0)
+            float3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (-174.90764888050035, -1.1368683772161603e-13, 8.437566023967435)
+            double3 xformOp:translate:pivot = (246.31435314088594, 88.1980873997519, -204.37796126658932)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+
+            over "Gala_ani_bwom0324m4_ANI_00794_AnimSequence"
+            {
+                float3 xformOp:rotateXYZ = (-85.12113, 0, 0)
+                float3 xformOp:scale = (1, 1, 1)
+                double3 xformOp:translate = (246.69815364747774, 1.9049360241219802, -217.92430270108161)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+            }
+        }
+
+        def "char_13_bwom0326m4_ANI_807" (
+            prepend payload = @../../Assets/People/PeopleStanding/characters/char_13_bwom0326m4_ANI_00806.usda@
+        )
+        {
+            float3 xformOp:rotateXYZ = (-84.180664, 149.90417, 0)
+            float3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (-1004.6148418171797, 275.8706545538139, -619.8602259994659)
+            double3 xformOp:translate:pivot = (710.4264496786636, -186.86733184188233, -140.27110607695067)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+
+            over "Gala_ani_bwom0326m4_ANI_00806_AnimSequence"
+            {
+                float3 xformOp:rotateXYZ = (0, 0, 0)
+                float3 xformOp:scale = (1, 1, 1)
+                double3 xformOp:translate = (469.72070132149383, -129.10521607018018, -232.32128313627345)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+            }
+        }
+
+        def "char_14_bwom0410m4_ANI_806" (
+            prepend payload = @../../Assets/People/PeopleStanding/characters/char_14_bwom0410m4_ANI_00805.usda@
+        )
+        {
+            float3 xformOp:rotateXYZ = (-99.90445, -58.655846, 8.481746)
+            float3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (-933.7390590791474, -124.24965291229546, -665.1208864629734)
+            double3 xformOp:translate:pivot = (701.5053165322752, 212.06074992610047, -138.46492438510177)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+
+            over "Gala_ani_bwom0410m4_ANI_00805_AnimSequence"
+            {
+                float3 xformOp:rotateXYZ = (0, 0, 0)
+                float3 xformOp:scale = (1, 1, 1)
+                double3 xformOp:translate = (937.355836688017, 290.04914969208767, -238.2104159595765)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+            }
+        }
+
+        def "char_15_ewom0312m4_ANI_797" (
+            prepend payload = @../../Assets/People/PeopleStanding/characters/char_15_ewom0312m4_ANI_00796.usda@
+        )
+        {
+            float3 xformOp:rotateXYZ = (-90.46377, 0, 0)
+            float3 xformOp:scale = (1, 1, 1)
+            double3 xformOp:translate = (-530.2976240767166, 460.1979880719982, -497.30086500314064)
+            double3 xformOp:translate:pivot = (645.101929386321, -373.8709467534527, -108.64607074073865)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
+
+            over "Gala_ani_ewom0312m4_ANI_00796_AnimSequence"
+            {
+                float3 xformOp:rotateXYZ = (0, 0, 0)
+                float3 xformOp:scale = (1, 1, 1)
+                double3 xformOp:translate = (596.1381736985641, -559.3222248250677, -195.4668559136485)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+            }
+        }
+    }
 }
 
 over "OmniverseKit_Persp"
 {
-    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -2348.1689182691066)
+    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -22473.718359769002)
 }
 
 over "Render"
