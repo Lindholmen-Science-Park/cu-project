@@ -35,6 +35,8 @@ class FeatureCommandsService:
 
             _observe("fogControlRequest", self._on_fog_control)
             _observe("cameraViewSwitchRequest", self._on_camera_view_switch)
+            _observe("fixedCameraSwitchRequest", self._on_fixed_camera_switch)
+            _observe("fixedCameraExitRequest", self._on_fixed_camera_exit)
             _observe("resetStage", self._on_reset_stage)
             _observe("teleportToSpawnpoint", self._on_spawnpoint_teleport)
             _observe("chat.moveToSpawnpoint", self._on_spawnpoint_teleport)
@@ -77,9 +79,38 @@ class FeatureCommandsService:
         except Exception:
             pass
 
+    def _on_fixed_camera_switch(self, event):
+        """Switch viewport to a scene camera (watch-only). Payload: cameraPrimPath or cameraId (e.g. camera_vip_entrance)."""
+        try:
+            if not self._camera:
+                return
+            from younite.messaging_core_extension.message_utils import normalize_event_payload
+            from .world_conventions import WORLD_ROOT_PATH
+            payload = normalize_event_payload(getattr(event, "payload", None) or {})
+            path = str(payload.get("cameraPrimPath") or "").strip()
+            if not path:
+                camera_id = str(payload.get("cameraId") or "").strip()
+                if camera_id:
+                    path = f"{WORLD_ROOT_PATH.rstrip('/')}/{camera_id.lstrip('/')}"
+            if path:
+                self._camera.switch_to_fixed_camera(path)
+        except Exception:
+            pass
+
+    def _on_fixed_camera_exit(self, event):
+        """Restore viewport to player camera and re-enable movement."""
+        try:
+            if not self._camera:
+                return
+            self._camera.exit_fixed_camera()
+        except Exception:
+            pass
+
     def _on_reset_stage(self, _event):
         try:
             if self._camera:
+                if self._camera.is_fixed_camera_active():
+                    self._camera.exit_fixed_camera()
                 self._camera.reset_camera()
         except Exception:
             pass

@@ -89,6 +89,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [movingToSpotId, setMovingToSpotId] = useState<string | null>(null); // Spot the player is currently auto-moving toward
     const [navmeshMode, setNavmeshMode] = useState<'wheelchair' | 'walking'>('wheelchair'); // NavMesh bake mode
     const [navmeshBaking, setNavmeshBaking] = useState(false); // True while a mode-change rebake is in progress
+    const [activeFixedCamera, setActiveFixedCamera] = useState<string | null>(null); // Scene camera view (watch-only): null = off, else camera id
     const [uiInteractionBoxes, setUiInteractionBoxes] = useState<UiInteractionBoxesUpdate | null>(null);
     const [interactionPointDefs, setInteractionPointDefs] = useState<InteractionPointDef[]>([]);
     const [triggerZoneNotification, setTriggerZoneNotification] = useState<{ message: string; zoneType: string } | null>(null);
@@ -212,6 +213,16 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         if (event.event_type === 'peopleToggleStatus') {
             setPeopleVisible(event.payload.enabled === true);
             console.log(`People: enabled=${event.payload.enabled}`);
+        }
+
+        // Fixed camera status (Kit -> web sync)
+        if (event.event_type === 'fixedCameraStatus') {
+            const p = event.payload || {};
+            if (p.active === true && p.cameraId) {
+                setActiveFixedCamera(p.cameraId);
+            } else {
+                setActiveFixedCamera(null);
+            }
         }
 
         // Handle camera data visualization statistics
@@ -388,6 +399,32 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         (window as any).sendCustomMessage?.(message.event_type, message.payload);
         console.log(`Camera switch message sent:`, message);
     }, []);
+
+    // Fixed (scene) camera: watch-only view; movement disabled until Off
+    const handleFixedCameraChange = useCallback((cameraId: string | null) => {
+        setActiveFixedCamera(cameraId);
+        if (!cameraId || cameraId === '') {
+            (window as any).sendCustomMessage?.('fixedCameraExitRequest', {});
+            // Restore movement mode
+            const movementMode = controlMode === 'pointClick' ? 'pointClick' : controlMode === 'wasd' ? 'wasd' : 'mobileJoystick';
+            (window as any).sendCustomMessage?.('navigationStateSet', {
+                movementMode,
+                navigationEnabled: true,
+                drawPath: true,
+                autoMove: true,
+                routeId: 'player',
+            });
+        } else {
+            (window as any).sendCustomMessage?.('fixedCameraSwitchRequest', { cameraId });
+            (window as any).sendCustomMessage?.('navigationStateSet', {
+                movementMode: 'disabled',
+                navigationEnabled: false,
+                drawPath: false,
+                autoMove: false,
+                routeId: 'player',
+            });
+        }
+    }, [controlMode]);
 
     // Handle physics change
     const handlePhysicsChange = useCallback(async (physicsState: PhysicsState) => {
@@ -990,6 +1027,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 sceneLoadedOnceRef.current = true;
                 setUiInteractionBoxes(null);
                 setSceneLoading(false);
+                setActiveFixedCamera(null); // Clear fixed camera view on new scene
                 setLoadingPhase({ phase: 'ready', message: 'Ready' });
                 // Send default point-and-click navigation state on scene load
                 try {
@@ -1275,6 +1313,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onNavmeshModeChange={handleNavmeshModeChange}
                     peopleVisible={peopleVisible}
                     onPeopleToggle={handlePeopleToggle}
+                    activeFixedCamera={activeFixedCamera}
+                    onFixedCameraChange={handleFixedCameraChange}
                 />
                 
                 {/* Joystick Widgets - Left: movement, Right: look/camera (mobile view) */}

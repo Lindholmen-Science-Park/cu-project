@@ -4,12 +4,15 @@ from pxr import Usd, UsdGeom, Gf
 from ..core_services.world_conventions import (
     PLAYER_CHARACTER_PATH,
     PLAYER_FIRST_PERSON_CAMERA_NAME,
+    WORLD_ROOT_PATH,
     player_camera_path,
 )
 
 
 class CameraService:
     """Camera view switching and reset."""
+
+    FIXED_CAMERA_ACTIVE_SETTING = "/younite/camera/fixedCameraActive"
 
     def __init__(self, stage_manager, movement_controller_reset_callback=None, teleport_service=None):
         self._stage_manager = stage_manager
@@ -20,6 +23,9 @@ class CameraService:
         self._teleport_service = teleport_service
         self._current_view_type = "firstPerson"
         self._VIEW_TYPE_SETTING = "/younite/camera/viewType"
+        # Fixed (scene) camera: watch-only, no movement. Restore player camera on exit.
+        self._fixed_camera_active = False
+        self._saved_player_camera_path = None
 
     def _get_cct_interface(self):
         if self._cct_interface is None:
@@ -165,4 +171,101 @@ class CameraService:
             except Exception:
                 pass
             return False
+
+    def is_fixed_camera_active(self) -> bool:
+        return bool(getattr(self, "_fixed_camera_active", False))
+
+    def switch_to_fixed_camera(self, camera_prim_path: str) -> bool:
+        """Switch viewport to a scene camera (watch-only; no movement). Saves player camera for restore."""
+        try:
+            from omni.kit.viewport.utility import get_active_viewport
+            import omni.usd
+
+            path = str(camera_prim_path or "").strip()
+            if not path:
+                return False
+
+            usd_context = omni.usd.get_context()
+            stage = usd_context.get_stage()
+            if not stage:
+                print("No USD stage for fixed camera switch")
+                return False
+
+            prim = stage.GetPrimAtPath(path)
+            if not (prim and prim.IsValid() and prim.IsA(UsdGeom.Camera)):
+                print(f"Fixed camera not found or not a Camera: {path}")
+                return False
+
+            resolved_player_path = str(self._player_character_path or PLAYER_CHARACTER_PATH)
+            player_cam = player_camera_path(player_path=resolved_player_path, camera_name=PLAYER_FIRST_PERSON_CAMERA_NAME)
+            self._saved_player_camera_path = player_cam
+            self._fixed_camera_active = True
+            try:
+                carb.settings.get_settings().set(self.FIXED_CAMERA_ACTIVE_SETTING, True)
+            except Exception:
+                pass
+
+            viewport = get_active_viewport()
+            if not viewport:
+                print("No active viewport for fixed camera")
+                return False
+            viewport.set_active_camera(path)
+
+            self._dispatch_fixed_camera_status(active=True, camera_prim_path=path)
+            return True
+        except Exception as e:
+            self._fixed_camera_active = False
+            self._saved_player_camera_path = None
+            try:
+                carb.settings.get_settings().set(self.FIXED_CAMERA_ACTIVE_SETTING, False)
+            except Exception:
+                pass
+            self._dispatch_fixed_camera_status(active=False, error=str(e))
+            print(f"Fixed camera switch failed: {e}")
+            return False
+
+    def exit_fixed_camera(self) -> bool:
+        """Restore viewport to player camera and clear fixed-camera state."""
+        try:
+            from omni.kit.viewport.utility import get_active_viewport
+            import omni.usd
+
+            self._fixed_camera_active = False
+            try:
+                carb.settings.get_settings().set(self.FIXED_CAMERA_ACTIVE_SETTING, False)
+            except Exception:
+                pass
+
+            restore_path = getattr(self, "_saved_player_camera_path", None) or player_camera_path(
+                player_path=str(self._player_character_path or PLAYER_CHARACTER_PATH),
+                camera_name=PLAYER_FIRST_PERSON_CAMERA_NAME,
+            )
+            self._saved_player_camera_path = None
+
+            usd_context = omni.usd.get_context()
+            stage = usd_context.get_stage()
+            if stage and stage.GetPrimAtPath(restore_path) and stage.GetPrimAtPath(restore_path).IsValid():
+                viewport = get_active_viewport()
+                if viewport:
+                    viewport.set_active_camera(restore_path)
+
+            self._dispatch_fixed_camera_status(active=False)
+            return True
+        except Exception as e:
+            self._dispatch_fixed_camera_status(active=False, error=str(e))
+            print(f"Exit fixed camera failed: {e}")
+            return False
+
+    def _dispatch_fixed_camera_status(self, active: bool, camera_prim_path: str = "", error: str = "") -> None:
+        try:
+            ed = carb.eventdispatcher.get_eventdispatcher()
+            payload = {"active": active}
+            if camera_prim_path:
+                payload["cameraPrimPath"] = camera_prim_path
+                payload["cameraId"] = camera_prim_path.split("/")[-1] if "/" in camera_prim_path else camera_prim_path
+            if error:
+                payload["error"] = error
+            ed.dispatch_event("fixedCameraStatus", payload)
+        except Exception:
+            pass
 
