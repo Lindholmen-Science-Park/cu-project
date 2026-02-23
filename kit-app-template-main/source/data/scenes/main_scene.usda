@@ -103,6 +103,7 @@
     endTimeCode = 3600
     metersPerUnit = 0.01
     subLayers = [
+        @./sublayers/material_edit_layer.usda@,
         @./sublayers/heatmap_layer.usda@,
         @./sublayers/people_layer.usda@,
         @./sublayers/collider_layer.usda@,
@@ -330,9 +331,9 @@ def Xform "World"
         prepend payload = @../lighting/Skandinavium_lights.usda@
     )
     {
-        float3 xformOp:rotateXYZ = (0, -82.43871, 0)
+        float3 xformOp:rotateXYZ = (0, -81.3, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (427596.45353073324, 672.6020757045288, 216916.15234524923)
+        double3 xformOp:translate = (427635.606372267, 672.6020757045288, 216917.9032323286)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 
         over "L_Glod_Around_Lights46"
