@@ -42,7 +42,7 @@ over "World"
         string nav:area = "Walkable"
         token nav:volume:type = "Include"
         float3 xformOp:rotateXYZ = (0, -0, 0)
-        float3 xformOp:scale = (139.97966, 14.869841, 186.24164)
+        float3 xformOp:scale = (139.97966, 53.09845, 186.24164)
         double3 xformOp:translate = (426926.85308946756, 2140.7373046874995, 215049.23307709754)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
@@ -91,6 +91,15 @@ over "World"
                 )
                 {
                 }
+
+                over "MEZZNORTH_NULL"
+                {
+                    over "SC_Concrete_Mezz_Ceiling000" (
+                        prepend apiSchemas = ["NavMeshExcludeAPI"]
+                    )
+                    {
+                    }
+                }
             }
         }
 
@@ -98,6 +107,63 @@ over "World"
             delete apiSchemas = ["NavMeshExcludeAPI"]
         )
         {
+        }
+
+        over "The_roof" (
+            prepend apiSchemas = ["NavMeshExcludeAPI"]
+        )
+        {
+        }
+
+        over "SC_Roof"
+        {
+            over "ROOFEXTENSION_NULL"
+            {
+                over "SC_Metal_Roof_Extension" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SC_Metal_Roof_Extension_2" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SC_Metal_Grate_Extension" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+            }
+        }
+
+        over "SC_Facade"
+        {
+            over "FACADE_NULL"
+            {
+                over "NORTHFACADE_NULL"
+                {
+                    over "GolvBitGeneric_Nya_delen104" (
+                        prepend apiSchemas = ["NavMeshExcludeAPI"]
+                    )
+                    {
+                    }
+                }
+            }
+        }
+
+        over "SC_Landscape"
+        {
+            over "LANDSCAPE_NULL"
+            {
+                over "L_Metal_Exterior_Stairs" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+            }
         }
     }
 

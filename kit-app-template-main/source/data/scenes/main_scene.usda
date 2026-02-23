@@ -53,6 +53,8 @@
             }
             dictionary "/World/edited_tile_4" = {
             }
+            dictionary "/World/peoples_test_02" = {
+            }
             dictionary "/World/test_people" = {
             }
             int version = 1

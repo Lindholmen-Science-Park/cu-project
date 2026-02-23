@@ -742,6 +742,13 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 }
             };
             (window as any).sendCustomMessage?.(message.event_type, message.payload);
+
+            // Also update standing people density to visually reflect traffic level
+            (window as any).sendCustomMessage?.('peopleDensityUpdate', {
+                density: value,
+                maxDensity: 15
+            });
+
             console.log('CCTV1 traffic cost updated:', value);
         }, TRAFFIC_SLIDER_DEBOUNCE_MS);
     }, []);
