@@ -50,7 +50,10 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive, onCustomEvent }) => {
 		const handleCustomEvent = (evt: any) => {
 			try {
 				if (!evt || !evt.event_type) return;
-				
+
+				const chatEventTypes = ['ai.chat.typing', 'ai.chat.done', 'ai.chat.response', 'ai.action.suggestion'];
+				if (!chatEventTypes.includes(evt.event_type)) return;
+
 				console.log('ChatWidget received custom event:', evt.event_type, evt);
 				
 				if (evt.event_type === 'ai.chat.typing') {
