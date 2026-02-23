@@ -7,8 +7,8 @@
                 double radius = 500
             }
             dictionary Perspective = {
-                double3 position = (405255.98083041044, 14036.287671376906, 195026.99945320725)
-                double3 target = (431551.7266417426, 3815.487358212451, 223136.54187244715)
+                double3 position = (410463.28432447027, 11341.937232112052, 190963.7441144157)
+                double3 target = (423165.88746169966, 6997.567186222358, 211174.73727010004)
             }
             dictionary Right = {
                 double3 position = (-50000, 0, 0)
@@ -107,7 +107,8 @@
         @./sublayers/people_layer.usda@,
         @./sublayers/collider_layer.usda@,
         @./sublayers/navigation_layer.usda@,
-        @./sublayers/deactivation_layer.usda@
+        @./sublayers/deactivation_layer.usda@,
+        @./sublayers/camera_layer.usda@
     ]
     timeCodesPerSecond = 60
     upAxis = "Y"
@@ -729,10 +730,10 @@ over "OmniverseKit_Persp" (
     float exposure:time = 0.02
     float focalLength = 18.147562
     float focusDistance = 400
-    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -39825.58702435941)
-    float3 xformOp:rotateXYZ = (165.12927, -403.09055, 180)
+    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -24263.427661744205)
+    float3 xformOp:rotateXYZ = (169.68556, -32.14935, 180)
     float3 xformOp:scale = (1, 1, 1)
-    double3 xformOp:translate = (405255.98083041044, 14036.287671376906, 195026.99945320725)
+    double3 xformOp:translate = (410463.28432447027, 11341.937232112052, 190963.7441144157)
     uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 }
 

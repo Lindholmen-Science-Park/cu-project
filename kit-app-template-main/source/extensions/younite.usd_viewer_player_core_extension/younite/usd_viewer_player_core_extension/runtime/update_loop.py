@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
+import carb
+
 
 class PlayerUpdateLoop:
     """Per-frame update loop (movement + small safety repairs)."""
@@ -93,30 +95,37 @@ class PlayerUpdateLoop:
         except Exception:
             pass
 
-        # Viewport camera repair (only if viewport camera is invalid/missing)
+        # Viewport camera repair (only if viewport camera is invalid/missing).
+        # Skip when a fixed (scene) camera is active so we don't override it.
         try:
-            import omni.kit.viewport.utility as vp_utils
-            import omni.usd as _omni_usd
-            from pxr import UsdGeom
-            from younite.usd_viewer_stage_core_extension.services.core_services.world_conventions import (
-                PLAYER_CHARACTER_PATH,
-                player_camera_path,
-            )
+            fixed_active = False
+            try:
+                fixed_active = bool(carb.settings.get_settings().get("/younite/camera/fixedCameraActive"))
+            except Exception:
+                pass
+            if not fixed_active:
+                import omni.kit.viewport.utility as vp_utils
+                import omni.usd as _omni_usd
+                from pxr import UsdGeom
+                from younite.usd_viewer_stage_core_extension.services.core_services.world_conventions import (
+                    PLAYER_CHARACTER_PATH,
+                    player_camera_path,
+                )
 
-            cam_path = getattr(h, "_camera_path", None) or (
-                player_camera_path(player_path=getattr(h, "_player_character_path", PLAYER_CHARACTER_PATH))
-            )
-            vp = vp_utils.get_active_viewport()
-            if vp and cam_path:
-                stage = _omni_usd.get_context().get_stage()
-                actual = str(vp.camera_path) if getattr(vp, "camera_path", None) else ""
-                actual_prim = stage.GetPrimAtPath(actual) if (stage and actual) else None
-                actual_valid_camera = bool(actual_prim and actual_prim.IsValid() and actual_prim.IsA(UsdGeom.Camera))
-                if not actual_valid_camera:
-                    try:
-                        vp.camera_path = cam_path
-                    except Exception:
-                        pass
+                cam_path = getattr(h, "_camera_path", None) or (
+                    player_camera_path(player_path=getattr(h, "_player_character_path", PLAYER_CHARACTER_PATH))
+                )
+                vp = vp_utils.get_active_viewport()
+                if vp and cam_path:
+                    stage = _omni_usd.get_context().get_stage()
+                    actual = str(vp.camera_path) if getattr(vp, "camera_path", None) else ""
+                    actual_prim = stage.GetPrimAtPath(actual) if (stage and actual) else None
+                    actual_valid_camera = bool(actual_prim and actual_prim.IsValid() and actual_prim.IsA(UsdGeom.Camera))
+                    if not actual_valid_camera:
+                        try:
+                            vp.camera_path = cam_path
+                        except Exception:
+                            pass
         except Exception:
             pass
 

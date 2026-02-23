@@ -32,6 +32,7 @@ class MessagingCoreExtension(omni.ext.IExt):
             "makePrimsPickableResponse",
             "resetStageResponse",
             "cameraViewSwitchResponse",
+            "fixedCameraStatus",
             "physicsControlResponse",
             "movementSpeedChangeResponse",
             "changeResolutionConfirmation",

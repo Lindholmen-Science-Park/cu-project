@@ -108,6 +108,9 @@ interface UIControlsProps {
     // Animated People
     peopleVisible: boolean;
     onPeopleToggle: () => void;
+    // Fixed (scene) camera view — watch-only, no movement. null = off.
+    activeFixedCamera: string | null;
+    onFixedCameraChange: (cameraId: string | null) => void;
 }
 
 const UIControls: React.FC<UIControlsProps> = ({ 
@@ -147,6 +150,8 @@ const UIControls: React.FC<UIControlsProps> = ({
     onNavmeshModeChange,
     peopleVisible,
     onPeopleToggle,
+    activeFixedCamera,
+    onFixedCameraChange,
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [movementSpeed, setMovementSpeed] = useState(1.0); // Default speed multiplier
@@ -181,7 +186,7 @@ const UIControls: React.FC<UIControlsProps> = ({
         <div className="ui-controls">
             {/* Hamburger Menu Button */}
             <button 
-                className={`hamburger-menu ${isMenuOpen ? 'open' : ''} ${navmeshActive || cameraDataVisualizationActive ? 'active' : ''}`}
+                className={`hamburger-menu ${isMenuOpen ? 'open' : ''} ${navmeshActive || cameraDataVisualizationActive || (activeFixedCamera != null && activeFixedCamera !== '') ? 'active' : ''}`}
                 onClick={toggleMenu}
                 title="Open Controls"
             >
@@ -571,6 +576,52 @@ const UIControls: React.FC<UIControlsProps> = ({
                             </p>
                         </div>
 
+                        {/* Fixed camera view (watch-only, no movement) */}
+                        <div className="controls-menu-section">
+                            <h3 className="controls-menu-title">Camera view (scene)</h3>
+                            <div className="control-mode-toggle">
+                                <button
+                                    className={`control-mode-btn ${!activeFixedCamera || activeFixedCamera === '' ? 'active' : ''}`}
+                                    onClick={() => {
+                                        onFixedCameraChange(null);
+                                        setIsMenuOpen(false);
+                                    }}
+                                >
+                                    Off
+                                </button>
+                                <button
+                                    className={`control-mode-btn ${activeFixedCamera === 'camera_vip_entrance' ? 'active' : ''}`}
+                                    onClick={() => {
+                                        onFixedCameraChange('camera_vip_entrance');
+                                        setIsMenuOpen(false);
+                                    }}
+                                >
+                                    VIP Entrance
+                                </button>
+                                <button
+                                    className={`control-mode-btn ${activeFixedCamera === 'camera_main_entrance_exit' ? 'active' : ''}`}
+                                    onClick={() => {
+                                        onFixedCameraChange('camera_main_entrance_exit');
+                                        setIsMenuOpen(false);
+                                    }}
+                                >
+                                    Main Exit
+                                </button>
+                                <button
+                                    className={`control-mode-btn ${activeFixedCamera === 'camera_main_entrance_entry' ? 'active' : ''}`}
+                                    onClick={() => {
+                                        onFixedCameraChange('camera_main_entrance_entry');
+                                        setIsMenuOpen(false);
+                                    }}
+                                >
+                                    Main Entry
+                                </button>
+                            </div>
+                            <p className="controls-menu-hint">
+                                Watch from a fixed camera. Movement disabled until you switch back to Off.
+                            </p>
+                        </div>
+
                         {/* Movement Speed Controls */}
                         <div className="controls-menu-section">
                             <h3 className="controls-menu-title speed-title">Movement Speed</h3>
@@ -638,6 +689,16 @@ const UIControls: React.FC<UIControlsProps> = ({
                     <div className="status-item">
                         <span className="status-icon">🚶</span>
                         <span className="status-text">People ON</span>
+                    </div>
+                )}
+                {activeFixedCamera && activeFixedCamera !== '' && (
+                    <div className="status-item">
+                        <span className="status-icon">📷</span>
+                        <span className="status-text">
+                            {activeFixedCamera === 'camera_vip_entrance' ? 'Fixed: VIP Entrance' :
+                             activeFixedCamera === 'camera_main_entrance_exit' ? 'Fixed: Main Exit' :
+                             activeFixedCamera === 'camera_main_entrance_entry' ? 'Fixed: Main Entry' : `Fixed: ${activeFixedCamera}`}
+                        </span>
                     </div>
                 )}
                 {navmeshActive && (
