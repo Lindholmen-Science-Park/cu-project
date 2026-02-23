@@ -16,7 +16,7 @@ CURVE_WIDTH = 10.0  # legacy, kept for API compat
 
 # Sphere waypoint visualization settings (stage units = centimeters)
 SPHERE_RADIUS = 8.0        # radius of each waypoint sphere (cm)
-SPHERE_SPACING = 100.0     # distance between consecutive spheres along the path (cm)
+SPHERE_SPACING = 200.0     # distance between consecutive spheres along the path (cm)
 SPHERE_Y_OFFSET = 30.0     # how far above the ground the spheres float (cm)
 SPHERE_COLOR = (0.15, 0.95, 0.1)          # bright green (diffuse)
 SPHERE_EMISSIVE_INTENSITY = 4.0           # multiplier for emissive glow
