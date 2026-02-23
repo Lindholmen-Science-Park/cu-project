@@ -35,6 +35,12 @@ All four required (missing any = extension silently won't load):
 3. **`config/extension.toml`**: `[package]`, `[dependencies]`, `[[python.module]]`, `[build]`
 4. **`.kit` app file** (`source/apps/younite.usd_viewer_streaming.kit`): add to `[dependencies]` with `order` (core ≤ 1000, feature = 1200)
 
+## Streaming (frontend ↔ backend)
+
+- **Backend**: `younite.usd_viewer_streaming.kit` loads `omni.kit.livestream.app` (capture), `omni.kit.livestream.webrtc` (WebRTC server), `omni.kit.livestream.messaging` (data channel). Ports in `[settings.app.livestream]` (e.g. 49100, 49101).
+- **Messaging**: `younite.messaging_core_extension` — outbound: `register_outbound_events()`; inbound: `IncomingMessageBridge` (wrapper event → Events 2.0).
+- **Frontend**: `AppStreamer.connect()` in `web-viewer-sample-main/src/features/streaming/AppStream.tsx`; host/port in `web-viewer-sample-main/src/config/stream.config.json` (local: 127.0.0.1:49100).
+
 ## Architecture
 
 - Web app streams from Kit viewer — implement features **web-side** when possible
