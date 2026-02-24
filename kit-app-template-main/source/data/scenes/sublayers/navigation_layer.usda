@@ -67,6 +67,14 @@ over "World"
                         token visibility = "inherited"
                     }
                 }
+
+                over "EXTFACADE_NULL"
+                {
+                    over "SC_Metal_Extension_Frames"
+                    {
+                        matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (-6912.512207, 1694, 1579.159912, 1) )
+                    }
+                }
             }
         }
 
