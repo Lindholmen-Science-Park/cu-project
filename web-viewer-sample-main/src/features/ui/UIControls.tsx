@@ -114,6 +114,9 @@ interface UIControlsProps {
     // Camera area debug cubes
     cameraAreaCubesVisible?: boolean;
     onCameraAreaCubesToggle?: () => void;
+    // NPC Test Walk
+    npcTestActive: boolean;
+    onNpcTestToggle: () => void;
     // Camera data affects navmesh calculations
     cameraDataCalcActive?: boolean;
     cameraDataCalcBaking?: boolean;
@@ -163,6 +166,8 @@ const UIControls: React.FC<UIControlsProps> = ({
     onFixedCameraChange,
     cameraAreaCubesVisible = false,
     onCameraAreaCubesToggle,
+    npcTestActive,
+    onNpcTestToggle,
     cameraDataCalcActive = false,
     cameraDataCalcBaking = false,
     onCameraDataCalcToggle,
@@ -428,6 +433,25 @@ const UIControls: React.FC<UIControlsProps> = ({
                             </div>
                         </div>
 
+
+                        {/* NPC Test Walk */}
+                        <div className="controls-menu-section">
+                            <h3 className="controls-menu-title">NPC Test Walk</h3>
+                            <div className="controls-menu-buttons">
+                                <button
+                                    className={`controls-menu-button ${npcTestActive ? 'active' : ''}`}
+                                    onClick={() => {
+                                        onNpcTestToggle();
+                                        setIsMenuOpen(false);
+                                    }}
+                                >
+                                    <div className="controls-button-icon">
+                                        {npcTestActive ? 'Stop' : 'Walk'}
+                                    </div>
+                                    <span>{npcTestActive ? 'Stop NPC' : 'Start NPC Walk'}</span>
+                                </button>
+                            </div>
+                        </div>
 
                         {/* Environment Controls (collapsible) */}
                         <div className="controls-menu-section">
