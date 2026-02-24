@@ -9,6 +9,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
     def on_startup(self, ext_id: str):
         self._ext_id = ext_id
         self._subs = []
+        self._camera_data_calc_active = False
 
         from .services.kit_services.navmesh_route_service import NavMeshRouteService
         self._svc = NavMeshRouteService()
@@ -30,15 +31,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 try:
                     payload = normalize_event_payload(getattr(evt, "payload", None) or {})
                     if bool(payload.get("success", True)):
-                        print("[navmesh_route] Player ready -> creating camera area debug cubes + ensuring navmesh baked...")
-                        try:
-                            from .scripts.camera_navmesh_areas import ensure_camera_area_cubes, set_camera_area_cubes_visible
-                            created = ensure_camera_area_cubes()
-                            if created:
-                                set_camera_area_cubes_visible(False)
-                                print(f"[navmesh_route] Camera area cubes created (hidden): {created}")
-                        except Exception as ce:
-                            print(f"[navmesh_route] Camera area cube creation failed (non-fatal): {ce}")
+                        print("[navmesh_route] Player ready -> ensuring navmesh baked...")
                         asyncio.ensure_future(self._svc.ensure_navmesh_ready())
                 except Exception as e:
                     print(f"[navmesh_route] Pre-bake trigger failed: {e}")
@@ -153,8 +146,14 @@ class NavMeshRouteExtension(omni.ext.IExt):
 
                 async def _do():
                     from younite.messaging_core_extension.message_utils import dispatch_to_events2 as d2e
+                    if self._camera_data_calc_active:
+                        from .scripts.camera_navmesh_areas import apply_navmesh_api_to_areas
+                        apply_navmesh_api_to_areas()
                     d2e("navmeshModeStatus", {"mode": mode or "custom", "stepHeight": step_height, "status": "baking"})
                     ok = await self._svc.change_step_height_and_rebake(step_height)
+                    if self._camera_data_calc_active:
+                        from .scripts.camera_navmesh_areas import set_camera_area_cubes_visible
+                        set_camera_area_cubes_visible(False)
                     d2e("navmeshModeStatus", {
                         "mode": mode or "custom",
                         "stepHeight": step_height,
@@ -179,6 +178,53 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 kit_app.register_event_alias(carb.events.type_from_string("showNavmeshCameraAreasRequest"), "showNavmeshCameraAreasRequest")
             except Exception:
                 pass
+            try:
+                kit_app.register_event_alias(carb.events.type_from_string("cameraDataCalcToggle"), "cameraDataCalcToggle")
+            except Exception:
+                pass
+
+            def _on_camera_data_calc_toggle(evt):
+                try:
+                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    active = bool(payload.get("active", False))
+                    self._camera_data_calc_active = active
+
+                    async def _do():
+                        from younite.messaging_core_extension.message_utils import dispatch_to_events2 as d2e
+                        from .scripts.camera_navmesh_areas import (
+                            apply_navmesh_api_to_areas,
+                            remove_navmesh_api_from_areas,
+                            set_camera_area_cubes_visible,
+                            get_camera_area_names,
+                        )
+
+                        area_names = list(get_camera_area_names().values())
+                        d2e("cameraDataCalcStatus", {
+                            "active": active,
+                            "status": "baking",
+                            "areaNames": area_names,
+                        })
+
+                        if active:
+                            applied = apply_navmesh_api_to_areas()
+                            print(f"[navmesh_route] Camera data calc ON — areas: {applied}")
+                            ok = await self._svc.rebake_navmesh()
+                            set_camera_area_cubes_visible(False)
+                        else:
+                            removed = remove_navmesh_api_from_areas()
+                            print(f"[navmesh_route] Camera data calc OFF — removed: {removed}")
+                            ok = await self._svc.rebake_navmesh()
+                            set_camera_area_cubes_visible(False)
+
+                        d2e("cameraDataCalcStatus", {
+                            "active": active,
+                            "status": "ready" if ok else "error",
+                            "areaNames": area_names if active else [],
+                        })
+
+                    asyncio.ensure_future(_do())
+                except Exception as e:
+                    print(f"[navmesh_route] cameraDataCalcToggle failed: {e}")
 
             def _on_show_camera_areas(evt):
                 try:
@@ -230,10 +276,24 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     order=0,
                 )
             )
+            self._subs.append(
+                ed.observe_event(
+                    observer_name="younite.navmesh_route_extension/cameraDataCalcToggle",
+                    event_name="cameraDataCalcToggle",
+                    on_event=_on_camera_data_calc_toggle,
+                    order=0,
+                )
+            )
         except Exception as e:
             print(f"[navmesh_route] subscribe failed: {e}")
 
     def on_shutdown(self):
+        if getattr(self, "_camera_data_calc_active", False):
+            try:
+                from .scripts.camera_navmesh_areas import remove_navmesh_api_from_areas
+                remove_navmesh_api_from_areas()
+            except Exception:
+                pass
         try:
             if getattr(self, "_svc", None):
                 self._svc.stop_route_calculation()

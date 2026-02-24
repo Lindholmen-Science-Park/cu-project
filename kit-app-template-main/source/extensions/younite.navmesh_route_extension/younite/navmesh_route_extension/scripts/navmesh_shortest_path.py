@@ -367,6 +367,8 @@ def calculate_path_points(
 
     try:
         path = navmesh.query_shortest_path(start_pos=start, end_pos=end, area_costs=area_costs if area_costs else [])
+        if path is None:
+            return False, [], "Path query returned None — start or end may be outside the NavMesh."
         count = path.get_point_count()
         if count <= 1:
             return (
