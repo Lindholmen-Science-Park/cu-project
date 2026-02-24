@@ -1,16 +1,22 @@
 ---
-description: Project base rules
+description: Project base rules — read linked topic files when relevant
 alwaysApply: true
 ---
 
 # Goteverse — Base Rules
+
+**Topic guides (read when relevant):**
+- **NavMesh areas, pathfinding, cost modifiers** → `.cursor/rules/topics/navmesh-areas.mdc`
+- **Cameras, frustum scanning, camera-based NavMesh areas, frontend camera UI** → `.cursor/rules/topics/cameras.mdc`
+
+---
 
 ## Existing Services (Do NOT Duplicate)
 
 - **Teleport**: `TeleportService` in `younite.usd_viewer_stage_core_extension/.../teleport_service.py`
 - **Camera switch + teleport**: `CameraService` in `younite.usd_viewer_stage_core_extension/.../camera_service.py`
 - **Player location**: `PlayerLocationService` in `younite.usd_viewer_player_core_extension/.../player_location_service.py`
-- **Picking (click → 3D coord + prim)**: `younite.picking_extension` — events: `younite.pick.request` / `.response` / `.result`
+- **Picking** (click → 3D coord + prim): `younite.picking_extension` — events: `younite.pick.request` / `.response` / `.result`
 - **Web ↔ Kit messaging**: `younite.messaging_core_extension` — `IncomingMessageBridge`, `events_contracts.py`
 
 Wire new features to these; never reimplement them.
@@ -37,72 +43,12 @@ All four required (missing any = extension silently won't load):
 
 ## Streaming (frontend ↔ backend)
 
-- **Backend**: `younite.usd_viewer_streaming.kit` loads `omni.kit.livestream.app` (capture), `omni.kit.livestream.webrtc` (WebRTC server), `omni.kit.livestream.messaging` (data channel). Ports in `[settings.app.livestream]` (e.g. 49100, 49101).
+- **Backend**: `younite.usd_viewer_streaming.kit` loads `omni.kit.livestream.app` (capture), `omni.kit.livestream.webrtc` (WebRTC), `omni.kit.livestream.messaging` (data channel). Ports in `[settings.app.livestream]` (e.g. 49100, 49101).
 - **Messaging**: `younite.messaging_core_extension` — outbound: `register_outbound_events()`; inbound: `IncomingMessageBridge` (wrapper event → Events 2.0).
 - **Frontend**: `AppStreamer.connect()` in `web-viewer-sample-main/src/features/streaming/AppStream.tsx`; host/port in `web-viewer-sample-main/src/config/stream.config.json` (local: 127.0.0.1:49100).
 
 ## Architecture
 
-- Web app streams from Kit viewer — implement features **web-side** when possible
-- New features as modular extensions/services wired to existing ones
-- Composer for world building; viewer for runtime
-
-## NavMesh Areas (Cost Modifiers)
-
-NavMesh areas let you assign cost multipliers to regions so the pathfinder avoids or prefers them. The baker has strict layer requirements.
-
-### How it works
-
-1. **Area definitions** live in `main_scene.usda` → `customLayerData.navmeshSettings.areas`. Each entry has `areaName`, `color`, `defaultCost`. These are read by the baker **only at initial stage load** — runtime modifications to `customLayerData` are ignored.
-2. **Area mesh prims** must live on the **navigation sublayer** (`source/data/scenes/sublayers/navigation_layer.usda`). The NavMesh baker only reads prims from the root layer stack (sublayers included), NOT from the session layer.
-3. **Mesh prims** need `prepend apiSchemas = ["MaterialBindingAPI", "NavMeshAreaAPI"]` and `string nav:area = "<area_name>"` matching the pre-registered definition.
-4. **Cost overrides** are applied at query time via `query_shortest_path(area_costs=[...])` — no rebake needed for cost changes. Rebake IS needed when adding/removing area meshes.
-
-### Adding a new NavMesh area
-
-1. **Pre-register** the area name in `main_scene.usda` `customLayerData.navmeshSettings.areas` with `defaultCost = 1` (neutral).
-2. **Create the mesh prim** on the navigation sublayer using `Usd.EditContext(stage, nav_layer)` with `NavMeshAreaAPI` and matching `nav:area`.
-3. **Rebake** the NavMesh so the baker picks up the new mesh.
-4. **Override costs** at runtime via `navmesh.query_shortest_path(area_costs=...)`.
-
-### Key constraints (learned the hard way)
-
-- Session layer prims are **invisible** to the NavMesh baker — always use a sublayer or root layer.
-- Area definitions in `customLayerData` must exist **before** the stage loads; runtime additions are not picked up.
-- Use `prepend` (not `explicit`) for `apiSchemas` metadata to match USD conventions.
-- Flat polygons with `subdivisionScheme = "none"` and upward normals work best as walkable areas.
-- Reference implementation: `cctv1_area` in `navigation_layer.usda` + area def in `main_scene.usda`.
-- Dynamic camera areas: `younite.navmesh_route_extension/.../scripts/camera_navmesh_areas.py`.
-
-## Camera Frustum Scanning (Ground Footprint Detection)
-
-Automatically computes the ground coverage area of each fixed camera. Implementation in `younite.navmesh_route_extension/.../scripts/camera_navmesh_areas.py`.
-
-### Pipeline
-
-1. **Discover cameras**: finds all `UsdGeom.Camera` prims directly under `/World`.
-2. **Build frustum ray grid**: for each camera, reads `focalLength`, `horizontalAperture`, `verticalAperture` to compute half-angles. Generates an 11x11 grid of ray directions spanning the camera's field of view (U: -1..1 horizontal, V: -0.9..1.0 vertical, slightly biased downward).
-3. **Raycast**: each of the 121 rays is cast from the camera's world position using `omni.physx.get_physx_scene_query_interface().raycast_closest()`, max distance 15m (`MAX_RAY_DISTANCE = 1500 cm`). Hit normals classify results:
-   - **Floor** (normal Y >= 0.5): XZ position collected, Y stored for ground height.
-   - **Wall** (abs normal Y < 0.5): XZ position collected (contributes to footprint boundary).
-   - **Ceiling** (normal Y <= -0.5): discarded entirely.
-   - **Miss**: discarded.
-4. **Ground Y**: median of floor-hit Y values; fallback = straight-down ray from camera.
-5. **Outlier filter**: rejects points with lateral distance (perpendicular to camera forward axis) exceeding `5x` the median lateral distance. Catches stray rays through small windows/holes without trimming the main footprint.
-6. **Convex hull**: 2D convex hull (Andrew's monotone chain) of the cleaned XZ points.
-7. **Mesh creation**: flat triangulated polygon (fan from centroid) written to the **navigation sublayer** with `NavMeshAreaAPI`, `nav:area = "<camera_name>_area"`, `subdivisionScheme = "none"`, upward normals. Sits `GROUND_OFFSET = 0.5 cm` above ground. Each camera gets a unique coloured emissive material.
-
-### Constants to tweak
-
-- `MAX_RAY_DISTANCE` (1500.0 = 15m): limits how far cameras "see" — prevents outdoor overshoot.
-- `MIN_GROUND_NORMAL_Y` (0.5): threshold for floor vs wall classification.
-- `GROUND_OFFSET` (0.5 cm): how far above ground the polygon sits — must be minimal so NavMesh treats it as walkable, not climbable.
-- `_filter_outliers` factor (5.0): lateral tolerance multiplier. Lower = more aggressive filtering, higher = keeps more corner points but risks window leaks.
-- Ray grid density: `_U_STEPS` / `_V_STEPS` (11 each = 121 rays). More rays = more accurate hull but slower.
-
-### Frontend integration
-
-- **Show Camera Areas** toggle: sends `showNavmeshCameraAreasRequest` with `{ visible: bool }`.
-- **Camera Data Affects Calculations** toggle: sends `cameraDataCalcToggle` with `{ active: bool }`. When activated: creates area meshes (if not existing) -> rebakes NavMesh -> hides areas. When deactivated: removes mesh prims -> rebakes.
-- **Per-camera cost sliders**: send `navmeshCameraAreaCostUpdate` with `{ areaName, cost }`. Applied at query time — no rebake needed. Debounced on frontend (150ms per area).
-- Area names follow pattern `<camera_prim_name>_area` (e.g. `camera_vip_entrance_area`).
+- Web app streams from Kit viewer — implement features **web-side** when possible.
+- New features as modular extensions/services wired to existing ones.
+- Composer for world building; viewer for runtime.
