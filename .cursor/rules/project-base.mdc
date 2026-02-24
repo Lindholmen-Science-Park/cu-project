@@ -73,3 +73,36 @@ NavMesh areas let you assign cost multipliers to regions so the pathfinder avoid
 - Flat polygons with `subdivisionScheme = "none"` and upward normals work best as walkable areas.
 - Reference implementation: `cctv1_area` in `navigation_layer.usda` + area def in `main_scene.usda`.
 - Dynamic camera areas: `younite.navmesh_route_extension/.../scripts/camera_navmesh_areas.py`.
+
+## Camera Frustum Scanning (Ground Footprint Detection)
+
+Automatically computes the ground coverage area of each fixed camera. Implementation in `younite.navmesh_route_extension/.../scripts/camera_navmesh_areas.py`.
+
+### Pipeline
+
+1. **Discover cameras**: finds all `UsdGeom.Camera` prims directly under `/World`.
+2. **Build frustum ray grid**: for each camera, reads `focalLength`, `horizontalAperture`, `verticalAperture` to compute half-angles. Generates an 11x11 grid of ray directions spanning the camera's field of view (U: -1..1 horizontal, V: -0.9..1.0 vertical, slightly biased downward).
+3. **Raycast**: each of the 121 rays is cast from the camera's world position using `omni.physx.get_physx_scene_query_interface().raycast_closest()`, max distance 15m (`MAX_RAY_DISTANCE = 1500 cm`). Hit normals classify results:
+   - **Floor** (normal Y >= 0.5): XZ position collected, Y stored for ground height.
+   - **Wall** (abs normal Y < 0.5): XZ position collected (contributes to footprint boundary).
+   - **Ceiling** (normal Y <= -0.5): discarded entirely.
+   - **Miss**: discarded.
+4. **Ground Y**: median of floor-hit Y values; fallback = straight-down ray from camera.
+5. **Outlier filter**: rejects points with lateral distance (perpendicular to camera forward axis) exceeding `5x` the median lateral distance. Catches stray rays through small windows/holes without trimming the main footprint.
+6. **Convex hull**: 2D convex hull (Andrew's monotone chain) of the cleaned XZ points.
+7. **Mesh creation**: flat triangulated polygon (fan from centroid) written to the **navigation sublayer** with `NavMeshAreaAPI`, `nav:area = "<camera_name>_area"`, `subdivisionScheme = "none"`, upward normals. Sits `GROUND_OFFSET = 0.5 cm` above ground. Each camera gets a unique coloured emissive material.
+
+### Constants to tweak
+
+- `MAX_RAY_DISTANCE` (1500.0 = 15m): limits how far cameras "see" — prevents outdoor overshoot.
+- `MIN_GROUND_NORMAL_Y` (0.5): threshold for floor vs wall classification.
+- `GROUND_OFFSET` (0.5 cm): how far above ground the polygon sits — must be minimal so NavMesh treats it as walkable, not climbable.
+- `_filter_outliers` factor (5.0): lateral tolerance multiplier. Lower = more aggressive filtering, higher = keeps more corner points but risks window leaks.
+- Ray grid density: `_U_STEPS` / `_V_STEPS` (11 each = 121 rays). More rays = more accurate hull but slower.
+
+### Frontend integration
+
+- **Show Camera Areas** toggle: sends `showNavmeshCameraAreasRequest` with `{ visible: bool }`.
+- **Camera Data Affects Calculations** toggle: sends `cameraDataCalcToggle` with `{ active: bool }`. When activated: creates area meshes (if not existing) -> rebakes NavMesh -> hides areas. When deactivated: removes mesh prims -> rebakes.
+- **Per-camera cost sliders**: send `navmeshCameraAreaCostUpdate` with `{ areaName, cost }`. Applied at query time — no rebake needed. Debounced on frontend (150ms per area).
+- Area names follow pattern `<camera_prim_name>_area` (e.g. `camera_vip_entrance_area`).
