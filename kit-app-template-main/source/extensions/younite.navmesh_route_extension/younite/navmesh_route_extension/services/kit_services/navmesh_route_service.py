@@ -453,6 +453,60 @@ class NavMeshRouteService:
             print(f"[NAVMESH_ROUTE] ⚠️ change_step_height_and_rebake error: {e}")
             return False
 
+    async def rebake_navmesh(self) -> bool:
+        """Trigger a NavMesh rebake without changing agent settings."""
+        try:
+            import omni.anim.navigation.core as nav_module
+
+            inav = nav_module.acquire_interface()
+            if not inav:
+                print("[NAVMESH_ROUTE] No navigation interface for rebake")
+                return False
+
+            if hasattr(inav, "clear_cache_dir"):
+                try:
+                    inav.clear_cache_dir()
+                except Exception:
+                    pass
+
+            if hasattr(inav, "start_navmesh_baking"):
+                inav.start_navmesh_baking()
+            elif hasattr(inav, "bake"):
+                inav.bake()
+            elif hasattr(inav, "bake_navmesh"):
+                inav.bake_navmesh()
+            else:
+                print("[NAVMESH_ROUTE] No bake API found")
+                return False
+
+            for _ in range(10):
+                await kit_app.get_app().next_update_async()
+
+            for frame in range(600):
+                await kit_app.get_app().next_update_async()
+                is_baking = hasattr(inav, "is_navmesh_baking") and inav.is_navmesh_baking()
+                if not is_baking:
+                    nm = inav.get_navmesh()
+                    if nm:
+                        print("[NAVMESH_ROUTE] Rebake completed")
+                        for r in list(self._routes.values()):
+                            try:
+                                r.recalc_now()
+                            except Exception:
+                                pass
+                        return True
+                    if frame < 30:
+                        continue
+                    print("[NAVMESH_ROUTE] Rebake finished but no navmesh available")
+                    return False
+                if frame % 60 == 0 and frame > 0:
+                    print(f"[NAVMESH_ROUTE] Rebake in progress... ({frame / 60:.1f}s)")
+            print("[NAVMESH_ROUTE] Rebake timed out")
+            return False
+        except Exception as e:
+            print(f"[NAVMESH_ROUTE] rebake_navmesh error: {e}")
+            return False
+
     # --------- Backward compatible single-route API (uses routeId="default") ---------
 
     def start_route_calculation(self, startpoint_path: str, endpoint_path: str,

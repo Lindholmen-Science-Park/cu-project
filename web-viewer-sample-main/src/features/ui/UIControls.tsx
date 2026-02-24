@@ -114,6 +114,12 @@ interface UIControlsProps {
     // Camera area debug cubes
     cameraAreaCubesVisible?: boolean;
     onCameraAreaCubesToggle?: () => void;
+    // Camera data affects navmesh calculations
+    cameraDataCalcActive?: boolean;
+    cameraDataCalcBaking?: boolean;
+    onCameraDataCalcToggle?: () => void;
+    cameraCosts?: Record<string, number>;
+    onCameraCostChange?: (areaName: string, cost: number) => void;
 }
 
 const UIControls: React.FC<UIControlsProps> = ({ 
@@ -157,6 +163,11 @@ const UIControls: React.FC<UIControlsProps> = ({
     onFixedCameraChange,
     cameraAreaCubesVisible = false,
     onCameraAreaCubesToggle,
+    cameraDataCalcActive = false,
+    cameraDataCalcBaking = false,
+    onCameraDataCalcToggle,
+    cameraCosts = {},
+    onCameraCostChange,
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [movementSpeed, setMovementSpeed] = useState(1.0); // Default speed multiplier
@@ -655,6 +666,72 @@ const UIControls: React.FC<UIControlsProps> = ({
                             <p className="controls-menu-hint">
                                 Show coloured coverage areas for each fixed camera.
                             </p>
+                        </div>
+                        )}
+
+                        {/* Camera Data Affects Calculations */}
+                        {onCameraDataCalcToggle && (
+                        <div className="controls-menu-section">
+                            <h3 className="controls-menu-title">Camera Data → Pathfinding</h3>
+                            <div className="control-mode-toggle">
+                                <button
+                                    className={`control-mode-btn ${!cameraDataCalcActive ? 'active' : ''}`}
+                                    disabled={cameraDataCalcBaking}
+                                    onClick={() => {
+                                        if (cameraDataCalcActive) onCameraDataCalcToggle();
+                                    }}
+                                >
+                                    Off
+                                </button>
+                                <button
+                                    className={`control-mode-btn ${cameraDataCalcActive ? 'active' : ''}`}
+                                    disabled={cameraDataCalcBaking}
+                                    onClick={() => {
+                                        if (!cameraDataCalcActive) onCameraDataCalcToggle();
+                                    }}
+                                >
+                                    Active
+                                </button>
+                            </div>
+                            {cameraDataCalcBaking && (
+                                <div className="navmesh-baking-indicator">Rebaking NavMesh with camera areas...</div>
+                            )}
+                            <p className="controls-menu-hint">
+                                Camera coverage areas affect shortest-path calculation. Requires rebake.
+                            </p>
+
+                            {cameraDataCalcActive && onCameraCostChange && (
+                            <div className="controls-menu-subsection" style={{ marginTop: 8 }}>
+                                <h4 className="controls-subtitle">Per-Camera Traffic Cost</h4>
+                                {[
+                                    { area: 'camera_vip_entrance_area', label: 'VIP Entrance' },
+                                    { area: 'camera_main_entrance_exit_area', label: 'Main Exit' },
+                                    { area: 'camera_main_entrance_entry_area', label: 'Main Entry' },
+                                ].map(({ area, label }) => (
+                                    <div key={area} className="fog-control" style={{ marginBottom: 4 }}>
+                                        <span className="controls-subtitle" style={{ fontSize: '0.75rem', marginBottom: 2 }}>{label}</span>
+                                        <div className="fog-slider-container">
+                                            <input
+                                                type="range"
+                                                min="1"
+                                                max="15"
+                                                step="0.5"
+                                                value={cameraCosts[area] ?? 1.0}
+                                                onChange={(e) => onCameraCostChange(area, parseFloat(e.target.value))}
+                                                className="fog-slider"
+                                            />
+                                            <div className="fog-display">
+                                                <span className="fog-value">{(cameraCosts[area] ?? 1.0).toFixed(1)}</span>
+                                                <span className="fog-label">
+                                                    {(cameraCosts[area] ?? 1.0) <= 2 ? 'Light' :
+                                                     (cameraCosts[area] ?? 1.0) <= 7 ? 'Medium' : 'Heavy'}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                            )}
                         </div>
                         )}
 

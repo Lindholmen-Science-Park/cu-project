@@ -5,13 +5,12 @@ Discovers fixed cameras (UsdGeom.Camera) under /World, shoots an 11×11
 frustum ray grid per camera.  Floor and wall hits are collected; ceiling
 hits and misses are discarded.  An outlier filter removes stray rays
 (e.g. through small windows), then the 2D convex hull of the remaining
-XZ points becomes a coloured guide mesh on the session layer.
-
-The meshes have no physics collider — purely visual, walkable by the
-player.
+XZ points becomes a flat coloured polygon on the session layer, sitting
+just above the ground (like cctv1_area).  When NavMeshAreaAPI is applied
+the baker treats them as named areas (cost modifiers), not obstacles.
 """
 
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import omni.usd
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade
@@ -19,8 +18,7 @@ from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade
 # ── Constants ──────────────────────────────────────────────────────────────────
 
 CAMERA_AREAS_ROOT = "/World/NavmeshCameraAreas"
-MESH_HEIGHT = 80.0  # prism height (cm) — extends below and above floor
-MESH_SINK = 10.0   # how far below ground the mesh starts (cm)
+GROUND_OFFSET = 0.5  # flat polygon sits this many cm above ground
 MAX_RAY_DISTANCE = 1500.0  # 15 m — keeps footprint indoors
 MIN_GROUND_NORMAL_Y = 0.5
 
@@ -169,21 +167,16 @@ def _ensure_debug_material(stage, layer, cam_name, color_index):
 
 
 def _create_footprint_mesh(stage, layer, prim_path, hull_xz, ground_y, material):
+    """Create a flat polygon on the ground from the convex hull XZ points."""
     n = len(hull_xz)
     if n < 3:
         return
-    y_bot = ground_y - MESH_SINK
-    y_top = y_bot + MESH_HEIGHT
-    points = [Gf.Vec3f(float(x), float(y_bot), float(z)) for x, z in hull_xz]
-    points += [Gf.Vec3f(float(x), float(y_top), float(z)) for x, z in hull_xz]
+    y = ground_y + GROUND_OFFSET
+    points = [Gf.Vec3f(float(x), float(y), float(z)) for x, z in hull_xz]
 
-    fc: List[int] = []
-    fi: List[int] = []
-    fc.append(n); fi.extend(range(n, 2 * n))
-    fc.append(n); fi.extend(range(n - 1, -1, -1))
-    for i in range(n):
-        j = (i + 1) % n
-        fc.append(4); fi.extend([i, j, n + j, n + i])
+    fc = [n]
+    fi = list(range(n))
+    normals = [Gf.Vec3f(0, 1, 0)] * n
 
     with Usd.EditContext(stage, layer):
         existing = stage.GetPrimAtPath(prim_path)
@@ -194,6 +187,8 @@ def _create_footprint_mesh(stage, layer, prim_path, hull_xz, ground_y, material)
         mesh.CreatePointsAttr().Set(points)
         mesh.CreateFaceVertexCountsAttr().Set(fc)
         mesh.CreateFaceVertexIndicesAttr().Set(fi)
+        mesh.CreateNormalsAttr().Set(normals)
+        mesh.SetNormalsInterpolation(UsdGeom.Tokens.faceVarying)
         mesh.CreateDoubleSidedAttr().Set(True)
         UsdShade.MaterialBindingAPI.Apply(prim)
         UsdShade.MaterialBindingAPI(prim).Bind(material)
@@ -241,10 +236,6 @@ def ensure_camera_area_cubes() -> List[str]:
         rot_mtx = Gf.Matrix4d(world_mtx)
         rot_mtx.SetRow(3, Gf.Vec4d(0, 0, 0, 1))
 
-        ground_y = _find_ground_y(sqi, cam_pos)
-        if ground_y is None:
-            print(f"[camera_areas] No ground below {cam_name}"); continue
-
         # Camera forward direction projected onto XZ
         fwd_world = rot_mtx.TransformDir(Gf.Vec3d(0, 0, -1))
         fwd_len = (fwd_world[0] ** 2 + fwd_world[2] ** 2) ** 0.5
@@ -255,6 +246,7 @@ def ensure_camera_area_cubes() -> List[str]:
 
         # ── Frustum scan — collect ALL valid XZ points ─────────────────────
         all_xz: List[Tuple[float, float]] = []
+        floor_ys: List[float] = []
         stats = {"floor": 0, "wall": 0, "ceiling": 0, "miss": 0}
 
         for v in _V_STEPS:
@@ -269,12 +261,24 @@ def ensure_camera_area_cubes() -> List[str]:
                         stats["ceiling"] += 1
                     else:
                         all_xz.append((float(pos[0]), float(pos[2])))
-                        stats["floor" if normal[1] >= MIN_GROUND_NORMAL_Y else "wall"] += 1
+                        if normal[1] >= MIN_GROUND_NORMAL_Y:
+                            stats["floor"] += 1
+                            floor_ys.append(float(pos[1]))
+                        else:
+                            stats["wall"] += 1
                 else:
                     stats["miss"] += 1
 
         if len(all_xz) < 3:
             print(f"[camera_areas] Too few points for {cam_name}  {stats}"); continue
+
+        # Use median floor hit Y; fall back to downward ray from camera
+        if floor_ys:
+            ground_y = sorted(floor_ys)[len(floor_ys) // 2]
+        else:
+            ground_y = _find_ground_y(sqi, cam_pos)
+            if ground_y is None:
+                print(f"[camera_areas] No ground for {cam_name}"); continue
 
         cleaned = _filter_outliers(all_xz, cam_xz, forward_xz)
         hull = _convex_hull_2d(cleaned)
@@ -294,7 +298,7 @@ def ensure_camera_area_cubes() -> List[str]:
         print(
             f"[camera_areas] {cam_name} ({color_name})  "
             f"hull={len(hull)}  points={len(all_xz)}  "
-            f"outliers={outliers_removed}  {stats}")
+            f"outliers={outliers_removed}  ground_y={ground_y:.1f}  {stats}")
 
     return created
 
@@ -319,3 +323,154 @@ def set_camera_area_cubes_visible(visible: bool) -> None:
             imageable.MakeVisible()
         else:
             imageable.MakeInvisible()
+
+
+# ── NavMesh integration ──────────────────────────────────────────────────────
+
+
+def _area_name(cam_name: str) -> str:
+    return f"{cam_name}_area"
+
+
+def get_camera_area_names() -> Dict[str, str]:
+    """Return {camera_prim_name: navmesh_area_name} for all discovered cameras."""
+    ctx = omni.usd.get_context()
+    stage = ctx.get_stage()
+    if not stage:
+        return {}
+    return {
+        p.rsplit("/", 1)[-1]: _area_name(p.rsplit("/", 1)[-1])
+        for p in _discover_cameras(stage)
+    }
+
+
+def apply_navmesh_api_to_areas() -> List[str]:
+    """
+    Apply NavMeshAreaAPI + nav:area to each camera mesh and register
+    the area names in the scene's navmeshSettings so the baker picks
+    them up.  Returns list of area names applied.
+    """
+    ctx = omni.usd.get_context()
+    stage = ctx.get_stage()
+    if not stage:
+        return []
+
+    root = stage.GetPrimAtPath(CAMERA_AREAS_ROOT)
+    if not root or not root.IsValid():
+        ensure_camera_area_cubes()
+        root = stage.GetPrimAtPath(CAMERA_AREAS_ROOT)
+        if not root or not root.IsValid():
+            return []
+
+    session_layer = stage.GetSessionLayer()
+    applied: List[str] = []
+
+    with Usd.EditContext(stage, session_layer):
+        for child in root.GetChildren():
+            if not child.IsA(UsdGeom.Mesh):
+                continue
+            area = _area_name(child.GetName())
+
+            existing = list(child.GetAppliedSchemas())
+            if "NavMeshAreaAPI" not in existing:
+                existing.insert(0, "NavMeshAreaAPI")
+                child.SetMetadata(
+                    "apiSchemas",
+                    Sdf.TokenListOp.CreateExplicit(existing),
+                )
+
+            child.CreateAttribute("nav:area", Sdf.ValueTypeNames.String).Set(area)
+            applied.append(area)
+
+    if applied:
+        _register_areas_in_scene(stage, applied)
+        print(f"[camera_areas] NavMeshAreaAPI applied: {applied}")
+
+    return applied
+
+
+def remove_navmesh_api_from_areas() -> List[str]:
+    """Remove NavMeshAreaAPI from camera meshes and unregister from scene."""
+    ctx = omni.usd.get_context()
+    stage = ctx.get_stage()
+    if not stage:
+        return []
+
+    root = stage.GetPrimAtPath(CAMERA_AREAS_ROOT)
+    if not root or not root.IsValid():
+        return []
+
+    session_layer = stage.GetSessionLayer()
+    removed: List[str] = []
+
+    with Usd.EditContext(stage, session_layer):
+        for child in root.GetChildren():
+            if not child.IsA(UsdGeom.Mesh):
+                continue
+            area = _area_name(child.GetName())
+
+            existing = list(child.GetAppliedSchemas())
+            if "NavMeshAreaAPI" in existing:
+                existing.remove("NavMeshAreaAPI")
+                child.SetMetadata(
+                    "apiSchemas",
+                    Sdf.TokenListOp.CreateExplicit(existing),
+                )
+
+            attr = child.GetAttribute("nav:area")
+            if attr and attr.IsValid():
+                child.RemoveProperty("nav:area")
+
+            removed.append(area)
+
+    if removed:
+        _unregister_areas_from_scene(stage, removed)
+        print(f"[camera_areas] NavMeshAreaAPI removed: {removed}")
+
+    return removed
+
+
+def _register_areas_in_scene(stage, area_names: List[str]) -> None:
+    """Add camera area definitions to navmeshSettings.areas in customLayerData."""
+    root_layer = stage.GetRootLayer()
+    custom_data = dict(root_layer.customLayerData)
+    nav_settings = dict(custom_data.get("navmeshSettings", {}))
+    areas = dict(nav_settings.get("areas", {}))
+
+    existing_indices = [int(k) for k in areas if k.isdigit()]
+    next_idx = max(existing_indices, default=-1) + 1
+    already = {v.get("areaName") for v in areas.values() if isinstance(v, dict)}
+
+    for name in area_names:
+        if name in already:
+            continue
+        areas[str(next_idx)] = {
+            "areaName": name,
+            "color": (0.5, 0.5, 1.0),
+            "defaultCost": 1.0,
+        }
+        next_idx += 1
+
+    nav_settings["areas"] = areas
+    custom_data["navmeshSettings"] = nav_settings
+    root_layer.customLayerData = custom_data
+
+
+def _unregister_areas_from_scene(stage, area_names: List[str]) -> None:
+    """Remove camera area definitions from navmeshSettings.areas."""
+    root_layer = stage.GetRootLayer()
+    custom_data = dict(root_layer.customLayerData)
+    nav_settings = dict(custom_data.get("navmeshSettings", {}))
+    areas = dict(nav_settings.get("areas", {}))
+
+    names_set = set(area_names)
+    keys_to_remove = [
+        k for k, v in areas.items()
+        if isinstance(v, dict) and v.get("areaName") in names_set
+    ]
+    for k in keys_to_remove:
+        del areas[k]
+
+    nav_settings["areas"] = areas
+    custom_data["navmeshSettings"] = nav_settings
+    root_layer.customLayerData = custom_data

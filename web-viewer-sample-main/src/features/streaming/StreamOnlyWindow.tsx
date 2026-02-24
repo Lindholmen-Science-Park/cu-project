@@ -91,6 +91,13 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [navmeshBaking, setNavmeshBaking] = useState(false); // True while a mode-change rebake is in progress
     const [activeFixedCamera, setActiveFixedCamera] = useState<string | null>(null); // Scene camera view (watch-only): null = off, else camera id
     const [cameraAreaCubesVisible, setCameraAreaCubesVisible] = useState(false); // Debug: show camera navmesh area cubes
+    const [cameraDataCalcActive, setCameraDataCalcActive] = useState(false); // Camera areas affect navmesh pathfinding
+    const [cameraDataCalcBaking, setCameraDataCalcBaking] = useState(false); // Rebake in progress for camera data calc
+    const [cameraCosts, setCameraCosts] = useState<Record<string, number>>({
+        camera_vip_entrance_area: 1.0,
+        camera_main_entrance_exit_area: 1.0,
+        camera_main_entrance_entry_area: 1.0,
+    });
     const [uiInteractionBoxes, setUiInteractionBoxes] = useState<UiInteractionBoxesUpdate | null>(null);
     const [interactionPointDefs, setInteractionPointDefs] = useState<InteractionPointDef[]>([]);
     const [triggerZoneNotification, setTriggerZoneNotification] = useState<{ message: string; zoneType: string } | null>(null);
@@ -308,6 +315,19 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 if (status === 'ready' && (mode === 'wheelchair' || mode === 'walking')) {
                     setNavmeshMode(mode);
                 }
+            }
+        }
+
+        // Camera data calc status (Kit -> web)
+        if (event.event_type === 'cameraDataCalcStatus') {
+            const p = event.payload || {};
+            const status = String(p.status || '');
+            const active = Boolean(p.active);
+            if (status === 'baking') {
+                setCameraDataCalcBaking(true);
+            } else {
+                setCameraDataCalcBaking(false);
+                setCameraDataCalcActive(active);
             }
         }
 
@@ -645,6 +665,24 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         (window as any).sendCustomMessage?.('showNavmeshCameraAreasRequest', { visible: newState });
         console.log(`Camera area cubes ${newState ? 'shown' : 'hidden'}`);
     }, [cameraAreaCubesVisible]);
+
+    // Camera data affects navmesh calculations toggle
+    const handleCameraDataCalcToggle = useCallback(() => {
+        if (cameraDataCalcBaking) return;
+        const newState = !cameraDataCalcActive;
+        setCameraDataCalcActive(newState);
+        (window as any).sendCustomMessage?.('cameraDataCalcToggle', { active: newState });
+        console.log(`Camera data calc ${newState ? 'activated' : 'deactivated'}`);
+    }, [cameraDataCalcActive, cameraDataCalcBaking]);
+
+    // Per-camera cost slider change
+    const handleCameraCostChange = useCallback((areaName: string, cost: number) => {
+        setCameraCosts(prev => ({ ...prev, [areaName]: cost }));
+        (window as any).sendCustomMessage?.('navmeshCameraAreaCostUpdate', {
+            areaName,
+            cost,
+        });
+    }, []);
 
     // Sky control handlers
     const handleTimeOfDayChange = useCallback((time: number) => {
@@ -1333,6 +1371,11 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onFixedCameraChange={handleFixedCameraChange}
                     cameraAreaCubesVisible={cameraAreaCubesVisible}
                     onCameraAreaCubesToggle={handleCameraAreaCubesToggle}
+                    cameraDataCalcActive={cameraDataCalcActive}
+                    cameraDataCalcBaking={cameraDataCalcBaking}
+                    onCameraDataCalcToggle={handleCameraDataCalcToggle}
+                    cameraCosts={cameraCosts}
+                    onCameraCostChange={handleCameraCostChange}
                 />
                 
                 {/* Joystick Widgets - Left: movement, Right: look/camera (mobile view) */}

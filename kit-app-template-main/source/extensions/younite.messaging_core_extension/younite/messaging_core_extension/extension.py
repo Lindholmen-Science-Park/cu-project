@@ -49,6 +49,8 @@ class MessagingCoreExtension(omni.ext.IExt):
             # Camera data visualization
             "cameraDataVisualizationStatus",
             "cameraDataVisualizationStats",
+            # Camera data calc (navmesh integration)
+            "cameraDataCalcStatus",
             # People layer toggle
             "peopleToggleStatus",
             # Unified interaction points
