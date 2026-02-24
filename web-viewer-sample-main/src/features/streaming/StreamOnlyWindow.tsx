@@ -693,13 +693,21 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         console.log(`Camera data calc ${newState ? 'activated' : 'deactivated'}`);
     }, [cameraDataCalcActive, cameraDataCalcBaking]);
 
-    // Per-camera cost slider change
+    // Per-camera cost slider change (debounced to avoid flooding WebRTC)
+    const cameraCostDebounceRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
     const handleCameraCostChange = useCallback((areaName: string, cost: number) => {
         setCameraCosts(prev => ({ ...prev, [areaName]: cost }));
-        (window as any).sendCustomMessage?.('navmeshCameraAreaCostUpdate', {
-            areaName,
-            cost,
-        });
+        if (cameraCostDebounceRef.current[areaName]) {
+            clearTimeout(cameraCostDebounceRef.current[areaName]);
+        }
+        cameraCostDebounceRef.current[areaName] = window.setTimeout(() => {
+            delete cameraCostDebounceRef.current[areaName];
+            (window as any).sendCustomMessage?.('navmeshCameraAreaCostUpdate', {
+                areaName,
+                cost,
+            });
+            console.log(`Camera cost updated: ${areaName} = ${cost}`);
+        }, TRAFFIC_SLIDER_DEBOUNCE_MS);
     }, []);
 
     // Sky control handlers
@@ -862,20 +870,22 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         console.log(`NavMesh navigation ${newState ? 'starting' : 'stopping'}`);
         
         if (newState) {
-            // Start navmesh calculation with current camera area costs
+            const allCosts: Record<string, number> = {
+                cctv1_navmesh_area: cctv1TrafficValue,
+                ...cameraCosts,
+            };
             const message = {
                 event_type: 'navmeshRouteCalculate',
                 payload: {
                     routeId: 'default',
                     startpointPath: '/World/PlayerCharacter',
                     endpointPath: '/World/EndPoint_Cube',
-                    cameraAreaCosts: { cctv1_navmesh_area: cctv1TrafficValue }
+                    cameraAreaCosts: allCosts
                 }
             };
             (window as any).sendCustomMessage?.(message.event_type, message.payload);
             console.log('NavMesh route calculation message sent:', message);
         } else {
-            // Stop navmesh calculation
             const message = {
                 event_type: 'navmeshRouteStop',
                 payload: { routeId: 'default' }
@@ -883,7 +893,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             (window as any).sendCustomMessage?.(message.event_type, message.payload);
             console.log('NavMesh route stop message sent:', message);
         }
-    }, [navmeshActive, cctv1TrafficValue]);
+    }, [navmeshActive, cctv1TrafficValue, cameraCosts]);
 
     // Spot navigation handler: one route at a time, toggle same spot to stop
     const handleSpotNavigate = useCallback((spot: NavigationSpot) => {
@@ -1088,6 +1098,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 clearTimeout(trafficDebounceRef.current);
                 trafficDebounceRef.current = null;
             }
+            Object.values(cameraCostDebounceRef.current).forEach(clearTimeout);
+            cameraCostDebounceRef.current = {};
             if (triggerZoneTimerRef.current) {
                 window.clearTimeout(triggerZoneTimerRef.current);
                 triggerZoneTimerRef.current = null;

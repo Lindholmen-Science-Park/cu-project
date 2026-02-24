@@ -206,13 +206,11 @@ class NavMeshRouteExtension(omni.ext.IExt):
                         })
 
                         if active:
-                            applied = apply_navmesh_api_to_areas()
-                            print(f"[navmesh_route] Camera data calc ON — areas: {applied}")
+                            apply_navmesh_api_to_areas()
                             ok = await self._svc.rebake_navmesh()
                             set_camera_area_cubes_visible(False)
                         else:
-                            removed = remove_navmesh_api_from_areas()
-                            print(f"[navmesh_route] Camera data calc OFF — removed: {removed}")
+                            remove_navmesh_api_from_areas()
                             ok = await self._svc.rebake_navmesh()
                             set_camera_area_cubes_visible(False)
 

@@ -488,7 +488,7 @@ class NavMeshRouteService:
                 if not is_baking:
                     nm = inav.get_navmesh()
                     if nm:
-                        print("[NAVMESH_ROUTE] Rebake completed")
+                        print(f"[NAVMESH_ROUTE] Rebake completed")
                         for r in list(self._routes.values()):
                             try:
                                 r.recalc_now()
@@ -654,8 +654,6 @@ class NavMeshRouteService:
     def update_camera_area_costs(self, area_name: str, cost: float) -> None:
         """Update the cost for a camera area (e.g. cctv1_navmesh_area). Higher cost = avoid area."""
         self._camera_area_costs[area_name] = float(cost)
-        print(f"[NAVMESH_ROUTE] Camera area cost updated: {area_name} = {cost}")
-        # Recalc all active routes (costs are global)
         for r in list(self._routes.values()):
             try:
                 r.recalc_now()
@@ -665,7 +663,6 @@ class NavMeshRouteService:
     def update_camera_area_costs_batch(self, costs: Dict[str, float]) -> None:
         """Update multiple camera area costs at once."""
         self._camera_area_costs.update({k: float(v) for k, v in costs.items()})
-        print(f"[NAVMESH_ROUTE] Camera area costs updated: {self._camera_area_costs}")
         for r in list(self._routes.values()):
             try:
                 r.recalc_now()
