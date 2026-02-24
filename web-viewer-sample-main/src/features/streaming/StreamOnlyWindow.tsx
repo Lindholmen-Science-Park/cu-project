@@ -91,6 +91,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [navmeshBaking, setNavmeshBaking] = useState(false); // True while a mode-change rebake is in progress
     const [activeFixedCamera, setActiveFixedCamera] = useState<string | null>(null); // Scene camera view (watch-only): null = off, else camera id
     const [cameraAreaCubesVisible, setCameraAreaCubesVisible] = useState(false); // Debug: show camera navmesh area cubes
+    const [npcTestActive, setNpcTestActive] = useState(false);
     const [uiInteractionBoxes, setUiInteractionBoxes] = useState<UiInteractionBoxesUpdate | null>(null);
     const [interactionPointDefs, setInteractionPointDefs] = useState<InteractionPointDef[]>([]);
     const [triggerZoneNotification, setTriggerZoneNotification] = useState<{ message: string; zoneType: string } | null>(null);
@@ -341,6 +342,23 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 setInteractionPointDefs(points as InteractionPointDef[]);
                 console.log(`[interactions] Synced ${points.length} interaction point definitions from Kit`);
             } catch {}
+        }
+
+        // NPC controller status (Kit -> web)
+        if (event.event_type === 'npcStatus') {
+            const p = event.payload || {};
+            const id = String(p.npcId || '');
+            if (id.startsWith('test_npc_')) {
+                setNpcTestActive(p.active === true);
+            }
+        }
+        if (event.event_type === 'npcArrived') {
+            const p = event.payload || {};
+            const id = String(p.npcId || '');
+            if (id.startsWith('test_npc_')) {
+                // With loop=true this shouldn't fire, but handle gracefully
+                setNpcTestActive(false);
+            }
         }
 
         // Spatial trigger fired (Kit -> web) — behaviors array
@@ -938,6 +956,17 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         console.log(`Spot auto-move stopped: ${rid}`);
     }, [movingToSpotId]);
 
+    // NPC Test Walk toggle — Kit extension owns the NPC config
+    const handleNpcTestToggle = useCallback(() => {
+        if (npcTestActive) {
+            setNpcTestActive(false);
+            (window as any).sendCustomMessage?.('npcStopAll', {});
+        } else {
+            setNpcTestActive(true);
+            (window as any).sendCustomMessage?.('npcStartAll', {});
+        }
+    }, [npcTestActive]);
+
     // Switch navmesh mode (wheelchair / walking) — changes agentMaxStepHeight and rebakes
     const handleNavmeshModeChange = useCallback((mode: 'wheelchair' | 'walking') => {
         if (navmeshBaking) return;
@@ -1333,6 +1362,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onFixedCameraChange={handleFixedCameraChange}
                     cameraAreaCubesVisible={cameraAreaCubesVisible}
                     onCameraAreaCubesToggle={handleCameraAreaCubesToggle}
+                    npcTestActive={npcTestActive}
+                    onNpcTestToggle={handleNpcTestToggle}
                 />
                 
                 {/* Joystick Widgets - Left: movement, Right: look/camera (mobile view) */}
