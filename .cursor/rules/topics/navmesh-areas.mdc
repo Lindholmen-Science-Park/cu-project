@@ -1,0 +1,30 @@
+---
+description: NavMesh areas, cost modifiers, pathfinding — read when working on navigation or path costs
+---
+
+# NavMesh Areas (Cost Modifiers)
+
+NavMesh areas assign cost multipliers to regions so the pathfinder avoids or prefers them. The baker has strict layer requirements.
+
+## How it works
+
+1. **Area definitions** live in `main_scene.usda` → `customLayerData.navmeshSettings.areas`. Each entry: `areaName`, `color`, `defaultCost`. Read by the baker **only at initial stage load** — runtime changes to `customLayerData` are ignored.
+2. **Area mesh prims** must live on the **navigation sublayer** (`source/data/scenes/sublayers/navigation_layer.usda`). The NavMesh baker reads only from the root layer stack (sublayers included), **not** the session layer.
+3. **Mesh prims** need `prepend apiSchemas = ["MaterialBindingAPI", "NavMeshAreaAPI"]` and `string nav:area = "<area_name>"` matching a pre-registered definition.
+4. **Cost overrides** are applied at query time via `query_shortest_path(area_costs=[...])` — no rebake needed for cost changes. Rebake **is** required when adding/removing area meshes.
+
+## Adding a new NavMesh area
+
+1. **Pre-register** the area in `main_scene.usda` → `customLayerData.navmeshSettings.areas` with `defaultCost = 1` (neutral).
+2. **Create the mesh prim** on the navigation sublayer using `Usd.EditContext(stage, nav_layer)` with `NavMeshAreaAPI` and matching `nav:area`.
+3. **Rebake** the NavMesh so the baker picks up the new mesh.
+4. **Override costs** at runtime via `navmesh.query_shortest_path(area_costs=...)`.
+
+## Key constraints
+
+- Session layer prims are **invisible** to the NavMesh baker — use sublayer or root layer only.
+- Area definitions in `customLayerData` must exist **before** the stage loads; runtime additions are not picked up.
+- Use `prepend` (not `explicit`) for `apiSchemas` metadata to match USD conventions.
+- Flat polygons with `subdivisionScheme = "none"` and upward normals work best as walkable areas.
+- **Reference**: `cctv1_area` in `navigation_layer.usda` + area def in `main_scene.usda`.
+- **Dynamic camera areas**: see `.cursor/rules/topics/cameras.mdc`; implementation in `younite.navmesh_route_extension/.../scripts/camera_navmesh_areas.py`.
