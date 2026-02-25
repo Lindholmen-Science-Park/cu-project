@@ -9,17 +9,17 @@ from ...scripts.navmesh_shortest_path import (
     draw_path_curve,
     resolve_position,
     remove_path_curve,
-    path_length_cm,
-    estimate_walk_time_seconds,
+)
+from .route_measure_service import (
+    RouteMeasure,
+    compute_route_measure,
+    compute_routes_to_exits as compute_routes_to_exits_impl,
+    DEFAULT_WALK_SPEED_M_PER_S,
 )
 from younite.messaging_core_extension.message_utils import dispatch_to_events2
 
 # Default camera area traffic costs: light=1.0, medium=5, heavy=10+
-# Higher cost = pathfinder prefers avoiding that area
-DEFAULT_CAMERA_AREA_COSTS = {"cctv1_navmesh_area": 1.0}  # Mock: light traffic for cctv1
-
-# Default walk speed (m/s) for estimated time. Used for base and actual; evacuation/exit can override later.
-DEFAULT_WALK_SPEED_M_PER_S = 1.4
+DEFAULT_CAMERA_AREA_COSTS = {"cctv1_navmesh_area": 1.0}
 
 Vec3Ref = Union[str, Sequence[float]]
 
@@ -43,15 +43,6 @@ class RouteConfig:
     enable_periodic_recalc: bool = True
     recalc_interval: float = 5.0
     position_recalc_threshold: float = 10.0
-
-
-@dataclass
-class RouteMeasure:
-    """Distance and estimated time for a route (base = no crowd costs, actual = with crowd/costs)."""
-    distance_meters_base: float = 0.0
-    estimated_time_seconds_base: float = 0.0
-    distance_meters_actual: Optional[float] = None  # None when same as base or not computed
-    estimated_time_seconds_actual: Optional[float] = None
 
 
 class _RouteInstance:
@@ -223,45 +214,34 @@ class _RouteInstance:
 
     def _compute_and_optionally_draw(self) -> Tuple[bool, List[Tuple[float, float, float]], Optional[str], Optional[RouteMeasure]]:
         costs = self._get_camera_area_costs() or {}
-        speed = DEFAULT_WALK_SPEED_M_PER_S
-        # Measure only for non-player routes and when route measure is enabled ("move to x", not point-and-click)
         do_measure = (self._cfg.route_id != "player") and self._get_route_measure_enabled()
-        measure: Optional[RouteMeasure] = RouteMeasure() if do_measure else None
 
         if do_measure:
-            # Base path: no crowd/cost overrides — for "base" distance/time
-            success_base, points_base_gf, _ = calculate_path_points(
+            success, points, measure, error = compute_route_measure(
                 self._cfg.start_ref,
                 self._cfg.end_ref,
                 start_use_ground=self._cfg.start_use_ground,
-                camera_area_costs=None,
+                camera_area_costs=costs if costs else None,
+                include_base=True,
+                speed_m_per_s=DEFAULT_WALK_SPEED_M_PER_S,
             )
-            if success_base and points_base_gf and measure is not None:
-                len_cm_base = path_length_cm(points_base_gf)
-                measure.distance_meters_base = len_cm_base / 100.0
-                measure.estimated_time_seconds_base = estimate_walk_time_seconds(len_cm_base, speed)
+        else:
+            success, points_gf, error = calculate_path_points(
+                self._cfg.start_ref,
+                self._cfg.end_ref,
+                start_use_ground=self._cfg.start_use_ground,
+                camera_area_costs=costs if costs else None,
+            )
+            points = [(float(p[0]), float(p[1]), float(p[2])) for p in points_gf] if success and points_gf else []
+            measure = None
 
-        # Actual path: with camera area costs (crowd) — used for drawing and waypoints
-        success, points_gf, error = calculate_path_points(
-            self._cfg.start_ref,
-            self._cfg.end_ref,
-            start_use_ground=self._cfg.start_use_ground,
-            camera_area_costs=costs if costs else None,
-        )
         if not success:
-            return False, [], error, (measure if do_measure and measure else None)
+            return False, [], error, (measure if do_measure else None)
 
-        points = [(float(p[0]), float(p[1]), float(p[2])) for p in points_gf]
-        if do_measure and measure is not None and points_gf:
-            len_cm_actual = path_length_cm(points_gf)
-            measure.distance_meters_actual = len_cm_actual / 100.0
-            measure.estimated_time_seconds_actual = estimate_walk_time_seconds(len_cm_actual, speed)
-            if measure.distance_meters_base == 0 and measure.distance_meters_actual:
-                measure.distance_meters_base = measure.distance_meters_actual
-                measure.estimated_time_seconds_base = measure.estimated_time_seconds_actual or 0.0
-
-        if self._cfg.draw_path:
-            ok, draw_err = draw_path_curve(points_gf, path_prim=self._cfg.path_prim, curve_width=self._cfg.curve_width)
+        if self._cfg.draw_path and points:
+            from pxr import Gf
+            pts_gf = [Gf.Vec3f(float(p[0]), float(p[1]), float(p[2])) for p in points]
+            ok, draw_err = draw_path_curve(pts_gf, path_prim=self._cfg.path_prim, curve_width=self._cfg.curve_width)
             if not ok:
                 print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] ⚠️ Draw failed: {draw_err}")
 
@@ -792,61 +772,11 @@ class NavMeshRouteService:
         exit_refs: List[Union[str, Tuple[float, float, float]]],
         player_ref: Any = "/World/PlayerCharacter",
     ) -> List[Dict[str, Any]]:
-        """
-        Compute path from player to each exit; returns list of measure results sorted by best time (actual, then base).
-        Does not create or draw routes; one-shot calculation for exit widget.
-        """
-        results: List[Dict[str, Any]] = []
-        costs = dict(self._camera_area_costs)
-        speed = DEFAULT_WALK_SPEED_M_PER_S
-
-        for i, end_ref in enumerate(exit_refs):
-            exit_id = str(end_ref) if isinstance(end_ref, str) else f"exit_{i}"
-            entry: Dict[str, Any] = {
-                "exitRef": end_ref if isinstance(end_ref, str) else (list(end_ref) if isinstance(end_ref, (list, tuple)) else str(end_ref)),
-                "exitId": exit_id,
-                "success": False,
-                "distanceMetersBase": 0.0,
-                "estimatedTimeSecondsBase": 0.0,
-                "distanceMetersActual": 0.0,
-                "estimatedTimeSecondsActual": 0.0,
-            }
-            try:
-                success_base, points_base, _ = calculate_path_points(
-                    player_ref,
-                    end_ref,
-                    start_use_ground=True,
-                    camera_area_costs=None,
-                )
-                success_actual, points_actual, err = calculate_path_points(
-                    player_ref,
-                    end_ref,
-                    start_use_ground=True,
-                    camera_area_costs=costs if costs else None,
-                )
-                if success_actual and points_actual:
-                    len_cm = path_length_cm(points_actual)
-                    entry["distanceMetersActual"] = len_cm / 100.0
-                    entry["estimatedTimeSecondsActual"] = estimate_walk_time_seconds(len_cm, speed)
-                    entry["success"] = True
-                if success_base and points_base:
-                    len_cm_b = path_length_cm(points_base)
-                    entry["distanceMetersBase"] = len_cm_b / 100.0
-                    entry["estimatedTimeSecondsBase"] = estimate_walk_time_seconds(len_cm_b, speed)
-                if not success_actual and err:
-                    entry["error"] = str(err)
-            except Exception as e:
-                entry["error"] = str(e)
-            results.append(entry)
-
-        # Sort by estimated time (actual first, then base); best on top
-        def sort_key(r: Dict[str, Any]) -> Tuple[float, float]:
-            t_actual = r.get("estimatedTimeSecondsActual")
-            t_base = r.get("estimatedTimeSecondsBase", 0.0) or 0.0
-            if t_actual is not None and t_actual > 0:
-                return (t_actual, t_base)
-            return (float("inf"), t_base)
-
-        results.sort(key=sort_key)
-        return results
+        """Delegate to route measure service; one-shot player→exits for exit widget."""
+        return compute_routes_to_exits_impl(
+            player_ref,
+            exit_refs,
+            camera_area_costs=dict(self._camera_area_costs),
+            speed_m_per_s=DEFAULT_WALK_SPEED_M_PER_S,
+        )
 

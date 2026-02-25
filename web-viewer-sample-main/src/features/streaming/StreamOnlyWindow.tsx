@@ -1545,15 +1545,16 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                                 fontSize: 14,
                                 fontWeight: 600,
                                 color: '#fff',
-                                backgroundColor: 'rgba(0, 0, 0, 0.85)',
-                                border: '1px solid rgba(255,255,255,0.25)',
+                                backgroundColor: nextClickPlacesMarker ? 'rgba(118, 185, 0, 0.85)' : 'rgba(0, 0, 0, 0.85)',
+                                border: nextClickPlacesMarker ? '2px solid #76b900' : '1px solid rgba(255,255,255,0.25)',
                                 borderRadius: 10,
                                 cursor: 'pointer',
                                 backdropFilter: 'blur(12px)',
-                                boxShadow: '0 4px 16px rgba(0,0,0,0.4)',
+                                boxShadow: nextClickPlacesMarker ? '0 0 16px rgba(118,185,0,0.5)' : '0 4px 16px rgba(0,0,0,0.4)',
+                                transition: 'all 0.2s ease',
                             }}
                         >
-                            📍 Add marker
+                            {nextClickPlacesMarker ? '📍 Click ground to place marker' : '📍 Add marker'}
                         </button>
                     )}
                     {incidentPlacementEnabled && (
@@ -1565,15 +1566,16 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                                 fontSize: 14,
                                 fontWeight: 600,
                                 color: '#fff',
-                                backgroundColor: 'rgba(0, 0, 0, 0.85)',
-                                border: '1px solid rgba(255,200,100,0.5)',
+                                backgroundColor: nextClickPlacesIncident ? 'rgba(230, 140, 0, 0.85)' : 'rgba(0, 0, 0, 0.85)',
+                                border: nextClickPlacesIncident ? '2px solid #e68c00' : '1px solid rgba(255,200,100,0.5)',
                                 borderRadius: 10,
                                 cursor: 'pointer',
                                 backdropFilter: 'blur(12px)',
-                                boxShadow: '0 4px 16px rgba(0,0,0,0.4)',
+                                boxShadow: nextClickPlacesIncident ? '0 0 16px rgba(230,140,0,0.5)' : '0 4px 16px rgba(0,0,0,0.4)',
+                                transition: 'all 0.2s ease',
                             }}
                         >
-                            🚧 Add incident
+                            {nextClickPlacesIncident ? '🚧 Click ground to place incident' : '🚧 Add incident'}
                         </button>
                     )}
                 </div>

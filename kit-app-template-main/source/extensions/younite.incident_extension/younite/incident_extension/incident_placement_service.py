@@ -1,6 +1,9 @@
 """
-Place incident cubes: visible on session layer (like markers), and on navigation
-sublayer so the NavMesh baker treats them as blocking obstacles.
+Incident placement: visible 3D cube + flat NavMesh area mesh.
+
+The cube is the visual representation (sticks up from ground, clips into it
+slightly). The flat mesh underneath carries NavMeshAreaAPI so the baker treats
+it as a non-walkable area — same pattern as camera_navmesh_areas.py.
 """
 
 import time
@@ -8,12 +11,12 @@ from typing import Optional
 
 _NAV_LAYER_FILENAME = "navigation_layer.usda"
 INCIDENTS_PARENT_PATH = "/World/Incidents"
-# 4x marker size (markers use 100)
 DEFAULT_INCIDENT_SIZE = 400.0
+MAX_INCIDENT_SLOTS = 20
+GROUND_OFFSET = 0.5
 
 
 def _find_nav_layer(stage):
-    """Find the navigation sublayer in the root layer stack."""
     from pxr import Sdf
     root_layer = stage.GetRootLayer()
     for sub_path in root_layer.subLayerPaths:
@@ -24,71 +27,52 @@ def _find_nav_layer(stage):
     return None
 
 
-# Pre-registered in main_scene.usda: incident_01 .. incident_20 (defaultCost = -1)
-INCIDENT_SLOT_COUNT = 20
-
-
-def _next_incident_slot(stage, layer, parent_path: str) -> str:
-    """Return next free slot name incident_01..incident_20 by scanning nav layer for existing nav:area."""
-    from pxr import Sdf, Usd
+def _next_incident_slot(stage, parent_path: str) -> str:
     used = set()
-    with Usd.EditContext(stage, layer):
-        parent = stage.GetPrimAtPath(parent_path)
-        if parent and parent.IsValid():
-            for child in parent.GetChildren():
-                area_attr = child.GetAttribute("nav:area")
-                if area_attr:
-                    try:
-                        val = area_attr.Get()
-                        if isinstance(val, str) and val.startswith("incident_"):
-                            suffix = val.replace("incident_", "").strip()
-                            if suffix.isdigit():
-                                used.add(int(suffix))
-                    except Exception:
-                        pass
-    for n in range(1, INCIDENT_SLOT_COUNT + 1):
+    parent = stage.GetPrimAtPath(parent_path)
+    if parent and parent.IsValid():
+        for child in parent.GetChildren():
+            for desc in [child] + list(child.GetAllChildren()):
+                area_attr = desc.GetAttribute("nav:area")
+                if area_attr and area_attr.HasValue():
+                    val = area_attr.Get()
+                    if isinstance(val, str) and val.startswith("incident_"):
+                        suffix = val.replace("incident_", "").strip()
+                        if suffix.isdigit():
+                            used.add(int(suffix))
+    for n in range(1, MAX_INCIDENT_SLOTS + 1):
         if n not in used:
             return f"incident_{n:02d}"
-    return "incident_01"  # round-robin if all used
+    return "incident_01"
 
 
-def _create_cube_at(stage, layer, parent_path: str, incident_path: str, world_pos: tuple, size: float, label_str: str, nav_area_name: Optional[str] = None):
-    """Create a single incident cube on the given layer. If nav_area_name, add NavMeshAreaAPI and nav:area."""
-    from pxr import Gf, Sdf, Usd, UsdGeom, UsdPhysics
+def _ensure_incident_material(stage, layer):
+    from pxr import Gf, Sdf, Usd, UsdShade
+
+    mat_path = f"{INCIDENTS_PARENT_PATH}/IncidentMaterial"
+    prim = stage.GetPrimAtPath(mat_path)
+    if prim and prim.IsValid():
+        mat = UsdShade.Material(prim)
+        if mat:
+            return mat
+
     with Usd.EditContext(stage, layer):
-        parent = stage.GetPrimAtPath(parent_path)
-        if not parent or not parent.IsValid():
-            stage.DefinePrim(parent_path, "Xform")
-            parent = stage.GetPrimAtPath(parent_path)
-            if parent:
-                UsdGeom.Imageable(parent).MakeVisible()
-        cube = UsdGeom.Cube.Define(stage, incident_path)
-        if not cube:
-            return False
-        cube.GetSizeAttr().Set(float(size))
-        xform = UsdGeom.Xformable(cube)
-        xform.ClearXformOpOrder()
-        translate_op = xform.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble)
-        translate_op.Set(Gf.Vec3d(world_pos[0], world_pos[1], world_pos[2]))
-        UsdGeom.Imageable(cube).MakeVisible()
-        prim = stage.GetPrimAtPath(incident_path)
-        if prim and prim.IsValid():
-            try:
-                UsdPhysics.CollisionAPI.Apply(prim)
-            except Exception:
-                pass
-            prim.CreateAttribute("incident:label", Sdf.ValueTypeNames.String).Set(label_str)
-            prim.SetDisplayName(label_str)
-            if nav_area_name:
-                schemas = Sdf.TokenListOp()
-                schemas.prependedItems = ["NavMeshAreaAPI"]
-                prim.SetMetadata("apiSchemas", schemas)
-                prim.CreateAttribute("nav:area", Sdf.ValueTypeNames.String).Set(nav_area_name)
-    return True
+        mat = UsdShade.Material.Define(stage, mat_path)
+        shader = UsdShade.Shader.Define(stage, f"{mat_path}/Shader")
+        shader.CreateIdAttr("UsdPreviewSurface")
+        shader.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).Set(
+            Gf.Vec3f(0.9, 0.35, 0.0))
+        shader.CreateInput("emissiveColor", Sdf.ValueTypeNames.Color3f).Set(
+            Gf.Vec3f(0.9 * 1.6, 0.35 * 1.6, 0.0))
+        shader.CreateInput("roughness", Sdf.ValueTypeNames.Float).Set(1.0)
+        shader.CreateInput("metallic", Sdf.ValueTypeNames.Float).Set(0.0)
+        shader.CreateInput("opacity", Sdf.ValueTypeNames.Float).Set(0.55)
+        mat.CreateSurfaceOutput().ConnectToSource(shader.ConnectableAPI(), "surface")
+    return mat
 
 
 class IncidentPlacementService:
-    """Place incident cubes: visible on session layer, and on nav layer for NavMesh."""
+    """Place incident: visible cube + flat NavMesh area mesh underneath."""
 
     def __init__(self):
         self._parent_path = INCIDENTS_PARENT_PATH
@@ -100,49 +84,104 @@ class IncidentPlacementService:
         normal: Optional[tuple] = None,
         size: float = DEFAULT_INCIDENT_SIZE,
     ) -> Optional[str]:
-        """
-        Create an incident cube at world_pos. Always create on session layer so it
-        is visible (like markers); also create on navigation sublayer so the
-        baker treats it as a blocking obstacle.
-        Returns the prim path or None on failure.
-        """
         try:
             import omni.usd
-            from pxr import Sdf, Usd
+            from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade
 
             stage = omni.usd.get_context().get_stage()
             if not stage:
                 print("[INCIDENT] No stage available")
                 return None
 
+            nav_layer = _find_nav_layer(stage)
+            if not nav_layer:
+                print("[INCIDENT] Navigation sublayer not found, falling back to root layer")
+                nav_layer = stage.GetRootLayer()
+
+            label_str = str(label) if label else "Incident"
             incident_name = f"Incident_{int(time.time() * 1000)}"
             incident_path = f"{self._parent_path}/{incident_name}"
-            label_str = str(label) if label else "Incident"
+            cube_path = f"{incident_path}/Cube"
+            area_path = f"{incident_path}/Area"
+            slot_name = _next_incident_slot(stage, self._parent_path)
 
-            # 1) Session layer: so the cube is always visible (same as markers)
-            session_layer = stage.GetSessionLayer()
-            if session_layer:
-                ok = _create_cube_at(stage, session_layer, self._parent_path, incident_path, world_pos, size, label_str, nav_area_name=None)
-                if not ok:
-                    print("[INCIDENT] Failed to create cube on session layer")
-                    return None
-            else:
-                print("[INCIDENT] No session layer; creating on root")
-                _create_cube_at(stage, stage.GetRootLayer(), self._parent_path, incident_path, world_pos, size, label_str, nav_area_name=None)
+            material = _ensure_incident_material(stage, nav_layer)
 
-            # 2) Navigation sublayer: cube + NavMeshAreaAPI with nav:area = incident_01, incident_02, ... (pre-registered in main_scene)
-            nav_layer = _find_nav_layer(stage)
-            slot_name = None
-            if nav_layer:
-                slot_name = _next_incident_slot(stage, nav_layer, self._parent_path)
-                _create_cube_at(stage, nav_layer, self._parent_path, incident_path, world_pos, size, label_str, nav_area_name=slot_name)
-            else:
-                print("[INCIDENT] Navigation sublayer not found; paths may not avoid this incident until next load")
+            cx, cy, cz = float(world_pos[0]), float(world_pos[1]), float(world_pos[2])
+            half = float(size) / 2.0
 
-            print(f"[INCIDENT] Created incident cube at {incident_path} (slot={slot_name}, size={size}, label={label_str})")
+            with Usd.EditContext(stage, nav_layer):
+                # Ensure parent Xform
+                incidents_root = stage.GetPrimAtPath(self._parent_path)
+                if not incidents_root or not incidents_root.IsValid():
+                    stage.DefinePrim(self._parent_path, "Xform")
+                    rp = stage.GetPrimAtPath(self._parent_path)
+                    if rp:
+                        UsdGeom.Imageable(rp).MakeVisible()
+
+                # -- Incident group Xform (translated to world pos) --
+                stage.DefinePrim(incident_path, "Xform")
+                xform = UsdGeom.Xformable(stage.GetPrimAtPath(incident_path))
+                xform.ClearXformOpOrder()
+                xform.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble).Set(
+                    Gf.Vec3d(cx, cy, cz))
+                stage.GetPrimAtPath(incident_path).CreateAttribute(
+                    "incident:label", Sdf.ValueTypeNames.String).Set(label_str)
+
+                # -- Visible cube (local coords, offset up so it clips into ground) --
+                cube = UsdGeom.Cube.Define(stage, cube_path)
+                cube.GetSizeAttr().Set(float(size))
+                cube_xform = UsdGeom.Xformable(cube)
+                cube_xform.ClearXformOpOrder()
+                cube_xform.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble).Set(
+                    Gf.Vec3d(0, size * 0.3, 0))
+                UsdGeom.Imageable(cube).MakeVisible()
+                cube_prim = stage.GetPrimAtPath(cube_path)
+                if cube_prim and cube_prim.IsValid():
+                    UsdShade.MaterialBindingAPI.Apply(cube_prim)
+                    UsdShade.MaterialBindingAPI(cube_prim).Bind(material)
+
+                # -- Flat NavMesh area mesh (local coords at ground level) --
+                area_y = GROUND_OFFSET
+                points = [
+                    Gf.Vec3f(-half, area_y, -half),
+                    Gf.Vec3f(half, area_y, -half),
+                    Gf.Vec3f(half, area_y, half),
+                    Gf.Vec3f(-half, area_y, half),
+                    Gf.Vec3f(0, area_y, 0),
+                ]
+                center_idx = 4
+                face_vertex_counts = [3, 3, 3, 3]
+                face_vertex_indices = [
+                    0, center_idx, 1,
+                    1, center_idx, 2,
+                    2, center_idx, 3,
+                    3, center_idx, 0,
+                ]
+                normals = [Gf.Vec3f(0, 1, 0)] * len(face_vertex_indices)
+
+                area_prim = stage.DefinePrim(area_path, "Mesh")
+                mesh = UsdGeom.Mesh(area_prim)
+                mesh.CreatePointsAttr().Set(points)
+                mesh.CreateFaceVertexCountsAttr().Set(face_vertex_counts)
+                mesh.CreateFaceVertexIndicesAttr().Set(face_vertex_indices)
+                mesh.CreateNormalsAttr().Set(normals)
+                mesh.SetNormalsInterpolation(UsdGeom.Tokens.faceVarying)
+                mesh.CreateDoubleSidedAttr().Set(True)
+                mesh.CreateSubdivisionSchemeAttr().Set("none")
+
+                UsdShade.MaterialBindingAPI.Apply(area_prim)
+                UsdShade.MaterialBindingAPI(area_prim).Bind(material)
+
+                schemas = Sdf.TokenListOp()
+                schemas.prependedItems = ["MaterialBindingAPI", "NavMeshAreaAPI"]
+                area_prim.SetMetadata("apiSchemas", schemas)
+                area_prim.CreateAttribute("nav:area", Sdf.ValueTypeNames.String).Set(slot_name)
+
+            print(f"[INCIDENT] Created incident at {incident_path} (slot={slot_name}, size={size})")
             return incident_path
         except Exception as e:
-            print(f"[INCIDENT] Error creating incident cube: {e}")
+            print(f"[INCIDENT] Error creating incident: {e}")
             import traceback
             traceback.print_exc()
             return None

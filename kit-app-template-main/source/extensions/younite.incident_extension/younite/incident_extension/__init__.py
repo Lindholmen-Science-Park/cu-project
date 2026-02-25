@@ -1,1 +1,3 @@
-# younite.incident_extension
+from .extension import IncidentExtension
+
+__all__ = ["IncidentExtension"]
