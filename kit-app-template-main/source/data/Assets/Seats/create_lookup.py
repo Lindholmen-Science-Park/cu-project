@@ -1,8 +1,11 @@
 """Create seats_lookup.json directly from the composed USD scene.
 
-Opens main_scene.usda, reads instance positions from the PointInstancer,
-transforms them to world space, and writes a compact lookup JSON to the
-navmesh_route Kit extension's config folder.
+Opens main_scene.usda, reads the seatId primvar and instance positions from
+the PointInstancer, transforms positions to world space, and writes a compact
+lookup JSON to the navmesh_route Kit extension's config folder.
+
+Seat numbers come from the primvars:seatId custom attribute on the instancer,
+so the mapping is always correct even when the original numbering has gaps.
 
 No intermediate files needed (chairs_data.json is not used).
 
@@ -37,19 +40,27 @@ def main():
     if not positions:
         raise RuntimeError("No positions found on PointInstancer")
 
+    pv_api = UsdGeom.PrimvarsAPI(prim)
+    seat_id_pv = pv_api.GetPrimvar("seatId")
+    if not seat_id_pv or not seat_id_pv.IsDefined():
+        raise RuntimeError("primvars:seatId not found on PointInstancer. "
+                           "Regenerate the instancer with generate_instancer.py first.")
+    seat_ids = seat_id_pv.Get()
+    if len(seat_ids) != len(positions):
+        raise RuntimeError(f"seatId count ({len(seat_ids)}) != positions count ({len(positions)})")
+
     xformable = UsdGeom.Xformable(prim)
     world_mtx = xformable.ComputeLocalToWorldTransform(Usd.TimeCode.Default())
 
-    print(f"Found {len(positions)} instances")
+    print(f"Found {len(positions)} instances with seatId primvar")
     print(f"Building world-space lookup...")
 
     lookup = {}
-    for i, pos in enumerate(positions):
+    for seat_id, pos in zip(seat_ids, positions):
         world_pos = world_mtx.Transform(Gf.Vec3d(pos[0], pos[1], pos[2]))
-        seat_num = str(i).zfill(2)
-        lookup[seat_num] = [round(world_pos[0], 1),
-                            round(world_pos[1], 1),
-                            round(world_pos[2], 1)]
+        lookup[str(seat_id)] = [round(world_pos[0], 1),
+                                round(world_pos[1], 1),
+                                round(world_pos[2], 1)]
 
     os.makedirs(os.path.dirname(os.path.normpath(OUTPUT)), exist_ok=True)
     out_path = os.path.normpath(OUTPUT)
