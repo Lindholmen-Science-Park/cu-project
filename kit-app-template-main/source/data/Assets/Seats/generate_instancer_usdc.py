@@ -1,14 +1,21 @@
 """
-Generate a PointInstancer USDC (binary crate) from chairs_data.json.
+Generate a PointInstancer USDC (binary crate) from chairs_data.json with USD
+VariantSet support for multiple seating configurations.
 
-Uses two prototypes: Chair 0 (normal) and its X-mirrored version,
-since half the arena seats are mirrored. Each instance gets the
-correct prototype index and Z rotation from the JSON.
+Usage:
+    # Single variant (backward compatible, all seats):
+    python generate_instancer_usdc.py
+
+    # Multiple variants:
+    python generate_instancer_usdc.py --variants all_seats half_capacity:availability.json
 
 Outputs binary .usdc for smaller file size and faster loading.
+
+Requires: pxr (OpenUSD)
 """
 
 from pxr import Usd, UsdGeom, UsdShade, Gf, Vt, Sdf
+import argparse
 import json
 import math
 import os
@@ -17,6 +24,9 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 SOURCE_USD = os.path.join(SCRIPT_DIR, "SM_Skandi-Seats.usd")
 CHAIRS_JSON = os.path.join(SCRIPT_DIR, "chairs_data.json")
 OUTPUT_USDC = os.path.join(SCRIPT_DIR, "seats_instanced.usdc")
+CONFIG_DIR = os.path.normpath(os.path.join(
+    SCRIPT_DIR, "..", "..", "..", "extensions",
+    "younite.navmesh_route_extension", "config"))
 
 
 def extract_prototype_data(stage):
@@ -94,17 +104,14 @@ def extract_materials(stage):
 
 
 def mirror_points_x(points):
-    """Create X-mirrored version of a point array."""
     return Vt.Vec3fArray([Gf.Vec3f(-p[0], p[1], p[2]) for p in points])
 
 
 def mirror_normals_x(normals):
-    """Create X-mirrored normals (flip X component)."""
     return Vt.Vec3fArray([Gf.Vec3f(-n[0], n[1], n[2]) for n in normals])
 
 
 def compute_quaternion_z(angle_deg):
-    """Compute quaternion for rotation around Z axis."""
     angle_rad = math.radians(angle_deg)
     w = math.cos(angle_rad / 2.0)
     z = math.sin(angle_rad / 2.0)
@@ -122,7 +129,6 @@ def create_mesh_prim(stage, mesh_path, proto_data, mat_path_map, mirror_x=False)
         points = mirror_points_x(points)
         if normals:
             normals = mirror_normals_x(normals)
-        # Reverse winding order for mirrored geometry
         fvc = list(proto_data["faceVertexCounts"])
         fvi = list(proto_data["faceVertexIndices"])
         reversed_fvi = []
@@ -172,7 +178,89 @@ def create_mesh_prim(stage, mesh_path, proto_data, mat_path_map, mirror_x=False)
                 )
 
 
+def filter_chairs(all_chairs, avail_file):
+    if not avail_file:
+        return list(all_chairs)
+    avail_path = os.path.normpath(
+        avail_file if os.path.isabs(avail_file)
+        else os.path.join(SCRIPT_DIR, avail_file)
+    )
+    with open(avail_path) as f:
+        avail_data = json.load(f)
+    available_set = set(avail_data["available_seats"])
+    return [c for c in all_chairs if c["name"].split("_")[-1] in available_set]
+
+
+def build_instance_arrays(chairs):
+    pos_list, ori_list, scale_list, idx_list, seat_ids = [], [], [], [], []
+    for chair in chairs:
+        t = chair["translate"]
+        pos_list.append(Gf.Vec3f(t[0], t[1], t[2]))
+        ori_list.append(compute_quaternion_z(chair["facing_angle_z"]))
+        scale_list.append(Gf.Vec3f(1.0, 1.0, 1.0))
+        idx_list.append(chair.get("proto_index", 0))
+        seat_ids.append(chair["name"].split("_")[-1])
+    return pos_list, ori_list, scale_list, idx_list, seat_ids
+
+
+def set_instancer_arrays(instancer, pos_list, ori_list, scale_list, idx_list, seat_ids):
+    instancer.GetPositionsAttr().Set(Vt.Vec3fArray(pos_list))
+    instancer.GetOrientationsAttr().Set(Vt.QuathArray(ori_list))
+    instancer.GetScalesAttr().Set(Vt.Vec3fArray(scale_list))
+    instancer.GetProtoIndicesAttr().Set(Vt.IntArray(idx_list))
+
+    pv_api = UsdGeom.PrimvarsAPI(instancer.GetPrim())
+    seat_id_pv = pv_api.CreatePrimvar(
+        "seatId", Sdf.ValueTypeNames.StringArray, UsdGeom.Tokens.constant
+    )
+    seat_id_pv.Set(seat_ids)
+
+
+def parse_variant_specs(specs):
+    variants = []
+    for spec in specs:
+        if ':' in spec:
+            name, path = spec.split(':', 1)
+            variants.append((name, path))
+        else:
+            variants.append((spec, None))
+    return variants
+
+
+def write_variant_config(variant_specs):
+    config = {}
+    for name, avail_file in variant_specs:
+        if avail_file:
+            config_name = f"availability_{name}.json"
+            src = os.path.normpath(
+                avail_file if os.path.isabs(avail_file)
+                else os.path.join(SCRIPT_DIR, avail_file)
+            )
+            dst = os.path.join(CONFIG_DIR, config_name)
+            os.makedirs(CONFIG_DIR, exist_ok=True)
+            with open(src) as f:
+                data = json.load(f)
+            with open(dst, 'w') as f:
+                json.dump(data, f, separators=(',', ':'))
+            config[name] = config_name
+            print(f"  Copied availability -> {dst}")
+        else:
+            config[name] = None
+
+    config_path = os.path.join(CONFIG_DIR, "seating_variants.json")
+    with open(config_path, 'w') as f:
+        json.dump(config, f, indent=2)
+    print(f"  Wrote variant config -> {config_path}")
+
+
 def main():
+    parser = argparse.ArgumentParser(description="Generate PointInstancer USDC with seating variants")
+    parser.add_argument("--variants", nargs="+",
+                        help="Variant specs: name or name:availability.json")
+    parser.add_argument("availability", nargs="?", default=None,
+                        help="(Legacy) Single availability JSON file")
+    args = parser.parse_args()
+
     print("Loading source USD...")
     source_stage = Usd.Stage.Open(SOURCE_USD)
 
@@ -184,15 +272,22 @@ def main():
 
     print("Loading chairs JSON...")
     with open(CHAIRS_JSON) as f:
-        chairs = json.load(f)
-    print(f"  {len(chairs)} chairs loaded")
+        all_chairs = json.load(f)
+    print(f"  {len(all_chairs)} chairs loaded")
 
-    normal_count = sum(1 for c in chairs if c.get("proto_index", 0) == 0)
-    mirror_count = sum(1 for c in chairs if c.get("proto_index", 0) == 1)
-    print(f"  Normal (proto 0): {normal_count}")
-    print(f"  Mirrored (proto 1): {mirror_count}")
+    if args.variants:
+        variant_specs = parse_variant_specs(args.variants)
+    elif args.availability:
+        variant_specs = [("all_seats", None), ("filtered", args.availability)]
+    else:
+        variant_specs = [("all_seats", None)]
+
+    use_variants = len(variant_specs) > 1
 
     print(f"\nCreating instanced USDC at {OUTPUT_USDC}...")
+    if use_variants:
+        print(f"  Variants: {[name for name, _ in variant_specs]}")
+
     stage = Usd.Stage.CreateInMemory()
     stage.SetMetadata("upAxis", "Z")
     UsdGeom.SetStageMetersPerUnit(stage, 0.01)
@@ -203,8 +298,7 @@ def main():
     world = UsdGeom.Xform.Define(stage, "/World")
     stage.SetDefaultPrim(world.GetPrim())
 
-    # ── Materials ──
-    looks = stage.DefinePrim("/World/Looks", "Scope")
+    stage.DefinePrim("/World/Looks", "Scope")
     materials = extract_materials(source_stage)
     mat_path_map = {}
 
@@ -230,47 +324,17 @@ def main():
                     shader.ConnectableAPI(), "surface"
                 )
 
-    # ── PointInstancer ──
     instancer = UsdGeom.PointInstancer.Define(stage, "/World/SeatInstancer")
 
-    pos_list = []
-    ori_list = []
-    scale_list = []
-    idx_list = []
-    seat_ids = []
-
-    for chair in chairs:
-        t = chair["translate"]
-        pos_list.append(Gf.Vec3f(t[0], t[1], t[2]))
-        ori_list.append(compute_quaternion_z(chair["facing_angle_z"]))
-        scale_list.append(Gf.Vec3f(1.0, 1.0, 1.0))
-        idx_list.append(chair.get("proto_index", 0))
-        seat_ids.append(chair["name"].split("_")[-1])
-
-    instancer.GetPositionsAttr().Set(Vt.Vec3fArray(pos_list))
-    instancer.GetOrientationsAttr().Set(Vt.QuathArray(ori_list))
-    instancer.GetScalesAttr().Set(Vt.Vec3fArray(scale_list))
-    instancer.GetProtoIndicesAttr().Set(Vt.IntArray(idx_list))
-
-    pv_api = UsdGeom.PrimvarsAPI(instancer.GetPrim())
-    seat_id_pv = pv_api.CreatePrimvar(
-        "seatId", Sdf.ValueTypeNames.StringArray, UsdGeom.Tokens.constant
-    )
-    seat_id_pv.Set(seat_ids)
-    print(f"  Added primvar:seatId with {len(seat_ids)} entries")
-
-    # ── Prototypes ──
     proto_scope = stage.DefinePrim("/World/SeatInstancer/Prototypes", "Scope")
     proto_scope.SetSpecifier(Sdf.SpecifierDef)
 
-    # Prototype 0: Normal chair
     UsdGeom.Xform.Define(stage, "/World/SeatInstancer/Prototypes/Chair")
     create_mesh_prim(
         stage, "/World/SeatInstancer/Prototypes/Chair/ChairMesh",
         proto_data, mat_path_map, mirror_x=False
     )
 
-    # Prototype 1: X-mirrored chair
     UsdGeom.Xform.Define(stage, "/World/SeatInstancer/Prototypes/ChairMirrored")
     create_mesh_prim(
         stage, "/World/SeatInstancer/Prototypes/ChairMirrored/ChairMesh",
@@ -282,15 +346,46 @@ def main():
         Sdf.Path("/World/SeatInstancer/Prototypes/ChairMirrored"),
     ])
 
+    if use_variants:
+        instancer_prim = instancer.GetPrim()
+        vset = instancer_prim.GetVariantSets().AddVariantSet("seating")
+
+        for variant_name, avail_file in variant_specs:
+            chairs = filter_chairs(all_chairs, avail_file)
+            pos, ori, scl, idx, ids = build_instance_arrays(chairs)
+
+            normal_count = sum(1 for c in chairs if c.get("proto_index", 0) == 0)
+            mirror_count = len(chairs) - normal_count
+            print(f"\n  Variant '{variant_name}': {len(chairs)} seats "
+                  f"(normal={normal_count}, mirrored={mirror_count})")
+
+            vset.AddVariant(variant_name)
+            vset.SetVariantSelection(variant_name)
+            with vset.GetVariantEditContext():
+                set_instancer_arrays(instancer, pos, ori, scl, idx, ids)
+
+        vset.SetVariantSelection(variant_specs[0][0])
+        write_variant_config(variant_specs)
+    else:
+        chairs = filter_chairs(all_chairs, variant_specs[0][1])
+        pos, ori, scl, idx, ids = build_instance_arrays(chairs)
+
+        normal_count = sum(1 for c in chairs if c.get("proto_index", 0) == 0)
+        mirror_count = len(chairs) - normal_count
+        print(f"  {len(chairs)} seats (normal={normal_count}, mirrored={mirror_count})")
+
+        set_instancer_arrays(instancer, pos, ori, scl, idx, ids)
+
     stage.Export(OUTPUT_USDC)
-    print("Done!")
+    print("\nDone!")
 
     file_size = os.path.getsize(OUTPUT_USDC)
     source_size = os.path.getsize(SOURCE_USD)
     print(f"\nSource file:  {source_size:>12,} bytes")
     print(f"Output file:  {file_size:>12,} bytes  (binary crate)")
     print(f"Reduction:    {(1 - file_size/source_size)*100:.1f}%")
-    print(f"Instances:    {len(chairs)}")
+    if use_variants:
+        print(f"Variants:     {len(variant_specs)}")
     print(f"Prototypes:   2 (normal + X-mirrored)")
 
 
