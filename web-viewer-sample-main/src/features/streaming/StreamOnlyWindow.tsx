@@ -93,6 +93,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [activeFixedCamera, setActiveFixedCamera] = useState<string | null>(null); // Scene camera view (watch-only): null = off, else camera id
     const [cameraAreaCubesVisible, setCameraAreaCubesVisible] = useState(false); // Debug: show camera navmesh area cubes
     const [npcTestActive, setNpcTestActive] = useState(false);
+    const [activeSeatRouteId, setActiveSeatRouteId] = useState<string | null>(null);
     const [cameraDataCalcActive, setCameraDataCalcActive] = useState(false); // Camera areas affect navmesh pathfinding
     const [cameraDataCalcBaking, setCameraDataCalcBaking] = useState(false); // Rebake in progress for camera data calc
     const [cameraCosts, setCameraCosts] = useState<Record<string, number>>({
@@ -243,6 +244,15 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             }));
         }
         
+        // Handle seat navigation result from Kit
+        if (event.event_type === 'seatNavigateResult') {
+            const seatNum = event.payload?.seatNumber;
+            if (event.payload?.success === false && event.payload?.error === 'not_found') {
+                setActiveSeatRouteId(`not_found:${seatNum}`);
+                setTimeout(() => setActiveSeatRouteId((prev) => prev === `not_found:${seatNum}` ? null : prev), 3000);
+            }
+        }
+
         // Handle camera data visualization status updates
         if (event.event_type === 'cameraDataVisualizationStatus') {
             setCameraDataVisualizationActive(event.payload.active === true);
@@ -989,6 +999,28 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         console.log(`Spot route started: ${spot.id} -> ${spot.primPath}`);
     }, [activeSpotRouteId, movingToSpotId]);
 
+    // Seat navigation: send seat number to Kit, which looks up position and starts route
+    const handleSeatNavigate = useCallback((seatNumber: string) => {
+        // Toggle off if same seat
+        if (activeSeatRouteId === seatNumber) {
+            try { (window as any).sendCustomMessage?.('seatNavigate', { seatNumber, action: 'stop' }); } catch {}
+            setActiveSeatRouteId(null);
+            console.log(`Seat route stopped: ${seatNumber}`);
+            return;
+        }
+
+        // Stop any previous seat route
+        if (activeSeatRouteId && !activeSeatRouteId.startsWith('not_found:')) {
+            try { (window as any).sendCustomMessage?.('seatNavigate', { seatNumber: activeSeatRouteId, action: 'stop' }); } catch {}
+        }
+
+        setActiveSeatRouteId(seatNumber);
+        try {
+            (window as any).sendCustomMessage?.('seatNavigate', { seatNumber });
+        } catch {}
+        console.log(`Seat navigate request sent: ${seatNumber}`);
+    }, [activeSeatRouteId]);
+
     // Start auto-moving to the currently active spot route destination
     const handleSpotMoveStart = useCallback((spot: NavigationSpot) => {
         if (!activeSpotRouteId || activeSpotRouteId !== spot.id) return;
@@ -1470,6 +1502,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onCameraDataCalcToggle={handleCameraDataCalcToggle}
                     cameraCosts={cameraCosts}
                     onCameraCostChange={handleCameraCostChange}
+                    onSeatNavigate={handleSeatNavigate}
+                    activeSeatRouteId={activeSeatRouteId}
                 />
                 
                 {/* Joystick Widgets - Left: movement, Right: look/camera (mobile view) */}

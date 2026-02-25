@@ -182,7 +182,7 @@ def _resample_path(points: List[Gf.Vec3f], spacing: float) -> List[Gf.Vec3f]:
             (last[1] - prev[1]) ** 2 +
             (last[2] - prev[2]) ** 2
         )
-        if gap > spacing * 0.3:
+        if gap > 1e-3:
             result.append(last)
     else:
         result.append(last)
