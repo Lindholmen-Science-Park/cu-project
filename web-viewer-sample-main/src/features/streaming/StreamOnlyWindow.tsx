@@ -105,8 +105,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [triggerZoneNotification, setTriggerZoneNotification] = useState<{ message: string; zoneType: string } | null>(null);
     const triggerZoneTimerRef = useRef<number | null>(null);
     // Sky controls state - initialized from mastah.usda defaults
-    const [timeOfDay, setTimeOfDay] = useState(14.0); // Default 14:00 (2 PM) - good visibility
-    const [dayOfYear, setDayOfYear] = useState(100); // Default day 100
+    const [timeOfDay, setTimeOfDay] = useState(9.0); // Default 09:00, summer
+    const [dayOfYear, setDayOfYear] = useState(187); // Default day 187 (summer)
     const timeoutRef = useRef<number | null>(null);
     const [sceneLoading, setSceneLoading] = useState(false);
     // Centralized loading phase from backend (loading.phase events) for clearer UI and debugging
@@ -163,20 +163,26 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     setLoadingPhase((p) => ({ ...p, message: 'Loading is taking longer than expected. Try "Re-request scene status" or refresh the page.' }));
                     return true;
                 });
+                // Auto re-request once so if backend was already ready but scene.loaded was lost, we catch up without user click
+                try {
+                    (window as any).sendCustomMessage?.('ui.ready', {});
+                } catch {}
             }, SCENE_LOADED_TIMEOUT_MS);
         }
         
         try { (window as any).sendCustomMessage?.('ui.ready', {}); } catch {}
         
-        // Enable cumulus by default when stream starts
+        // Enable cumulus and ensure day lighting so the world is not dark (backend may apply before sky ref is loaded)
         const message = {
             event_type: 'skyControlRequest',
             payload: {
-                cumulusEnabled: true
+                cumulusEnabled: true,
+                timeOfDay: 9,
+                dayOfYear: 187
             }
         };
         (window as any).sendCustomMessage?.(message.event_type, message.payload);
-        console.log('Cumulus enabled by default on stream start');
+        console.log('Cumulus and default time/day sent on stream start');
     }, [props.userId]);
 
     // Handle custom events

@@ -82,12 +82,13 @@ class StageManager:
                         self._camera_attrs[attr.GetName()] = attr.Get()
 
     def _on_sky_control(self, event: carb.events.IEvent):
-        """Handle sky control request (kept here to keep stage access local)."""
+        """Handle sky control request (kept here to keep stage access local). Returns apply_sky_control result for retry logic."""
         try:
             from .services.kit_services.sky_service import apply_sky_control
-            apply_sky_control(getattr(event, "payload", None) or {})
+            return apply_sky_control(getattr(event, "payload", None) or {})
         except Exception as e:
             print(f"[stage_core] sky control error: {e}")
+            return "no_env"
 
     def on_shutdown(self):
         self._subscriptions.clear()

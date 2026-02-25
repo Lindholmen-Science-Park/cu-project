@@ -1,11 +1,18 @@
-import carb
+"""
+Sky control: applies time-of-day, clouds, and sun direction to the dynamic sky.
+Light intensities come from the scene/reference (like test_scene); we do not set them.
+"""
 
-
-def apply_sky_control(raw_payload) -> None:
+def apply_sky_control(raw_payload):
     """Apply sky/environment controls to the current USD stage.
 
     Kept as a Kit-facing service because it mutates the live USD stage and is driven
     via messaging events (skyControlRequest).
+
+    Returns:
+        "ok" if environment and DistantLight were found and time-of-day/sun direction applied.
+        "no_env" if /World/Environment was missing.
+        "no_light" if Environment existed but DistantLight was not found.
     """
     try:
         import omni.usd
@@ -16,60 +23,45 @@ def apply_sky_control(raw_payload) -> None:
         payload = normalize_event_payload(raw_payload)
 
         if not isinstance(payload, dict):
-            return
+            return "ok"
 
         stage = omni.usd.get_context().get_stage()
         if not stage:
             print("[sky] No USD stage available for sky control")
-            return
+            return "no_env"
 
         # Canonical convention: environment prim is under /World.
         env_prim = stage.GetPrimAtPath("/World/Environment")
 
         if not env_prim or not env_prim.IsValid():
-            return
+            print("[sky] /World/Environment not found or invalid — sky control skipped (stage may still be loading)")
+            return "no_env"
 
         env_base = str(env_prim.GetPath())
-        sky_shader_candidates = [
-            f"{env_base}/sky/Looks/SkyMaterial/Shader",
-            f"{env_base}/sky/Looks/ProceduralSky/Shader",
-        ]
-        sky_shader_prim = None
-        for candidate in sky_shader_candidates:
-            prim = stage.GetPrimAtPath(candidate)
-            if prim and prim.IsValid():
-                sky_shader_prim = prim
-                break
+        sky_shader_prim = stage.GetPrimAtPath(f"{env_base}/sky/Looks/SkyMaterial/Shader")
+        if not sky_shader_prim or not sky_shader_prim.IsValid():
+            sky_shader_prim = None
 
-        axis_sha_paths = [
-            f"{env_base}/sky/AxisNorth/AxisLatitude/AxisSHA",
-        ]
-        axis_declination_paths = [
-            f"{env_base}/sky/AxisNorth/AxisLatitude/AxisSHA/AxisDeclination",
-        ]
-        axis_azimuth_paths = [
-            f"{env_base}/sky/AxisNorth/AxisAzimuth",
-        ]
-        axis_elevation_paths = [
-            f"{env_base}/sky/AxisNorth/AxisAzimuth/AxisElevation",
-        ]
+        axis_sha_prim = stage.GetPrimAtPath(f"{env_base}/sky/AxisNorth/AxisLatitude/AxisSHA")
+        axis_declination_prim = stage.GetPrimAtPath(f"{env_base}/sky/AxisNorth/AxisLatitude/AxisSHA/AxisDeclination")
+        axis_azimuth_prim = stage.GetPrimAtPath(f"{env_base}/sky/AxisNorth/AxisAzimuth")
+        axis_elevation_prim = stage.GetPrimAtPath(f"{env_base}/sky/AxisNorth/AxisAzimuth/AxisElevation")
+        if not axis_sha_prim or not axis_sha_prim.IsValid():
+            axis_sha_prim = None
+        if not axis_declination_prim or not axis_declination_prim.IsValid():
+            axis_declination_prim = None
+        if not axis_azimuth_prim or not axis_azimuth_prim.IsValid():
+            axis_azimuth_prim = None
+        if not axis_elevation_prim or not axis_elevation_prim.IsValid():
+            axis_elevation_prim = None
 
-        axis_sha_prim = next((stage.GetPrimAtPath(p) for p in axis_sha_paths if stage.GetPrimAtPath(p)), None)
-        axis_declination_prim = next((stage.GetPrimAtPath(p) for p in axis_declination_paths if stage.GetPrimAtPath(p)), None)
-        axis_azimuth_prim = next((stage.GetPrimAtPath(p) for p in axis_azimuth_paths if stage.GetPrimAtPath(p)), None)
-        axis_elevation_prim = next((stage.GetPrimAtPath(p) for p in axis_elevation_paths if stage.GetPrimAtPath(p)), None)
+        distant_light_prim = stage.GetPrimAtPath(f"{env_base}/sky/AxisNorth/AxisLatitude/AxisSHA/AxisDeclination/DistantLight")
+        if not distant_light_prim or not distant_light_prim.IsValid():
+            distant_light_prim = None
 
-        distant_light_candidates = [
-            f"{env_base}/sky/AxisNorth/AxisLatitude/AxisSHA/AxisDeclination/DistantLight",
-            "/World/Environment/sky/AxisNorth/AxisLatitude/AxisSHA/AxisDeclination/DistantLight",
-            "/Environment/sky/AxisNorth/AxisLatitude/AxisSHA/AxisDeclination/DistantLight",
-        ]
-        distant_light_prim = None
-        for candidate in distant_light_candidates:
-            prim = stage.GetPrimAtPath(candidate)
-            if prim and prim.IsValid():
-                distant_light_prim = prim
-                break
+        dome_light_prim = stage.GetPrimAtPath(f"{env_base}/sky/DomeLight")
+        if not dome_light_prim or not dome_light_prim.IsValid():
+            dome_light_prim = None
 
         edit_context = Usd.EditContext(stage, Usd.EditTarget(stage.GetSessionLayer()))
 
@@ -143,9 +135,17 @@ def apply_sky_control(raw_payload) -> None:
             current_day = payload.get("dayOfYear", None)
             current_lat = payload.get("latitude", None)
 
+            def _to_float(val, default):
+                if val is None:
+                    return default
+                try:
+                    return float(val)
+                except (TypeError, ValueError):
+                    return default
+
             latitude = 57.7089
             if current_lat is not None:
-                latitude = float(current_lat)
+                latitude = _to_float(current_lat, latitude)
             elif sky_shader_prim:
                 lat_attr = sky_shader_prim.GetAttribute("inputs:Latitude")
                 if lat_attr:
@@ -153,7 +153,7 @@ def apply_sky_control(raw_payload) -> None:
 
             day_of_year = 100.0
             if current_day is not None:
-                day_of_year = float(current_day)
+                day_of_year = _to_float(current_day, day_of_year)
             elif sky_shader_prim:
                 day_attr = sky_shader_prim.GetAttribute("inputs:DayOfYear")
                 if day_attr:
@@ -161,7 +161,7 @@ def apply_sky_control(raw_payload) -> None:
 
             time_of_day = 14.0
             if current_time is not None:
-                time_of_day = float(current_time)
+                time_of_day = _to_float(current_time, time_of_day)
             elif sky_shader_prim:
                 time_attr = sky_shader_prim.GetAttribute("inputs:TimeOfDay")
                 if time_attr:
@@ -175,7 +175,7 @@ def apply_sky_control(raw_payload) -> None:
                 solar_angles = calculate_solar_angles(time_of_day, day_of_year, latitude)
 
             if "timeOfDay" in payload:
-                time_of_day = float(payload["timeOfDay"])
+                time_of_day = _to_float(payload["timeOfDay"], time_of_day)
                 if env_prim:
                     set_attribute(env_prim, "time:current", time_of_day, float)
                 if sky_shader_prim:
@@ -238,35 +238,22 @@ def apply_sky_control(raw_payload) -> None:
                 if recalculate_sun and solar_angles and sky_shader_prim:
                     set_attribute(sky_shader_prim, "inputs:Azimuth", solar_angles["azimuth"], float)
 
-                if distant_light_prim:
-                    if recalculate_sun and solar_angles and solar_angles["elevation"] <= 0:
-                        set_attribute(distant_light_prim, "inputs:intensity", 0.0, float)
-                    elif recalculate_sun and solar_angles and solar_angles["elevation"] < 10:
-                        intensity = 2000.0 * (solar_angles["elevation"] / 10.0)
-                        set_attribute(distant_light_prim, "inputs:intensity", intensity, float)
-                    elif time_of_day < 6 or time_of_day >= 20:
-                        set_attribute(distant_light_prim, "inputs:intensity", 0.0, float)
-                    elif time_of_day < 8 or time_of_day >= 18:
-                        set_attribute(distant_light_prim, "inputs:intensity", 2000.0, float)
-                    else:
-                        set_attribute(distant_light_prim, "inputs:intensity", 5000.0, float)
-
             if "cloudCoverage" in payload:
-                cloud_coverage = float(payload["cloudCoverage"])
+                cloud_coverage = _to_float(payload["cloudCoverage"], 0.5)
                 if env_prim:
                     set_attribute(env_prim, "weather:cloud_coverage", cloud_coverage, float)
                 if sky_shader_prim:
                     set_attribute(sky_shader_prim, "inputs:CloudCoverage", cloud_coverage, float)
 
             if "haze" in payload:
-                haze_value = float(payload["haze"])
+                haze_value = _to_float(payload["haze"], 0.0)
                 if env_prim:
                     set_attribute(env_prim, "weather:haze", haze_value, float)
                 if sky_shader_prim:
                     set_attribute(sky_shader_prim, "inputs:haze", haze_value, float)
 
             if "dayOfYear" in payload:
-                day_of_year = float(payload["dayOfYear"])
+                day_of_year = _to_float(payload["dayOfYear"], day_of_year)
                 if sky_shader_prim:
                     set_attribute(sky_shader_prim, "inputs:DayOfYear", day_of_year, float)
                 if recalculate_sun:
@@ -293,7 +280,7 @@ def apply_sky_control(raw_payload) -> None:
                         set_attribute(sky_shader_prim, "inputs:Azimuth", solar_angles["azimuth"], float)
 
             if "latitude" in payload:
-                latitude = float(payload["latitude"])
+                latitude = _to_float(payload["latitude"], latitude)
                 if env_prim:
                     set_attribute(env_prim, "location:latitude", latitude, float)
                 if sky_shader_prim:
@@ -350,7 +337,7 @@ def apply_sky_control(raw_payload) -> None:
                     set_attribute(sky_shader_prim, "inputs:Azimuth", solar_angles["azimuth"], float)
 
             if "longitude" in payload:
-                longitude = float(payload["longitude"])
+                longitude = _to_float(payload["longitude"], 11.97)
                 if env_prim:
                     set_attribute(env_prim, "location:longitude", longitude, float)
                 if sky_shader_prim:
@@ -369,11 +356,14 @@ def apply_sky_control(raw_payload) -> None:
             viewport = get_active_viewport()
             if viewport:
                 viewport.set_active_camera(viewport.get_active_camera())
-        except Exception as e:
-            print(f"[sky] Could not force viewport refresh: {e}")
+        except Exception:
+            pass
+
+        return "no_light" if not distant_light_prim else "ok"
 
     except Exception as e:
         print(f"[sky] Error handling sky control: {e}")
         import traceback
         print(traceback.format_exc())
+        return "no_env"
 

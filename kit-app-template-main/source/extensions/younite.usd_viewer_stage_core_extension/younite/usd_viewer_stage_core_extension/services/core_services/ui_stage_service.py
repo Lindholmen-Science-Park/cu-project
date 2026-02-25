@@ -52,13 +52,27 @@ class UiStageService:
         self._subs = []
 
     def _on_ui_ready(self, _event):
+        """Respond to client (re-request scene status / late connect): send current loading phase, then scene.loaded if ready."""
         try:
+            import carb.eventdispatcher as _ed
+            import omni.kit.app as kit_app
+
+            ed = _ed.get_eventdispatcher()
+            # Always send current loading phase so client shows correct step (e.g. connected during setup)
+            try:
+                from younite.usd_viewer_stage_core_extension.stage_loading_phase import stage_loading_phase
+                payload = {"phase": stage_loading_phase.get_phase(), "message": stage_loading_phase.get_message()}
+                kit_app.register_event_alias(
+                    __import__("carb").events.type_from_string("loading.phase"), "loading.phase"
+                )
+                ed.dispatch_event("loading.phase", payload)
+            except Exception:
+                pass
+            # If already initialized, send scene.loaded so client can leave loading overlay
             if not self._stage_readiness.is_initialized():
                 return
             import omni.usd as _omni_usd
-            import carb.eventdispatcher as _ed
 
-            ed = _ed.get_eventdispatcher()
             stage = _omni_usd.get_context().get_stage()
             scene_path = ""
             if stage:

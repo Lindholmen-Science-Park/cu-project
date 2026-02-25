@@ -1,0 +1,41 @@
+---
+description: Stage initialization flow, loading phases, readyForPlayer, scene.loaded — read when working on stage load or UI loading states
+---
+
+# Stage initialization flow
+
+Single source of truth for how the stage becomes "ready". Coordinator: **StageWatcher** (`stage_watcher.py`). All steps notify the client via **loading.phase** so the UI can show "Opening scene...", "Loading assets...", etc.
+
+## Event-driven steps (SDK signals)
+
+| Step | Trigger | Action | loading.phase |
+|------|---------|--------|----------------|
+| 1 | **OPENED** | mark_opened, set phase | `loading_assets` "Loading assets..." |
+| 2 | **ASSETS_LOADED** | mark_assets_loaded | (then settle) |
+| 3 | (no SDK signal) | Wait up to N frames for Hydra/instancers | `loading_assets` "Preparing scene (15/60)" … |
+| 4 | — | Simulation on, terrain load, wait for instanced geometry | `initializing` "Initializing simulation (30/120)" … |
+| 5 | — | Timeline play, one frame | — |
+| 6 | — | Set readyForPlayer | `ready_for_player` "Preparing player..." |
+| 7 | **PlayerCore** | Sets /younite/player/ready when character ready | — |
+| 8 | **PlayerReadyService** | mark_initialized, scene.loaded | `ready` "Ready" |
+
+## Bounded waits (no "ready" API)
+
+- After **ASSETS_LOADED**: wait up to `SETTLE_FRAMES_AFTER_ASSETS` (60) with progress every 15 frames.
+- Before **readyForPlayer**: wait up to `SETTLE_FRAMES_BEFORE_PLAYER` (120) with progress.
+
+Constants and progress interval are in `stage_watcher.py`. Replace with event-driven steps when the SDK exposes a readiness signal.
+
+## Late-connecting or re-requesting client
+
+- **ui.ready**: Backend always sends current **loading.phase** (phase + message), then **scene.loaded** if already initialized. Client sees the correct step and can leave loading when ready.
+- **scene.loaded** is re-dispatched once after ~1.5 s when the player becomes ready, so a missed first delivery can be caught.
+
+## Key modules (younite.usd_viewer_stage_core_extension)
+
+- **stage_watcher.py** — Subscribes via `get_stage_event_stream().create_subscription_to_pop` (Events 2.0 `omni.usd@stage_event` does not deliver OPENED/ASSETS_LOADED here; do not switch). Runs init sequence, drives loading.phase.
+- **stage_loading_phase.py** — Singleton phase state + dispatch to client.
+- **stage_readiness.py** — opened / assetsLoaded / timelineStarted / initialized (consumed by SkyControlService, etc.).
+- **services/core_services/initial_stage_open_service.py** — Opens initial stage, sets phase "Opening scene...".
+- **services/core_services/player_ready_service.py** — Watches /younite/player/ready, marks initialized, dispatches scene.loaded.
+- **services/core_services/ui_stage_service.py** — On ui.ready, sends current phase + scene.loaded if ready.
