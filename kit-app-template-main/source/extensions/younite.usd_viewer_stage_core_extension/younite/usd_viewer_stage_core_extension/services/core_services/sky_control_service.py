@@ -1,5 +1,8 @@
 class SkyControlService:
-    """Forwards skyControlRequest to stage manager when stage is ready. No queue/retry (like test_scene)."""
+    """Forwards skyControlRequest to stage manager. Always tries to apply; retries on no_env/no_light (Environment/reference may load late)."""
+
+    MAX_RETRIES = 2
+    RETRY_DELAYS = (1.0, 2.5)
 
     def __init__(self, *, stage_manager, stage_readiness, track_task_cb):
         self._stage_manager = stage_manager
@@ -47,11 +50,25 @@ class SkyControlService:
             pass
         self._subs = []
 
-    def _is_stage_ready(self) -> bool:
+    def _apply_with_retry(self, payload, retry_index=0):
+        """Apply sky control; if no_env or no_light, schedule a retry (Environment/lights may load late)."""
         try:
-            return bool(self._stage_readiness.is_stage_ready())
+            class _Evt:
+                def __init__(self, p):
+                    self.payload = p
+            result = self._stage_manager._on_sky_control(_Evt(payload))
+            if result in ("no_env", "no_light") and retry_index < self.MAX_RETRIES:
+                delay = self.RETRY_DELAYS[retry_index]
+                import asyncio
+                async def _retry():
+                    await asyncio.sleep(delay)
+                    self._apply_with_retry(payload, retry_index + 1)
+                try:
+                    self._track_task(asyncio.ensure_future(_retry()))
+                except Exception:
+                    pass
         except Exception:
-            return False
+            pass
 
     def _on_sky_control(self, event):
         try:
@@ -65,11 +82,7 @@ class SkyControlService:
             payload = normalize_event_payload(raw_payload)
             if not isinstance(payload, dict):
                 return
-            if not self._is_stage_ready():
-                return
-            class _Evt:
-                def __init__(self, p):
-                    self.payload = p
-            self._stage_manager._on_sky_control(_Evt(payload))
+            # Always try to apply (no is_stage_ready gate); retry if Environment/lights not ready yet
+            self._apply_with_retry(payload, 0)
         except Exception:
             pass

@@ -1,6 +1,6 @@
 """
 Sky control: applies time-of-day, clouds, and sun direction to the dynamic sky.
-Light intensities come from the scene/reference (like test_scene); we do not set them.
+Enforces minimum light intensities so the scene is never pitch black (references may load with 0 or low values).
 """
 
 def apply_sky_control(raw_payload):
@@ -350,6 +350,32 @@ def apply_sky_control(raw_payload):
                 if sky_shader_prim:
                     set_attribute(sky_shader_prim, "inputs:CumulusEnabled", cumulus_enabled, bool)
 
+            # Ensure minimum light intensities so scene is never pitch black (refs can load with 0 or low values)
+            MIN_DOME_INTENSITY = 1.0
+            MIN_DISTANT_INTENSITY = 3000.0
+            if dome_light_prim:
+                attr = dome_light_prim.GetAttribute("inputs:intensity")
+                if attr:
+                    try:
+                        val = attr.Get()
+                        if val is not None and float(val) < MIN_DOME_INTENSITY:
+                            set_attribute(dome_light_prim, "inputs:intensity", MIN_DOME_INTENSITY, float)
+                    except (TypeError, ValueError):
+                        set_attribute(dome_light_prim, "inputs:intensity", MIN_DOME_INTENSITY, float)
+                else:
+                    set_attribute(dome_light_prim, "inputs:intensity", MIN_DOME_INTENSITY, float)
+            if distant_light_prim:
+                attr = distant_light_prim.GetAttribute("inputs:intensity")
+                if attr:
+                    try:
+                        val = attr.Get()
+                        if val is not None and float(val) < MIN_DISTANT_INTENSITY:
+                            set_attribute(distant_light_prim, "inputs:intensity", MIN_DISTANT_INTENSITY, float)
+                    except (TypeError, ValueError):
+                        set_attribute(distant_light_prim, "inputs:intensity", MIN_DISTANT_INTENSITY, float)
+                else:
+                    set_attribute(distant_light_prim, "inputs:intensity", MIN_DISTANT_INTENSITY, float)
+
         try:
             from omni.kit.viewport.utility import get_active_viewport
 
@@ -359,7 +385,10 @@ def apply_sky_control(raw_payload):
         except Exception:
             pass
 
-        return "no_light" if not distant_light_prim else "ok"
+        if not distant_light_prim:
+            return "no_light"
+        print("[sky] Sky control applied (time-of-day + minimum light intensities)")
+        return "ok"
 
     except Exception as e:
         print(f"[sky] Error handling sky control: {e}")

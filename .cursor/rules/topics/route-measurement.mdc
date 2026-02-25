@@ -1,0 +1,38 @@
+---
+description: Route measurement — distance and estimated time for navmesh paths, "move to x" and routes to exits
+---
+
+# Route measurement service
+
+Distance and estimated time for navmesh paths: base (no crowd costs) and actual (with area/crowd costs). Used for "move to x" measure and for the routes-to-exits widget.
+
+**Lives in**: `younite.navmesh_route_extension` (same extension as NavMesh routes; not a separate extension)  
+**Module**: `younite.navmesh_route_extension/.../services/kit_services/route_measure_service.py`
+
+**Does not use other extensions.** It only uses the same extension’s `scripts/navmesh_shortest_path` (`calculate_path_points`, `path_length_cm`, `estimate_walk_time_seconds`).  
+The **navmesh_route_extension** that hosts it uses **younite.messaging_core_extension** to send measure events to the web (`navmeshRouteMeasure`, `navmeshRoutesToExitsResult`).
+
+## API (route_measure_service.py)
+
+- **`RouteMeasure`** — Dataclass: `distance_meters_base`, `estimated_time_seconds_base`, `distance_meters_actual`, `estimated_time_seconds_actual`.
+- **`DEFAULT_WALK_SPEED_M_PER_S`** — 1.4; override for evacuation/exit if needed.
+- **`compute_route_measure(start_ref, end_ref, *, start_use_ground, camera_area_costs, include_base, speed_m_per_s)`**  
+  Returns `(success, points_actual, measure_or_none, error)`. One path A→B with optional base + actual metrics.
+- **`compute_routes_to_exits(player_ref, exit_refs, *, camera_area_costs, speed_m_per_s)`**  
+  One-shot: player → each exit; returns list of result dicts sorted by best time (for exit widget).
+
+Stage units are centimeters; speeds in m/s.
+
+## Who uses it
+
+- **NavMeshRouteService** (same extension): calls `compute_route_measure` for “move to x” when route measure is enabled and route_id ≠ `"player"`; calls `compute_routes_to_exits` for the exits widget. Dispatches `navmeshRouteMeasure` and `navmeshRoutesToExitsResult` via messaging.
+
+## Events (outbound, via messaging)
+
+- **`navmeshRouteMeasure`** — Payload: `routeId`, `success`, `distanceMetersBase`, `estimatedTimeSecondsBase`, optional `distanceMetersActual`, `estimatedTimeSecondsActual`, `error`. Registered in messaging_core for forwarding to web.
+- **`navmeshRoutesToExitsResult`** — Payload: `results` (list of exit measure dicts). Registered in messaging_core.
+
+## Related
+
+- NavMesh pathfinding and areas: `.cursor/rules/topics/navmesh-areas.mdc`
+- Route lifecycle (start/stop, draw, waypoints): `navmesh_route_service.py` in the same extension
