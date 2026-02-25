@@ -145,6 +145,10 @@ export interface UIControlsProps {
     // Seat navigation
     onSeatNavigate?: (seatNumber: string) => void;
     activeSeatRouteId?: string | null;
+    // Seat auto-move
+    movingToSeatId?: string | null;
+    onSeatMoveStart?: () => void;
+    onSeatMoveStop?: () => void;
     // Seating layout variants
     seatingLayout?: string | null;
     availableSeatingLayouts?: string[];
@@ -208,6 +212,9 @@ const UIControls: React.FC<UIControlsProps> = ({
     onCameraCostChange,
     onSeatNavigate,
     activeSeatRouteId = null,
+    movingToSeatId = null,
+    onSeatMoveStart,
+    onSeatMoveStop,
     seatingLayout = null,
     availableSeatingLayouts = [],
     onSeatingLayoutChange,
@@ -1103,6 +1110,32 @@ const UIControls: React.FC<UIControlsProps> = ({
                             {isMoving
                                 ? 'Stop moving'
                                 : `Move to ${activeSpot.label}`}
+                        </span>
+                    </button>
+                );
+            })()}
+
+            {/* Floating "Move to seat" / "Stop moving" button — visible when a seat route is active */}
+            {activeSeatRouteId && !activeSeatRouteId.includes(':') && onSeatMoveStart && (() => {
+                const isMoving = movingToSeatId === activeSeatRouteId;
+                return (
+                    <button
+                        className={`spot-move-fab ${isMoving ? 'moving' : ''}`}
+                        onClick={() => {
+                            if (isMoving) {
+                                onSeatMoveStop?.();
+                            } else {
+                                onSeatMoveStart();
+                            }
+                        }}
+                    >
+                        <span className="spot-move-fab-icon">
+                            {isMoving ? '⏹' : '🚶'}
+                        </span>
+                        <span className="spot-move-fab-label">
+                            {isMoving
+                                ? 'Stop moving'
+                                : `Move to seat ${activeSeatRouteId}`}
                         </span>
                     </button>
                 );
