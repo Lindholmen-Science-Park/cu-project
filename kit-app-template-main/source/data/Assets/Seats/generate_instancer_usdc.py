@@ -237,6 +237,7 @@ def main():
     ori_list = []
     scale_list = []
     idx_list = []
+    seat_ids = []
 
     for chair in chairs:
         t = chair["translate"]
@@ -244,11 +245,19 @@ def main():
         ori_list.append(compute_quaternion_z(chair["facing_angle_z"]))
         scale_list.append(Gf.Vec3f(1.0, 1.0, 1.0))
         idx_list.append(chair.get("proto_index", 0))
+        seat_ids.append(chair["name"].split("_")[-1])
 
     instancer.GetPositionsAttr().Set(Vt.Vec3fArray(pos_list))
     instancer.GetOrientationsAttr().Set(Vt.QuathArray(ori_list))
     instancer.GetScalesAttr().Set(Vt.Vec3fArray(scale_list))
     instancer.GetProtoIndicesAttr().Set(Vt.IntArray(idx_list))
+
+    pv_api = UsdGeom.PrimvarsAPI(instancer.GetPrim())
+    seat_id_pv = pv_api.CreatePrimvar(
+        "seatId", Sdf.ValueTypeNames.StringArray, UsdGeom.Tokens.constant
+    )
+    seat_id_pv.Set(seat_ids)
+    print(f"  Added primvar:seatId with {len(seat_ids)} entries")
 
     # ── Prototypes ──
     proto_scope = stage.DefinePrim("/World/SeatInstancer/Prototypes", "Scope")
