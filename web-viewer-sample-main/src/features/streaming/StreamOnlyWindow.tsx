@@ -236,6 +236,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [cameraAreaCubesVisible, setCameraAreaCubesVisible] = useState(false); // Debug: show camera navmesh area cubes
     const [npcTestActive, setNpcTestActive] = useState(false);
     const [activeSeatRouteId, setActiveSeatRouteId] = useState<string | null>(null);
+    const [seatingLayout, setSeatingLayout] = useState<string | null>(null);
+    const [availableSeatingLayouts, setAvailableSeatingLayouts] = useState<string[]>([]);
     const [cameraDataCalcActive, setCameraDataCalcActive] = useState(false); // Camera areas affect navmesh pathfinding
     const [cameraDataCalcBaking, setCameraDataCalcBaking] = useState(false); // Rebake in progress for camera data calc
     const [cameraCosts, setCameraCosts] = useState<Record<string, number>>({
@@ -336,7 +338,10 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         }
         
         try { (window as any).sendCustomMessage?.('ui.ready', {}); } catch {}
-        
+
+        // Query available seating layout variants from Kit
+        try { (window as any).sendCustomMessage?.('seatLayoutChange', { variant: '' }); } catch {}
+
         // Enable cumulus and ensure day lighting so the world is not dark (backend may apply before sky ref is loaded)
         const message = {
             event_type: 'skyControlRequest',
@@ -408,9 +413,23 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         // Handle seat navigation result from Kit
         if (event.event_type === 'seatNavigateResult') {
             const seatNum = event.payload?.seatNumber;
-            if (event.payload?.success === false && event.payload?.error === 'not_found') {
-                setActiveSeatRouteId(`not_found:${seatNum}`);
-                setTimeout(() => setActiveSeatRouteId((prev) => prev === `not_found:${seatNum}` ? null : prev), 3000);
+            if (event.payload?.success === false) {
+                const errorType = event.payload?.error === 'not_available' ? 'not_available' : 'not_found';
+                setActiveSeatRouteId(`${errorType}:${seatNum}`);
+                setTimeout(() => setActiveSeatRouteId((prev) => prev === `${errorType}:${seatNum}` ? null : prev), 3000);
+            }
+        }
+
+        // Handle seating layout variant switch result from Kit
+        if (event.event_type === 'seatLayoutChanged') {
+            if (event.payload?.success) {
+                setSeatingLayout(event.payload.variant);
+                if (Array.isArray(event.payload.variants) && event.payload.variants.length > 0) {
+                    setAvailableSeatingLayouts(event.payload.variants);
+                }
+                console.log(`Seating layout switched to: ${event.payload.variant}`);
+            } else {
+                console.warn(`Seating layout switch failed: ${event.payload?.error}`);
             }
         }
 
@@ -1200,7 +1219,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         }
 
         // Stop any previous seat route
-        if (activeSeatRouteId && !activeSeatRouteId.startsWith('not_found:')) {
+        if (activeSeatRouteId && !activeSeatRouteId.startsWith('not_found:') && !activeSeatRouteId.startsWith('not_available:')) {
             try { (window as any).sendCustomMessage?.('seatNavigate', { seatNumber: activeSeatRouteId, action: 'stop' }); } catch {}
         }
 
@@ -1210,6 +1229,14 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         } catch {}
         console.log(`Seat navigate request sent: ${seatNumber}`);
     }, [activeSeatRouteId]);
+
+    // Switch seating layout variant on the USD stage
+    const handleSeatingLayoutChange = useCallback((variant: string) => {
+        try {
+            (window as any).sendCustomMessage?.('seatLayoutChange', { variant });
+        } catch {}
+        console.log(`Seating layout change request sent: ${variant}`);
+    }, []);
 
     // Start auto-moving to the currently active spot route destination
     const handleSpotMoveStart = useCallback((spot: NavigationSpot) => {
@@ -1803,6 +1830,9 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onCameraCostChange={handleCameraCostChange}
                     onSeatNavigate={handleSeatNavigate}
                     activeSeatRouteId={activeSeatRouteId}
+                    seatingLayout={seatingLayout}
+                    availableSeatingLayouts={availableSeatingLayouts}
+                    onSeatingLayoutChange={handleSeatingLayoutChange}
                 />
                 
                 {/* Joystick Widgets - Left: movement, Right: look/camera (mobile view) */}

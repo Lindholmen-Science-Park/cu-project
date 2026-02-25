@@ -145,6 +145,10 @@ export interface UIControlsProps {
     // Seat navigation
     onSeatNavigate?: (seatNumber: string) => void;
     activeSeatRouteId?: string | null;
+    // Seating layout variants
+    seatingLayout?: string | null;
+    availableSeatingLayouts?: string[];
+    onSeatingLayoutChange?: (variant: string) => void;
 }
 
 const UIControls: React.FC<UIControlsProps> = ({ 
@@ -204,6 +208,9 @@ const UIControls: React.FC<UIControlsProps> = ({
     onCameraCostChange,
     onSeatNavigate,
     activeSeatRouteId = null,
+    seatingLayout = null,
+    availableSeatingLayouts = [],
+    onSeatingLayoutChange,
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [movementSpeed, setMovementSpeed] = useState(1.0);
@@ -429,6 +436,24 @@ const UIControls: React.FC<UIControlsProps> = ({
                                 })}
                             </div>
 
+                            {/* Seating layout variant selector */}
+                            {onSeatingLayoutChange && availableSeatingLayouts.length > 1 && (
+                            <>
+                                <h4 className="controls-subtitle" style={{ marginTop: 8 }}>Seating Layout</h4>
+                                <div className="navmesh-mode-toggle">
+                                    {availableSeatingLayouts.map((variant) => (
+                                        <button
+                                            key={variant}
+                                            className={`navmesh-mode-btn ${seatingLayout === variant ? 'active' : ''}`}
+                                            onClick={() => onSeatingLayoutChange(variant)}
+                                        >
+                                            {variant.replace(/_/g, ' ')}
+                                        </button>
+                                    ))}
+                                </div>
+                            </>
+                            )}
+
                             {/* Route measure toggle — measure shown top-left for "move to x" only */}
                             {onRouteMeasureToggle != null && (
                                 <button
@@ -485,13 +510,15 @@ const UIControls: React.FC<UIControlsProps> = ({
                                 {activeSeatRouteId && (
                                     <div style={{
                                         fontSize: '0.75rem',
-                                        color: activeSeatRouteId.startsWith('not_found:')
+                                        color: activeSeatRouteId.startsWith('not_found:') || activeSeatRouteId.startsWith('not_available:')
                                             ? '#ff6b6b'
                                             : 'rgba(255,255,255,0.6)',
                                         marginTop: 4,
                                     }}>
                                         {activeSeatRouteId.startsWith('not_found:')
                                             ? `Seat ${activeSeatRouteId.replace('not_found:', '')} does not exist`
+                                            : activeSeatRouteId.startsWith('not_available:')
+                                            ? `Seat ${activeSeatRouteId.replace('not_available:', '')} is not available`
                                             : `Route to seat ${activeSeatRouteId}`}
                                     </div>
                                 )}

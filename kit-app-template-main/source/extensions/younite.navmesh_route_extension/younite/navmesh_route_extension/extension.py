@@ -18,7 +18,9 @@ class NavMeshRouteExtension(omni.ext.IExt):
             import carb.eventdispatcher
             import omni.kit.app as kit_app
             import carb
-            from younite.messaging_core_extension.message_utils import normalize_event_payload
+            from younite.messaging_core_extension.message_utils import normalize_event_payload, register_outbound_events
+
+            register_outbound_events(["seatNavigateResult", "seatLayoutChanged"])
 
             ed = carb.eventdispatcher.get_eventdispatcher()
             try:
@@ -220,7 +222,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
                         dispatch_to_events2("seatNavigateResult", {"seatNumber": seat_number, "success": True, "action": "stop"})
                     return
 
-                from .services.kit_services.seat_lookup import get_seat_position
+                from .services.kit_services.seat_lookup import get_seat_position, is_seat_available
                 pos = get_seat_position(seat_number)
                 if not pos:
                     print(f"[navmesh_route] Seat '{seat_number}' not found in lookup")
@@ -229,6 +231,16 @@ class NavMeshRouteExtension(omni.ext.IExt):
                         dispatch_to_events2("seatNavigateResult", {"seatNumber": seat_number, "success": False, "error": "not_found"})
                     except Exception:
                         pass
+                    return
+
+                if is_seat_available(seat_number) is False:
+                    print(f"[navmesh_route] Seat '{seat_number}' exists but is not available for this event")
+                    try:
+                        from younite.messaging_core_extension.message_utils import dispatch_to_events2
+                        dispatch_to_events2("seatNavigateResult", {"seatNumber": seat_number, "success": False, "error": "not_available"})
+                        print(f"[navmesh_route] Dispatched not_available result for seat '{seat_number}'")
+                    except Exception as e:
+                        print(f"[navmesh_route] Failed to dispatch not_available: {e}")
                     return
 
                 print(f"[navmesh_route] Navigating to seat {seat_number} at ({pos[0]:.1f}, {pos[1]:.1f}, {pos[2]:.1f})")
@@ -393,6 +405,81 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     observer_name="younite.navmesh_route_extension/seatNavigate",
                     event_name="seatNavigate",
                     on_event=_on_seat_navigate,
+                    order=0,
+                )
+            )
+
+            # ── Seat layout variant switching ──
+            try:
+                kit_app.register_event_alias(carb.events.type_from_string("seatLayoutChange"), "seatLayoutChange")
+            except Exception:
+                pass
+
+            def _on_seat_layout_change(evt):
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                variant_name = str(payload.get("variant") or payload.get("layout") or "").strip()
+
+                try:
+                    from .services.kit_services import seat_lookup
+                    available_variants = seat_lookup.get_available_variants()
+
+                    if not variant_name:
+                        current = seat_lookup.get_active_variant()
+                        from younite.messaging_core_extension.message_utils import dispatch_to_events2
+                        dispatch_to_events2("seatLayoutChanged", {
+                            "variant": current or (list(available_variants.keys())[0] if available_variants else ""),
+                            "success": True,
+                            "variants": list(available_variants.keys()) if available_variants else [],
+                        })
+                        return
+
+                    if available_variants and variant_name not in available_variants:
+                        print(f"[navmesh_route] Unknown seating variant '{variant_name}'. "
+                              f"Available: {list(available_variants.keys())}")
+                        from younite.messaging_core_extension.message_utils import dispatch_to_events2
+                        dispatch_to_events2("seatLayoutChanged", {
+                            "variant": variant_name, "success": False, "error": "unknown_variant"
+                        })
+                        return
+
+                    ctx = omni.usd.get_context()
+                    stage = ctx.get_stage()
+                    if not stage:
+                        return
+
+                    instancer_prim = stage.GetPrimAtPath(
+                        "/World/Skandinavium/seats_instanced/SeatInstancer"
+                    )
+                    if not instancer_prim or not instancer_prim.IsValid():
+                        print("[navmesh_route] SeatInstancer prim not found for variant switch")
+                        return
+
+                    vsets = instancer_prim.GetVariantSets()
+                    if "seating" not in vsets.GetNames():
+                        print("[navmesh_route] No 'seating' VariantSet on SeatInstancer")
+                        return
+
+                    vset = vsets.GetVariantSet("seating")
+                    old_variant = vset.GetVariantSelection()
+                    vset.SetVariantSelection(variant_name)
+                    print(f"[navmesh_route] Seating variant: '{old_variant}' -> '{variant_name}'")
+
+                    seat_lookup.set_active_variant(variant_name)
+
+                    from younite.messaging_core_extension.message_utils import dispatch_to_events2
+                    dispatch_to_events2("seatLayoutChanged", {
+                        "variant": variant_name,
+                        "success": True,
+                        "variants": list(available_variants.keys()) if available_variants else [],
+                    })
+                except Exception as e:
+                    print(f"[navmesh_route] Variant switch error: {e}")
+
+            self._subs.append(
+                ed.observe_event(
+                    observer_name="younite.navmesh_route_extension/seatLayoutChange",
+                    event_name="seatLayoutChange",
+                    on_event=_on_seat_layout_change,
                     order=0,
                 )
             )
