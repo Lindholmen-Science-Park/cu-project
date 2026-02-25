@@ -1,9 +1,11 @@
 """
-Incident placement: visible 3D cube + flat NavMesh area mesh.
+Incident placement: visible 3D box + flat NavMesh area mesh.
 
-The cube is the visual representation (sticks up from ground, clips into it
+The box is the visual representation (sticks up from ground, clips into it
 slightly). The flat mesh underneath carries NavMeshAreaAPI so the baker treats
 it as a non-walkable area — same pattern as camera_navmesh_areas.py.
+
+Supports rectangular dimensions (width × depth) for blocking corridors/doorways.
 """
 
 import time
@@ -11,7 +13,9 @@ from typing import Optional
 
 _NAV_LAYER_FILENAME = "navigation_layer.usda"
 INCIDENTS_PARENT_PATH = "/World/Incidents"
-DEFAULT_INCIDENT_SIZE = 400.0
+DEFAULT_WIDTH = 100.0   # 1m
+DEFAULT_DEPTH = 100.0   # 1m
+DEFAULT_HEIGHT = 150.0  # 1.5m
 MAX_INCIDENT_SLOTS = 20
 GROUND_OFFSET = 0.5
 
@@ -72,7 +76,7 @@ def _ensure_incident_material(stage, layer):
 
 
 class IncidentPlacementService:
-    """Place incident: visible cube + flat NavMesh area mesh underneath."""
+    """Place incident: visible box + flat NavMesh area mesh underneath."""
 
     def __init__(self):
         self._parent_path = INCIDENTS_PARENT_PATH
@@ -82,7 +86,9 @@ class IncidentPlacementService:
         world_pos: tuple,
         label: Optional[str] = None,
         normal: Optional[tuple] = None,
-        size: float = DEFAULT_INCIDENT_SIZE,
+        width: Optional[float] = None,
+        depth: Optional[float] = None,
+        height: Optional[float] = None,
     ) -> Optional[str]:
         try:
             import omni.usd
@@ -98,20 +104,24 @@ class IncidentPlacementService:
                 print("[INCIDENT] Navigation sublayer not found, falling back to root layer")
                 nav_layer = stage.GetRootLayer()
 
+            w = float(width) if width else DEFAULT_WIDTH
+            d = float(depth) if depth else DEFAULT_DEPTH
+            h = float(height) if height else DEFAULT_HEIGHT
+
             label_str = str(label) if label else "Incident"
             incident_name = f"Incident_{int(time.time() * 1000)}"
             incident_path = f"{self._parent_path}/{incident_name}"
-            cube_path = f"{incident_path}/Cube"
+            box_path = f"{incident_path}/Box"
             area_path = f"{incident_path}/Area"
             slot_name = _next_incident_slot(stage, self._parent_path)
 
             material = _ensure_incident_material(stage, nav_layer)
 
             cx, cy, cz = float(world_pos[0]), float(world_pos[1]), float(world_pos[2])
-            half = float(size) / 2.0
+            half_w = w / 2.0
+            half_d = d / 2.0
 
             with Usd.EditContext(stage, nav_layer):
-                # Ensure parent Xform
                 incidents_root = stage.GetPrimAtPath(self._parent_path)
                 if not incidents_root or not incidents_root.IsValid():
                     stage.DefinePrim(self._parent_path, "Xform")
@@ -128,26 +138,28 @@ class IncidentPlacementService:
                 stage.GetPrimAtPath(incident_path).CreateAttribute(
                     "incident:label", Sdf.ValueTypeNames.String).Set(label_str)
 
-                # -- Visible cube (local coords, offset up so it clips into ground) --
-                cube = UsdGeom.Cube.Define(stage, cube_path)
-                cube.GetSizeAttr().Set(float(size))
+                # -- Visible box (UsdGeom.Cube scaled to width × height × depth) --
+                cube = UsdGeom.Cube.Define(stage, box_path)
+                cube.GetSizeAttr().Set(1.0)
                 cube_xform = UsdGeom.Xformable(cube)
                 cube_xform.ClearXformOpOrder()
                 cube_xform.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble).Set(
-                    Gf.Vec3d(0, size * 0.3, 0))
+                    Gf.Vec3d(0, h * 0.3, 0))
+                cube_xform.AddScaleOp(UsdGeom.XformOp.PrecisionDouble).Set(
+                    Gf.Vec3d(w, h, d))
                 UsdGeom.Imageable(cube).MakeVisible()
-                cube_prim = stage.GetPrimAtPath(cube_path)
-                if cube_prim and cube_prim.IsValid():
-                    UsdShade.MaterialBindingAPI.Apply(cube_prim)
-                    UsdShade.MaterialBindingAPI(cube_prim).Bind(material)
+                box_prim = stage.GetPrimAtPath(box_path)
+                if box_prim and box_prim.IsValid():
+                    UsdShade.MaterialBindingAPI.Apply(box_prim)
+                    UsdShade.MaterialBindingAPI(box_prim).Bind(material)
 
                 # -- Flat NavMesh area mesh (local coords at ground level) --
                 area_y = GROUND_OFFSET
                 points = [
-                    Gf.Vec3f(-half, area_y, -half),
-                    Gf.Vec3f(half, area_y, -half),
-                    Gf.Vec3f(half, area_y, half),
-                    Gf.Vec3f(-half, area_y, half),
+                    Gf.Vec3f(-half_w, area_y, -half_d),
+                    Gf.Vec3f(half_w, area_y, -half_d),
+                    Gf.Vec3f(half_w, area_y, half_d),
+                    Gf.Vec3f(-half_w, area_y, half_d),
                     Gf.Vec3f(0, area_y, 0),
                 ]
                 center_idx = 4
@@ -178,7 +190,7 @@ class IncidentPlacementService:
                 area_prim.SetMetadata("apiSchemas", schemas)
                 area_prim.CreateAttribute("nav:area", Sdf.ValueTypeNames.String).Set(slot_name)
 
-            print(f"[INCIDENT] Created incident at {incident_path} (slot={slot_name}, size={size})")
+            print(f"[INCIDENT] Created incident at {incident_path} (slot={slot_name}, {w:.0f}x{d:.0f}x{h:.0f})")
             return incident_path
         except Exception as e:
             print(f"[INCIDENT] Error creating incident: {e}")

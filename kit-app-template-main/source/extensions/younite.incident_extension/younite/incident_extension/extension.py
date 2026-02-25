@@ -50,7 +50,9 @@ class IncidentExtension(omni.ext.IExt):
                 try:
                     pos = (float(w.get("x")), float(w.get("y")), float(w.get("z")))
                     label = payload.get("label") or payload.get("incidentLabel") or "Incident"
-                    path = self._placement.place_incident(pos, label=label)
+                    width = float(payload["incidentWidth"]) if "incidentWidth" in payload else None
+                    depth = float(payload["incidentDepth"]) if "incidentDepth" in payload else None
+                    path = self._placement.place_incident(pos, label=label, width=width, depth=depth)
                     if path:
                         dispatch_to_events2("incidentAdded", {
                             "incidentPath": path,

@@ -220,6 +220,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [incidentPlacementEnabled, setIncidentPlacementEnabled] = useState(false); // When on, show "Add incident" — next stream click places it
     const [nextClickPlacesMarker, setNextClickPlacesMarker] = useState(false);
     const [nextClickPlacesIncident, setNextClickPlacesIncident] = useState(false);
+    const [incidentSizePreset, setIncidentSizePreset] = useState<'1x1' | '2x2' | '2x1'>('1x1');
     const [poiMarkersVisible, setPoiMarkersVisible] = useState(false); // Default to hidden
     const [peopleVisible, setPeopleVisible] = useState(false); // Animated people layer (default off)
     const [navmeshActive, setNavmeshActive] = useState(false); // NavMesh navigation (experimental default route)
@@ -1558,25 +1559,50 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                         </button>
                     )}
                     {incidentPlacementEnabled && (
-                        <button
-                            type="button"
-                            onClick={handleAddIncidentClick}
-                            style={{
-                                padding: '10px 18px',
-                                fontSize: 14,
-                                fontWeight: 600,
-                                color: '#fff',
-                                backgroundColor: nextClickPlacesIncident ? 'rgba(230, 140, 0, 0.85)' : 'rgba(0, 0, 0, 0.85)',
-                                border: nextClickPlacesIncident ? '2px solid #e68c00' : '1px solid rgba(255,200,100,0.5)',
-                                borderRadius: 10,
-                                cursor: 'pointer',
-                                backdropFilter: 'blur(12px)',
-                                boxShadow: nextClickPlacesIncident ? '0 0 16px rgba(230,140,0,0.5)' : '0 4px 16px rgba(0,0,0,0.4)',
-                                transition: 'all 0.2s ease',
-                            }}
-                        >
-                            {nextClickPlacesIncident ? '🚧 Click ground to place incident' : '🚧 Add incident'}
-                        </button>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                            <button
+                                type="button"
+                                onClick={handleAddIncidentClick}
+                                style={{
+                                    padding: '10px 18px',
+                                    fontSize: 14,
+                                    fontWeight: 600,
+                                    color: '#fff',
+                                    backgroundColor: nextClickPlacesIncident ? 'rgba(230, 140, 0, 0.85)' : 'rgba(0, 0, 0, 0.85)',
+                                    border: nextClickPlacesIncident ? '2px solid #e68c00' : '1px solid rgba(255,200,100,0.5)',
+                                    borderRadius: 10,
+                                    cursor: 'pointer',
+                                    backdropFilter: 'blur(12px)',
+                                    boxShadow: nextClickPlacesIncident ? '0 0 16px rgba(230,140,0,0.5)' : '0 4px 16px rgba(0,0,0,0.4)',
+                                    transition: 'all 0.2s ease',
+                                }}
+                            >
+                                {nextClickPlacesIncident ? '🚧 Click ground to place incident' : '🚧 Add incident'}
+                            </button>
+                            <div style={{ display: 'flex', gap: 4 }}>
+                                {([['1x1', '1×1m'], ['2x2', '2×2m'], ['2x1', '2×1m']] as const).map(([key, label]) => (
+                                    <button
+                                        key={key}
+                                        type="button"
+                                        onClick={() => setIncidentSizePreset(key as '1x1' | '2x2' | '2x1')}
+                                        style={{
+                                            flex: 1,
+                                            padding: '5px 0',
+                                            fontSize: 12,
+                                            fontWeight: incidentSizePreset === key ? 700 : 500,
+                                            color: '#fff',
+                                            backgroundColor: incidentSizePreset === key ? 'rgba(230, 140, 0, 0.7)' : 'rgba(0, 0, 0, 0.7)',
+                                            border: incidentSizePreset === key ? '1px solid #e68c00' : '1px solid rgba(255,255,255,0.15)',
+                                            borderRadius: 6,
+                                            cursor: 'pointer',
+                                            transition: 'all 0.15s ease',
+                                        }}
+                                    >
+                                        {label}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
                     )}
                 </div>
             )}
@@ -1829,6 +1855,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onStreamFailed={handleStreamFailed}
                     nextClickPlacesMarker={nextClickPlacesMarker}
                     nextClickPlacesIncident={nextClickPlacesIncident}
+                    incidentSizePreset={incidentSizePreset}
                     onMarkerClickConsumed={handleMarkerClickConsumed}
                     onIncidentClickConsumed={handleIncidentClickConsumed}
                     pointClickEnabled={controlMode === 'pointClick'}

@@ -34,6 +34,7 @@ interface AppStreamProps {
     handleCustomEvent: (event: any) => void;
     nextClickPlacesMarker?: boolean;
     nextClickPlacesIncident?: boolean;
+    incidentSizePreset?: '1x1' | '2x2' | '2x1';
     onMarkerClickConsumed?: () => void;
     onIncidentClickConsumed?: () => void;
     pointClickEnabled?: boolean;
@@ -74,6 +75,7 @@ const AppStream: React.FC<AppStreamProps> = ({
     handleCustomEvent,
     nextClickPlacesMarker = false,
     nextClickPlacesIncident = false,
+    incidentSizePreset = '1x1',
     onMarkerClickConsumed,
     onIncidentClickConsumed,
     pointClickEnabled = false,
@@ -456,7 +458,16 @@ const AppStream: React.FC<AppStreamProps> = ({
                         onMarkerClickConsumed?.();
                     }
                     if (nextClickPlacesIncident) {
-                        sendCustomMessage("younite.pick.request", { requestId: `incident_${base}`, intent: "incident", ndcX, ndcY });
+                        const sizeLookup: Record<string, { width: number; depth: number }> = {
+                            '1x1': { width: 100, depth: 100 },
+                            '2x2': { width: 200, depth: 200 },
+                            '2x1': { width: 200, depth: 100 },
+                        };
+                        const dims = sizeLookup[incidentSizePreset] || sizeLookup['1x1'];
+                        sendCustomMessage("younite.pick.request", {
+                            requestId: `incident_${base}`, intent: "incident", ndcX, ndcY,
+                            incidentWidth: dims.width, incidentDepth: dims.depth,
+                        });
                         onIncidentClickConsumed?.();
                     }
                 } else {
@@ -492,7 +503,7 @@ const AppStream: React.FC<AppStreamProps> = ({
             video.removeEventListener('pointerup', handlePointerUp);
             video.removeEventListener('pointercancel', handlePointerCancel);
         };
-    }, [streamReady, nextClickPlacesMarker, nextClickPlacesIncident, onMarkerClickConsumed, onIncidentClickConsumed, pointClickEnabled]);
+    }, [streamReady, nextClickPlacesMarker, nextClickPlacesIncident, incidentSizePreset, onMarkerClickConsumed, onIncidentClickConsumed, pointClickEnabled]);
 
     // Inform Kit that UI is ready when stream is ready (Events 2.0 in Omniverse 109.0.2)
     useEffect(() => {

@@ -135,12 +135,16 @@ class PickingExtension(omni.ext.IExt):
 
             allow_navigation = bool(payload.get("allowNavigation", False))
 
+            _KNOWN_KEYS = {"requestId", "intent", "ndcX", "ndcY", "allowNavigation"}
+            extra = {k: v for k, v in payload.items() if k not in _KNOWN_KEYS}
+
             asyncio.ensure_future(
                 self._handle_pick_async(
                     ndc_x, ndc_y,
                     request_id=request_id,
                     intent=intent,
                     allow_navigation=allow_navigation,
+                    extra=extra,
                 )
             )
         except Exception:
@@ -156,6 +160,7 @@ class PickingExtension(omni.ext.IExt):
         request_id: str,
         intent: str,
         allow_navigation: bool = False,
+        extra: dict = None,
     ):
         try:
             res = await self._raycast_service.raycast_from_ndc_async(ndc_x, ndc_y)
@@ -237,6 +242,8 @@ class PickingExtension(omni.ext.IExt):
                     "hit": hit,
                     "allowNavigation": allow_navigation,
                 }
+                if extra:
+                    payload.update(extra)
                 _ed.get_eventdispatcher().dispatch_event("younite.pick.response", payload)
                 _ed.get_eventdispatcher().dispatch_event("younite.pick.result", payload)
 
