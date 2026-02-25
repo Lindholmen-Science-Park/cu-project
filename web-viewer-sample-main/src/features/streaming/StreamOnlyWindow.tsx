@@ -236,6 +236,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [cameraAreaCubesVisible, setCameraAreaCubesVisible] = useState(false); // Debug: show camera navmesh area cubes
     const [npcTestActive, setNpcTestActive] = useState(false);
     const [activeSeatRouteId, setActiveSeatRouteId] = useState<string | null>(null);
+    const [movingToSeatId, setMovingToSeatId] = useState<string | null>(null);
+    const lastSeatPositionRef = useRef<number[] | null>(null);
     const [seatingLayout, setSeatingLayout] = useState<string | null>(null);
     const [availableSeatingLayouts, setAvailableSeatingLayouts] = useState<string[]>([]);
     const [cameraDataCalcActive, setCameraDataCalcActive] = useState(false); // Camera areas affect navmesh pathfinding
@@ -416,7 +418,10 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             if (event.payload?.success === false) {
                 const errorType = event.payload?.error === 'not_available' ? 'not_available' : 'not_found';
                 setActiveSeatRouteId(`${errorType}:${seatNum}`);
+                lastSeatPositionRef.current = null;
                 setTimeout(() => setActiveSeatRouteId((prev) => prev === `${errorType}:${seatNum}` ? null : prev), 3000);
+            } else if (event.payload?.success && Array.isArray(event.payload?.position)) {
+                lastSeatPositionRef.current = event.payload.position;
             }
         }
 
@@ -490,15 +495,14 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             const reason = String(p.reason || 'cancelled');
             console.log(`Auto-move status: routeId=${rid}, active=${p.active}, reason=${reason}`);
 
+            // Spot auto-move
             setMovingToSpotId((prev) => {
                 if (!prev || prev !== rid) return prev;
 
                 if (reason === 'arrived') {
-                    // Player arrived — stop the spot route entirely and reset
                     try { (window as any).sendCustomMessage?.('navmeshRouteStop', { routeId: rid }); } catch {}
                     setActiveSpotRouteId((cur) => (cur === rid ? null : cur));
                 } else {
-                    // Cancelled / interrupted — resume periodic recalc for the spot route
                     const spot = navigationSpotsRef.current.find((s) => s.id === rid);
                     if (spot) {
                         try {
@@ -514,8 +518,6 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     }
                 }
 
-                // Restore default orchestrator state (autoMove: false — clicking on
-                // the world will re-enable it via _on_pick_response).
                 try {
                     (window as any).sendCustomMessage?.('navigationStateSet', {
                         movementMode: 'pointClick',
@@ -526,6 +528,39 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
 
                 return null;
             });
+
+            // Seat auto-move
+            if (rid === 'seat_nav') {
+                setMovingToSeatId((prev) => {
+                    if (!prev) return prev;
+
+                    if (reason === 'arrived') {
+                        try { (window as any).sendCustomMessage?.('navmeshRouteStop', { routeId: 'seat_nav' }); } catch {}
+                        setActiveSeatRouteId(null);
+                        lastSeatPositionRef.current = null;
+                    } else {
+                        // Cancelled — resume periodic recalc for the seat route
+                        const pos = lastSeatPositionRef.current;
+                        if (pos && pos.length >= 3) {
+                            try {
+                                (window as any).sendCustomMessage?.('seatNavigate', {
+                                    seatNumber: prev,
+                                });
+                            } catch {}
+                        }
+                    }
+
+                    try {
+                        (window as any).sendCustomMessage?.('navigationStateSet', {
+                            movementMode: 'pointClick',
+                            autoMove: false,
+                            routeId: 'player',
+                        });
+                    } catch {}
+
+                    return null;
+                });
+            }
         }
 
         // NavMesh mode change status (Kit -> web)
@@ -1212,23 +1247,80 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const handleSeatNavigate = useCallback((seatNumber: string) => {
         // Toggle off if same seat
         if (activeSeatRouteId === seatNumber) {
+            if (movingToSeatId) {
+                try { (window as any).sendCustomMessage?.('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
+                setMovingToSeatId(null);
+            }
             try { (window as any).sendCustomMessage?.('seatNavigate', { seatNumber, action: 'stop' }); } catch {}
             setActiveSeatRouteId(null);
+            lastSeatPositionRef.current = null;
             console.log(`Seat route stopped: ${seatNumber}`);
             return;
         }
 
-        // Stop any previous seat route
+        // Stop any previous seat route (including auto-move)
+        if (movingToSeatId) {
+            try { (window as any).sendCustomMessage?.('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
+            setMovingToSeatId(null);
+        }
         if (activeSeatRouteId && !activeSeatRouteId.startsWith('not_found:') && !activeSeatRouteId.startsWith('not_available:')) {
             try { (window as any).sendCustomMessage?.('seatNavigate', { seatNumber: activeSeatRouteId, action: 'stop' }); } catch {}
         }
 
+        lastSeatPositionRef.current = null;
         setActiveSeatRouteId(seatNumber);
         try {
             (window as any).sendCustomMessage?.('seatNavigate', { seatNumber });
         } catch {}
         console.log(`Seat navigate request sent: ${seatNumber}`);
+    }, [activeSeatRouteId, movingToSeatId]);
+
+    // Start auto-moving to the currently active seat route destination
+    const handleSeatMoveStart = useCallback(() => {
+        if (!activeSeatRouteId || activeSeatRouteId.includes(':')) return;
+        const pos = lastSeatPositionRef.current;
+        if (!pos || pos.length < 3) return;
+
+        setMovingToSeatId(activeSeatRouteId);
+
+        try {
+            (window as any).sendCustomMessage?.('navigationStateSet', {
+                movementMode: 'pointClick',
+                autoMove: true,
+                routeId: 'seat_nav',
+                endPos: pos,
+                endpointPath: null,
+            });
+        } catch {}
+        console.log(`Seat auto-move started: seat ${activeSeatRouteId}`);
     }, [activeSeatRouteId]);
+
+    // Stop auto-moving to seat and resume periodic recalc
+    const handleSeatMoveStop = useCallback(() => {
+        if (!movingToSeatId) return;
+        const seatNum = movingToSeatId;
+
+        try {
+            (window as any).sendCustomMessage?.('navigationStateSet', {
+                movementMode: 'pointClick', autoMove: false,
+            });
+        } catch {}
+
+        // Re-request the seat route so it resumes periodic recalc
+        try {
+            (window as any).sendCustomMessage?.('seatNavigate', { seatNumber: seatNum });
+        } catch {}
+
+        // Restore default orchestrator state
+        try {
+            (window as any).sendCustomMessage?.('navigationStateSet', {
+                movementMode: 'pointClick', autoMove: false, routeId: 'player',
+            });
+        } catch {}
+
+        setMovingToSeatId(null);
+        console.log(`Seat auto-move stopped: seat ${seatNum}`);
+    }, [movingToSeatId]);
 
     // Switch seating layout variant on the USD stage
     const handleSeatingLayoutChange = useCallback((variant: string) => {
@@ -1830,6 +1922,9 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onCameraCostChange={handleCameraCostChange}
                     onSeatNavigate={handleSeatNavigate}
                     activeSeatRouteId={activeSeatRouteId}
+                    movingToSeatId={movingToSeatId}
+                    onSeatMoveStart={handleSeatMoveStart}
+                    onSeatMoveStop={handleSeatMoveStop}
                     seatingLayout={seatingLayout}
                     availableSeatingLayouts={availableSeatingLayouts}
                     onSeatingLayoutChange={handleSeatingLayoutChange}
