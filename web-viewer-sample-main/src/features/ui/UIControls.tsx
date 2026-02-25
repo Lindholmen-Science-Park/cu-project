@@ -10,7 +10,7 @@
  * its affiliates is strictly prohibited.
  */
 
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import './UIControls.css';
 
 export type CameraType = 'first_person' | 'bird_eye';
@@ -123,6 +123,9 @@ interface UIControlsProps {
     onCameraDataCalcToggle?: () => void;
     cameraCosts?: Record<string, number>;
     onCameraCostChange?: (areaName: string, cost: number) => void;
+    // Seat navigation
+    onSeatNavigate?: (seatNumber: string) => void;
+    activeSeatRouteId?: string | null;
 }
 
 const UIControls: React.FC<UIControlsProps> = ({ 
@@ -173,11 +176,21 @@ const UIControls: React.FC<UIControlsProps> = ({
     onCameraDataCalcToggle,
     cameraCosts = {},
     onCameraCostChange,
+    onSeatNavigate,
+    activeSeatRouteId = null,
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
-    const [movementSpeed, setMovementSpeed] = useState(1.0); // Default speed multiplier
+    const [movementSpeed, setMovementSpeed] = useState(1.0);
     const [isEnvironmentOpen, setIsEnvironmentOpen] = useState(false);
     const [isChatOpen, setIsChatOpen] = useState(false);
+    const [seatInput, setSeatInput] = useState('');
+
+    const handleSeatNavigate = useCallback(() => {
+        const trimmed = seatInput.trim();
+        if (trimmed && onSeatNavigate) {
+            onSeatNavigate(trimmed);
+        }
+    }, [seatInput, onSeatNavigate]);
 
     
 
@@ -389,6 +402,51 @@ const UIControls: React.FC<UIControlsProps> = ({
                                     );
                                 })}
                             </div>
+
+                            {/* Seat navigation by number */}
+                            {onSeatNavigate && (
+                            <>
+                                <h4 className="controls-subtitle" style={{ marginTop: 8 }}>Navigate to Seat</h4>
+                                <div className="seat-nav-row" style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 4 }}>
+                                    <input
+                                        type="text"
+                                        placeholder="Seat number (e.g. 5432)"
+                                        value={seatInput}
+                                        onChange={(e) => setSeatInput(e.target.value)}
+                                        onKeyDown={(e) => { if (e.key === 'Enter') handleSeatNavigate(); }}
+                                        style={{
+                                            flex: 1,
+                                            padding: '6px 10px',
+                                            borderRadius: 6,
+                                            border: '1px solid rgba(255,255,255,0.2)',
+                                            background: 'rgba(0,0,0,0.3)',
+                                            color: '#fff',
+                                            fontSize: '0.85rem',
+                                        }}
+                                    />
+                                    <button
+                                        className={`controls-menu-button ${activeSeatRouteId ? 'active' : ''}`}
+                                        onClick={handleSeatNavigate}
+                                        style={{ minWidth: 'auto', padding: '6px 12px' }}
+                                    >
+                                        <span>{activeSeatRouteId ? '⏹️ Stop' : 'Go'}</span>
+                                    </button>
+                                </div>
+                                {activeSeatRouteId && (
+                                    <div style={{
+                                        fontSize: '0.75rem',
+                                        color: activeSeatRouteId.startsWith('not_found:')
+                                            ? '#ff6b6b'
+                                            : 'rgba(255,255,255,0.6)',
+                                        marginTop: 4,
+                                    }}>
+                                        {activeSeatRouteId.startsWith('not_found:')
+                                            ? `Seat ${activeSeatRouteId.replace('not_found:', '')} does not exist`
+                                            : `Route to seat ${activeSeatRouteId}`}
+                                    </div>
+                                )}
+                            </>
+                            )}
                         </div>
 
                         {/* Camera Data Visualization */}

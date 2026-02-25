@@ -183,6 +183,58 @@ class NavMeshRouteExtension(omni.ext.IExt):
             except Exception:
                 pass
 
+            try:
+                kit_app.register_event_alias(carb.events.type_from_string("seatNavigate"), "seatNavigate")
+            except Exception:
+                pass
+
+            def _on_seat_navigate(evt):
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                seat_number = str(payload.get("seatNumber") or payload.get("seat_number") or "").strip()
+                if not seat_number:
+                    return
+
+                action = str(payload.get("action", "navigate")).lower()
+                route_id = "seat_nav"
+
+                if action == "stop":
+                    self._svc.stop_route(route_id)
+                    dispatch_to_events2 = None
+                    try:
+                        from younite.messaging_core_extension.message_utils import dispatch_to_events2
+                    except Exception:
+                        pass
+                    if dispatch_to_events2:
+                        dispatch_to_events2("seatNavigateResult", {"seatNumber": seat_number, "success": True, "action": "stop"})
+                    return
+
+                from .services.kit_services.seat_lookup import get_seat_position
+                pos = get_seat_position(seat_number)
+                if not pos:
+                    print(f"[navmesh_route] Seat '{seat_number}' not found in lookup")
+                    try:
+                        from younite.messaging_core_extension.message_utils import dispatch_to_events2
+                        dispatch_to_events2("seatNavigateResult", {"seatNumber": seat_number, "success": False, "error": "not_found"})
+                    except Exception:
+                        pass
+                    return
+
+                print(f"[navmesh_route] Navigating to seat {seat_number} at ({pos[0]:.1f}, {pos[1]:.1f}, {pos[2]:.1f})")
+                self._svc.set_route_for_id(
+                    route_id,
+                    "/World/PlayerCharacter",
+                    pos,
+                    draw_path=True,
+                    enable_periodic_recalc=True,
+                    start_use_ground=True,
+                    recalc_now_if_active=True,
+                )
+                try:
+                    from younite.messaging_core_extension.message_utils import dispatch_to_events2
+                    dispatch_to_events2("seatNavigateResult", {"seatNumber": seat_number, "success": True, "position": list(pos)})
+                except Exception:
+                    pass
+
             def _on_camera_data_calc_toggle(evt):
                 try:
                     payload = normalize_event_payload(getattr(evt, "payload", None) or {})
@@ -282,10 +334,23 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     order=0,
                 )
             )
+            self._subs.append(
+                ed.observe_event(
+                    observer_name="younite.navmesh_route_extension/seatNavigate",
+                    event_name="seatNavigate",
+                    on_event=_on_seat_navigate,
+                    order=0,
+                )
+            )
         except Exception as e:
             print(f"[navmesh_route] subscribe failed: {e}")
 
     def on_shutdown(self):
+        try:
+            from .services.kit_services.seat_lookup import reload as reload_seats
+            reload_seats()
+        except Exception:
+            pass
         if getattr(self, "_camera_data_calc_active", False):
             try:
                 from .scripts.camera_navmesh_areas import remove_navmesh_api_from_areas

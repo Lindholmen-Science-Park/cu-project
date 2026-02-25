@@ -3012,6 +3012,23 @@ over "World"
                 )
             }
         }
+
+        def Material "Glass_Reflectors_Base_Clear_Thick_177"
+        {
+            token outputs:mdl:displacement.connect = </World/Looks/Glass_Reflectors_Base_Clear_Thick_177/Shader.outputs:out>
+            token outputs:mdl:surface.connect = </World/Looks/Glass_Reflectors_Base_Clear_Thick_177/Shader.outputs:out>
+            token outputs:mdl:volume.connect = </World/Looks/Glass_Reflectors_Base_Clear_Thick_177/Shader.outputs:out>
+
+            def Shader "Shader"
+            {
+                uniform token info:implementationSource = "sourceAsset"
+                uniform asset info:mdl:sourceAsset = @https://omniverse-content-production.s3.us-west-2.amazonaws.com/Materials/2023_2_1/Automotive/Imperfect/Glass/Glass_Reflectors_Base_Clear_Thick.mdl@
+                uniform token info:mdl:sourceAsset:subIdentifier = "Glass_Reflectors_Base_Clear_Thick"
+                token outputs:out (
+                    renderType = "material"
+                )
+            }
+        }
     }
 
     over "Skandinavium"
@@ -4666,6 +4683,21 @@ over "World"
             rel material:binding = </World/Looks/Glass_Reflectors_Base_Clear_Thick_172> (
                 bindMaterialAs = "weakerThanDescendants"
             )
+        }
+
+        over "SC_Roof"
+        {
+            over "ROOFEXTENSION_NULL"
+            {
+                over "SC_Glass_Roof_Top" (
+                    prepend apiSchemas = ["MaterialBindingAPI"]
+                )
+                {
+                    rel material:binding = </World/Looks/Glass_Reflectors_Base_Clear_Thick_177> (
+                        bindMaterialAs = "weakerThanDescendants"
+                    )
+                }
+            }
         }
     }
 }
