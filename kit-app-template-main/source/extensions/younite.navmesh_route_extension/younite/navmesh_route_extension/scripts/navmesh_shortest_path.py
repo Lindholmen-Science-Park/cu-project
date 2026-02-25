@@ -113,6 +113,34 @@ def get_ground_position(stage, prim_path: str) -> Gf.Vec3d:
     return world_pos
 
 
+def path_length_cm(points: List[Gf.Vec3f]) -> float:
+    """
+    Compute total path length in stage units (centimeters).
+    Returns 0.0 if fewer than 2 points.
+    """
+    if len(points) < 2:
+        return 0.0
+    total = 0.0
+    for i in range(1, len(points)):
+        p0, p1 = points[i - 1], points[i]
+        dx = p1[0] - p0[0]
+        dy = p1[1] - p0[1]
+        dz = p1[2] - p0[2]
+        total += math.sqrt(dx * dx + dy * dy + dz * dz)
+    return total
+
+
+def estimate_walk_time_seconds(length_cm: float, speed_m_per_s: float = 1.4) -> float:
+    """
+    Estimate walk time in seconds from path length.
+    Stage units are centimeters; speed is in meters per second.
+    """
+    if speed_m_per_s <= 0:
+        return 0.0
+    length_m = length_cm / 100.0
+    return length_m / speed_m_per_s
+
+
 def _resample_path(points: List[Gf.Vec3f], spacing: float) -> List[Gf.Vec3f]:
     """Resample a polyline into evenly-spaced points along its length."""
     if len(points) < 2:

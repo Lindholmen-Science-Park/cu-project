@@ -182,6 +182,18 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 kit_app.register_event_alias(carb.events.type_from_string("cameraDataCalcToggle"), "cameraDataCalcToggle")
             except Exception:
                 pass
+            try:
+                kit_app.register_event_alias(carb.events.type_from_string("navmeshRebakeRequest"), "navmeshRebakeRequest")
+            except Exception:
+                pass
+
+            def _on_rebake_request(evt):
+                """Rebake NavMesh (e.g. after adding/removing incidents)."""
+                async def _do():
+                    ok = await self._svc.rebake_navmesh()
+                    if not ok:
+                        print("[navmesh_route] navmeshRebakeRequest rebake failed")
+                asyncio.ensure_future(_do())
 
             def _on_camera_data_calc_toggle(evt):
                 try:
@@ -279,6 +291,14 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     observer_name="younite.navmesh_route_extension/cameraDataCalcToggle",
                     event_name="cameraDataCalcToggle",
                     on_event=_on_camera_data_calc_toggle,
+                    order=0,
+                )
+            )
+            self._subs.append(
+                ed.observe_event(
+                    observer_name="younite.navmesh_route_extension/navmeshRebakeRequest",
+                    event_name="navmeshRebakeRequest",
+                    on_event=_on_rebake_request,
                     order=0,
                 )
             )

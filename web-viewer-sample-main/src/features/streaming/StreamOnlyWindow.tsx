@@ -78,6 +78,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [showEnvironmentalLight, setShowEnvironmentalLight] = useState(false);
     const [fogIntensity, setFogIntensity] = useState(0.0); // Default to disabled (slider at 0)
     const [markerPlacementEnabled, setMarkerPlacementEnabled] = useState(false); // Default to disabled
+    const [incidentPlacementEnabled, setIncidentPlacementEnabled] = useState(false); // Add incident (blocking cube + rebake)
     const [poiMarkersVisible, setPoiMarkersVisible] = useState(false); // Default to hidden
     const [peopleVisible, setPeopleVisible] = useState(false); // Animated people layer (default off)
     const [navmeshActive, setNavmeshActive] = useState(false); // NavMesh navigation (experimental default route)
@@ -99,6 +100,15 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         camera_main_entrance_exit_area: 1.0,
         camera_main_entrance_entry_area: 1.0,
     });
+    // Route measure (distance / estimated time) per routeId — for measure tool UI
+    const [routeMeasureByRouteId, setRouteMeasureByRouteId] = useState<Record<string, {
+        success: boolean;
+        error?: string;
+        distanceMetersBase: number;
+        estimatedTimeSecondsBase: number;
+        distanceMetersActual?: number;
+        estimatedTimeSecondsActual?: number;
+    }>>({});
     const [uiInteractionBoxes, setUiInteractionBoxes] = useState<UiInteractionBoxesUpdate | null>(null);
     const [interactionPointDefs, setInteractionPointDefs] = useState<InteractionPointDef[]>([]);
     const [triggerZoneNotification, setTriggerZoneNotification] = useState<{ message: string; zoneType: string } | null>(null);
@@ -212,7 +222,25 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             // Keep spot navigation state in sync if Kit stops a spot route
             if (event.payload.active === false) {
                 setActiveSpotRouteId((prev) => (prev === rid ? null : prev));
+                setRouteMeasureByRouteId((prev) => { const next = { ...prev }; delete next[rid]; return next; });
             }
+        }
+
+        // Route measure (distance / estimated time) for measure tool
+        if (event.event_type === 'navmeshRouteMeasure') {
+            const p = event.payload || {};
+            const rid = String(p.routeId || 'default');
+            setRouteMeasureByRouteId((prev) => ({
+                ...prev,
+                [rid]: {
+                    success: p.success === true,
+                    error: p.error,
+                    distanceMetersBase: Number(p.distanceMetersBase) || 0,
+                    estimatedTimeSecondsBase: Number(p.estimatedTimeSecondsBase) || 0,
+                    distanceMetersActual: p.distanceMetersActual != null ? Number(p.distanceMetersActual) : undefined,
+                    estimatedTimeSecondsActual: p.estimatedTimeSecondsActual != null ? Number(p.estimatedTimeSecondsActual) : undefined,
+                },
+            }));
         }
         
         // Handle camera data visualization status updates
@@ -589,7 +617,9 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         // Disable marker placement when switching to pointClick
         if (mode === 'pointClick') {
             setMarkerPlacementEnabled(false);
+            setIncidentPlacementEnabled(false);
             try { (window as any).sendCustomMessage?.('markerPlacementToggle', { enabled: false }); } catch {}
+            try { (window as any).sendCustomMessage?.('incidentPlacementToggle', { enabled: false }); } catch {}
         }
 
         // Send the appropriate navigationStateSet to Kit
@@ -649,6 +679,17 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         (window as any).sendCustomMessage?.(message.event_type, message.payload);
         console.log('Marker placement toggle message sent:', message);
     }, [markerPlacementEnabled, controlMode, handleControlModeChange]);
+
+    // Incident placement toggle — add blocking cubes on click; triggers NavMesh rebake
+    const handleIncidentPlacementToggle = useCallback(() => {
+        const newState = !incidentPlacementEnabled;
+        if (newState && controlMode === 'pointClick') {
+            handleControlModeChange('wasd');
+        }
+        setIncidentPlacementEnabled(newState);
+        const payload = { enabled: newState };
+        (window as any).sendCustomMessage?.('incidentPlacementToggle', payload);
+    }, [incidentPlacementEnabled, controlMode, handleControlModeChange]);
 
     // POI markers toggle handler
     const handlePoiMarkersToggle = useCallback(() => {
@@ -1391,10 +1432,14 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onEnvironmentalLightToggle={handleEnvironmentalLightToggle}
                     markerPlacementEnabled={markerPlacementEnabled}
                     onMarkerPlacementToggle={handleMarkerPlacementToggle}
+                    incidentPlacementEnabled={incidentPlacementEnabled}
+                    onIncidentPlacementToggle={handleIncidentPlacementToggle}
                     poiMarkersVisible={poiMarkersVisible}
                     onPoiMarkersToggle={handlePoiMarkersToggle}
                     navmeshActive={navmeshActive}
                     onNavmeshToggle={handleNavmeshToggle}
+                    routeMeasureByRouteId={routeMeasureByRouteId}
+                    displayMeasureRouteId={activeSpotRouteId ?? (navmeshActive ? 'default' : 'player')}
                     cctv1TrafficValue={cctv1TrafficValue}
                     onCctv1TrafficChange={handleCctv1TrafficChange}
                     onSceneSwitch={handleSceneSwitch}
@@ -1476,6 +1521,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     handleCustomEvent={combinedHandleCustomEvent}
                     onStreamFailed={handleStreamFailed}
                     markerPlacementEnabled={markerPlacementEnabled}
+                    incidentPlacementEnabled={incidentPlacementEnabled}
                     pointClickEnabled={controlMode === 'pointClick'}
                 />
             </div>

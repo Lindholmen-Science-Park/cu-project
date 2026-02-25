@@ -33,6 +33,7 @@ interface AppStreamProps {
     onLoggedIn: (userId: string) => void;
     handleCustomEvent: (event: any) => void;
     markerPlacementEnabled?: boolean;
+    incidentPlacementEnabled?: boolean;
     pointClickEnabled?: boolean;
 }
 
@@ -70,6 +71,7 @@ const AppStream: React.FC<AppStreamProps> = ({
     onLoggedIn,
     handleCustomEvent,
     markerPlacementEnabled = false,
+    incidentPlacementEnabled = false,
     pointClickEnabled = false,
 }) => {
     const [streamReady, setStreamReady] = useState(false);
@@ -446,6 +448,9 @@ const AppStream: React.FC<AppStreamProps> = ({
                 if (markerPlacementEnabled) {
                     sendCustomMessage("younite.pick.request", { requestId: `marker_${base}`, intent: "marker", ndcX, ndcY });
                 }
+                if (incidentPlacementEnabled) {
+                    sendCustomMessage("younite.pick.request", { requestId: `incident_${base}`, intent: "incident", ndcX, ndcY });
+                }
                 sendCustomMessage("younite.pick.request", {
                     requestId: `pc_${base}`,
                     intent: "pointClick",
@@ -476,7 +481,7 @@ const AppStream: React.FC<AppStreamProps> = ({
             video.removeEventListener('pointerup', handlePointerUp);
             video.removeEventListener('pointercancel', handlePointerCancel);
         };
-    }, [streamReady, markerPlacementEnabled, pointClickEnabled]);
+    }, [streamReady, markerPlacementEnabled, incidentPlacementEnabled, pointClickEnabled]);
 
     // Inform Kit that UI is ready when stream is ready (Events 2.0 in Omniverse 109.0.2)
     useEffect(() => {

@@ -42,6 +42,8 @@ class MessagingCoreExtension(omni.ext.IExt):
             "ai.chat.done",
             # NavMesh route status
             "navmeshRouteStatus",
+            # NavMesh route measure (distance / estimated time for web UI)
+            "navmeshRouteMeasure",
             # NavMesh mode change status (wheelchair / walking rebake progress)
             "navmeshModeStatus",
             # Auto-move status (arrival / cancellation notifications for web UI)
@@ -56,6 +58,8 @@ class MessagingCoreExtension(omni.ext.IExt):
             # Unified interaction points
             "interactionPointsSync",
             "interactionPointTriggered",
+            # Incident creator (add incident -> rebake NavMesh)
+            "incidentAdded",
         ]
         try:
             register_outbound_events(outbound_events)

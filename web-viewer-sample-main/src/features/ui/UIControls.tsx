@@ -58,7 +58,7 @@ export interface NavigationSpot {
     primPath: string;
 }
 
-interface UIControlsProps {
+export interface UIControlsProps {
     currentCamera: CameraType;
     onCameraChange: (cameraType: CameraType) => void;
     currentPhysics: PhysicsState;
@@ -75,12 +75,25 @@ interface UIControlsProps {
     // Marker Placement
     markerPlacementEnabled: boolean;
     onMarkerPlacementToggle: () => void;
+    // Incident placement (blocking obstacles, triggers NavMesh rebake)
+    incidentPlacementEnabled?: boolean;
+    onIncidentPlacementToggle?: () => void;
     // POI Markers
     poiMarkersVisible: boolean;
     onPoiMarkersToggle: () => void;
     // NavMesh Navigation
     navmeshActive: boolean;
     onNavmeshToggle: () => void;
+    // Route measure (distance / time) for measure tool — keyed by routeId
+    routeMeasureByRouteId?: Record<string, {
+        success: boolean;
+        error?: string;
+        distanceMetersBase: number;
+        estimatedTimeSecondsBase: number;
+        distanceMetersActual?: number;
+        estimatedTimeSecondsActual?: number;
+    }>;
+    displayMeasureRouteId?: string | null;
     // Camera area traffic cost for navmesh pathfinding (cctv1_navmesh_area)
     cctv1TrafficValue?: number;
     onCctv1TrafficChange?: (value: number) => void;
@@ -139,10 +152,14 @@ const UIControls: React.FC<UIControlsProps> = ({
     onEnvironmentalLightToggle,
     markerPlacementEnabled,
     onMarkerPlacementToggle,
+    incidentPlacementEnabled = false,
+    onIncidentPlacementToggle,
     poiMarkersVisible,
     onPoiMarkersToggle,
     navmeshActive,
     onNavmeshToggle,
+    routeMeasureByRouteId = {},
+    displayMeasureRouteId = null,
     cctv1TrafficValue = 1.0,
     onCctv1TrafficChange,
     onSceneSwitch,
@@ -389,6 +406,38 @@ const UIControls: React.FC<UIControlsProps> = ({
                                     );
                                 })}
                             </div>
+
+                            {/* Route measure (distance / estimated time) */}
+                            {displayMeasureRouteId && (() => {
+                                const m = routeMeasureByRouteId[displayMeasureRouteId];
+                                if (!m || !m.success) return null;
+                                const baseDist = m.distanceMetersBase;
+                                const baseTime = m.estimatedTimeSecondsBase;
+                                const hasActual = m.distanceMetersActual != null && m.estimatedTimeSecondsActual != null
+                                    && (Math.abs((m.distanceMetersActual ?? 0) - baseDist) > 0.05 || Math.abs((m.estimatedTimeSecondsActual ?? 0) - baseTime) > 0.5);
+                                const fmt = (n: number) => (n < 10 ? n.toFixed(1) : Math.round(n).toString());
+                                return (
+                                    <div className="route-measure-section">
+                                        <h4 className="controls-subtitle" style={{ marginTop: 8 }}>Route measure</h4>
+                                        <div className="route-measure-row">
+                                            <span className="route-measure-label">Distance</span>
+                                            <span className="route-measure-value">{fmt(baseDist)} m</span>
+                                        </div>
+                                        <div className="route-measure-row">
+                                            <span className="route-measure-label">Est. time</span>
+                                            <span className="route-measure-value">~{fmt(baseTime)} s</span>
+                                        </div>
+                                        {hasActual && (
+                                            <>
+                                                <div className="route-measure-row route-measure-actual">
+                                                    <span className="route-measure-label">With crowd</span>
+                                                    <span className="route-measure-value">{fmt(m.distanceMetersActual ?? 0)} m · ~{fmt(m.estimatedTimeSecondsActual ?? 0)} s</span>
+                                                </div>
+                                            </>
+                                        )}
+                                    </div>
+                                );
+                            })()}
                         </div>
 
                         {/* Camera Data Visualization */}
@@ -540,6 +589,29 @@ const UIControls: React.FC<UIControlsProps> = ({
 								</button>
 							</div>
 						</div>
+
+						{/* Incident placement — blocking obstacles, rebakes NavMesh */}
+						{onIncidentPlacementToggle && (
+							<div className="controls-menu-section">
+								<h3 className="controls-menu-title">Incidents</h3>
+								<div className="controls-menu-buttons">
+									<button
+										className={`controls-menu-button ${incidentPlacementEnabled ? 'active' : ''}`}
+										onClick={() => {
+											onIncidentPlacementToggle();
+											setIsMenuOpen(false);
+										}}
+									>
+										<div className="controls-button-icon">
+											{incidentPlacementEnabled ? '⚠️' : '🚧'}
+										</div>
+										<span>
+											{incidentPlacementEnabled ? 'Disable Incidents' : 'Add Incident'}
+										</span>
+									</button>
+								</div>
+							</div>
+						)}
 
 						{/* POI Markers Toggle */}
 						<div className="controls-menu-section">
@@ -903,26 +975,41 @@ const UIControls: React.FC<UIControlsProps> = ({
                 const activeSpot = navigationSpots.find(s => s.id === activeSpotRouteId);
                 if (!activeSpot) return null;
                 const isMoving = movingToSpotId === activeSpotRouteId;
+                const measure = routeMeasureByRouteId[activeSpotRouteId];
+                const showMeasure = measure?.success && (measure.distanceMetersBase > 0 || (measure.distanceMetersActual ?? 0) > 0);
+                const fmt = (n: number) => (n < 10 ? n.toFixed(1) : Math.round(n).toString());
                 return (
-                    <button
-                        className={`spot-move-fab ${isMoving ? 'moving' : ''}`}
-                        onClick={() => {
-                            if (isMoving) {
-                                onSpotMoveStop?.();
-                            } else {
-                                onSpotMoveStart?.(activeSpot);
-                            }
-                        }}
-                    >
-                        <span className="spot-move-fab-icon">
-                            {isMoving ? '⏹' : '🚶'}
-                        </span>
-                        <span className="spot-move-fab-label">
-                            {isMoving
-                                ? 'Stop moving'
-                                : `Move to ${activeSpot.label}`}
-                        </span>
-                    </button>
+                    <div className="spot-move-fab-wrapper">
+                        {showMeasure && (
+                            <div className="route-measure-pill">
+                                <span>{fmt(measure.distanceMetersBase)} m</span>
+                                <span> · </span>
+                                <span>~{fmt(measure.estimatedTimeSecondsBase)} s</span>
+                                {measure.distanceMetersActual != null && Math.abs((measure.distanceMetersActual ?? 0) - measure.distanceMetersBase) > 0.05 && (
+                                    <span className="route-measure-pill-crowd"> (crowd: ~{fmt(measure.estimatedTimeSecondsActual ?? 0)} s)</span>
+                                )}
+                            </div>
+                        )}
+                        <button
+                            className={`spot-move-fab ${isMoving ? 'moving' : ''}`}
+                            onClick={() => {
+                                if (isMoving) {
+                                    onSpotMoveStop?.();
+                                } else {
+                                    onSpotMoveStart?.(activeSpot);
+                                }
+                            }}
+                        >
+                            <span className="spot-move-fab-icon">
+                                {isMoving ? '⏹' : '🚶'}
+                            </span>
+                            <span className="spot-move-fab-label">
+                                {isMoving
+                                    ? 'Stop moving'
+                                    : `Move to ${activeSpot.label}`}
+                            </span>
+                        </button>
+                    </div>
                 );
             })()}
         </div>
