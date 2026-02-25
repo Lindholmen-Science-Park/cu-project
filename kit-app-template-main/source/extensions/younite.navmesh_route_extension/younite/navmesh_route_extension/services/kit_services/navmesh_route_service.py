@@ -4,12 +4,22 @@ from dataclasses import dataclass
 from typing import Optional, Tuple, Dict, Sequence, Union, Any, List, Callable
 import omni.kit.app as kit_app
 import omni.usd
-from ...scripts.navmesh_shortest_path import calculate_path_points, draw_path_curve, resolve_position, remove_path_curve
+from ...scripts.navmesh_shortest_path import (
+    calculate_path_points,
+    draw_path_curve,
+    resolve_position,
+    remove_path_curve,
+)
+from .route_measure_service import (
+    RouteMeasure,
+    compute_route_measure,
+    compute_routes_to_exits as compute_routes_to_exits_impl,
+    DEFAULT_WALK_SPEED_M_PER_S,
+)
 from younite.messaging_core_extension.message_utils import dispatch_to_events2
 
 # Default camera area traffic costs: light=1.0, medium=5, heavy=10+
-# Higher cost = pathfinder prefers avoiding that area
-DEFAULT_CAMERA_AREA_COSTS = {"cctv1_navmesh_area": 1.0}  # Mock: light traffic for cctv1
+DEFAULT_CAMERA_AREA_COSTS = {"cctv1_navmesh_area": 1.0}
 
 Vec3Ref = Union[str, Sequence[float]]
 
@@ -41,10 +51,15 @@ class _RouteInstance:
         *,
         config: RouteConfig,
         get_camera_area_costs: Callable[[], Dict[str, float]],
-        dispatch_waypoints: Callable[[str, bool, List[Tuple[float, float, float]], Optional[str]], None],
+        get_route_measure_enabled: Callable[[], bool],
+        dispatch_waypoints: Callable[
+            [str, bool, List[Tuple[float, float, float]], Optional[str], Optional[RouteMeasure]],
+            None,
+        ],
     ):
         self._cfg = config
         self._get_camera_area_costs = get_camera_area_costs
+        self._get_route_measure_enabled = get_route_measure_enabled
         self._dispatch_waypoints = dispatch_waypoints
 
         self._is_active = False
@@ -197,48 +212,62 @@ class _RouteInstance:
         except Exception:
             return True
 
-    def _compute_and_optionally_draw(self) -> Tuple[bool, List[Tuple[float, float, float]], Optional[str]]:
+    def _compute_and_optionally_draw(self) -> Tuple[bool, List[Tuple[float, float, float]], Optional[str], Optional[RouteMeasure]]:
         costs = self._get_camera_area_costs() or {}
-        success, points_gf, error = calculate_path_points(
-            self._cfg.start_ref,
-            self._cfg.end_ref,
-            start_use_ground=self._cfg.start_use_ground,
-            camera_area_costs=costs,
-        )
+        do_measure = (self._cfg.route_id != "player") and self._get_route_measure_enabled()
+
+        if do_measure:
+            success, points, measure, error = compute_route_measure(
+                self._cfg.start_ref,
+                self._cfg.end_ref,
+                start_use_ground=self._cfg.start_use_ground,
+                camera_area_costs=costs if costs else None,
+                include_base=True,
+                speed_m_per_s=DEFAULT_WALK_SPEED_M_PER_S,
+            )
+        else:
+            success, points_gf, error = calculate_path_points(
+                self._cfg.start_ref,
+                self._cfg.end_ref,
+                start_use_ground=self._cfg.start_use_ground,
+                camera_area_costs=costs if costs else None,
+            )
+            points = [(float(p[0]), float(p[1]), float(p[2])) for p in points_gf] if success and points_gf else []
+            measure = None
+
         if not success:
-            return False, [], error
+            return False, [], error, (measure if do_measure else None)
 
-        points = [(float(p[0]), float(p[1]), float(p[2])) for p in points_gf]
-
-        if self._cfg.draw_path:
-            ok, draw_err = draw_path_curve(points_gf, path_prim=self._cfg.path_prim, curve_width=self._cfg.curve_width)
+        if self._cfg.draw_path and points:
+            from pxr import Gf
+            pts_gf = [Gf.Vec3f(float(p[0]), float(p[1]), float(p[2])) for p in points]
+            ok, draw_err = draw_path_curve(pts_gf, path_prim=self._cfg.path_prim, curve_width=self._cfg.curve_width)
             if not ok:
-                # Drawing failure shouldn't block consumers from using waypoints.
                 print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] ⚠️ Draw failed: {draw_err}")
 
         self._last_path_points = points
         self._cache_positions()
         self._dirty = False
-        return True, points, None
+        return True, points, None, measure
 
     def recalc_now(self) -> None:
         if not self._is_active:
             return
-        ok, points, err = self._compute_and_optionally_draw()
-        self._dispatch_waypoints(self._cfg.route_id, ok, points, err)
+        ok, points, err, measure = self._compute_and_optionally_draw()
+        self._dispatch_waypoints(self._cfg.route_id, ok, points, err, measure)
 
     async def _initial_calc(self) -> None:
         try:
             if not await self._wait_for_navmesh_ready():
                 print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] ⚠️ Timeout waiting for navmesh bake; attempting anyway...")
-            ok, points, err = self._compute_and_optionally_draw()
-            self._dispatch_waypoints(self._cfg.route_id, ok, points, err)
+            ok, points, err, measure = self._compute_and_optionally_draw()
+            self._dispatch_waypoints(self._cfg.route_id, ok, points, err, measure)
             if ok:
                 print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] ✅ Path calculated: {len(points)} waypoints (draw={self._cfg.draw_path})")
             else:
                 print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] ❌ Initial calc failed: {err}")
         except Exception as e:
-            self._dispatch_waypoints(self._cfg.route_id, False, [], str(e))
+            self._dispatch_waypoints(self._cfg.route_id, False, [], str(e), None)
 
     async def _periodic_loop(self) -> None:
         try:
@@ -249,8 +278,8 @@ class _RouteInstance:
                 should = bool(self._dirty or self._should_recalculate_positions())
                 if not should:
                     continue
-                ok, points, err = self._compute_and_optionally_draw()
-                self._dispatch_waypoints(self._cfg.route_id, ok, points, err)
+                ok, points, err, measure = self._compute_and_optionally_draw()
+                self._dispatch_waypoints(self._cfg.route_id, ok, points, err, measure)
         except Exception:
             pass
 
@@ -291,7 +320,7 @@ class _RouteInstance:
         self._last_path_points = []
         self._dirty = True
         if was_active:
-            self._dispatch_waypoints(self._cfg.route_id, False, [], "stopped")
+            self._dispatch_waypoints(self._cfg.route_id, False, [], "stopped", None)
 
 
 class NavMeshRouteService:
@@ -301,6 +330,14 @@ class NavMeshRouteService:
         self._routes: Dict[str, _RouteInstance] = {}
         self._camera_area_costs: Dict[str, float] = dict(DEFAULT_CAMERA_AREA_COSTS)
         self._navmesh_prebake_task = None
+        self._route_measure_enabled: bool = True
+
+    def set_route_measure_enabled(self, enabled: bool) -> None:
+        """Toggle route measure calculation (for 'move to x' only; point-and-click never measured)."""
+        self._route_measure_enabled = bool(enabled)
+
+    def get_route_measure_enabled(self) -> bool:
+        return self._route_measure_enabled
 
     async def ensure_navmesh_ready(self, max_wait_frames: int = 300) -> bool:
         """
@@ -620,6 +657,7 @@ class NavMeshRouteService:
                 route = _RouteInstance(
                     config=cfg,
                     get_camera_area_costs=lambda: dict(self._camera_area_costs),
+                    get_route_measure_enabled=lambda: self._route_measure_enabled,
                     dispatch_waypoints=self._dispatch_waypoints,
                 )
                 self._routes[rid] = route
@@ -637,8 +675,15 @@ class NavMeshRouteService:
             print(f"[NAVMESH_ROUTE] ❌ set_route_for_id error: {e}")
             return False
 
-    def _dispatch_waypoints(self, route_id: str, success: bool, points: List[Tuple[float, float, float]], error: Optional[str]) -> None:
-        """Publish waypoints to Events2 so other extensions (NPC AI) can consume them."""
+    def _dispatch_waypoints(
+        self,
+        route_id: str,
+        success: bool,
+        points: List[Tuple[float, float, float]],
+        error: Optional[str],
+        measure: Optional[RouteMeasure] = None,
+    ) -> None:
+        """Publish waypoints to Events2 so other extensions (NPC AI) can consume them; also emit measure for web UI."""
         payload: Dict[str, Any] = {
             "routeId": route_id,
             "success": bool(success),
@@ -646,10 +691,35 @@ class NavMeshRouteService:
         }
         if error:
             payload["error"] = str(error)
+        if measure is not None:
+            payload["distanceMetersBase"] = measure.distance_meters_base
+            payload["estimatedTimeSecondsBase"] = measure.estimated_time_seconds_base
+            if measure.distance_meters_actual is not None:
+                payload["distanceMetersActual"] = measure.distance_meters_actual
+            if measure.estimated_time_seconds_actual is not None:
+                payload["estimatedTimeSecondsActual"] = measure.estimated_time_seconds_actual
         try:
             dispatch_to_events2("navmeshRouteWaypoints", payload)
         except Exception:
             pass
+        # Lightweight measure event for web UI (only when we have measure data; not for player/point-and-click)
+        if measure is not None:
+            try:
+                measure_payload: Dict[str, Any] = {
+                    "routeId": route_id,
+                    "success": bool(success),
+                    "distanceMetersBase": measure.distance_meters_base,
+                    "estimatedTimeSecondsBase": measure.estimated_time_seconds_base,
+                }
+                if error:
+                    measure_payload["error"] = str(error)
+                if measure.distance_meters_actual is not None:
+                    measure_payload["distanceMetersActual"] = measure.distance_meters_actual
+                if measure.estimated_time_seconds_actual is not None:
+                    measure_payload["estimatedTimeSecondsActual"] = measure.estimated_time_seconds_actual
+                dispatch_to_events2("navmeshRouteMeasure", measure_payload)
+            except Exception:
+                pass
 
     def update_camera_area_costs(self, area_name: str, cost: float) -> None:
         """Update the cost for a camera area (e.g. cctv1_navmesh_area). Higher cost = avoid area."""
@@ -696,4 +766,17 @@ class NavMeshRouteService:
         if not route:
             return []
         return route.get_last_path_points()
+
+    def compute_routes_to_exits(
+        self,
+        exit_refs: List[Union[str, Tuple[float, float, float]]],
+        player_ref: Any = "/World/PlayerCharacter",
+    ) -> List[Dict[str, Any]]:
+        """Delegate to route measure service; one-shot player→exits for exit widget."""
+        return compute_routes_to_exits_impl(
+            player_ref,
+            exit_refs,
+            camera_area_costs=dict(self._camera_area_costs),
+            speed_m_per_s=DEFAULT_WALK_SPEED_M_PER_S,
+        )
 

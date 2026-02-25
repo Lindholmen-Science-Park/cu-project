@@ -1,0 +1,82 @@
+import omni.ext
+
+
+class IncidentExtension(omni.ext.IExt):
+    """Incident placement: consume pick results with intent='incident',
+    create a cube + NavMesh area, and trigger rebake."""
+
+    def on_startup(self, ext_id: str):
+        self._ext_id = ext_id
+        self._subs = []
+
+        from .incident_placement_service import IncidentPlacementService
+        self._placement = IncidentPlacementService()
+
+        try:
+            import carb.eventdispatcher
+            import omni.kit.app as kit_app
+            import carb
+            from younite.messaging_core_extension.message_utils import (
+                normalize_event_payload,
+                dispatch_to_events2,
+            )
+
+            ed = carb.eventdispatcher.get_eventdispatcher()
+
+            def _observe(name, handler):
+                try:
+                    kit_app.register_event_alias(carb.events.type_from_string(name), name)
+                except Exception:
+                    pass
+                self._subs.append(
+                    ed.observe_event(
+                        observer_name=f"younite.incident_extension/{name}",
+                        event_name=name,
+                        on_event=handler,
+                        order=0,
+                    )
+                )
+
+            def _on_pick_result(evt):
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                intent = str(payload.get("intent") or "")
+                if intent not in ("incident", "incident.place", "addincident"):
+                    return
+                hit = payload.get("hit")
+                if not hit or not isinstance(hit, dict) or not hit.get("world"):
+                    print("[incident] pick result has no hit.world")
+                    return
+                w = hit["world"]
+                try:
+                    pos = (float(w.get("x")), float(w.get("y")), float(w.get("z")))
+                    label = payload.get("label") or payload.get("incidentLabel") or "Incident"
+                    path = self._placement.place_incident(pos, label=label)
+                    if path:
+                        dispatch_to_events2("incidentAdded", {
+                            "incidentPath": path,
+                            "position": {"x": pos[0], "y": pos[1], "z": pos[2]},
+                            "label": label,
+                        })
+                        dispatch_to_events2("navmeshRebakeRequest", {})
+                    else:
+                        print("[incident] place_incident returned None")
+                except Exception as e:
+                    print(f"[incident] placement failed: {e}")
+                    import traceback
+                    traceback.print_exc()
+
+            _observe("younite.pick.result", _on_pick_result)
+            print("[incident] extension loaded")
+        except Exception as e:
+            print(f"[incident] startup failed: {e}")
+            import traceback
+            traceback.print_exc()
+
+    def on_shutdown(self):
+        for sub in getattr(self, "_subs", []) or []:
+            try:
+                sub.unsubscribe()
+            except Exception:
+                pass
+        self._subs = []
+        self._placement = None

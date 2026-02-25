@@ -32,7 +32,10 @@ interface AppStreamProps {
     onStreamFailed: () => void;
     onLoggedIn: (userId: string) => void;
     handleCustomEvent: (event: any) => void;
-    markerPlacementEnabled?: boolean;
+    nextClickPlacesMarker?: boolean;
+    nextClickPlacesIncident?: boolean;
+    onMarkerClickConsumed?: () => void;
+    onIncidentClickConsumed?: () => void;
     pointClickEnabled?: boolean;
 }
 
@@ -69,7 +72,10 @@ const AppStream: React.FC<AppStreamProps> = ({
     onStreamFailed,
     onLoggedIn,
     handleCustomEvent,
-    markerPlacementEnabled = false,
+    nextClickPlacesMarker = false,
+    nextClickPlacesIncident = false,
+    onMarkerClickConsumed,
+    onIncidentClickConsumed,
     pointClickEnabled = false,
 }) => {
     const [streamReady, setStreamReady] = useState(false);
@@ -443,16 +449,26 @@ const AppStream: React.FC<AppStreamProps> = ({
 
             try {
                 const base = `${Date.now()}_${Math.random().toString(16).slice(2)}`;
-                if (markerPlacementEnabled) {
-                    sendCustomMessage("younite.pick.request", { requestId: `marker_${base}`, intent: "marker", ndcX, ndcY });
+                if (nextClickPlacesMarker || nextClickPlacesIncident) {
+                    // Next-click mode: place marker and/or incident at this location; do not send pointClick (no navigation)
+                    if (nextClickPlacesMarker) {
+                        sendCustomMessage("younite.pick.request", { requestId: `marker_${base}`, intent: "marker", ndcX, ndcY });
+                        onMarkerClickConsumed?.();
+                    }
+                    if (nextClickPlacesIncident) {
+                        sendCustomMessage("younite.pick.request", { requestId: `incident_${base}`, intent: "incident", ndcX, ndcY });
+                        onIncidentClickConsumed?.();
+                    }
+                } else {
+                    // Normal click: point-and-click navigation
+                    sendCustomMessage("younite.pick.request", {
+                        requestId: `pc_${base}`,
+                        intent: "pointClick",
+                        ndcX,
+                        ndcY,
+                        allowNavigation: pointClickEnabled,
+                    });
                 }
-                sendCustomMessage("younite.pick.request", {
-                    requestId: `pc_${base}`,
-                    intent: "pointClick",
-                    ndcX,
-                    ndcY,
-                    allowNavigation: pointClickEnabled,
-                });
             } catch (error) {
                 console.warn('Failed to send pick request:', error);
             }
@@ -476,7 +492,7 @@ const AppStream: React.FC<AppStreamProps> = ({
             video.removeEventListener('pointerup', handlePointerUp);
             video.removeEventListener('pointercancel', handlePointerCancel);
         };
-    }, [streamReady, markerPlacementEnabled, pointClickEnabled]);
+    }, [streamReady, nextClickPlacesMarker, nextClickPlacesIncident, onMarkerClickConsumed, onIncidentClickConsumed, pointClickEnabled]);
 
     // Inform Kit that UI is ready when stream is ready (Events 2.0 in Omniverse 109.0.2)
     useEffect(() => {

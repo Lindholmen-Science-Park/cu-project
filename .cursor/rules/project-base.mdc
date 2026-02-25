@@ -28,7 +28,7 @@ Run `startstream.bat [scene]` or `startcomposer.bat [scene]` from project root. 
 
 ## New Extension Checklist
 
-All four required (missing any = extension silently won't load):
+All five required (missing any = extension silently won't load):
 
 1. **Folder**: `source/extensions/younite.<name>/` with `younite/<name>/` Python package
 2. **`premake5.lua`** in extension root (registers with build system, symlinks source):
@@ -39,8 +39,12 @@ All four required (missing any = extension silently won't load):
        { "younite", ext.target_dir.."/younite" },
    }
    ```
-3. **`config/extension.toml`**: `[package]`, `[dependencies]`, `[[python.module]]`, `[build]`
-4. **`.kit` app file** (`source/apps/younite.usd_viewer_streaming.kit`): add to `[dependencies]` with `order` (core ≤ 1000, feature = 1200)
+3. **`__init__.py`** in `younite/<name>/` — MUST import the extension class (Kit discovers `omni.ext.IExt` subclasses from this):
+   ```python
+   from .extension import MyExtension
+   ```
+4. **`config/extension.toml`**: `[package]`, `[dependencies]`, `[[python.module]]`, `[build]`
+5. **`.kit` app file** (`source/apps/younite.usd_viewer_streaming.kit`): add to `[dependencies]` with `order` (core ≤ 1000, feature = 1200)
 
 ## Streaming (frontend ↔ backend)
 
