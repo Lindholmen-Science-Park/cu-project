@@ -9,6 +9,7 @@ alwaysApply: true
 - **NavMesh areas, pathfinding, cost modifiers** → `.cursor/rules/topics/navmesh-areas.mdc`
 - **Cameras, frustum scanning, camera-based NavMesh areas, frontend camera UI** → `.cursor/rules/topics/cameras.mdc`
 - **Stage initialization flow, loading.phase, readyForPlayer, scene.loaded** → `.cursor/rules/topics/stage-init.mdc`
+- **Seat data pipeline, seat navigation, auto-move, seating layout variants** → `.cursor/rules/topics/seat-navigation.mdc`
 
 ---
 
