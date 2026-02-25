@@ -66,6 +66,145 @@ const shouldLogEvent = (event: any): boolean => {
     return !!(event.event_type || event.action || event.type === 'error');
 };
 
+/** Draggable routes-to-exits widget */
+const ExitsWidget: React.FC<{
+    results: Array<{
+        exitRef: string | number[];
+        exitId: string;
+        success: boolean;
+        error?: string;
+        distanceMetersBase: number;
+        estimatedTimeSecondsBase: number;
+        distanceMetersActual: number;
+        estimatedTimeSecondsActual: number;
+    }>;
+    onClose: () => void;
+    onRefresh: () => void;
+}> = ({ results, onClose, onRefresh }) => {
+    const [pos, setPos] = useState({ x: 80, y: 60 });
+    const [dragging, setDragging] = useState(false);
+    const dragStartRef = useRef({ mouseX: 0, mouseY: 0, posX: 0, posY: 0 });
+
+    useEffect(() => {
+        if (!dragging) return;
+        const onMove = (e: MouseEvent) => {
+            const { mouseX, mouseY, posX, posY } = dragStartRef.current;
+            setPos({
+                x: posX + (e.clientX - mouseX),
+                y: posY + (e.clientY - mouseY),
+            });
+        };
+        const onUp = () => setDragging(false);
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onUp);
+        return () => {
+            window.removeEventListener('mousemove', onMove);
+            window.removeEventListener('mouseup', onUp);
+        };
+    }, [dragging]);
+
+    const onHeaderMouseDown = (e: React.MouseEvent) => {
+        if ((e.target as HTMLElement).closest('button')) return;
+        dragStartRef.current = { mouseX: e.clientX, mouseY: e.clientY, posX: pos.x, posY: pos.y };
+        setDragging(true);
+    };
+
+    const fmt = (n: number) => (n < 10 ? n.toFixed(1) : Math.round(n).toString());
+    return (
+        <div
+            style={{
+                position: 'absolute',
+                left: pos.x,
+                top: pos.y,
+                zIndex: 1100,
+                minWidth: 220,
+                maxWidth: 320,
+                maxHeight: '70vh',
+                overflow: 'auto',
+                background: 'rgba(0,0,0,0.75)',
+                borderRadius: 10,
+                color: '#fff',
+                fontSize: 13,
+                backdropFilter: 'blur(12px)',
+                border: '1px solid rgba(255,255,255,0.2)',
+                boxShadow: '0 4px 20px rgba(0,0,0,0.4)',
+            }}
+        >
+            <div
+                role="button"
+                tabIndex={0}
+                onMouseDown={onHeaderMouseDown}
+                style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    padding: '10px 12px',
+                    borderBottom: '1px solid rgba(255,255,255,0.1)',
+                    cursor: dragging ? 'grabbing' : 'grab',
+                    userSelect: 'none',
+                }}
+                title="Drag to move"
+            >
+                <strong>Routes to exits</strong>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                    <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); onRefresh(); }}
+                        title="Recalculate routes"
+                        style={{
+                            background: 'none',
+                            border: 'none',
+                            color: 'rgba(255,255,255,0.8)',
+                            cursor: 'pointer',
+                            fontSize: 16,
+                            padding: '2px 4px',
+                            lineHeight: 1,
+                        }}
+                    >
+                        ↻
+                    </button>
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.7)', cursor: 'pointer', fontSize: 18, padding: '0 4px' }}
+                    >
+                        ×
+                    </button>
+                </span>
+            </div>
+            <div style={{ padding: '8px 12px 12px' }}>
+                {results.length === 0 ? (
+                    <div style={{ color: 'rgba(255,255,255,0.6)' }}>No results yet. Calculating…</div>
+                ) : (
+                    <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+                        {results.map((r, i) => {
+                            const label = typeof r.exitRef === 'string' ? r.exitRef.replace(/^.*\//, '') : (r.exitId || `Exit ${i + 1}`);
+                            return (
+                                <li
+                                    key={r.exitId || i}
+                                    style={{
+                                        padding: '8px 0',
+                                        borderBottom: i < results.length - 1 ? '1px solid rgba(255,255,255,0.08)' : 'none',
+                                    }}
+                                >
+                                    <div style={{ fontWeight: 500 }}>{label}</div>
+                                    {r.success ? (
+                                        <div style={{ color: 'rgba(255,255,255,0.85)', marginTop: 2 }}>
+                                            {fmt(r.distanceMetersActual ?? r.distanceMetersBase)} m · ~{fmt(r.estimatedTimeSecondsActual ?? r.estimatedTimeSecondsBase)} s
+                                        </div>
+                                    ) : (
+                                        <div style={{ color: '#ff8a80', marginTop: 2 }}>{r.error || 'Path failed'}</div>
+                                    )}
+                                </li>
+                            );
+                        })}
+                    </ul>
+                )}
+            </div>
+        </div>
+    );
+};
+
 const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [streamReady, setStreamReady] = useState(false);
     const [loadingText, setLoadingText] = useState(
@@ -78,7 +217,9 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [showEnvironmentalLight, setShowEnvironmentalLight] = useState(false);
     const [fogIntensity, setFogIntensity] = useState(0.0); // Default to disabled (slider at 0)
     const [markerPlacementEnabled, setMarkerPlacementEnabled] = useState(false); // Default to disabled
-    const [incidentPlacementEnabled, setIncidentPlacementEnabled] = useState(false); // Add incident (blocking cube + rebake)
+    const [incidentPlacementEnabled, setIncidentPlacementEnabled] = useState(false); // When on, show "Add incident" — next stream click places it
+    const [nextClickPlacesMarker, setNextClickPlacesMarker] = useState(false);
+    const [nextClickPlacesIncident, setNextClickPlacesIncident] = useState(false);
     const [poiMarkersVisible, setPoiMarkersVisible] = useState(false); // Default to hidden
     const [peopleVisible, setPeopleVisible] = useState(false); // Animated people layer (default off)
     const [navmeshActive, setNavmeshActive] = useState(false); // NavMesh navigation (experimental default route)
@@ -101,7 +242,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         camera_main_entrance_exit_area: 1.0,
         camera_main_entrance_entry_area: 1.0,
     });
-    // Route measure (distance / estimated time) per routeId — for measure tool UI
+    // Route measure (distance / estimated time) per routeId — for "move to x" only (top-left overlay)
     const [routeMeasureByRouteId, setRouteMeasureByRouteId] = useState<Record<string, {
         success: boolean;
         error?: string;
@@ -110,6 +251,19 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         distanceMetersActual?: number;
         estimatedTimeSecondsActual?: number;
     }>>({});
+    const [routeMeasureEnabled, setRouteMeasureEnabled] = useState(true); // toggle: calculate/show route measure for "move to x"
+    // Routes to exits widget (player -> exit list; best on top)
+    const [exitsWidgetOpen, setExitsWidgetOpen] = useState(false);
+    const [exitsResults, setExitsResults] = useState<Array<{
+        exitRef: string | number[];
+        exitId: string;
+        success: boolean;
+        error?: string;
+        distanceMetersBase: number;
+        estimatedTimeSecondsBase: number;
+        distanceMetersActual: number;
+        estimatedTimeSecondsActual: number;
+    }>>([]);
     const [uiInteractionBoxes, setUiInteractionBoxes] = useState<UiInteractionBoxesUpdate | null>(null);
     const [interactionPointDefs, setInteractionPointDefs] = useState<InteractionPointDef[]>([]);
     const [triggerZoneNotification, setTriggerZoneNotification] = useState<{ message: string; zoneType: string } | null>(null);
@@ -227,7 +381,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             }
         }
 
-        // Route measure (distance / estimated time) for measure tool
+        // Route measure (distance / estimated time) for "move to x" only
         if (event.event_type === 'navmeshRouteMeasure') {
             const p = event.payload || {};
             const rid = String(p.routeId || 'default');
@@ -242,6 +396,12 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     estimatedTimeSecondsActual: p.estimatedTimeSecondsActual != null ? Number(p.estimatedTimeSecondsActual) : undefined,
                 },
             }));
+        }
+
+        // Routes to exits result (for exit widget)
+        if (event.event_type === 'navmeshRoutesToExitsResult') {
+            const p = event.payload || {};
+            setExitsResults(Array.isArray(p.results) ? p.results : []);
         }
         
         // Handle seat navigation result from Kit
@@ -624,13 +784,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             try { (window as any).sendCustomMessage?.('navmeshRouteStop', { routeId: 'player' }); } catch {}
         }
 
-        // Disable marker placement when switching to pointClick
-        if (mode === 'pointClick') {
-            setMarkerPlacementEnabled(false);
-            setIncidentPlacementEnabled(false);
-            try { (window as any).sendCustomMessage?.('markerPlacementToggle', { enabled: false }); } catch {}
-            try { (window as any).sendCustomMessage?.('incidentPlacementToggle', { enabled: false }); } catch {}
-        }
+        // Marker and incident stay independent; double-click handles creation when modes are on
 
         // Send the appropriate navigationStateSet to Kit
         if (mode === 'pointClick') {
@@ -668,38 +822,37 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         console.log(`Control mode: ${prevMode} -> ${mode}`);
     }, [controlMode]);
 
-    // Marker placement toggle handler
+    // Marker placement toggle — when on, show "Add marker" button; next stream click places it
     const handleMarkerPlacementToggle = useCallback(() => {
         const newState = !markerPlacementEnabled;
-
-        // Mutually exclusive with point&click
-        if (newState && controlMode === 'pointClick') {
-            handleControlModeChange('wasd');
-        }
-
         setMarkerPlacementEnabled(newState);
-        console.log(`Marker placement ${newState ? 'enabled' : 'disabled'}`);
-        
-        const message = {
-            event_type: 'markerPlacementToggle',
-            payload: {
-                enabled: newState
-            }
-        };
-        (window as any).sendCustomMessage?.(message.event_type, message.payload);
-        console.log('Marker placement toggle message sent:', message);
-    }, [markerPlacementEnabled, controlMode, handleControlModeChange]);
+        if (!newState) setNextClickPlacesMarker(false);
+        (window as any).sendCustomMessage?.('markerPlacementToggle', { enabled: newState });
+    }, [markerPlacementEnabled]);
 
-    // Incident placement toggle — add blocking cubes on click; triggers NavMesh rebake
+    // Incident placement toggle — when on, show "Add incident" button; next stream click places it
     const handleIncidentPlacementToggle = useCallback(() => {
         const newState = !incidentPlacementEnabled;
-        if (newState && controlMode === 'pointClick') {
-            handleControlModeChange('wasd');
-        }
         setIncidentPlacementEnabled(newState);
-        const payload = { enabled: newState };
-        (window as any).sendCustomMessage?.('incidentPlacementToggle', payload);
-    }, [incidentPlacementEnabled, controlMode, handleControlModeChange]);
+        if (!newState) setNextClickPlacesIncident(false);
+        (window as any).sendCustomMessage?.('incidentPlacementToggle', { enabled: newState });
+    }, [incidentPlacementEnabled]);
+
+    // Arm next stream click to place marker (called when user clicks "Add marker" button)
+    const handleAddMarkerClick = useCallback(() => {
+        setNextClickPlacesMarker(true);
+    }, []);
+    const handleMarkerClickConsumed = useCallback(() => {
+        setNextClickPlacesMarker(false);
+    }, []);
+
+    // Arm next stream click to place incident (called when user clicks "Add incident" button)
+    const handleAddIncidentClick = useCallback(() => {
+        setNextClickPlacesIncident(true);
+    }, []);
+    const handleIncidentClickConsumed = useCallback(() => {
+        setNextClickPlacesIncident(false);
+    }, []);
 
     // POI markers toggle handler
     const handlePoiMarkersToggle = useCallback(() => {
@@ -952,6 +1105,25 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         }
     }, [navmeshActive, cctv1TrafficValue, cameraCosts]);
 
+    const handleRouteMeasureToggle = useCallback(() => {
+        setRouteMeasureEnabled((prev) => {
+            const next = !prev;
+            try { (window as any).sendCustomMessage?.('routeMeasureSet', { enabled: next }); } catch {}
+            return next;
+        });
+    }, []);
+
+    // Open exits widget and request routes from player to exits (spawnpoint = PlayerSpawnPoint_01)
+    const handleCalculateRoutesToExits = useCallback(() => {
+        setExitsWidgetOpen(true);
+        setExitsResults([]);
+        try {
+            (window as any).sendCustomMessage?.('navmeshRoutesToExitsRequest', {
+                exitRefs: ['/World/PlayerSpawnPoint_01'],
+            });
+        } catch {}
+    }, []);
+
     // Spot navigation handler: one route at a time, toggle same spot to stop
     const handleSpotNavigate = useCallback((spot: NavigationSpot) => {
         const isSameSpot = activeSpotRouteId === spot.id;
@@ -998,6 +1170,23 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         try { (window as any).sendCustomMessage?.('interactionPointActivate', { pointId: spot.id }); } catch {}
         console.log(`Spot route started: ${spot.id} -> ${spot.primPath}`);
     }, [activeSpotRouteId, movingToSpotId]);
+
+    // Recalculate route measure for the current spot (refresh distance measurement)
+    const handleRefreshRouteMeasure = useCallback(() => {
+        if (!activeSpotRouteId) return;
+        const spot = navigationSpots.find((s) => s.id === activeSpotRouteId);
+        if (!spot) return;
+        try {
+            (window as any).sendCustomMessage?.('navmeshRouteCalculate', {
+                routeId: spot.id,
+                startpointPath: '/World/PlayerCharacter',
+                endpointPath: spot.primPath,
+                drawPath: true,
+                enablePeriodicRecalc: true,
+                startUseGround: true,
+            });
+        } catch {}
+    }, [activeSpotRouteId, navigationSpots]);
 
     // Seat navigation: send seat number to Kit, which looks up position and starts route
     const handleSeatNavigate = useCallback((seatNumber: string) => {
@@ -1156,6 +1345,14 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
 
 
     // Setup timeout on mount
+    // Sync route measure toggle to backend (only for "move to x" calculation)
+    useEffect(() => {
+        if (!streamReady) return;
+        try {
+            (window as any).sendCustomMessage?.('routeMeasureSet', { enabled: routeMeasureEnabled });
+        } catch { /* no-op */ }
+    }, [streamReady, routeMeasureEnabled]);
+
     useEffect(() => {
         timeoutRef.current = window.setTimeout(() => {
             if (!streamReady) {
@@ -1327,6 +1524,61 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 </div>
             )}
 
+            {/* Floating "Add marker" / "Add incident" — outside wrapper so always visible when mode is on (top right) */}
+            {(markerPlacementEnabled || incidentPlacementEnabled) && (
+                <div style={{
+                    position: 'fixed',
+                    top: 20,
+                    right: 20,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8,
+                    zIndex: 1500,
+                    pointerEvents: 'auto',
+                }}>
+                    {markerPlacementEnabled && (
+                        <button
+                            type="button"
+                            onClick={handleAddMarkerClick}
+                            style={{
+                                padding: '10px 18px',
+                                fontSize: 14,
+                                fontWeight: 600,
+                                color: '#fff',
+                                backgroundColor: 'rgba(0, 0, 0, 0.85)',
+                                border: '1px solid rgba(255,255,255,0.25)',
+                                borderRadius: 10,
+                                cursor: 'pointer',
+                                backdropFilter: 'blur(12px)',
+                                boxShadow: '0 4px 16px rgba(0,0,0,0.4)',
+                            }}
+                        >
+                            📍 Add marker
+                        </button>
+                    )}
+                    {incidentPlacementEnabled && (
+                        <button
+                            type="button"
+                            onClick={handleAddIncidentClick}
+                            style={{
+                                padding: '10px 18px',
+                                fontSize: 14,
+                                fontWeight: 600,
+                                color: '#fff',
+                                backgroundColor: 'rgba(0, 0, 0, 0.85)',
+                                border: '1px solid rgba(255,200,100,0.5)',
+                                borderRadius: 10,
+                                cursor: 'pointer',
+                                backdropFilter: 'blur(12px)',
+                                boxShadow: '0 4px 16px rgba(0,0,0,0.4)',
+                            }}
+                        >
+                            🚧 Add incident
+                        </button>
+                    )}
+                </div>
+            )}
+
             <div id="streamonly-wrapper" style={{
                 width: '100vw',
                 height: '100vh',
@@ -1335,6 +1587,22 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 top: 0,
                 left: 0
             }}>
+                {/* Routes to exits widget — draggable, above left UI panel */}
+                {exitsWidgetOpen && (
+                    <ExitsWidget
+                        results={exitsResults}
+                        onClose={() => setExitsWidgetOpen(false)}
+                        onRefresh={() => {
+                            setExitsResults([]);
+                            try {
+                                (window as any).sendCustomMessage?.('navmeshRoutesToExitsRequest', {
+                                    exitRefs: ['/World/PlayerSpawnPoint_01'],
+                                });
+                            } catch {}
+                        }}
+                    />
+                )}
+
                 {/* Screen-space overlay for iBox_* anchors */}
                 {/* Interaction boxes: hidden during scene load to avoid showing stale/transient boxes */}
                 <InteractionBoxesOverlay update={sceneLoading ? null : uiInteractionBoxes} videoElementId="remote-video" />
@@ -1470,8 +1738,11 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onPoiMarkersToggle={handlePoiMarkersToggle}
                     navmeshActive={navmeshActive}
                     onNavmeshToggle={handleNavmeshToggle}
+                    routeMeasureEnabled={routeMeasureEnabled}
+                    onRouteMeasureToggle={handleRouteMeasureToggle}
+                    onCalculateRoutesToExits={handleCalculateRoutesToExits}
                     routeMeasureByRouteId={routeMeasureByRouteId}
-                    displayMeasureRouteId={activeSpotRouteId ?? (navmeshActive ? 'default' : 'player')}
+                    onRefreshRouteMeasure={handleRefreshRouteMeasure}
                     cctv1TrafficValue={cctv1TrafficValue}
                     onCctv1TrafficChange={handleCctv1TrafficChange}
                     onSceneSwitch={handleSceneSwitch}
@@ -1554,8 +1825,10 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onLoggedIn={(userId) => console.log(`User logged in: ${userId}`)}
                     handleCustomEvent={combinedHandleCustomEvent}
                     onStreamFailed={handleStreamFailed}
-                    markerPlacementEnabled={markerPlacementEnabled}
-                    incidentPlacementEnabled={incidentPlacementEnabled}
+                    nextClickPlacesMarker={nextClickPlacesMarker}
+                    nextClickPlacesIncident={nextClickPlacesIncident}
+                    onMarkerClickConsumed={handleMarkerClickConsumed}
+                    onIncidentClickConsumed={handleIncidentClickConsumed}
                     pointClickEnabled={controlMode === 'pointClick'}
                 />
             </div>

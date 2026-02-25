@@ -85,7 +85,11 @@ class StageManager:
         """Handle sky control request (kept here to keep stage access local). Returns apply_sky_control result for retry logic."""
         try:
             from .services.kit_services.sky_service import apply_sky_control
-            return apply_sky_control(getattr(event, "payload", None) or {})
+            raw = getattr(event, "payload", None) or {}
+            # Unwrap (payload,) if dispatched as tuple for backwards compatibility
+            if isinstance(raw, (tuple, list)) and len(raw) == 1 and isinstance(raw[0], dict):
+                raw = raw[0]
+            return apply_sky_control(raw)
         except Exception as e:
             print(f"[stage_core] sky control error: {e}")
             return "no_env"

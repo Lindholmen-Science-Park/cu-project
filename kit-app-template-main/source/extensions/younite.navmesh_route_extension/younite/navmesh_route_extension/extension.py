@@ -298,6 +298,40 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 except Exception as e:
                     print(f"[navmesh_route] showNavmeshCameraAreasRequest failed: {e}")
 
+            def _on_route_measure_set(evt):
+                try:
+                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    enabled = payload.get("enabled", True)
+                    self._svc.set_route_measure_enabled(bool(enabled))
+                except Exception as e:
+                    print(f"[navmesh_route] routeMeasureSet failed: {e}")
+
+            def _on_routes_to_exits_request(evt):
+                try:
+                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    exit_refs = payload.get("exitRefs") or payload.get("exit_refs") or []
+                    if not isinstance(exit_refs, (list, tuple)):
+                        exit_refs = [exit_refs]
+                    from younite.messaging_core_extension.message_utils import dispatch_to_events2
+                    results = self._svc.compute_routes_to_exits(list(exit_refs))
+                    dispatch_to_events2("navmeshRoutesToExitsResult", {"results": results})
+                except Exception as e:
+                    print(f"[navmesh_route] navmeshRoutesToExitsRequest failed: {e}")
+                    try:
+                        from younite.messaging_core_extension.message_utils import dispatch_to_events2
+                        dispatch_to_events2("navmeshRoutesToExitsResult", {"results": [], "error": str(e)})
+                    except Exception:
+                        pass
+
+            try:
+                kit_app.register_event_alias(carb.events.type_from_string("routeMeasureSet"), "routeMeasureSet")
+            except Exception:
+                pass
+            try:
+                kit_app.register_event_alias(carb.events.type_from_string("navmeshRoutesToExitsRequest"), "navmeshRoutesToExitsRequest")
+            except Exception:
+                pass
+
             self._subs.append(
                 ed.observe_event(
                     observer_name="younite.navmesh_route_extension/navmeshRouteCalculate",
@@ -359,6 +393,22 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     observer_name="younite.navmesh_route_extension/seatNavigate",
                     event_name="seatNavigate",
                     on_event=_on_seat_navigate,
+                    order=0,
+                )
+            )
+            self._subs.append(
+                ed.observe_event(
+                    observer_name="younite.navmesh_route_extension/routeMeasureSet",
+                    event_name="routeMeasureSet",
+                    on_event=_on_route_measure_set,
+                    order=0,
+                )
+            )
+            self._subs.append(
+                ed.observe_event(
+                    observer_name="younite.navmesh_route_extension/navmeshRoutesToExitsRequest",
+                    event_name="navmeshRoutesToExitsRequest",
+                    on_event=_on_routes_to_exits_request,
                     order=0,
                 )
             )

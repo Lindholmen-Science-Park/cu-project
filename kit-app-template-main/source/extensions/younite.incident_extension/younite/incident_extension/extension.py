@@ -61,17 +61,21 @@ class IncidentExtension(omni.ext.IExt):
                 return None
 
             def _on_pick_result(evt):
+                # Same payload extraction as markers extension (evt.payload)
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
                 intent = str(payload.get("intent") or "").strip().lower()
                 if intent not in ("incident", "incident.place", "addincident"):
                     return
+                print("[incident] processing pick with intent=incident")
                 hit = payload.get("hit")
                 if not hit or not isinstance(hit, dict) or not hit.get("world"):
+                    print("[incident] pick.result intent=incident but no hit.world in payload")
                     return
                 w = hit["world"]
                 try:
                     pos = (float(w.get("x")), float(w.get("y")), float(w.get("z")))
                     label = payload.get("label") or payload.get("incidentLabel") or "Incident"
+                    print(f"[incident] Placing incident at ({pos[0]:.0f}, {pos[1]:.0f}, {pos[2]:.0f})")
                     path = self._placement.place_incident(pos, label=label)
                     if path:
                         dispatch_to_events2("incidentAdded", {
@@ -80,8 +84,12 @@ class IncidentExtension(omni.ext.IExt):
                             "label": label,
                         })
                         dispatch_to_events2("navmeshRebakeRequest", {})
+                    else:
+                        print("[incident] place_incident returned None")
                 except Exception as e:
                     print(f"[incident] placement from pick failed: {e}")
+                    import traceback
+                    traceback.print_exc()
 
             def _on_incident_add(evt):
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
@@ -98,10 +106,15 @@ class IncidentExtension(omni.ext.IExt):
                     })
                     dispatch_to_events2("navmeshRebakeRequest", {})
 
+            # Subscribe to both .result and .response (picking dispatches same payload to both)
             _observe("younite.pick.result", _on_pick_result)
+            _observe("younite.pick.response", _on_pick_result)
             _observe("incidentAdd", _on_incident_add)
+            print("[incident] subscribed to younite.pick.result, younite.pick.response, incidentAdd")
         except Exception as e:
             print(f"[incident] subscribe failed: {e}")
+            import traceback
+            traceback.print_exc()
 
     def on_shutdown(self):
         for sub in getattr(self, "_subs", []) or []:

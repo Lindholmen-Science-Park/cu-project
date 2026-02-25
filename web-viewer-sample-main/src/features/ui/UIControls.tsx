@@ -72,10 +72,10 @@ export interface UIControlsProps {
     // Environmental Light Settings
     showEnvironmentalLight: boolean;
     onEnvironmentalLightToggle: () => void;
-    // Marker Placement
+    // Marker Placement: when on, floating "Add marker" button appears (in StreamOnlyWindow)
     markerPlacementEnabled: boolean;
     onMarkerPlacementToggle: () => void;
-    // Incident placement (blocking obstacles, triggers NavMesh rebake)
+    // Incident placement: when on, floating "Add incident" button appears (in StreamOnlyWindow)
     incidentPlacementEnabled?: boolean;
     onIncidentPlacementToggle?: () => void;
     // POI Markers
@@ -84,7 +84,14 @@ export interface UIControlsProps {
     // NavMesh Navigation
     navmeshActive: boolean;
     onNavmeshToggle: () => void;
-    // Route measure (distance / time) for measure tool — keyed by routeId
+    // Route measure toggle (show/calculate measure for "move to x" only; shown top-left)
+    routeMeasureEnabled?: boolean;
+    onRouteMeasureToggle?: () => void;
+    // Calculate routes from player to exits (opens widget)
+    onCalculateRoutesToExits?: () => void;
+    // Refresh current route measure (recalculate for active spot)
+    onRefreshRouteMeasure?: () => void;
+    // Route measure data — shown as last menu item when spot route active
     routeMeasureByRouteId?: Record<string, {
         success: boolean;
         error?: string;
@@ -93,7 +100,6 @@ export interface UIControlsProps {
         distanceMetersActual?: number;
         estimatedTimeSecondsActual?: number;
     }>;
-    displayMeasureRouteId?: string | null;
     // Camera area traffic cost for navmesh pathfinding (cctv1_navmesh_area)
     cctv1TrafficValue?: number;
     onCctv1TrafficChange?: (value: number) => void;
@@ -161,8 +167,11 @@ const UIControls: React.FC<UIControlsProps> = ({
     onPoiMarkersToggle,
     navmeshActive,
     onNavmeshToggle,
+    routeMeasureEnabled = true,
+    onRouteMeasureToggle,
+    onCalculateRoutesToExits,
+    onRefreshRouteMeasure,
     routeMeasureByRouteId = {},
-    displayMeasureRouteId = null,
     cctv1TrafficValue = 1.0,
     onCctv1TrafficChange,
     onSceneSwitch,
@@ -420,37 +429,30 @@ const UIControls: React.FC<UIControlsProps> = ({
                                 })}
                             </div>
 
-                            {/* Route measure (distance / estimated time) */}
-                            {displayMeasureRouteId && (() => {
-                                const m = routeMeasureByRouteId[displayMeasureRouteId];
-                                if (!m || !m.success) return null;
-                                const baseDist = m.distanceMetersBase;
-                                const baseTime = m.estimatedTimeSecondsBase;
-                                const hasActual = m.distanceMetersActual != null && m.estimatedTimeSecondsActual != null
-                                    && (Math.abs((m.distanceMetersActual ?? 0) - baseDist) > 0.05 || Math.abs((m.estimatedTimeSecondsActual ?? 0) - baseTime) > 0.5);
-                                const fmt = (n: number) => (n < 10 ? n.toFixed(1) : Math.round(n).toString());
-                                return (
-                                    <div className="route-measure-section">
-                                        <h4 className="controls-subtitle" style={{ marginTop: 8 }}>Route measure</h4>
-                                        <div className="route-measure-row">
-                                            <span className="route-measure-label">Distance</span>
-                                            <span className="route-measure-value">{fmt(baseDist)} m</span>
-                                        </div>
-                                        <div className="route-measure-row">
-                                            <span className="route-measure-label">Est. time</span>
-                                            <span className="route-measure-value">~{fmt(baseTime)} s</span>
-                                        </div>
-                                        {hasActual && (
-                                            <>
-                                                <div className="route-measure-row route-measure-actual">
-                                                    <span className="route-measure-label">With crowd</span>
-                                                    <span className="route-measure-value">{fmt(m.distanceMetersActual ?? 0)} m · ~{fmt(m.estimatedTimeSecondsActual ?? 0)} s</span>
-                                                </div>
-                                            </>
-                                        )}
-                                    </div>
-                                );
-                            })()}
+                            {/* Route measure toggle — measure shown top-left for "move to x" only */}
+                            {onRouteMeasureToggle != null && (
+                                <button
+                                    className={`controls-menu-button ${routeMeasureEnabled ? 'active' : ''}`}
+                                    onClick={() => { onRouteMeasureToggle(); setIsMenuOpen(false); }}
+                                    style={{ marginTop: 8 }}
+                                >
+                                    <div className="controls-button-icon">{routeMeasureEnabled ? '📏' : '📐'}</div>
+                                    <span>{routeMeasureEnabled ? 'Route measure ON' : 'Route measure OFF'}</span>
+                                </button>
+                            )}
+
+                            {/* Calculate routes to exits — opens widget with player → exits (spawnpoint for now) */}
+                            {onCalculateRoutesToExits != null && (
+                                <button
+                                    className="controls-menu-button"
+                                    onClick={() => { onCalculateRoutesToExits(); setIsMenuOpen(false); }}
+                                    style={{ marginTop: 6 }}
+                                >
+                                    <div className="controls-button-icon">🚪</div>
+                                    <span>Calculate routes to exits</span>
+                                </button>
+                            )}
+
                             {/* Seat navigation by number */}
                             {onSeatNavigate && (
                             <>
@@ -626,7 +628,7 @@ const UIControls: React.FC<UIControlsProps> = ({
                             )}
                         </div>
 
-						{/* Marker Placement Toggle */}
+						{/* Marker Placement: toggle mode; "Add marker" is shown as floating button when on */}
 						<div className="controls-menu-section">
 							<h3 className="controls-menu-title">Marker Placement</h3>
 							<div className="controls-menu-buttons">
@@ -647,7 +649,7 @@ const UIControls: React.FC<UIControlsProps> = ({
 							</div>
 						</div>
 
-						{/* Incident placement — blocking obstacles, rebakes NavMesh */}
+						{/* Incident: toggle mode; "Add incident" is shown as floating button when on */}
 						{onIncidentPlacementToggle && (
 							<div className="controls-menu-section">
 								<h3 className="controls-menu-title">Incidents</h3>
@@ -659,12 +661,8 @@ const UIControls: React.FC<UIControlsProps> = ({
 											setIsMenuOpen(false);
 										}}
 									>
-										<div className="controls-button-icon">
-											{incidentPlacementEnabled ? '⚠️' : '🚧'}
-										</div>
-										<span>
-											{incidentPlacementEnabled ? 'Disable Incidents' : 'Add Incident'}
-										</span>
+										<div className="controls-button-icon">{incidentPlacementEnabled ? '⚠️' : '🚧'}</div>
+										<span>{incidentPlacementEnabled ? 'Disable incidents' : 'Create incident'}</span>
 									</button>
 								</div>
 							</div>
@@ -919,6 +917,34 @@ const UIControls: React.FC<UIControlsProps> = ({
                             </div>
                         </div>
 
+                        {/* Route measure — last item: clearly visible when a spot route is active */}
+                        {activeSpotRouteId && routeMeasureEnabled && (() => {
+                            const m = routeMeasureByRouteId[activeSpotRouteId];
+                            if (!m?.success) return null;
+                            const hasDistance = (m.distanceMetersBase > 0) || ((m.distanceMetersActual ?? 0) > 0);
+                            if (!hasDistance) return null;
+                            const fmt = (n: number) => (n < 10 ? n.toFixed(1) : Math.round(n).toString());
+                            return (
+                                <div className="controls-menu-section route-measure-last">
+                                    <h3 className="controls-menu-title">Route measure</h3>
+                                    <div className="route-measure-row">
+                                        <span className="route-measure-label">Distance</span>
+                                        <span className="route-measure-value">{fmt(m.distanceMetersBase)} m</span>
+                                    </div>
+                                    <div className="route-measure-row">
+                                        <span className="route-measure-label">Est. time</span>
+                                        <span className="route-measure-value">~{fmt(m.estimatedTimeSecondsBase)} s</span>
+                                    </div>
+                                    {m.distanceMetersActual != null && Math.abs((m.distanceMetersActual ?? 0) - m.distanceMetersBase) > 0.05 && (
+                                        <div className="route-measure-row route-measure-actual">
+                                            <span className="route-measure-label">With crowd</span>
+                                            <span className="route-measure-value">~{fmt(m.estimatedTimeSecondsActual ?? 0)} s</span>
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })()}
+
                     </div>
                 </div>
             )}
@@ -1032,40 +1058,57 @@ const UIControls: React.FC<UIControlsProps> = ({
                 const activeSpot = navigationSpots.find(s => s.id === activeSpotRouteId);
                 if (!activeSpot) return null;
                 const isMoving = movingToSpotId === activeSpotRouteId;
-                const measure = routeMeasureByRouteId[activeSpotRouteId];
-                const showMeasure = measure?.success && (measure.distanceMetersBase > 0 || (measure.distanceMetersActual ?? 0) > 0);
+                return (
+                    <button
+                        className={`spot-move-fab ${isMoving ? 'moving' : ''}`}
+                        onClick={() => {
+                            if (isMoving) {
+                                onSpotMoveStop?.();
+                            } else {
+                                onSpotMoveStart?.(activeSpot);
+                            }
+                        }}
+                    >
+                        <span className="spot-move-fab-icon">
+                            {isMoving ? '⏹' : '🚶'}
+                        </span>
+                        <span className="spot-move-fab-label">
+                            {isMoving
+                                ? 'Stop moving'
+                                : `Move to ${activeSpot.label}`}
+                        </span>
+                    </button>
+                );
+            })()}
+
+            {/* Distance measurement — below Move button when spot route has measure data */}
+            {activeSpotRouteId && routeMeasureEnabled && (() => {
+                const m = routeMeasureByRouteId[activeSpotRouteId];
+                if (!m?.success) return null;
+                const hasDistance = (m.distanceMetersBase > 0) || ((m.distanceMetersActual ?? 0) > 0);
+                if (!hasDistance) return null;
                 const fmt = (n: number) => (n < 10 ? n.toFixed(1) : Math.round(n).toString());
                 return (
-                    <div className="spot-move-fab-wrapper">
-                        {showMeasure && (
-                            <div className="route-measure-pill">
-                                <span>{fmt(measure.distanceMetersBase)} m</span>
-                                <span> · </span>
-                                <span>~{fmt(measure.estimatedTimeSecondsBase)} s</span>
-                                {measure.distanceMetersActual != null && Math.abs((measure.distanceMetersActual ?? 0) - measure.distanceMetersBase) > 0.05 && (
-                                    <span className="route-measure-pill-crowd"> (crowd: ~{fmt(measure.estimatedTimeSecondsActual ?? 0)} s)</span>
-                                )}
-                            </div>
-                        )}
-                        <button
-                            className={`spot-move-fab ${isMoving ? 'moving' : ''}`}
-                            onClick={() => {
-                                if (isMoving) {
-                                    onSpotMoveStop?.();
-                                } else {
-                                    onSpotMoveStart?.(activeSpot);
-                                }
-                            }}
-                        >
-                            <span className="spot-move-fab-icon">
-                                {isMoving ? '⏹' : '🚶'}
-                            </span>
-                            <span className="spot-move-fab-label">
-                                {isMoving
-                                    ? 'Stop moving'
-                                    : `Move to ${activeSpot.label}`}
-                            </span>
-                        </button>
+                    <div className="distance-measurement-list-item">
+                        <div className="distance-measurement-header">
+                            <span className="distance-measurement-title">Distance measurement:</span>
+                            {onRefreshRouteMeasure != null && (
+                                <button
+                                    type="button"
+                                    onClick={onRefreshRouteMeasure}
+                                    title="Recalculate distance"
+                                    className="distance-measurement-refresh"
+                                >
+                                    ↻
+                                </button>
+                            )}
+                        </div>
+                        <div className="distance-measurement-value">
+                            {fmt(m.distanceMetersBase)} m · ~{fmt(m.estimatedTimeSecondsBase)} s
+                            {m.distanceMetersActual != null && Math.abs((m.distanceMetersActual ?? 0) - m.distanceMetersBase) > 0.05 && (
+                                <span className="distance-measurement-crowd"> (crowd: ~{fmt(m.estimatedTimeSecondsActual ?? 0)} s)</span>
+                            )}
+                        </div>
                     </div>
                 );
             })()}
