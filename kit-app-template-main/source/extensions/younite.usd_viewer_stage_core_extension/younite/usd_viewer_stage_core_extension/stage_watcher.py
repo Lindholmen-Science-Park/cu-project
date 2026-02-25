@@ -1,3 +1,22 @@
+"""
+Stage initialization coordinator (event-driven where SDK allows).
+
+Sequence (single source of truth):
+  1. OPENED          → stage_loading_phase: loading_assets "Loading assets..."
+  2. ASSETS_LOADED   → stage_readiness.mark_assets_loaded
+  3. Settle (up to N frames) — Hydra/instancers; no SDK "ready" event, so we wait up to
+     SETTLE_FRAMES_AFTER_ASSETS with progress messages.
+  4. INITIALIZING    → simulation enabled, terrain payloads, then settle for instanced geometry
+     (up to SETTLE_FRAMES_BEFORE_PLAYER) with progress messages.
+  5. Timeline play   → one frame for physics
+  6. READY_FOR_PLAYER → set /younite/player/readyForPlayer (signal to PlayerCore)
+  7. PlayerCore     → sets up character, then sets /younite/player/ready
+  8. PlayerReadyService → mark_initialized, loading.phase ready, scene.loaded
+
+User connecting immediately or during setup: they receive loading.phase at each step.
+User connecting after ready: ui.ready returns current phase + scene.loaded.
+"""
+
 import asyncio
 import math
 
@@ -13,14 +32,17 @@ from .stage_loading_phase import (
     PHASE_IDLE,
 )
 
+# Max frames to wait when no SDK "ready" signal exists (Hydra/instancers). Tunable; replace with event when available.
+SETTLE_FRAMES_AFTER_ASSETS = 60
+SETTLE_FRAMES_BEFORE_PLAYER = 120
+PROGRESS_UPDATE_INTERVAL = 15  # Update loading.phase message every N frames so user sees progress
+
 
 class StageWatcher:
     """
-    Watches Kit stage events and runs the stage init timing sequence:
-    OPENED -> ASSETS_LOADED -> settle waits -> timeline start -> signal player init.
-
-    This is extracted from the old monolithic extension.py and kept behaviorally similar,
-    but without owning the per-frame update loop (PlayerCore owns that).
+    Central stage init coordinator: subscribes to USD stage events and runs the init
+    sequence. Uses event-driven transitions (OPENED, ASSETS_LOADED) where the SDK
+    provides them; uses bounded frame waits with progress only where no ready signal exists.
     """
 
     READY_FOR_PLAYER_SETTING = "/younite/player/readyForPlayer"
@@ -38,7 +60,7 @@ class StageWatcher:
         self._stage_subscription = None
 
     def start(self):
-        """Subscribe to stage events early (before SetupExtension opens the stage)."""
+        """Subscribe to stage events early (before SetupExtension opens the stage). Uses stage event stream (Events 2.0 misses OPENED/ASSETS_LOADED for this subscriber)."""
         try:
             import omni.usd
 
@@ -116,11 +138,32 @@ class StageWatcher:
         except Exception:
             pass
 
+    async def _wait_frames_with_progress(self, n_frames: int, phase: str, message_prefix: str) -> None:
+        """Wait up to n_frames, updating loading.phase message periodically so the user sees progress."""
+        app = kit_app.get_app()
+        for i in range(n_frames):
+            await app.next_update_async()
+            if (i + 1) % PROGRESS_UPDATE_INTERVAL == 0 or i == n_frames - 1:
+                try:
+                    stage_loading_phase.set_phase(phase, f"{message_prefix} ({i + 1}/{n_frames})")
+                except Exception:
+                    pass
+
     async def _wait_then_initialize(self):
         try:
-            print("[stage_core] ⏳ Waiting for Hydra to start processing instancers (60 frames)...")
-            for _ in range(60):
-                await kit_app.get_app().next_update_async()
+            try:
+                stage_loading_phase.set_phase(
+                    PHASE_LOADING_ASSETS,
+                    f"Preparing scene (Hydra/instancers, up to {SETTLE_FRAMES_AFTER_ASSETS} frames)...",
+                )
+            except Exception:
+                pass
+            print(f"[stage_core] ⏳ Waiting for Hydra/instancers (up to {SETTLE_FRAMES_AFTER_ASSETS} frames)...")
+            await self._wait_frames_with_progress(
+                SETTLE_FRAMES_AFTER_ASSETS,
+                PHASE_LOADING_ASSETS,
+                "Preparing scene",
+            )
             self._check_and_start_initialization()
         except Exception as e:
             print(f"[stage_core] wait_then_initialize error: {e}")
@@ -176,10 +219,20 @@ class StageWatcher:
             # Step 1.5: ensure terrain payloads loaded
             self._ensure_terrain_payloads_loaded()
 
-            # Step 1.6: instancer settle wait (copied behavior)
-            print("[stage_core] ⏳ Waiting for instanced geometry to initialize (120 frames)...")
-            for _ in range(120):
-                await kit_app.get_app().next_update_async()
+            # Step 1.6: instancer settle — no SDK "instancers ready" event; wait up to N frames with progress
+            try:
+                stage_loading_phase.set_phase(
+                    PHASE_INITIALIZING,
+                    f"Initializing simulation (instanced geometry, up to {SETTLE_FRAMES_BEFORE_PLAYER} frames)...",
+                )
+            except Exception:
+                pass
+            print(f"[stage_core] ⏳ Waiting for instanced geometry (up to {SETTLE_FRAMES_BEFORE_PLAYER} frames)...")
+            await self._wait_frames_with_progress(
+                SETTLE_FRAMES_BEFORE_PLAYER,
+                PHASE_INITIALIZING,
+                "Initializing simulation",
+            )
 
             # Step 2: start timeline
             import omni.timeline

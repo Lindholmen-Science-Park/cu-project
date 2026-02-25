@@ -170,8 +170,9 @@ class StageCoreExtension(omni.ext.IExt):
         except Exception:
             pass
 
-        # Dispatch scene.loaded after player is ready
+        # Dispatch scene.loaded after player is ready (and once more after delay so client can catch up if first was lost)
         try:
+            import asyncio
             import omni.usd as _omni_usd
             import carb.eventdispatcher as _ed
             ed = _ed.get_eventdispatcher()
@@ -182,8 +183,39 @@ class StageCoreExtension(omni.ext.IExt):
                 scene_path = getattr(root, "identifier", "") or ""
             ed.dispatch_event("scene.loaded", {"scene": scene_path, "success": True})
             print("[stage_core] scene.loaded dispatched (player ready)")
+
+            async def _delayed_scene_loaded_retry():
+                await asyncio.sleep(1.5)
+                try:
+                    ed.dispatch_event("scene.loaded", {"scene": scene_path, "success": True})
+                    stage_loading_phase.set_phase(PHASE_READY, "Ready")
+                    print("[stage_core] scene.loaded re-dispatched (retry for client)")
+                except Exception:
+                    pass
+
+            try:
+                self._track_task(asyncio.ensure_future(_delayed_scene_loaded_retry()))
+            except Exception:
+                pass
         except Exception:
             pass
+
+        # Apply default sky/light when scene is ready so lighting is applied even if sky reference
+        # loaded late or frontend request was processed before light prims existed (stable lighting).
+        try:
+            import asyncio
+            import carb.eventdispatcher as _ed
+            ed = _ed.get_eventdispatcher()
+            try:
+                import omni.kit.app as _kit_app
+                import carb as _carb
+                _kit_app.register_event_alias(_carb.events.type_from_string("skyControlRequest"), "skyControlRequest")
+            except Exception:
+                pass
+            default_payload = {"timeOfDay": 9.0, "dayOfYear": 187, "cumulusEnabled": True}
+            ed.dispatch_event("skyControlRequest", (default_payload,))
+        except Exception as e:
+            print(f"[stage_core] could not dispatch default sky control: {e}")
 
         # Mark appReady (feature extensions are now loaded via .kit file dependencies with order=1200)
         try:
