@@ -213,6 +213,11 @@ class NavMeshRouteExtension(omni.ext.IExt):
 
                 if action == "stop":
                     self._svc.stop_route(route_id)
+                    try:
+                        from .services.kit_services import seat_highlight
+                        seat_highlight.unhighlight_seat()
+                    except Exception:
+                        pass
                     dispatch_to_events2 = None
                     try:
                         from younite.messaging_core_extension.message_utils import dispatch_to_events2
@@ -242,6 +247,12 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     except Exception as e:
                         print(f"[navmesh_route] Failed to dispatch not_available: {e}")
                     return
+
+                try:
+                    from .services.kit_services import seat_highlight
+                    seat_highlight.highlight_seat(seat_number)
+                except Exception as e:
+                    print(f"[navmesh_route] Seat highlight failed: {e}")
 
                 print(f"[navmesh_route] Navigating to seat {seat_number} at ({pos[0]:.1f}, {pos[1]:.1f}, {pos[2]:.1f})")
                 self._svc.set_route_for_id(
@@ -461,10 +472,23 @@ class NavMeshRouteExtension(omni.ext.IExt):
 
                     vset = vsets.GetVariantSet("seating")
                     old_variant = vset.GetVariantSelection()
+
+                    try:
+                        from .services.kit_services import seat_highlight
+                        seat_highlight.unhighlight_seat()
+                    except Exception:
+                        pass
+
                     vset.SetVariantSelection(variant_name)
                     print(f"[navmesh_route] Seating variant: '{old_variant}' -> '{variant_name}'")
 
                     seat_lookup.set_active_variant(variant_name)
+
+                    try:
+                        from .services.kit_services import seat_highlight
+                        seat_highlight.invalidate_cache()
+                    except Exception:
+                        pass
 
                     from younite.messaging_core_extension.message_utils import dispatch_to_events2
                     dispatch_to_events2("seatLayoutChanged", {
