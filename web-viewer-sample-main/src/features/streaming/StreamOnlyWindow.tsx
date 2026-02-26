@@ -66,7 +66,7 @@ const shouldLogEvent = (event: any): boolean => {
     return !!(event.event_type || event.action || event.type === 'error');
 };
 
-/** Draggable routes-to-exits widget */
+/** Draggable routes-to-exits widget with hover highlight, click-to-route, and automove */
 const ExitsWidget: React.FC<{
     results: Array<{
         exitRef: string | number[];
@@ -78,11 +78,17 @@ const ExitsWidget: React.FC<{
         distanceMetersActual: number;
         estimatedTimeSecondsActual: number;
     }>;
+    activeExitRouteId: string | null;
+    movingToExitId: string | null;
     onClose: () => void;
     onRefresh: () => void;
-}> = ({ results, onClose, onRefresh }) => {
+    onExitClick: (exitRef: string, exitId: string) => void;
+    onExitMoveStart: () => void;
+    onExitMoveStop: () => void;
+}> = ({ results, activeExitRouteId, movingToExitId, onClose, onRefresh, onExitClick, onExitMoveStart, onExitMoveStop }) => {
     const [pos, setPos] = useState({ x: 80, y: 60 });
     const [dragging, setDragging] = useState(false);
+    const [hoveredId, setHoveredId] = useState<string | null>(null);
     const dragStartRef = useRef({ mouseX: 0, mouseY: 0, posX: 0, posY: 0 });
 
     useEffect(() => {
@@ -110,6 +116,7 @@ const ExitsWidget: React.FC<{
     };
 
     const fmt = (n: number) => (n < 10 ? n.toFixed(1) : Math.round(n).toString());
+    const isMoving = !!movingToExitId;
     return (
         <div
             style={{
@@ -117,8 +124,8 @@ const ExitsWidget: React.FC<{
                 left: pos.x,
                 top: pos.y,
                 zIndex: 1100,
-                minWidth: 220,
-                maxWidth: 320,
+                minWidth: 240,
+                maxWidth: 340,
                 maxHeight: '70vh',
                 overflow: 'auto',
                 background: 'rgba(0,0,0,0.75)',
@@ -145,7 +152,7 @@ const ExitsWidget: React.FC<{
                 }}
                 title="Drag to move"
             >
-                <strong>Routes to exits</strong>
+                <strong>Nearest exits (top 5)</strong>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                     <button
                         type="button"
@@ -178,27 +185,87 @@ const ExitsWidget: React.FC<{
                 ) : (
                     <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
                         {results.map((r, i) => {
-                            const label = typeof r.exitRef === 'string' ? r.exitRef.replace(/^.*\//, '') : (r.exitId || `Exit ${i + 1}`);
+                            const exitPrimPath = typeof r.exitRef === 'string' ? r.exitRef : '';
+                            const label = exitPrimPath ? exitPrimPath.replace(/^.*\//, '') : (r.exitId || `Exit ${i + 1}`);
+                            const exitKey = r.exitId || exitPrimPath || `exit_${i}`;
+                            const isActive = activeExitRouteId === exitKey;
+                            const isHovered = hoveredId === exitKey;
                             return (
                                 <li
-                                    key={r.exitId || i}
+                                    key={exitKey}
+                                    onMouseEnter={() => setHoveredId(exitKey)}
+                                    onMouseLeave={() => setHoveredId(null)}
+                                    onClick={() => {
+                                        if (r.success && exitPrimPath) {
+                                            onExitClick(exitPrimPath, exitKey);
+                                        }
+                                    }}
                                     style={{
-                                        padding: '8px 0',
-                                        borderBottom: i < results.length - 1 ? '1px solid rgba(255,255,255,0.08)' : 'none',
+                                        padding: '8px 10px',
+                                        margin: '2px 0',
+                                        borderRadius: 6,
+                                        borderBottom: 'none',
+                                        cursor: r.success ? 'pointer' : 'default',
+                                        background: isActive
+                                            ? 'rgba(76, 175, 80, 0.25)'
+                                            : isHovered
+                                                ? 'rgba(255,255,255,0.1)'
+                                                : 'transparent',
+                                        border: isActive
+                                            ? '1px solid rgba(76, 175, 80, 0.5)'
+                                            : '1px solid transparent',
+                                        transition: 'background 0.15s, border-color 0.15s',
                                     }}
                                 >
-                                    <div style={{ fontWeight: 500 }}>{label}</div>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                        <span style={{ fontSize: 15 }}>{i === 0 ? '🟢' : '🚪'}</span>
+                                        <span style={{ fontWeight: isActive ? 600 : 500 }}>{label}</span>
+                                        {isActive && <span style={{ fontSize: 10, color: 'rgba(76,175,80,0.9)', marginLeft: 'auto' }}>ROUTE ACTIVE</span>}
+                                    </div>
                                     {r.success ? (
-                                        <div style={{ color: 'rgba(255,255,255,0.85)', marginTop: 2 }}>
+                                        <div style={{ color: 'rgba(255,255,255,0.85)', marginTop: 3, marginLeft: 21 }}>
                                             {fmt(r.distanceMetersActual ?? r.distanceMetersBase)} m · ~{fmt(r.estimatedTimeSecondsActual ?? r.estimatedTimeSecondsBase)} s
                                         </div>
                                     ) : (
-                                        <div style={{ color: '#ff8a80', marginTop: 2 }}>{r.error || 'Path failed'}</div>
+                                        <div style={{ color: '#ff8a80', marginTop: 3, marginLeft: 21 }}>{r.error || 'Path failed'}</div>
                                     )}
                                 </li>
                             );
                         })}
                     </ul>
+                )}
+
+                {/* Auto-move button inside widget when a route is active */}
+                {activeExitRouteId && (
+                    <button
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            if (isMoving) onExitMoveStop();
+                            else onExitMoveStart();
+                        }}
+                        style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 6,
+                            width: '100%',
+                            marginTop: 10,
+                            padding: '8px 12px',
+                            borderRadius: 8,
+                            border: 'none',
+                            cursor: 'pointer',
+                            fontSize: 13,
+                            fontWeight: 600,
+                            color: '#fff',
+                            background: isMoving
+                                ? 'rgba(244, 67, 54, 0.7)'
+                                : 'rgba(76, 175, 80, 0.7)',
+                            transition: 'background 0.2s',
+                        }}
+                    >
+                        <span>{isMoving ? '⏹' : '🚶'}</span>
+                        <span>{isMoving ? 'Stop moving' : `Move to ${activeExitRouteId.replace(/^.*\//, '')}`}</span>
+                    </button>
                 )}
             </div>
         </div>
@@ -269,6 +336,9 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         distanceMetersActual: number;
         estimatedTimeSecondsActual: number;
     }>>([]);
+    const [activeExitRouteId, setActiveExitRouteId] = useState<string | null>(null);
+    const [movingToExitId, setMovingToExitId] = useState<string | null>(null);
+    const lastExitPrimPathRef = useRef<string | null>(null);
     const [uiInteractionBoxes, setUiInteractionBoxes] = useState<UiInteractionBoxesUpdate | null>(null);
     const [interactionPointDefs, setInteractionPointDefs] = useState<InteractionPointDef[]>([]);
     const [triggerZoneNotification, setTriggerZoneNotification] = useState<{ message: string; zoneType: string } | null>(null);
@@ -382,10 +452,15 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 setNavmeshActive(event.payload.active === true);
                 console.log(`NavMesh navigation (default route) ${event.payload.active ? 'activated' : 'deactivated'}`);
             }
-            // Keep spot navigation state in sync if Kit stops a spot route
+            // Keep spot/exit navigation state in sync if Kit stops a route
             if (event.payload.active === false) {
                 setActiveSpotRouteId((prev) => (prev === rid ? null : prev));
                 setRouteMeasureByRouteId((prev) => { const next = { ...prev }; delete next[rid]; return next; });
+                if (rid === 'exit_nav') {
+                    setActiveExitRouteId(null);
+                    setMovingToExitId(null);
+                    lastExitPrimPathRef.current = null;
+                }
             }
         }
 
@@ -545,6 +620,43 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                             try {
                                 (window as any).sendCustomMessage?.('seatNavigate', {
                                     seatNumber: prev,
+                                });
+                            } catch {}
+                        }
+                    }
+
+                    try {
+                        (window as any).sendCustomMessage?.('navigationStateSet', {
+                            movementMode: 'pointClick',
+                            autoMove: false,
+                            routeId: 'player',
+                        });
+                    } catch {}
+
+                    return null;
+                });
+            }
+
+            // Exit auto-move
+            if (rid === 'exit_nav') {
+                setMovingToExitId((prev) => {
+                    if (!prev) return prev;
+
+                    if (reason === 'arrived') {
+                        try { (window as any).sendCustomMessage?.('navmeshRouteStop', { routeId: 'exit_nav' }); } catch {}
+                        setActiveExitRouteId(null);
+                        lastExitPrimPathRef.current = null;
+                    } else {
+                        const primPath = lastExitPrimPathRef.current;
+                        if (primPath) {
+                            try {
+                                (window as any).sendCustomMessage?.('navmeshRouteCalculate', {
+                                    routeId: 'exit_nav',
+                                    startpointPath: '/World/PlayerCharacter',
+                                    endpointPath: primPath,
+                                    drawPath: true,
+                                    enablePeriodicRecalc: true,
+                                    startUseGround: true,
                                 });
                             } catch {}
                         }
@@ -1168,16 +1280,100 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         });
     }, []);
 
-    // Open exits widget and request routes from player to exits (spawnpoint = PlayerSpawnPoint_01)
+    // Open exits widget and request routes from player to all exit_point_* prims (top 5 quickest returned)
     const handleCalculateRoutesToExits = useCallback(() => {
         setExitsWidgetOpen(true);
         setExitsResults([]);
         try {
-            (window as any).sendCustomMessage?.('navmeshRoutesToExitsRequest', {
-                exitRefs: ['/World/PlayerSpawnPoint_01'],
-            });
+            (window as any).sendCustomMessage?.('navmeshRoutesToExitsRequest', {});
         } catch {}
     }, []);
+
+    // Click an exit in the list: start/toggle navmesh route with drawn path (spheres)
+    const handleExitClick = useCallback((exitPrimPath: string, exitKey: string) => {
+        const isSameExit = activeExitRouteId === exitKey;
+
+        // Stop auto-move if running
+        if (movingToExitId) {
+            try { (window as any).sendCustomMessage?.('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
+            setMovingToExitId(null);
+        }
+
+        // Stop the current exit route
+        if (activeExitRouteId) {
+            try { (window as any).sendCustomMessage?.('navmeshRouteStop', { routeId: 'exit_nav' }); } catch {}
+        }
+
+        if (isSameExit) {
+            setActiveExitRouteId(null);
+            lastExitPrimPathRef.current = null;
+            return;
+        }
+
+        setActiveExitRouteId(exitKey);
+        lastExitPrimPathRef.current = exitPrimPath;
+        try {
+            (window as any).sendCustomMessage?.('navmeshRouteCalculate', {
+                routeId: 'exit_nav',
+                startpointPath: '/World/PlayerCharacter',
+                endpointPath: exitPrimPath,
+                drawPath: true,
+                enablePeriodicRecalc: true,
+                startUseGround: true,
+            });
+        } catch {}
+    }, [activeExitRouteId, movingToExitId]);
+
+    // Start auto-moving to the active exit route
+    const handleExitMoveStart = useCallback(() => {
+        if (!activeExitRouteId) return;
+        const primPath = lastExitPrimPathRef.current;
+        if (!primPath) return;
+
+        setMovingToExitId(activeExitRouteId);
+        try {
+            (window as any).sendCustomMessage?.('navigationStateSet', {
+                movementMode: 'pointClick',
+                autoMove: true,
+                routeId: 'exit_nav',
+                endpointPath: primPath,
+                endPos: null,
+            });
+        } catch {}
+    }, [activeExitRouteId]);
+
+    // Stop auto-moving to exit and resume periodic recalc
+    const handleExitMoveStop = useCallback(() => {
+        if (!movingToExitId) return;
+        const primPath = lastExitPrimPathRef.current;
+
+        try {
+            (window as any).sendCustomMessage?.('navigationStateSet', {
+                movementMode: 'pointClick', autoMove: false,
+            });
+        } catch {}
+
+        if (primPath) {
+            try {
+                (window as any).sendCustomMessage?.('navmeshRouteCalculate', {
+                    routeId: 'exit_nav',
+                    startpointPath: '/World/PlayerCharacter',
+                    endpointPath: primPath,
+                    drawPath: true,
+                    enablePeriodicRecalc: true,
+                    startUseGround: true,
+                });
+            } catch {}
+        }
+
+        try {
+            (window as any).sendCustomMessage?.('navigationStateSet', {
+                movementMode: 'pointClick', autoMove: false, routeId: 'player',
+            });
+        } catch {}
+
+        setMovingToExitId(null);
+    }, [movingToExitId]);
 
     // Spot navigation handler: one route at a time, toggle same spot to stop
     const handleSpotNavigate = useCallback((spot: NavigationSpot) => {
@@ -1738,15 +1934,38 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 {exitsWidgetOpen && (
                     <ExitsWidget
                         results={exitsResults}
-                        onClose={() => setExitsWidgetOpen(false)}
+                        activeExitRouteId={activeExitRouteId}
+                        movingToExitId={movingToExitId}
+                        onClose={() => {
+                            if (movingToExitId) {
+                                try { (window as any).sendCustomMessage?.('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
+                                setMovingToExitId(null);
+                            }
+                            if (activeExitRouteId) {
+                                try { (window as any).sendCustomMessage?.('navmeshRouteStop', { routeId: 'exit_nav' }); } catch {}
+                                setActiveExitRouteId(null);
+                                lastExitPrimPathRef.current = null;
+                            }
+                            setExitsWidgetOpen(false);
+                        }}
                         onRefresh={() => {
+                            if (movingToExitId) {
+                                try { (window as any).sendCustomMessage?.('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
+                                setMovingToExitId(null);
+                            }
+                            if (activeExitRouteId) {
+                                try { (window as any).sendCustomMessage?.('navmeshRouteStop', { routeId: 'exit_nav' }); } catch {}
+                                setActiveExitRouteId(null);
+                                lastExitPrimPathRef.current = null;
+                            }
                             setExitsResults([]);
                             try {
-                                (window as any).sendCustomMessage?.('navmeshRoutesToExitsRequest', {
-                                    exitRefs: ['/World/PlayerSpawnPoint_01'],
-                                });
+                                (window as any).sendCustomMessage?.('navmeshRoutesToExitsRequest', {});
                             } catch {}
                         }}
+                        onExitClick={handleExitClick}
+                        onExitMoveStart={handleExitMoveStart}
+                        onExitMoveStop={handleExitMoveStop}
                     />
                 )}
 

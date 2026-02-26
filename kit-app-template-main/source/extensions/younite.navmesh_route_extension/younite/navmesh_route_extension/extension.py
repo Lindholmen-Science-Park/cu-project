@@ -318,15 +318,41 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 except Exception as e:
                     print(f"[navmesh_route] routeMeasureSet failed: {e}")
 
+            def _discover_exit_points():
+                """Find all /World/exit_point_* Xform prims on the current stage."""
+                try:
+                    import omni.usd
+                    ctx = omni.usd.get_context()
+                    stage = ctx.get_stage() if ctx else None
+                    if not stage:
+                        return []
+                    world_prim = stage.GetPrimAtPath("/World")
+                    if not world_prim or not world_prim.IsValid():
+                        return []
+                    refs = []
+                    for child in world_prim.GetChildren():
+                        name = child.GetName()
+                        if name.startswith("exit_point_") and child.IsValid():
+                            refs.append(child.GetPath().pathString)
+                    refs.sort()
+                    return refs
+                except Exception as e:
+                    print(f"[navmesh_route] _discover_exit_points error: {e}")
+                    return []
+
+            MAX_EXIT_ROUTES = 5
+
             def _on_routes_to_exits_request(evt):
                 try:
                     payload = normalize_event_payload(getattr(evt, "payload", None) or {})
                     exit_refs = payload.get("exitRefs") or payload.get("exit_refs") or []
                     if not isinstance(exit_refs, (list, tuple)):
                         exit_refs = [exit_refs]
+                    if not exit_refs:
+                        exit_refs = _discover_exit_points()
                     from younite.messaging_core_extension.message_utils import dispatch_to_events2
                     results = self._svc.compute_routes_to_exits(list(exit_refs))
-                    dispatch_to_events2("navmeshRoutesToExitsResult", {"results": results})
+                    dispatch_to_events2("navmeshRoutesToExitsResult", {"results": results[:MAX_EXIT_ROUTES]})
                 except Exception as e:
                     print(f"[navmesh_route] navmeshRoutesToExitsRequest failed: {e}")
                     try:

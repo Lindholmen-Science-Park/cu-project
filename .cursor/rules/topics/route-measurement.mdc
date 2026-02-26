@@ -9,13 +9,33 @@ Distance and estimated time for navmesh paths: base (no crowd costs) and actual 
 **Lives in**: `younite.navmesh_route_extension` (same extension as NavMesh routes; not a separate extension)  
 **Module**: `younite.navmesh_route_extension/.../services/kit_services/route_measure_service.py`
 
-**Does not use other extensions.** It only uses the same extension’s `scripts/navmesh_shortest_path` (`calculate_path_points`, `path_length_cm`, `estimate_walk_time_seconds`).  
+**Does not use other extensions.** It only uses the same extension's `scripts/navmesh_shortest_path` (`calculate_path_points`, `path_length_cm`, `estimate_walk_time_seconds`).  
 The **navmesh_route_extension** that hosts it uses **younite.messaging_core_extension** to send measure events to the web (`navmeshRouteMeasure`, `navmeshRoutesToExitsResult`).
+
+## Exit points
+
+Exit points are defined as `/World/exit_point_XX` Xform prims in the sublayer `sublayers/exit_points_layer.usda` (referenced from `main_scene.usda`). When the web UI requests routes-to-exits **without** `exitRefs`, the Kit extension auto-discovers all `/World/exit_point_*` prims from the stage. Results are sorted by shortest estimated time and **only the top 5** are returned to the web (`MAX_EXIT_ROUTES = 5` in extension.py).
+
+### Exit route navigation (click-to-route with spheres + automove)
+
+Uses `routeId = "exit_nav"` (same pattern as seat navigation with `"seat_nav"`).
+
+**Flow:**
+1. Web requests `navmeshRoutesToExitsRequest` (empty payload) → Kit discovers exits, returns top 5 sorted.
+2. User **hovers** exit in widget → visual highlight (CSS).
+3. User **clicks** exit → web sends `navmeshRouteCalculate` with `routeId: 'exit_nav'`, `endpointPath: '/World/exit_point_XX'`, `drawPath: true`. Path spheres appear.
+4. User clicks **"Move to ..."** button → web sends `navigationStateSet` with `autoMove: true`, `routeId: 'exit_nav'`. Auto-mover follows waypoints.
+5. Kit sends `autoMoveStatus { routeId: 'exit_nav', reason: 'arrived'|'cancelled' }` → web clears state.
+
+**State variables** (StreamOnlyWindow.tsx):
+- `activeExitRouteId` — exit key with drawn route (null = none)
+- `movingToExitId` — exit key player is auto-moving toward (null = not moving)
+- `lastExitPrimPathRef` — cached prim path for resume after cancel
 
 ## API (route_measure_service.py)
 
 - **`RouteMeasure`** — Dataclass: `distance_meters_base`, `estimated_time_seconds_base`, `distance_meters_actual`, `estimated_time_seconds_actual`.
-- **`DEFAULT_WALK_SPEED_M_PER_S`** — 1.4; override for evacuation/exit if needed.
+- **`DEFAULT_WALK_SPEED_M_PER_S`** — 1.3; override for evacuation/exit if needed.
 - **`compute_route_measure(start_ref, end_ref, *, start_use_ground, camera_area_costs, include_base, speed_m_per_s)`**  
   Returns `(success, points_actual, measure_or_none, error)`. One path A→B with optional base + actual metrics.
 - **`compute_routes_to_exits(player_ref, exit_refs, *, camera_area_costs, speed_m_per_s)`**  
@@ -25,14 +45,18 @@ Stage units are centimeters; speeds in m/s.
 
 ## Who uses it
 
-- **NavMeshRouteService** (same extension): calls `compute_route_measure` for “move to x” when route measure is enabled and route_id ≠ `"player"`; calls `compute_routes_to_exits` for the exits widget. Dispatches `navmeshRouteMeasure` and `navmeshRoutesToExitsResult` via messaging.
+- **NavMeshRouteService** (same extension): calls `compute_route_measure` for "move to x" when route measure is enabled and route_id ≠ `"player"`; calls `compute_routes_to_exits` for the exits widget. Dispatches `navmeshRouteMeasure` and `navmeshRoutesToExitsResult` via messaging.
 
-## Events (outbound, via messaging)
+## Events
 
-- **`navmeshRouteMeasure`** — Payload: `routeId`, `success`, `distanceMetersBase`, `estimatedTimeSecondsBase`, optional `distanceMetersActual`, `estimatedTimeSecondsActual`, `error`. Registered in messaging_core for forwarding to web.
-- **`navmeshRoutesToExitsResult`** — Payload: `results` (list of exit measure dicts). Registered in messaging_core.
+- **`navmeshRoutesToExitsRequest`** (inbound) — Web sends `{}` (empty payload = auto-discover exits) or `{ exitRefs: [...] }` for explicit list.
+- **`navmeshRouteMeasure`** (outbound) — Payload: `routeId`, `success`, `distanceMetersBase`, `estimatedTimeSecondsBase`, optional `distanceMetersActual`, `estimatedTimeSecondsActual`, `error`.
+- **`navmeshRoutesToExitsResult`** (outbound) — Payload: `results` (list of exit measure dicts, max 5, sorted by quickest).
+- **`navmeshRouteCalculate`** (inbound) — Used with `routeId: 'exit_nav'` for individual exit route with drawn path.
+- **`autoMoveStatus`** (outbound) — `routeId: 'exit_nav'`, `reason: 'arrived'|'cancelled'`.
 
 ## Related
 
 - NavMesh pathfinding and areas: `.cursor/rules/topics/navmesh-areas.mdc`
 - Route lifecycle (start/stop, draw, waypoints): `navmesh_route_service.py` in the same extension
+- Seat navigation (same pattern): `.cursor/rules/topics/seat-navigation.mdc`

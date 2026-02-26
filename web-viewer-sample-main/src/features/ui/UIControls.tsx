@@ -473,7 +473,7 @@ const UIControls: React.FC<UIControlsProps> = ({
                                 </button>
                             )}
 
-                            {/* Calculate routes to exits — opens widget with player → exits (spawnpoint for now) */}
+                            {/* Calculate routes to exits — opens widget with player → nearest exit points (top 5) */}
                             {onCalculateRoutesToExits != null && (
                                 <button
                                     className="controls-menu-button"

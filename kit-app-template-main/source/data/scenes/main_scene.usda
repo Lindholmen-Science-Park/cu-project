@@ -229,7 +229,8 @@
         @./sublayers/collider_layer.usda@,
         @./sublayers/navigation_layer.usda@,
         @./sublayers/deactivation_layer.usda@,
-        @./sublayers/camera_layer.usda@
+        @./sublayers/camera_layer.usda@,
+        @./sublayers/exit_points_layer.usda@
     ]
     timeCodesPerSecond = 60
     upAxis = "Y"
