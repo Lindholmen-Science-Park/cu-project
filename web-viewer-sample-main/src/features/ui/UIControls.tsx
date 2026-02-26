@@ -419,29 +419,33 @@ const UIControls: React.FC<UIControlsProps> = ({
                                 <div className="navmesh-baking-indicator">Rebaking NavMesh...</div>
                             )}
 
-                            {/* Navigate-to spot buttons (data-driven) */}
-                            <h4 className="controls-subtitle" style={{ marginTop: 8 }}>Navigate to</h4>
-                            <div className="controls-menu-buttons">
-                                {navigationSpots.map((spot) => {
-                                    const isActive = activeSpotRouteId === spot.id;
-                                    return (
-                                        <button
-                                            key={spot.id}
-                                            className={`controls-menu-button ${isActive ? 'active' : ''}`}
-                                            onClick={() => {
-                                                onSpotNavigate(spot);
-                                            }}
-                                        >
-                                            <div className="controls-button-icon">
-                                                {isActive ? '⏹️' : spot.icon}
-                                            </div>
-                                            <span>
-                                                {isActive ? `Stop ${spot.label}` : spot.label}
-                                            </span>
-                                        </button>
-                                    );
-                                })}
-                            </div>
+                            {/* Navigate-to spot buttons (data-driven) — hidden when no spots */}
+                            {navigationSpots.length > 0 && (
+                            <>
+                                <h4 className="controls-subtitle" style={{ marginTop: 8 }}>Navigate to</h4>
+                                <div className="controls-menu-buttons">
+                                    {navigationSpots.map((spot) => {
+                                        const isActive = activeSpotRouteId === spot.id;
+                                        return (
+                                            <button
+                                                key={spot.id}
+                                                className={`controls-menu-button ${isActive ? 'active' : ''}`}
+                                                onClick={() => {
+                                                    onSpotNavigate(spot);
+                                                }}
+                                            >
+                                                <div className="controls-button-icon">
+                                                    {isActive ? '⏹️' : spot.icon}
+                                                </div>
+                                                <span>
+                                                    {isActive ? `Stop ${spot.label}` : spot.label}
+                                                </span>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </>
+                            )}
 
                             {/* Seating layout variant selector */}
                             {onSeatingLayoutChange && availableSeatingLayouts.length > 1 && (

@@ -613,6 +613,13 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                         try { (window as any).sendCustomMessage?.('seatNavigate', { seatNumber: prev, action: 'stop' }); } catch {}
                         setActiveSeatRouteId(null);
                         lastSeatPositionRef.current = null;
+                        playTriggerSound('arrival');
+                        if (triggerZoneTimerRef.current) window.clearTimeout(triggerZoneTimerRef.current);
+                        setTriggerZoneNotification({ message: `You have arrived at seat ${prev}`, zoneType: 'navigation_arrival' });
+                        triggerZoneTimerRef.current = window.setTimeout(() => {
+                            setTriggerZoneNotification(null);
+                            triggerZoneTimerRef.current = null;
+                        }, 5000);
                     } else {
                         // Cancelled — resume periodic recalc for the seat route
                         const pos = lastSeatPositionRef.current;
