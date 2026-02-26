@@ -237,7 +237,7 @@ def set_instancer_arrays(instancer, pos_list, ori_list, scale_list, idx_list, se
 
     pv_api = UsdGeom.PrimvarsAPI(instancer.GetPrim())
     seat_id_pv = pv_api.CreatePrimvar(
-        "seatId", Sdf.ValueTypeNames.StringArray, UsdGeom.Tokens.constant
+        "seatId", Sdf.ValueTypeNames.StringArray, UsdGeom.Tokens.varying
     )
     seat_id_pv.Set(seat_ids)
 
@@ -386,6 +386,26 @@ def main():
                         f"{mat_path}/{sh['name']}")).ConnectableAPI()
                     mat.CreateSurfaceOutput().ConnectToSource(shader_api, "surface")
 
+    # ── Highlight material (hand-authored, not extracted from source) ──
+    hl_mat_path = "/World/Looks/HighlightMaterial"
+    hl_mat = UsdShade.Material.Define(stage, hl_mat_path)
+    mat_path_map["HighlightMaterial"] = hl_mat_path
+    hl_shader_path = f"{hl_mat_path}/HighlightMaterial"
+    hl_shader = UsdShade.Shader.Define(stage, hl_shader_path)
+    hl_prim = hl_shader.GetPrim()
+    hl_prim.CreateAttribute("info:implementationSource", Sdf.ValueTypeNames.Token, custom=False).Set("sourceAsset")
+    hl_prim.CreateAttribute("info:mdl:sourceAsset", Sdf.ValueTypeNames.Asset, custom=False).Set(Sdf.AssetPath("OmniPBR.mdl"))
+    hl_prim.CreateAttribute("info:mdl:sourceAsset:subIdentifier", Sdf.ValueTypeNames.Token, custom=False).Set("OmniPBR")
+    hl_shader.CreateInput("diffuse_color_constant", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(0.2, 0.9, 0.3))
+    hl_shader.CreateInput("enable_emission", Sdf.ValueTypeNames.Bool).Set(True)
+    hl_shader.CreateInput("emissive_color", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(0.2, 1.0, 0.3))
+    hl_shader.CreateInput("emissive_intensity", Sdf.ValueTypeNames.Float).Set(5000.0)
+    hl_shader.CreateOutput("out", Sdf.ValueTypeNames.Token)
+    hl_connectable = hl_shader.ConnectableAPI()
+    hl_mat.CreateSurfaceOutput(renderContext="mdl").ConnectToSource(hl_connectable, "out")
+    hl_mat.CreateDisplacementOutput(renderContext="mdl").ConnectToSource(hl_connectable, "out")
+    hl_mat.CreateVolumeOutput(renderContext="mdl").ConnectToSource(hl_connectable, "out")
+
     instancer = UsdGeom.PointInstancer.Define(stage, "/World/SeatInstancer")
 
     # 0=normal/orange, 1=mirrored/orange, 2=normal/white, 3=mirrored/white
@@ -418,11 +438,27 @@ def main():
         proto_data, mat_path_map, mirror_x=True, mat_remap=white_remap
     )
 
+    highlight_remap = {"UnrealMaterial": "HighlightMaterial", "Material__15": "HighlightMaterial"}
+
+    UsdGeom.Xform.Define(stage, "/World/SeatInstancer/Prototypes/ChairHighlight")
+    create_mesh_prim(
+        stage, "/World/SeatInstancer/Prototypes/ChairHighlight/ChairMesh",
+        proto_data, mat_path_map, mirror_x=False, mat_remap=highlight_remap
+    )
+
+    UsdGeom.Xform.Define(stage, "/World/SeatInstancer/Prototypes/ChairMirroredHighlight")
+    create_mesh_prim(
+        stage, "/World/SeatInstancer/Prototypes/ChairMirroredHighlight/ChairMesh",
+        proto_data, mat_path_map, mirror_x=True, mat_remap=highlight_remap
+    )
+
     instancer.GetPrototypesRel().SetTargets([
         Sdf.Path("/World/SeatInstancer/Prototypes/Chair"),
         Sdf.Path("/World/SeatInstancer/Prototypes/ChairMirrored"),
         Sdf.Path("/World/SeatInstancer/Prototypes/ChairWhite"),
         Sdf.Path("/World/SeatInstancer/Prototypes/ChairWhiteMirrored"),
+        Sdf.Path("/World/SeatInstancer/Prototypes/ChairHighlight"),
+        Sdf.Path("/World/SeatInstancer/Prototypes/ChairMirroredHighlight"),
     ])
 
     if use_variants:
@@ -466,7 +502,7 @@ def main():
     print(f"Reduction:    {(1 - file_size/source_size)*100:.1f}%")
     if use_variants:
         print(f"Variants:     {len(variant_specs)}")
-    print(f"Prototypes:   4 (normal/orange, mirrored/orange, normal/white, mirrored/white)")
+    print(f"Prototypes:   6 (orange x2, white x2, highlight x2)")
 
 
 if __name__ == "__main__":

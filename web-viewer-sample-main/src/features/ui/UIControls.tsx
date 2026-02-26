@@ -529,6 +529,21 @@ const UIControls: React.FC<UIControlsProps> = ({
                                             : `Route to seat ${activeSeatRouteId}`}
                                     </div>
                                 )}
+                                {activeSeatRouteId && !activeSeatRouteId.includes(':') && routeMeasureEnabled && (() => {
+                                    const m = routeMeasureByRouteId['seat_nav'];
+                                    if (!m?.success) return null;
+                                    const hasDistance = (m.distanceMetersBase > 0) || ((m.distanceMetersActual ?? 0) > 0);
+                                    if (!hasDistance) return null;
+                                    const fmt = (n: number) => (n < 10 ? n.toFixed(1) : Math.round(n).toString());
+                                    return (
+                                        <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.6)', marginTop: 2 }}>
+                                            {fmt(m.distanceMetersBase)} m · ~{fmt(m.estimatedTimeSecondsBase)} s
+                                            {m.distanceMetersActual != null && Math.abs((m.distanceMetersActual ?? 0) - m.distanceMetersBase) > 0.05 && (
+                                                <span style={{ opacity: 0.7 }}> (crowd: ~{fmt(m.estimatedTimeSecondsActual ?? 0)} s)</span>
+                                            )}
+                                        </div>
+                                    );
+                                })()}
                             </>
                             )}
                         </div>
@@ -1138,6 +1153,28 @@ const UIControls: React.FC<UIControlsProps> = ({
                                 : `Move to seat ${activeSeatRouteId}`}
                         </span>
                     </button>
+                );
+            })()}
+
+            {/* Distance measurement — below Move button when seat route has measure data */}
+            {activeSeatRouteId && !activeSeatRouteId.includes(':') && routeMeasureEnabled && (() => {
+                const m = routeMeasureByRouteId['seat_nav'];
+                if (!m?.success) return null;
+                const hasDistance = (m.distanceMetersBase > 0) || ((m.distanceMetersActual ?? 0) > 0);
+                if (!hasDistance) return null;
+                const fmt = (n: number) => (n < 10 ? n.toFixed(1) : Math.round(n).toString());
+                return (
+                    <div className="distance-measurement-list-item">
+                        <div className="distance-measurement-header">
+                            <span className="distance-measurement-title">Distance to seat {activeSeatRouteId}:</span>
+                        </div>
+                        <div className="distance-measurement-value">
+                            {fmt(m.distanceMetersBase)} m · ~{fmt(m.estimatedTimeSecondsBase)} s
+                            {m.distanceMetersActual != null && Math.abs((m.distanceMetersActual ?? 0) - m.distanceMetersBase) > 0.05 && (
+                                <span className="distance-measurement-crowd"> (crowd: ~{fmt(m.estimatedTimeSecondsActual ?? 0)} s)</span>
+                            )}
+                        </div>
+                    </div>
                 );
             })()}
 

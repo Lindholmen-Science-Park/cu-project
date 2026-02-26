@@ -610,7 +610,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     if (!prev) return prev;
 
                     if (reason === 'arrived') {
-                        try { (window as any).sendCustomMessage?.('navmeshRouteStop', { routeId: 'seat_nav' }); } catch {}
+                        try { (window as any).sendCustomMessage?.('seatNavigate', { seatNumber: prev, action: 'stop' }); } catch {}
                         setActiveSeatRouteId(null);
                         lastSeatPositionRef.current = null;
                     } else {
@@ -1727,6 +1727,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     });
                     console.log('Default navigation state sent: point-and-click mode');
                 } catch {}
+                // Re-query seating variants now that the scene and extensions are fully loaded
+                try { (window as any).sendCustomMessage?.('seatLayoutChange', { variant: '' }); } catch {}
                 // Kit handles always-active interaction points (ambient triggers, overlays).
                 // No web-side trigger zone creation needed — Kit pushes definitions via interactionPointsSync.
             } else if (event.event_type === 'loading.phase') {
