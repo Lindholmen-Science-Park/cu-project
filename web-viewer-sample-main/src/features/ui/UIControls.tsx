@@ -228,6 +228,7 @@ const UIControls: React.FC<UIControlsProps> = ({
     onSeatingLayoutChange,
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
+    const [activeSubmenu, setActiveSubmenu] = useState<string | null>(null);
     const [movementSpeed, setMovementSpeed] = useState(1.0);
     const [isChatOpen, setIsChatOpen] = useState(false);
 
@@ -236,7 +237,9 @@ const UIControls: React.FC<UIControlsProps> = ({
     
 
     const toggleMenu = () => {
-        setIsMenuOpen(!isMenuOpen);
+        const next = !isMenuOpen;
+        setIsMenuOpen(next);
+        if (!next) setActiveSubmenu(null);
     };
 
     const handleCameraChange = (cameraType: CameraType) => {
@@ -272,384 +275,240 @@ const UIControls: React.FC<UIControlsProps> = ({
 
             {/* Controls Menu Overlay */}
             {isMenuOpen && (
-                <div className="controls-menu-overlay" onClick={() => setIsMenuOpen(false)}>
+                <div className="controls-menu-overlay" onClick={() => { setIsMenuOpen(false); setActiveSubmenu(null); }}>
                     <div className="controls-menu" onClick={(e) => e.stopPropagation()}>
 
-                        {/* ── CAMERAS ── */}
-                        <div className="controls-menu-section">
+                        {/* ── TOP-LEVEL CATEGORY LIST ── */}
+                        {!activeSubmenu && (
+                            <div className="controls-menu-categories">
+                                {[
+                                    { id: 'cameras', label: 'Cameras', icon: '📷' },
+                                    { id: 'navigation', label: 'Navigation', icon: '🗺️' },
+                                    { id: 'scene', label: 'Scene', icon: '🏙️' },
+                                    { id: 'simulation', label: 'Simulation', icon: '👥' },
+                                    { id: 'tools', label: 'Tools', icon: '🛠️' },
+                                ].map((cat) => (
+                                    <button
+                                        key={cat.id}
+                                        className="controls-menu-category-btn"
+                                        onClick={() => setActiveSubmenu(cat.id)}
+                                    >
+                                        <span className="controls-category-icon">{cat.icon}</span>
+                                        <span className="controls-category-label">{cat.label}</span>
+                                        <span className="controls-category-arrow">›</span>
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+
+                        {/* ── SUBMENU: CAMERAS ── */}
+                        {activeSubmenu === 'cameras' && (
+                        <div className="controls-submenu">
+                            <button className="controls-submenu-back" onClick={() => setActiveSubmenu(null)}>
+                                ‹ Back
+                            </button>
                             <h3 className="controls-menu-title">Cameras</h3>
 
                             <h4 className="controls-subtitle">Camera View</h4>
                             <div className="controls-menu-buttons">
-                                <button
-                                    className={`controls-menu-button ${currentCamera === 'first_person' ? 'active' : ''}`}
-                                    onClick={() => handleCameraChange('first_person')}
-                                >
-                                    <div className="controls-button-icon">👤</div>
-                                    <span>First Person</span>
+                                <button className={`controls-menu-button ${currentCamera === 'first_person' ? 'active' : ''}`} onClick={() => handleCameraChange('first_person')}>
+                                    <div className="controls-button-icon">👤</div><span>First Person</span>
                                 </button>
-                                <button
-                                    className={`controls-menu-button ${currentCamera === 'bird_eye' ? 'active' : ''}`}
-                                    onClick={() => handleCameraChange('bird_eye')}
-                                >
-                                    <div className="controls-button-icon">🦅</div>
-                                    <span>Bird's Eye</span>
+                                <button className={`controls-menu-button ${currentCamera === 'bird_eye' ? 'active' : ''}`} onClick={() => handleCameraChange('bird_eye')}>
+                                    <div className="controls-button-icon">🦅</div><span>Bird's Eye</span>
                                 </button>
                             </div>
 
                             <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Scene Cameras</h4>
                             <div className="control-mode-toggle">
-                                <button
-                                    className={`control-mode-btn ${!activeFixedCamera || activeFixedCamera === '' ? 'active' : ''}`}
-                                    onClick={() => { onFixedCameraChange(null); setIsMenuOpen(false); }}
-                                >
-                                    Off
-                                </button>
-                                <button
-                                    className={`control-mode-btn ${activeFixedCamera === 'camera_vip_entrance' ? 'active' : ''}`}
-                                    onClick={() => { onFixedCameraChange('camera_vip_entrance'); setIsMenuOpen(false); }}
-                                >
-                                    VIP Entrance
-                                </button>
-                                <button
-                                    className={`control-mode-btn ${activeFixedCamera === 'camera_main_entrance_exit' ? 'active' : ''}`}
-                                    onClick={() => { onFixedCameraChange('camera_main_entrance_exit'); setIsMenuOpen(false); }}
-                                >
-                                    Main Exit
-                                </button>
-                                <button
-                                    className={`control-mode-btn ${activeFixedCamera === 'camera_main_entrance_entry' ? 'active' : ''}`}
-                                    onClick={() => { onFixedCameraChange('camera_main_entrance_entry'); setIsMenuOpen(false); }}
-                                >
-                                    Main Entry
-                                </button>
+                                <button className={`control-mode-btn ${!activeFixedCamera || activeFixedCamera === '' ? 'active' : ''}`} onClick={() => { onFixedCameraChange(null); setIsMenuOpen(false); setActiveSubmenu(null); }}>Off</button>
+                                <button className={`control-mode-btn ${activeFixedCamera === 'camera_vip_entrance' ? 'active' : ''}`} onClick={() => { onFixedCameraChange('camera_vip_entrance'); setIsMenuOpen(false); setActiveSubmenu(null); }}>VIP Entrance</button>
+                                <button className={`control-mode-btn ${activeFixedCamera === 'camera_main_entrance_exit' ? 'active' : ''}`} onClick={() => { onFixedCameraChange('camera_main_entrance_exit'); setIsMenuOpen(false); setActiveSubmenu(null); }}>Main Exit</button>
+                                <button className={`control-mode-btn ${activeFixedCamera === 'camera_main_entrance_entry' ? 'active' : ''}`} onClick={() => { onFixedCameraChange('camera_main_entrance_entry'); setIsMenuOpen(false); setActiveSubmenu(null); }}>Main Entry</button>
                             </div>
-                            <p className="controls-menu-hint">
-                                Watch from a fixed camera. Use Prev / Next bar to cycle.
-                            </p>
+                            <p className="controls-menu-hint">Watch from a fixed camera. Use Prev / Next bar to cycle.</p>
 
                             <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Camera Data</h4>
                             <div className="controls-menu-buttons">
-                                <button
-                                    className={`controls-menu-button ${cameraDataVisualizationActive ? 'active' : ''}`}
-                                    onClick={() => { onCameraDataVisualizationToggle(); setIsMenuOpen(false); }}
-                                >
+                                <button className={`controls-menu-button ${cameraDataVisualizationActive ? 'active' : ''}`} onClick={() => { onCameraDataVisualizationToggle(); setIsMenuOpen(false); setActiveSubmenu(null); }}>
                                     <div className="controls-button-icon">{cameraDataVisualizationActive ? '📹' : '📷'}</div>
                                     <span>{cameraDataVisualizationActive ? 'Stop Visualization' : 'Start Visualization'}</span>
                                 </button>
                             </div>
 
-                            {onCameraAreaCubesToggle && (
-                            <>
+                            {onCameraAreaCubesToggle && (<>
                                 <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Camera Coverage</h4>
                                 <div className="control-mode-toggle">
-                                    <button
-                                        className={`control-mode-btn ${!cameraAreaCubesVisible ? 'active' : ''}`}
-                                        onClick={() => { if (cameraAreaCubesVisible) onCameraAreaCubesToggle(); setIsMenuOpen(false); }}
-                                    >
-                                        Off
-                                    </button>
-                                    <button
-                                        className={`control-mode-btn ${cameraAreaCubesVisible ? 'active' : ''}`}
-                                        onClick={() => { if (!cameraAreaCubesVisible) onCameraAreaCubesToggle(); setIsMenuOpen(false); }}
-                                    >
-                                        Show Areas
-                                    </button>
+                                    <button className={`control-mode-btn ${!cameraAreaCubesVisible ? 'active' : ''}`} onClick={() => { if (cameraAreaCubesVisible) onCameraAreaCubesToggle(); setIsMenuOpen(false); setActiveSubmenu(null); }}>Off</button>
+                                    <button className={`control-mode-btn ${cameraAreaCubesVisible ? 'active' : ''}`} onClick={() => { if (!cameraAreaCubesVisible) onCameraAreaCubesToggle(); setIsMenuOpen(false); setActiveSubmenu(null); }}>Show Areas</button>
                                 </div>
-                            </>
-                            )}
+                            </>)}
 
-                            {onCameraDataCalcToggle && (
-                            <>
+                            {onCameraDataCalcToggle && (<>
                                 <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Camera Data → Pathfinding</h4>
                                 <div className="control-mode-toggle">
-                                    <button
-                                        className={`control-mode-btn ${!cameraDataCalcActive ? 'active' : ''}`}
-                                        disabled={cameraDataCalcBaking}
-                                        onClick={() => { if (cameraDataCalcActive) onCameraDataCalcToggle(); }}
-                                    >
-                                        Off
-                                    </button>
-                                    <button
-                                        className={`control-mode-btn ${cameraDataCalcActive ? 'active' : ''}`}
-                                        disabled={cameraDataCalcBaking}
-                                        onClick={() => { if (!cameraDataCalcActive) onCameraDataCalcToggle(); }}
-                                    >
-                                        Active
-                                    </button>
+                                    <button className={`control-mode-btn ${!cameraDataCalcActive ? 'active' : ''}`} disabled={cameraDataCalcBaking} onClick={() => { if (cameraDataCalcActive) onCameraDataCalcToggle(); }}>Off</button>
+                                    <button className={`control-mode-btn ${cameraDataCalcActive ? 'active' : ''}`} disabled={cameraDataCalcBaking} onClick={() => { if (!cameraDataCalcActive) onCameraDataCalcToggle(); }}>Active</button>
                                 </div>
-                                {cameraDataCalcBaking && (
-                                    <div className="navmesh-baking-indicator">Rebaking NavMesh with camera areas...</div>
-                                )}
+                                {cameraDataCalcBaking && <div className="navmesh-baking-indicator">Rebaking NavMesh with camera areas...</div>}
                                 {cameraDataCalcActive && onOpenCameraPathfindingWidget != null && (
-                                    <button
-                                        className="controls-menu-button"
-                                        onClick={() => { onOpenCameraPathfindingWidget(); setIsMenuOpen(false); }}
-                                        style={{ marginTop: 8 }}
-                                    >
-                                        <div className="controls-button-icon">📊</div>
-                                        <span>Pathfinding costs…</span>
+                                    <button className="controls-menu-button" onClick={() => { onOpenCameraPathfindingWidget(); setIsMenuOpen(false); setActiveSubmenu(null); }} style={{ marginTop: 8 }}>
+                                        <div className="controls-button-icon">📊</div><span>Pathfinding costs…</span>
                                     </button>
                                 )}
-                            </>
-                            )}
+                            </>)}
                         </div>
+                        )}
 
-                        {/* ── NAVIGATION ── */}
-                        <div className="controls-menu-section">
+                        {/* ── SUBMENU: NAVIGATION ── */}
+                        {activeSubmenu === 'navigation' && (
+                        <div className="controls-submenu">
+                            <button className="controls-submenu-back" onClick={() => setActiveSubmenu(null)}>‹ Back</button>
                             <h3 className="controls-menu-title">Navigation</h3>
 
                             <h4 className="controls-subtitle">Accessibility Mode</h4>
                             <div className="navmesh-mode-toggle">
-                                <button
-                                    className={`navmesh-mode-btn ${navmeshMode === 'wheelchair' ? 'active' : ''}`}
-                                    disabled={navmeshBaking}
-                                    onClick={() => onNavmeshModeChange?.('wheelchair')}
-                                >
-                                    ♿ Wheelchair
-                                </button>
-                                <button
-                                    className={`navmesh-mode-btn ${navmeshMode === 'walking' ? 'active' : ''}`}
-                                    disabled={navmeshBaking}
-                                    onClick={() => onNavmeshModeChange?.('walking')}
-                                >
-                                    🚶 Walking
-                                </button>
+                                <button className={`navmesh-mode-btn ${navmeshMode === 'wheelchair' ? 'active' : ''}`} disabled={navmeshBaking} onClick={() => onNavmeshModeChange?.('wheelchair')}>♿ Wheelchair</button>
+                                <button className={`navmesh-mode-btn ${navmeshMode === 'walking' ? 'active' : ''}`} disabled={navmeshBaking} onClick={() => onNavmeshModeChange?.('walking')}>🚶 Walking</button>
                             </div>
-                            {navmeshBaking && (
-                                <div className="navmesh-baking-indicator">Rebaking NavMesh...</div>
-                            )}
+                            {navmeshBaking && <div className="navmesh-baking-indicator">Rebaking NavMesh...</div>}
 
                             <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Routes</h4>
                             <div className="controls-menu-buttons">
                                 {onRouteMeasureToggle != null && (
-                                    <button
-                                        className={`controls-menu-button ${routeMeasureEnabled ? 'active' : ''}`}
-                                        onClick={() => { onRouteMeasureToggle(); setIsMenuOpen(false); }}
-                                    >
-                                        <div className="controls-button-icon">{routeMeasureEnabled ? '📏' : '📐'}</div>
-                                        <span>{routeMeasureEnabled ? 'Route measure ON' : 'Route measure OFF'}</span>
+                                    <button className={`controls-menu-button ${routeMeasureEnabled ? 'active' : ''}`} onClick={() => { onRouteMeasureToggle(); setIsMenuOpen(false); setActiveSubmenu(null); }}>
+                                        <div className="controls-button-icon">{routeMeasureEnabled ? '📏' : '📐'}</div><span>{routeMeasureEnabled ? 'Route measure ON' : 'Route measure OFF'}</span>
                                     </button>
                                 )}
                                 {onCalculateRoutesToExits != null && (
-                                    <button
-                                        className="controls-menu-button"
-                                        onClick={() => { onCalculateRoutesToExits(); setIsMenuOpen(false); }}
-                                    >
-                                        <div className="controls-button-icon">🚪</div>
-                                        <span>Calculate routes to exits</span>
+                                    <button className="controls-menu-button" onClick={() => { onCalculateRoutesToExits(); setIsMenuOpen(false); setActiveSubmenu(null); }}>
+                                        <div className="controls-button-icon">🚪</div><span>Calculate routes to exits</span>
                                     </button>
                                 )}
                                 {onOpenSeatWidget != null && (
-                                    <button
-                                        className="controls-menu-button"
-                                        onClick={() => { onOpenSeatWidget(); setIsMenuOpen(false); }}
-                                    >
-                                        <div className="controls-button-icon">💺</div>
-                                        <span>Navigate to seat</span>
+                                    <button className="controls-menu-button" onClick={() => { onOpenSeatWidget(); setIsMenuOpen(false); setActiveSubmenu(null); }}>
+                                        <div className="controls-button-icon">💺</div><span>Navigate to seat</span>
                                     </button>
                                 )}
                             </div>
 
                             <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Control Mode</h4>
                             <div className="control-mode-toggle">
-                                <button
-                                    className={`control-mode-btn ${controlMode === 'pointClick' ? 'active' : ''}`}
-                                    onClick={() => { onControlModeChange('pointClick'); setIsMenuOpen(false); }}
-                                >
-                                    🖱️ Point & Click
-                                </button>
-                                <button
-                                    className={`control-mode-btn ${controlMode === 'wasd' ? 'active' : ''}`}
-                                    onClick={() => { onControlModeChange('wasd'); setIsMenuOpen(false); }}
-                                >
-                                    ⌨️ WASD
-                                </button>
-                                <button
-                                    className={`control-mode-btn ${controlMode === 'joystick' ? 'active' : ''}`}
-                                    onClick={() => { onControlModeChange('joystick'); setIsMenuOpen(false); }}
-                                >
-                                    🕹️ Joystick
-                                </button>
+                                <button className={`control-mode-btn ${controlMode === 'pointClick' ? 'active' : ''}`} onClick={() => { onControlModeChange('pointClick'); setIsMenuOpen(false); setActiveSubmenu(null); }}>🖱️ Point & Click</button>
+                                <button className={`control-mode-btn ${controlMode === 'wasd' ? 'active' : ''}`} onClick={() => { onControlModeChange('wasd'); setIsMenuOpen(false); setActiveSubmenu(null); }}>⌨️ WASD</button>
+                                <button className={`control-mode-btn ${controlMode === 'joystick' ? 'active' : ''}`} onClick={() => { onControlModeChange('joystick'); setIsMenuOpen(false); setActiveSubmenu(null); }}>🕹️ Joystick</button>
                             </div>
 
                             <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Movement Speed</h4>
                             <div className="speed-control">
                                 <div className="speed-slider-container">
-                                    <input
-                                        type="range"
-                                        min="0.1"
-                                        max="10.0"
-                                        step="0.1"
-                                        value={movementSpeed}
-                                        onChange={(e) => handleSpeedChange(parseFloat(e.target.value))}
-                                        className="speed-slider"
-                                    />
+                                    <input type="range" min="0.1" max="10.0" step="0.1" value={movementSpeed} onChange={(e) => handleSpeedChange(parseFloat(e.target.value))} className="speed-slider" />
                                     <div className="speed-display">
                                         <span className="speed-value">{movementSpeed.toFixed(1)}x</span>
                                         <span className="speed-label">
-                                            {movementSpeed < 0.5 ? 'Very Slow' :
-                                             movementSpeed < 1.0 ? 'Slow' :
-                                             movementSpeed < 2.0 ? 'Normal' :
-                                             movementSpeed < 3.0 ? 'Fast' :
-                                             movementSpeed < 5.0 ? 'Very Fast' :
-                                             movementSpeed < 7.0 ? 'Extreme' : 'Ludicrous'}
+                                            {movementSpeed < 0.5 ? 'Very Slow' : movementSpeed < 1.0 ? 'Slow' : movementSpeed < 2.0 ? 'Normal' : movementSpeed < 3.0 ? 'Fast' : movementSpeed < 5.0 ? 'Very Fast' : movementSpeed < 7.0 ? 'Extreme' : 'Ludicrous'}
                                         </span>
                                     </div>
                                 </div>
                             </div>
                         </div>
+                        )}
 
-                        {/* ── SCENE ── */}
-                        {onSceneSwitch && (
-                        <div className="controls-menu-section">
+                        {/* ── SUBMENU: SCENE ── */}
+                        {activeSubmenu === 'scene' && (
+                        <div className="controls-submenu">
+                            <button className="controls-submenu-back" onClick={() => setActiveSubmenu(null)}>‹ Back</button>
                             <h3 className="controls-menu-title">Scene</h3>
-                            <select
-                                className="controls-menu-select"
-                                value=""
-                                onChange={(e) => {
-                                    const id = e.target.value;
-                                    if (id) {
-                                        try { onSceneSwitch(id); } catch {}
-                                        setIsMenuOpen(false);
-                                    }
-                                }}
-                                aria-label="Select scene"
-                            >
-                                <option value="">Select scene…</option>
-                                {scenes.map((s) => (
-                                    <option key={s.id} value={s.id}>{s.label}</option>
-                                ))}
-                            </select>
+
+                            {onSceneSwitch && (
+                            <>
+                                <h4 className="controls-subtitle">Switch Scene</h4>
+                                <select
+                                    className="controls-menu-select"
+                                    value=""
+                                    onChange={(e) => { const id = e.target.value; if (id) { try { onSceneSwitch(id); } catch {} setIsMenuOpen(false); setActiveSubmenu(null); } }}
+                                    aria-label="Select scene"
+                                >
+                                    <option value="">Select scene…</option>
+                                    {scenes.map((s) => (<option key={s.id} value={s.id}>{s.label}</option>))}
+                                </select>
+                            </>
+                            )}
 
                             <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Environment</h4>
                             <div className="controls-menu-buttons">
-                                <button
-                                    className={`controls-menu-button weather-button ${showWeather ? 'active' : ''}`}
-                                    onClick={() => onWeatherToggle()}
-                                >
-                                    <div className="controls-button-icon">{showWeather ? '🌤️' : '☀️'}</div>
-                                    <span>Weather UI</span>
+                                <button className={`controls-menu-button weather-button ${showWeather ? 'active' : ''}`} onClick={() => onWeatherToggle()}>
+                                    <div className="controls-button-icon">{showWeather ? '🌤️' : '☀️'}</div><span>Weather UI</span>
                                 </button>
-                                <button
-                                    className={`controls-menu-button environmental-light-button ${showEnvironmentalLight ? 'active' : ''}`}
-                                    onClick={() => onEnvironmentalLightToggle()}
-                                >
-                                    <div className="controls-button-icon">{showEnvironmentalLight ? '🌥️' : '☀️'}</div>
-                                    <span>Dynamic Sky UI</span>
+                                <button className={`controls-menu-button environmental-light-button ${showEnvironmentalLight ? 'active' : ''}`} onClick={() => onEnvironmentalLightToggle()}>
+                                    <div className="controls-button-icon">{showEnvironmentalLight ? '🌥️' : '☀️'}</div><span>Dynamic Sky UI</span>
                                 </button>
                             </div>
                             <div className="controls-menu-subsection" style={{ marginTop: 6 }}>
                                 <h4 className="controls-subtitle fog-title">Fog</h4>
                                 <div className="fog-control">
                                     <div className="fog-slider-container">
-                                        <input
-                                            type="range"
-                                            min="0"
-                                            max="1"
-                                            step="0.1"
-                                            value={fogIntensity}
-                                            onChange={(e) => onFogIntensityChange(parseFloat(e.target.value))}
-                                            className="fog-slider"
-                                        />
+                                        <input type="range" min="0" max="1" step="0.1" value={fogIntensity} onChange={(e) => onFogIntensityChange(parseFloat(e.target.value))} className="fog-slider" />
                                         <div className="fog-display">
                                             <span className="fog-value">{fogIntensity.toFixed(1)}</span>
-                                            <span className="fog-label">
-                                                {fogIntensity === 0 ? 'Disabled' :
-                                                 fogIntensity < 0.3 ? 'Light' :
-                                                 fogIntensity < 0.6 ? 'Medium' :
-                                                 fogIntensity < 0.8 ? 'Heavy' : 'Dense'}
-                                            </span>
+                                            <span className="fog-label">{fogIntensity === 0 ? 'Disabled' : fogIntensity < 0.3 ? 'Light' : fogIntensity < 0.6 ? 'Medium' : fogIntensity < 0.8 ? 'Heavy' : 'Dense'}</span>
                                         </div>
                                     </div>
                                 </div>
                             </div>
 
-                            {onSeatingLayoutChange && availableSeatingLayouts.length > 1 && (
-                            <>
+                            {onSeatingLayoutChange && availableSeatingLayouts.length > 1 && (<>
                                 <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Seating Layout</h4>
                                 <div className="navmesh-mode-toggle">
                                     {availableSeatingLayouts.map((variant) => (
-                                        <button
-                                            key={variant}
-                                            className={`navmesh-mode-btn ${seatingLayout === variant ? 'active' : ''}`}
-                                            onClick={() => onSeatingLayoutChange(variant)}
-                                        >
-                                            {variant.replace(/_/g, ' ')}
-                                        </button>
+                                        <button key={variant} className={`navmesh-mode-btn ${seatingLayout === variant ? 'active' : ''}`} onClick={() => onSeatingLayoutChange(variant)}>{variant.replace(/_/g, ' ')}</button>
                                     ))}
                                 </div>
-                            </>
-                            )}
+                            </>)}
                         </div>
                         )}
 
-                        {/* ── SIMULATION ── */}
-                        <div className="controls-menu-section">
+                        {/* ── SUBMENU: SIMULATION ── */}
+                        {activeSubmenu === 'simulation' && (
+                        <div className="controls-submenu">
+                            <button className="controls-submenu-back" onClick={() => setActiveSubmenu(null)}>‹ Back</button>
                             <h3 className="controls-menu-title">Simulation</h3>
 
                             <div className="controls-menu-buttons">
-                                <button
-                                    className={`controls-menu-button ${peopleVisible ? 'active' : ''}`}
-                                    onClick={() => { onPeopleToggle(); setIsMenuOpen(false); }}
-                                >
-                                    <div className="controls-button-icon">{peopleVisible ? '🚶' : '👥'}</div>
-                                    <span>{peopleVisible ? 'Hide People' : 'Show People'}</span>
+                                <button className={`controls-menu-button ${peopleVisible ? 'active' : ''}`} onClick={() => { onPeopleToggle(); setIsMenuOpen(false); setActiveSubmenu(null); }}>
+                                    <div className="controls-button-icon">{peopleVisible ? '🚶' : '👥'}</div><span>{peopleVisible ? 'Hide People' : 'Show People'}</span>
                                 </button>
-                                <button
-                                    className={`controls-menu-button ${npcTestActive ? 'active' : ''}`}
-                                    onClick={() => { onNpcTestToggle(); setIsMenuOpen(false); }}
-                                >
-                                    <div className="controls-button-icon">{npcTestActive ? '⏹️' : '🚶'}</div>
-                                    <span>{npcTestActive ? 'Stop NPC' : 'Start NPC Walk'}</span>
+                                <button className={`controls-menu-button ${npcTestActive ? 'active' : ''}`} onClick={() => { onNpcTestToggle(); setIsMenuOpen(false); setActiveSubmenu(null); }}>
+                                    <div className="controls-button-icon">{npcTestActive ? '⏹️' : '🚶'}</div><span>{npcTestActive ? 'Stop NPC' : 'Start NPC Walk'}</span>
                                 </button>
                             </div>
                         </div>
+                        )}
 
-                        {/* ── TOOLS ── */}
-                        <div className="controls-menu-section">
+                        {/* ── SUBMENU: TOOLS ── */}
+                        {activeSubmenu === 'tools' && (
+                        <div className="controls-submenu">
+                            <button className="controls-submenu-back" onClick={() => setActiveSubmenu(null)}>‹ Back</button>
                             <h3 className="controls-menu-title">Tools</h3>
 
                             <div className="controls-menu-buttons">
-                                <button
-                                    className={`controls-menu-button ${markerPlacementEnabled ? 'active' : ''}`}
-                                    onClick={() => { onMarkerPlacementToggle(); setIsMenuOpen(false); }}
-                                >
-                                    <div className="controls-button-icon">{markerPlacementEnabled ? '📍' : '🚫'}</div>
-                                    <span>{markerPlacementEnabled ? 'Disable Markers' : 'Enable Markers'}</span>
+                                <button className={`controls-menu-button ${markerPlacementEnabled ? 'active' : ''}`} onClick={() => { onMarkerPlacementToggle(); setIsMenuOpen(false); setActiveSubmenu(null); }}>
+                                    <div className="controls-button-icon">{markerPlacementEnabled ? '📍' : '🚫'}</div><span>{markerPlacementEnabled ? 'Disable Markers' : 'Enable Markers'}</span>
                                 </button>
-
                                 {onIncidentPlacementToggle && (
-                                    <button
-                                        className={`controls-menu-button ${incidentPlacementEnabled ? 'active' : ''}`}
-                                        onClick={() => { onIncidentPlacementToggle(); setIsMenuOpen(false); }}
-                                    >
-                                        <div className="controls-button-icon">{incidentPlacementEnabled ? '⚠️' : '🚧'}</div>
-                                        <span>{incidentPlacementEnabled ? 'Disable incidents' : 'Create incident'}</span>
+                                    <button className={`controls-menu-button ${incidentPlacementEnabled ? 'active' : ''}`} onClick={() => { onIncidentPlacementToggle(); setIsMenuOpen(false); setActiveSubmenu(null); }}>
+                                        <div className="controls-button-icon">{incidentPlacementEnabled ? '⚠️' : '🚧'}</div><span>{incidentPlacementEnabled ? 'Disable incidents' : 'Create incident'}</span>
                                     </button>
                                 )}
-
-                                <button
-                                    className={`controls-menu-button ${poiMarkersVisible ? 'active' : ''}`}
-                                    onClick={() => { onPoiMarkersToggle(); setIsMenuOpen(false); }}
-                                >
-                                    <div className="controls-button-icon">{poiMarkersVisible ? '🗺️' : '🚫'}</div>
-                                    <span>{poiMarkersVisible ? 'Hide POI Markers' : 'Show POI Markers'}</span>
+                                <button className={`controls-menu-button ${poiMarkersVisible ? 'active' : ''}`} onClick={() => { onPoiMarkersToggle(); setIsMenuOpen(false); setActiveSubmenu(null); }}>
+                                    <div className="controls-button-icon">{poiMarkersVisible ? '🗺️' : '🚫'}</div><span>{poiMarkersVisible ? 'Hide POI Markers' : 'Show POI Markers'}</span>
                                 </button>
-
-                                <button
-                                    className={`controls-menu-button ${isChatOpen ? 'active' : ''}`}
-                                    onClick={() => {
-                                        try { window.dispatchEvent(new CustomEvent('toggleChat')); } catch {}
-                                        setIsChatOpen(prev => !prev);
-                                        setIsMenuOpen(false);
-                                    }}
-                                >
-                                    <div className="controls-button-icon">💬</div>
-                                    <span>{isChatOpen ? 'Close AI Chat' : 'Open AI Chat'}</span>
+                                <button className={`controls-menu-button ${isChatOpen ? 'active' : ''}`} onClick={() => { try { window.dispatchEvent(new CustomEvent('toggleChat')); } catch {} setIsChatOpen(prev => !prev); setIsMenuOpen(false); setActiveSubmenu(null); }}>
+                                    <div className="controls-button-icon">💬</div><span>{isChatOpen ? 'Close AI Chat' : 'Open AI Chat'}</span>
                                 </button>
                             </div>
                         </div>
+                        )}
 
                     </div>
                 </div>
