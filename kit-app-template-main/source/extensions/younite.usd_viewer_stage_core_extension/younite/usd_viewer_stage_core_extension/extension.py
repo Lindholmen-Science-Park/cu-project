@@ -129,6 +129,31 @@ class StageCoreExtension(omni.ext.IExt):
             self._sky_control_service.start()
         except Exception:
             pass
+        # When stage becomes ready, apply default sky (second chance if Environment ref loaded late)
+        self._stage_ready_sub = None
+        try:
+            import carb.eventdispatcher as _ed
+            import omni.kit.app as _kit_app
+            import carb as _carb
+            ed = _ed.get_eventdispatcher()
+            try:
+                _kit_app.register_event_alias(_carb.events.type_from_string("stageReady"), "stageReady")
+            except Exception:
+                pass
+            def _on_stage_ready(_event):
+                try:
+                    default_payload = {"timeOfDay": 12.0, "dayOfYear": 187, "cumulusEnabled": True}
+                    ed.dispatch_event("skyControlRequest", default_payload)
+                except Exception:
+                    pass
+            self._stage_ready_sub = ed.observe_event(
+                observer_name="younite.usd_viewer_stage_core_extension/stage_ready_default_sky",
+                event_name="stageReady",
+                on_event=_on_stage_ready,
+                order=0,
+            )
+        except Exception:
+            pass
         try:
             self._feature_commands_service.start()
         except Exception:
@@ -234,6 +259,15 @@ class StageCoreExtension(omni.ext.IExt):
             pass
         self._player_ready_service = None
 
+        try:
+            if getattr(self, "_stage_ready_sub", None) is not None:
+                try:
+                    self._stage_ready_sub.unsubscribe()
+                except Exception:
+                    pass
+        except Exception:
+            pass
+        self._stage_ready_sub = None
         try:
             if getattr(self, "_feature_commands_service", None):
                 self._feature_commands_service.stop()

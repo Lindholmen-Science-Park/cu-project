@@ -1,0 +1,59 @@
+---
+description: Incident creator extension — placing NavMesh-blocking obstacles from web UI, size presets, area slots
+---
+
+# Incidents (NavMesh-blocking obstacles)
+
+Place incident obstacles from the web UI that block NavMesh pathfinding after rebake.
+
+**Extension**: `younite.incident_extension` (order 1210, after picking at 1200)
+**Depends on**: `younite.picking_extension` (raycasts click → 3D position), `younite.messaging_core_extension`
+**Placement service**: `younite.incident_extension/.../incident_placement_service.py`
+**Frontend**: floating "Add incident" button + size preset toggles in `StreamOnlyWindow.tsx`
+
+## Architecture
+
+Each incident creates two child prims under `/World/Incidents/<name>`:
+
+- **`/Box`** — visible `UsdGeom.Cube` (scaled to width × height × depth), offset up so it clips into the ground. Shared orange emissive material.
+- **`/Area`** — flat `Mesh` at ground level with `NavMeshAreaAPI` + `nav:area = "incident_XX"`. This is what the NavMesh baker reads. Follows the same pattern as `camera_navmesh_areas.py`.
+
+Both prims are written to the **navigation sublayer** (`navigation_layer.usda`) using `Usd.EditContext` — the baker only reads the root layer stack, not the session layer.
+
+## NavMesh area slots
+
+Pre-registered in `main_scene.usda` under `customLayerData.navmeshSettings.areas`: `incident_01` through `incident_20`, each with `defaultCost = -1` (not walkable). The placement service assigns the next free slot automatically. Max 20 concurrent incidents.
+
+## Event flow
+
+1. Web: user toggles "Create incident" in hamburger menu → `incidentPlacementToggle` event
+2. Web: floating "Add incident" button appears; user selects size preset (1×1m, 2×2m, 2×1m)
+3. Web: user clicks "Add incident" → arms next click (`nextClickPlacesIncident = true`)
+4. Web: user clicks ground → `younite.pick.request` with `intent: "incident"`, `incidentWidth`, `incidentDepth`
+5. Picking extension: raycasts, dispatches `younite.pick.result` (custom fields forwarded via `extra`)
+6. Incident extension: receives pick result, calls `place_incident(pos, width, depth)`
+7. Incident extension: dispatches `incidentAdded` + `navmeshRebakeRequest`
+8. NavMesh route extension: receives rebake request, calls `rebake_navmesh()`
+
+## Size presets (frontend)
+
+| Preset | Width (cm) | Depth (cm) | Height (cm) |
+|--------|-----------|-----------|-------------|
+| 1×1m   | 100       | 100       | 150 (fixed) |
+| 2×2m   | 200       | 200       | 150 (fixed) |
+| 2×1m   | 200       | 100       | 150 (fixed) |
+
+Width/depth are sent in the pick request payload. Height is fixed at 150 (1.5m) backend-side.
+
+## Key constants (`incident_placement_service.py`)
+
+- `INCIDENTS_PARENT_PATH = "/World/Incidents"`
+- `DEFAULT_WIDTH / DEFAULT_DEPTH / DEFAULT_HEIGHT` — fallback if web doesn't send dimensions
+- `MAX_INCIDENT_SLOTS = 20`
+- `GROUND_OFFSET = 0.5` — flat mesh sits 0.5 cm above ground
+
+## Related
+
+- NavMesh area mechanics: `.cursor/rules/topics/navmesh-areas.mdc`
+- Camera frustum areas (same NavMesh pattern): `.cursor/rules/topics/cameras.mdc`
+- Picking extension: `younite.picking_extension` — forwards custom fields via `extra` dict
