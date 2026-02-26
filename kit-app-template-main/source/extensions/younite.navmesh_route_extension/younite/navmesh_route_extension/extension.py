@@ -9,10 +9,27 @@ class NavMeshRouteExtension(omni.ext.IExt):
     def on_startup(self, ext_id: str):
         self._ext_id = ext_id
         self._subs = []
-        self._camera_data_calc_active = False
 
         from .services.kit_services.navmesh_route_service import NavMeshRouteService
+        from .services.kit_services.navmesh_bake_orchestrator import (
+            NavMeshBakeOrchestrator,
+            CameraAreaProvider,
+            IncidentAreaProvider,
+        )
+
         self._svc = NavMeshRouteService()
+
+        # -- Bake orchestrator + providers --
+        self._camera_provider = CameraAreaProvider()
+        self._incident_provider = IncidentAreaProvider()
+
+        self._orchestrator = NavMeshBakeOrchestrator(
+            do_rebake=self._svc.rebake_navmesh,
+            do_step_height_rebake=self._svc.change_step_height_and_rebake,
+            recalc_routes=self._svc.recalc_all_routes,
+        )
+        self._orchestrator.register_provider(self._camera_provider)
+        self._orchestrator.register_provider(self._incident_provider)
 
         try:
             import carb.eventdispatcher
@@ -23,12 +40,26 @@ class NavMeshRouteExtension(omni.ext.IExt):
             register_outbound_events(["seatNavigateResult", "seatLayoutChanged"])
 
             ed = carb.eventdispatcher.get_eventdispatcher()
-            try:
-                kit_app.register_event_alias(carb.events.type_from_string("navmeshRouteCalculate"), "navmeshRouteCalculate")
-            except Exception:
-                pass
 
-            # Pre-bake navmesh when player is ready (point-and-click is the default mode)
+            def _alias(name):
+                try:
+                    kit_app.register_event_alias(carb.events.type_from_string(name), name)
+                except Exception:
+                    pass
+
+            def _observe(name, handler):
+                _alias(name)
+                self._subs.append(
+                    ed.observe_event(
+                        observer_name=f"younite.navmesh_route_extension/{name}",
+                        event_name=name,
+                        on_event=handler,
+                        order=0,
+                    )
+                )
+
+            # ── Player ready: pre-bake ──
+
             def _on_player_ready(evt):
                 try:
                     payload = normalize_event_payload(getattr(evt, "payload", None) or {})
@@ -38,18 +69,9 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 except Exception as e:
                     print(f"[navmesh_route] Pre-bake trigger failed: {e}")
 
-            try:
-                kit_app.register_event_alias(carb.events.type_from_string("younite.player.ready"), "younite.player.ready")
-            except Exception:
-                pass
-            self._subs.append(
-                ed.observe_event(
-                    observer_name="younite.navmesh_route_extension/younite.player.ready",
-                    event_name="younite.player.ready",
-                    on_event=_on_player_ready,
-                    order=0,
-                )
-            )
+            _observe("younite.player.ready", _on_player_ready)
+
+            # ── Route calculation ──
 
             def _parse_vec3(payload: dict, keys: list[str]):
                 for k in keys:
@@ -62,7 +84,6 @@ class NavMeshRouteExtension(omni.ext.IExt):
                         except Exception:
                             continue
                     if isinstance(v, dict):
-                        # Accept {x,y,z} or {X,Y,Z}
                         x = v.get("x", v.get("X"))
                         y = v.get("y", v.get("Y"))
                         z = v.get("z", v.get("Z"))
@@ -92,9 +113,6 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 if draw_path is None:
                     draw_path = payload.get("showPath")
                 if draw_path is None:
-                    # Default draw behavior:
-                    # - legacy/default route draws by default
-                    # - non-default (e.g. NPC) routes do NOT draw unless explicitly requested
                     draw_path = (route_id == "default")
                 enable_periodic_recalc = payload.get("enablePeriodicRecalc")
                 if enable_periodic_recalc is None:
@@ -135,6 +153,12 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 else:
                     self._svc.stop_route_calculation()
 
+            _observe("navmeshRouteCalculate", _on_calc)
+            _observe("navmeshRouteStop", _on_stop)
+            _observe("navmeshCameraAreaCostUpdate", _on_camera_area_cost)
+
+            # ── Walking / Wheelchair mode ──
+
             def _on_mode_set(evt):
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
                 mode = str(payload.get("mode") or "").strip().lower()
@@ -148,14 +172,8 @@ class NavMeshRouteExtension(omni.ext.IExt):
 
                 async def _do():
                     from younite.messaging_core_extension.message_utils import dispatch_to_events2 as d2e
-                    if self._camera_data_calc_active:
-                        from .scripts.camera_navmesh_areas import apply_navmesh_api_to_areas
-                        apply_navmesh_api_to_areas()
                     d2e("navmeshModeStatus", {"mode": mode or "custom", "stepHeight": step_height, "status": "baking"})
-                    ok = await self._svc.change_step_height_and_rebake(step_height)
-                    if self._camera_data_calc_active:
-                        from .scripts.camera_navmesh_areas import set_camera_area_cubes_visible
-                        set_camera_area_cubes_visible(False)
+                    ok = await self._orchestrator.request_rebake(step_height=step_height)
                     d2e("navmeshModeStatus", {
                         "mode": mode or "custom",
                         "stepHeight": step_height,
@@ -164,43 +182,62 @@ class NavMeshRouteExtension(omni.ext.IExt):
 
                 asyncio.ensure_future(_do())
 
-            try:
-                kit_app.register_event_alias(carb.events.type_from_string("navmeshRouteStop"), "navmeshRouteStop")
-            except Exception:
-                pass
-            try:
-                kit_app.register_event_alias(carb.events.type_from_string("navmeshCameraAreaCostUpdate"), "navmeshCameraAreaCostUpdate")
-            except Exception:
-                pass
-            try:
-                kit_app.register_event_alias(carb.events.type_from_string("navmeshModeSet"), "navmeshModeSet")
-            except Exception:
-                pass
-            try:
-                kit_app.register_event_alias(carb.events.type_from_string("showNavmeshCameraAreasRequest"), "showNavmeshCameraAreasRequest")
-            except Exception:
-                pass
-            try:
-                kit_app.register_event_alias(carb.events.type_from_string("cameraDataCalcToggle"), "cameraDataCalcToggle")
-            except Exception:
-                pass
-            try:
-                kit_app.register_event_alias(carb.events.type_from_string("navmeshRebakeRequest"), "navmeshRebakeRequest")
-            except Exception:
-                pass
+            _observe("navmeshModeSet", _on_mode_set)
+
+            # ── Camera data calc toggle ──
+
+            def _on_camera_data_calc_toggle(evt):
+                try:
+                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    active = bool(payload.get("active", False))
+                    self._camera_provider.set_active(active)
+
+                    async def _do():
+                        from younite.messaging_core_extension.message_utils import dispatch_to_events2 as d2e
+                        from .scripts.camera_navmesh_areas import get_camera_area_names
+
+                        area_names = list(get_camera_area_names().values())
+                        d2e("cameraDataCalcStatus", {
+                            "active": active,
+                            "status": "baking",
+                            "areaNames": area_names,
+                        })
+
+                        if not active:
+                            self._camera_provider.remove_areas()
+
+                        ok = await self._orchestrator.request_rebake()
+
+                        d2e("cameraDataCalcStatus", {
+                            "active": active,
+                            "status": "ready" if ok else "error",
+                            "areaNames": area_names if active else [],
+                        })
+
+                    asyncio.ensure_future(_do())
+                except Exception as e:
+                    print(f"[navmesh_route] cameraDataCalcToggle failed: {e}")
+
+            def _on_show_camera_areas(evt):
+                try:
+                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    visible = bool(payload.get("visible", True))
+                    self._camera_provider.set_show_areas(visible)
+                    print(f"[navmesh_route] Camera area cubes visibility: {visible}")
+                except Exception as e:
+                    print(f"[navmesh_route] showNavmeshCameraAreasRequest failed: {e}")
+
+            _observe("showNavmeshCameraAreasRequest", _on_show_camera_areas)
+            _observe("cameraDataCalcToggle", _on_camera_data_calc_toggle)
+
+            # ── Generic rebake request (from incidents, etc.) ──
 
             def _on_rebake_request(evt):
-                """Rebake NavMesh (e.g. after adding/removing incidents)."""
-                async def _do():
-                    ok = await self._svc.rebake_navmesh()
-                    if not ok:
-                        print("[navmesh_route] navmeshRebakeRequest rebake failed")
-                asyncio.ensure_future(_do())
+                asyncio.ensure_future(self._orchestrator.request_rebake())
 
-            try:
-                kit_app.register_event_alias(carb.events.type_from_string("seatNavigate"), "seatNavigate")
-            except Exception:
-                pass
+            _observe("navmeshRebakeRequest", _on_rebake_request)
+
+            # ── Seat navigation ──
 
             def _on_seat_navigate(evt):
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
@@ -259,187 +296,9 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 except Exception:
                     pass
 
-            def _on_camera_data_calc_toggle(evt):
-                try:
-                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
-                    active = bool(payload.get("active", False))
-                    self._camera_data_calc_active = active
-
-                    async def _do():
-                        from younite.messaging_core_extension.message_utils import dispatch_to_events2 as d2e
-                        from .scripts.camera_navmesh_areas import (
-                            apply_navmesh_api_to_areas,
-                            remove_navmesh_api_from_areas,
-                            set_camera_area_cubes_visible,
-                            get_camera_area_names,
-                        )
-
-                        area_names = list(get_camera_area_names().values())
-                        d2e("cameraDataCalcStatus", {
-                            "active": active,
-                            "status": "baking",
-                            "areaNames": area_names,
-                        })
-
-                        if active:
-                            apply_navmesh_api_to_areas()
-                            ok = await self._svc.rebake_navmesh()
-                            set_camera_area_cubes_visible(False)
-                        else:
-                            remove_navmesh_api_from_areas()
-                            ok = await self._svc.rebake_navmesh()
-                            set_camera_area_cubes_visible(False)
-
-                        d2e("cameraDataCalcStatus", {
-                            "active": active,
-                            "status": "ready" if ok else "error",
-                            "areaNames": area_names if active else [],
-                        })
-
-                    asyncio.ensure_future(_do())
-                except Exception as e:
-                    print(f"[navmesh_route] cameraDataCalcToggle failed: {e}")
-
-            def _on_show_camera_areas(evt):
-                try:
-                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
-                    visible = bool(payload.get("visible", True))
-                    from .scripts.camera_navmesh_areas import set_camera_area_cubes_visible
-                    set_camera_area_cubes_visible(visible)
-                    print(f"[navmesh_route] Camera area cubes visibility: {visible}")
-                except Exception as e:
-                    print(f"[navmesh_route] showNavmeshCameraAreasRequest failed: {e}")
-
-            def _on_route_measure_set(evt):
-                try:
-                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
-                    enabled = payload.get("enabled", True)
-                    self._svc.set_route_measure_enabled(bool(enabled))
-                except Exception as e:
-                    print(f"[navmesh_route] routeMeasureSet failed: {e}")
-
-            def _discover_exit_points():
-                """Find all /World/exit_point_* Xform prims on the current stage."""
-                try:
-                    import omni.usd
-                    ctx = omni.usd.get_context()
-                    stage = ctx.get_stage() if ctx else None
-                    if not stage:
-                        return []
-                    world_prim = stage.GetPrimAtPath("/World")
-                    if not world_prim or not world_prim.IsValid():
-                        return []
-                    refs = []
-                    for child in world_prim.GetChildren():
-                        name = child.GetName()
-                        if name.startswith("exit_point_") and child.IsValid():
-                            refs.append(child.GetPath().pathString)
-                    refs.sort()
-                    return refs
-                except Exception as e:
-                    print(f"[navmesh_route] _discover_exit_points error: {e}")
-                    return []
-
-            MAX_EXIT_ROUTES = 5
-
-            def _on_routes_to_exits_request(evt):
-                try:
-                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
-                    exit_refs = payload.get("exitRefs") or payload.get("exit_refs") or []
-                    if not isinstance(exit_refs, (list, tuple)):
-                        exit_refs = [exit_refs]
-                    if not exit_refs:
-                        exit_refs = _discover_exit_points()
-                    from younite.messaging_core_extension.message_utils import dispatch_to_events2
-                    results = self._svc.compute_routes_to_exits(list(exit_refs))
-                    dispatch_to_events2("navmeshRoutesToExitsResult", {"results": results[:MAX_EXIT_ROUTES]})
-                except Exception as e:
-                    print(f"[navmesh_route] navmeshRoutesToExitsRequest failed: {e}")
-                    try:
-                        from younite.messaging_core_extension.message_utils import dispatch_to_events2
-                        dispatch_to_events2("navmeshRoutesToExitsResult", {"results": [], "error": str(e)})
-                    except Exception:
-                        pass
-
-            try:
-                kit_app.register_event_alias(carb.events.type_from_string("routeMeasureSet"), "routeMeasureSet")
-            except Exception:
-                pass
-            try:
-                kit_app.register_event_alias(carb.events.type_from_string("navmeshRoutesToExitsRequest"), "navmeshRoutesToExitsRequest")
-            except Exception:
-                pass
-
-            self._subs.append(
-                ed.observe_event(
-                    observer_name="younite.navmesh_route_extension/navmeshRouteCalculate",
-                    event_name="navmeshRouteCalculate",
-                    on_event=_on_calc,
-                    order=0,
-                )
-            )
-            self._subs.append(
-                ed.observe_event(
-                    observer_name="younite.navmesh_route_extension/navmeshRouteStop",
-                    event_name="navmeshRouteStop",
-                    on_event=_on_stop,
-                    order=0,
-                )
-            )
-            self._subs.append(
-                ed.observe_event(
-                    observer_name="younite.navmesh_route_extension/navmeshCameraAreaCostUpdate",
-                    event_name="navmeshCameraAreaCostUpdate",
-                    on_event=_on_camera_area_cost,
-                    order=0,
-                )
-            )
-            self._subs.append(
-                ed.observe_event(
-                    observer_name="younite.navmesh_route_extension/navmeshModeSet",
-                    event_name="navmeshModeSet",
-                    on_event=_on_mode_set,
-                    order=0,
-                )
-            )
-            self._subs.append(
-                ed.observe_event(
-                    observer_name="younite.navmesh_route_extension/showNavmeshCameraAreasRequest",
-                    event_name="showNavmeshCameraAreasRequest",
-                    on_event=_on_show_camera_areas,
-                    order=0,
-                )
-            )
-            self._subs.append(
-                ed.observe_event(
-                    observer_name="younite.navmesh_route_extension/cameraDataCalcToggle",
-                    event_name="cameraDataCalcToggle",
-                    on_event=_on_camera_data_calc_toggle,
-                    order=0,
-                )
-            )
-            self._subs.append(
-                ed.observe_event(
-                    observer_name="younite.navmesh_route_extension/navmeshRebakeRequest",
-                    event_name="navmeshRebakeRequest",
-                    on_event=_on_rebake_request,
-                    order=0,
-                )
-            )
-            self._subs.append(
-                ed.observe_event(
-                    observer_name="younite.navmesh_route_extension/seatNavigate",
-                    event_name="seatNavigate",
-                    on_event=_on_seat_navigate,
-                    order=0,
-                )
-            )
+            _observe("seatNavigate", _on_seat_navigate)
 
             # ── Seat layout variant switching ──
-            try:
-                kit_app.register_event_alias(carb.events.type_from_string("seatLayoutChange"), "seatLayoutChange")
-            except Exception:
-                pass
 
             def _on_seat_layout_change(evt):
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
@@ -501,30 +360,63 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 except Exception as e:
                     print(f"[navmesh_route] Variant switch error: {e}")
 
-            self._subs.append(
-                ed.observe_event(
-                    observer_name="younite.navmesh_route_extension/seatLayoutChange",
-                    event_name="seatLayoutChange",
-                    on_event=_on_seat_layout_change,
-                    order=0,
-                )
-            )
-            self._subs.append(
-                ed.observe_event(
-                    observer_name="younite.navmesh_route_extension/routeMeasureSet",
-                    event_name="routeMeasureSet",
-                    on_event=_on_route_measure_set,
-                    order=0,
-                )
-            )
-            self._subs.append(
-                ed.observe_event(
-                    observer_name="younite.navmesh_route_extension/navmeshRoutesToExitsRequest",
-                    event_name="navmeshRoutesToExitsRequest",
-                    on_event=_on_routes_to_exits_request,
-                    order=0,
-                )
-            )
+            _observe("seatLayoutChange", _on_seat_layout_change)
+
+            # ── Route measure + exits ──
+
+            def _on_route_measure_set(evt):
+                try:
+                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    enabled = payload.get("enabled", True)
+                    self._svc.set_route_measure_enabled(bool(enabled))
+                except Exception as e:
+                    print(f"[navmesh_route] routeMeasureSet failed: {e}")
+
+            def _discover_exit_points():
+                try:
+                    import omni.usd
+                    ctx = omni.usd.get_context()
+                    stage = ctx.get_stage() if ctx else None
+                    if not stage:
+                        return []
+                    world_prim = stage.GetPrimAtPath("/World")
+                    if not world_prim or not world_prim.IsValid():
+                        return []
+                    refs = []
+                    for child in world_prim.GetChildren():
+                        name = child.GetName()
+                        if name.startswith("exit_point_") and child.IsValid():
+                            refs.append(child.GetPath().pathString)
+                    refs.sort()
+                    return refs
+                except Exception as e:
+                    print(f"[navmesh_route] _discover_exit_points error: {e}")
+                    return []
+
+            MAX_EXIT_ROUTES = 5
+
+            def _on_routes_to_exits_request(evt):
+                try:
+                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    exit_refs = payload.get("exitRefs") or payload.get("exit_refs") or []
+                    if not isinstance(exit_refs, (list, tuple)):
+                        exit_refs = [exit_refs]
+                    if not exit_refs:
+                        exit_refs = _discover_exit_points()
+                    from younite.messaging_core_extension.message_utils import dispatch_to_events2
+                    results = self._svc.compute_routes_to_exits(list(exit_refs))
+                    dispatch_to_events2("navmeshRoutesToExitsResult", {"results": results[:MAX_EXIT_ROUTES]})
+                except Exception as e:
+                    print(f"[navmesh_route] navmeshRoutesToExitsRequest failed: {e}")
+                    try:
+                        from younite.messaging_core_extension.message_utils import dispatch_to_events2
+                        dispatch_to_events2("navmeshRoutesToExitsResult", {"results": [], "error": str(e)})
+                    except Exception:
+                        pass
+
+            _observe("routeMeasureSet", _on_route_measure_set)
+            _observe("navmeshRoutesToExitsRequest", _on_routes_to_exits_request)
+
         except Exception as e:
             print(f"[navmesh_route] subscribe failed: {e}")
 
@@ -534,10 +426,10 @@ class NavMeshRouteExtension(omni.ext.IExt):
             reload_seats()
         except Exception:
             pass
-        if getattr(self, "_camera_data_calc_active", False):
+        cam = getattr(self, "_camera_provider", None)
+        if cam and cam.is_active():
             try:
-                from .scripts.camera_navmesh_areas import remove_navmesh_api_from_areas
-                remove_navmesh_api_from_areas()
+                cam.remove_areas()
             except Exception:
                 pass
         try:
@@ -552,4 +444,4 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 pass
         self._subs = []
         self._svc = None
-
+        self._orchestrator = None

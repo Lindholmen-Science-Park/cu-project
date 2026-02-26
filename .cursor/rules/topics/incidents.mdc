@@ -26,14 +26,21 @@ Pre-registered in `main_scene.usda` under `customLayerData.navmeshSettings.areas
 
 ## Event flow
 
-1. Web: user toggles "Create incident" in hamburger menu → `incidentPlacementToggle` event
+### Placing an incident
+1. Web: user toggles "Create incident" in hamburger menu → `incidentPlacementToggle { enabled: true }`
 2. Web: floating "Add incident" button appears; user selects size preset (1×1m, 2×2m, 2×1m)
 3. Web: user clicks "Add incident" → arms next click (`nextClickPlacesIncident = true`)
 4. Web: user clicks ground → `younite.pick.request` with `intent: "incident"`, `incidentWidth`, `incidentDepth`
 5. Picking extension: raycasts, dispatches `younite.pick.result` (custom fields forwarded via `extra`)
 6. Incident extension: receives pick result, calls `place_incident(pos, width, depth)`
 7. Incident extension: dispatches `incidentAdded` + `navmeshRebakeRequest`
-8. NavMesh route extension: receives rebake request, calls `rebake_navmesh()`
+8. Orchestrator rebakes NavMesh (includes all active providers)
+
+### Disabling incidents
+1. Web: user toggles "Disable incidents" → `incidentPlacementToggle { enabled: false }`
+2. Incident extension: calls `remove_all_incidents()` — deletes all prims under `/World/Incidents` from the nav layer
+3. Incident extension: dispatches `incidentsCleared` + `navmeshRebakeRequest`
+4. Orchestrator rebakes NavMesh (incident areas no longer present)
 
 ## Size presets (frontend)
 

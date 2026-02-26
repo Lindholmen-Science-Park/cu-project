@@ -20,6 +20,24 @@ NavMesh areas assign cost multipliers to regions so the pathfinder avoids or pre
 3. **Rebake** the NavMesh so the baker picks up the new mesh.
 4. **Override costs** at runtime via `navmesh.query_shortest_path(area_costs=...)`.
 
+## Bake Orchestrator
+
+All rebakes go through `NavMeshBakeOrchestrator` (`younite.navmesh_route_extension/.../services/kit_services/navmesh_bake_orchestrator.py`). It serialises concurrent bakes with an `asyncio.Lock` and coordinates pluggable **providers** (camera areas, incidents, future features).
+
+**Provider protocol** (`NavMeshAreaProvider`): `name`, `is_active()`, `prepare_for_bake()`, `after_bake()`, `remove_areas()`.
+
+**Rebake lifecycle** (all handled by the orchestrator):
+1. For each active provider → `prepare_for_bake()` (ensure area prims exist on nav layer)
+2. Trigger the actual bake (via `NavMeshRouteService`)
+3. For each active provider → `after_bake()` (e.g. hide debug visuals)
+4. Recalculate all active routes
+
+**Concrete providers** (registered in `navmesh_route_extension/extension.py`):
+- `CameraAreaProvider` — wraps `camera_navmesh_areas.py`; active when "Camera Data → Pathfinding" is toggled on.
+- `IncidentAreaProvider` — wraps incident placement; always active; `remove_areas()` calls `remove_all_incidents()`.
+
+**Adding a new area feature**: implement `NavMeshAreaProvider`, register it with `orchestrator.register_provider()`. Every rebake will automatically include/exclude it based on `is_active()`.
+
 ## Key constraints
 
 - Session layer prims are **invisible** to the NavMesh baker — use sublayer or root layer only.

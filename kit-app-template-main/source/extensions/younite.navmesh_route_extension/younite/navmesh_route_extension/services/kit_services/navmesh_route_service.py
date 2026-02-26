@@ -472,11 +472,6 @@ class NavMeshRouteService:
                     if nm:
                         actual = nm.get_agent_max_step_height() if hasattr(nm, "get_agent_max_step_height") else "?"
                         print(f"[NAVMESH_ROUTE] ✓ Rebake completed (requested={step_height}, baked={actual})")
-                        for r in list(self._routes.values()):
-                            try:
-                                r.recalc_now()
-                            except Exception:
-                                pass
                         return True
                     if frame < 30:
                         continue
@@ -526,11 +521,6 @@ class NavMeshRouteService:
                     nm = inav.get_navmesh()
                     if nm:
                         print(f"[NAVMESH_ROUTE] Rebake completed")
-                        for r in list(self._routes.values()):
-                            try:
-                                r.recalc_now()
-                            except Exception:
-                                pass
                         return True
                     if frame < 30:
                         continue
@@ -543,6 +533,14 @@ class NavMeshRouteService:
         except Exception as e:
             print(f"[NAVMESH_ROUTE] rebake_navmesh error: {e}")
             return False
+
+    def recalc_all_routes(self) -> None:
+        """Recalculate all active routes (called by the orchestrator after a bake)."""
+        for r in list(self._routes.values()):
+            try:
+                r.recalc_now()
+            except Exception:
+                pass
 
     # --------- Backward compatible single-route API (uses routeId="default") ---------
 

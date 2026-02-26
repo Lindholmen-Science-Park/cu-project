@@ -6,7 +6,7 @@ alwaysApply: true
 # Goteverse — Base Rules
 
 **Topic guides (read when relevant):**
-- **NavMesh areas, pathfinding, cost modifiers** → `.cursor/rules/topics/navmesh-areas.mdc`
+- **NavMesh areas, pathfinding, cost modifiers, bake orchestrator** → `.cursor/rules/topics/navmesh-areas.mdc`
 - **Cameras, frustum scanning, camera-based NavMesh areas, frontend camera UI** → `.cursor/rules/topics/cameras.mdc`
 - **Incidents, NavMesh-blocking obstacles, size presets** → `.cursor/rules/topics/incidents.mdc`
 - **Stage initialization flow, loading.phase, readyForPlayer, scene.loaded** → `.cursor/rules/topics/stage-init.mdc`
@@ -24,6 +24,8 @@ alwaysApply: true
 - **Web ↔ Kit messaging**: `younite.messaging_core_extension` — `IncomingMessageBridge`, `events_contracts.py`
 
 Wire new features to these; never reimplement them.
+
+**NavMesh rebakes**: Any feature that adds/removes NavMesh area prims or needs to trigger a rebake (e.g. new area types, obstacles, mode changes) must use the **NavMesh Bake Orchestrator** — do not call `rebake_navmesh()` or dispatch `navmeshRebakeRequest` without going through it. New area sources implement `NavMeshAreaProvider` and register with the orchestrator. See `.cursor/rules/topics/navmesh-areas.mdc` (Bake Orchestrator section).
 
 ## Launch
 

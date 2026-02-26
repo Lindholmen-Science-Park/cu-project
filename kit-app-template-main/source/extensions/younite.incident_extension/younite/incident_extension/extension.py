@@ -67,7 +67,18 @@ class IncidentExtension(omni.ext.IExt):
                     import traceback
                     traceback.print_exc()
 
+            def _on_placement_toggle(evt):
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                enabled = bool(payload.get("enabled", False))
+                if not enabled:
+                    from .incident_placement_service import remove_all_incidents
+                    count = remove_all_incidents()
+                    if count > 0:
+                        dispatch_to_events2("incidentsCleared", {"count": count})
+                        dispatch_to_events2("navmeshRebakeRequest", {})
+
             _observe("younite.pick.result", _on_pick_result)
+            _observe("incidentPlacementToggle", _on_placement_toggle)
             print("[incident] extension loaded")
         except Exception as e:
             print(f"[incident] startup failed: {e}")

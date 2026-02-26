@@ -341,13 +341,24 @@ def ensure_camera_area_cubes() -> List[str]:
     return created
 
 
+def _root_has_mesh_children(stage, root) -> bool:
+    """Return True only if the root prim has actual Mesh children (not a stale spec)."""
+    if not root or not root.IsValid():
+        return False
+    for child in root.GetChildren():
+        if child.IsA(UsdGeom.Mesh):
+            return True
+    return False
+
+
 def set_camera_area_cubes_visible(visible: bool) -> None:
     ctx = omni.usd.get_context()
     stage = ctx.get_stage()
     if not stage:
         return
     root = stage.GetPrimAtPath(CAMERA_AREAS_ROOT)
-    if not root or not root.IsValid():
+    has_meshes = _root_has_mesh_children(stage, root)
+    if not has_meshes:
         if visible:
             ensure_camera_area_cubes()
             root = stage.GetPrimAtPath(CAMERA_AREAS_ROOT)
@@ -391,7 +402,7 @@ def apply_navmesh_api_to_areas() -> List[str]:
         return []
 
     root = stage.GetPrimAtPath(CAMERA_AREAS_ROOT)
-    if not root or not root.IsValid():
+    if not _root_has_mesh_children(stage, root):
         ensure_camera_area_cubes()
         root = stage.GetPrimAtPath(CAMERA_AREAS_ROOT)
         if not root or not root.IsValid():
@@ -417,6 +428,15 @@ def remove_navmesh_api_from_areas() -> List[str]:
         edit_layer = _get_edit_layer(stage)
         with Usd.EditContext(stage, edit_layer):
             stage.RemovePrim(CAMERA_AREAS_ROOT)
+        # Clean up stale prim specs on the root layer left by MakeInvisible()
+        # so future "show" requests correctly detect the areas are gone.
+        root_layer = stage.GetRootLayer()
+        if root_layer and root_layer != edit_layer:
+            stale_spec = root_layer.GetPrimAtPath(CAMERA_AREAS_ROOT)
+            if stale_spec:
+                parent_spec = stale_spec.nameParent
+                if parent_spec:
+                    del parent_spec.nameChildren[stale_spec.name]
     return names
 
 

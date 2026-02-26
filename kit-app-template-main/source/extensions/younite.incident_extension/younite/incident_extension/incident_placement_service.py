@@ -75,6 +75,51 @@ def _ensure_incident_material(stage, layer):
     return mat
 
 
+def remove_all_incidents() -> int:
+    """Remove all incident prims under /World/Incidents from the nav layer.
+
+    Returns the number of incident groups removed.
+    """
+    try:
+        import omni.usd
+        from pxr import Sdf, Usd
+
+        stage = omni.usd.get_context().get_stage()
+        if not stage:
+            return 0
+
+        parent = stage.GetPrimAtPath(INCIDENTS_PARENT_PATH)
+        if not parent or not parent.IsValid():
+            return 0
+
+        nav_layer = _find_nav_layer(stage) or stage.GetRootLayer()
+        children = [c.GetPath().pathString for c in parent.GetChildren()]
+        count = 0
+
+        with Usd.EditContext(stage, nav_layer):
+            for path in children:
+                stage.RemovePrim(path)
+                count += 1
+            stage.RemovePrim(INCIDENTS_PARENT_PATH)
+
+        # Clean up any stale specs on the root layer (same pattern as camera areas)
+        root_layer = stage.GetRootLayer()
+        if root_layer and root_layer != nav_layer:
+            stale = root_layer.GetPrimAtPath(INCIDENTS_PARENT_PATH)
+            if stale:
+                p = stale.nameParent
+                if p:
+                    del p.nameChildren[stale.name]
+
+        print(f"[INCIDENT] Removed {count} incidents")
+        return count
+    except Exception as e:
+        print(f"[INCIDENT] remove_all_incidents error: {e}")
+        import traceback
+        traceback.print_exc()
+        return 0
+
+
 class IncidentPlacementService:
     """Place incident: visible box + flat NavMesh area mesh underneath."""
 
