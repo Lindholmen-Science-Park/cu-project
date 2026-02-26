@@ -610,7 +610,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     if (!prev) return prev;
 
                     if (reason === 'arrived') {
-                        try { (window as any).sendCustomMessage?.('navmeshRouteStop', { routeId: 'seat_nav' }); } catch {}
+                        try { (window as any).sendCustomMessage?.('seatNavigate', { seatNumber: prev, action: 'stop' }); } catch {}
                         setActiveSeatRouteId(null);
                         lastSeatPositionRef.current = null;
                     } else {
