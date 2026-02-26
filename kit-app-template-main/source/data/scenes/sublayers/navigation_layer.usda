@@ -108,6 +108,54 @@ over "World"
                     {
                     }
                 }
+
+                over "SC_Concrete_Arena_Flooring003" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SC_Concrete_Arena_Flooring007" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SC_Concrete_Arena_Flooring006" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SC_Concrete_Arena_Flooring002" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SC_Concrete_Arena_Flooring005" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SC_Concrete_Arena_Flooring001" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SC_Concrete_Arena_Flooring000" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SC_Concrete_Arena_Flooring004" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
             }
         }
 

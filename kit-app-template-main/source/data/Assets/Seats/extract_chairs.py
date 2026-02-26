@@ -8,13 +8,17 @@ bowl. Each mesh has the rotation baked into vertex positions. This script:
 1. Reads every chair Xform under /World/Stol_Scandinavium
 2. Uses Chair 0 as the reference prototype
 3. Computes each chair's exact Z-rotation via Kabsch/SVD alignment
-4. Detects mirrored chairs (X-reflected variant) and flags them with
-   proto_index=1 so the instancer can use two prototypes
+4. Detects mirrored chairs (X-reflected variant)
+5. Detects per-chair material variant (orange UnrealMaterial vs white Material__15)
+
+proto_index encoding:
+  0 = normal + orange, 1 = mirrored + orange,
+  2 = normal + white,  3 = mirrored + white
 
 Requires: pxr (OpenUSD), numpy
 """
 
-from pxr import Usd, UsdGeom
+from pxr import Usd, UsdGeom, UsdShade
 import json
 import math
 import os
@@ -64,11 +68,9 @@ def main():
     ref_mirrored = ref_centered * np.array([-1, 1])  # X-flip variant
 
     chairs_data = []
-    normal_count = 0
-    mirrored_count = 0
+    counts = {0: 0, 1: 0, 2: 0, 3: 0}
 
     for idx, chair_xform in enumerate(children):
-        # Extract position from Xform translate
         xformable = UsdGeom.Xformable(chair_xform)
         translate = None
         for op in xformable.GetOrderedXformOps():
@@ -85,12 +87,27 @@ def main():
 
         if res_normal <= res_mirror:
             facing_angle = angle_normal
-            proto_index = 0
-            normal_count += 1
+            mirror_bit = 0
         else:
             facing_angle = angle_mirror
-            proto_index = 1
-            mirrored_count += 1
+            mirror_bit = 1
+
+        # Detect material variant via GeomSubset bindings
+        uses_white = False
+        for child in chair_xform.GetChildren():
+            if child.GetTypeName() == "Mesh":
+                for subset in child.GetChildren():
+                    if subset.GetTypeName() == "GeomSubset":
+                        mat_path = UsdShade.MaterialBindingAPI(
+                            subset).GetDirectBinding().GetMaterialPath()
+                        if "Material__15" in str(mat_path):
+                            uses_white = True
+                            break
+                break
+
+        # 0=normal/orange, 1=mirror/orange, 2=normal/white, 3=mirror/white
+        proto_index = mirror_bit + (2 if uses_white else 0)
+        counts[proto_index] += 1
 
         chairs_data.append({
             "name": chair_xform.GetName(),
@@ -104,13 +121,16 @@ def main():
 
         if idx < 5 or idx % 2000 == 0:
             best_res = min(res_normal, res_mirror)
-            print(f"  {chair_xform.GetName()}: proto={proto_index}, "
+            mat_label = "white" if uses_white else "orange"
+            print(f"  {chair_xform.GetName()}: proto={proto_index} ({mat_label}), "
                   f"rotation={facing_angle:.2f} deg, residual={best_res:.4f} cm")
 
     print(f"\n=== Summary ===")
-    print(f"Total chairs:   {len(chairs_data)}")
-    print(f"Normal (proto 0):  {normal_count}")
-    print(f"Mirrored (proto 1): {mirrored_count}")
+    print(f"Total chairs:       {len(chairs_data)}")
+    print(f"Normal/orange  (0): {counts[0]}")
+    print(f"Mirror/orange  (1): {counts[1]}")
+    print(f"Normal/white   (2): {counts[2]}")
+    print(f"Mirror/white   (3): {counts[3]}")
 
     with open(OUTPUT_JSON, 'w') as f:
         json.dump(chairs_data, f, indent=2)

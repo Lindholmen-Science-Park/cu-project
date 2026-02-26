@@ -76,19 +76,37 @@ def extract_prototype_data(stage):
 
 
 def extract_materials(stage):
-    """Extract material and shader definitions."""
+    """Extract material and shader definitions, including MDL source assets."""
     looks = stage.GetPrimAtPath("/World/Looks")
     materials = []
     for mat_prim in looks.GetChildren():
         if mat_prim.GetTypeName() == "Material":
-            mat_data = {"name": mat_prim.GetName(), "shaders": []}
+            mat = UsdShade.Material(mat_prim)
+            mat_outputs = []
+            for out in mat.GetOutputs():
+                src = out.GetConnectedSource()
+                if src and src[0]:
+                    mat_outputs.append({
+                        "name": out.GetFullName(),
+                        "render_context": out.GetBaseName(),
+                        "source_name": src[1],
+                    })
+
+            mat_data = {"name": mat_prim.GetName(), "shaders": [], "outputs": mat_outputs}
 
             for shader_prim in mat_prim.GetChildren():
                 if shader_prim.GetTypeName() == "Shader":
                     shader = UsdShade.Shader(shader_prim)
+                    impl_src = shader_prim.GetAttribute("info:implementationSource").Get()
+                    mdl_asset = shader_prim.GetAttribute("info:mdl:sourceAsset").Get()
+                    mdl_sub = shader_prim.GetAttribute("info:mdl:sourceAsset:subIdentifier").Get()
+
                     shader_data = {
                         "name": shader_prim.GetName(),
                         "id": shader.GetIdAttr().Get(),
+                        "implementationSource": impl_src,
+                        "mdl_sourceAsset": mdl_asset,
+                        "mdl_subIdentifier": mdl_sub,
                         "inputs": {},
                     }
                     for inp in shader.GetInputs():
@@ -118,8 +136,14 @@ def compute_quaternion_z(angle_deg):
     return Gf.Quath(w, 0.0, 0.0, z)
 
 
-def create_mesh_prim(stage, mesh_path, proto_data, mat_path_map, mirror_x=False):
-    """Create a Mesh prim with all geometry, UVs, and material subsets."""
+def create_mesh_prim(stage, mesh_path, proto_data, mat_path_map,
+                     mirror_x=False, mat_remap=None):
+    """Create a Mesh prim with all geometry, UVs, and material subsets.
+
+    Args:
+        mat_remap: Optional dict mapping original material names to replacement
+                   names (e.g. {"UnrealMaterial": "Material__15"}).
+    """
     mesh = UsdGeom.Mesh.Define(stage, mesh_path)
 
     points = proto_data["points"]
@@ -168,6 +192,8 @@ def create_mesh_prim(stage, mesh_path, proto_data, mat_path_map, mirror_x=False)
 
         if subset_data["materialPath"]:
             orig_mat_name = subset_data["materialPath"].split("/")[-1]
+            if mat_remap and orig_mat_name in mat_remap:
+                orig_mat_name = mat_remap[orig_mat_name]
             if orig_mat_name in mat_path_map:
                 new_mat_path = mat_path_map[orig_mat_name]
                 binding_api = UsdShade.MaterialBindingAPI.Apply(
@@ -313,21 +339,60 @@ def main():
             if sh_data["id"]:
                 shader.CreateIdAttr(sh_data["id"])
 
+            shader_prim = shader.GetPrim()
+            if sh_data.get("implementationSource"):
+                shader_prim.CreateAttribute(
+                    "info:implementationSource", Sdf.ValueTypeNames.Token, custom=False
+                ).Set(sh_data["implementationSource"])
+            if sh_data.get("mdl_sourceAsset"):
+                shader_prim.CreateAttribute(
+                    "info:mdl:sourceAsset", Sdf.ValueTypeNames.Asset, custom=False
+                ).Set(sh_data["mdl_sourceAsset"])
+            if sh_data.get("mdl_subIdentifier"):
+                shader_prim.CreateAttribute(
+                    "info:mdl:sourceAsset:subIdentifier", Sdf.ValueTypeNames.Token, custom=False
+                ).Set(sh_data["mdl_subIdentifier"])
+
             for inp_name, inp_info in sh_data["inputs"].items():
                 val = inp_info["value"]
                 type_name = inp_info["type"]
                 inp = shader.CreateInput(inp_name, Sdf.ValueTypeNames.Find(type_name))
                 inp.Set(val)
 
-            if sh_data["id"] and "UsdPreviewSurface" in str(sh_data["id"]):
-                mat.CreateSurfaceOutput().ConnectToSource(
-                    shader.ConnectableAPI(), "surface"
-                )
+            shader.CreateOutput("out", Sdf.ValueTypeNames.Token)
+
+        for out_data in mat_data.get("outputs", []):
+            render_ctx = out_data["render_context"]
+            source_name = out_data["source_name"]
+            first_shader_name = mat_data["shaders"][0]["name"] if mat_data["shaders"] else None
+            if first_shader_name:
+                shader_api = UsdShade.Shader(stage.GetPrimAtPath(
+                    f"{mat_path}/{first_shader_name}")).ConnectableAPI()
+                if "displacement" in render_ctx:
+                    mat.CreateDisplacementOutput(renderContext="mdl").ConnectToSource(
+                        shader_api, source_name)
+                elif "surface" in render_ctx:
+                    mat.CreateSurfaceOutput(renderContext="mdl").ConnectToSource(
+                        shader_api, source_name)
+                elif "volume" in render_ctx:
+                    mat.CreateVolumeOutput(renderContext="mdl").ConnectToSource(
+                        shader_api, source_name)
+
+        if not mat_data.get("outputs"):
+            if mat_data["shaders"]:
+                sh = mat_data["shaders"][0]
+                if sh.get("id") and "UsdPreviewSurface" in str(sh["id"]):
+                    shader_api = UsdShade.Shader(stage.GetPrimAtPath(
+                        f"{mat_path}/{sh['name']}")).ConnectableAPI()
+                    mat.CreateSurfaceOutput().ConnectToSource(shader_api, "surface")
 
     instancer = UsdGeom.PointInstancer.Define(stage, "/World/SeatInstancer")
 
+    # 0=normal/orange, 1=mirrored/orange, 2=normal/white, 3=mirrored/white
     proto_scope = stage.DefinePrim("/World/SeatInstancer/Prototypes", "Scope")
     proto_scope.SetSpecifier(Sdf.SpecifierDef)
+
+    white_remap = {"UnrealMaterial": "Material__15"}
 
     UsdGeom.Xform.Define(stage, "/World/SeatInstancer/Prototypes/Chair")
     create_mesh_prim(
@@ -341,9 +406,23 @@ def main():
         proto_data, mat_path_map, mirror_x=True
     )
 
+    UsdGeom.Xform.Define(stage, "/World/SeatInstancer/Prototypes/ChairWhite")
+    create_mesh_prim(
+        stage, "/World/SeatInstancer/Prototypes/ChairWhite/ChairMesh",
+        proto_data, mat_path_map, mirror_x=False, mat_remap=white_remap
+    )
+
+    UsdGeom.Xform.Define(stage, "/World/SeatInstancer/Prototypes/ChairWhiteMirrored")
+    create_mesh_prim(
+        stage, "/World/SeatInstancer/Prototypes/ChairWhiteMirrored/ChairMesh",
+        proto_data, mat_path_map, mirror_x=True, mat_remap=white_remap
+    )
+
     instancer.GetPrototypesRel().SetTargets([
         Sdf.Path("/World/SeatInstancer/Prototypes/Chair"),
         Sdf.Path("/World/SeatInstancer/Prototypes/ChairMirrored"),
+        Sdf.Path("/World/SeatInstancer/Prototypes/ChairWhite"),
+        Sdf.Path("/World/SeatInstancer/Prototypes/ChairWhiteMirrored"),
     ])
 
     if use_variants:
@@ -354,10 +433,10 @@ def main():
             chairs = filter_chairs(all_chairs, avail_file)
             pos, ori, scl, idx, ids = build_instance_arrays(chairs)
 
-            normal_count = sum(1 for c in chairs if c.get("proto_index", 0) == 0)
-            mirror_count = len(chairs) - normal_count
+            proto_counts = {i: sum(1 for c in chairs if c.get("proto_index", 0) == i) for i in range(4)}
             print(f"\n  Variant '{variant_name}': {len(chairs)} seats "
-                  f"(normal={normal_count}, mirrored={mirror_count})")
+                  f"(orange={proto_counts[0]}+{proto_counts[1]}, "
+                  f"white={proto_counts[2]}+{proto_counts[3]})")
 
             vset.AddVariant(variant_name)
             vset.SetVariantSelection(variant_name)
@@ -370,9 +449,10 @@ def main():
         chairs = filter_chairs(all_chairs, variant_specs[0][1])
         pos, ori, scl, idx, ids = build_instance_arrays(chairs)
 
-        normal_count = sum(1 for c in chairs if c.get("proto_index", 0) == 0)
-        mirror_count = len(chairs) - normal_count
-        print(f"  {len(chairs)} seats (normal={normal_count}, mirrored={mirror_count})")
+        proto_counts = {i: sum(1 for c in chairs if c.get("proto_index", 0) == i) for i in range(4)}
+        print(f"  {len(chairs)} seats "
+              f"(orange={proto_counts[0]}+{proto_counts[1]}, "
+              f"white={proto_counts[2]}+{proto_counts[3]})")
 
         set_instancer_arrays(instancer, pos, ori, scl, idx, ids)
 
@@ -386,7 +466,7 @@ def main():
     print(f"Reduction:    {(1 - file_size/source_size)*100:.1f}%")
     if use_variants:
         print(f"Variants:     {len(variant_specs)}")
-    print(f"Prototypes:   2 (normal + X-mirrored)")
+    print(f"Prototypes:   4 (normal/orange, mirrored/orange, normal/white, mirrored/white)")
 
 
 if __name__ == "__main__":
