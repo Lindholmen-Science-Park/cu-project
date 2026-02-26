@@ -496,7 +496,7 @@ const UIControls: React.FC<UIControlsProps> = ({
                                 <div className="seat-nav-row" style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 4 }}>
                                     <input
                                         type="text"
-                                        placeholder="Seat number (e.g. 5432)"
+                                        placeholder="Seat number (e.g. 10497 (wheelchair seat))"
                                         value={seatInput}
                                         onChange={(e) => setSeatInput(e.target.value)}
                                         onKeyDown={(e) => { if (e.key === 'Enter') handleSeatNavigate(); }}

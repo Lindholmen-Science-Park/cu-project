@@ -101,6 +101,8 @@ The generated `seats_instanced.usda` is referenced by the scene at `/World/Skand
 
 Transforms each chair's local position to world space using the SeatInstancer's `ComputeLocalToWorldTransform`, so the Kit extension can navigate directly to world coordinates.
 
+**After manually adjusting the Skandinavium model** (e.g. moving/rotating the Root or the seats in Skandinavium.usda): re-run only `create_lookup.py`. It opens the composed `main_scene.usda`, so the instancer's world transform will reflect your changes and the regenerated `seats_lookup.json` will match the actual seat locations for route calculation. No need to re-run extract_chairs or generate_instancer unless you changed the source chair mesh or per-seat positions inside the instancer.
+
 ```bash
 python create_lookup.py
 ```
