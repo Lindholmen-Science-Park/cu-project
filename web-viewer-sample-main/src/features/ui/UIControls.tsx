@@ -10,7 +10,7 @@
  * its affiliates is strictly prohibited.
  */
 
-import React, { useState, useCallback } from 'react';
+import React, { useState } from 'react';
 import './UIControls.css';
 
 export type CameraType = 'first_person' | 'bird_eye';
@@ -91,7 +91,7 @@ export interface UIControlsProps {
     onCalculateRoutesToExits?: () => void;
     // Refresh current route measure (recalculate for active spot)
     onRefreshRouteMeasure?: () => void;
-    // Route measure data — shown as last menu item when spot route active
+    // Route measure data — used by floating widgets only (not shown in menu)
     routeMeasureByRouteId?: Record<string, {
         success: boolean;
         error?: string;
@@ -100,10 +100,8 @@ export interface UIControlsProps {
         distanceMetersActual?: number;
         estimatedTimeSecondsActual?: number;
     }>;
-    // Camera area traffic cost for navmesh pathfinding (cctv1_navmesh_area)
-    cctv1TrafficValue?: number;
-    onCctv1TrafficChange?: (value: number) => void;
-    // Scene switching
+    // Scene switching — list for dropdown (id = scene file or id, label = display name)
+    availableScenes?: { id: string; label: string }[];
     onSceneSwitch?: (sceneId: string) => void;
     // Camera Data Visualization
     cameraDataVisualizationActive: boolean;
@@ -112,14 +110,17 @@ export interface UIControlsProps {
     // Unified control mode (pointClick | wasd | joystick)
     controlMode: ControlMode;
     onControlModeChange: (mode: ControlMode) => void;
-    // Spot navigation (navigate-to buttons, data-driven from Kit)
+    // Spot navigation (floating FAB + status; no premade spot buttons in menu)
     navigationSpots: NavigationSpot[];
     activeSpotRouteId: string | null;
-    onSpotNavigate: (spot: NavigationSpot) => void;
-    // Spot auto-move
+    onSpotNavigate?: (spot: NavigationSpot) => void;
     movingToSpotId?: string | null;
     onSpotMoveStart?: (spot: NavigationSpot) => void;
     onSpotMoveStop?: () => void;
+    // Opens draggable "Navigate to seat" widget
+    onOpenSeatWidget?: () => void;
+    // Opens draggable "Camera pathfinding costs" widget (when Camera Data → Pathfinding is active)
+    onOpenCameraPathfindingWidget?: () => void;
     // NavMesh mode (wheelchair / walking)
     navmeshMode?: 'wheelchair' | 'walking';
     navmeshBaking?: boolean;
@@ -130,6 +131,8 @@ export interface UIControlsProps {
     // Fixed (scene) camera view — watch-only, no movement. null = off.
     activeFixedCamera: string | null;
     onFixedCameraChange: (cameraId: string | null) => void;
+    // Ordered list for Prev/Next when a scene camera is active
+    fixedCameras?: { id: string; label: string }[];
     // Camera area debug cubes
     cameraAreaCubesVisible?: boolean;
     onCameraAreaCubesToggle?: () => void;
@@ -154,6 +157,14 @@ export interface UIControlsProps {
     availableSeatingLayouts?: string[];
     onSeatingLayoutChange?: (variant: string) => void;
 }
+
+const DEFAULT_SCENES: { id: string; label: string }[] = [
+    { id: 'main_scene.usda', label: 'Main Scene' },
+    { id: 'test_scene.usda', label: 'Test Scene' },
+    { id: 'test_scene_nav_mesh.usda', label: 'Test Scene Nav Mesh' },
+    { id: 'test_scene_camera_data.usda', label: 'Test Scene Camera Data' },
+    { id: 'test_scene_interactions.usda', label: 'Test Scene Interactions' },
+];
 
 const UIControls: React.FC<UIControlsProps> = ({ 
     currentCamera, 
@@ -180,8 +191,7 @@ const UIControls: React.FC<UIControlsProps> = ({
     onCalculateRoutesToExits,
     onRefreshRouteMeasure,
     routeMeasureByRouteId = {},
-    cctv1TrafficValue = 1.0,
-    onCctv1TrafficChange,
+    availableScenes,
     onSceneSwitch,
     cameraDataVisualizationActive,
     onCameraDataVisualizationToggle,
@@ -190,10 +200,11 @@ const UIControls: React.FC<UIControlsProps> = ({
     onControlModeChange,
     navigationSpots,
     activeSpotRouteId,
-    onSpotNavigate,
     movingToSpotId,
     onSpotMoveStart,
     onSpotMoveStop,
+    onOpenSeatWidget,
+    onOpenCameraPathfindingWidget,
     navmeshMode,
     navmeshBaking,
     onNavmeshModeChange,
@@ -201,6 +212,7 @@ const UIControls: React.FC<UIControlsProps> = ({
     onPeopleToggle,
     activeFixedCamera,
     onFixedCameraChange,
+    fixedCameras = [],
     cameraAreaCubesVisible = false,
     onCameraAreaCubesToggle,
     npcTestActive,
@@ -208,9 +220,6 @@ const UIControls: React.FC<UIControlsProps> = ({
     cameraDataCalcActive = false,
     cameraDataCalcBaking = false,
     onCameraDataCalcToggle,
-    cameraCosts = {},
-    onCameraCostChange,
-    onSeatNavigate,
     activeSeatRouteId = null,
     movingToSeatId = null,
     onSeatMoveStart,
@@ -223,14 +232,8 @@ const UIControls: React.FC<UIControlsProps> = ({
     const [movementSpeed, setMovementSpeed] = useState(1.0);
     const [isEnvironmentOpen, setIsEnvironmentOpen] = useState(false);
     const [isChatOpen, setIsChatOpen] = useState(false);
-    const [seatInput, setSeatInput] = useState('');
 
-    const handleSeatNavigate = useCallback(() => {
-        const trimmed = seatInput.trim();
-        if (trimmed && onSeatNavigate) {
-            onSeatNavigate(trimmed);
-        }
-    }, [seatInput, onSeatNavigate]);
+    const scenes = availableScenes?.length ? availableScenes : DEFAULT_SCENES;
 
     
 
@@ -297,62 +300,29 @@ const UIControls: React.FC<UIControlsProps> = ({
 
                         {/* Physics Controls removed: physics auto-starts with timeline */}
 
-                        {/* Scene Switching */}
+                        {/* Scene Switching — dropdown */}
+                        {onSceneSwitch && (
                         <div className="controls-menu-section">
-                            <h3 className="controls-menu-title">Scenes</h3>
-                            <div className="controls-menu-buttons">
-                                <button
-                                    className="controls-menu-button"
-                                    onClick={() => {
-                                        try { onSceneSwitch && onSceneSwitch('main_scene.usda'); } catch {}
+                            <h3 className="controls-menu-title">Scene</h3>
+                            <select
+                                className="controls-menu-select"
+                                value=""
+                                onChange={(e) => {
+                                    const id = e.target.value;
+                                    if (id) {
+                                        try { onSceneSwitch(id); } catch {}
                                         setIsMenuOpen(false);
-                                    }}
-                                >
-                                    <div className="controls-button-icon">🏙️</div>
-                                    <span>Main Scene</span>
-                                </button>
-                                <button
-                                    className="controls-menu-button"
-                                    onClick={() => {
-                                        try { onSceneSwitch && onSceneSwitch('test_scene.usda'); } catch {}
-                                        setIsMenuOpen(false);
-                                    }}
-                                >
-                                    <div className="controls-button-icon">🧪</div>
-                                    <span>Test Scene</span>
-                                </button>
-                                <button
-                                    className="controls-menu-button"
-                                    onClick={() => {
-                                        try { onSceneSwitch && onSceneSwitch('test_scene_nav_mesh.usda'); } catch {}
-                                        setIsMenuOpen(false);
-                                    }}
-                                >
-                                    <div className="controls-button-icon">🧪</div>
-                                    <span>Test Scene Nav Mesh</span>
-                                </button>
-                                <button
-                                    className="controls-menu-button"
-                                    onClick={() => {
-                                        try { onSceneSwitch && onSceneSwitch('test_scene_camera_data.usda'); } catch {}
-                                        setIsMenuOpen(false);
-                                    }}
-                                >
-                                    <div className="controls-button-icon">🧪</div>
-                                    <span>Test Scene Camera Data</span>
-                                </button>
-                                <button
-                                    className="controls-menu-button"
-                                    onClick={() => {
-                                        try { onSceneSwitch && onSceneSwitch('test_scene_interactions.usda'); } catch {}
-                                        setIsMenuOpen(false);
-                                    }}
-                                >
-                                    <div className="controls-button-icon">🧪</div>
-                                    <span>Test Scene Interactions</span>
-                                </button>
-                            </div>
+                                    }
+                                }}
+                                aria-label="Select scene"
+                            >
+                                <option value="">Select scene…</option>
+                                {scenes.map((s) => (
+                                    <option key={s.id} value={s.id}>{s.label}</option>
+                                ))}
+                            </select>
                         </div>
+                        )}
 
                         {/* NavMesh Route Calculation */}
                         <div className="controls-menu-section">
@@ -373,30 +343,6 @@ const UIControls: React.FC<UIControlsProps> = ({
                                     </span>
                                 </button>
                             </div>
-                            <div className="controls-menu-subsection">
-                                <h4 className="controls-subtitle">CCTV1 Area Traffic (path cost)</h4>
-                                <div className="fog-control">
-                                    <div className="fog-slider-container">
-                                        <input
-                                            type="range"
-                                            min="1"
-                                            max="15"
-                                            step="0.5"
-                                            value={cctv1TrafficValue ?? 1.0}
-                                            onChange={(e) => onCctv1TrafficChange?.(parseFloat(e.target.value))}
-                                            className="fog-slider"
-                                        />
-                                        <div className="fog-display">
-                                            <span className="fog-value">{(cctv1TrafficValue ?? 1.0).toFixed(1)}</span>
-                                            <span className="fog-label">
-                                                {(cctv1TrafficValue ?? 1.0) <= 2 ? 'Light' :
-                                                 (cctv1TrafficValue ?? 1.0) <= 7 ? 'Medium' : 'Heavy'}
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
                             {/* NavMesh mode toggle (wheelchair / walking) */}
                             <h4 className="controls-subtitle" style={{ marginTop: 8 }}>Accessibility Mode</h4>
                             <div className="navmesh-mode-toggle">
@@ -418,30 +364,6 @@ const UIControls: React.FC<UIControlsProps> = ({
                             {navmeshBaking && (
                                 <div className="navmesh-baking-indicator">Rebaking NavMesh...</div>
                             )}
-
-                            {/* Navigate-to spot buttons (data-driven) */}
-                            <h4 className="controls-subtitle" style={{ marginTop: 8 }}>Navigate to</h4>
-                            <div className="controls-menu-buttons">
-                                {navigationSpots.map((spot) => {
-                                    const isActive = activeSpotRouteId === spot.id;
-                                    return (
-                                        <button
-                                            key={spot.id}
-                                            className={`controls-menu-button ${isActive ? 'active' : ''}`}
-                                            onClick={() => {
-                                                onSpotNavigate(spot);
-                                            }}
-                                        >
-                                            <div className="controls-button-icon">
-                                                {isActive ? '⏹️' : spot.icon}
-                                            </div>
-                                            <span>
-                                                {isActive ? `Stop ${spot.label}` : spot.label}
-                                            </span>
-                                        </button>
-                                    );
-                                })}
-                            </div>
 
                             {/* Seating layout variant selector */}
                             {onSeatingLayoutChange && availableSeatingLayouts.length > 1 && (
@@ -473,7 +395,7 @@ const UIControls: React.FC<UIControlsProps> = ({
                                 </button>
                             )}
 
-                            {/* Calculate routes to exits — opens widget with player → nearest exit points (top 5) */}
+                            {/* Calculate routes to exits — opens draggable widget */}
                             {onCalculateRoutesToExits != null && (
                                 <button
                                     className="controls-menu-button"
@@ -485,66 +407,16 @@ const UIControls: React.FC<UIControlsProps> = ({
                                 </button>
                             )}
 
-                            {/* Seat navigation by number */}
-                            {onSeatNavigate && (
-                            <>
-                                <h4 className="controls-subtitle" style={{ marginTop: 8 }}>Navigate to Seat</h4>
-                                <div className="seat-nav-row" style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 4 }}>
-                                    <input
-                                        type="text"
-                                        placeholder="Seat number (e.g. 5432)"
-                                        value={seatInput}
-                                        onChange={(e) => setSeatInput(e.target.value)}
-                                        onKeyDown={(e) => { if (e.key === 'Enter') handleSeatNavigate(); }}
-                                        style={{
-                                            flex: 1,
-                                            padding: '6px 10px',
-                                            borderRadius: 6,
-                                            border: '1px solid rgba(255,255,255,0.2)',
-                                            background: 'rgba(0,0,0,0.3)',
-                                            color: '#fff',
-                                            fontSize: '0.85rem',
-                                        }}
-                                    />
-                                    <button
-                                        className={`controls-menu-button ${activeSeatRouteId ? 'active' : ''}`}
-                                        onClick={handleSeatNavigate}
-                                        style={{ minWidth: 'auto', padding: '6px 12px' }}
-                                    >
-                                        <span>{activeSeatRouteId ? '⏹️ Stop' : 'Go'}</span>
-                                    </button>
-                                </div>
-                                {activeSeatRouteId && (
-                                    <div style={{
-                                        fontSize: '0.75rem',
-                                        color: activeSeatRouteId.startsWith('not_found:') || activeSeatRouteId.startsWith('not_available:')
-                                            ? '#ff6b6b'
-                                            : 'rgba(255,255,255,0.6)',
-                                        marginTop: 4,
-                                    }}>
-                                        {activeSeatRouteId.startsWith('not_found:')
-                                            ? `Seat ${activeSeatRouteId.replace('not_found:', '')} does not exist`
-                                            : activeSeatRouteId.startsWith('not_available:')
-                                            ? `Seat ${activeSeatRouteId.replace('not_available:', '')} is not available`
-                                            : `Route to seat ${activeSeatRouteId}`}
-                                    </div>
-                                )}
-                                {activeSeatRouteId && !activeSeatRouteId.includes(':') && routeMeasureEnabled && (() => {
-                                    const m = routeMeasureByRouteId['seat_nav'];
-                                    if (!m?.success) return null;
-                                    const hasDistance = (m.distanceMetersBase > 0) || ((m.distanceMetersActual ?? 0) > 0);
-                                    if (!hasDistance) return null;
-                                    const fmt = (n: number) => (n < 10 ? n.toFixed(1) : Math.round(n).toString());
-                                    return (
-                                        <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.6)', marginTop: 2 }}>
-                                            {fmt(m.distanceMetersBase)} m · ~{fmt(m.estimatedTimeSecondsBase)} s
-                                            {m.distanceMetersActual != null && Math.abs((m.distanceMetersActual ?? 0) - m.distanceMetersBase) > 0.05 && (
-                                                <span style={{ opacity: 0.7 }}> (crowd: ~{fmt(m.estimatedTimeSecondsActual ?? 0)} s)</span>
-                                            )}
-                                        </div>
-                                    );
-                                })()}
-                            </>
+                            {/* Navigate to seat — opens draggable seat widget */}
+                            {onOpenSeatWidget != null && (
+                                <button
+                                    className="controls-menu-button"
+                                    onClick={() => { onOpenSeatWidget(); setIsMenuOpen(false); }}
+                                    style={{ marginTop: 6 }}
+                                >
+                                    <div className="controls-button-icon">💺</div>
+                                    <span>Navigate to seat</span>
+                                </button>
                             )}
                         </div>
 
@@ -605,7 +477,7 @@ const UIControls: React.FC<UIControlsProps> = ({
                                     <div className="controls-button-icon">
                                         {npcTestActive ? 'Stop' : 'Walk'}
                                     </div>
-                                    <span>{npcTestActive ? 'Stop NPC' : 'Start NPC Walk'}</span>
+                                    <span>{npcTestActive ? 'Stop NPC' : 'Start NPC'}</span>
                                 </button>
                             </div>
                         </div>
@@ -899,38 +771,15 @@ const UIControls: React.FC<UIControlsProps> = ({
                             <p className="controls-menu-hint">
                                 Camera coverage areas affect shortest-path calculation. Requires rebake.
                             </p>
-
-                            {cameraDataCalcActive && onCameraCostChange && (
-                            <div className="controls-menu-subsection" style={{ marginTop: 8 }}>
-                                <h4 className="controls-subtitle">Per-Camera Traffic Cost</h4>
-                                {[
-                                    { area: 'camera_vip_entrance_area', label: 'VIP Entrance' },
-                                    { area: 'camera_main_entrance_exit_area', label: 'Main Exit' },
-                                    { area: 'camera_main_entrance_entry_area', label: 'Main Entry' },
-                                ].map(({ area, label }) => (
-                                    <div key={area} className="fog-control" style={{ marginBottom: 4 }}>
-                                        <span className="controls-subtitle" style={{ fontSize: '0.75rem', marginBottom: 2 }}>{label}</span>
-                                        <div className="fog-slider-container">
-                                            <input
-                                                type="range"
-                                                min="1"
-                                                max="15"
-                                                step="0.5"
-                                                value={cameraCosts[area] ?? 1.0}
-                                                onChange={(e) => onCameraCostChange(area, parseFloat(e.target.value))}
-                                                className="fog-slider"
-                                            />
-                                            <div className="fog-display">
-                                                <span className="fog-value">{(cameraCosts[area] ?? 1.0).toFixed(1)}</span>
-                                                <span className="fog-label">
-                                                    {(cameraCosts[area] ?? 1.0) <= 2 ? 'Light' :
-                                                     (cameraCosts[area] ?? 1.0) <= 7 ? 'Medium' : 'Heavy'}
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
+                            {cameraDataCalcActive && onOpenCameraPathfindingWidget != null && (
+                                <button
+                                    className="controls-menu-button"
+                                    onClick={() => { onOpenCameraPathfindingWidget(); setIsMenuOpen(false); }}
+                                    style={{ marginTop: 8 }}
+                                >
+                                    <div className="controls-button-icon">📊</div>
+                                    <span>Pathfinding costs…</span>
+                                </button>
                             )}
                         </div>
                         )}
@@ -966,35 +815,58 @@ const UIControls: React.FC<UIControlsProps> = ({
                             </div>
                         </div>
 
-                        {/* Route measure — last item: clearly visible when a spot route is active */}
-                        {activeSpotRouteId && routeMeasureEnabled && (() => {
-                            const m = routeMeasureByRouteId[activeSpotRouteId];
-                            if (!m?.success) return null;
-                            const hasDistance = (m.distanceMetersBase > 0) || ((m.distanceMetersActual ?? 0) > 0);
-                            if (!hasDistance) return null;
-                            const fmt = (n: number) => (n < 10 ? n.toFixed(1) : Math.round(n).toString());
-                            return (
-                                <div className="controls-menu-section route-measure-last">
-                                    <h3 className="controls-menu-title">Route measure</h3>
-                                    <div className="route-measure-row">
-                                        <span className="route-measure-label">Distance</span>
-                                        <span className="route-measure-value">{fmt(m.distanceMetersBase)} m</span>
-                                    </div>
-                                    <div className="route-measure-row">
-                                        <span className="route-measure-label">Est. time</span>
-                                        <span className="route-measure-value">~{fmt(m.estimatedTimeSecondsBase)} s</span>
-                                    </div>
-                                    {m.distanceMetersActual != null && Math.abs((m.distanceMetersActual ?? 0) - m.distanceMetersBase) > 0.05 && (
-                                        <div className="route-measure-row route-measure-actual">
-                                            <span className="route-measure-label">With crowd</span>
-                                            <span className="route-measure-value">~{fmt(m.estimatedTimeSecondsActual ?? 0)} s</span>
-                                        </div>
-                                    )}
-                                </div>
-                            );
-                        })()}
-
                     </div>
+                </div>
+            )}
+
+            {/* Fixed camera bar — when viewing a scene camera: Prev / Next / Back to first person */}
+            {activeFixedCamera && activeFixedCamera !== '' && fixedCameras.length > 0 && (
+                <div className="fixed-camera-bar">
+                    <button
+                        type="button"
+                        className="fixed-camera-bar-btn"
+                        onClick={() => {
+                            const idx = fixedCameras.findIndex((c) => c.id === activeFixedCamera);
+                            const prevIdx = idx <= 0 ? fixedCameras.length - 1 : idx - 1;
+                            onFixedCameraChange(fixedCameras[prevIdx].id);
+                        }}
+                        title="Previous camera"
+                    >
+                        ‹ Prev
+                    </button>
+                    <span className="fixed-camera-bar-label">
+                        {fixedCameras.find((c) => c.id === activeFixedCamera)?.label ?? activeFixedCamera}
+                    </span>
+                    <button
+                        type="button"
+                        className="fixed-camera-bar-btn"
+                        onClick={() => {
+                            const idx = fixedCameras.findIndex((c) => c.id === activeFixedCamera);
+                            const nextIdx = idx < 0 || idx >= fixedCameras.length - 1 ? 0 : idx + 1;
+                            onFixedCameraChange(fixedCameras[nextIdx].id);
+                        }}
+                        title="Next camera"
+                    >
+                        Next ›
+                    </button>
+                    {onCameraAreaCubesToggle && (
+                        <button
+                            type="button"
+                            className={`fixed-camera-bar-btn ${cameraAreaCubesVisible ? 'active' : ''}`}
+                            onClick={onCameraAreaCubesToggle}
+                            title={cameraAreaCubesVisible ? 'Hide camera coverage areas' : 'Show camera coverage areas'}
+                        >
+                            {cameraAreaCubesVisible ? 'Hide areas' : 'Show areas'}
+                        </button>
+                    )}
+                    <button
+                        type="button"
+                        className="fixed-camera-bar-btn fixed-camera-bar-back"
+                        onClick={() => onFixedCameraChange(null)}
+                        title="Back to first person"
+                    >
+                        Back to first person
+                    </button>
                 </div>
             )}
 

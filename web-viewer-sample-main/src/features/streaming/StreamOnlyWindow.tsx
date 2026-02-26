@@ -272,6 +272,174 @@ const ExitsWidget: React.FC<{
     );
 };
 
+/** Draggable seat navigation widget: input seat number, Go/Stop, status, optional route measure */
+const SeatNavigateWidget: React.FC<{
+    onClose: () => void;
+    onSeatNavigate: (seatNumber: string) => void;
+    activeSeatRouteId: string | null;
+    movingToSeatId: string | null;
+    onSeatMoveStart: () => void;
+    onSeatMoveStop: () => void;
+    routeMeasure?: { success: boolean; distanceMetersBase: number; estimatedTimeSecondsBase: number; distanceMetersActual?: number; estimatedTimeSecondsActual?: number };
+    routeMeasureEnabled: boolean;
+    onRefreshRouteMeasure?: () => void;
+}> = ({ onClose, onSeatNavigate, activeSeatRouteId, movingToSeatId, onSeatMoveStart, onSeatMoveStop, routeMeasure, routeMeasureEnabled, onRefreshRouteMeasure }) => {
+    const [pos, setPos] = useState({ x: 80, y: 180 });
+    const [dragging, setDragging] = useState(false);
+    const [seatInput, setSeatInput] = useState('');
+    const dragStartRef = useRef({ mouseX: 0, mouseY: 0, posX: 0, posY: 0 });
+
+    useEffect(() => {
+        if (!dragging) return;
+        const onMove = (e: MouseEvent) => {
+            const { mouseX, mouseY, posX, posY } = dragStartRef.current;
+            setPos({ x: posX + (e.clientX - mouseX), y: posY + (e.clientY - mouseY) });
+        };
+        const onUp = () => setDragging(false);
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onUp);
+        return () => { window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
+    }, [dragging]);
+
+    const onHeaderMouseDown = (e: React.MouseEvent) => {
+        if ((e.target as HTMLElement).closest('button') || (e.target as HTMLElement).closest('input')) return;
+        dragStartRef.current = { mouseX: e.clientX, mouseY: e.clientY, posX: pos.x, posY: pos.y };
+        setDragging(true);
+    };
+
+    const handleGo = () => {
+        const trimmed = seatInput.trim();
+        if (trimmed) onSeatNavigate(trimmed);
+    };
+
+    const fmt = (n: number) => (n < 10 ? n.toFixed(1) : Math.round(n).toString());
+    const isMoving = !!movingToSeatId;
+    const hasValidRoute = activeSeatRouteId && !activeSeatRouteId.includes(':');
+
+    return (
+        <div style={{ position: 'absolute', left: pos.x, top: pos.y, zIndex: 1100, minWidth: 260, maxWidth: 320, background: 'rgba(0,0,0,0.75)', borderRadius: 10, color: '#fff', fontSize: 13, backdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.2)', boxShadow: '0 4px 20px rgba(0,0,0,0.4)' }}>
+            <div role="button" tabIndex={0} onMouseDown={onHeaderMouseDown} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.1)', cursor: dragging ? 'grabbing' : 'grab', userSelect: 'none' }} title="Drag to move">
+                <strong>Navigate to seat</strong>
+                <button type="button" onClick={onClose} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.7)', cursor: 'pointer', fontSize: 18, padding: '0 4px' }}>×</button>
+            </div>
+            <div style={{ padding: '12px' }}>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
+                    <input
+                        type="text"
+                        placeholder="Seat number (e.g. 5432)"
+                        value={seatInput}
+                        onChange={(e) => setSeatInput(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === 'Enter') handleGo(); }}
+                        style={{ flex: 1, padding: '8px 10px', borderRadius: 6, border: '1px solid rgba(255,255,255,0.2)', background: 'rgba(0,0,0,0.3)', color: '#fff', fontSize: '0.9rem' }}
+                    />
+                    <button
+                        type="button"
+                        onClick={() => hasValidRoute ? onSeatNavigate(activeSeatRouteId!) : handleGo()}
+                        style={{ padding: '8px 14px', borderRadius: 6, border: '1px solid rgba(255,255,255,0.3)', background: hasValidRoute ? 'rgba(244,67,54,0.4)' : 'rgba(76,175,80,0.4)', color: '#fff', cursor: 'pointer', fontWeight: 600 }}
+                    >
+                        {hasValidRoute ? 'Stop' : 'Go'}
+                    </button>
+                </div>
+                {activeSeatRouteId && (
+                    <div style={{ fontSize: '0.8rem', color: activeSeatRouteId.startsWith('not_found:') || activeSeatRouteId.startsWith('not_available:') ? '#ff6b6b' : 'rgba(255,255,255,0.8)', marginBottom: 6 }}>
+                        {activeSeatRouteId.startsWith('not_found:') ? `Seat ${activeSeatRouteId.replace('not_found:', '')} does not exist` :
+                         activeSeatRouteId.startsWith('not_available:') ? `Seat ${activeSeatRouteId.replace('not_available:', '')} is not available` : `Route to seat ${activeSeatRouteId}`}
+                    </div>
+                )}
+                {hasValidRoute && routeMeasureEnabled && routeMeasure?.success && (routeMeasure.distanceMetersBase > 0 || (routeMeasure.distanceMetersActual ?? 0) > 0) && (
+                    <div style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.7)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <span>{fmt(routeMeasure.distanceMetersBase)} m · ~{fmt(routeMeasure.estimatedTimeSecondsBase)} s{routeMeasure.distanceMetersActual != null && Math.abs((routeMeasure.distanceMetersActual ?? 0) - routeMeasure.distanceMetersBase) > 0.05 ? ` (crowd: ~${fmt(routeMeasure.estimatedTimeSecondsActual ?? 0)} s)` : ''}</span>
+                        {onRefreshRouteMeasure && <button type="button" onClick={onRefreshRouteMeasure} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.7)', cursor: 'pointer', fontSize: 14 }} title="Recalculate">↻</button>}
+                    </div>
+                )}
+                {hasValidRoute && (
+                    <button type="button" onClick={() => isMoving ? onSeatMoveStop() : onSeatMoveStart()} style={{ marginTop: 8, width: '100%', padding: '8px 12px', borderRadius: 8, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 600, color: '#fff', background: isMoving ? 'rgba(244,67,54,0.7)' : 'rgba(76,175,80,0.7)' }}>
+                        {isMoving ? '⏹ Stop moving' : `🚶 Move to seat ${activeSeatRouteId}`}
+                    </button>
+                )}
+            </div>
+        </div>
+    );
+};
+
+/** Draggable camera pathfinding costs widget: CCTV1 + per-camera sliders (when Camera Data → Pathfinding is active) */
+const CameraPathfindingWidget: React.FC<{
+    onClose: () => void;
+    cctv1TrafficValue: number;
+    onCctv1TrafficChange: (value: number) => void;
+    cameraCosts: Record<string, number>;
+    onCameraCostChange: (areaName: string, cost: number) => void;
+    cameraDataCalcActive: boolean;
+    cameraDataCalcBaking: boolean;
+    onCameraDataCalcToggle: () => void;
+}> = ({ onClose, cctv1TrafficValue, onCctv1TrafficChange, cameraCosts, onCameraCostChange, cameraDataCalcActive, cameraDataCalcBaking, onCameraDataCalcToggle }) => {
+    const [pos, setPos] = useState({ x: 320, y: 60 });
+    const [dragging, setDragging] = useState(false);
+    const dragStartRef = useRef({ mouseX: 0, mouseY: 0, posX: 0, posY: 0 });
+
+    useEffect(() => {
+        if (!dragging) return;
+        const onMove = (e: MouseEvent) => {
+            const { mouseX, mouseY, posX, posY } = dragStartRef.current;
+            setPos({ x: posX + (e.clientX - mouseX), y: posY + (e.clientY - mouseY) });
+        };
+        const onUp = () => setDragging(false);
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onUp);
+        return () => { window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
+    }, [dragging]);
+
+    const onHeaderMouseDown = (e: React.MouseEvent) => {
+        if ((e.target as HTMLElement).closest('button') || (e.target as HTMLElement).closest('input')) return;
+        dragStartRef.current = { mouseX: e.clientX, mouseY: e.clientY, posX: pos.x, posY: pos.y };
+        setDragging(true);
+    };
+
+    const areas = [
+        { area: 'cctv1_navmesh_area', label: 'CCTV1 Area Traffic' },
+        { area: 'camera_vip_entrance_area', label: 'VIP Entrance' },
+        { area: 'camera_main_entrance_exit_area', label: 'Main Exit' },
+        { area: 'camera_main_entrance_entry_area', label: 'Main Entry' },
+    ] as const;
+
+    return (
+        <div style={{ position: 'absolute', left: pos.x, top: pos.y, zIndex: 1100, minWidth: 260, maxWidth: 320, background: 'rgba(0,0,0,0.75)', borderRadius: 10, color: '#fff', fontSize: 13, backdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.2)', boxShadow: '0 4px 20px rgba(0,0,0,0.4)' }}>
+            <div role="button" tabIndex={0} onMouseDown={onHeaderMouseDown} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.1)', cursor: dragging ? 'grabbing' : 'grab', userSelect: 'none' }} title="Drag to move">
+                <strong>Pathfinding costs</strong>
+                <button type="button" onClick={onClose} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.7)', cursor: 'pointer', fontSize: 18, padding: '0 4px' }}>×</button>
+            </div>
+            <div style={{ padding: '12px' }}>
+                {areas.map(({ area, label }) => {
+                    const value = area === 'cctv1_navmesh_area' ? cctv1TrafficValue : (cameraCosts[area] ?? 1.0);
+                    const onChange = area === 'cctv1_navmesh_area' ? onCctv1TrafficChange : (v: number) => onCameraCostChange(area, v);
+                    return (
+                        <div key={area} style={{ marginBottom: 10 }}>
+                            <div style={{ fontSize: '0.75rem', marginBottom: 4, color: 'rgba(255,255,255,0.85)' }}>{label}</div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                <input type="range" min={1} max={15} step={0.5} value={value} onChange={(e) => onChange(parseFloat(e.target.value))} style={{ flex: 1 }} />
+                                <span style={{ minWidth: 28, fontSize: '0.8rem' }}>{value.toFixed(1)}</span>
+                                <span style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.6)' }}>{value <= 2 ? 'Light' : value <= 7 ? 'Medium' : 'Heavy'}</span>
+                            </div>
+                        </div>
+                    );
+                })}
+                {cameraDataCalcBaking && <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.7)', marginTop: 4 }}>Rebaking NavMesh…</div>}
+                <div style={{ marginTop: 12, display: 'flex', gap: 8 }}>
+                    <button type="button" disabled={cameraDataCalcBaking} onClick={onCameraDataCalcToggle} style={{ padding: '6px 12px', borderRadius: 6, border: '1px solid rgba(255,255,255,0.3)', background: cameraDataCalcActive ? 'rgba(76,175,80,0.3)' : 'rgba(255,255,255,0.1)', color: '#fff', cursor: cameraDataCalcBaking ? 'not-allowed' : 'pointer', fontSize: 12 }}>
+                        {cameraDataCalcActive ? 'Pathfinding ON' : 'Pathfinding OFF'}
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+const FIXED_CAMERAS = [
+    { id: 'camera_vip_entrance', label: 'VIP Entrance' },
+    { id: 'camera_main_entrance_exit', label: 'Main Exit' },
+    { id: 'camera_main_entrance_entry', label: 'Main Entry' },
+];
+
 const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [streamReady, setStreamReady] = useState(false);
     const [loadingText, setLoadingText] = useState(
@@ -326,6 +494,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [routeMeasureEnabled, setRouteMeasureEnabled] = useState(true); // toggle: calculate/show route measure for "move to x"
     // Routes to exits widget (player -> exit list; best on top)
     const [exitsWidgetOpen, setExitsWidgetOpen] = useState(false);
+    const [seatWidgetOpen, setSeatWidgetOpen] = useState(false);
+    const [cameraPathfindingWidgetOpen, setCameraPathfindingWidgetOpen] = useState(false);
     const [exitsResults, setExitsResults] = useState<Array<{
         exitRef: string | number[];
         exitId: string;
@@ -1061,11 +1231,12 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         console.log(`Camera area cubes ${newState ? 'shown' : 'hidden'}`);
     }, [cameraAreaCubesVisible]);
 
-    // Camera data affects navmesh calculations toggle
+    // Camera data affects navmesh calculations toggle; open pathfinding widget when turning on
     const handleCameraDataCalcToggle = useCallback(() => {
         if (cameraDataCalcBaking) return;
         const newState = !cameraDataCalcActive;
         setCameraDataCalcActive(newState);
+        if (newState) setCameraPathfindingWidgetOpen(true);
         (window as any).sendCustomMessage?.('cameraDataCalcToggle', { active: newState });
         console.log(`Camera data calc ${newState ? 'activated' : 'deactivated'}`);
     }, [cameraDataCalcActive, cameraDataCalcBaking]);
@@ -1517,6 +1688,12 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         setMovingToSeatId(null);
         console.log(`Seat auto-move stopped: seat ${seatNum}`);
     }, [movingToSeatId]);
+
+    // Re-request seat route to refresh distance/time measure
+    const handleRefreshSeatRouteMeasure = useCallback(() => {
+        if (!activeSeatRouteId || activeSeatRouteId.includes(':')) return;
+        try { (window as any).sendCustomMessage?.('seatNavigate', { seatNumber: activeSeatRouteId }); } catch {}
+    }, [activeSeatRouteId]);
 
     // Switch seating layout variant on the USD stage
     const handleSeatingLayoutChange = useCallback((variant: string) => {
@@ -1971,6 +2148,33 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     />
                 )}
 
+                {seatWidgetOpen && (
+                    <SeatNavigateWidget
+                        onClose={() => setSeatWidgetOpen(false)}
+                        onSeatNavigate={handleSeatNavigate}
+                        activeSeatRouteId={activeSeatRouteId}
+                        movingToSeatId={movingToSeatId}
+                        onSeatMoveStart={handleSeatMoveStart}
+                        onSeatMoveStop={handleSeatMoveStop}
+                        routeMeasure={routeMeasureByRouteId['seat_nav']}
+                        routeMeasureEnabled={routeMeasureEnabled}
+                        onRefreshRouteMeasure={handleRefreshSeatRouteMeasure}
+                    />
+                )}
+
+                {cameraPathfindingWidgetOpen && (
+                    <CameraPathfindingWidget
+                        onClose={() => setCameraPathfindingWidgetOpen(false)}
+                        cctv1TrafficValue={cctv1TrafficValue}
+                        onCctv1TrafficChange={handleCctv1TrafficChange}
+                        cameraCosts={cameraCosts}
+                        onCameraCostChange={handleCameraCostChange}
+                        cameraDataCalcActive={cameraDataCalcActive}
+                        cameraDataCalcBaking={cameraDataCalcBaking}
+                        onCameraDataCalcToggle={handleCameraDataCalcToggle}
+                    />
+                )}
+
                 {/* Screen-space overlay for iBox_* anchors */}
                 {/* Interaction boxes: hidden during scene load to avoid showing stale/transient boxes */}
                 <InteractionBoxesOverlay update={sceneLoading ? null : uiInteractionBoxes} videoElementId="remote-video" />
@@ -2111,9 +2315,10 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onCalculateRoutesToExits={handleCalculateRoutesToExits}
                     routeMeasureByRouteId={routeMeasureByRouteId}
                     onRefreshRouteMeasure={handleRefreshRouteMeasure}
-                    cctv1TrafficValue={cctv1TrafficValue}
-                    onCctv1TrafficChange={handleCctv1TrafficChange}
                     onSceneSwitch={handleSceneSwitch}
+                    fixedCameras={FIXED_CAMERAS}
+                    onOpenSeatWidget={() => setSeatWidgetOpen(true)}
+                    onOpenCameraPathfindingWidget={() => setCameraPathfindingWidgetOpen(true)}
                     cameraDataVisualizationActive={cameraDataVisualizationActive}
                     onCameraDataVisualizationToggle={handleCameraDataVisualizationToggle}
                     cameraDataStats={cameraDataStats}
