@@ -25,7 +25,6 @@ HEATMAP_FPS = 5.0
 HEATMAP_DECAY = 0.92
 HEATMAP_ADD_SCALE = 2.0
 HEATMAP_GAUSSIAN_SIGMA = 1.5
-SCALE = 1
 HEATMAP_GAMMA = 0.6
 HEATMAP_BG_BRIGHTNESS = 0.2
 PLAY_EVERY_NTH = 1
@@ -112,35 +111,6 @@ def load_detection_frames_from_data(messages: List[Any]) -> Tuple[List[int], Dic
     return sorted(by_ts.keys()), dict(by_ts)
 
 
-def _focal_point_from_detections(frames: Dict[int, List[Tuple[float, float]]]) -> Tuple[float, float]:
-    all_xy = []
-    for pts in frames.values():
-        all_xy.extend(pts)
-    if not all_xy:
-        return (0.0, 0.0)
-    sum_x = sum(p[0] for p in all_xy)
-    sum_y = sum(p[1] for p in all_xy)
-    return (sum_x / len(all_xy), sum_y / len(all_xy))
-
-
-def _bounds_from_detections(
-    frames: Dict[int, List[Tuple[float, float]]],
-    focal: Tuple[float, float],
-) -> Tuple[float, float, float, float]:
-    all_rx = []
-    all_ry = []
-    for pts in frames.values():
-        for (x, y) in pts:
-            all_rx.append((x - focal[0]) * SCALE)
-            all_ry.append((y - focal[1]) * SCALE)
-    if not all_rx:
-        extent = 200.0
-        return (-extent, extent, -extent, extent)
-    min_rx, max_rx = min(all_rx), max(all_rx)
-    min_ry, max_ry = min(all_ry), max(all_ry)
-    pad_x = max(15.0, (max_rx - min_rx) * 0.15)
-    pad_y = max(15.0, (max_ry - min_ry) * 0.15)
-    return (min_rx - pad_x, max_rx + pad_x, min_ry - pad_y, max_ry + pad_y)
 
 
 def _gaussian_kernel(sigma: float, half_size: int) -> np.ndarray:
@@ -167,22 +137,32 @@ def _get_cached_kernel(sigma: float) -> np.ndarray:
 def _add_detections_to_grid(
     grid: np.ndarray,
     points: List[Tuple[float, float]],
-    focal: Tuple[float, float],
-    bounds: Tuple[float, float, float, float],
+    bbox: Tuple[float, float, float, float],
+    detection_map: Optional[Dict],
     add_scale: float,
     sigma: float,
 ) -> None:
-    min_rx, max_rx, min_ry, max_ry = bounds
-    span_x = max(max_rx - min_rx, 1.0)
-    span_y = max(max_ry - min_ry, 1.0)
-    w, h = grid.shape[0], grid.shape[1]
+    """Map each detection (x,y) to world position via raycasted detection_map,
+    then place it in the correct grid cell based on the footprint bbox."""
+    from .camera_footprint import map_detection_to_world
+
+    min_x, max_x, min_z, max_z = bbox
+    span_x = max(max_x - min_x, 1.0)
+    span_z = max(max_z - min_z, 1.0)
+    h, w = grid.shape
     kernel = _get_cached_kernel(sigma)
     kh, kw = kernel.shape
-    for (x, y) in points:
-        rx = (x - focal[0]) * SCALE
-        ry = (y - focal[1]) * SCALE
-        u = (rx - min_rx) / span_x
-        v = (ry - min_ry) / span_y
+
+    for (det_x, det_y) in points:
+        if detection_map is None:
+            continue
+        world_pos = map_detection_to_world(det_x, det_y, detection_map)
+        if world_pos is None:
+            continue
+        wx, _, wz = world_pos
+
+        u = (wx - min_x) / span_x
+        v = (wz - min_z) / span_z
         if u < 0 or u > 1 or v < 0 or v > 1:
             continue
         cx = int(u * (w - 1))
@@ -355,8 +335,8 @@ _heatmap_state = {
     "accum": 0.0,
     "dt_target": 1.0 / HEATMAP_FPS,
     "grid": None,
-    "focal_point": (0.0, 0.0),
-    "bounds": (-200.0, 200.0, -200.0, 200.0),
+    "bbox": None,
+    "detection_map": None,
     "playing": False,
     "camera_id": None,
     "heatmap_prim_path": None,
@@ -370,6 +350,7 @@ def start_heatmap(
     camera_id: str = "camera_main_entrance_exit",
     footprint: Optional[Dict] = None,
     texture_dir: Optional[Path] = None,
+    detection_map: Optional[Dict] = None,
 ) -> None:
     global _heatmap_subscription
     stage = omni.usd.get_context().get_stage()
@@ -393,16 +374,13 @@ def start_heatmap(
 
     hull_mask = _build_hull_mask(hull_xz, bbox, HEATMAP_GRID_W, HEATMAP_GRID_H)
 
-    focal = _focal_point_from_detections(frames)
-    bounds = _bounds_from_detections(frames, focal)
-
     _heatmap_state["timestamps"] = timestamps
     _heatmap_state["frames"] = frames
     _heatmap_state["idx"] = 0
     _heatmap_state["accum"] = 0.0
     _heatmap_state["grid"] = np.zeros((HEATMAP_GRID_H, HEATMAP_GRID_W), dtype=np.float64)
-    _heatmap_state["focal_point"] = focal
-    _heatmap_state["bounds"] = bounds
+    _heatmap_state["bbox"] = bbox
+    _heatmap_state["detection_map"] = detection_map
     _heatmap_state["playing"] = True
     _heatmap_state["camera_id"] = camera_id
     _heatmap_state["heatmap_prim_path"] = hp
@@ -412,7 +390,8 @@ def start_heatmap(
     _heatmap_subscription = app.get_update_event_stream().create_subscription_to_pop(
         _heatmap_on_update, name="HeatmapPlayback"
     )
-    print(f"[Heatmap] Started: {len(timestamps)} frames, prim={hp}")
+    print(f"[Heatmap] Started: {len(timestamps)} frames, prim={hp}, "
+          f"detection_map={'yes' if detection_map else 'NO'}")
 
 
 def stop_heatmap() -> None:
@@ -434,6 +413,8 @@ def stop_heatmap() -> None:
             print(f"[Heatmap] Error removing prim: {e}")
 
     _heatmap_state["grid"] = None
+    _heatmap_state["bbox"] = None
+    _heatmap_state["detection_map"] = None
     _heatmap_state["camera_id"] = None
     _heatmap_state["heatmap_prim_path"] = None
     _heatmap_state["hull_mask"] = None
@@ -453,8 +434,8 @@ def _heatmap_on_update(e) -> None:
     _heatmap_state["accum"] = 0.0
     timestamps = _heatmap_state["timestamps"]
     grid = _heatmap_state["grid"]
-    focal = _heatmap_state["focal_point"]
-    bounds = _heatmap_state["bounds"]
+    bbox = _heatmap_state["bbox"]
+    detection_map = _heatmap_state["detection_map"]
 
     for _ in range(FRAMES_PER_TICK):
         idx = _heatmap_state["idx"]
@@ -465,7 +446,7 @@ def _heatmap_on_update(e) -> None:
         t = timestamps[idx]
         grid *= HEATMAP_DECAY
         points = _heatmap_state["frames"].get(t, [])
-        _add_detections_to_grid(grid, points, focal, bounds,
+        _add_detections_to_grid(grid, points, bbox, detection_map,
                                 HEATMAP_ADD_SCALE, HEATMAP_GAUSSIAN_SIGMA)
 
     rgb = _grid_to_display_colors(grid, hull_mask=_heatmap_state.get("hull_mask"))
@@ -486,6 +467,7 @@ def main(
     heatmap_prim_path: Optional[str] = None,
     texture_dir: Optional[Path] = None,
     footprint: Optional[Dict] = None,
+    detection_map: Optional[Dict] = None,
 ) -> None:
     """Entry point: load detections and start heatmap playback."""
     if data_source is not None:
@@ -506,4 +488,5 @@ def main(
         camera_id=camera_id,
         footprint=footprint,
         texture_dir=texture_dir,
+        detection_map=detection_map,
     )
