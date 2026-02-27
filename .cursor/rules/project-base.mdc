@@ -7,7 +7,8 @@ alwaysApply: true
 
 **Topic guides (read when relevant):**
 - **NavMesh areas, pathfinding, cost modifiers, bake orchestrator** → `.cursor/rules/topics/navmesh-areas.mdc`
-- **Cameras, frustum scanning, camera-based NavMesh areas, frontend camera UI** → `.cursor/rules/topics/cameras.mdc`
+- **Camera NavMesh areas, frustum ground footprints, camera cost sliders** → `.cursor/rules/topics/camera_navmesh_areas.mdc`
+- **Camera data visualization (heatmap, sphere tracker, web UI toggles)** → `.cursor/rules/topics/camera_data_visualization.mdc`
 - **Incidents, NavMesh-blocking obstacles, size presets** → `.cursor/rules/topics/incidents.mdc`
 - **Stage initialization flow, loading.phase, readyForPlayer, scene.loaded** → `.cursor/rules/topics/stage-init.mdc`
 - **Route measurement (distance/time, move-to-x, routes to exits)** → `.cursor/rules/topics/route-measurement.mdc` — lives in `younite.navmesh_route_extension`; uses only same extension’s navmesh scripts; extension uses `younite.messaging_core_extension` for outbound events.

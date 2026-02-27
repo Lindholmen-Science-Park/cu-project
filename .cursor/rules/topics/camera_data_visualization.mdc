@@ -1,0 +1,105 @@
+---
+description: Camera data visualization — heatmap and sphere tracker overlays on camera ground footprint, web UI toggles
+---
+
+# Camera Data Visualization
+
+Visual overlays (heatmap density map, sphere tracker) projected onto a camera's ground footprint area. Independent of the NavMesh camera area system — both can be active simultaneously.
+
+**Extension**: `younite.camera_data_visualization_extension`
+**Target camera**: `camera_main_entrance_exit` (hardcoded; prim path `/World/camera_main_entrance_exit`)
+
+## Architecture
+
+```
+Web UI  ──cameraDataVisualizationRequest──▶  extension.py
+                                               │
+                                     compute_camera_footprint()
+                                        (camera_footprint.py)
+                                               │
+                               ┌───────────────┴───────────────┐
+                          heatmap_runner.py              playback_runner.py
+                               │                               │
+                     /World/…_heatmap mesh          /World/Humans/… spheres
+```
+
+## Modes
+
+Two independent modes toggled from the web UI via `cameraDataVisualizationRequest`:
+
+| Mode | Payload | Runner | USD prim(s) | Status event |
+|------|---------|--------|-------------|--------------|
+| Heatmap | `{ action, mode: "heatmap" }` | `heatmap_runner.py` | `/World/camera_main_entrance_exit_heatmap` | `cameraDataVisualizationHeatmapStatus` |
+| Sphere Tracker | `{ action, mode: "tracker" }` | `playback_runner.py` | `/World/Humans/camera_main_entrance_exit/*` | `cameraDataVisualizationTrackerStatus` |
+
+Both modes can be active at the same time. Each is a toggle (start/stop).
+
+## Camera footprint computation
+
+`camera_footprint.py` → `compute_camera_footprint(camera_prim_path)` returns:
+
+```python
+{
+    "hull_xz": [(x, z), ...],   # convex hull vertices (XZ plane)
+    "ground_y": float,           # median ground height from raycasts
+    "centroid": (cx, cz),        # centroid of hull
+    "bbox": (min_x, max_x, min_z, max_z),
+}
+```
+
+Self-contained frustum ray-grid scanning (11×11 rays, PhysX raycasts, outlier filter, convex hull). Same algorithm as `camera_navmesh_areas.py` but no USD prim creation — pure geometry. The footprint is computed once per activation and cached until both modes are stopped.
+
+## Heatmap
+
+- 64×64 subdivided grid mesh dynamically created at the footprint's bounding box, `ground_y + 1.0` above ground.
+- Data source: `mqtt_messages.json` (detection messages with `x`, `y` coordinates per timestamp).
+- Density grid with exponential decay (`HEATMAP_DECAY = 0.92`), Gaussian smoothing, gamma correction.
+- `displayColor` primvar (vertex interpolation) — color ramp from blue (cold) → green → yellow → red (hot).
+- **Hull masking**: vertices outside the camera's convex hull get near-black color so the heatmap visually conforms to the camera's coverage shape.
+- Mesh prim removed on stop.
+
+## Sphere Tracker
+
+- Reads tracker rows from `mqtt_messages.json` (id, timestamp, x, y, active).
+- Creates one `UsdGeom.Sphere` per tracked human ID under `/World/Humans/camera_main_entrance_exit/`.
+- Positions computed relative to detection data focal point, offset by footprint centroid `(cx, ground_y, cz)`.
+- Lerp-smoothed movement (`LERP_SPEED = 0.15`), looping playback.
+- Sends `cameraDataVisualizationStats` with occupancy metrics: current count, unique last 1 min, average concurrent, traffic level.
+- Sphere root prim removed on stop.
+
+## Scene layers
+
+- `heatmap_layer.usda` — empty placeholder; heatmap mesh created at runtime.
+- `camera_tracker_layer.usda` — empty placeholder; tracker spheres created at runtime under `/World/Humans`.
+
+## Frontend (web UI)
+
+Two independent toggle buttons under "Camera Data Visualization" heading in `UIControls.tsx`:
+
+- **Heatmap** button → sends `{ action: "start"/"stop", mode: "heatmap" }`
+- **Sphere Tracker** button → sends `{ action: "start"/"stop", mode: "tracker" }`
+
+Status bar shows "Heatmap ON" / "Tracker ON" indicators. Stats (occupancy, traffic level) shown when tracker is active.
+
+State managed in `StreamOnlyWindow.tsx` via `cameraDataHeatmapActive` and `cameraDataTrackerActive`.
+
+## Outbound events (messaging_core)
+
+- `cameraDataVisualizationHeatmapStatus` — `{ active: bool }`
+- `cameraDataVisualizationTrackerStatus` — `{ active: bool }`
+- `cameraDataVisualizationStats` — `{ current, unique_last_1m, avg_concurrent_1m, traffic_level }`
+
+## Interaction with other camera features
+
+These features in `younite.navmesh_route_extension` are completely independent:
+
+- **Show Camera Areas** (`showNavmeshCameraAreasRequest`) — frustum polygons from `camera_navmesh_areas.py`
+- **Camera Data → Pathfinding** (`cameraDataCalcToggle`) — creates NavMesh area prims, rebakes
+- **Per-camera cost sliders** (`navmeshCameraAreaCostUpdate`) — query-time cost changes
+
+The visualization overlay occupies the same ground area as the camera's frustum footprint but is a separate visual layer with no NavMesh impact.
+
+## Related
+
+- Camera NavMesh areas (frustum scanning for pathfinding): `.cursor/rules/topics/camera_navmesh_areas.mdc`
+- NavMesh area mechanics: `.cursor/rules/topics/navmesh-areas.mdc`

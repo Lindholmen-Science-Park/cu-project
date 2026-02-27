@@ -103,9 +103,11 @@ export interface UIControlsProps {
     // Scene switching — list for dropdown (id = scene file or id, label = display name)
     availableScenes?: { id: string; label: string }[];
     onSceneSwitch?: (sceneId: string) => void;
-    // Camera Data Visualization
-    cameraDataVisualizationActive: boolean;
-    onCameraDataVisualizationToggle: () => void;
+    // Camera Data Visualization (independent heatmap + sphere tracker toggles)
+    cameraDataHeatmapActive: boolean;
+    onCameraDataHeatmapToggle: () => void;
+    cameraDataTrackerActive: boolean;
+    onCameraDataTrackerToggle: () => void;
     cameraDataStats?: {current: number, unique_last_1m: number, avg_concurrent_1m: number, traffic_level?: string} | null;
     // Unified control mode (pointClick | wasd | joystick)
     controlMode: ControlMode;
@@ -192,8 +194,10 @@ const UIControls: React.FC<UIControlsProps> = ({
     routeMeasureByRouteId = {},
     availableScenes,
     onSceneSwitch,
-    cameraDataVisualizationActive,
-    onCameraDataVisualizationToggle,
+    cameraDataHeatmapActive,
+    onCameraDataHeatmapToggle,
+    cameraDataTrackerActive,
+    onCameraDataTrackerToggle,
     cameraDataStats,
     controlMode,
     onControlModeChange,
@@ -264,7 +268,7 @@ const UIControls: React.FC<UIControlsProps> = ({
         <div className="ui-controls">
             {/* Hamburger Menu Button */}
             <button 
-                className={`hamburger-menu ${isMenuOpen ? 'open' : ''} ${navmeshActive || cameraDataVisualizationActive || (activeFixedCamera != null && activeFixedCamera !== '') ? 'active' : ''}`}
+                className={`hamburger-menu ${isMenuOpen ? 'open' : ''} ${navmeshActive || cameraDataHeatmapActive || cameraDataTrackerActive || (activeFixedCamera != null && activeFixedCamera !== '') ? 'active' : ''}`}
                 onClick={toggleMenu}
                 title="Open Controls"
             >
@@ -328,12 +332,10 @@ const UIControls: React.FC<UIControlsProps> = ({
                             </div>
                             <p className="controls-menu-hint">Watch from a fixed camera. Use Prev / Next bar to cycle.</p>
 
-                            <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Camera Data</h4>
-                            <div className="controls-menu-buttons">
-                                <button className={`controls-menu-button ${cameraDataVisualizationActive ? 'active' : ''}`} onClick={() => { onCameraDataVisualizationToggle(); setIsMenuOpen(false); setActiveSubmenu(null); }}>
-                                    <div className="controls-button-icon">{cameraDataVisualizationActive ? '📹' : '📷'}</div>
-                                    <span>{cameraDataVisualizationActive ? 'Stop Visualization' : 'Start Visualization'}</span>
-                                </button>
+                            <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Camera Data Visualization</h4>
+                            <div className="control-mode-toggle">
+                                <button className={`control-mode-btn ${cameraDataHeatmapActive ? 'active' : ''}`} onClick={() => { onCameraDataHeatmapToggle(); }}>Heatmap</button>
+                                <button className={`control-mode-btn ${cameraDataTrackerActive ? 'active' : ''}`} onClick={() => { onCameraDataTrackerToggle(); }}>Sphere Tracker</button>
                             </div>
 
                             {onCameraAreaCubesToggle && (<>
@@ -639,11 +641,17 @@ const UIControls: React.FC<UIControlsProps> = ({
                         {controlMode === 'pointClick' ? 'Point & Click' : controlMode === 'wasd' ? 'WASD' : 'Joystick'}
                     </span>
                 </div>
-                {cameraDataVisualizationActive && (
+                {cameraDataHeatmapActive && (
+                    <div className="status-item">
+                        <span className="status-icon">🗺️</span>
+                        <span className="status-text">Heatmap ON</span>
+                    </div>
+                )}
+                {cameraDataTrackerActive && (
                     <>
                         <div className="status-item">
                             <span className="status-icon">📹</span>
-                            <span className="status-text">CCTV ON</span>
+                            <span className="status-text">Tracker ON</span>
                         </div>
                         {cameraDataStats && (
                             <>

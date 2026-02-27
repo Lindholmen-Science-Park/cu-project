@@ -1,18 +1,14 @@
 ---
-description: Cameras, frustum scanning, camera NavMesh areas, frontend camera UI — read when working on camera-related features
+description: Camera NavMesh areas — frustum scanning, ground footprint polygons, NavMesh cost areas, frontend camera area UI
 ---
 
-# Cameras & Camera Frustum Scanning
+# Camera NavMesh Areas (Frustum Ground Footprints)
 
-Camera-related behavior: fixed cameras under `/World`, ground-footprint detection for pathfinding, and frontend integration.
+Automatically computes the ground coverage area of each fixed camera and creates flat NavMesh area polygons for pathfinding cost modifiers.
 
 **Implementation**: `younite.navmesh_route_extension/.../scripts/camera_navmesh_areas.py`
 
-## Camera frustum scanning (ground footprint)
-
-Automatically computes the ground coverage area of each fixed camera for NavMesh cost areas.
-
-### Pipeline
+## Pipeline
 
 1. **Discover cameras**: all `UsdGeom.Camera` prims directly under `/World`.
 2. **Frustum ray grid**: per camera, uses `focalLength`, `horizontalAperture`, `verticalAperture`; 11×11 grid of ray directions (U: -1..1, V: -0.9..1.0, biased downward).
@@ -26,7 +22,7 @@ Automatically computes the ground coverage area of each fixed camera for NavMesh
 6. **Convex hull**: 2D convex hull (Andrew's monotone chain) of cleaned XZ points.
 7. **Mesh**: flat triangulated polygon on the **navigation sublayer** with `NavMeshAreaAPI`, `nav:area = "<camera_name>_area"`, `subdivisionScheme = "none"`, upward normals, `GROUND_OFFSET = 0.5` cm above ground. Unique emissive material per camera.
 
-### Constants to tweak
+## Constants to tweak
 
 - `MAX_RAY_DISTANCE` (1500.0 = 15 m): how far cameras "see".
 - `MIN_GROUND_NORMAL_Y` (0.5): floor vs wall threshold.
@@ -34,7 +30,7 @@ Automatically computes the ground coverage area of each fixed camera for NavMesh
 - `_filter_outliers` factor (5.0): lateral tolerance; lower = more filtering, higher = more corners but risk of window leaks.
 - Ray grid: `_U_STEPS` / `_V_STEPS` (11 each = 121 rays); more = more accurate, slower.
 
-### Frontend integration
+## Frontend integration
 
 - **Show Camera Areas**: `showNavmeshCameraAreasRequest` with `{ visible: bool }`.
 - **Camera Data Affects Calculations**: `cameraDataCalcToggle` with `{ active: bool }`. On: create area meshes (if needed) → rebake NavMesh → hide areas. Off: remove mesh prims → rebake.
@@ -44,4 +40,5 @@ Automatically computes the ground coverage area of each fixed camera for NavMesh
 ## Related
 
 - NavMesh area mechanics: `.cursor/rules/topics/navmesh-areas.mdc`
+- Camera data visualization (heatmap / sphere tracker): `.cursor/rules/topics/camera_data_visualization.mdc`
 - Camera switch + teleport service: `CameraService` in `younite.usd_viewer_stage_core_extension/.../camera_service.py`

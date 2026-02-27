@@ -45,4 +45,4 @@ All rebakes go through `NavMeshBakeOrchestrator` (`younite.navmesh_route_extensi
 - Use `prepend` (not `explicit`) for `apiSchemas` metadata to match USD conventions.
 - Flat polygons with `subdivisionScheme = "none"` and upward normals work best as walkable areas.
 - **Reference**: `cctv1_area` in `navigation_layer.usda` + area def in `main_scene.usda`.
-- **Dynamic camera areas**: see `.cursor/rules/topics/cameras.mdc`; implementation in `younite.navmesh_route_extension/.../scripts/camera_navmesh_areas.py`.
+- **Dynamic camera areas**: see `.cursor/rules/topics/camera_navmesh_areas.mdc`; implementation in `younite.navmesh_route_extension/.../scripts/camera_navmesh_areas.py`.

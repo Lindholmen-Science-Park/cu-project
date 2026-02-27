@@ -3,11 +3,8 @@ Heatmap visualization for camera data (GDPR-friendly).
 - Uses detection messages only (array of humans per timestamp), no tracker IDs.
 - Builds a 2D density grid with exponential decay and smooth Gaussian falloff.
 - Uses displayColor primvar on a subdivided mesh (no texture files) for reliable updates.
-- Same start/stop as sphere playback; runs alongside playback_runner.
-
-Implementation: Subdivided grid mesh with vertex displayColor primvar.
-This avoids texture caching issues in Omniverse - we write colors directly to USD.
-See: https://openusd.org/dev/user_guides/primvars.html
+- Mesh is dynamically created at the camera's ground footprint location.
+- Hull masking ensures heatmap colors only appear within the camera coverage area.
 """
 
 import json
@@ -22,9 +19,6 @@ import omni.kit.app
 import omni.usd
 from pxr import Usd, UsdGeom, UsdShade, Sdf, Gf
 
-# -----------------------------
-# CONFIG
-# -----------------------------
 HEATMAP_GRID_W = 64
 HEATMAP_GRID_H = 64
 HEATMAP_FPS = 5.0
@@ -32,12 +26,10 @@ HEATMAP_DECAY = 0.92
 HEATMAP_ADD_SCALE = 2.0
 HEATMAP_GAUSSIAN_SIGMA = 1.5
 SCALE = 1
-BOUNDS_EXTENT = 200.0
 HEATMAP_GAMMA = 0.6
 HEATMAP_BG_BRIGHTNESS = 0.2
 PLAY_EVERY_NTH = 1
-PLANE_EXTENT = 50.0  # local space -50 to 50 in X and Z
-FRAMES_PER_TICK = 4  # process multiple data frames per visual update to compensate for lower FPS
+FRAMES_PER_TICK = 4
 
 
 def _parse_message_ts_ms(msg: dict) -> Optional[int]:
@@ -49,21 +41,6 @@ def _parse_message_ts_ms(msg: dict) -> Optional[int]:
         return int(dt.timestamp() * 1000)
     except Exception:
         return None
-
-
-def get_heatmap_prim_path(camera_id: str) -> str:
-    return f"/World/{camera_id}_heatmap"
-
-
-def find_heatmap_prim_path(stage, camera_id: str) -> Optional[str]:
-    expected_name = f"{camera_id}_heatmap"
-    world = stage.GetPrimAtPath("/World")
-    if not world or not world.IsValid():
-        return None
-    for prim in Usd.PrimRange(world):
-        if prim.GetName() == expected_name and prim.IsA(UsdGeom.Mesh):
-            return str(prim.GetPath())
-    return None
 
 
 def load_detection_frames(json_path: str) -> Tuple[List[int], Dict[int, List[Tuple[float, float]]]]:
@@ -157,7 +134,8 @@ def _bounds_from_detections(
             all_rx.append((x - focal[0]) * SCALE)
             all_ry.append((y - focal[1]) * SCALE)
     if not all_rx:
-        return (-BOUNDS_EXTENT, BOUNDS_EXTENT, -BOUNDS_EXTENT, BOUNDS_EXTENT)
+        extent = 200.0
+        return (-extent, extent, -extent, extent)
     min_rx, max_rx = min(all_rx), max(all_rx)
     min_ry, max_ry = min(all_ry), max(all_ry)
     pad_x = max(15.0, (max_rx - min_rx) * 0.15)
@@ -220,11 +198,29 @@ def _add_detections_to_grid(
         grid[r0:r1, c0:c1] += add_scale * kernel[kr0:kr1, kc0:kc1]
 
 
-def _grid_to_display_colors(grid: np.ndarray) -> np.ndarray:
+def _build_hull_mask(
+    hull_xz: List[Tuple[float, float]],
+    bbox: Tuple[float, float, float, float],
+    grid_w: int,
+    grid_h: int,
+) -> np.ndarray:
+    """Pre-compute boolean mask: True if vertex is inside the convex hull."""
+    from .camera_footprint import point_in_convex_hull
+
+    min_x, max_x, min_z, max_z = bbox
+    mask = np.zeros(((grid_h + 1), (grid_w + 1)), dtype=np.bool_)
+    for row in range(grid_h + 1):
+        for col in range(grid_w + 1):
+            wx = min_x + (col / grid_w) * (max_x - min_x)
+            wz = min_z + (row / grid_h) * (max_z - min_z)
+            mask[row, col] = point_in_convex_hull(wx, wz, hull_xz)
+    return mask
+
+
+def _grid_to_display_colors(grid: np.ndarray, hull_mask: Optional[np.ndarray] = None) -> np.ndarray:
     """Convert density grid to RGB for displayColor primvar (vertex interpolation).
 
-    Uses padded numpy arrays to average adjacent cell colors at each vertex,
-    replacing the original O(vertices * 4) Python loop.
+    Vertices outside the hull mask get near-zero color to blend with ground.
     """
     g = np.asarray(grid, dtype=np.float64)
     nw, nh = HEATMAP_GRID_W, HEATMAP_GRID_H
@@ -240,6 +236,9 @@ def _grid_to_display_colors(grid: np.ndarray) -> np.ndarray:
     if gmax <= 0:
         rgb = np.empty((nv, 3), dtype=np.float32)
         rgb[:] = (0, 0, bg)
+        if hull_mask is not None:
+            flat_mask = hull_mask.reshape(nv)
+            rgb[~flat_mask] = (0.02, 0.02, 0.02)
         return rgb
 
     g = np.clip(g / gmax, 0, 1)
@@ -254,47 +253,56 @@ def _grid_to_display_colors(grid: np.ndarray) -> np.ndarray:
     gr = np.where(mask, gr, bg * 0.2)
     b = np.where(mask, b, bg)
 
-    cell_rgb = np.stack([r, gr, b], axis=-1).astype(np.float32)  # (nh, nw, 3)
+    cell_rgb = np.stack([r, gr, b], axis=-1).astype(np.float32)
 
-    # Pad on both sides so slicing produces (nh+1, nw+1) vertices.
-    # cell_rgb is (nh, nw, 3) -> padded is (nh+2, nw+2, 3)
     padded = np.zeros((nh + 2, nw + 2, 3), dtype=np.float32)
     padded[1:-1, 1:-1] = cell_rgb
 
     ones = np.zeros((nh + 2, nw + 2), dtype=np.float32)
     ones[1:-1, 1:-1] = 1.0
 
-    # Vertex (r, c) averages the up-to-4 adjacent cells.
-    # In padded coordinates those are (r, c), (r+1, c), (r, c+1), (r+1, c+1)
-    # for r in [0..nh], c in [0..nw] — yielding (nh+1, nw+1) vertices.
     v_sum = (padded[:-1, :-1] + padded[1:, :-1] + padded[:-1, 1:] + padded[1:, 1:])
     v_cnt = (ones[:-1, :-1] + ones[1:, :-1] + ones[:-1, 1:] + ones[1:, 1:])
 
     v_cnt = np.maximum(v_cnt, 1)[:, :, None]
-    vertex_rgb = v_sum / v_cnt  # (nh+1, nw+1, 3)
+    vertex_rgb = v_sum / v_cnt
 
-    # Fill border vertices that had zero valid neighbours with bg color
     zero_mask = (v_cnt[:, :, 0] == 0)
     if np.any(zero_mask):
         vertex_rgb[zero_mask] = [0, 0, bg]
 
-    return vertex_rgb.reshape(nv, 3)
+    result = vertex_rgb.reshape(nv, 3)
+
+    # Apply hull mask: outside-hull vertices get near-black
+    if hull_mask is not None:
+        flat_mask = hull_mask.reshape(nv)
+        result[~flat_mask] = (0.02, 0.02, 0.02)
+
+    return result
 
 
-def _create_heatmap_grid_mesh(stage, mesh_path: str, existing_prim=None) -> UsdGeom.Mesh:
-    """
-    Create a subdivided grid mesh for heatmap. Replaces existing mesh geometry.
-    Uses displayColor primvar (vertex interpolation) - no texture needed.
-    """
+def _create_heatmap_grid_mesh(
+    stage,
+    mesh_path: str,
+    bbox: Tuple[float, float, float, float],
+    ground_y: float,
+    existing_prim=None,
+) -> UsdGeom.Mesh:
+    """Create a subdivided grid mesh positioned at the camera's ground footprint."""
     nw, nh = HEATMAP_GRID_W, HEATMAP_GRID_H
     nv = (nw + 1) * (nh + 1)
     nf = nw * nh
+
+    min_x, max_x, min_z, max_z = bbox
+    y = ground_y + 1.0
+
     points = []
     for row in range(nh + 1):
         for col in range(nw + 1):
-            x = -PLANE_EXTENT + (col / nw) * 2 * PLANE_EXTENT
-            z = -PLANE_EXTENT + (row / nh) * 2 * PLANE_EXTENT
-            points.append(Gf.Vec3f(x, 0, z))
+            x = min_x + (col / nw) * (max_x - min_x)
+            z = min_z + (row / nh) * (max_z - min_z)
+            points.append(Gf.Vec3f(float(x), float(y), float(z)))
+
     face_vertex_counts = [4] * nf
     face_vertex_indices = []
     for row in range(nh):
@@ -304,36 +312,41 @@ def _create_heatmap_grid_mesh(stage, mesh_path: str, existing_prim=None) -> UsdG
             v2 = v0 + (nw + 1) + 1
             v3 = v0 + (nw + 1)
             face_vertex_indices.extend([v0, v1, v2, v3])
+
     if existing_prim and existing_prim.IsValid():
         mesh = UsdGeom.Mesh(existing_prim)
     else:
         mesh = UsdGeom.Mesh.Define(stage, mesh_path)
+
     mesh.CreatePointsAttr(points)
     mesh.CreateFaceVertexCountsAttr(face_vertex_counts)
     mesh.CreateFaceVertexIndicesAttr(face_vertex_indices)
-    mesh.CreateExtentAttr([Gf.Vec3f(-PLANE_EXTENT, 0, -PLANE_EXTENT), Gf.Vec3f(PLANE_EXTENT, 0, PLANE_EXTENT)])
+    mesh.CreateExtentAttr([
+        Gf.Vec3f(float(min_x), float(y), float(min_z)),
+        Gf.Vec3f(float(max_x), float(y), float(max_z)),
+    ])
     mesh.SetNormalsInterpolation(UsdGeom.Tokens.faceVarying)
-    normals = []
-    for _ in range(nf):
-        normals.extend([(0, 1, 0)] * 4)
+    normals = [(0, 1, 0)] * (nf * 4)
     mesh.CreateNormalsAttr(normals)
+
     display_color = UsdGeom.Primvar(mesh.CreateDisplayColorPrimvar(UsdGeom.Tokens.vertex))
     display_color.SetInterpolation(UsdGeom.Tokens.vertex)
     initial_colors = [(0, 0, HEATMAP_BG_BRIGHTNESS)] * nv
     display_color.Set(initial_colors)
+
     try:
         prim = stage.GetPrimAtPath(mesh_path)
         if prim and prim.HasAPI(UsdShade.MaterialBindingAPI):
             UsdShade.MaterialBindingAPI(prim).UnbindDirectBinding()
     except Exception:
         pass
-    print(f"[Heatmap] Created grid mesh at {mesh_path}: {nw}x{nh} cells, {nv} vertices")
+
+    print(f"[Heatmap] Created grid mesh at {mesh_path}: {nw}x{nh} cells, "
+          f"bbox=({min_x:.0f},{min_z:.0f})-({max_x:.0f},{max_z:.0f}), y={y:.1f}")
     return mesh
 
 
-# -----------------------------
-# State and playback
-# -----------------------------
+# ── State and playback ──
 _heatmap_subscription = None
 _heatmap_state = {
     "timestamps": [],
@@ -343,39 +356,46 @@ _heatmap_state = {
     "dt_target": 1.0 / HEATMAP_FPS,
     "grid": None,
     "focal_point": (0.0, 0.0),
-    "bounds": (-BOUNDS_EXTENT, BOUNDS_EXTENT, -BOUNDS_EXTENT, BOUNDS_EXTENT),
+    "bounds": (-200.0, 200.0, -200.0, 200.0),
     "playing": False,
     "camera_id": None,
     "heatmap_prim_path": None,
+    "hull_mask": None,
 }
 
 
 def start_heatmap(
     timestamps: List[int],
     frames: Dict[int, List[Tuple[float, float]]],
-    camera_id: str = "cctv_1",
-    heatmap_prim_path: Optional[str] = None,
+    camera_id: str = "camera_main_entrance_exit",
+    footprint: Optional[Dict] = None,
     texture_dir: Optional[Path] = None,
 ) -> None:
     global _heatmap_subscription
     stage = omni.usd.get_context().get_stage()
     if not stage:
         raise RuntimeError("No USD stage.")
-    hp = heatmap_prim_path or get_heatmap_prim_path(camera_id)
+
+    if not footprint:
+        raise RuntimeError("Footprint data required for heatmap visualization.")
+
+    bbox = footprint["bbox"]
+    ground_y = footprint["ground_y"]
+    hull_xz = footprint["hull_xz"]
+
+    hp = f"/World/{camera_id}_heatmap"
+
     prim = stage.GetPrimAtPath(hp)
-    if not prim or not prim.IsValid():
-        found = find_heatmap_prim_path(stage, camera_id)
-        if found:
-            hp = found
-            prim = stage.GetPrimAtPath(hp)
-            print(f"[Heatmap] Found heatmap mesh at {hp}")
-    if not prim or not prim.IsValid():
-        prim = stage.DefinePrim(hp, "Mesh")
-        if not prim.IsValid():
-            print(f"[Heatmap] WARNING: Could not create prim at {hp}")
-    _create_heatmap_grid_mesh(stage, hp, prim)
+    if prim and prim.IsValid():
+        stage.RemovePrim(hp)
+
+    _create_heatmap_grid_mesh(stage, hp, bbox, ground_y)
+
+    hull_mask = _build_hull_mask(hull_xz, bbox, HEATMAP_GRID_W, HEATMAP_GRID_H)
+
     focal = _focal_point_from_detections(frames)
     bounds = _bounds_from_detections(frames, focal)
+
     _heatmap_state["timestamps"] = timestamps
     _heatmap_state["frames"] = frames
     _heatmap_state["idx"] = 0
@@ -386,9 +406,13 @@ def start_heatmap(
     _heatmap_state["playing"] = True
     _heatmap_state["camera_id"] = camera_id
     _heatmap_state["heatmap_prim_path"] = hp
+    _heatmap_state["hull_mask"] = hull_mask
+
     app = omni.kit.app.get_app()
-    _heatmap_subscription = app.get_update_event_stream().create_subscription_to_pop(_heatmap_on_update, name="HeatmapPlayback")
-    print(f"[Heatmap] Started: {len(timestamps)} frames, prim={hp} (displayColor primvar)")
+    _heatmap_subscription = app.get_update_event_stream().create_subscription_to_pop(
+        _heatmap_on_update, name="HeatmapPlayback"
+    )
+    print(f"[Heatmap] Started: {len(timestamps)} frames, prim={hp}")
 
 
 def stop_heatmap() -> None:
@@ -396,9 +420,23 @@ def stop_heatmap() -> None:
     _heatmap_state["playing"] = False
     if _heatmap_subscription:
         _heatmap_subscription = None
+
+    hp = _heatmap_state.get("heatmap_prim_path")
+    if hp:
+        try:
+            stage = omni.usd.get_context().get_stage()
+            if stage:
+                prim = stage.GetPrimAtPath(hp)
+                if prim and prim.IsValid():
+                    stage.RemovePrim(hp)
+                    print(f"[Heatmap] Removed mesh prim {hp}")
+        except Exception as e:
+            print(f"[Heatmap] Error removing prim: {e}")
+
     _heatmap_state["grid"] = None
     _heatmap_state["camera_id"] = None
     _heatmap_state["heatmap_prim_path"] = None
+    _heatmap_state["hull_mask"] = None
     print("[Heatmap] Stopped.")
 
 
@@ -418,8 +456,6 @@ def _heatmap_on_update(e) -> None:
     focal = _heatmap_state["focal_point"]
     bounds = _heatmap_state["bounds"]
 
-    # Process multiple data frames per visual tick to keep playback speed
-    # consistent despite the lower visual refresh rate.
     for _ in range(FRAMES_PER_TICK):
         idx = _heatmap_state["idx"]
         if idx >= len(timestamps):
@@ -432,7 +468,7 @@ def _heatmap_on_update(e) -> None:
         _add_detections_to_grid(grid, points, focal, bounds,
                                 HEATMAP_ADD_SCALE, HEATMAP_GAUSSIAN_SIGMA)
 
-    rgb = _grid_to_display_colors(grid)
+    rgb = _grid_to_display_colors(grid, hull_mask=_heatmap_state.get("hull_mask"))
     hp = _heatmap_state["heatmap_prim_path"]
     if hp:
         mesh = UsdGeom.Mesh(stage.GetPrimAtPath(hp))
@@ -444,11 +480,12 @@ def _heatmap_on_update(e) -> None:
 
 
 def main(
-    camera_id: str = "cctv_1",
+    camera_id: str = "camera_main_entrance_exit",
     data_source: Optional[List[Any]] = None,
     default_data_path: Optional[Path] = None,
     heatmap_prim_path: Optional[str] = None,
     texture_dir: Optional[Path] = None,
+    footprint: Optional[Dict] = None,
 ) -> None:
     """Entry point: load detections and start heatmap playback."""
     if data_source is not None:
@@ -467,6 +504,6 @@ def main(
         timestamps,
         frames,
         camera_id=camera_id,
-        heatmap_prim_path=heatmap_prim_path,
+        footprint=footprint,
         texture_dir=texture_dir,
     )
