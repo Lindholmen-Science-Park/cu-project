@@ -7,8 +7,8 @@
                 double radius = 500
             }
             dictionary Perspective = {
-                double3 position = (-12705.56744463175, 14078.426550356035, -25067.58192122004)
-                double3 target = (45553.10646421218, -11699.03858237742, 67570.39952977111)
+                double3 position = (-146119.76495449757, 139899.15821431731, -314186.13439472474)
+                double3 target = (27789.388586456713, 50810.6904065219, 90670.9552672081)
             }
             dictionary Right = {
                 double3 position = (-50000, 0, 0)
@@ -78,136 +78,136 @@
                     float3 color = (1, 0, 0)
                     double defaultCost = -1
                 }
-                dictionary "2" = {
+                dictionary "10" = {
+                    string areaName = "incident_12"
+                    float3 color = (0.8980392, 0.34901962, 0)
+                    double defaultCost = -1
+                }
+                dictionary "11" = {
+                    string areaName = "incident_13"
+                    float3 color = (0.8980392, 0.34901962, 0)
+                    double defaultCost = -1
+                }
+                dictionary "12" = {
                     string areaName = "cctv1_navmesh_area"
                     float3 color = (0.22352941, 1, 0.007843138)
                     double defaultCost = 1
                 }
-                dictionary "3" = {
+                dictionary "13" = {
+                    string areaName = "incident_14"
+                    float3 color = (0.8980392, 0.34901962, 0)
+                    double defaultCost = -1
+                }
+                dictionary "14" = {
+                    string areaName = "incident_15"
+                    float3 color = (0.8980392, 0.34901962, 0)
+                    double defaultCost = -1
+                }
+                dictionary "15" = {
+                    string areaName = "incident_16"
+                    float3 color = (0.8980392, 0.34901962, 0)
+                    double defaultCost = -1
+                }
+                dictionary "16" = {
+                    string areaName = "incident_17"
+                    float3 color = (0.8980392, 0.34901962, 0)
+                    double defaultCost = -1
+                }
+                dictionary "17" = {
+                    string areaName = "incident_18"
+                    float3 color = (0.8980392, 0.34901962, 0)
+                    double defaultCost = -1
+                }
+                dictionary "18" = {
+                    string areaName = "incident_19"
+                    float3 color = (0.8980392, 0.34901962, 0)
+                    double defaultCost = -1
+                }
+                dictionary "19" = {
+                    string areaName = "incident_20"
+                    float3 color = (0.8980392, 0.34901962, 0)
+                    double defaultCost = -1
+                }
+                dictionary "2" = {
+                    string areaName = "incident_04"
+                    float3 color = (0.8980392, 0.34901962, 0)
+                    double defaultCost = -1
+                }
+                dictionary "20" = {
                     string areaName = "camera_vip_entrance_area"
                     float3 color = (0.8980392, 0.14901961, 0.14901961)
                     double defaultCost = 1
                 }
-                dictionary "4" = {
+                dictionary "21" = {
                     string areaName = "camera_main_entrance_exit_area"
                     float3 color = (0.14901961, 0.54901963, 0.8980392)
                     double defaultCost = 1
                 }
-                dictionary "5" = {
+                dictionary "22" = {
                     string areaName = "camera_main_entrance_entry_area"
                     float3 color = (0.14901961, 0.84705883, 0.24705882)
                     double defaultCost = 1
                 }
-                dictionary "6" = {
-                    string areaName = "incident_blocked"
-                    float3 color = (0.9, 0.3, 0)
-                    double defaultCost = -1
-                }
-                dictionary "7" = {
-                    string areaName = "incident_01"
-                    float3 color = (0.9, 0.35, 0)
-                    double defaultCost = -1
-                }
-                dictionary "8" = {
-                    string areaName = "incident_02"
-                    float3 color = (0.9, 0.35, 0)
-                    double defaultCost = -1
-                }
-                dictionary "9" = {
-                    string areaName = "incident_03"
-                    float3 color = (0.9, 0.35, 0)
-                    double defaultCost = -1
-                }
-                dictionary "10" = {
-                    string areaName = "incident_04"
-                    float3 color = (0.9, 0.35, 0)
-                    double defaultCost = -1
-                }
-                dictionary "11" = {
-                    string areaName = "incident_05"
-                    float3 color = (0.9, 0.35, 0)
-                    double defaultCost = -1
-                }
-                dictionary "12" = {
-                    string areaName = "incident_06"
-                    float3 color = (0.9, 0.35, 0)
-                    double defaultCost = -1
-                }
-                dictionary "13" = {
-                    string areaName = "incident_07"
-                    float3 color = (0.9, 0.35, 0)
-                    double defaultCost = -1
-                }
-                dictionary "14" = {
-                    string areaName = "incident_08"
-                    float3 color = (0.9, 0.35, 0)
-                    double defaultCost = -1
-                }
-                dictionary "15" = {
-                    string areaName = "incident_09"
-                    float3 color = (0.9, 0.35, 0)
-                    double defaultCost = -1
-                }
-                dictionary "16" = {
-                    string areaName = "incident_10"
-                    float3 color = (0.9, 0.35, 0)
-                    double defaultCost = -1
-                }
-                dictionary "17" = {
-                    string areaName = "incident_11"
-                    float3 color = (0.9, 0.35, 0)
-                    double defaultCost = -1
-                }
-                dictionary "18" = {
-                    string areaName = "incident_12"
-                    float3 color = (0.9, 0.35, 0)
-                    double defaultCost = -1
-                }
-                dictionary "19" = {
-                    string areaName = "incident_13"
-                    float3 color = (0.9, 0.35, 0)
-                    double defaultCost = -1
-                }
-                dictionary "20" = {
-                    string areaName = "incident_14"
-                    float3 color = (0.9, 0.35, 0)
-                    double defaultCost = -1
-                }
-                dictionary "21" = {
-                    string areaName = "incident_15"
-                    float3 color = (0.9, 0.35, 0)
-                    double defaultCost = -1
-                }
-                dictionary "22" = {
-                    string areaName = "incident_16"
-                    float3 color = (0.9, 0.35, 0)
-                    double defaultCost = -1
-                }
                 dictionary "23" = {
-                    string areaName = "incident_17"
-                    float3 color = (0.9, 0.35, 0)
+                    string areaName = "incident_blocked"
+                    float3 color = (0.8980392, 0.29803923, 0)
                     double defaultCost = -1
                 }
                 dictionary "24" = {
-                    string areaName = "incident_18"
-                    float3 color = (0.9, 0.35, 0)
+                    string areaName = "incident_01"
+                    float3 color = (0.8980392, 0.34901962, 0)
                     double defaultCost = -1
                 }
                 dictionary "25" = {
-                    string areaName = "incident_19"
-                    float3 color = (0.9, 0.35, 0)
+                    string areaName = "incident_02"
+                    float3 color = (0.8980392, 0.34901962, 0)
                     double defaultCost = -1
                 }
                 dictionary "26" = {
-                    string areaName = "incident_20"
-                    float3 color = (0.9, 0.35, 0)
+                    string areaName = "incident_03"
+                    float3 color = (0.8980392, 0.34901962, 0)
+                    double defaultCost = -1
+                }
+                dictionary "3" = {
+                    string areaName = "incident_05"
+                    float3 color = (0.8980392, 0.34901962, 0)
+                    double defaultCost = -1
+                }
+                dictionary "4" = {
+                    string areaName = "incident_06"
+                    float3 color = (0.8980392, 0.34901962, 0)
+                    double defaultCost = -1
+                }
+                dictionary "5" = {
+                    string areaName = "incident_07"
+                    float3 color = (0.8980392, 0.34901962, 0)
+                    double defaultCost = -1
+                }
+                dictionary "6" = {
+                    string areaName = "incident_08"
+                    float3 color = (0.8980392, 0.34901962, 0)
+                    double defaultCost = -1
+                }
+                dictionary "7" = {
+                    string areaName = "incident_09"
+                    float3 color = (0.8980392, 0.34901962, 0)
+                    double defaultCost = -1
+                }
+                dictionary "8" = {
+                    string areaName = "incident_10"
+                    float3 color = (0.8980392, 0.34901962, 0)
+                    double defaultCost = -1
+                }
+                dictionary "9" = {
+                    string areaName = "incident_11"
+                    float3 color = (0.8980392, 0.34901962, 0)
                     double defaultCost = -1
                 }
             }
             bool excludeRigidBodies = 1
         }
         dictionary omni_layer = {
-            string authoring_layer = "./main_scene.usda"
+            string authoring_layer = "./sublayers/dynamic_sky_layer.usda"
         }
         dictionary renderSettings = {
             double "rtx:directLighting:sampledLighting:maxRayUnexposedIntensity" = 6399.9990234375
@@ -230,7 +230,8 @@
         @./sublayers/navigation_layer.usda@,
         @./sublayers/deactivation_layer.usda@,
         @./sublayers/camera_layer.usda@,
-        @./sublayers/exit_points_layer.usda@
+        @./sublayers/exit_points_layer.usda@,
+        @./sublayers/dynamic_sky_layer.usda@
     ]
     timeCodesPerSecond = 60
     upAxis = "Y"
@@ -509,50 +510,6 @@ def Xform "World"
         double3 xformOp:scale = (1, 1, 1)
         double3 xformOp:translate = (-2317.552340170976, 2211.396599386658, -4785.4118273058575)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-    }
-
-    def "Environment" (
-        prepend references = @../environment/dynamic_environment.usda@
-    )
-    {
-        token visibility = "inherited"
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (3361.435486384382, 711.8000106066129, 2556.278077576375)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-
-        over "sky"
-        {
-            float3 xformOp:rotateZYX = (0, 0, 0)
-            float3 xformOp:scale = (1, 1, 1)
-            double3 xformOp:translate = (0, 0, 0)
-            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZYX", "xformOp:scale"]
-
-            over "AxisNorth"
-            {
-                over "AxisLatitude"
-                {
-                    over "AxisSHA"
-                    {
-                        over "AxisDeclination"
-                        {
-                            over "DistantLight"
-                            {
-                                float inputs:intensity = 6000
-                            }
-                        }
-                    }
-                }
-            }
-            over "DomeLight"
-            {
-                float inputs:intensity = 1.21
-            }
-            over "ArrowsNWSE"
-            {
-                token visibility = "inherited"
-            }
-        }
     }
 
     def "GeoDataLayer" (
@@ -944,7 +901,6 @@ def Xform "World"
         double3 xformOp:translate = (5935.428064276606, 2591.4409179688855, 632.9217205243667)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
     }
-
 }
 
 def "Render" (
@@ -995,7 +951,7 @@ def "Render" (
                 uint omni:rtx:viewTile:limit = 4294967295
                 rel orderedVars = </Render/Vars/LdrColor>
                 custom bool overrideClipRange = 0
-                uniform int2 resolution = (1110, 481)
+                uniform int2 resolution = (1343, 623)
             }
         }
     }
@@ -1040,10 +996,10 @@ over "OmniverseKit_Persp" (
     float exposure:time = 0.02
     float focalLength = 18.147562
     float focusDistance = 400
-    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -112429.29512186971)
-    float3 xformOp:rotateXYZ = (166.74548, -32.165188, 180)
+    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -449544.67167479824)
+    float3 xformOp:rotateXYZ = (168.56975, -23.246275, 180)
     float3 xformOp:scale = (1, 1, 1)
-    double3 xformOp:translate = (-12705.56744463175, 14078.426550356035, -25067.58192122004)
+    double3 xformOp:translate = (-146119.76495449757, 139899.15821431731, -314186.13439472474)
     uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 }
 
