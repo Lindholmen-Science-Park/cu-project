@@ -28,9 +28,7 @@ def get_sphere_root_path(camera_id: str) -> str:
     """Get the USD path for spheres root based on camera_id."""
     return f"{ROOT_PATH_BASE}/{camera_id}"
 
-SCALE = 1
-Y_HEIGHT = 25.0
-USE_Y_AS_Z = True
+Y_HEIGHT = 50.0
 FPS = 20.0
 PLAY_EVERY_NTH_TIMESTAMP = 1
 LERP_SPEED = 0.15
@@ -123,17 +121,6 @@ def _estimate_occupancy_tolerance_ms(occupancy_ts: List[int]) -> int:
     median_delta = deltas[len(deltas) // 2]
     tolerance = max(OCCUPANCY_MATCH_TOLERANCE_MS, int(median_delta * 0.5))
     return min(tolerance, 2000)
-
-def _calculate_focal_point_from_data(rows):
-    if not rows:
-        return (0.0, 0.0)
-    sum_x = sum(r["x"] for r in rows)
-    sum_y = sum(r["y"] for r in rows)
-    count = len(rows)
-    if count == 0:
-        return (0.0, 0.0)
-    print(f"[Playback] Calculated focal point from tracker data: ({sum_x/count:.2f}, {sum_y/count:.2f}) from {count} detections")
-    return (sum_x / count, sum_y / count)
 
 def _create_or_get_sphere(stage, human_id: str, camera_id: str):
     sphere_root = get_sphere_root_path(camera_id)
@@ -539,8 +526,7 @@ _state = {
     "spheres": {},
     "sphere_positions": {},
     "sphere_targets": {},
-    "center_offset": None,
-    "focal_point": None,
+    "detection_map": None,
     "playing": False,
     "loop": True,
     "camera_id": None,
@@ -557,7 +543,7 @@ _state = {
     },
 }
 
-def start_playback(rows: List[dict], camera_id: str = "camera_main_entrance_exit", occupancy_by_timestamp: Optional[Dict[int, dict]] = None, footprint: Optional[Dict] = None):
+def start_playback(rows: List[dict], camera_id: str = "camera_main_entrance_exit", occupancy_by_timestamp: Optional[Dict[int, dict]] = None, footprint: Optional[Dict] = None, detection_map: Optional[Dict] = None):
     global _subscription
     print(f"[Playback] start_playback() called: {len(rows)} rows, camera_id={camera_id}, occupancy={len(occupancy_by_timestamp) if occupancy_by_timestamp else 0} messages")
     stage = omni.usd.get_context().get_stage()
@@ -571,15 +557,8 @@ def start_playback(rows: List[dict], camera_id: str = "camera_main_entrance_exit
         print("[Playback] ERROR: No usable tracker rows found (id/timestamp/x/y).")
         raise RuntimeError("No usable tracker rows found (id/timestamp/x/y).")
     _state["camera_id"] = camera_id
-    _state["focal_point"] = _calculate_focal_point_from_data(rows)
-    if footprint:
-        cx, cz = footprint["centroid"]
-        gy = footprint["ground_y"]
-        _state["center_offset"] = Gf.Vec3d(cx, gy, cz)
-        print(f"[Playback] Using footprint centroid as center: ({cx:.1f}, {gy:.1f}, {cz:.1f})")
-    else:
-        _state["center_offset"] = Gf.Vec3d(0.0, 0.0, 0.0)
-        print("[Playback] No footprint provided, using origin")
+    _state["detection_map"] = detection_map
+    print(f"[Playback] Detection map: {'yes' if detection_map else 'NO (positions will be inaccurate)'}")
     _state["timestamps"] = timestamps
     _state["grouped"] = grouped
     _state["occupancy_by_timestamp"] = occupancy_by_timestamp or {}
@@ -622,6 +601,7 @@ def stop_playback():
     _state["spheres"] = {}
     _state["sphere_positions"] = {}
     _state["sphere_targets"] = {}
+    _state["detection_map"] = None
     _state["camera_id"] = None
     # Clear statistics state
     _state["stats"] = {
@@ -706,17 +686,17 @@ def _on_update(e):
                     del _state["sphere_targets"][human_id]
                 continue
             _set_visible(prim, True)
-            focal = _state["focal_point"]
-            relative_x = r["x"] - focal[0] if focal else r["x"]
-            relative_y = r["y"] - focal[1] if focal else r["y"]
-            target_sx = relative_x * SCALE
-            target_sy = Y_HEIGHT
-            target_sz = relative_y * SCALE if USE_Y_AS_Z else 0.0
-            center = _state["center_offset"]
-            if center is not None:
-                target_sx += center[0]
-                target_sy += center[1]
-                target_sz += center[2]
+            det_map = _state.get("detection_map")
+            if det_map:
+                from .camera_footprint import map_detection_to_world
+                world_pos = map_detection_to_world(r["x"], r["y"], det_map)
+                if world_pos:
+                    target_sx, target_sy, target_sz = world_pos
+                    target_sy += Y_HEIGHT
+                else:
+                    continue
+            else:
+                continue
             _state["sphere_targets"][human_id] = (target_sx, target_sy, target_sz)
         
         # Send stats to UI periodically
@@ -753,6 +733,7 @@ def main(
     data_source: Optional[List[Any]] = None,
     default_data_path: Optional[Path] = None,
     footprint: Optional[Dict] = None,
+    detection_map: Optional[Dict] = None,
 ):
     """
     Main entry point for sphere tracker visualization.
@@ -778,7 +759,7 @@ def main(
             print(f"ERROR: No tracker rows found for camera '{camera_id}'.")
             return
         print(f"[Playback] Calling start_playback(rows={len(rows)}, camera_id={camera_id}, occupancy={len(occupancy_by_timestamp)} messages)")
-        start_playback(rows, camera_id=camera_id, occupancy_by_timestamp=occupancy_by_timestamp, footprint=footprint)
+        start_playback(rows, camera_id=camera_id, occupancy_by_timestamp=occupancy_by_timestamp, footprint=footprint, detection_map=detection_map)
         print("[Playback] main() finished successfully")
     except Exception as e:
         print(f"ERROR: {e}")
