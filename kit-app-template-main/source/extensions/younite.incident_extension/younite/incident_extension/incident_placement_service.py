@@ -120,6 +120,46 @@ def remove_all_incidents() -> int:
         return 0
 
 
+def remove_single_incident(incident_path: str) -> bool:
+    """Remove a single incident prim by its full path.
+
+    Returns True if the prim was found and removed.
+    """
+    try:
+        import omni.usd
+        from pxr import Sdf, Usd
+
+        stage = omni.usd.get_context().get_stage()
+        if not stage:
+            return False
+
+        prim = stage.GetPrimAtPath(incident_path)
+        if not prim or not prim.IsValid():
+            print(f"[INCIDENT] Prim not found for removal: {incident_path}")
+            return False
+
+        nav_layer = _find_nav_layer(stage) or stage.GetRootLayer()
+
+        with Usd.EditContext(stage, nav_layer):
+            stage.RemovePrim(incident_path)
+
+        root_layer = stage.GetRootLayer()
+        if root_layer and root_layer != nav_layer:
+            stale = root_layer.GetPrimAtPath(incident_path)
+            if stale:
+                p = stale.nameParent
+                if p and stale.name in p.nameChildren:
+                    del p.nameChildren[stale.name]
+
+        print(f"[INCIDENT] Removed single incident: {incident_path}")
+        return True
+    except Exception as e:
+        print(f"[INCIDENT] remove_single_incident error: {e}")
+        import traceback
+        traceback.print_exc()
+        return False
+
+
 class IncidentPlacementService:
     """Place incident: visible box + flat NavMesh area mesh underneath."""
 

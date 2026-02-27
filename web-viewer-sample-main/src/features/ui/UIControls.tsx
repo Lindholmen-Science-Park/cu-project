@@ -158,6 +158,9 @@ export interface UIControlsProps {
     seatingLayout?: string | null;
     availableSeatingLayouts?: string[];
     onSeatingLayoutChange?: (variant: string) => void;
+    // Maintenance Bots
+    maintenanceBotsActive?: boolean;
+    onMaintenanceBotsToggle?: () => void;
 }
 
 const DEFAULT_SCENES: { id: string; label: string }[] = [
@@ -230,6 +233,8 @@ const UIControls: React.FC<UIControlsProps> = ({
     seatingLayout = null,
     availableSeatingLayouts = [],
     onSeatingLayoutChange,
+    maintenanceBotsActive = false,
+    onMaintenanceBotsToggle,
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [activeSubmenu, setActiveSubmenu] = useState<string | null>(null);
@@ -483,6 +488,11 @@ const UIControls: React.FC<UIControlsProps> = ({
                                 <button className={`controls-menu-button ${npcTestActive ? 'active' : ''}`} onClick={() => { onNpcTestToggle(); setIsMenuOpen(false); setActiveSubmenu(null); }}>
                                     <div className="controls-button-icon">{npcTestActive ? '⏹️' : '🚶'}</div><span>{npcTestActive ? 'Stop NPC' : 'Start NPC Walk'}</span>
                                 </button>
+                                {onMaintenanceBotsToggle && (
+                                    <button className={`controls-menu-button ${maintenanceBotsActive ? 'active' : ''}`} onClick={() => { onMaintenanceBotsToggle(); setIsMenuOpen(false); setActiveSubmenu(null); }}>
+                                        <div className="controls-button-icon">{maintenanceBotsActive ? '⏹️' : '🤖'}</div><span>{maintenanceBotsActive ? 'Remove Bots' : 'Spawn Maintenance Bots'}</span>
+                                    </button>
+                                )}
                             </div>
                         </div>
                         )}

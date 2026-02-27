@@ -1,3 +1,5 @@
+import random
+
 import omni.ext
 
 
@@ -54,10 +56,13 @@ class IncidentExtension(omni.ext.IExt):
                     depth = float(payload["incidentDepth"]) if "incidentDepth" in payload else None
                     path = self._placement.place_incident(pos, label=label, width=width, depth=depth)
                     if path:
+                        severity = random.randint(1, 5)
                         dispatch_to_events2("incidentAdded", {
                             "incidentPath": path,
                             "position": {"x": pos[0], "y": pos[1], "z": pos[2]},
                             "label": label,
+                            "severity": severity,
+                            "status": "reported",
                         })
                         dispatch_to_events2("navmeshRebakeRequest", {})
                     else:
@@ -77,8 +82,20 @@ class IncidentExtension(omni.ext.IExt):
                         dispatch_to_events2("incidentsCleared", {"count": count})
                         dispatch_to_events2("navmeshRebakeRequest", {})
 
+            def _on_remove(evt):
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                incident_path = payload.get("incidentPath") or payload.get("incident_path")
+                if not incident_path:
+                    return
+                from .incident_placement_service import remove_single_incident
+                if remove_single_incident(str(incident_path)):
+                    dispatch_to_events2("incidentRemoved", {"incidentPath": incident_path})
+                    if not payload.get("skipRebake", False):
+                        dispatch_to_events2("navmeshRebakeRequest", {})
+
             _observe("younite.pick.result", _on_pick_result)
             _observe("incidentPlacementToggle", _on_placement_toggle)
+            _observe("incidentRemove", _on_remove)
             print("[incident] extension loaded")
         except Exception as e:
             print(f"[incident] startup failed: {e}")

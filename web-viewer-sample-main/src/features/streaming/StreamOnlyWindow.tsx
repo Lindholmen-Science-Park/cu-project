@@ -471,6 +471,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [activeFixedCamera, setActiveFixedCamera] = useState<string | null>(null); // Scene camera view (watch-only): null = off, else camera id
     const [cameraAreaCubesVisible, setCameraAreaCubesVisible] = useState(false); // Debug: show camera navmesh area cubes
     const [npcTestActive, setNpcTestActive] = useState(false);
+    const [maintenanceBotsActive, setMaintenanceBotsActive] = useState(false);
     const [activeSeatRouteId, setActiveSeatRouteId] = useState<string | null>(null);
     const [movingToSeatId, setMovingToSeatId] = useState<string | null>(null);
     const lastSeatPositionRef = useRef<number[] | null>(null);
@@ -934,6 +935,24 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 // With loop=true this shouldn't fire, but handle gracefully
                 setNpcTestActive(false);
             }
+        }
+
+        // Maintenance bot status (Kit -> web)
+        if (event.event_type === 'maintenanceBotStatus') {
+            const p = event.payload || {};
+            setMaintenanceBotsActive(p.active === true);
+        }
+
+        // Maintenance bot incident orchestrator updates (Kit -> web)
+        if (event.event_type === 'maintenanceBotIncidentUpdate') {
+            const p = event.payload || {};
+            const action = p.action || '';
+            const botId = p.botId || '?';
+            const incidentId = p.incidentId || '?';
+            const severity = p.severity ?? '?';
+            const status = p.status || '';
+            const eta = p.eta != null ? ` ETA=${p.eta}s` : '';
+            console.log(`[MaintenanceBot] ${action}: bot=${botId} incident=${incidentId} severity=${severity} status=${status}${eta}`);
         }
 
         // Spatial trigger fired (Kit -> web) — behaviors array
@@ -1791,6 +1810,17 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         }
     }, [npcTestActive]);
 
+    // Maintenance Bots toggle
+    const handleMaintenanceBotsToggle = useCallback(() => {
+        if (maintenanceBotsActive) {
+            setMaintenanceBotsActive(false);
+            (window as any).sendCustomMessage?.('maintenanceBotDespawn', {});
+        } else {
+            setMaintenanceBotsActive(true);
+            (window as any).sendCustomMessage?.('maintenanceBotSpawn', {});
+        }
+    }, [maintenanceBotsActive]);
+
     // Switch navmesh mode (wheelchair / walking) — changes agentMaxStepHeight and rebakes
     const handleNavmeshModeChange = useCallback((mode: 'wheelchair' | 'walking') => {
         if (navmeshBaking) return;
@@ -2358,6 +2388,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onCameraAreaCubesToggle={handleCameraAreaCubesToggle}
                     npcTestActive={npcTestActive}
                     onNpcTestToggle={handleNpcTestToggle}
+                    maintenanceBotsActive={maintenanceBotsActive}
+                    onMaintenanceBotsToggle={handleMaintenanceBotsToggle}
                     cameraDataCalcActive={cameraDataCalcActive}
                     cameraDataCalcBaking={cameraDataCalcBaking}
                     onCameraDataCalcToggle={handleCameraDataCalcToggle}

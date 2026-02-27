@@ -64,6 +64,10 @@ class MessagingCoreExtension(omni.ext.IExt):
             "interactionPointTriggered",
             # Incident creator (add incident -> rebake NavMesh)
             "incidentAdded",
+            "incidentRemoved",
+            # Maintenance bots
+            "maintenanceBotStatus",
+            "maintenanceBotIncidentUpdate",
         ]
         try:
             register_outbound_events(outbound_events)
