@@ -384,17 +384,4 @@ over "OmniverseKit_Persp"
     custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -22473.718359769002)
 }
 
-over "Render"
-{
-    over "OmniverseKit"
-    {
-        over "HydraTextures"
-        {
-            over "omni_kit_widget_viewport_ViewportTexture_0"
-            {
-                bool omni:rtx:scene:useViewLightingMode
-            }
-        }
-    }
-}
 

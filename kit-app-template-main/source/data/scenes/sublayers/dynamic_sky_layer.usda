@@ -107,16 +107,3 @@ over "World"
     }
 }
 
-over "Render"
-{
-    over "OmniverseKit"
-    {
-        over "HydraTextures"
-        {
-            over "omni_kit_widget_viewport_ViewportTexture_0"
-            {
-                bool omni:rtx:scene:useViewLightingMode
-            }
-        }
-    }
-}
