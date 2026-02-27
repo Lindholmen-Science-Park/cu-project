@@ -460,8 +460,9 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [peopleVisible, setPeopleVisible] = useState(false); // Animated people layer (default off)
     const [navmeshActive, setNavmeshActive] = useState(false); // NavMesh navigation (experimental default route)
     const [cctv1TrafficValue, setCctv1TrafficValue] = useState(1.0); // Camera area traffic cost: light=1, medium=5, heavy=10+
-    const [cameraDataVisualizationActive, setCameraDataVisualizationActive] = useState(false); // Camera data visualization state
-    const [cameraDataStats, setCameraDataStats] = useState<{current: number, unique_last_1m: number, avg_concurrent_1m: number, traffic_level?: string} | null>(null); // Camera data statistics
+    const [cameraDataHeatmapActive, setCameraDataHeatmapActive] = useState(false);
+    const [cameraDataTrackerActive, setCameraDataTrackerActive] = useState(false);
+    const [cameraDataStats, setCameraDataStats] = useState<{current: number, unique_last_1m: number, avg_concurrent_1m: number, traffic_level?: string} | null>(null);
     const [controlMode, setControlMode] = useState<ControlMode>('pointClick'); // Unified movement mode
     const [activeSpotRouteId, setActiveSpotRouteId] = useState<string | null>(null); // Currently active spot navigation route
     const [movingToSpotId, setMovingToSpotId] = useState<string | null>(null); // Spot the player is currently auto-moving toward
@@ -683,12 +684,18 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             }
         }
 
-        // Handle camera data visualization status updates
-        if (event.event_type === 'cameraDataVisualizationStatus') {
-            setCameraDataVisualizationActive(event.payload.active === true);
-            console.log(`Camera data visualization ${event.payload.active ? 'activated' : 'deactivated'}`);
+        // Handle camera data visualization heatmap status
+        if (event.event_type === 'cameraDataVisualizationHeatmapStatus') {
+            setCameraDataHeatmapActive(event.payload.active === true);
+            console.log(`Camera data heatmap ${event.payload.active ? 'activated' : 'deactivated'}`);
+        }
+
+        // Handle camera data visualization tracker status
+        if (event.event_type === 'cameraDataVisualizationTrackerStatus') {
+            setCameraDataTrackerActive(event.payload.active === true);
+            console.log(`Camera data tracker ${event.payload.active ? 'activated' : 'deactivated'}`);
             if (!event.payload.active) {
-                setCameraDataStats(null); // Clear stats when stopped
+                setCameraDataStats(null);
             }
         }
         
@@ -1357,26 +1364,27 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         return () => clearInterval(id);
     }, [streamReady, controlMode]);
 
-    // Camera data visualization toggle handler
-    const handleCameraDataVisualizationToggle = useCallback(() => {
-        const newState = !cameraDataVisualizationActive;
-        setCameraDataVisualizationActive(newState);
-        console.log(`Camera data visualization ${newState ? 'enabled' : 'disabled'}`);
-        
-        // Define camera IDs - can be configured or fetched from API in future
-        const cameraIds = ["cctv_1"]; // For now, hardcoded. Can be made configurable.
-        
-        // Send camera data visualization toggle message to Omniverse
+    const handleCameraDataHeatmapToggle = useCallback(() => {
+        const newState = !cameraDataHeatmapActive;
+        setCameraDataHeatmapActive(newState);
         const message = {
             event_type: 'cameraDataVisualizationRequest',
-            payload: {
-                action: newState ? 'start' : 'stop',
-                cameraIds: cameraIds
-            }
+            payload: { action: newState ? 'start' : 'stop', mode: 'heatmap' }
         };
         (window as any).sendCustomMessage?.(message.event_type, message.payload);
-        console.log('Camera data visualization message sent:', message);
-    }, [cameraDataVisualizationActive]);
+        console.log('Heatmap toggle:', message);
+    }, [cameraDataHeatmapActive]);
+
+    const handleCameraDataTrackerToggle = useCallback(() => {
+        const newState = !cameraDataTrackerActive;
+        setCameraDataTrackerActive(newState);
+        const message = {
+            event_type: 'cameraDataVisualizationRequest',
+            payload: { action: newState ? 'start' : 'stop', mode: 'tracker' }
+        };
+        (window as any).sendCustomMessage?.(message.event_type, message.payload);
+        console.log('Sphere tracker toggle:', message);
+    }, [cameraDataTrackerActive]);
 
     const handleDayOfYearChange = useCallback((day: number) => {
         console.log(`Day of year changed to: ${day}`);
@@ -2326,8 +2334,10 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     fixedCameras={FIXED_CAMERAS}
                     onOpenSeatWidget={() => setSeatWidgetOpen(true)}
                     onOpenCameraPathfindingWidget={() => setCameraPathfindingWidgetOpen(true)}
-                    cameraDataVisualizationActive={cameraDataVisualizationActive}
-                    onCameraDataVisualizationToggle={handleCameraDataVisualizationToggle}
+                    cameraDataHeatmapActive={cameraDataHeatmapActive}
+                    onCameraDataHeatmapToggle={handleCameraDataHeatmapToggle}
+                    cameraDataTrackerActive={cameraDataTrackerActive}
+                    onCameraDataTrackerToggle={handleCameraDataTrackerToggle}
                     cameraDataStats={cameraDataStats}
                     controlMode={controlMode}
                     onControlModeChange={handleControlModeChange}

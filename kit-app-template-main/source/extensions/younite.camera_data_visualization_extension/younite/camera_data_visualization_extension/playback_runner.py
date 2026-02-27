@@ -24,10 +24,6 @@ from pxr import UsdGeom, Gf, Usd
 ROOT_PATH_BASE = "/World/Humans"
 SPHERE_RADIUS = 25.0
 
-def get_camera_data_point_path(camera_id: str) -> str:
-    """Get the USD path for the camera data point Xform based on camera_id."""
-    return f"/World/{camera_id}"
-
 def get_sphere_root_path(camera_id: str) -> str:
     """Get the USD path for spheres root based on camera_id."""
     return f"{ROOT_PATH_BASE}/{camera_id}"
@@ -138,19 +134,6 @@ def _calculate_focal_point_from_data(rows):
         return (0.0, 0.0)
     print(f"[Playback] Calculated focal point from tracker data: ({sum_x/count:.2f}, {sum_y/count:.2f}) from {count} detections")
     return (sum_x / count, sum_y / count)
-
-def _get_camera_data_point_position(stage, camera_id: str):
-    camera_path = get_camera_data_point_path(camera_id)
-    prim = stage.GetPrimAtPath(camera_path)
-    if not prim or not prim.IsValid():
-        print(f"WARNING: Camera Xform not found at {camera_path}, using origin (0,0,0)")
-        return Gf.Vec3d(0.0, 0.0, 0.0)
-    xform = UsdGeom.Xformable(prim)
-    time_code = Usd.TimeCode.Default()
-    world_transform = xform.ComputeLocalToWorldTransform(time_code)
-    world_pos = world_transform.ExtractTranslation()
-    print(f"[Playback] Camera '{camera_id}' Xform found at: ({world_pos[0]:.2f}, {world_pos[1]:.2f}, {world_pos[2]:.2f})")
-    return Gf.Vec3d(world_pos)
 
 def _create_or_get_sphere(stage, human_id: str, camera_id: str):
     sphere_root = get_sphere_root_path(camera_id)
@@ -574,7 +557,7 @@ _state = {
     },
 }
 
-def start_playback(rows: List[dict], camera_id: str = "camera_data_point", occupancy_by_timestamp: Optional[Dict[int, dict]] = None):
+def start_playback(rows: List[dict], camera_id: str = "camera_main_entrance_exit", occupancy_by_timestamp: Optional[Dict[int, dict]] = None, footprint: Optional[Dict] = None):
     global _subscription
     print(f"[Playback] start_playback() called: {len(rows)} rows, camera_id={camera_id}, occupancy={len(occupancy_by_timestamp) if occupancy_by_timestamp else 0} messages")
     stage = omni.usd.get_context().get_stage()
@@ -589,7 +572,14 @@ def start_playback(rows: List[dict], camera_id: str = "camera_data_point", occup
         raise RuntimeError("No usable tracker rows found (id/timestamp/x/y).")
     _state["camera_id"] = camera_id
     _state["focal_point"] = _calculate_focal_point_from_data(rows)
-    _state["center_offset"] = _get_camera_data_point_position(stage, camera_id)
+    if footprint:
+        cx, cz = footprint["centroid"]
+        gy = footprint["ground_y"]
+        _state["center_offset"] = Gf.Vec3d(cx, gy, cz)
+        print(f"[Playback] Using footprint centroid as center: ({cx:.1f}, {gy:.1f}, {cz:.1f})")
+    else:
+        _state["center_offset"] = Gf.Vec3d(0.0, 0.0, 0.0)
+        print("[Playback] No footprint provided, using origin")
     _state["timestamps"] = timestamps
     _state["grouped"] = grouped
     _state["occupancy_by_timestamp"] = occupancy_by_timestamp or {}
@@ -759,14 +749,15 @@ def _on_update(e):
 # Public API
 # -----------------------------
 def main(
-    camera_id: str = "camera_data_point",
+    camera_id: str = "camera_main_entrance_exit",
     data_source: Optional[List[Any]] = None,
     default_data_path: Optional[Path] = None,
+    footprint: Optional[Dict] = None,
 ):
     """
-    Main entry point for camera data visualization.
+    Main entry point for sphere tracker visualization.
     default_data_path: Path to mqtt_messages.json (e.g. extension data dir).
-                      Used when data_source is None. In future, data can come from API.
+    footprint: Camera ground footprint dict from camera_footprint.compute_camera_footprint().
     """
     print(f"[Playback] main() called: camera_id={camera_id}, data_source={'yes' if data_source else 'no'}, default_data_path={default_data_path}")
     try:
@@ -787,7 +778,7 @@ def main(
             print(f"ERROR: No tracker rows found for camera '{camera_id}'.")
             return
         print(f"[Playback] Calling start_playback(rows={len(rows)}, camera_id={camera_id}, occupancy={len(occupancy_by_timestamp)} messages)")
-        start_playback(rows, camera_id=camera_id, occupancy_by_timestamp=occupancy_by_timestamp)
+        start_playback(rows, camera_id=camera_id, occupancy_by_timestamp=occupancy_by_timestamp, footprint=footprint)
         print("[Playback] main() finished successfully")
     except Exception as e:
         print(f"ERROR: {e}")
