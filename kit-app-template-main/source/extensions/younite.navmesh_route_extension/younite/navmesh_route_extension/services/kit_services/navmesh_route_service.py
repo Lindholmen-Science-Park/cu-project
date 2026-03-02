@@ -329,8 +329,14 @@ class NavMeshRouteService:
     def __init__(self):
         self._routes: Dict[str, _RouteInstance] = {}
         self._camera_area_costs: Dict[str, float] = dict(DEFAULT_CAMERA_AREA_COSTS)
+        self._sound_area_costs: Dict[str, float] = {}
         self._navmesh_prebake_task = None
         self._route_measure_enabled: bool = True
+
+    def _get_all_area_costs(self) -> Dict[str, float]:
+        merged = dict(self._camera_area_costs)
+        merged.update(self._sound_area_costs)
+        return merged
 
     def set_route_measure_enabled(self, enabled: bool) -> None:
         """Toggle route measure calculation (for 'move to x' only; point-and-click never measured)."""
@@ -654,7 +660,7 @@ class NavMeshRouteService:
             if route is None:
                 route = _RouteInstance(
                     config=cfg,
-                    get_camera_area_costs=lambda: dict(self._camera_area_costs),
+                    get_camera_area_costs=lambda: self._get_all_area_costs(),
                     get_route_measure_enabled=lambda: self._route_measure_enabled,
                     dispatch_waypoints=self._dispatch_waypoints,
                 )
@@ -737,6 +743,24 @@ class NavMeshRouteService:
             except Exception:
                 pass
 
+    def update_sound_area_costs(self, area_name: str, cost: float) -> None:
+        """Update the cost for a sound area. Higher cost = avoid area."""
+        self._sound_area_costs[area_name] = float(cost)
+        for r in list(self._routes.values()):
+            try:
+                r.recalc_now()
+            except Exception:
+                pass
+
+    def update_sound_area_costs_batch(self, costs: Dict[str, float]) -> None:
+        """Update multiple sound area costs at once."""
+        self._sound_area_costs.update({k: float(v) for k, v in costs.items()})
+        for r in list(self._routes.values()):
+            try:
+                r.recalc_now()
+            except Exception:
+                pass
+
     def stop_route_calculation(self) -> None:
         """Backward compatible: stop default route."""
         self.stop_route("default")
@@ -774,7 +798,7 @@ class NavMeshRouteService:
         return compute_routes_to_exits_impl(
             player_ref,
             exit_refs,
-            camera_area_costs=dict(self._camera_area_costs),
+            camera_area_costs=self._get_all_area_costs(),
             speed_m_per_s=DEFAULT_WALK_SPEED_M_PER_S,
         )
 

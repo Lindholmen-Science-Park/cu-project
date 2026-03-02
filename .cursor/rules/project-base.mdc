@@ -6,8 +6,10 @@ alwaysApply: true
 # Goteverse — Base Rules
 
 **Topic guides (read when relevant):**
-- **NavMesh areas, pathfinding, cost modifiers, bake orchestrator** → `.cursor/rules/topics/navmesh-areas.mdc`
+- **NavMesh areas, pathfinding, cost modifiers** → `.cursor/rules/topics/navmesh-areas.mdc`
+- **NavMesh Bake Orchestrator, provider protocol, rebake lifecycle** → `.cursor/rules/topics/bake-orchestrator.mdc`
 - **Camera NavMesh areas, frustum ground footprints, camera cost sliders** → `.cursor/rules/topics/camera_navmesh_areas.mdc`
+- **Sound NavMesh areas, radial raycasting, cost sliders** → `.cursor/rules/topics/sound-areas.mdc`
 - **Camera data visualization (heatmap, sphere tracker, web UI toggles)** → `.cursor/rules/topics/camera_data_visualization.mdc`
 - **Incidents, NavMesh-blocking obstacles, size presets** → `.cursor/rules/topics/incidents.mdc`
 - **Stage initialization flow, loading.phase, readyForPlayer, scene.loaded** → `.cursor/rules/topics/stage-init.mdc`
@@ -27,7 +29,7 @@ alwaysApply: true
 
 Wire new features to these; never reimplement them.
 
-**NavMesh rebakes**: Any feature that adds/removes NavMesh area prims or needs to trigger a rebake (e.g. new area types, obstacles, mode changes) must use the **NavMesh Bake Orchestrator** — do not call `rebake_navmesh()` or dispatch `navmeshRebakeRequest` without going through it. New area sources implement `NavMeshAreaProvider` and register with the orchestrator. See `.cursor/rules/topics/navmesh-areas.mdc` (Bake Orchestrator section).
+**NavMesh rebakes**: Any feature that adds/removes NavMesh area prims or needs to trigger a rebake (e.g. new area types, obstacles, mode changes) must use the **NavMesh Bake Orchestrator** — do not call `rebake_navmesh()` or dispatch `navmeshRebakeRequest` without going through it. New area sources implement `NavMeshAreaProvider` and register with the orchestrator. See `.cursor/rules/topics/bake-orchestrator.mdc`.
 
 ## Launch
 

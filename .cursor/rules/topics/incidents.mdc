@@ -62,5 +62,7 @@ Width/depth are sent in the pick request payload. Height is fixed at 150 (1.5m) 
 ## Related
 
 - NavMesh area mechanics: `.cursor/rules/topics/navmesh-areas.mdc`
+- Bake orchestrator + provider protocol: `.cursor/rules/topics/bake-orchestrator.mdc`
 - Camera frustum areas (same NavMesh pattern): `.cursor/rules/topics/camera_navmesh_areas.mdc`
+- Sound areas (same NavMesh pattern): `.cursor/rules/topics/sound-areas.mdc`
 - Picking extension: `younite.picking_extension` — forwards custom fields via `extra` dict

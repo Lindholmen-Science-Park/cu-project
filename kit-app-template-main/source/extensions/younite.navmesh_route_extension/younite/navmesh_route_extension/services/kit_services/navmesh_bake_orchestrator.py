@@ -3,7 +3,7 @@ NavMesh Bake Orchestrator
 
 Centralises the rebake lifecycle so that every bake automatically
 includes all currently-active area providers (cameras, incidents,
-future sound areas, etc.).  Callers only need to call
+sound areas, etc.).  Callers only need to call
 ``orchestrator.request_rebake()`` — they never have to know about
 other providers.
 
@@ -175,6 +175,47 @@ class CameraAreaProvider:
     def remove_areas(self) -> None:
         from ...scripts.camera_navmesh_areas import remove_navmesh_api_from_areas
         remove_navmesh_api_from_areas()
+
+
+class SoundAreaProvider:
+    """Wraps ``sound_navmesh_areas.py`` functions (fixed-size areas, cost-only sliders)."""
+
+    def __init__(self) -> None:
+        self._active = False
+        self._show_areas = False
+
+    @property
+    def name(self) -> str:
+        return "sound_areas"
+
+    def is_active(self) -> bool:
+        return self._active
+
+    def set_active(self, active: bool) -> None:
+        self._active = bool(active)
+
+    @property
+    def show_areas(self) -> bool:
+        return self._show_areas
+
+    def set_show_areas(self, visible: bool) -> None:
+        self._show_areas = bool(visible)
+        from younite.sound_area_extension.scripts.sound_navmesh_areas import set_sound_areas_visible
+        set_sound_areas_visible(visible)
+
+    def prepare_for_bake(self) -> None:
+        from younite.sound_area_extension.scripts.sound_navmesh_areas import ensure_sound_areas, set_sound_areas_visible
+        ensure_sound_areas()
+        set_sound_areas_visible(True)
+
+    def after_bake(self) -> None:
+        if not self._show_areas:
+            from younite.sound_area_extension.scripts.sound_navmesh_areas import set_sound_areas_visible
+            set_sound_areas_visible(False)
+
+    def remove_areas(self) -> None:
+        from younite.sound_area_extension.scripts.sound_navmesh_areas import remove_sound_areas
+        remove_sound_areas()
 
 
 class IncidentAreaProvider:

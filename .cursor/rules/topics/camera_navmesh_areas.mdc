@@ -40,5 +40,7 @@ Automatically computes the ground coverage area of each fixed camera and creates
 ## Related
 
 - NavMesh area mechanics: `.cursor/rules/topics/navmesh-areas.mdc`
+- Bake orchestrator + provider protocol: `.cursor/rules/topics/bake-orchestrator.mdc`
+- Sound areas (same NavMesh pattern): `.cursor/rules/topics/sound-areas.mdc`
 - Camera data visualization (heatmap / sphere tracker): `.cursor/rules/topics/camera_data_visualization.mdc`
 - Camera switch + teleport service: `CameraService` in `younite.usd_viewer_stage_core_extension/.../camera_service.py`

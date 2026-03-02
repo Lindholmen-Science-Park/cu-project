@@ -110,5 +110,6 @@ Simplified waypoint-following class in `bot_mover.py`. Drives a prim along a pol
 ## Related
 
 - Incidents (obstacle placement): `.cursor/rules/topics/incidents.mdc`
-- NavMesh areas and bake orchestrator: `.cursor/rules/topics/navmesh-areas.mdc`
+- NavMesh area mechanics: `.cursor/rules/topics/navmesh-areas.mdc`
+- Bake orchestrator + provider protocol: `.cursor/rules/topics/bake-orchestrator.mdc`
 - Route measurement service: `.cursor/rules/topics/route-measurement.mdc`

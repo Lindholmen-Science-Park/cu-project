@@ -1,0 +1,63 @@
+---
+description: NavMesh Bake Orchestrator — centralised rebake lifecycle, provider protocol, registered providers
+---
+
+# NavMesh Bake Orchestrator
+
+Centralises the rebake lifecycle so every bake automatically includes all currently-active area providers. Callers only need to call `orchestrator.request_rebake()`.
+
+**File**: `younite.navmesh_route_extension/.../services/kit_services/navmesh_bake_orchestrator.py`
+**Registration**: `younite.navmesh_route_extension/extension.py` — creates providers and registers them on startup.
+
+## Provider protocol
+
+Any object implementing `NavMeshAreaProvider` can be registered:
+
+| Method | Purpose |
+|--------|---------|
+| `name` (property) | Unique string identifier |
+| `is_active()` | True when this provider's areas should be included in the bake |
+| `set_active(bool)` | Toggle active state |
+| `show_areas` (property) | Whether debug visuals are currently shown |
+| `set_show_areas(bool)` | Toggle visibility of debug area visuals |
+| `prepare_for_bake()` | Ensure area prims exist on nav layer (synchronous) |
+| `after_bake()` | Post-bake cleanup (e.g. hide debug visuals if user hasn't toggled them on) |
+| `remove_areas()` | Delete area prims from the nav layer |
+
+## Rebake lifecycle
+
+All handled by the orchestrator, serialised with `asyncio.Lock`:
+
+1. For each active provider → `prepare_for_bake()` (ensure area prims visible on nav layer)
+2. Trigger the actual bake (via `NavMeshRouteService`)
+3. For each active provider → `after_bake()` (e.g. hide debug visuals)
+4. Recalculate all active routes
+
+## Registered providers
+
+| Provider | Name | Wraps | Active when |
+|----------|------|-------|-------------|
+| `CameraAreaProvider` | `camera_areas` | `camera_navmesh_areas.py` | "Camera Data → Pathfinding" toggled on |
+| `SoundAreaProvider` | `sound_areas` | `sound_navmesh_areas.py` | "Sound → Pathfinding" toggled on |
+| `IncidentAreaProvider` | `incidents` | `incident_placement_service.py` | Always (at least one incident exists) |
+
+## Adding a new area feature
+
+1. Implement `NavMeshAreaProvider` (or add a concrete class in `navmesh_bake_orchestrator.py`).
+2. Register with `orchestrator.register_provider(provider)` in `navmesh_route_extension/extension.py`.
+3. Every rebake will automatically include/exclude it based on `is_active()`.
+
+## Frontend pattern (show areas + affect pathfinding)
+
+Each area provider typically has two web UI toggles:
+- **Show areas** (visibility only): sends e.g. `showSoundAreasRequest { visible }` → provider's `set_show_areas()`.
+- **Affect pathfinding** (active state + rebake): sends e.g. `soundDataCalcToggle { active }` → provider's `set_active()` + `orchestrator.request_rebake()`.
+
+Status event dispatched back to web: e.g. `soundDataCalcStatus { active, status: "baking"|"ready"|"error", areaNames }`.
+
+## Related
+
+- NavMesh area mechanics: `.cursor/rules/topics/navmesh-areas.mdc`
+- Camera areas: `.cursor/rules/topics/camera_navmesh_areas.mdc`
+- Sound areas: `.cursor/rules/topics/sound-areas.mdc`
+- Incidents: `.cursor/rules/topics/incidents.mdc`

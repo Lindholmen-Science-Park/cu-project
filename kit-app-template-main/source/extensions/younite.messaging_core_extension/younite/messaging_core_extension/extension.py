@@ -68,6 +68,9 @@ class MessagingCoreExtension(omni.ext.IExt):
             # Maintenance bots
             "maintenanceBotStatus",
             "maintenanceBotIncidentUpdate",
+            # Sound areas
+            "soundLocationsSync",
+            "soundDataCalcStatus",
         ]
         try:
             register_outbound_events(outbound_events)

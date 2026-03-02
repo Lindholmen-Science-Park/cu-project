@@ -15,6 +15,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
             NavMeshBakeOrchestrator,
             CameraAreaProvider,
             IncidentAreaProvider,
+            SoundAreaProvider,
         )
 
         self._svc = NavMeshRouteService()
@@ -22,6 +23,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
         # -- Bake orchestrator + providers --
         self._camera_provider = CameraAreaProvider()
         self._incident_provider = IncidentAreaProvider()
+        self._sound_provider = SoundAreaProvider()
 
         self._orchestrator = NavMeshBakeOrchestrator(
             do_rebake=self._svc.rebake_navmesh,
@@ -30,6 +32,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
         )
         self._orchestrator.register_provider(self._camera_provider)
         self._orchestrator.register_provider(self._incident_provider)
+        self._orchestrator.register_provider(self._sound_provider)
 
         try:
             import carb.eventdispatcher
@@ -229,6 +232,60 @@ class NavMeshRouteExtension(omni.ext.IExt):
 
             _observe("showNavmeshCameraAreasRequest", _on_show_camera_areas)
             _observe("cameraDataCalcToggle", _on_camera_data_calc_toggle)
+
+            # ── Sound area controls (mirrors camera pattern) ──
+
+            def _on_show_sound_areas(evt):
+                try:
+                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    visible = bool(payload.get("visible", True))
+                    self._sound_provider.set_show_areas(visible)
+                    print(f"[navmesh_route] Sound area visibility: {visible}")
+                except Exception as e:
+                    print(f"[navmesh_route] showSoundAreasRequest failed: {e}")
+
+            def _on_sound_data_calc_toggle(evt):
+                try:
+                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    active = bool(payload.get("active", False))
+                    self._sound_provider.set_active(active)
+
+                    async def _do():
+                        from younite.messaging_core_extension.message_utils import dispatch_to_events2 as d2e
+                        from younite.sound_area_extension.scripts.sound_navmesh_areas import get_sound_location_names
+
+                        area_names = list(get_sound_location_names().values())
+                        d2e("soundDataCalcStatus", {
+                            "active": active,
+                            "status": "baking",
+                            "areaNames": area_names,
+                        })
+
+                        if not active:
+                            self._sound_provider.remove_areas()
+
+                        ok = await self._orchestrator.request_rebake()
+
+                        d2e("soundDataCalcStatus", {
+                            "active": active,
+                            "status": "ready" if ok else "error",
+                            "areaNames": area_names if active else [],
+                        })
+
+                    asyncio.ensure_future(_do())
+                except Exception as e:
+                    print(f"[navmesh_route] soundDataCalcToggle failed: {e}")
+
+            def _on_sound_area_cost(evt):
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                area_name = payload.get("areaName") or payload.get("area_name")
+                cost = payload.get("cost")
+                if area_name is not None and cost is not None:
+                    self._svc.update_sound_area_costs(str(area_name), float(cost))
+
+            _observe("showSoundAreasRequest", _on_show_sound_areas)
+            _observe("soundDataCalcToggle", _on_sound_data_calc_toggle)
+            _observe("soundAreaCostUpdate", _on_sound_area_cost)
 
             # ── Generic rebake request (from incidents, etc.) ──
 
@@ -454,6 +511,12 @@ class NavMeshRouteExtension(omni.ext.IExt):
         if cam and cam.is_active():
             try:
                 cam.remove_areas()
+            except Exception:
+                pass
+        snd = getattr(self, "_sound_provider", None)
+        if snd and snd.is_active():
+            try:
+                snd.remove_areas()
             except Exception:
                 pass
         try:

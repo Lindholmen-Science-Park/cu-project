@@ -161,6 +161,15 @@ export interface UIControlsProps {
     // Maintenance Bots
     maintenanceBotsActive?: boolean;
     onMaintenanceBotsToggle?: () => void;
+    // Sound areas
+    soundAreasVisible?: boolean;
+    onSoundAreasToggle?: () => void;
+    soundDataCalcActive?: boolean;
+    soundDataCalcBaking?: boolean;
+    onSoundDataCalcToggle?: () => void;
+    soundCosts?: Record<string, number>;
+    onSoundCostChange?: (areaName: string, cost: number) => void;
+    onOpenSoundCostWidget?: () => void;
 }
 
 const DEFAULT_SCENES: { id: string; label: string }[] = [
@@ -235,6 +244,12 @@ const UIControls: React.FC<UIControlsProps> = ({
     onSeatingLayoutChange,
     maintenanceBotsActive = false,
     onMaintenanceBotsToggle,
+    soundAreasVisible = false,
+    onSoundAreasToggle,
+    soundDataCalcActive = false,
+    soundDataCalcBaking = false,
+    onSoundDataCalcToggle,
+    onOpenSoundCostWidget,
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [activeSubmenu, setActiveSubmenu] = useState<string | null>(null);
@@ -292,6 +307,7 @@ const UIControls: React.FC<UIControlsProps> = ({
                             <div className="controls-menu-categories">
                                 {[
                                     { id: 'cameras', label: 'Cameras', icon: '📷' },
+                                    { id: 'sound', label: 'Sound', icon: '🔊' },
                                     { id: 'navigation', label: 'Navigation', icon: '🗺️' },
                                     { id: 'scene', label: 'Scene', icon: '🏙️' },
                                     { id: 'simulation', label: 'Simulation', icon: '👥' },
@@ -360,6 +376,39 @@ const UIControls: React.FC<UIControlsProps> = ({
                                 {cameraDataCalcBaking && <div className="navmesh-baking-indicator">Rebaking NavMesh with camera areas...</div>}
                                 {cameraDataCalcActive && onOpenCameraPathfindingWidget != null && (
                                     <button className="controls-menu-button" onClick={() => { onOpenCameraPathfindingWidget(); setIsMenuOpen(false); setActiveSubmenu(null); }} style={{ marginTop: 8 }}>
+                                        <div className="controls-button-icon">📊</div><span>Pathfinding costs…</span>
+                                    </button>
+                                )}
+                            </>)}
+
+                        </div>
+                        )}
+
+                        {/* ── SUBMENU: SOUND ── */}
+                        {activeSubmenu === 'sound' && (
+                        <div className="controls-submenu">
+                            <button className="controls-submenu-back" onClick={() => setActiveSubmenu(null)}>
+                                ‹ Back
+                            </button>
+                            <h3 className="controls-menu-title">Sound</h3>
+
+                            {onSoundAreasToggle && (<>
+                                <h4 className="controls-subtitle">Sound Coverage</h4>
+                                <div className="control-mode-toggle">
+                                    <button className={`control-mode-btn ${!soundAreasVisible ? 'active' : ''}`} onClick={() => { if (soundAreasVisible) onSoundAreasToggle(); setIsMenuOpen(false); setActiveSubmenu(null); }}>Off</button>
+                                    <button className={`control-mode-btn ${soundAreasVisible ? 'active' : ''}`} onClick={() => { if (!soundAreasVisible) onSoundAreasToggle(); setIsMenuOpen(false); setActiveSubmenu(null); }}>Show Areas</button>
+                                </div>
+                            </>)}
+
+                            {onSoundDataCalcToggle && (<>
+                                <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Sound → Pathfinding</h4>
+                                <div className="control-mode-toggle">
+                                    <button className={`control-mode-btn ${!soundDataCalcActive ? 'active' : ''}`} disabled={soundDataCalcBaking} onClick={() => { if (soundDataCalcActive) onSoundDataCalcToggle(); }}>Off</button>
+                                    <button className={`control-mode-btn ${soundDataCalcActive ? 'active' : ''}`} disabled={soundDataCalcBaking} onClick={() => { if (!soundDataCalcActive) onSoundDataCalcToggle(); }}>Active</button>
+                                </div>
+                                {soundDataCalcBaking && <div className="navmesh-baking-indicator">Rebaking NavMesh with sound areas...</div>}
+                                {(soundDataCalcActive || soundAreasVisible) && onOpenSoundCostWidget != null && (
+                                    <button className="controls-menu-button" onClick={() => { onOpenSoundCostWidget(); setIsMenuOpen(false); setActiveSubmenu(null); }} style={{ marginTop: 8 }}>
                                         <div className="controls-button-icon">📊</div><span>Pathfinding costs…</span>
                                     </button>
                                 )}

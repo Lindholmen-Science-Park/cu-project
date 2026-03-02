@@ -434,6 +434,75 @@ const CameraPathfindingWidget: React.FC<{
     );
 };
 
+/** Draggable sound pathfinding costs widget: per-location cost sliders (mirrors CameraPathfindingWidget) */
+const SoundCostWidget: React.FC<{
+    onClose: () => void;
+    soundCosts: Record<string, number>;
+    onSoundCostChange: (areaName: string, cost: number) => void;
+    soundDataCalcActive: boolean;
+    soundDataCalcBaking: boolean;
+    onSoundDataCalcToggle: () => void;
+}> = ({ onClose, soundCosts, onSoundCostChange, soundDataCalcActive, soundDataCalcBaking, onSoundDataCalcToggle }) => {
+    const [pos, setPos] = useState({ x: 320, y: 320 });
+    const [dragging, setDragging] = useState(false);
+    const dragStartRef = useRef({ mouseX: 0, mouseY: 0, posX: 0, posY: 0 });
+
+    useEffect(() => {
+        if (!dragging) return;
+        const onMove = (e: MouseEvent) => {
+            const { mouseX, mouseY, posX, posY } = dragStartRef.current;
+            setPos({ x: posX + (e.clientX - mouseX), y: posY + (e.clientY - mouseY) });
+        };
+        const onUp = () => setDragging(false);
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onUp);
+        return () => { window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
+    }, [dragging]);
+
+    const onHeaderMouseDown = (e: React.MouseEvent) => {
+        if ((e.target as HTMLElement).closest('button') || (e.target as HTMLElement).closest('input')) return;
+        dragStartRef.current = { mouseX: e.clientX, mouseY: e.clientY, posX: pos.x, posY: pos.y };
+        setDragging(true);
+    };
+
+    const areas = [
+        { area: 'sound_location_01_area', label: 'Sound Location 1' },
+        { area: 'sound_location_02_area', label: 'Sound Location 2' },
+        { area: 'sound_location_03_area', label: 'Sound Location 3' },
+        { area: 'sound_location_04_area', label: 'Sound Location 4' },
+    ] as const;
+
+    return (
+        <div style={{ position: 'absolute', left: pos.x, top: pos.y, zIndex: 1100, minWidth: 260, maxWidth: 320, background: 'rgba(0,0,0,0.75)', borderRadius: 10, color: '#fff', fontSize: 13, backdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.2)', boxShadow: '0 4px 20px rgba(0,0,0,0.4)' }}>
+            <div role="button" tabIndex={0} onMouseDown={onHeaderMouseDown} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.1)', cursor: dragging ? 'grabbing' : 'grab', userSelect: 'none' }} title="Drag to move">
+                <strong>Sound pathfinding costs</strong>
+                <button type="button" onClick={onClose} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.7)', cursor: 'pointer', fontSize: 18, padding: '0 4px' }}>×</button>
+            </div>
+            <div style={{ padding: '12px' }}>
+                {areas.map(({ area, label }) => {
+                    const value = soundCosts[area] ?? 1.0;
+                    return (
+                        <div key={area} style={{ marginBottom: 10 }}>
+                            <div style={{ fontSize: '0.75rem', marginBottom: 4, color: 'rgba(255,255,255,0.85)' }}>{label}</div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                <input type="range" min={1} max={15} step={0.5} value={value} onChange={(e) => onSoundCostChange(area, parseFloat(e.target.value))} style={{ flex: 1 }} />
+                                <span style={{ minWidth: 28, fontSize: '0.8rem' }}>{value.toFixed(1)}</span>
+                                <span style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.6)' }}>{value <= 2 ? 'Light' : value <= 7 ? 'Medium' : 'Heavy'}</span>
+                            </div>
+                        </div>
+                    );
+                })}
+                {soundDataCalcBaking && <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.7)', marginTop: 4 }}>Rebaking NavMesh…</div>}
+                <div style={{ marginTop: 12, display: 'flex', gap: 8 }}>
+                    <button type="button" disabled={soundDataCalcBaking} onClick={onSoundDataCalcToggle} style={{ padding: '6px 12px', borderRadius: 6, border: '1px solid rgba(255,255,255,0.3)', background: soundDataCalcActive ? 'rgba(76,175,80,0.3)' : 'rgba(255,255,255,0.1)', color: '#fff', cursor: soundDataCalcBaking ? 'not-allowed' : 'pointer', fontSize: 12 }}>
+                        {soundDataCalcActive ? 'Pathfinding ON' : 'Pathfinding OFF'}
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+};
+
 const FIXED_CAMERAS = [
     { id: 'camera_vip_entrance', label: 'VIP Entrance' },
     { id: 'camera_main_entrance_exit', label: 'Main Exit' },
@@ -498,6 +567,16 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [exitsWidgetOpen, setExitsWidgetOpen] = useState(false);
     const [seatWidgetOpen, setSeatWidgetOpen] = useState(false);
     const [cameraPathfindingWidgetOpen, setCameraPathfindingWidgetOpen] = useState(false);
+    const [soundAreasVisible, setSoundAreasVisible] = useState(false);
+    const [soundDataCalcActive, setSoundDataCalcActive] = useState(false);
+    const [soundDataCalcBaking, setSoundDataCalcBaking] = useState(false);
+    const [soundCostWidgetOpen, setSoundCostWidgetOpen] = useState(false);
+    const [soundCosts, setSoundCosts] = useState<Record<string, number>>({
+        sound_location_01_area: 1.0,
+        sound_location_02_area: 1.0,
+        sound_location_03_area: 1.0,
+        sound_location_04_area: 1.0,
+    });
     const [exitsResults, setExitsResults] = useState<Array<{
         exitRef: string | number[];
         exitId: string;
@@ -888,6 +967,19 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             }
         }
 
+        // Sound data calc status (Kit -> web)
+        if (event.event_type === 'soundDataCalcStatus') {
+            const p = event.payload || {};
+            const status = String(p.status || '');
+            const active = Boolean(p.active);
+            if (status === 'baking') {
+                setSoundDataCalcBaking(true);
+            } else {
+                setSoundDataCalcBaking(false);
+                setSoundDataCalcActive(active);
+            }
+        }
+
         // Clickable interaction actions (Kit -> web)
         if (event.event_type === 'interactionTriggered') {
             try {
@@ -1274,6 +1366,41 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         console.log(`Camera data calc ${newState ? 'activated' : 'deactivated'}`);
     }, [cameraDataCalcActive, cameraDataCalcBaking]);
 
+    // Sound areas visibility toggle
+    const handleSoundAreasToggle = useCallback(() => {
+        const newState = !soundAreasVisible;
+        setSoundAreasVisible(newState);
+        (window as any).sendCustomMessage?.('showSoundAreasRequest', { visible: newState });
+        console.log(`Sound areas ${newState ? 'shown' : 'hidden'}`);
+    }, [soundAreasVisible]);
+
+    // Sound areas affect navmesh calculations toggle
+    const handleSoundDataCalcToggle = useCallback(() => {
+        if (soundDataCalcBaking) return;
+        const newState = !soundDataCalcActive;
+        setSoundDataCalcActive(newState);
+        if (newState) setSoundCostWidgetOpen(true);
+        (window as any).sendCustomMessage?.('soundDataCalcToggle', { active: newState });
+        console.log(`Sound data calc ${newState ? 'activated' : 'deactivated'}`);
+    }, [soundDataCalcActive, soundDataCalcBaking]);
+
+    // Per-sound-area cost slider change (debounced)
+    const soundCostDebounceRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+    const handleSoundCostChange = useCallback((areaName: string, cost: number) => {
+        setSoundCosts(prev => ({ ...prev, [areaName]: cost }));
+        if (soundCostDebounceRef.current[areaName]) {
+            clearTimeout(soundCostDebounceRef.current[areaName]);
+        }
+        soundCostDebounceRef.current[areaName] = window.setTimeout(() => {
+            delete soundCostDebounceRef.current[areaName];
+            (window as any).sendCustomMessage?.('soundAreaCostUpdate', {
+                areaName,
+                cost,
+            });
+            console.log(`Sound area cost updated: ${areaName} = ${cost}`);
+        }, TRAFFIC_SLIDER_DEBOUNCE_MS);
+    }, []);
+
     // Per-camera cost slider change (debounced to avoid flooding WebRTC)
     const cameraCostDebounceRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
     const handleCameraCostChange = useCallback((areaName: string, cost: number) => {
@@ -1455,6 +1582,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             const allCosts: Record<string, number> = {
                 cctv1_navmesh_area: cctv1TrafficValue,
                 ...cameraCosts,
+                ...soundCosts,
             };
             const message = {
                 event_type: 'navmeshRouteCalculate',
@@ -1475,7 +1603,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             (window as any).sendCustomMessage?.(message.event_type, message.payload);
             console.log('NavMesh route stop message sent:', message);
         }
-    }, [navmeshActive, cctv1TrafficValue, cameraCosts]);
+    }, [navmeshActive, cctv1TrafficValue, cameraCosts, soundCosts]);
 
     const handleRouteMeasureToggle = useCallback(() => {
         setRouteMeasureEnabled((prev) => {
@@ -1914,6 +2042,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             }
             Object.values(cameraCostDebounceRef.current).forEach(clearTimeout);
             cameraCostDebounceRef.current = {};
+            Object.values(soundCostDebounceRef.current).forEach(clearTimeout);
+            soundCostDebounceRef.current = {};
             if (triggerZoneTimerRef.current) {
                 window.clearTimeout(triggerZoneTimerRef.current);
                 triggerZoneTimerRef.current = null;
@@ -2220,6 +2350,17 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     />
                 )}
 
+                {soundCostWidgetOpen && (soundAreasVisible || soundDataCalcActive) && (
+                    <SoundCostWidget
+                        onClose={() => setSoundCostWidgetOpen(false)}
+                        soundCosts={soundCosts}
+                        onSoundCostChange={handleSoundCostChange}
+                        soundDataCalcActive={soundDataCalcActive}
+                        soundDataCalcBaking={soundDataCalcBaking}
+                        onSoundDataCalcToggle={handleSoundDataCalcToggle}
+                    />
+                )}
+
                 {/* Screen-space overlay for iBox_* anchors */}
                 {/* Interaction boxes: hidden during scene load to avoid showing stale/transient boxes */}
                 <InteractionBoxesOverlay update={sceneLoading ? null : uiInteractionBoxes} videoElementId="remote-video" />
@@ -2403,6 +2544,14 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     seatingLayout={seatingLayout}
                     availableSeatingLayouts={availableSeatingLayouts}
                     onSeatingLayoutChange={handleSeatingLayoutChange}
+                    soundAreasVisible={soundAreasVisible}
+                    onSoundAreasToggle={handleSoundAreasToggle}
+                    soundDataCalcActive={soundDataCalcActive}
+                    soundDataCalcBaking={soundDataCalcBaking}
+                    onSoundDataCalcToggle={handleSoundDataCalcToggle}
+                    soundCosts={soundCosts}
+                    onSoundCostChange={handleSoundCostChange}
+                    onOpenSoundCostWidget={() => setSoundCostWidgetOpen(true)}
                 />
                 
                 {/* Joystick Widgets - Left: movement, Right: look/camera (mobile view) */}
