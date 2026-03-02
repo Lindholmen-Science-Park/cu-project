@@ -253,3 +253,86 @@ class IncidentAreaProvider:
             remove_all_incidents()
         except Exception as exc:
             print(f"[BAKE_ORCH] incident remove_areas failed: {exc}")
+
+
+class CameraDepthObstacleProvider:
+    """Wraps camera-depth obstacle detection.
+
+    Follows the same pattern as ``CameraAreaProvider``: visibility is
+    toggled via ``set_camera_depth_areas_visible()`` which lives in this
+    module so it runs in the navmesh-route-extension context.
+    """
+
+    def __init__(self) -> None:
+        self._active = True
+        self._show_areas = False
+
+    @property
+    def name(self) -> str:
+        return "camera_depth_obstacles"
+
+    def is_active(self) -> bool:
+        return self._active
+
+    def set_active(self, active: bool) -> None:
+        self._active = bool(active)
+
+    @property
+    def show_areas(self) -> bool:
+        return self._show_areas
+
+    def set_show_areas(self, visible: bool) -> None:
+        self._show_areas = bool(visible)
+        set_camera_depth_areas_visible(visible)
+
+    def prepare_for_bake(self) -> None:
+        set_camera_depth_areas_visible(True)
+
+    def after_bake(self) -> None:
+        if not self._show_areas:
+            set_camera_depth_areas_visible(False)
+
+    def remove_areas(self) -> None:
+        try:
+            from younite.camera_depth_extension.obstacle_detection import (
+                remove_obstacle_areas,
+            )
+            remove_obstacle_areas()
+        except Exception as exc:
+            print(f"[BAKE_ORCH] camera_depth remove_areas failed: {exc}")
+
+
+# Path must match obstacle_detection.OBSTACLES_PARENT_PATH
+_DEPTH_OBSTACLES_ROOT = "/World/CameraDepthObstacles"
+
+
+def set_camera_depth_areas_visible(visible: bool) -> None:
+    """Show / hide the camera-depth obstacle area meshes.
+
+    Sets visibility explicitly on every descendant Imageable prim
+    (root Xform, each Obstacle Xform, each Area Mesh) so the toggle
+    does not rely on visibility inheritance through the prim hierarchy.
+    """
+    try:
+        import omni.usd
+        from pxr import Usd, UsdGeom
+
+        ctx = omni.usd.get_context()
+        stage = ctx.get_stage()
+        if not stage:
+            return
+        root = stage.GetPrimAtPath(_DEPTH_OBSTACLES_ROOT)
+        if not root or not root.IsValid():
+            return
+
+        token = UsdGeom.Tokens.inherited if visible else UsdGeom.Tokens.invisible
+        count = 0
+        for prim in Usd.PrimRange(root):
+            if prim.IsA(UsdGeom.Imageable):
+                UsdGeom.Imageable(prim).CreateVisibilityAttr().Set(token)
+                count += 1
+        print(f"[BAKE_ORCH] camera_depth areas visible={visible} ({count} prims)")
+    except Exception as exc:
+        import traceback
+        traceback.print_exc()
+        print(f"[BAKE_ORCH] set_camera_depth_areas_visible({visible}) failed: {exc}")

@@ -16,6 +16,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
             CameraAreaProvider,
             IncidentAreaProvider,
             SoundAreaProvider,
+            CameraDepthObstacleProvider,
         )
 
         self._svc = NavMeshRouteService()
@@ -24,6 +25,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
         self._camera_provider = CameraAreaProvider()
         self._incident_provider = IncidentAreaProvider()
         self._sound_provider = SoundAreaProvider()
+        self._camera_depth_provider = CameraDepthObstacleProvider()
 
         self._orchestrator = NavMeshBakeOrchestrator(
             do_rebake=self._svc.rebake_navmesh,
@@ -33,6 +35,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
         self._orchestrator.register_provider(self._camera_provider)
         self._orchestrator.register_provider(self._incident_provider)
         self._orchestrator.register_provider(self._sound_provider)
+        self._orchestrator.register_provider(self._camera_depth_provider)
 
         try:
             import carb.eventdispatcher
@@ -287,6 +290,19 @@ class NavMeshRouteExtension(omni.ext.IExt):
             _observe("soundDataCalcToggle", _on_sound_data_calc_toggle)
             _observe("soundAreaCostUpdate", _on_sound_area_cost)
 
+            # ── Camera depth obstacle area visibility ──
+
+            def _on_show_camera_depth_areas(evt):
+                try:
+                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    visible = bool(payload.get("visible", True))
+                    self._camera_depth_provider.set_show_areas(visible)
+                    print(f"[navmesh_route] Camera depth areas visibility: {visible}")
+                except Exception as e:
+                    print(f"[navmesh_route] showCameraDepthAreasRequest failed: {e}")
+
+            _observe("showCameraDepthAreasRequest", _on_show_camera_depth_areas)
+
             # ── Generic rebake request (from incidents, etc.) ──
 
             def _on_rebake_request(evt):
@@ -517,6 +533,12 @@ class NavMeshRouteExtension(omni.ext.IExt):
         if snd and snd.is_active():
             try:
                 snd.remove_areas()
+            except Exception:
+                pass
+        cdp = getattr(self, "_camera_depth_provider", None)
+        if cdp and cdp.is_active():
+            try:
+                cdp.remove_areas()
             except Exception:
                 pass
         try:

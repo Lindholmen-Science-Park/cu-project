@@ -170,6 +170,17 @@ export interface UIControlsProps {
     soundCosts?: Record<string, number>;
     onSoundCostChange?: (areaName: string, cost: number) => void;
     onOpenSoundCostWidget?: () => void;
+    // Camera Depth Capture
+    cameraDepthStatus?: 'idle' | 'capturing' | 'done' | 'detecting' | 'obstacles_done' | 'error';
+    cameraDepthPointCount?: number;
+    cameraDepthObstacleCount?: number;
+    cameraDepthPointsVisible?: boolean;
+    cameraDepthAreasVisible?: boolean;
+    onCameraDepthCapture?: () => void;
+    onCameraDepthDetectObstacles?: () => void;
+    onCameraDepthClear?: () => void;
+    onCameraDepthTogglePoints?: (visible: boolean) => void;
+    onCameraDepthToggleAreas?: (visible: boolean) => void;
 }
 
 const DEFAULT_SCENES: { id: string; label: string }[] = [
@@ -250,6 +261,16 @@ const UIControls: React.FC<UIControlsProps> = ({
     soundDataCalcBaking = false,
     onSoundDataCalcToggle,
     onOpenSoundCostWidget,
+    cameraDepthStatus = 'idle',
+    cameraDepthPointCount = 0,
+    cameraDepthObstacleCount = 0,
+    cameraDepthPointsVisible = true,
+    cameraDepthAreasVisible = true,
+    onCameraDepthCapture,
+    onCameraDepthDetectObstacles,
+    onCameraDepthClear,
+    onCameraDepthTogglePoints,
+    onCameraDepthToggleAreas,
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [activeSubmenu, setActiveSubmenu] = useState<string | null>(null);
@@ -568,6 +589,55 @@ const UIControls: React.FC<UIControlsProps> = ({
                                     <div className="controls-button-icon">💬</div><span>{isChatOpen ? 'Close AI Chat' : 'Open AI Chat'}</span>
                                 </button>
                             </div>
+
+                            {onCameraDepthCapture && (<>
+                                <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Camera Depth Capture</h4>
+                                <div className="controls-menu-buttons">
+                                    <button
+                                        className={`controls-menu-button ${(cameraDepthStatus === 'done' || cameraDepthStatus === 'obstacles_done') ? 'active' : ''}`}
+                                        disabled={cameraDepthStatus === 'capturing' || cameraDepthStatus === 'detecting'}
+                                        onClick={() => { onCameraDepthCapture(); }}
+                                    >
+                                        <div className="controls-button-icon">{cameraDepthStatus === 'capturing' ? '⏳' : '📡'}</div>
+                                        <span>{cameraDepthStatus === 'capturing' ? 'Capturing...' : 'Capture Depth'}</span>
+                                    </button>
+                                    {(cameraDepthStatus === 'done' || cameraDepthStatus === 'detecting' || cameraDepthStatus === 'obstacles_done') && onCameraDepthDetectObstacles && (
+                                        <button
+                                            className={`controls-menu-button ${cameraDepthStatus === 'obstacles_done' ? 'active' : ''}`}
+                                            disabled={cameraDepthStatus === 'detecting'}
+                                            onClick={() => { onCameraDepthDetectObstacles(); }}
+                                        >
+                                            <div className="controls-button-icon">{cameraDepthStatus === 'detecting' ? '⏳' : '🚧'}</div>
+                                            <span>{cameraDepthStatus === 'detecting' ? 'Detecting...' : 'Detect Obstacles'}</span>
+                                        </button>
+                                    )}
+                                    {(cameraDepthStatus === 'done' || cameraDepthStatus === 'obstacles_done') && onCameraDepthClear && (
+                                        <button className="controls-menu-button" onClick={() => { onCameraDepthClear(); }}>
+                                            <div className="controls-button-icon">🗑️</div><span>Clear All</span>
+                                        </button>
+                                    )}
+                                </div>
+                                {(cameraDepthStatus === 'done' || cameraDepthStatus === 'obstacles_done') && cameraDepthPointCount > 0 && onCameraDepthTogglePoints && (<>
+                                    <h4 className="controls-subtitle" style={{ marginTop: 8 }}>Point Cloud ({cameraDepthPointCount.toLocaleString()} pts)</h4>
+                                    <div className="control-mode-toggle">
+                                        <button className={`control-mode-btn ${!cameraDepthPointsVisible ? 'active' : ''}`} onClick={() => { if (cameraDepthPointsVisible) onCameraDepthTogglePoints(false); }}>Off</button>
+                                        <button className={`control-mode-btn ${cameraDepthPointsVisible ? 'active' : ''}`} onClick={() => { if (!cameraDepthPointsVisible) onCameraDepthTogglePoints(true); }}>Show Points</button>
+                                    </div>
+                                </>)}
+                                {cameraDepthStatus === 'obstacles_done' && cameraDepthObstacleCount > 0 && onCameraDepthToggleAreas && (<>
+                                    <h4 className="controls-subtitle" style={{ marginTop: 8 }}>Obstacle Areas ({cameraDepthObstacleCount})</h4>
+                                    <div className="control-mode-toggle">
+                                        <button className={`control-mode-btn ${!cameraDepthAreasVisible ? 'active' : ''}`} onClick={() => { if (cameraDepthAreasVisible) onCameraDepthToggleAreas(false); }}>Off</button>
+                                        <button className={`control-mode-btn ${cameraDepthAreasVisible ? 'active' : ''}`} onClick={() => { if (!cameraDepthAreasVisible) onCameraDepthToggleAreas(true); }}>Show Areas</button>
+                                    </div>
+                                </>)}
+                                {cameraDepthStatus === 'obstacles_done' && cameraDepthObstacleCount === 0 && (
+                                    <p className="controls-menu-hint">No obstacles detected</p>
+                                )}
+                                {cameraDepthStatus === 'error' && (
+                                    <p className="controls-menu-hint" style={{ color: '#ff6b6b' }}>Capture failed. Check Kit logs.</p>
+                                )}
+                            </>)}
                         </div>
                         )}
 
