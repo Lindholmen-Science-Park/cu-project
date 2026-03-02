@@ -472,6 +472,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [cameraAreaCubesVisible, setCameraAreaCubesVisible] = useState(false); // Debug: show camera navmesh area cubes
     const [npcTestActive, setNpcTestActive] = useState(false);
     const [maintenanceBotsActive, setMaintenanceBotsActive] = useState(false);
+    const [sensorCaptureStatus, setSensorCaptureStatus] = useState<'idle' | 'capturing' | 'done' | 'error'>('idle');
+    const [sensorPointCount, setSensorPointCount] = useState(0);
     const [activeSeatRouteId, setActiveSeatRouteId] = useState<string | null>(null);
     const [movingToSeatId, setMovingToSeatId] = useState<string | null>(null);
     const lastSeatPositionRef = useRef<number[] | null>(null);
@@ -953,6 +955,26 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             const status = p.status || '';
             const eta = p.eta != null ? ` ETA=${p.eta}s` : '';
             console.log(`[MaintenanceBot] ${action}: bot=${botId} incident=${incidentId} severity=${severity} status=${status}${eta}`);
+        }
+
+        // Sensor depth capture status (Kit -> web)
+        if (event.event_type === 'sensorDepthCaptureStatus') {
+            const p = event.payload || {};
+            const s = String(p.status || 'idle');
+            if (s === 'capturing') {
+                setSensorCaptureStatus('capturing');
+            } else if (s === 'done') {
+                setSensorCaptureStatus('done');
+                setSensorPointCount(Number(p.pointCount) || 0);
+                console.log(`[sensor_depth_capture] Point cloud created: ${p.pointCount} points`);
+            } else if (s === 'cleared') {
+                setSensorCaptureStatus('idle');
+                setSensorPointCount(0);
+                console.log('[sensor_depth_capture] Point cloud cleared');
+            } else if (s === 'error') {
+                setSensorCaptureStatus('error');
+                console.error(`[sensor_depth_capture] Error: ${p.error}`);
+            }
         }
 
         // Spatial trigger fired (Kit -> web) — behaviors array
@@ -1821,6 +1843,16 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         }
     }, [maintenanceBotsActive]);
 
+    // Sensor depth capture
+    const handleSensorCapture = useCallback(() => {
+        setSensorCaptureStatus('capturing');
+        (window as any).sendCustomMessage?.('sensorDepthCaptureRequest', { action: 'capture' });
+    }, []);
+
+    const handleSensorClear = useCallback(() => {
+        (window as any).sendCustomMessage?.('sensorDepthCaptureRequest', { action: 'clear' });
+    }, []);
+
     // Switch navmesh mode (wheelchair / walking) — changes agentMaxStepHeight and rebakes
     const handleNavmeshModeChange = useCallback((mode: 'wheelchair' | 'walking') => {
         if (navmeshBaking) return;
@@ -2390,6 +2422,10 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onNpcTestToggle={handleNpcTestToggle}
                     maintenanceBotsActive={maintenanceBotsActive}
                     onMaintenanceBotsToggle={handleMaintenanceBotsToggle}
+                    sensorCaptureStatus={sensorCaptureStatus}
+                    sensorPointCount={sensorPointCount}
+                    onSensorCapture={handleSensorCapture}
+                    onSensorClear={handleSensorClear}
                     cameraDataCalcActive={cameraDataCalcActive}
                     cameraDataCalcBaking={cameraDataCalcBaking}
                     onCameraDataCalcToggle={handleCameraDataCalcToggle}

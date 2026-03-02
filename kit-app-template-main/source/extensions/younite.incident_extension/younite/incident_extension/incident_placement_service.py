@@ -237,6 +237,8 @@ class IncidentPlacementService:
                 if box_prim and box_prim.IsValid():
                     UsdShade.MaterialBindingAPI.Apply(box_prim)
                     UsdShade.MaterialBindingAPI(box_prim).Bind(material)
+                    from pxr import UsdPhysics
+                    UsdPhysics.CollisionAPI.Apply(box_prim)
 
                 # -- Flat NavMesh area mesh (local coords at ground level) --
                 area_y = GROUND_OFFSET

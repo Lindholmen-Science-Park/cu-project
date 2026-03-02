@@ -161,6 +161,11 @@ export interface UIControlsProps {
     // Maintenance Bots
     maintenanceBotsActive?: boolean;
     onMaintenanceBotsToggle?: () => void;
+    // Sensor Depth Capture
+    sensorCaptureStatus?: 'idle' | 'capturing' | 'done' | 'error';
+    sensorPointCount?: number;
+    onSensorCapture?: () => void;
+    onSensorClear?: () => void;
 }
 
 const DEFAULT_SCENES: { id: string; label: string }[] = [
@@ -235,6 +240,10 @@ const UIControls: React.FC<UIControlsProps> = ({
     onSeatingLayoutChange,
     maintenanceBotsActive = false,
     onMaintenanceBotsToggle,
+    sensorCaptureStatus = 'idle',
+    sensorPointCount = 0,
+    onSensorCapture,
+    onSensorClear,
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [activeSubmenu, setActiveSubmenu] = useState<string | null>(null);
@@ -519,6 +528,31 @@ const UIControls: React.FC<UIControlsProps> = ({
                                     <div className="controls-button-icon">💬</div><span>{isChatOpen ? 'Close AI Chat' : 'Open AI Chat'}</span>
                                 </button>
                             </div>
+
+                            {onSensorCapture && (<>
+                                <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Sensor Depth Capture</h4>
+                                <div className="controls-menu-buttons">
+                                    <button
+                                        className={`controls-menu-button ${sensorCaptureStatus === 'done' ? 'active' : ''}`}
+                                        disabled={sensorCaptureStatus === 'capturing'}
+                                        onClick={() => { onSensorCapture(); }}
+                                    >
+                                        <div className="controls-button-icon">{sensorCaptureStatus === 'capturing' ? '⏳' : '📡'}</div>
+                                        <span>{sensorCaptureStatus === 'capturing' ? 'Capturing...' : 'Capture Depth'}</span>
+                                    </button>
+                                    {sensorCaptureStatus === 'done' && onSensorClear && (
+                                        <button className="controls-menu-button" onClick={() => { onSensorClear(); }}>
+                                            <div className="controls-button-icon">🗑️</div><span>Clear Point Cloud</span>
+                                        </button>
+                                    )}
+                                </div>
+                                {sensorCaptureStatus === 'done' && sensorPointCount > 0 && (
+                                    <p className="controls-menu-hint">{sensorPointCount.toLocaleString()} points captured</p>
+                                )}
+                                {sensorCaptureStatus === 'error' && (
+                                    <p className="controls-menu-hint" style={{ color: '#ff6b6b' }}>Capture failed. Check Kit logs.</p>
+                                )}
+                            </>)}
                         </div>
                         )}
 

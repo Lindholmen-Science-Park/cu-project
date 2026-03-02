@@ -207,7 +207,7 @@
             bool excludeRigidBodies = 1
         }
         dictionary omni_layer = {
-            string authoring_layer = "./sublayers/dynamic_sky_layer.usda"
+            string authoring_layer = "./main_scene.usda"
         }
         dictionary renderSettings = {
             double "rtx:directLighting:sampledLighting:maxRayUnexposedIntensity" = 6399.9990234375
@@ -223,6 +223,7 @@
     endTimeCode = 3600
     metersPerUnit = 0.01
     subLayers = [
+        @./sublayers/sensor_layer.usda@,
         @./sublayers/material_edit_layer.usda@,
         @./sublayers/heatmap_layer.usda@,
         @./sublayers/camera_tracker_layer.usda@,
