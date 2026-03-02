@@ -15,6 +15,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
             NavMeshBakeOrchestrator,
             CameraAreaProvider,
             IncidentAreaProvider,
+            CameraDepthObstacleProvider,
         )
 
         self._svc = NavMeshRouteService()
@@ -22,6 +23,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
         # -- Bake orchestrator + providers --
         self._camera_provider = CameraAreaProvider()
         self._incident_provider = IncidentAreaProvider()
+        self._camera_depth_provider = CameraDepthObstacleProvider()
 
         self._orchestrator = NavMeshBakeOrchestrator(
             do_rebake=self._svc.rebake_navmesh,
@@ -30,6 +32,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
         )
         self._orchestrator.register_provider(self._camera_provider)
         self._orchestrator.register_provider(self._incident_provider)
+        self._orchestrator.register_provider(self._camera_depth_provider)
 
         try:
             import carb.eventdispatcher
@@ -229,6 +232,19 @@ class NavMeshRouteExtension(omni.ext.IExt):
 
             _observe("showNavmeshCameraAreasRequest", _on_show_camera_areas)
             _observe("cameraDataCalcToggle", _on_camera_data_calc_toggle)
+
+            # ── Camera depth obstacle area visibility ──
+
+            def _on_show_camera_depth_areas(evt):
+                try:
+                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    visible = bool(payload.get("visible", True))
+                    self._camera_depth_provider.set_show_areas(visible)
+                    print(f"[navmesh_route] Camera depth areas visibility: {visible}")
+                except Exception as e:
+                    print(f"[navmesh_route] showCameraDepthAreasRequest failed: {e}")
+
+            _observe("showCameraDepthAreasRequest", _on_show_camera_depth_areas)
 
             # ── Generic rebake request (from incidents, etc.) ──
 

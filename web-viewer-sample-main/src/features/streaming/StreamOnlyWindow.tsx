@@ -472,8 +472,11 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [cameraAreaCubesVisible, setCameraAreaCubesVisible] = useState(false); // Debug: show camera navmesh area cubes
     const [npcTestActive, setNpcTestActive] = useState(false);
     const [maintenanceBotsActive, setMaintenanceBotsActive] = useState(false);
-    const [sensorCaptureStatus, setSensorCaptureStatus] = useState<'idle' | 'capturing' | 'done' | 'error'>('idle');
-    const [sensorPointCount, setSensorPointCount] = useState(0);
+    const [cameraDepthStatus, setCameraDepthStatus] = useState<'idle' | 'capturing' | 'done' | 'detecting' | 'obstacles_done' | 'error'>('idle');
+    const [cameraDepthPointCount, setCameraDepthPointCount] = useState(0);
+    const [cameraDepthObstacleCount, setCameraDepthObstacleCount] = useState(0);
+    const [cameraDepthPointsVisible, setCameraDepthPointsVisible] = useState(true);
+    const [cameraDepthAreasVisible, setCameraDepthAreasVisible] = useState(false);
     const [activeSeatRouteId, setActiveSeatRouteId] = useState<string | null>(null);
     const [movingToSeatId, setMovingToSeatId] = useState<string | null>(null);
     const lastSeatPositionRef = useRef<number[] | null>(null);
@@ -957,23 +960,35 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             console.log(`[MaintenanceBot] ${action}: bot=${botId} incident=${incidentId} severity=${severity} status=${status}${eta}`);
         }
 
-        // Sensor depth capture status (Kit -> web)
-        if (event.event_type === 'sensorDepthCaptureStatus') {
+        // Camera depth status (Kit -> web)
+        if (event.event_type === 'cameraDepthStatus') {
             const p = event.payload || {};
             const s = String(p.status || 'idle');
             if (s === 'capturing') {
-                setSensorCaptureStatus('capturing');
+                setCameraDepthStatus('capturing');
             } else if (s === 'done') {
-                setSensorCaptureStatus('done');
-                setSensorPointCount(Number(p.pointCount) || 0);
-                console.log(`[sensor_depth_capture] Point cloud created: ${p.pointCount} points`);
+                setCameraDepthStatus('done');
+                setCameraDepthPointCount(Number(p.pointCount) || 0);
+                console.log(`[camera_depth] Point cloud created: ${p.pointCount} points`);
+            } else if (s === 'detecting') {
+                setCameraDepthStatus('detecting');
+            } else if (s === 'obstacles_done') {
+                setCameraDepthStatus('obstacles_done');
+                setCameraDepthObstacleCount(Number(p.obstacleCount) || 0);
+                console.log(`[camera_depth] Obstacle areas created: ${p.obstacleCount}`);
             } else if (s === 'cleared') {
-                setSensorCaptureStatus('idle');
-                setSensorPointCount(0);
-                console.log('[sensor_depth_capture] Point cloud cleared');
+                setCameraDepthStatus('idle');
+                setCameraDepthPointCount(0);
+                setCameraDepthObstacleCount(0);
+                setCameraDepthPointsVisible(true);
+                setCameraDepthAreasVisible(true);
+                console.log('[camera_depth] Point cloud and obstacles cleared');
+            } else if (s === 'toggle_update') {
+                if (p.pointsVisible != null) setCameraDepthPointsVisible(Boolean(p.pointsVisible));
+                if (p.areasVisible != null) setCameraDepthAreasVisible(Boolean(p.areasVisible));
             } else if (s === 'error') {
-                setSensorCaptureStatus('error');
-                console.error(`[sensor_depth_capture] Error: ${p.error}`);
+                setCameraDepthStatus('error');
+                console.error(`[camera_depth] Error: ${p.error}`);
             }
         }
 
@@ -1843,14 +1858,29 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         }
     }, [maintenanceBotsActive]);
 
-    // Sensor depth capture
-    const handleSensorCapture = useCallback(() => {
-        setSensorCaptureStatus('capturing');
-        (window as any).sendCustomMessage?.('sensorDepthCaptureRequest', { action: 'capture' });
+    // Camera depth capture
+    const handleCameraDepthCapture = useCallback(() => {
+        setCameraDepthStatus('capturing');
+        (window as any).sendCustomMessage?.('cameraDepthRequest', { action: 'capture' });
     }, []);
 
-    const handleSensorClear = useCallback(() => {
-        (window as any).sendCustomMessage?.('sensorDepthCaptureRequest', { action: 'clear' });
+    const handleCameraDepthDetectObstacles = useCallback(() => {
+        setCameraDepthStatus('detecting');
+        (window as any).sendCustomMessage?.('cameraDepthRequest', { action: 'detect_obstacles' });
+    }, []);
+
+    const handleCameraDepthClear = useCallback(() => {
+        (window as any).sendCustomMessage?.('cameraDepthRequest', { action: 'clear' });
+    }, []);
+
+    const handleCameraDepthTogglePoints = useCallback((visible: boolean) => {
+        setCameraDepthPointsVisible(visible);
+        (window as any).sendCustomMessage?.('cameraDepthRequest', { action: 'toggle_points', visible });
+    }, []);
+
+    const handleCameraDepthToggleAreas = useCallback((visible: boolean) => {
+        setCameraDepthAreasVisible(visible);
+        (window as any).sendCustomMessage?.('showCameraDepthAreasRequest', { visible });
     }, []);
 
     // Switch navmesh mode (wheelchair / walking) — changes agentMaxStepHeight and rebakes
@@ -2422,10 +2452,16 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onNpcTestToggle={handleNpcTestToggle}
                     maintenanceBotsActive={maintenanceBotsActive}
                     onMaintenanceBotsToggle={handleMaintenanceBotsToggle}
-                    sensorCaptureStatus={sensorCaptureStatus}
-                    sensorPointCount={sensorPointCount}
-                    onSensorCapture={handleSensorCapture}
-                    onSensorClear={handleSensorClear}
+                    cameraDepthStatus={cameraDepthStatus}
+                    cameraDepthPointCount={cameraDepthPointCount}
+                    cameraDepthObstacleCount={cameraDepthObstacleCount}
+                    cameraDepthPointsVisible={cameraDepthPointsVisible}
+                    cameraDepthAreasVisible={cameraDepthAreasVisible}
+                    onCameraDepthCapture={handleCameraDepthCapture}
+                    onCameraDepthDetectObstacles={handleCameraDepthDetectObstacles}
+                    onCameraDepthClear={handleCameraDepthClear}
+                    onCameraDepthTogglePoints={handleCameraDepthTogglePoints}
+                    onCameraDepthToggleAreas={handleCameraDepthToggleAreas}
                     cameraDataCalcActive={cameraDataCalcActive}
                     cameraDataCalcBaking={cameraDataCalcBaking}
                     onCameraDataCalcToggle={handleCameraDataCalcToggle}

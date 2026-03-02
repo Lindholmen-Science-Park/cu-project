@@ -125,7 +125,7 @@ async def _capture_async(camera_prim_path: str, points_prim_path: str) -> int:
     app = omni.kit.app.get_app()
     sq = omni.physx.get_physx_scene_query_interface()
 
-    print(f"[sensor_depth_capture] raycasting from {camera_prim_path} "
+    print(f"[camera_depth] raycasting from {camera_prim_path} "
           f"({w}x{h} = {w * h} rays, max_dist={MAX_DISTANCE:.0f}cm)")
 
     points: List[Tuple[float, float, float]] = []
@@ -160,7 +160,7 @@ async def _capture_async(camera_prim_path: str, points_prim_path: str) -> int:
 
     xyz = np.array(points, dtype=np.float32) if points else np.zeros((0, 3), dtype=np.float32)
 
-    print(f"[sensor_depth_capture] raycast produced {len(xyz)} points")
+    print(f"[camera_depth] raycast produced {len(xyz)} points")
 
     pts_prim = _ensure_points_prim(stage, points_prim_path)
     _set_usd_points(pts_prim, xyz)

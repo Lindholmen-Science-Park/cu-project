@@ -68,8 +68,8 @@ class MessagingCoreExtension(omni.ext.IExt):
             # Maintenance bots
             "maintenanceBotStatus",
             "maintenanceBotIncidentUpdate",
-            # Sensor depth capture
-            "sensorDepthCaptureStatus",
+            # Camera depth capture
+            "cameraDepthStatus",
         ]
         try:
             register_outbound_events(outbound_events)
