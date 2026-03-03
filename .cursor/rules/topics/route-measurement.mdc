@@ -58,18 +58,24 @@ When only one source is active, that source gets the full delta and the other is
 
 - **NavMeshRouteService** (same extension): calls `compute_route_measure` for "move to x" when route measure is enabled and route_id ≠ `"player"`; calls `compute_routes_to_exits` for the exits widget. Dispatches `navmeshRouteMeasure` and `navmeshRoutesToExitsResult` via messaging. `_RouteInstance` receives separate camera/sound cost callbacks to pass them independently to the measure service.
 
-## Cost category toggles (Avoid crowds / Avoid noise)
+## Cost category toggles
 
-The seat navigation widget includes **"Avoid crowds"** and **"Avoid noise"** toggle buttons that control whether camera (crowd) or sound area costs are **included** in the pathfinding calculation.
+Three independent toggles control whether cost categories affect pathfinding. All default to OFF (costs ignored, treated as 1.0).
+
+| Toggle | UI location | Category key | Backend flag | Controls |
+|---|---|---|---|---|
+| **Avoid crowds** | Seat navigate widget | `"crowd"` | `_crowd_costs_active` | Camera area costs for seat/NPC/exit routes |
+| **Avoid noise** | Seat navigate widget | `"sound"` | `_sound_costs_active` | Sound area costs for seat/NPC/exit routes |
+| **Areas affect player movement** | Navigation hamburger menu | `"player"` | `_player_costs_active` | All area costs for point-and-click (player/default) routes |
 
 - **Toggle OFF** (default): Kit treats all costs for that category as 1.0 (default/no effect), regardless of slider values. Sliders still display and store their values.
 - **Toggle ON**: Kit uses the actual slider values for that cost category.
 
-**Backend**: `NavMeshRouteService` has `_crowd_costs_active` and `_sound_costs_active` flags (default `False`). When inactive, cost getters return `{}` (empty), so the pathfinder uses default area costs (1.0). Method `set_cost_category_active(category, active)` updates the flag and recalculates all active routes.
+**Backend**: `NavMeshRouteService` has `_crowd_costs_active`, `_sound_costs_active`, and `_player_costs_active` flags (all default `False`). Cost gating is baked into lambdas at `_RouteInstance` creation time: player/default routes gate on `_player_costs_active`; all other routes gate on `_crowd_costs_active` / `_sound_costs_active`. Method `set_cost_category_active(category, active)` updates the flag and recalculates all active routes.
 
-**Frontend**: `avoidCrowds` / `avoidNoise` booleans in `StreamOnlyWindow`. Handlers send `navmeshCostCategoryToggle` with `{ category: "crowd"|"sound", active: bool }`. Sliders always send cost updates to Kit (values are stored even when inactive).
+**Frontend**: `avoidCrowds` / `avoidNoise` / `pointClickCostsActive` booleans in `StreamOnlyWindow`. Handlers send `navmeshCostCategoryToggle` with the appropriate category. Sliders always send cost updates to Kit (values are stored even when inactive).
 
-**Event**: `navmeshCostCategoryToggle` (inbound) — `{ category: "crowd"|"sound", active: bool }`. Toggles whether that cost category affects pathfinding.
+**Event**: `navmeshCostCategoryToggle` (inbound) — `{ category: "crowd"|"sound"|"player", active: bool }`. Toggles whether that cost category affects pathfinding.
 
 ## Events
 

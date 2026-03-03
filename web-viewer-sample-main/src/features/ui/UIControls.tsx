@@ -84,6 +84,9 @@ export interface UIControlsProps {
     // NavMesh Navigation
     navmeshActive: boolean;
     onNavmeshToggle: () => void;
+    // Whether point-and-click navigation is affected by crowd/sound area costs
+    pointClickCostsActive?: boolean;
+    onPointClickCostsToggle?: () => void;
     // Route measure toggle (show/calculate measure for "move to x" only; shown top-left)
     routeMeasureEnabled?: boolean;
     onRouteMeasureToggle?: () => void;
@@ -210,6 +213,8 @@ const UIControls: React.FC<UIControlsProps> = ({
     poiMarkersVisible,
     onPoiMarkersToggle,
     navmeshActive,
+    pointClickCostsActive = false,
+    onPointClickCostsToggle,
     routeMeasureEnabled = true,
     onRouteMeasureToggle,
     onCalculateRoutesToExits,
@@ -455,6 +460,11 @@ const UIControls: React.FC<UIControlsProps> = ({
                                 {onRouteMeasureToggle != null && (
                                     <button className={`controls-menu-button ${routeMeasureEnabled ? 'active' : ''}`} onClick={() => { onRouteMeasureToggle(); setIsMenuOpen(false); setActiveSubmenu(null); }}>
                                         <div className="controls-button-icon">{routeMeasureEnabled ? '📏' : '📐'}</div><span>{routeMeasureEnabled ? 'Route measure ON' : 'Route measure OFF'}</span>
+                                    </button>
+                                )}
+                                {onPointClickCostsToggle != null && (
+                                    <button className={`controls-menu-button ${pointClickCostsActive ? 'active' : ''}`} onClick={() => { onPointClickCostsToggle(); }}>
+                                        <div className="controls-button-icon">{pointClickCostsActive ? '🔀' : '➡️'}</div><span>{pointClickCostsActive ? 'Areas affect player movement ON' : 'Areas affect player movement OFF'}</span>
                                     </button>
                                 )}
                                 {onCalculateRoutesToExits != null && (

@@ -207,9 +207,9 @@ onSeatingLayoutChange?: (variant: string) => void;
 
 Route measure data for seats uses the existing `routeMeasureByRouteId['seat_nav']` entry and the `routeMeasureEnabled` toggle — same infrastructure as spot route measurements. The measure now includes per-source breakdown deltas (`distanceMetersCrowdDelta`, `estimatedTimeSecondsCrowdDelta`, `distanceMetersSoundDelta`, `estimatedTimeSecondsSoundDelta`) when camera and/or sound area costs are active.
 
-### Cost category toggles (Avoid crowds / Avoid noise)
+### Cost category toggles (Avoid crowds / Avoid noise / Areas affect player movement)
 
-The seat widget includes toggle buttons that control whether camera (crowd) or sound area costs are included in the pathfinding calculation. When OFF, those cost categories are ignored (treated as default 1.0); slider values remain stored and are used when re-activated. State: `avoidCrowds` / `avoidNoise` booleans. Frontend sends `navmeshCostCategoryToggle` event; backend has `_crowd_costs_active` / `_sound_costs_active` flags on `NavMeshRouteService`.
+The seat widget includes **"Avoid crowds"** and **"Avoid noise"** toggle buttons that control whether camera (crowd) or sound area costs are included in seat/NPC/exit pathfinding. The navigation hamburger menu has an **"Areas affect player movement"** toggle that controls whether all area costs affect point-and-click (player/default) routes. When OFF, those cost categories are ignored (treated as default 1.0); slider values remain stored and are used when re-activated. State: `avoidCrowds` / `avoidNoise` / `pointClickCostsActive` booleans. Frontend sends `navmeshCostCategoryToggle` event with `category: "crowd"|"sound"|"player"`; backend has `_crowd_costs_active` / `_sound_costs_active` / `_player_costs_active` flags on `NavMeshRouteService`. Cost gating is baked into lambdas at `_RouteInstance` creation: player routes gate on `_player_costs_active`, others on the per-category flags. See `.cursor/rules/topics/route-measurement.mdc` for full details.
 
 ## Route ID convention
 

@@ -652,6 +652,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     });
     const [avoidCrowds, setAvoidCrowds] = useState(false);
     const [avoidNoise, setAvoidNoise] = useState(false);
+    const [pointClickCostsActive, setPointClickCostsActive] = useState(false);
     const [exitsResults, setExitsResults] = useState<Array<{
         exitRef: string | number[];
         exitId: string;
@@ -1542,6 +1543,12 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         setAvoidNoise(next);
         (window as any).sendCustomMessage?.('navmeshCostCategoryToggle', { category: 'sound', active: next });
     }, [avoidNoise]);
+
+    const handlePointClickCostsToggle = useCallback(() => {
+        const next = !pointClickCostsActive;
+        setPointClickCostsActive(next);
+        (window as any).sendCustomMessage?.('navmeshCostCategoryToggle', { category: 'player', active: next });
+    }, [pointClickCostsActive]);
 
     // Sky control handlers
     const handleTimeOfDayChange = useCallback((time: number) => {
@@ -2650,6 +2657,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onPoiMarkersToggle={handlePoiMarkersToggle}
                     navmeshActive={navmeshActive}
                     onNavmeshToggle={handleNavmeshToggle}
+                    pointClickCostsActive={pointClickCostsActive}
+                    onPointClickCostsToggle={handlePointClickCostsToggle}
                     routeMeasureEnabled={routeMeasureEnabled}
                     onRouteMeasureToggle={handleRouteMeasureToggle}
                     onCalculateRoutesToExits={handleCalculateRoutesToExits}

@@ -214,13 +214,9 @@ class _RouteInstance:
         except Exception:
             return True
 
-    # Point-and-click routes always use the true shortest path (no crowd/sound penalties)
-    _COST_EXEMPT_ROUTES = frozenset(("player", "default"))
-
     def _compute_and_optionally_draw(self) -> Tuple[bool, List[Tuple[float, float, float]], Optional[str], Optional[RouteMeasure]]:
-        skip_costs = self._cfg.route_id in self._COST_EXEMPT_ROUTES
-        cam_costs = {} if skip_costs else (self._get_camera_area_costs() or {})
-        snd_costs = {} if skip_costs else (self._get_sound_area_costs() or {})
+        cam_costs = self._get_camera_area_costs() or {}
+        snd_costs = self._get_sound_area_costs() or {}
         all_costs: Dict[str, float] = {}
         if cam_costs:
             all_costs.update(cam_costs)
@@ -347,6 +343,7 @@ class NavMeshRouteService:
         self._route_measure_enabled: bool = True
         self._crowd_costs_active: bool = False
         self._sound_costs_active: bool = False
+        self._player_costs_active: bool = False
 
     def _get_all_area_costs(self) -> Dict[str, float]:
         merged: Dict[str, float] = {}
@@ -376,6 +373,9 @@ class NavMeshRouteService:
         elif category == "sound":
             changed = self._sound_costs_active != active
             self._sound_costs_active = active
+        elif category == "player":
+            changed = self._player_costs_active != active
+            self._player_costs_active = active
         else:
             print(f"[NAVMESH_ROUTE] Unknown cost category: {category}")
             return
@@ -699,11 +699,12 @@ class NavMeshRouteService:
             )
 
             route = self._routes.get(rid)
+            is_player_route = rid in ("player", "default")
             if route is None:
                 route = _RouteInstance(
                     config=cfg,
-                    get_camera_area_costs=lambda: dict(self._camera_area_costs) if self._crowd_costs_active else {},
-                    get_sound_area_costs=lambda: dict(self._sound_area_costs) if self._sound_costs_active else {},
+                    get_camera_area_costs=lambda _p=is_player_route: dict(self._camera_area_costs) if (self._player_costs_active if _p else self._crowd_costs_active) else {},
+                    get_sound_area_costs=lambda _p=is_player_route: dict(self._sound_area_costs) if (self._player_costs_active if _p else self._sound_costs_active) else {},
                     get_route_measure_enabled=lambda: self._route_measure_enabled,
                     dispatch_waypoints=self._dispatch_waypoints,
                 )
