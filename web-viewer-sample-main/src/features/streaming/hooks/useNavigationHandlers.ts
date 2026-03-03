@@ -1,0 +1,332 @@
+import { useState, useCallback, useRef, useMemo, useEffect } from 'react';
+import { sendMessage, RouteMeasure, ExitResult } from '../streamConstants';
+import { NavigationSpot, InteractionPointDef } from '../../ui/UIControls';
+
+export function useNavigationHandlers(streamReady: boolean) {
+    const [navmeshActive, setNavmeshActive] = useState(false);
+    const [activeSpotRouteId, setActiveSpotRouteId] = useState<string | null>(null);
+    const [movingToSpotId, setMovingToSpotId] = useState<string | null>(null);
+    const [navmeshMode, setNavmeshMode] = useState<'wheelchair' | 'walking'>('wheelchair');
+    const [navmeshBaking, setNavmeshBaking] = useState(false);
+    const [activeSeatRouteId, setActiveSeatRouteId] = useState<string | null>(null);
+    const [movingToSeatId, setMovingToSeatId] = useState<string | null>(null);
+    const lastSeatPositionRef = useRef<number[] | null>(null);
+    const [seatingLayout, setSeatingLayout] = useState<string | null>(null);
+    const [availableSeatingLayouts, setAvailableSeatingLayouts] = useState<string[]>([]);
+    const [activeExitRouteId, setActiveExitRouteId] = useState<string | null>(null);
+    const [movingToExitId, setMovingToExitId] = useState<string | null>(null);
+    const lastExitPrimPathRef = useRef<string | null>(null);
+    const [exitsWidgetOpen, setExitsWidgetOpen] = useState(false);
+    const [seatWidgetOpen, setSeatWidgetOpen] = useState(false);
+    const [exitsResults, setExitsResults] = useState<ExitResult[]>([]);
+    const [routeMeasureByRouteId, setRouteMeasureByRouteId] = useState<Record<string, RouteMeasure>>({});
+    const [routeMeasureEnabled, setRouteMeasureEnabled] = useState(true);
+    const [avoidCrowds, setAvoidCrowds] = useState(false);
+    const [avoidNoise, setAvoidNoise] = useState(false);
+    const [pointClickCostsActive, setPointClickCostsActive] = useState(false);
+    const [interactionPointDefs, setInteractionPointDefs] = useState<InteractionPointDef[]>([]);
+
+    const navigationSpots: NavigationSpot[] = useMemo(() =>
+        interactionPointDefs
+            .filter((p) => p.category === 'navigation' && p.position?.primPath)
+            .map((p) => ({
+                id: p.id,
+                label: p.label || p.id,
+                icon: p.id.startsWith('wheelchair') ? '\u267F' : '\uD83D\uDCBA',
+                primPath: p.position!.primPath!,
+            })),
+        [interactionPointDefs]
+    );
+
+    const navigationSpotsRef = useRef(navigationSpots);
+    navigationSpotsRef.current = navigationSpots;
+
+    // Sync route measure toggle to backend
+    useEffect(() => {
+        if (!streamReady) return;
+        try { sendMessage('routeMeasureSet', { enabled: routeMeasureEnabled }); } catch {}
+    }, [streamReady, routeMeasureEnabled]);
+
+    const handleNavmeshToggle = useCallback((cctv1TrafficValue: number, cameraCosts: Record<string, number>, soundCosts: Record<string, number>) => {
+        const newState = !navmeshActive;
+        setNavmeshActive(newState);
+        console.log(`NavMesh navigation ${newState ? 'starting' : 'stopping'}`);
+        if (newState) {
+            const allCosts: Record<string, number> = { cctv1_navmesh_area: cctv1TrafficValue, ...cameraCosts, ...soundCosts };
+            sendMessage('navmeshRouteCalculate', { routeId: 'default', startpointPath: '/World/PlayerCharacter', endpointPath: '/World/EndPoint_Cube', cameraAreaCosts: allCosts });
+        } else {
+            sendMessage('navmeshRouteStop', { routeId: 'default' });
+        }
+    }, [navmeshActive]);
+
+    const handleRouteMeasureToggle = useCallback(() => {
+        setRouteMeasureEnabled((prev) => {
+            const next = !prev;
+            try { sendMessage('routeMeasureSet', { enabled: next }); } catch {}
+            return next;
+        });
+    }, []);
+
+    const handleCalculateRoutesToExits = useCallback(() => {
+        setExitsWidgetOpen(true);
+        setExitsResults([]);
+        try { sendMessage('navmeshRoutesToExitsRequest', {}); } catch {}
+    }, []);
+
+    const handleExitClick = useCallback((exitPrimPath: string, exitKey: string) => {
+        const isSameExit = activeExitRouteId === exitKey;
+        if (movingToExitId) {
+            try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
+            setMovingToExitId(null);
+        }
+        if (activeExitRouteId) {
+            try { sendMessage('navmeshRouteStop', { routeId: 'exit_nav' }); } catch {}
+        }
+        if (isSameExit) {
+            setActiveExitRouteId(null);
+            lastExitPrimPathRef.current = null;
+            return;
+        }
+        setActiveExitRouteId(exitKey);
+        lastExitPrimPathRef.current = exitPrimPath;
+        try {
+            sendMessage('navmeshRouteCalculate', {
+                routeId: 'exit_nav', startpointPath: '/World/PlayerCharacter', endpointPath: exitPrimPath,
+                drawPath: true, enablePeriodicRecalc: true, startUseGround: true,
+            });
+        } catch {}
+    }, [activeExitRouteId, movingToExitId]);
+
+    const handleExitMoveStart = useCallback(() => {
+        if (!activeExitRouteId) return;
+        const primPath = lastExitPrimPathRef.current;
+        if (!primPath) return;
+        setMovingToExitId(activeExitRouteId);
+        try {
+            sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: true, routeId: 'exit_nav', endpointPath: primPath, endPos: null });
+        } catch {}
+    }, [activeExitRouteId]);
+
+    const handleExitMoveStop = useCallback(() => {
+        if (!movingToExitId) return;
+        const primPath = lastExitPrimPathRef.current;
+        try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
+        if (primPath) {
+            try {
+                sendMessage('navmeshRouteCalculate', {
+                    routeId: 'exit_nav', startpointPath: '/World/PlayerCharacter', endpointPath: primPath,
+                    drawPath: true, enablePeriodicRecalc: true, startUseGround: true,
+                });
+            } catch {}
+        }
+        try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player' }); } catch {}
+        setMovingToExitId(null);
+    }, [movingToExitId]);
+
+    const handleExitsWidgetClose = useCallback(() => {
+        if (movingToExitId) {
+            try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
+            setMovingToExitId(null);
+        }
+        if (activeExitRouteId) {
+            try { sendMessage('navmeshRouteStop', { routeId: 'exit_nav' }); } catch {}
+            setActiveExitRouteId(null);
+            lastExitPrimPathRef.current = null;
+        }
+        setExitsWidgetOpen(false);
+    }, [movingToExitId, activeExitRouteId]);
+
+    const handleExitsWidgetRefresh = useCallback(() => {
+        if (movingToExitId) {
+            try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
+            setMovingToExitId(null);
+        }
+        if (activeExitRouteId) {
+            try { sendMessage('navmeshRouteStop', { routeId: 'exit_nav' }); } catch {}
+            setActiveExitRouteId(null);
+            lastExitPrimPathRef.current = null;
+        }
+        setExitsResults([]);
+        try { sendMessage('navmeshRoutesToExitsRequest', {}); } catch {}
+    }, [movingToExitId, activeExitRouteId]);
+
+    const handleSpotNavigate = useCallback((spot: NavigationSpot) => {
+        const isSameSpot = activeSpotRouteId === spot.id;
+        if (movingToSpotId) {
+            try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
+            try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: true, routeId: 'player' }); } catch {}
+            setMovingToSpotId(null);
+        }
+        if (activeSpotRouteId) {
+            try { sendMessage('navmeshRouteStop', { routeId: activeSpotRouteId }); } catch {}
+            try { sendMessage('interactionPointDeactivate', { pointId: activeSpotRouteId }); } catch {}
+            console.log(`Spot route stopped: ${activeSpotRouteId}`);
+        }
+        if (isSameSpot) { setActiveSpotRouteId(null); return; }
+        setActiveSpotRouteId(spot.id);
+        try {
+            sendMessage('navmeshRouteCalculate', {
+                routeId: spot.id, startpointPath: '/World/PlayerCharacter', endpointPath: spot.primPath,
+                drawPath: true, enablePeriodicRecalc: true, startUseGround: true,
+            });
+        } catch {}
+        try { sendMessage('interactionPointActivate', { pointId: spot.id }); } catch {}
+        console.log(`Spot route started: ${spot.id} -> ${spot.primPath}`);
+    }, [activeSpotRouteId, movingToSpotId]);
+
+    const handleRefreshRouteMeasure = useCallback(() => {
+        if (!activeSpotRouteId) return;
+        const spot = navigationSpots.find((s) => s.id === activeSpotRouteId);
+        if (!spot) return;
+        try {
+            sendMessage('navmeshRouteCalculate', {
+                routeId: spot.id, startpointPath: '/World/PlayerCharacter', endpointPath: spot.primPath,
+                drawPath: true, enablePeriodicRecalc: true, startUseGround: true,
+            });
+        } catch {}
+    }, [activeSpotRouteId, navigationSpots]);
+
+    const handleSpotMoveStart = useCallback((spot: NavigationSpot) => {
+        if (!activeSpotRouteId || activeSpotRouteId !== spot.id) return;
+        setMovingToSpotId(spot.id);
+        try {
+            sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: true, routeId: spot.id, endpointPath: spot.primPath, endPos: null });
+        } catch {}
+        console.log(`Spot auto-move started: ${spot.id}`);
+    }, [activeSpotRouteId]);
+
+    const handleSpotMoveStop = useCallback(() => {
+        const rid = movingToSpotId;
+        if (!rid) return;
+        try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
+        const spot = navigationSpotsRef.current.find((s) => s.id === rid);
+        if (spot) {
+            try {
+                sendMessage('navmeshRouteCalculate', {
+                    routeId: rid, startpointPath: '/World/PlayerCharacter', endpointPath: spot.primPath,
+                    drawPath: true, enablePeriodicRecalc: true, startUseGround: true,
+                });
+            } catch {}
+        }
+        try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player' }); } catch {}
+        setMovingToSpotId(null);
+        console.log(`Spot auto-move stopped: ${rid}`);
+    }, [movingToSpotId]);
+
+    const handleSeatNavigate = useCallback((seatNumber: string) => {
+        if (activeSeatRouteId === seatNumber) {
+            if (movingToSeatId) {
+                try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
+                setMovingToSeatId(null);
+            }
+            try { sendMessage('seatNavigate', { seatNumber, action: 'stop' }); } catch {}
+            setActiveSeatRouteId(null);
+            lastSeatPositionRef.current = null;
+            console.log(`Seat route stopped: ${seatNumber}`);
+            return;
+        }
+        if (movingToSeatId) {
+            try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
+            setMovingToSeatId(null);
+        }
+        if (activeSeatRouteId && !activeSeatRouteId.startsWith('not_found:') && !activeSeatRouteId.startsWith('not_available:')) {
+            try { sendMessage('seatNavigate', { seatNumber: activeSeatRouteId, action: 'stop' }); } catch {}
+        }
+        lastSeatPositionRef.current = null;
+        setActiveSeatRouteId(seatNumber);
+        try { sendMessage('seatNavigate', { seatNumber }); } catch {}
+        console.log(`Seat navigate request sent: ${seatNumber}`);
+    }, [activeSeatRouteId, movingToSeatId]);
+
+    const handleSeatMoveStart = useCallback(() => {
+        if (!activeSeatRouteId || activeSeatRouteId.includes(':')) return;
+        const pos = lastSeatPositionRef.current;
+        if (!pos || pos.length < 3) return;
+        setMovingToSeatId(activeSeatRouteId);
+        try {
+            sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: true, routeId: 'seat_nav', endPos: pos, endpointPath: null });
+        } catch {}
+        console.log(`Seat auto-move started: seat ${activeSeatRouteId}`);
+    }, [activeSeatRouteId]);
+
+    const handleSeatMoveStop = useCallback(() => {
+        if (!movingToSeatId) return;
+        const seatNum = movingToSeatId;
+        try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
+        try { sendMessage('seatNavigate', { seatNumber: seatNum }); } catch {}
+        try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player' }); } catch {}
+        setMovingToSeatId(null);
+        console.log(`Seat auto-move stopped: seat ${seatNum}`);
+    }, [movingToSeatId]);
+
+    const handleRefreshSeatRouteMeasure = useCallback(() => {
+        if (!activeSeatRouteId || activeSeatRouteId.includes(':')) return;
+        try { sendMessage('seatNavigate', { seatNumber: activeSeatRouteId }); } catch {}
+    }, [activeSeatRouteId]);
+
+    const handleSeatingLayoutChange = useCallback((variant: string) => {
+        try { sendMessage('seatLayoutChange', { variant }); } catch {}
+        console.log(`Seating layout change request sent: ${variant}`);
+    }, []);
+
+    const handleNavmeshModeChange = useCallback((mode: 'wheelchair' | 'walking') => {
+        if (navmeshBaking) return;
+        try { sendMessage('navmeshModeSet', { mode }); } catch {}
+    }, [navmeshBaking]);
+
+    const handleAvoidCrowdsToggle = useCallback(() => {
+        const next = !avoidCrowds;
+        setAvoidCrowds(next);
+        sendMessage('navmeshCostCategoryToggle', { category: 'crowd', active: next });
+    }, [avoidCrowds]);
+
+    const handleAvoidNoiseToggle = useCallback(() => {
+        const next = !avoidNoise;
+        setAvoidNoise(next);
+        sendMessage('navmeshCostCategoryToggle', { category: 'sound', active: next });
+    }, [avoidNoise]);
+
+    const handlePointClickCostsToggle = useCallback(() => {
+        const next = !pointClickCostsActive;
+        setPointClickCostsActive(next);
+        sendMessage('navmeshCostCategoryToggle', { category: 'player', active: next });
+    }, [pointClickCostsActive]);
+
+    return {
+        // State
+        navmeshActive, setNavmeshActive,
+        activeSpotRouteId, setActiveSpotRouteId,
+        movingToSpotId, setMovingToSpotId,
+        navmeshMode, setNavmeshMode,
+        navmeshBaking, setNavmeshBaking,
+        activeSeatRouteId, setActiveSeatRouteId,
+        movingToSeatId, setMovingToSeatId,
+        lastSeatPositionRef,
+        seatingLayout, setSeatingLayout,
+        availableSeatingLayouts, setAvailableSeatingLayouts,
+        activeExitRouteId, setActiveExitRouteId,
+        movingToExitId, setMovingToExitId,
+        lastExitPrimPathRef,
+        exitsWidgetOpen, setExitsWidgetOpen,
+        seatWidgetOpen, setSeatWidgetOpen,
+        exitsResults, setExitsResults,
+        routeMeasureByRouteId, setRouteMeasureByRouteId,
+        routeMeasureEnabled,
+        avoidCrowds, avoidNoise,
+        pointClickCostsActive,
+        interactionPointDefs, setInteractionPointDefs,
+        navigationSpots, navigationSpotsRef,
+        // Handlers
+        handleNavmeshToggle,
+        handleRouteMeasureToggle,
+        handleCalculateRoutesToExits,
+        handleExitClick, handleExitMoveStart, handleExitMoveStop,
+        handleExitsWidgetClose, handleExitsWidgetRefresh,
+        handleSpotNavigate, handleRefreshRouteMeasure,
+        handleSpotMoveStart, handleSpotMoveStop,
+        handleSeatNavigate, handleSeatMoveStart, handleSeatMoveStop,
+        handleRefreshSeatRouteMeasure, handleSeatingLayoutChange,
+        handleNavmeshModeChange,
+        handleAvoidCrowdsToggle, handleAvoidNoiseToggle, handlePointClickCostsToggle,
+    };
+}

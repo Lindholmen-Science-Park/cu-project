@@ -1,0 +1,260 @@
+import { useState, useCallback, useRef } from 'react';
+import { sendMessage, TRAFFIC_SLIDER_DEBOUNCE_MS, CameraDataStats, CameraDepthStatus } from '../streamConstants';
+import { CameraType, PhysicsState, ControlMode } from '../../ui/UIControls';
+import { WeatherData } from '../../environment/WeatherService';
+
+export function useEnvironmentHandlers(streamReady: boolean) {
+    const [currentCamera, setCurrentCamera] = useState<CameraType>('first_person');
+    const [currentPhysics, setCurrentPhysics] = useState<PhysicsState>('disabled');
+    const [showWeather, setShowWeather] = useState(false);
+    const [showEnvironmentalLight, setShowEnvironmentalLight] = useState(false);
+    const [fogIntensity, setFogIntensity] = useState(0.0);
+    const [timeOfDay, setTimeOfDay] = useState(9.0);
+    const [dayOfYear, setDayOfYear] = useState(187);
+    const [activeFixedCamera, setActiveFixedCamera] = useState<string | null>(null);
+
+    // Camera data visualization
+    const [cameraDataHeatmapActive, setCameraDataHeatmapActive] = useState(false);
+    const [cameraDataTrackerActive, setCameraDataTrackerActive] = useState(false);
+    const [cameraDataStats, setCameraDataStats] = useState<CameraDataStats | null>(null);
+    const [cameraAreaCubesVisible, setCameraAreaCubesVisible] = useState(false);
+    const [cameraDataCalcActive, setCameraDataCalcActive] = useState(false);
+    const [cameraDataCalcBaking, setCameraDataCalcBaking] = useState(false);
+    const [cameraPathfindingWidgetOpen, setCameraPathfindingWidgetOpen] = useState(false);
+    const [cctv1TrafficValue, setCctv1TrafficValue] = useState(1.0);
+    const [cameraCosts, setCameraCosts] = useState<Record<string, number>>({
+        camera_vip_entrance_area: 1.0,
+        camera_main_entrance_exit_area: 1.0,
+        camera_main_entrance_entry_area: 1.0,
+    });
+
+    // Camera depth
+    const [cameraDepthStatus, setCameraDepthStatus] = useState<CameraDepthStatus>('idle');
+    const [cameraDepthPointCount, setCameraDepthPointCount] = useState(0);
+    const [cameraDepthObstacleCount, setCameraDepthObstacleCount] = useState(0);
+    const [cameraDepthPointsVisible, setCameraDepthPointsVisible] = useState(true);
+    const [cameraDepthAreasVisible, setCameraDepthAreasVisible] = useState(false);
+
+    // Sound
+    const [soundAreasVisible, setSoundAreasVisible] = useState(false);
+    const [soundDataCalcActive, setSoundDataCalcActive] = useState(false);
+    const [soundDataCalcBaking, setSoundDataCalcBaking] = useState(false);
+    const [soundCostWidgetOpen, setSoundCostWidgetOpen] = useState(false);
+    const [soundCosts, setSoundCosts] = useState<Record<string, number>>({
+        sound_location_01_area: 1.0,
+        sound_location_02_area: 1.0,
+        sound_location_03_area: 1.0,
+        sound_location_04_area: 1.0,
+    });
+
+    // Debounce refs
+    const trafficDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const cameraCostDebounceRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+    const soundCostDebounceRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+
+    const handleCameraChange = useCallback((cameraType: CameraType) => {
+        console.log(`Switching to ${cameraType} camera`);
+        setCurrentCamera(cameraType);
+        sendMessage('cameraViewSwitchRequest', { viewType: cameraType === 'first_person' ? 'firstPerson' : 'birdEye' });
+    }, []);
+
+    const handleFixedCameraChange = useCallback((cameraId: string | null, controlMode: ControlMode) => {
+        setActiveFixedCamera(cameraId);
+        if (!cameraId || cameraId === '') {
+            sendMessage('fixedCameraExitRequest', {});
+            const movementMode = controlMode === 'pointClick' ? 'pointClick' : controlMode === 'wasd' ? 'wasd' : 'mobileJoystick';
+            sendMessage('navigationStateSet', { movementMode, navigationEnabled: true, drawPath: true, autoMove: true, routeId: 'player' });
+        } else {
+            sendMessage('fixedCameraSwitchRequest', { cameraId });
+            sendMessage('navigationStateSet', { movementMode: 'disabled', navigationEnabled: false, drawPath: false, autoMove: false, routeId: 'player' });
+        }
+    }, []);
+
+    const handlePhysicsChange = useCallback(async (physicsState: PhysicsState) => {
+        if (!streamReady) { console.warn('Stream not ready, cannot change physics'); return; }
+        try {
+            console.log(`Physics state changed to: ${physicsState}`);
+            sendMessage('physicsControlRequest', { action: physicsState === 'enabled' ? 'start' : 'stop' });
+            setCurrentPhysics(physicsState);
+        } catch (error) { console.error('Error controlling physics:', error); }
+    }, [streamReady]);
+
+    const handleWeatherChange = useCallback((_weather: WeatherData) => {}, []);
+    const handleWeatherToggle = useCallback(() => { setShowWeather((prev) => !prev); }, []);
+    const handleEnvironmentalLightToggle = useCallback(() => { setShowEnvironmentalLight((prev) => !prev); }, []);
+
+    const handleFogIntensityChange = useCallback((intensity: number) => {
+        console.log(`Fog intensity changed to: ${intensity}`);
+        setFogIntensity(intensity);
+        sendMessage('fogControlRequest', { enabled: intensity > 0, intensity });
+    }, []);
+
+    const handleSpeedChange = useCallback((speed: number) => {
+        console.log(`Movement speed changed to: ${speed}x`);
+        sendMessage('movementSpeedChange', { speed });
+    }, []);
+
+    const handleTimeOfDayChange = useCallback((time: number) => {
+        console.log(`Time of day changed to: ${time}`);
+        setTimeOfDay(time);
+        sendMessage('skyControlRequest', { timeOfDay: time });
+    }, []);
+
+    const handleDayOfYearChange = useCallback((day: number) => {
+        console.log(`Day of year changed to: ${day}`);
+        setDayOfYear(day);
+        sendMessage('skyControlRequest', { dayOfYear: day });
+    }, []);
+
+    const handleCctv1TrafficChange = useCallback((value: number) => {
+        setCctv1TrafficValue(value);
+        if (trafficDebounceRef.current) clearTimeout(trafficDebounceRef.current);
+        trafficDebounceRef.current = window.setTimeout(() => {
+            trafficDebounceRef.current = null;
+            sendMessage('navmeshCameraAreaCostUpdate', { areaName: 'cctv1_navmesh_area', cost: value });
+            sendMessage('peopleDensityUpdate', { density: value, maxDensity: 15 });
+            console.log('CCTV1 traffic cost updated:', value);
+        }, TRAFFIC_SLIDER_DEBOUNCE_MS);
+    }, []);
+
+    const handleCameraCostChange = useCallback((areaName: string, cost: number) => {
+        setCameraCosts((prev) => ({ ...prev, [areaName]: cost }));
+        if (cameraCostDebounceRef.current[areaName]) clearTimeout(cameraCostDebounceRef.current[areaName]);
+        cameraCostDebounceRef.current[areaName] = window.setTimeout(() => {
+            delete cameraCostDebounceRef.current[areaName];
+            sendMessage('navmeshCameraAreaCostUpdate', { areaName, cost });
+            console.log(`Camera cost updated: ${areaName} = ${cost}`);
+        }, TRAFFIC_SLIDER_DEBOUNCE_MS);
+    }, []);
+
+    const handleCameraDataHeatmapToggle = useCallback(() => {
+        const newState = !cameraDataHeatmapActive;
+        setCameraDataHeatmapActive(newState);
+        sendMessage('cameraDataVisualizationRequest', { action: newState ? 'start' : 'stop', mode: 'heatmap' });
+        console.log('Heatmap toggle:', newState);
+    }, [cameraDataHeatmapActive]);
+
+    const handleCameraDataTrackerToggle = useCallback(() => {
+        const newState = !cameraDataTrackerActive;
+        setCameraDataTrackerActive(newState);
+        sendMessage('cameraDataVisualizationRequest', { action: newState ? 'start' : 'stop', mode: 'tracker' });
+        console.log('Sphere tracker toggle:', newState);
+    }, [cameraDataTrackerActive]);
+
+    const handleCameraAreaCubesToggle = useCallback(() => {
+        const newState = !cameraAreaCubesVisible;
+        setCameraAreaCubesVisible(newState);
+        sendMessage('showNavmeshCameraAreasRequest', { visible: newState });
+        console.log(`Camera area cubes ${newState ? 'shown' : 'hidden'}`);
+    }, [cameraAreaCubesVisible]);
+
+    const handleCameraDataCalcToggle = useCallback(() => {
+        if (cameraDataCalcBaking) return;
+        const newState = !cameraDataCalcActive;
+        setCameraDataCalcActive(newState);
+        if (newState) setCameraPathfindingWidgetOpen(true);
+        sendMessage('cameraDataCalcToggle', { active: newState });
+        console.log(`Camera data calc ${newState ? 'activated' : 'deactivated'}`);
+    }, [cameraDataCalcActive, cameraDataCalcBaking]);
+
+    const handleSoundAreasToggle = useCallback(() => {
+        const newState = !soundAreasVisible;
+        setSoundAreasVisible(newState);
+        sendMessage('showSoundAreasRequest', { visible: newState });
+        console.log(`Sound areas ${newState ? 'shown' : 'hidden'}`);
+    }, [soundAreasVisible]);
+
+    const handleSoundDataCalcToggle = useCallback(() => {
+        if (soundDataCalcBaking) return;
+        const newState = !soundDataCalcActive;
+        setSoundDataCalcActive(newState);
+        if (newState) setSoundCostWidgetOpen(true);
+        sendMessage('soundDataCalcToggle', { active: newState });
+        console.log(`Sound data calc ${newState ? 'activated' : 'deactivated'}`);
+    }, [soundDataCalcActive, soundDataCalcBaking]);
+
+    const handleSoundCostChange = useCallback((areaName: string, cost: number) => {
+        setSoundCosts((prev) => ({ ...prev, [areaName]: cost }));
+        if (soundCostDebounceRef.current[areaName]) clearTimeout(soundCostDebounceRef.current[areaName]);
+        soundCostDebounceRef.current[areaName] = window.setTimeout(() => {
+            delete soundCostDebounceRef.current[areaName];
+            sendMessage('soundAreaCostUpdate', { areaName, cost });
+            console.log(`Sound area cost updated: ${areaName} = ${cost}`);
+        }, TRAFFIC_SLIDER_DEBOUNCE_MS);
+    }, []);
+
+    // Camera depth handlers
+    const handleCameraDepthCapture = useCallback(() => {
+        setCameraDepthStatus('capturing');
+        sendMessage('cameraDepthRequest', { action: 'capture' });
+    }, []);
+
+    const handleCameraDepthDetectObstacles = useCallback(() => {
+        setCameraDepthStatus('detecting');
+        sendMessage('cameraDepthRequest', { action: 'detect_obstacles' });
+    }, []);
+
+    const handleCameraDepthClear = useCallback(() => {
+        sendMessage('cameraDepthRequest', { action: 'clear' });
+    }, []);
+
+    const handleCameraDepthTogglePoints = useCallback((visible: boolean) => {
+        setCameraDepthPointsVisible(visible);
+        sendMessage('cameraDepthRequest', { action: 'toggle_points', visible });
+    }, []);
+
+    const handleCameraDepthToggleAreas = useCallback((visible: boolean) => {
+        setCameraDepthAreasVisible(visible);
+        sendMessage('showCameraDepthAreasRequest', { visible });
+    }, []);
+
+    /** Cleanup debounce timers — call on unmount */
+    const cleanupDebounces = useCallback(() => {
+        if (trafficDebounceRef.current) { clearTimeout(trafficDebounceRef.current); trafficDebounceRef.current = null; }
+        Object.values(cameraCostDebounceRef.current).forEach(clearTimeout);
+        cameraCostDebounceRef.current = {};
+        Object.values(soundCostDebounceRef.current).forEach(clearTimeout);
+        soundCostDebounceRef.current = {};
+    }, []);
+
+    return {
+        // State
+        currentCamera, currentPhysics,
+        showWeather, showEnvironmentalLight,
+        fogIntensity, timeOfDay, dayOfYear,
+        activeFixedCamera, setActiveFixedCamera,
+        cameraDataHeatmapActive, setCameraDataHeatmapActive,
+        cameraDataTrackerActive, setCameraDataTrackerActive,
+        cameraDataStats, setCameraDataStats,
+        cameraAreaCubesVisible,
+        cameraDataCalcActive, setCameraDataCalcActive,
+        cameraDataCalcBaking, setCameraDataCalcBaking,
+        cameraPathfindingWidgetOpen, setCameraPathfindingWidgetOpen,
+        cctv1TrafficValue,
+        cameraCosts,
+        cameraDepthStatus, setCameraDepthStatus,
+        cameraDepthPointCount, setCameraDepthPointCount,
+        cameraDepthObstacleCount, setCameraDepthObstacleCount,
+        cameraDepthPointsVisible, setCameraDepthPointsVisible,
+        cameraDepthAreasVisible, setCameraDepthAreasVisible,
+        soundAreasVisible,
+        soundDataCalcActive, setSoundDataCalcActive,
+        soundDataCalcBaking, setSoundDataCalcBaking,
+        soundCostWidgetOpen, setSoundCostWidgetOpen,
+        soundCosts,
+        // Handlers
+        handleCameraChange, handleFixedCameraChange,
+        handlePhysicsChange,
+        handleWeatherChange, handleWeatherToggle,
+        handleEnvironmentalLightToggle,
+        handleFogIntensityChange, handleSpeedChange,
+        handleTimeOfDayChange, handleDayOfYearChange,
+        handleCctv1TrafficChange, handleCameraCostChange,
+        handleCameraDataHeatmapToggle, handleCameraDataTrackerToggle,
+        handleCameraAreaCubesToggle, handleCameraDataCalcToggle,
+        handleSoundAreasToggle, handleSoundDataCalcToggle, handleSoundCostChange,
+        handleCameraDepthCapture, handleCameraDepthDetectObstacles,
+        handleCameraDepthClear, handleCameraDepthTogglePoints, handleCameraDepthToggleAreas,
+        cleanupDebounces,
+    };
+}

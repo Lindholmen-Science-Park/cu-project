@@ -1,0 +1,457 @@
+import { useCallback, useRef } from 'react';
+import { shouldLogEvent, sendMessage, RouteMeasure, ExitResult, CameraDataStats, CameraDepthStatus } from '../streamConstants';
+import { InteractionPointDef, InteractionBehavior, NavigationSpot } from '../../ui/UIControls';
+import { UiInteractionBoxesUpdate } from '../../ui/interactionBoxes/InteractionBoxesOverlay';
+import { playTriggerSound } from '../../ui/triggerSounds';
+
+export interface EventStateSetters {
+    setNavmeshActive: React.Dispatch<React.SetStateAction<boolean>>;
+    setActiveSpotRouteId: React.Dispatch<React.SetStateAction<string | null>>;
+    setMovingToSpotId: React.Dispatch<React.SetStateAction<string | null>>;
+    setRouteMeasureByRouteId: React.Dispatch<React.SetStateAction<Record<string, RouteMeasure>>>;
+    setExitsResults: React.Dispatch<React.SetStateAction<ExitResult[]>>;
+    setActiveSeatRouteId: React.Dispatch<React.SetStateAction<string | null>>;
+    setMovingToSeatId: React.Dispatch<React.SetStateAction<string | null>>;
+    lastSeatPositionRef: React.MutableRefObject<number[] | null>;
+    setSeatingLayout: React.Dispatch<React.SetStateAction<string | null>>;
+    setAvailableSeatingLayouts: React.Dispatch<React.SetStateAction<string[]>>;
+    setCameraDataHeatmapActive: React.Dispatch<React.SetStateAction<boolean>>;
+    setCameraDataTrackerActive: React.Dispatch<React.SetStateAction<boolean>>;
+    setCameraDataStats: React.Dispatch<React.SetStateAction<CameraDataStats | null>>;
+    setPeopleVisible: React.Dispatch<React.SetStateAction<boolean>>;
+    setActiveFixedCamera: React.Dispatch<React.SetStateAction<string | null>>;
+    setUiInteractionBoxes: React.Dispatch<React.SetStateAction<UiInteractionBoxesUpdate | null>>;
+    setInteractionPointDefs: React.Dispatch<React.SetStateAction<InteractionPointDef[]>>;
+    setNpcTestActive: React.Dispatch<React.SetStateAction<boolean>>;
+    setMaintenanceBotsActive: React.Dispatch<React.SetStateAction<boolean>>;
+    setCameraDepthStatus: React.Dispatch<React.SetStateAction<CameraDepthStatus>>;
+    setCameraDepthPointCount: React.Dispatch<React.SetStateAction<number>>;
+    setCameraDepthObstacleCount: React.Dispatch<React.SetStateAction<number>>;
+    setCameraDepthPointsVisible: React.Dispatch<React.SetStateAction<boolean>>;
+    setCameraDepthAreasVisible: React.Dispatch<React.SetStateAction<boolean>>;
+    setNavmeshBaking: React.Dispatch<React.SetStateAction<boolean>>;
+    setNavmeshMode: React.Dispatch<React.SetStateAction<'wheelchair' | 'walking'>>;
+    setCameraDataCalcActive: React.Dispatch<React.SetStateAction<boolean>>;
+    setCameraDataCalcBaking: React.Dispatch<React.SetStateAction<boolean>>;
+    setSoundDataCalcActive: React.Dispatch<React.SetStateAction<boolean>>;
+    setSoundDataCalcBaking: React.Dispatch<React.SetStateAction<boolean>>;
+    setActiveExitRouteId: React.Dispatch<React.SetStateAction<string | null>>;
+    setMovingToExitId: React.Dispatch<React.SetStateAction<string | null>>;
+    lastExitPrimPathRef: React.MutableRefObject<string | null>;
+    setTriggerZoneNotification: React.Dispatch<React.SetStateAction<{ message: string; zoneType: string } | null>>;
+    triggerZoneTimerRef: React.MutableRefObject<number | null>;
+    sceneLoadingRef: React.MutableRefObject<boolean>;
+    navigationSpotsRef: React.MutableRefObject<NavigationSpot[]>;
+}
+
+export function useCustomEventHandler(setters: EventStateSetters) {
+    const {
+        setNavmeshActive, setActiveSpotRouteId, setMovingToSpotId,
+        setRouteMeasureByRouteId, setExitsResults,
+        setActiveSeatRouteId, setMovingToSeatId, lastSeatPositionRef,
+        setSeatingLayout, setAvailableSeatingLayouts,
+        setCameraDataHeatmapActive, setCameraDataTrackerActive, setCameraDataStats,
+        setPeopleVisible, setActiveFixedCamera,
+        setUiInteractionBoxes, setInteractionPointDefs,
+        setNpcTestActive, setMaintenanceBotsActive,
+        setCameraDepthStatus, setCameraDepthPointCount, setCameraDepthObstacleCount,
+        setCameraDepthPointsVisible, setCameraDepthAreasVisible,
+        setNavmeshBaking, setNavmeshMode,
+        setCameraDataCalcActive, setCameraDataCalcBaking,
+        setSoundDataCalcActive, setSoundDataCalcBaking,
+        setActiveExitRouteId, setMovingToExitId, lastExitPrimPathRef,
+        setTriggerZoneNotification, triggerZoneTimerRef,
+        sceneLoadingRef, navigationSpotsRef,
+    } = setters;
+
+    const customEventHandlersRef = useRef<Array<(event: any) => void>>([]);
+
+    const clearHandlers = useCallback(() => {
+        customEventHandlersRef.current = [];
+    }, []);
+
+    const handleCustomEvent = useCallback((event: any) => {
+        if (shouldLogEvent(event)) {
+            console.log('Custom Event:', event);
+        }
+
+        if (event.event_type === 'cameraViewSwitchResponse') {
+            if (event.payload.result === 'success') {
+                console.log(`Camera switch successful: ${event.payload.error || 'No error message'}`);
+            } else {
+                console.error(`Camera switch failed: ${event.payload.error}`);
+            }
+        }
+
+        if (event.event_type === 'navmeshRouteStatus') {
+            const rid = (event.payload && (event.payload.routeId || event.payload.route_id)) || 'default';
+            if (rid === 'default') {
+                setNavmeshActive(event.payload.active === true);
+                console.log(`NavMesh navigation (default route) ${event.payload.active ? 'activated' : 'deactivated'}`);
+            }
+            if (event.payload.active === false) {
+                setActiveSpotRouteId((prev) => (prev === rid ? null : prev));
+                setRouteMeasureByRouteId((prev) => { const next = { ...prev }; delete next[rid]; return next; });
+                if (rid === 'exit_nav') {
+                    setActiveExitRouteId(null);
+                    setMovingToExitId(null);
+                    lastExitPrimPathRef.current = null;
+                }
+            }
+        }
+
+        if (event.event_type === 'navmeshRouteMeasure') {
+            const p = event.payload || {};
+            const rid = String(p.routeId || 'default');
+            setRouteMeasureByRouteId((prev) => ({
+                ...prev,
+                [rid]: {
+                    success: p.success === true,
+                    error: p.error,
+                    distanceMetersBase: Number(p.distanceMetersBase) || 0,
+                    estimatedTimeSecondsBase: Number(p.estimatedTimeSecondsBase) || 0,
+                    distanceMetersActual: p.distanceMetersActual != null ? Number(p.distanceMetersActual) : undefined,
+                    estimatedTimeSecondsActual: p.estimatedTimeSecondsActual != null ? Number(p.estimatedTimeSecondsActual) : undefined,
+                    distanceMetersCrowdDelta: p.distanceMetersCrowdDelta != null ? Number(p.distanceMetersCrowdDelta) : undefined,
+                    estimatedTimeSecondsCrowdDelta: p.estimatedTimeSecondsCrowdDelta != null ? Number(p.estimatedTimeSecondsCrowdDelta) : undefined,
+                    distanceMetersSoundDelta: p.distanceMetersSoundDelta != null ? Number(p.distanceMetersSoundDelta) : undefined,
+                    estimatedTimeSecondsSoundDelta: p.estimatedTimeSecondsSoundDelta != null ? Number(p.estimatedTimeSecondsSoundDelta) : undefined,
+                },
+            }));
+        }
+
+        if (event.event_type === 'navmeshRoutesToExitsResult') {
+            const p = event.payload || {};
+            setExitsResults(Array.isArray(p.results) ? p.results : []);
+        }
+
+        if (event.event_type === 'seatNavigateResult') {
+            const seatNum = event.payload?.seatNumber;
+            if (event.payload?.success === false) {
+                const errorType = event.payload?.error === 'not_available' ? 'not_available' : 'not_found';
+                setActiveSeatRouteId(`${errorType}:${seatNum}`);
+                lastSeatPositionRef.current = null;
+                setTimeout(() => setActiveSeatRouteId((prev) => prev === `${errorType}:${seatNum}` ? null : prev), 3000);
+            } else if (event.payload?.success && Array.isArray(event.payload?.position)) {
+                lastSeatPositionRef.current = event.payload.position;
+            }
+        }
+
+        if (event.event_type === 'seatLayoutChanged') {
+            if (event.payload?.success) {
+                setSeatingLayout(event.payload.variant);
+                if (Array.isArray(event.payload.variants) && event.payload.variants.length > 0) {
+                    setAvailableSeatingLayouts(event.payload.variants);
+                }
+                console.log(`Seating layout switched to: ${event.payload.variant}`);
+            } else {
+                console.warn(`Seating layout switch failed: ${event.payload?.error}`);
+            }
+        }
+
+        if (event.event_type === 'cameraDataVisualizationHeatmapStatus') {
+            setCameraDataHeatmapActive(event.payload.active === true);
+            console.log(`Camera data heatmap ${event.payload.active ? 'activated' : 'deactivated'}`);
+        }
+
+        if (event.event_type === 'cameraDataVisualizationTrackerStatus') {
+            setCameraDataTrackerActive(event.payload.active === true);
+            console.log(`Camera data tracker ${event.payload.active ? 'activated' : 'deactivated'}`);
+            if (!event.payload.active) setCameraDataStats(null);
+        }
+
+        if (event.event_type === 'peopleToggleStatus') {
+            setPeopleVisible(event.payload.enabled === true);
+            console.log(`People: enabled=${event.payload.enabled}`);
+        }
+
+        if (event.event_type === 'fixedCameraStatus') {
+            const p = event.payload || {};
+            setActiveFixedCamera(p.active === true && p.cameraId ? p.cameraId : null);
+        }
+
+        if (event.event_type === 'cameraDataVisualizationStats') {
+            setCameraDataStats({
+                current: event.payload.current || 0,
+                unique_last_1m: event.payload.unique_last_1m || 0,
+                avg_concurrent_1m: event.payload.avg_concurrent_1m || 0,
+                traffic_level: event.payload.traffic_level || 'low',
+            });
+        }
+
+        if (event.event_type === 'uiInteractionBoxesUpdate') {
+            if (sceneLoadingRef.current) return;
+            try {
+                const p = event.payload || {};
+                setUiInteractionBoxes({
+                    timestampMs: Number(p.timestampMs || Date.now()),
+                    viewport: p.viewport && p.viewport.width && p.viewport.height ? { width: Number(p.viewport.width), height: Number(p.viewport.height) } : null,
+                    items: Array.isArray(p.items) ? p.items : [],
+                });
+            } catch {}
+        }
+
+        // Auto-move completion/cancellation (Kit -> web)
+        if (event.event_type === 'autoMoveStatus') {
+            const p = event.payload || {};
+            const rid = String(p.routeId || '');
+            const reason = String(p.reason || 'cancelled');
+            console.log(`Auto-move status: routeId=${rid}, active=${p.active}, reason=${reason}`);
+
+            // Spot auto-move
+            setMovingToSpotId((prev) => {
+                if (!prev || prev !== rid) return prev;
+                if (reason === 'arrived') {
+                    try { sendMessage('navmeshRouteStop', { routeId: rid }); } catch {}
+                    setActiveSpotRouteId((cur) => (cur === rid ? null : cur));
+                } else {
+                    const spot = navigationSpotsRef.current.find((s) => s.id === rid);
+                    if (spot) {
+                        try {
+                            sendMessage('navmeshRouteCalculate', {
+                                routeId: rid,
+                                startpointPath: '/World/PlayerCharacter',
+                                endpointPath: spot.primPath,
+                                drawPath: true,
+                                enablePeriodicRecalc: true,
+                                startUseGround: true,
+                            });
+                        } catch {}
+                    }
+                }
+                try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player' }); } catch {}
+                return null;
+            });
+
+            // Seat auto-move
+            if (rid === 'seat_nav') {
+                setMovingToSeatId((prev) => {
+                    if (!prev) return prev;
+                    if (reason === 'arrived') {
+                        try { sendMessage('seatNavigate', { seatNumber: prev, action: 'stop' }); } catch {}
+                        setActiveSeatRouteId(null);
+                        lastSeatPositionRef.current = null;
+                        playTriggerSound('arrival');
+                        if (triggerZoneTimerRef.current) window.clearTimeout(triggerZoneTimerRef.current);
+                        setTriggerZoneNotification({ message: `You have arrived at seat ${prev}`, zoneType: 'navigation_arrival' });
+                        triggerZoneTimerRef.current = window.setTimeout(() => {
+                            setTriggerZoneNotification(null);
+                            triggerZoneTimerRef.current = null;
+                        }, 5000);
+                    } else {
+                        const pos = lastSeatPositionRef.current;
+                        if (pos && pos.length >= 3) {
+                            try { sendMessage('seatNavigate', { seatNumber: prev }); } catch {}
+                        }
+                    }
+                    try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player' }); } catch {}
+                    return null;
+                });
+            }
+
+            // Exit auto-move
+            if (rid === 'exit_nav') {
+                setMovingToExitId((prev) => {
+                    if (!prev) return prev;
+                    if (reason === 'arrived') {
+                        try { sendMessage('navmeshRouteStop', { routeId: 'exit_nav' }); } catch {}
+                        setActiveExitRouteId(null);
+                        lastExitPrimPathRef.current = null;
+                    } else {
+                        const primPath = lastExitPrimPathRef.current;
+                        if (primPath) {
+                            try {
+                                sendMessage('navmeshRouteCalculate', {
+                                    routeId: 'exit_nav',
+                                    startpointPath: '/World/PlayerCharacter',
+                                    endpointPath: primPath,
+                                    drawPath: true,
+                                    enablePeriodicRecalc: true,
+                                    startUseGround: true,
+                                });
+                            } catch {}
+                        }
+                    }
+                    try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player' }); } catch {}
+                    return null;
+                });
+            }
+        }
+
+        if (event.event_type === 'navmeshModeStatus') {
+            const p = event.payload || {};
+            const status = String(p.status || '');
+            const mode = String(p.mode || '');
+            if (status === 'baking') {
+                setNavmeshBaking(true);
+            } else {
+                setNavmeshBaking(false);
+                if (status === 'ready' && (mode === 'wheelchair' || mode === 'walking')) {
+                    setNavmeshMode(mode);
+                }
+            }
+        }
+
+        if (event.event_type === 'cameraDataCalcStatus') {
+            const p = event.payload || {};
+            const status = String(p.status || '');
+            const active = Boolean(p.active);
+            if (status === 'baking') { setCameraDataCalcBaking(true); }
+            else { setCameraDataCalcBaking(false); setCameraDataCalcActive(active); }
+        }
+
+        if (event.event_type === 'soundDataCalcStatus') {
+            const p = event.payload || {};
+            const status = String(p.status || '');
+            const active = Boolean(p.active);
+            if (status === 'baking') { setSoundDataCalcBaking(true); }
+            else { setSoundDataCalcBaking(false); setSoundDataCalcActive(active); }
+        }
+
+        if (event.event_type === 'interactionTriggered') {
+            try {
+                const p = event.payload || {};
+                const action = String(p.action || '');
+                const interactableId = String(p.interactableId || '');
+                const payload = (p.payload && typeof p.payload === 'object') ? p.payload : {};
+                if (action === 'debug.consoleLog') {
+                    console.log(`[interactionTriggered] ${String((payload as any).message || `${interactableId} triggered`)}`, { interactableId, payload });
+                } else {
+                    console.log(`[interactionTriggered] action=${action}`, { interactableId, payload });
+                }
+            } catch {}
+        }
+
+        if (event.event_type === 'interactionPointsSync') {
+            try {
+                const p = event.payload || {};
+                const points = Array.isArray(p.points) ? p.points : [];
+                setInteractionPointDefs(points as InteractionPointDef[]);
+                console.log(`[interactions] Synced ${points.length} interaction point definitions from Kit`);
+            } catch {}
+        }
+
+        if (event.event_type === 'npcStatus') {
+            const p = event.payload || {};
+            const id = String(p.npcId || '');
+            if (id.startsWith('test_npc_')) setNpcTestActive(p.active === true);
+        }
+        if (event.event_type === 'npcArrived') {
+            const p = event.payload || {};
+            const id = String(p.npcId || '');
+            if (id.startsWith('test_npc_')) setNpcTestActive(false);
+        }
+
+        if (event.event_type === 'maintenanceBotStatus') {
+            setMaintenanceBotsActive((event.payload || {}).active === true);
+        }
+
+        if (event.event_type === 'maintenanceBotIncidentUpdate') {
+            const p = event.payload || {};
+            const eta = p.eta != null ? ` ETA=${p.eta}s` : '';
+            console.log(`[MaintenanceBot] ${p.action || ''}: bot=${p.botId || '?'} incident=${p.incidentId || '?'} severity=${p.severity ?? '?'} status=${p.status || ''}${eta}`);
+        }
+
+        if (event.event_type === 'cameraDepthStatus') {
+            const p = event.payload || {};
+            const s = String(p.status || 'idle');
+            if (s === 'capturing') setCameraDepthStatus('capturing');
+            else if (s === 'done') { setCameraDepthStatus('done'); setCameraDepthPointCount(Number(p.pointCount) || 0); console.log(`[camera_depth] Point cloud created: ${p.pointCount} points`); }
+            else if (s === 'detecting') setCameraDepthStatus('detecting');
+            else if (s === 'obstacles_done') { setCameraDepthStatus('obstacles_done'); setCameraDepthObstacleCount(Number(p.obstacleCount) || 0); console.log(`[camera_depth] Obstacle areas created: ${p.obstacleCount}`); }
+            else if (s === 'cleared') { setCameraDepthStatus('idle'); setCameraDepthPointCount(0); setCameraDepthObstacleCount(0); setCameraDepthPointsVisible(true); setCameraDepthAreasVisible(true); console.log('[camera_depth] Point cloud and obstacles cleared'); }
+            else if (s === 'toggle_update') {
+                if (p.pointsVisible != null) setCameraDepthPointsVisible(Boolean(p.pointsVisible));
+                if (p.areasVisible != null) setCameraDepthAreasVisible(Boolean(p.areasVisible));
+            }
+            else if (s === 'error') { setCameraDepthStatus('error'); console.error(`[camera_depth] Error: ${p.error}`); }
+        }
+
+        // Spatial trigger fired (Kit -> web)
+        if (event.event_type === 'interactionPointTriggered') {
+            try {
+                const p = event.payload || {};
+                const pointId = String(p.pointId || '');
+                const triggerType = String(p.triggerType || 'proximity');
+                const behaviors: InteractionBehavior[] = Array.isArray(p.behaviors) ? p.behaviors : [];
+
+                console.log(`[interactions] Triggered: ${pointId} (trigger=${triggerType}, behaviors=${behaviors.length})`, behaviors);
+
+                for (const beh of behaviors) {
+                    const behType = String(beh.type || '');
+                    if (behType === 'notification') {
+                        const soundName = String(beh.sound || 'info');
+                        const message = String(beh.message || `Arrived at ${pointId}`);
+                        playTriggerSound(soundName);
+
+                        if (triggerZoneTimerRef.current) window.clearTimeout(triggerZoneTimerRef.current);
+                        setTriggerZoneNotification({ message, zoneType: triggerType });
+                        triggerZoneTimerRef.current = window.setTimeout(() => {
+                            setTriggerZoneNotification(null);
+                            triggerZoneTimerRef.current = null;
+                        }, 5000);
+
+                        setInteractionPointDefs((defs) => {
+                            const def = defs.find((d) => d.id === pointId);
+                            if (def?.category === 'navigation' && pointId) {
+                                try { sendMessage('navmeshRouteStop', { routeId: pointId }); } catch {}
+                                setActiveSpotRouteId((cur) => (cur === pointId ? null : cur));
+                                setMovingToSpotId((cur) => (cur === pointId ? null : cur));
+                            }
+                            return defs;
+                        });
+                    }
+                }
+            } catch {}
+        }
+    }, [
+        setNavmeshActive, setActiveSpotRouteId, setMovingToSpotId,
+        setRouteMeasureByRouteId, setExitsResults,
+        setActiveSeatRouteId, setMovingToSeatId, lastSeatPositionRef,
+        setSeatingLayout, setAvailableSeatingLayouts,
+        setCameraDataHeatmapActive, setCameraDataTrackerActive, setCameraDataStats,
+        setPeopleVisible, setActiveFixedCamera,
+        setUiInteractionBoxes, setInteractionPointDefs,
+        setNpcTestActive, setMaintenanceBotsActive,
+        setCameraDepthStatus, setCameraDepthPointCount, setCameraDepthObstacleCount,
+        setCameraDepthPointsVisible, setCameraDepthAreasVisible,
+        setNavmeshBaking, setNavmeshMode,
+        setCameraDataCalcActive, setCameraDataCalcBaking,
+        setSoundDataCalcActive, setSoundDataCalcBaking,
+        setActiveExitRouteId, setMovingToExitId, lastExitPrimPathRef,
+        setTriggerZoneNotification, triggerZoneTimerRef,
+        sceneLoadingRef, navigationSpotsRef,
+    ]);
+
+    /** Register a child event handler (e.g. ChatWidget). Deduped by identity. */
+    const registerChildHandler = useCallback((handler: (event: any) => void) => {
+        const arr = customEventHandlersRef.current;
+        if (!arr.includes(handler)) arr.push(handler);
+    }, []);
+
+    /** Combined dispatcher: own handler + scene events + all registered child handlers. */
+    const createCombinedHandler = useCallback(
+        (processSceneEvent: (event: any) => boolean) => {
+            return (eventOrHandler: any) => {
+                if (typeof eventOrHandler === 'function') {
+                    registerChildHandler(eventOrHandler);
+                    return;
+                }
+                handleCustomEvent(eventOrHandler);
+                processSceneEvent(eventOrHandler);
+                for (const handler of customEventHandlersRef.current) {
+                    try { handler(eventOrHandler); } catch (e) { console.warn('[StreamOnlyWindow] custom event handler error:', e); }
+                }
+            };
+        },
+        [handleCustomEvent, registerChildHandler],
+    );
+
+    return {
+        customEventHandlersRef,
+        clearHandlers,
+        handleCustomEvent,
+        registerChildHandler,
+        createCombinedHandler,
+    };
+}
