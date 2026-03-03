@@ -290,6 +290,19 @@ class NavMeshRouteExtension(omni.ext.IExt):
             _observe("soundDataCalcToggle", _on_sound_data_calc_toggle)
             _observe("soundAreaCostUpdate", _on_sound_area_cost)
 
+            # ── Cost category toggle (crowd/sound inclusion in pathfinding) ──
+
+            def _on_cost_category_toggle(evt):
+                try:
+                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    category = str(payload.get("category", "")).lower()
+                    active = bool(payload.get("active", False))
+                    self._svc.set_cost_category_active(category, active)
+                except Exception as e:
+                    print(f"[navmesh_route] navmeshCostCategoryToggle failed: {e}")
+
+            _observe("navmeshCostCategoryToggle", _on_cost_category_toggle)
+
             # ── Camera depth obstacle area visibility ──
 
             def _on_show_camera_depth_areas(evt):

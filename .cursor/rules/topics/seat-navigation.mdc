@@ -205,7 +205,11 @@ availableSeatingLayouts?: string[];
 onSeatingLayoutChange?: (variant: string) => void;
 ```
 
-Route measure data for seats uses the existing `routeMeasureByRouteId['seat_nav']` entry and the `routeMeasureEnabled` toggle — same infrastructure as spot route measurements.
+Route measure data for seats uses the existing `routeMeasureByRouteId['seat_nav']` entry and the `routeMeasureEnabled` toggle — same infrastructure as spot route measurements. The measure now includes per-source breakdown deltas (`distanceMetersCrowdDelta`, `estimatedTimeSecondsCrowdDelta`, `distanceMetersSoundDelta`, `estimatedTimeSecondsSoundDelta`) when camera and/or sound area costs are active.
+
+### Cost category toggles (Avoid crowds / Avoid noise)
+
+The seat widget includes toggle buttons that control whether camera (crowd) or sound area costs are included in the pathfinding calculation. When OFF, those cost categories are ignored (treated as default 1.0); slider values remain stored and are used when re-activated. State: `avoidCrowds` / `avoidNoise` booleans. Frontend sends `navmeshCostCategoryToggle` event; backend has `_crowd_costs_active` / `_sound_costs_active` flags on `NavMeshRouteService`.
 
 ## Route ID convention
 

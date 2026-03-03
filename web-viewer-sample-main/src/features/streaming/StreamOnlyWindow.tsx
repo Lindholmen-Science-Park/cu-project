@@ -272,7 +272,10 @@ const ExitsWidget: React.FC<{
     );
 };
 
-/** Draggable seat navigation widget: input seat number, Go/Stop, status, optional route measure */
+/** Preset cost value applied when "Avoid crowds" / "Avoid noise" toggles are active */
+const PRESET_COST_VALUE = 5;
+
+/** Draggable seat navigation widget: input seat number, Go/Stop, status, optional route measure, preset toggles */
 const SeatNavigateWidget: React.FC<{
     onClose: () => void;
     onSeatNavigate: (seatNumber: string) => void;
@@ -280,10 +283,24 @@ const SeatNavigateWidget: React.FC<{
     movingToSeatId: string | null;
     onSeatMoveStart: () => void;
     onSeatMoveStop: () => void;
-    routeMeasure?: { success: boolean; distanceMetersBase: number; estimatedTimeSecondsBase: number; distanceMetersActual?: number; estimatedTimeSecondsActual?: number };
+    routeMeasure?: {
+        success: boolean;
+        distanceMetersBase: number;
+        estimatedTimeSecondsBase: number;
+        distanceMetersActual?: number;
+        estimatedTimeSecondsActual?: number;
+        distanceMetersCrowdDelta?: number;
+        estimatedTimeSecondsCrowdDelta?: number;
+        distanceMetersSoundDelta?: number;
+        estimatedTimeSecondsSoundDelta?: number;
+    };
     routeMeasureEnabled: boolean;
     onRefreshRouteMeasure?: () => void;
-}> = ({ onClose, onSeatNavigate, activeSeatRouteId, movingToSeatId, onSeatMoveStart, onSeatMoveStop, routeMeasure, routeMeasureEnabled, onRefreshRouteMeasure }) => {
+    avoidCrowds: boolean;
+    avoidNoise: boolean;
+    onAvoidCrowdsToggle: () => void;
+    onAvoidNoiseToggle: () => void;
+}> = ({ onClose, onSeatNavigate, activeSeatRouteId, movingToSeatId, onSeatMoveStart, onSeatMoveStop, routeMeasure, routeMeasureEnabled, onRefreshRouteMeasure, avoidCrowds, avoidNoise, onAvoidCrowdsToggle, onAvoidNoiseToggle }) => {
     const [pos, setPos] = useState({ x: 80, y: 180 });
     const [dragging, setDragging] = useState(false);
     const [seatInput, setSeatInput] = useState('');
@@ -316,8 +333,16 @@ const SeatNavigateWidget: React.FC<{
     const isMoving = !!movingToSeatId;
     const hasValidRoute = activeSeatRouteId && !activeSeatRouteId.includes(':');
 
+    const hasMeasure = hasValidRoute && routeMeasureEnabled && routeMeasure?.success && (routeMeasure.distanceMetersBase > 0 || (routeMeasure.distanceMetersActual ?? 0) > 0);
+    const hasAnyDelta = hasMeasure && (
+        ((routeMeasure?.distanceMetersCrowdDelta ?? 0) > 0.05 || (routeMeasure?.estimatedTimeSecondsCrowdDelta ?? 0) > 0.05) ||
+        ((routeMeasure?.distanceMetersSoundDelta ?? 0) > 0.05 || (routeMeasure?.estimatedTimeSecondsSoundDelta ?? 0) > 0.05)
+    );
+    const hasCrowdDelta = (routeMeasure?.distanceMetersCrowdDelta ?? 0) > 0.05 || (routeMeasure?.estimatedTimeSecondsCrowdDelta ?? 0) > 0.05;
+    const hasSoundDelta = (routeMeasure?.distanceMetersSoundDelta ?? 0) > 0.05 || (routeMeasure?.estimatedTimeSecondsSoundDelta ?? 0) > 0.05;
+
     return (
-        <div style={{ position: 'absolute', left: pos.x, top: pos.y, zIndex: 1100, minWidth: 260, maxWidth: 320, background: 'rgba(0,0,0,0.75)', borderRadius: 10, color: '#fff', fontSize: 13, backdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.2)', boxShadow: '0 4px 20px rgba(0,0,0,0.4)' }}>
+        <div style={{ position: 'absolute', left: pos.x, top: pos.y, zIndex: 1100, minWidth: 260, maxWidth: 340, background: 'rgba(0,0,0,0.75)', borderRadius: 10, color: '#fff', fontSize: 13, backdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.2)', boxShadow: '0 4px 20px rgba(0,0,0,0.4)' }}>
             <div role="button" tabIndex={0} onMouseDown={onHeaderMouseDown} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.1)', cursor: dragging ? 'grabbing' : 'grab', userSelect: 'none' }} title="Drag to move">
                 <strong>Navigate to seat</strong>
                 <button type="button" onClick={onClose} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.7)', cursor: 'pointer', fontSize: 18, padding: '0 4px' }}>×</button>
@@ -346,12 +371,51 @@ const SeatNavigateWidget: React.FC<{
                          activeSeatRouteId.startsWith('not_available:') ? `Seat ${activeSeatRouteId.replace('not_available:', '')} is not available` : `Route to seat ${activeSeatRouteId}`}
                     </div>
                 )}
-                {hasValidRoute && routeMeasureEnabled && routeMeasure?.success && (routeMeasure.distanceMetersBase > 0 || (routeMeasure.distanceMetersActual ?? 0) > 0) && (
-                    <div style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.7)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span>{fmt(routeMeasure.distanceMetersBase)} m · ~{fmt(routeMeasure.estimatedTimeSecondsBase)} s{routeMeasure.distanceMetersActual != null && Math.abs((routeMeasure.distanceMetersActual ?? 0) - routeMeasure.distanceMetersBase) > 0.05 ? ` (crowd: ~${fmt(routeMeasure.estimatedTimeSecondsActual ?? 0)} s)` : ''}</span>
-                        {onRefreshRouteMeasure && <button type="button" onClick={onRefreshRouteMeasure} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.7)', cursor: 'pointer', fontSize: 14 }} title="Recalculate">↻</button>}
+                {hasMeasure && (
+                    <div style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.7)', marginBottom: 4 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <span>{fmt(routeMeasure!.distanceMetersBase)} m · ~{fmt(routeMeasure!.estimatedTimeSecondsBase)} s</span>
+                            {onRefreshRouteMeasure && <button type="button" onClick={onRefreshRouteMeasure} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.7)', cursor: 'pointer', fontSize: 14 }} title="Recalculate">↻</button>}
+                        </div>
+                        {hasAnyDelta && (
+                            <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.5)', marginTop: 2 }}>
+                                ({[
+                                    hasCrowdDelta ? `crowd: +${fmt(routeMeasure!.distanceMetersCrowdDelta!)} m, +${fmt(routeMeasure!.estimatedTimeSecondsCrowdDelta!)} s` : null,
+                                    hasSoundDelta ? `sound: +${fmt(routeMeasure!.distanceMetersSoundDelta!)} m, +${fmt(routeMeasure!.estimatedTimeSecondsSoundDelta!)} s` : null,
+                                ].filter(Boolean).join(', ')})
+                            </div>
+                        )}
                     </div>
                 )}
+                {/* Avoid crowds / Avoid noise preset toggles */}
+                <div style={{ display: 'flex', gap: 6, marginBottom: hasValidRoute ? 4 : 0, marginTop: 4 }}>
+                    <button
+                        type="button"
+                        onClick={onAvoidCrowdsToggle}
+                        style={{
+                            flex: 1, padding: '5px 8px', borderRadius: 6, fontSize: 11, fontWeight: 600, cursor: 'pointer',
+                            border: avoidCrowds ? '1px solid rgba(255,152,0,0.6)' : '1px solid rgba(255,255,255,0.2)',
+                            background: avoidCrowds ? 'rgba(255,152,0,0.25)' : 'rgba(255,255,255,0.08)',
+                            color: avoidCrowds ? '#ffcc80' : 'rgba(255,255,255,0.6)',
+                        }}
+                        title={avoidCrowds ? 'Disable crowd avoidance (reset camera area costs to 1)' : `Enable crowd avoidance (set camera area costs to ${PRESET_COST_VALUE})`}
+                    >
+                        {avoidCrowds ? '✓ Avoid crowds' : 'Avoid crowds'}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={onAvoidNoiseToggle}
+                        style={{
+                            flex: 1, padding: '5px 8px', borderRadius: 6, fontSize: 11, fontWeight: 600, cursor: 'pointer',
+                            border: avoidNoise ? '1px solid rgba(33,150,243,0.6)' : '1px solid rgba(255,255,255,0.2)',
+                            background: avoidNoise ? 'rgba(33,150,243,0.25)' : 'rgba(255,255,255,0.08)',
+                            color: avoidNoise ? '#90caf9' : 'rgba(255,255,255,0.6)',
+                        }}
+                        title={avoidNoise ? 'Disable noise avoidance (reset sound area costs to 1)' : `Enable noise avoidance (set sound area costs to ${PRESET_COST_VALUE})`}
+                    >
+                        {avoidNoise ? '✓ Avoid noise' : 'Avoid noise'}
+                    </button>
+                </div>
                 {hasValidRoute && (
                     <button type="button" onClick={() => isMoving ? onSeatMoveStop() : onSeatMoveStart()} style={{ marginTop: 8, width: '100%', padding: '8px 12px', borderRadius: 8, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 600, color: '#fff', background: isMoving ? 'rgba(244,67,54,0.7)' : 'rgba(76,175,80,0.7)' }}>
                         {isMoving ? '⏹ Stop moving' : `🚶 Move to seat ${activeSeatRouteId}`}
@@ -566,6 +630,10 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         estimatedTimeSecondsBase: number;
         distanceMetersActual?: number;
         estimatedTimeSecondsActual?: number;
+        distanceMetersCrowdDelta?: number;
+        estimatedTimeSecondsCrowdDelta?: number;
+        distanceMetersSoundDelta?: number;
+        estimatedTimeSecondsSoundDelta?: number;
     }>>({});
     const [routeMeasureEnabled, setRouteMeasureEnabled] = useState(true); // toggle: calculate/show route measure for "move to x"
     // Routes to exits widget (player -> exit list; best on top)
@@ -582,6 +650,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         sound_location_03_area: 1.0,
         sound_location_04_area: 1.0,
     });
+    const [avoidCrowds, setAvoidCrowds] = useState(false);
+    const [avoidNoise, setAvoidNoise] = useState(false);
     const [exitsResults, setExitsResults] = useState<Array<{
         exitRef: string | number[];
         exitId: string;
@@ -733,6 +803,10 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     estimatedTimeSecondsBase: Number(p.estimatedTimeSecondsBase) || 0,
                     distanceMetersActual: p.distanceMetersActual != null ? Number(p.distanceMetersActual) : undefined,
                     estimatedTimeSecondsActual: p.estimatedTimeSecondsActual != null ? Number(p.estimatedTimeSecondsActual) : undefined,
+                    distanceMetersCrowdDelta: p.distanceMetersCrowdDelta != null ? Number(p.distanceMetersCrowdDelta) : undefined,
+                    estimatedTimeSecondsCrowdDelta: p.estimatedTimeSecondsCrowdDelta != null ? Number(p.estimatedTimeSecondsCrowdDelta) : undefined,
+                    distanceMetersSoundDelta: p.distanceMetersSoundDelta != null ? Number(p.distanceMetersSoundDelta) : undefined,
+                    estimatedTimeSecondsSoundDelta: p.estimatedTimeSecondsSoundDelta != null ? Number(p.estimatedTimeSecondsSoundDelta) : undefined,
                 },
             }));
         }
@@ -1454,6 +1528,20 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             console.log(`Camera cost updated: ${areaName} = ${cost}`);
         }, TRAFFIC_SLIDER_DEBOUNCE_MS);
     }, []);
+
+    // Preset toggles: "Avoid crowds" / "Avoid noise" — tell Kit whether to include each cost category in pathfinding.
+    // Slider values remain unchanged; Kit ignores them (treats as 1.0) when the category is inactive.
+    const handleAvoidCrowdsToggle = useCallback(() => {
+        const next = !avoidCrowds;
+        setAvoidCrowds(next);
+        (window as any).sendCustomMessage?.('navmeshCostCategoryToggle', { category: 'crowd', active: next });
+    }, [avoidCrowds]);
+
+    const handleAvoidNoiseToggle = useCallback(() => {
+        const next = !avoidNoise;
+        setAvoidNoise(next);
+        (window as any).sendCustomMessage?.('navmeshCostCategoryToggle', { category: 'sound', active: next });
+    }, [avoidNoise]);
 
     // Sky control handlers
     const handleTimeOfDayChange = useCallback((time: number) => {
@@ -2396,6 +2484,10 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                         routeMeasure={routeMeasureByRouteId['seat_nav']}
                         routeMeasureEnabled={routeMeasureEnabled}
                         onRefreshRouteMeasure={handleRefreshSeatRouteMeasure}
+                        avoidCrowds={avoidCrowds}
+                        avoidNoise={avoidNoise}
+                        onAvoidCrowdsToggle={handleAvoidCrowdsToggle}
+                        onAvoidNoiseToggle={handleAvoidNoiseToggle}
                     />
                 )}
 

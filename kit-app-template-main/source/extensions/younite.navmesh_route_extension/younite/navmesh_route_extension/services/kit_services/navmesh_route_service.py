@@ -51,6 +51,7 @@ class _RouteInstance:
         *,
         config: RouteConfig,
         get_camera_area_costs: Callable[[], Dict[str, float]],
+        get_sound_area_costs: Callable[[], Dict[str, float]],
         get_route_measure_enabled: Callable[[], bool],
         dispatch_waypoints: Callable[
             [str, bool, List[Tuple[float, float, float]], Optional[str], Optional[RouteMeasure]],
@@ -59,6 +60,7 @@ class _RouteInstance:
     ):
         self._cfg = config
         self._get_camera_area_costs = get_camera_area_costs
+        self._get_sound_area_costs = get_sound_area_costs
         self._get_route_measure_enabled = get_route_measure_enabled
         self._dispatch_waypoints = dispatch_waypoints
 
@@ -212,8 +214,18 @@ class _RouteInstance:
         except Exception:
             return True
 
+    # Point-and-click routes always use the true shortest path (no crowd/sound penalties)
+    _COST_EXEMPT_ROUTES = frozenset(("player", "default"))
+
     def _compute_and_optionally_draw(self) -> Tuple[bool, List[Tuple[float, float, float]], Optional[str], Optional[RouteMeasure]]:
-        costs = self._get_camera_area_costs() or {}
+        skip_costs = self._cfg.route_id in self._COST_EXEMPT_ROUTES
+        cam_costs = {} if skip_costs else (self._get_camera_area_costs() or {})
+        snd_costs = {} if skip_costs else (self._get_sound_area_costs() or {})
+        all_costs: Dict[str, float] = {}
+        if cam_costs:
+            all_costs.update(cam_costs)
+        if snd_costs:
+            all_costs.update(snd_costs)
         do_measure = (self._cfg.route_id != "player") and self._get_route_measure_enabled()
 
         if do_measure:
@@ -221,7 +233,8 @@ class _RouteInstance:
                 self._cfg.start_ref,
                 self._cfg.end_ref,
                 start_use_ground=self._cfg.start_use_ground,
-                camera_area_costs=costs if costs else None,
+                camera_area_costs=cam_costs if cam_costs else None,
+                sound_area_costs=snd_costs if snd_costs else None,
                 include_base=True,
                 speed_m_per_s=DEFAULT_WALK_SPEED_M_PER_S,
             )
@@ -230,7 +243,7 @@ class _RouteInstance:
                 self._cfg.start_ref,
                 self._cfg.end_ref,
                 start_use_ground=self._cfg.start_use_ground,
-                camera_area_costs=costs if costs else None,
+                camera_area_costs=all_costs if all_costs else None,
             )
             points = [(float(p[0]), float(p[1]), float(p[2])) for p in points_gf] if success and points_gf else []
             measure = None
@@ -332,10 +345,15 @@ class NavMeshRouteService:
         self._sound_area_costs: Dict[str, float] = {}
         self._navmesh_prebake_task = None
         self._route_measure_enabled: bool = True
+        self._crowd_costs_active: bool = False
+        self._sound_costs_active: bool = False
 
     def _get_all_area_costs(self) -> Dict[str, float]:
-        merged = dict(self._camera_area_costs)
-        merged.update(self._sound_area_costs)
+        merged: Dict[str, float] = {}
+        if self._crowd_costs_active:
+            merged.update(self._camera_area_costs)
+        if self._sound_costs_active:
+            merged.update(self._sound_area_costs)
         return merged
 
     def set_route_measure_enabled(self, enabled: bool) -> None:
@@ -344,6 +362,30 @@ class NavMeshRouteService:
 
     def get_route_measure_enabled(self) -> bool:
         return self._route_measure_enabled
+
+    def set_cost_category_active(self, category: str, active: bool) -> None:
+        """Toggle whether a cost category (crowd/sound) is included in pathfinding.
+
+        When inactive, costs for that category are treated as 1.0 (default/no effect).
+        Slider values remain stored and are used when re-activated.
+        """
+        changed = False
+        if category == "crowd":
+            changed = self._crowd_costs_active != active
+            self._crowd_costs_active = active
+        elif category == "sound":
+            changed = self._sound_costs_active != active
+            self._sound_costs_active = active
+        else:
+            print(f"[NAVMESH_ROUTE] Unknown cost category: {category}")
+            return
+        if changed:
+            print(f"[NAVMESH_ROUTE] Cost category '{category}' active: {active}")
+            for r in list(self._routes.values()):
+                try:
+                    r.recalc_now()
+                except Exception:
+                    pass
 
     async def ensure_navmesh_ready(self, max_wait_frames: int = 300) -> bool:
         """
@@ -660,7 +702,8 @@ class NavMeshRouteService:
             if route is None:
                 route = _RouteInstance(
                     config=cfg,
-                    get_camera_area_costs=lambda: self._get_all_area_costs(),
+                    get_camera_area_costs=lambda: dict(self._camera_area_costs) if self._crowd_costs_active else {},
+                    get_sound_area_costs=lambda: dict(self._sound_area_costs) if self._sound_costs_active else {},
                     get_route_measure_enabled=lambda: self._route_measure_enabled,
                     dispatch_waypoints=self._dispatch_waypoints,
                 )
@@ -721,6 +764,14 @@ class NavMeshRouteService:
                     measure_payload["distanceMetersActual"] = measure.distance_meters_actual
                 if measure.estimated_time_seconds_actual is not None:
                     measure_payload["estimatedTimeSecondsActual"] = measure.estimated_time_seconds_actual
+                if measure.distance_meters_crowd_delta is not None:
+                    measure_payload["distanceMetersCrowdDelta"] = measure.distance_meters_crowd_delta
+                if measure.estimated_time_seconds_crowd_delta is not None:
+                    measure_payload["estimatedTimeSecondsCrowdDelta"] = measure.estimated_time_seconds_crowd_delta
+                if measure.distance_meters_sound_delta is not None:
+                    measure_payload["distanceMetersSoundDelta"] = measure.distance_meters_sound_delta
+                if measure.estimated_time_seconds_sound_delta is not None:
+                    measure_payload["estimatedTimeSecondsSoundDelta"] = measure.estimated_time_seconds_sound_delta
                 dispatch_to_events2("navmeshRouteMeasure", measure_payload)
             except Exception:
                 pass
@@ -798,7 +849,8 @@ class NavMeshRouteService:
         return compute_routes_to_exits_impl(
             player_ref,
             exit_refs,
-            camera_area_costs=self._get_all_area_costs(),
+            camera_area_costs=dict(self._camera_area_costs) if self._crowd_costs_active else {},
+            sound_area_costs=dict(self._sound_area_costs) if self._sound_costs_active else {},
             speed_m_per_s=DEFAULT_WALK_SPEED_M_PER_S,
         )
 

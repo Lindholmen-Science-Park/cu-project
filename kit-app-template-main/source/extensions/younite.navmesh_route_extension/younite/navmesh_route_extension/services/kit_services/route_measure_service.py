@@ -33,6 +33,18 @@ class RouteMeasure:
     estimated_time_seconds_base: float = 0.0
     distance_meters_actual: Optional[float] = None
     estimated_time_seconds_actual: Optional[float] = None
+    # Per-source deltas: how much each cost source adds vs. the base path
+    distance_meters_crowd_delta: Optional[float] = None
+    estimated_time_seconds_crowd_delta: Optional[float] = None
+    distance_meters_sound_delta: Optional[float] = None
+    estimated_time_seconds_sound_delta: Optional[float] = None
+
+
+def _any_cost_above_default(costs: Optional[Dict[str, float]]) -> bool:
+    """True if any cost value is meaningfully above the default 1.0."""
+    if not costs:
+        return False
+    return any(v > 1.05 for v in costs.values())
 
 
 def compute_route_measure(
@@ -41,20 +53,36 @@ def compute_route_measure(
     *,
     start_use_ground: bool = True,
     camera_area_costs: Optional[Dict[str, float]] = None,
+    sound_area_costs: Optional[Dict[str, float]] = None,
     include_base: bool = True,
     speed_m_per_s: float = DEFAULT_WALK_SPEED_M_PER_S,
 ) -> Tuple[bool, List[Tuple[float, float, float]], Optional[RouteMeasure], Optional[str]]:
     """
     Compute path and optional measure (base and/or actual).
 
+    When both camera_area_costs and sound_area_costs have non-default values,
+    an intermediate camera-only path is computed to break down contributions:
+      crowd_delta = camera_only - base
+      sound_delta = actual - camera_only
+
     Returns:
         (success, points_actual, measure_or_none, error_message)
-        - points_actual: path points with camera_area_costs applied (for drawing/waypoints).
+        - points_actual: path points with all costs applied (for drawing/waypoints).
         - measure: populated when include_base or always (actual from points_actual).
     """
     measure = RouteMeasure() if include_base else None
-    costs = camera_area_costs or {}
+    cam_costs = camera_area_costs or {}
+    snd_costs = sound_area_costs or {}
+    all_costs: Dict[str, float] = {}
+    if cam_costs:
+        all_costs.update(cam_costs)
+    if snd_costs:
+        all_costs.update(snd_costs)
 
+    has_crowd = _any_cost_above_default(cam_costs)
+    has_sound = _any_cost_above_default(snd_costs)
+
+    # 1) Base path (no custom costs)
     if include_base:
         success_base, points_base_gf, _ = calculate_path_points(
             start_ref,
@@ -67,11 +95,27 @@ def compute_route_measure(
             measure.distance_meters_base = len_cm_base / 100.0
             measure.estimated_time_seconds_base = estimate_walk_time_seconds(len_cm_base, speed_m_per_s)
 
+    # 2) Intermediate camera-only path (for crowd/sound breakdown)
+    cam_only_dist: Optional[float] = None
+    cam_only_time: Optional[float] = None
+    if include_base and has_crowd and has_sound:
+        success_cam, points_cam_gf, _ = calculate_path_points(
+            start_ref,
+            end_ref,
+            start_use_ground=start_use_ground,
+            camera_area_costs=cam_costs,
+        )
+        if success_cam and points_cam_gf:
+            len_cm_cam = path_length_cm(points_cam_gf)
+            cam_only_dist = len_cm_cam / 100.0
+            cam_only_time = estimate_walk_time_seconds(len_cm_cam, speed_m_per_s)
+
+    # 3) Actual path (all costs)
     success, points_gf, error = calculate_path_points(
         start_ref,
         end_ref,
         start_use_ground=start_use_ground,
-        camera_area_costs=costs if costs else None,
+        camera_area_costs=all_costs if all_costs else None,
     )
     if not success:
         return False, [], (measure if include_base else None), error
@@ -87,6 +131,29 @@ def compute_route_measure(
             measure.distance_meters_base = measure.distance_meters_actual
             measure.estimated_time_seconds_base = measure.estimated_time_seconds_actual or 0.0
 
+    # Derive per-source deltas
+    if include_base and measure is not None:
+        base_d = measure.distance_meters_base
+        base_t = measure.estimated_time_seconds_base
+        actual_d = measure.distance_meters_actual or base_d
+        actual_t = measure.estimated_time_seconds_actual or base_t
+
+        if has_crowd and has_sound and cam_only_dist is not None and cam_only_time is not None:
+            measure.distance_meters_crowd_delta = max(0.0, cam_only_dist - base_d)
+            measure.estimated_time_seconds_crowd_delta = max(0.0, cam_only_time - base_t)
+            measure.distance_meters_sound_delta = max(0.0, actual_d - cam_only_dist)
+            measure.estimated_time_seconds_sound_delta = max(0.0, actual_t - cam_only_time)
+        elif has_crowd and not has_sound:
+            measure.distance_meters_crowd_delta = max(0.0, actual_d - base_d)
+            measure.estimated_time_seconds_crowd_delta = max(0.0, actual_t - base_t)
+            measure.distance_meters_sound_delta = 0.0
+            measure.estimated_time_seconds_sound_delta = 0.0
+        elif has_sound and not has_crowd:
+            measure.distance_meters_crowd_delta = 0.0
+            measure.estimated_time_seconds_crowd_delta = 0.0
+            measure.distance_meters_sound_delta = max(0.0, actual_d - base_d)
+            measure.estimated_time_seconds_sound_delta = max(0.0, actual_t - base_t)
+
     return True, points, measure, None
 
 
@@ -95,6 +162,7 @@ def compute_routes_to_exits(
     exit_refs: List[Union[str, Tuple[float, float, float]]],
     *,
     camera_area_costs: Optional[Dict[str, float]] = None,
+    sound_area_costs: Optional[Dict[str, float]] = None,
     speed_m_per_s: float = DEFAULT_WALK_SPEED_M_PER_S,
 ) -> List[Dict[str, Any]]:
     """
@@ -102,7 +170,8 @@ def compute_routes_to_exits(
     Does not create or draw routes.
     """
     results: List[Dict[str, Any]] = []
-    costs = dict(camera_area_costs or {})
+    cam_costs = dict(camera_area_costs or {})
+    snd_costs = dict(sound_area_costs or {})
 
     for i, end_ref in enumerate(exit_refs):
         exit_id = str(end_ref) if isinstance(end_ref, str) else f"exit_{i}"
@@ -120,7 +189,8 @@ def compute_routes_to_exits(
                 player_ref,
                 end_ref,
                 start_use_ground=True,
-                camera_area_costs=costs if costs else None,
+                camera_area_costs=cam_costs if cam_costs else None,
+                sound_area_costs=snd_costs if snd_costs else None,
                 include_base=True,
                 speed_m_per_s=speed_m_per_s,
             )
