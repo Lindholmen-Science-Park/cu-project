@@ -4,7 +4,7 @@ import { CameraType, PhysicsState, ControlMode } from '../../ui/UIControls';
 import { WeatherData } from '../../environment/WeatherService';
 
 export function useEnvironmentHandlers(streamReady: boolean) {
-    const [currentCamera, setCurrentCamera] = useState<CameraType>('first_person');
+    const [currentCamera, setCurrentCamera] = useState<CameraType>('bird_eye');
     const [currentPhysics, setCurrentPhysics] = useState<PhysicsState>('disabled');
     const [showWeather, setShowWeather] = useState(false);
     const [showEnvironmentalLight, setShowEnvironmentalLight] = useState(false);

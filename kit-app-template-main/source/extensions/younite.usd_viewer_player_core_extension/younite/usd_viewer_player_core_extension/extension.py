@@ -49,7 +49,7 @@ class PlayerCoreExtension(omni.ext.IExt):
         self._nvidia_controls_active = False
         self._nvidia_input_bound = False
         self._movement_speed_multiplier = 1.0
-        self._camera_view_type = "firstPerson"
+        self._camera_view_type = "birdEye"
 
         self._manual_input_enabled = True
 
@@ -177,6 +177,12 @@ class PlayerCoreExtension(omni.ext.IExt):
                     _ed.get_eventdispatcher().dispatch_event("younite.player.ready", {"success": True})
                 except Exception:
                     pass
+                # Set initial camera view type (bird's eye overview)
+                try:
+                    if self._settings:
+                        self._settings.set(self.CAMERA_VIEW_TYPE_SETTING, "birdEye")
+                except Exception:
+                    pass
                 # Set default navigation state to point-and-click
                 try:
                     from younite.messaging_core_extension.message_utils import dispatch_to_events2
@@ -190,7 +196,7 @@ class PlayerCoreExtension(omni.ext.IExt):
                     print("[player_core] ✓ Default mode set to point-and-click")
                 except Exception as e:
                     print(f"[player_core] Could not dispatch default navigation state: {e}")
-                print("[player_core] ✓ playerReady (point-and-click default, no CCT)")
+                print("[player_core] ✓ playerReady (bird-eye default, no CCT)")
         except Exception as e:
             print(f"[player_core] player init failed: {e}")
 

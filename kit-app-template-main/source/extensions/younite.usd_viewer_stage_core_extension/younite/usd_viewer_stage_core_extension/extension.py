@@ -2,7 +2,7 @@ import omni.ext
 
 from .runtime_config_service import configure_runtime
 from .stage_loading import LoadingManager
-from .stage_loading_phase import stage_loading_phase, PHASE_READY
+from .stage_loading_phase import stage_loading_phase, PHASE_PREPARING_LIGHTS, PHASE_READY
 from .stage_management import StageManager
 from .stage_readiness import stage_readiness
 from .stage_watcher import StageWatcher
@@ -129,31 +129,6 @@ class StageCoreExtension(omni.ext.IExt):
             self._sky_control_service.start()
         except Exception:
             pass
-        # When stage becomes ready, apply default sky (second chance if Environment ref loaded late)
-        self._stage_ready_sub = None
-        try:
-            import carb.eventdispatcher as _ed
-            import omni.kit.app as _kit_app
-            import carb as _carb
-            ed = _ed.get_eventdispatcher()
-            try:
-                _kit_app.register_event_alias(_carb.events.type_from_string("stageReady"), "stageReady")
-            except Exception:
-                pass
-            def _on_stage_ready(_event):
-                try:
-                    default_payload = {"timeOfDay": 12.0, "dayOfYear": 187, "cumulusEnabled": True}
-                    ed.dispatch_event("skyControlRequest", default_payload)
-                except Exception:
-                    pass
-            self._stage_ready_sub = ed.observe_event(
-                observer_name="younite.usd_viewer_stage_core_extension/stage_ready_default_sky",
-                event_name="stageReady",
-                on_event=_on_stage_ready,
-                order=0,
-            )
-        except Exception:
-            pass
         try:
             self._feature_commands_service.start()
         except Exception:
@@ -183,52 +158,13 @@ class StageCoreExtension(omni.ext.IExt):
         return task
 
     def _on_player_ready(self):
-        # Mark stage readiness initialized (this is the old \"appReady\" point)
+        # NOTE: mark_initialized() is deferred to _finalize_scene_load so that
+        # ui_stage_service._on_ui_ready won't dispatch scene.loaded prematurely
+        # while we are still waiting for the MDL shader to compile.
+
+        # Apply default sky/light immediately so lighting params are set
+        # while the loading screen is still visible.
         try:
-            if not stage_readiness.is_initialized():
-                stage_readiness.mark_initialized()
-        except Exception:
-            pass
-
-        try:
-            stage_loading_phase.set_phase(PHASE_READY, "Ready")
-        except Exception:
-            pass
-
-        # Dispatch scene.loaded after player is ready (and once more after delay so client can catch up if first was lost)
-        try:
-            import asyncio
-            import omni.usd as _omni_usd
-            import carb.eventdispatcher as _ed
-            ed = _ed.get_eventdispatcher()
-            stage = _omni_usd.get_context().get_stage()
-            scene_path = ""
-            if stage:
-                root = stage.GetRootLayer()
-                scene_path = getattr(root, "identifier", "") or ""
-            ed.dispatch_event("scene.loaded", {"scene": scene_path, "success": True})
-            print("[stage_core] scene.loaded dispatched (player ready)")
-
-            async def _delayed_scene_loaded_retry():
-                await asyncio.sleep(1.5)
-                try:
-                    ed.dispatch_event("scene.loaded", {"scene": scene_path, "success": True})
-                    stage_loading_phase.set_phase(PHASE_READY, "Ready")
-                    print("[stage_core] scene.loaded re-dispatched (retry for client)")
-                except Exception:
-                    pass
-
-            try:
-                self._track_task(asyncio.ensure_future(_delayed_scene_loaded_retry()))
-            except Exception:
-                pass
-        except Exception:
-            pass
-
-        # Apply default sky/light when scene is ready so lighting is applied even if sky reference
-        # loaded late or frontend request was processed before light prims existed (stable lighting).
-        try:
-            import asyncio
             import carb.eventdispatcher as _ed
             ed = _ed.get_eventdispatcher()
             try:
@@ -237,8 +173,7 @@ class StageCoreExtension(omni.ext.IExt):
                 _kit_app.register_event_alias(_carb.events.type_from_string("skyControlRequest"), "skyControlRequest")
             except Exception:
                 pass
-            # Pass dict directly; tuple caused "dictionary update sequence element #0 has length 3; 2 is required"
-            default_payload = {"timeOfDay": 12.0, "dayOfYear": 187, "cumulusEnabled": True}
+            default_payload = {"timeOfDay": 9.0, "dayOfYear": 187, "cumulusEnabled": True}
             ed.dispatch_event("skyControlRequest", default_payload)
         except Exception as e:
             print(f"[stage_core] could not dispatch default sky control: {e}")
@@ -250,6 +185,121 @@ class StageCoreExtension(omni.ext.IExt):
         except Exception:
             pass
 
+        # Keep the loading screen visible while lights initialise.
+        # scene.loaded is dispatched inside _finalize_scene_load, NOT here.
+        try:
+            import asyncio
+            self._track_task(asyncio.ensure_future(self._finalize_scene_load()))
+        except Exception:
+            pass
+
+    async def _finalize_scene_load(self):
+        """Wait for MDL compilation, cycle lights off/on, then reveal the scene.
+
+        The CumulusLight procedural sky MDL compiles asynchronously.  If the
+        RTX renderer evaluates the DomeLight before compilation finishes it
+        caches a black environment texture.  We keep the loading screen up
+        while we wait for the MDL (3 s), then cycle every UsdLux light
+        invisible -> visible via ``MakeVisible()`` on the session layer.
+        ``MakeVisible()`` writes an explicit ``visibility = inherited``
+        opinion on the session layer which survives subsequent Hydra
+        invalidations (NavMesh bake, camera switches, etc.), unlike the
+        previous ``RemoveProperty`` approach which could silently fail and
+        leave lights stuck as invisible.
+        """
+        import asyncio
+        import omni.kit.app as _kit
+        import omni.usd
+
+        MDL_COMPILE_WAIT = 3.0
+        FRAMES_OFF = 8
+        FRAMES_ON = 8
+
+        app = _kit.get_app()
+
+        try:
+            stage_loading_phase.set_phase(PHASE_PREPARING_LIGHTS, "Preparing lights...")
+
+            await asyncio.sleep(MDL_COMPILE_WAIT)
+
+            stage = omni.usd.get_context().get_stage()
+            if stage:
+                from pxr import Sdf, Usd, UsdGeom, UsdLux
+
+                session = stage.GetSessionLayer()
+
+                light_paths = []
+                for prim in stage.Traverse():
+                    if prim.HasAPI(UsdLux.LightAPI):
+                        light_paths.append(prim.GetPath())
+
+                if light_paths:
+                    with Usd.EditContext(stage, session):
+                        with Sdf.ChangeBlock():
+                            for path in light_paths:
+                                prim = stage.GetPrimAtPath(path)
+                                if prim:
+                                    UsdGeom.Imageable(prim).GetVisibilityAttr().Set(UsdGeom.Tokens.invisible)
+
+                    for _ in range(FRAMES_OFF):
+                        await app.next_update_async()
+
+                    with Usd.EditContext(stage, session):
+                        with Sdf.ChangeBlock():
+                            for path in light_paths:
+                                prim = stage.GetPrimAtPath(path)
+                                if prim:
+                                    UsdGeom.Imageable(prim).MakeVisible()
+
+                    for _ in range(FRAMES_ON):
+                        await app.next_update_async()
+
+                    print(f"[stage_core] lights initialised — {len(light_paths)} UsdLux prims cycled")
+                else:
+                    print("[stage_core] no UsdLux lights found — skipping light init")
+
+            try:
+                if not stage_readiness.is_initialized():
+                    stage_readiness.mark_initialized()
+            except Exception:
+                pass
+
+            stage_loading_phase.set_phase(PHASE_READY, "Ready")
+
+            import carb.eventdispatcher as _ed
+            ed = _ed.get_eventdispatcher()
+            scene_path = ""
+            if stage:
+                root = stage.GetRootLayer()
+                scene_path = getattr(root, "identifier", "") or ""
+
+            ed.dispatch_event("scene.loaded", {"scene": scene_path, "success": True})
+            print("[stage_core] scene.loaded dispatched (lights ready)")
+
+            try:
+                if self._settings:
+                    self._settings.set(self.READY_FOR_PLAYER_SETTING, True)
+            except Exception:
+                pass
+
+            # Retry for late-connecting clients
+            await asyncio.sleep(1.5)
+            ed.dispatch_event("scene.loaded", {"scene": scene_path, "success": True})
+            stage_loading_phase.set_phase(PHASE_READY, "Ready")
+            print("[stage_core] scene.loaded re-dispatched (retry)")
+
+        except asyncio.CancelledError:
+            return
+        except Exception as e:
+            print(f"[stage_core] finalize_scene_load failed: {e}")
+            try:
+                stage_loading_phase.set_phase(PHASE_READY, "Ready")
+                import carb.eventdispatcher as _ed
+                ed = _ed.get_eventdispatcher()
+                ed.dispatch_event("scene.loaded", {"scene": "", "success": True})
+            except Exception:
+                pass
+
     def on_shutdown(self):
         # Stop always-on services first (unsubscribe events)
         try:
@@ -259,15 +309,6 @@ class StageCoreExtension(omni.ext.IExt):
             pass
         self._player_ready_service = None
 
-        try:
-            if getattr(self, "_stage_ready_sub", None) is not None:
-                try:
-                    self._stage_ready_sub.unsubscribe()
-                except Exception:
-                    pass
-        except Exception:
-            pass
-        self._stage_ready_sub = None
         try:
             if getattr(self, "_feature_commands_service", None):
                 self._feature_commands_service.stop()

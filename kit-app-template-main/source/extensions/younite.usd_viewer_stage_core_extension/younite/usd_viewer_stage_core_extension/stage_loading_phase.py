@@ -13,6 +13,7 @@ PHASE_LOADING_ASSETS = "loading_assets"
 PHASE_INITIALIZING = "initializing"
 PHASE_READY_FOR_PLAYER = "ready_for_player"
 PHASE_PLAYER_INITIALIZING = "player_initializing"
+PHASE_PREPARING_LIGHTS = "preparing_lights"
 PHASE_READY = "ready"
 
 

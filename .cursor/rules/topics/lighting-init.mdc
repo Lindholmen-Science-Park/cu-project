@@ -1,0 +1,37 @@
+---
+description: Lighting initialization — MDL race condition, session-layer visibility, MakeVisible pattern. Read when working on lights, sky, DomeLight, loading phases, or visibility toggling.
+---
+
+# Lighting initialization
+
+## The MDL race condition
+
+The CumulusLight dynamic sky uses a procedural MDL shader for the DomeLight texture. This shader compiles asynchronously after stage open. If the RTX renderer evaluates the DomeLight before compilation finishes, it caches a **black environment texture permanently**. The only way to force a re-read is to cycle the light's visibility off → on, which is what `_finalize_scene_load` does behind the loading screen.
+
+## The visibility cycle (off → on)
+
+Lives in `younite.usd_viewer_stage_core_extension` → `extension.py` → `_finalize_scene_load`.
+
+1. Wait `MDL_COMPILE_WAIT` (3 s) for the shader to compile.
+2. **HIDE**: Set `visibility = invisible` on the session layer for every `UsdLux.LightAPI` prim (`Sdf.ChangeBlock` + `Usd.EditContext`).
+3. Let the renderer process the change (8 frames).
+4. **SHOW**: Call `UsdGeom.Imageable.MakeVisible()` on each light inside `Usd.EditContext(stage, session)`.
+5. Let the renderer settle (8 frames).
+6. Dispatch `scene.loaded` (loading screen drops).
+
+## Critical rule: always use `MakeVisible()`, never `RemoveProperty`
+
+| Approach | What it does | Problem |
+|----------|-------------|---------|
+| `prim_spec.RemoveProperty(prop_spec)` | Deletes the visibility attribute from the session layer spec | Can silently fail — leaves `invisible` stuck on the session layer. Scene looks OK while standing (accumulated indirect light), goes **dark during camera movement** (accumulation resets, no DomeLight contribution). |
+| `UsdGeom.Imageable(prim).MakeVisible()` | Writes `visibility = inherited` on the session layer | Explicit positive opinion on the strongest layer. Cannot silently fail. Survives Hydra invalidations (NavMesh bake, camera switches, sky parameter changes). |
+
+**Never use `RemoveProperty` to restore visibility on the session layer.** Always use `MakeVisible()` inside `Usd.EditContext(stage, session)`.
+
+## Session-layer interaction with sky_service
+
+`sky_service.py` also writes to the session layer (intensity, time-of-day, axis rotations) on the **same prim specs** as the light cycle. This is safe — `MakeVisible()` only touches the `visibility` attribute; other properties are unaffected.
+
+## When to re-trigger the cycle
+
+The cycle runs once during loading. It does **not** need repeating because `MakeVisible()` leaves a persistent `inherited` opinion. If you add a feature that creates new UsdLux light prims at runtime (not currently the case), those prims would need their own `MakeVisible()` call.

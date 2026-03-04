@@ -151,7 +151,7 @@ def apply_sky_control(raw_payload):
                 if lat_attr:
                     latitude = lat_attr.Get() or latitude
 
-            day_of_year = 100.0
+            day_of_year = 187.0
             if current_day is not None:
                 day_of_year = _to_float(current_day, day_of_year)
             elif sky_shader_prim:
@@ -159,7 +159,7 @@ def apply_sky_control(raw_payload):
                 if day_attr:
                     day_of_year = day_attr.Get() or day_of_year
 
-            time_of_day = 14.0
+            time_of_day = 9.0
             if current_time is not None:
                 time_of_day = _to_float(current_time, time_of_day)
             elif sky_shader_prim:
