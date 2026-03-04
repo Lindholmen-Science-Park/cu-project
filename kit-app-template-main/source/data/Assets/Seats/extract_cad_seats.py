@@ -372,6 +372,155 @@ def assign_rows_voronoi(seats, labels, dists, center=None, max_extra=2,
     return assignments
 
 
+def assign_rows_kmeans(seats, labels, dists, center=None, max_extra=2,
+                       clamp=False, max_iter=20):
+    """K-means clustering on 1-D distances, initialised from label refs.
+
+    Unlike pure Voronoi, this iteratively re-centres each row's reference
+    distance to the mean of its assigned seats, so the boundaries drift
+    to where the actual row gaps are — even when the labels are offset
+    from the seat positions.
+    """
+    row_nums = sorted({int(lb["text"]) for lb in labels
+                       if lb["text"].lstrip("-").isdigit()})
+    if not row_nums or len(row_nums) < 2:
+        return None
+
+    rd = defaultdict(list)
+    for lb in labels:
+        try:
+            rn = int(lb["text"])
+        except ValueError:
+            continue
+        if center:
+            ref = math.hypot(lb["x"] - center[0], lb["y"] - center[1])
+        else:
+            best_d = float("inf")
+            ref = None
+            for j, s in enumerate(seats):
+                ed = math.hypot(lb["x"] - s["x"], lb["y"] - s["y"])
+                if ed < best_d:
+                    best_d = ed
+                    ref = dists[j]
+            if ref is None:
+                continue
+        rd[rn].append(ref)
+
+    if len(rd) < 2:
+        return None
+
+    centroids = sorted([(rn, float(np.median(ds))) for rn, ds in rd.items()],
+                       key=lambda x: x[1])
+
+    for _ in range(max_iter):
+        assignments = []
+        for d in dists:
+            best_rn = centroids[0][0]
+            best_diff = abs(d - centroids[0][1])
+            for rn, cd in centroids[1:]:
+                diff = abs(d - cd)
+                if diff < best_diff:
+                    best_diff = diff
+                    best_rn = rn
+            assignments.append(best_rn)
+
+        new_centroids = []
+        for rn, old_c in centroids:
+            members = [dists[i] for i, a in enumerate(assignments) if a == rn]
+            new_centroids.append(
+                (rn, float(np.mean(members)) if members else old_c))
+
+        if new_centroids == centroids:
+            break
+        centroids = sorted(new_centroids, key=lambda x: x[1])
+
+    min_row, max_row = row_nums[0], row_nums[-1]
+    if clamp:
+        cr = (min_row, max_row)
+    else:
+        cr = (min_row, centroids[-1][0])
+    assignments = [max(cr[0], min(cr[1], a)) for a in assignments]
+    assignments = _fix_row_duplicates(assignments, seats, dists, cr)
+    return assignments
+
+
+def assign_rows_per_seatnum(seats, labels, dists):
+    """Assign rows by sorting instances of each seat number by distance.
+
+    For each unique seat number, its instances are sorted by distance and
+    assigned to consecutive rows so that no two instances of the same number
+    share a row.  Row range is inferred from labels; high-numbered seats
+    that appear in fewer instances are placed in the OUTER (longer) rows.
+    """
+    row_nums = sorted({int(lb["text"]) for lb in labels
+                       if lb["text"].lstrip("-").isdigit()})
+    if not row_nums:
+        return None
+
+    k = len(row_nums)
+    min_row, max_row = row_nums[0], row_nums[-1]
+
+    sn_groups = defaultdict(list)
+    for i, s in enumerate(seats):
+        sn_groups[s["text"]].append(i)
+
+    assignments = [0] * len(seats)
+    for sn, indices in sn_groups.items():
+        sorted_idx = sorted(indices, key=lambda i: dists[i])
+        n = len(sorted_idx)
+        if n >= k:
+            start_row = min_row
+        else:
+            start_row = max_row - n + 1
+            if start_row < min_row:
+                start_row = min_row
+
+        for rank, i in enumerate(sorted_idx):
+            rn = start_row + rank
+            rn = max(min_row, min(max_row, rn))
+            assignments[i] = rn
+
+    return assignments
+
+
+def assign_rows_nearest_label(seats, labels, dists, clamp_range=None):
+    """Assign each seat to the row of its spatially nearest RADNUMMER label.
+
+    Unlike distance-metric approaches, this uses raw 2D Euclidean proximity
+    between each seat and every label.  Works well when the 1D distance metric
+    cannot cleanly separate rows (e.g. curved-end sections where radial
+    distances overlap between rows).
+    """
+    refs = []
+    for lb in labels:
+        try:
+            rn = int(lb["text"])
+        except ValueError:
+            continue
+        refs.append((rn, lb["x"], lb["y"]))
+
+    if not refs:
+        return None
+
+    assignments = []
+    for s in seats:
+        best_rn = refs[0][0]
+        best_d = float("inf")
+        for rn, lx, ly in refs:
+            d = math.hypot(s["x"] - lx, s["y"] - ly)
+            if d < best_d:
+                best_d = d
+                best_rn = rn
+        assignments.append(best_rn)
+
+    if clamp_range:
+        assignments = [max(clamp_range[0], min(clamp_range[1], a))
+                       for a in assignments]
+
+    assignments = _fix_row_duplicates(assignments, seats, dists, clamp_range)
+    return assignments
+
+
 def assign_fallback_kgap(seats, gcx, gcy, tier, k=6):
     dists = [math.hypot(s["x"] - gcx, s["y"] - gcy) for s in seats]
     n = len(dists)
@@ -503,6 +652,56 @@ def main():
     for lb in row_labels:
         label_groups[(lb["section"], lb["tier"])].append(lb)
 
+    # --- Detect and split sections with split-row numbering ---------------
+    # Some sections (e.g. C-lower, N-lower at the curved ends) have a left
+    # and right block of seats where seat numbers restart from 1.  This
+    # creates duplicate seat numbers within the same row.  We detect this
+    # by checking if any seat number appears more often than the number of
+    # expected rows, then split the group into two spatial halves.
+    split_keys = []
+    for (section, tier), group in list(seat_groups.items()):
+        label_tier = "lower" if tier in ("lower", "lower2", "extra_lower") \
+                     else "upper"
+        labels = label_groups.get((section, label_tier), [])
+        row_nums = sorted({int(lb["text"]) for lb in labels
+                           if lb["text"].lstrip("-").isdigit()})
+        k = len(row_nums) if row_nums else 6
+
+        sn_counts = Counter(s["text"] for s in group)
+        max_count = max(sn_counts.values()) if sn_counts else 0
+
+        if max_count > k * 1.5:
+            avg_rot = math.radians(
+                float(np.mean([s["rotation"] for s in group])))
+            along = (math.cos(avg_rot), math.sin(avg_rot))
+            cx_s = float(np.mean([s["x"] for s in group]))
+            cy_s = float(np.mean([s["y"] for s in group]))
+
+            projs = [(s["x"] - cx_s) * along[0] +
+                     (s["y"] - cy_s) * along[1] for s in group]
+
+            order = sorted(range(len(projs)), key=lambda i: projs[i])
+            gaps = [(projs[order[j + 1]] - projs[order[j]], j)
+                    for j in range(len(order) - 1)]
+            best_gap = max(gaps, key=lambda x: x[0])
+            split_val = (projs[order[best_gap[1]]] +
+                         projs[order[best_gap[1] + 1]]) / 2.0
+
+            left = [s for s, p in zip(group, projs) if p < split_val]
+            right = [s for s, p in zip(group, projs) if p >= split_val]
+
+            del seat_groups[(section, tier)]
+            seat_groups[(section + "L", tier)] = left
+            seat_groups[(section + "R", tier)] = right
+            label_groups[(section + "L", label_tier)] = labels
+            label_groups[(section + "R", label_tier)] = labels
+            split_keys.append((section, tier, len(left), len(right)))
+
+    if split_keys:
+        print(f"  Split-row sections detected:")
+        for sec, ti, nl, nr in split_keys:
+            print(f"    {sec}-{ti}: split into {sec}L ({nl}) + {sec}R ({nr})")
+
     # Estimate ONE center per section using ALL seats (all tiers combined)
     section_all = defaultdict(list)
     for s in seats:
@@ -523,7 +722,9 @@ def main():
         label_tier = "lower" if tier in ("lower", "lower2", "extra_lower") else "upper"
         labels = label_groups.get((section, label_tier), [])
 
-        center = section_centers.get(section)
+        base_section = section.rstrip("LR")
+        center = section_centers.get(section) or \
+                 section_centers.get(base_section)
 
         # Try both radial distance from center AND projection onto
         # section outward axis; keep the result with fewer within-row dups.
@@ -558,6 +759,25 @@ def main():
             rot_axis = (-math.sin(avg_rot_rad), math.cos(avg_rot_rad))
         dists_rot = [(s["x"] - gcx) * rot_axis[0] + (s["y"] - gcy) * rot_axis[1]
                      for s in group]
+
+        # Per-seat rotation distance: each seat projects onto its OWN
+        # facing direction.  For curved rows this stays constant along
+        # the arc while radial distance varies at the ends.
+        if center:
+            cx_pr, cy_pr = center
+            dists_per_rot = []
+            for s in group:
+                rot_r = math.radians(s["rotation"])
+                ddx = s["x"] - cx_pr
+                ddy = s["y"] - cy_pr
+                if sign == -1:
+                    dists_per_rot.append(
+                        ddx * math.sin(rot_r) - ddy * math.cos(rot_r))
+                else:
+                    dists_per_rot.append(
+                        -ddx * math.sin(rot_r) + ddy * math.cos(rot_r))
+        else:
+            dists_per_rot = dists_radial
 
         if labels:
             def _count_wd(asgn, ss):
@@ -630,6 +850,66 @@ def main():
                     wd = _count_wd(a, group)
                     la = _label_acc(a, group, labels)
                     candidates.append((wd, -la, mname, a, dv))
+
+            # 2D nearest-label (bypasses 1D distance metric entirely)
+            row_nums_nl = sorted({int(lb["text"]) for lb in labels
+                                  if lb["text"].lstrip("-").isdigit()})
+            if row_nums_nl:
+                cr_nl = (row_nums_nl[0],
+                         row_nums_nl[-1] if clamp
+                         else row_nums_nl[-1] + 100)
+                for dv, mname in [
+                    (dists_radial, "nlbl_rad"),
+                    (dists_proj, "nlbl_proj"),
+                ]:
+                    a = assign_rows_nearest_label(group, labels, dv,
+                                                  clamp_range=cr_nl)
+                    if a is not None:
+                        wd = _count_wd(a, group)
+                        la = _label_acc(a, group, labels)
+                        candidates.append((wd, -la, mname, a, dv))
+
+            # Per-seat-number sorting (zero dups by construction)
+            for dv, mname in [
+                (dists_radial, "sn_rad"),
+                (dists_per_rot, "sn_prot"),
+                (dists_proj, "sn_proj"),
+            ]:
+                a = assign_rows_per_seatnum(group, labels, dv)
+                if a is not None:
+                    wd = _count_wd(a, group)
+                    la = _label_acc(a, group, labels)
+                    candidates.append((wd, -la, mname, a, dv))
+
+            # K-means (iteratively re-centres Voronoi refs to seat means)
+            for ctr, dv, mname in [
+                (center, dists_radial, "km_c"),
+                (None, dists_radial, "km_rad"),
+                (None, dists_per_rot, "km_prot"),
+            ]:
+                if ctr is None and dv is dists_radial and center:
+                    pass  # already tried nearest-seat via km_c
+                a = assign_rows_kmeans(group, labels, dv, center=ctr,
+                                       max_extra=max_extra, clamp=clamp)
+                if a is not None:
+                    wd = _count_wd(a, group)
+                    la = _label_acc(a, group, labels)
+                    candidates.append((wd, -la, mname, a, dv))
+
+            # Per-seat-rotation metric on Voronoi + kgap
+            for dv, mname_pfx in [(dists_per_rot, "prot")]:
+                a = assign_rows_voronoi(group, labels, dv, center=None,
+                                        max_extra=max_extra, clamp=clamp)
+                if a is not None:
+                    wd = _count_wd(a, group)
+                    la = _label_acc(a, group, labels)
+                    candidates.append((wd, -la, f"vor_{mname_pfx}", a, dv))
+                a = assign_rows_kgap(group, labels, dv,
+                                     max_extra=max_extra, clamp=clamp)
+                if a is not None:
+                    wd = _count_wd(a, group)
+                    la = _label_acc(a, group, labels)
+                    candidates.append((wd, -la, f"kg_{mname_pfx}", a, dv))
 
             if candidates:
                 candidates.sort(key=lambda c: (c[0], c[1]))
