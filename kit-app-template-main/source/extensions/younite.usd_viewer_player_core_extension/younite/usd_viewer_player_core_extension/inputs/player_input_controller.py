@@ -118,6 +118,15 @@ class PlayerInputController:
         if not self._input_enabled:
             return
 
+        # In bird-eye mode the camera angle is locked — consume but discard
+        # mouse/touch deltas so they don't accumulate for when the user
+        # switches back to first-person.
+        if self._is_bird_eye():
+            self._desktop.consume_mouse_delta()
+            if self._touch_look and not bird_eye_touch_active:
+                self._touch_look.consume_delta()
+            return
+
         try:
             dx, dy = self._desktop.consume_mouse_delta()
 

@@ -1,8 +1,8 @@
 class SkyControlService:
     """Forwards skyControlRequest to stage manager. Always tries to apply; retries on no_env/no_light (Environment/reference may load late)."""
 
-    MAX_RETRIES = 2
-    RETRY_DELAYS = (1.0, 2.5)
+    MAX_RETRIES = 5
+    RETRY_DELAYS = (1.0, 2.0, 4.0, 8.0, 15.0)
 
     def __init__(self, *, stage_manager, stage_readiness, track_task_cb):
         self._stage_manager = stage_manager
@@ -59,6 +59,7 @@ class SkyControlService:
             result = self._stage_manager._on_sky_control(_Evt(payload))
             if result in ("no_env", "no_light") and retry_index < self.MAX_RETRIES:
                 delay = self.RETRY_DELAYS[retry_index]
+                print(f"[sky_control] {result} — retrying in {delay}s (attempt {retry_index + 1}/{self.MAX_RETRIES})")
                 import asyncio
                 async def _retry():
                     await asyncio.sleep(delay)
@@ -67,6 +68,8 @@ class SkyControlService:
                     self._track_task(asyncio.ensure_future(_retry()))
                 except Exception:
                     pass
+            elif result in ("no_env", "no_light"):
+                print(f"[sky_control] {result} — all {self.MAX_RETRIES} retries exhausted")
         except Exception:
             pass
 

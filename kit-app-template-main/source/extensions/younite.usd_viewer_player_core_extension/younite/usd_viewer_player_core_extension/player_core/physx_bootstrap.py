@@ -504,11 +504,13 @@ class PhysxBootstrap:
         except Exception as e:
             print(f"[player_core] Deferred init failed: {e}")
 
-        # Ground snap (uses the position we just set)
-        try:
-            await self.snap_player_to_ground(player_path, frames_wait=3)
-        except Exception:
-            pass
+        # Ground snap — skip in bird-eye mode (spawn altitude is intentional)
+        view_type = getattr(self._h, "_camera_view_type", "firstPerson")
+        if view_type != "birdEye":
+            try:
+                await self.snap_player_to_ground(player_path, frames_wait=3)
+            except Exception:
+                pass
 
     # ------------------------------------------------------------------
     # Ground snapping (raycast down to find terrain height)

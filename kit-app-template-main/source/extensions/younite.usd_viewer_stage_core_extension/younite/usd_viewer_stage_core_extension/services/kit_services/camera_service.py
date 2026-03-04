@@ -21,7 +21,7 @@ class CameraService:
         self._player_character_path = PLAYER_CHARACTER_PATH
         self._movement_controller_reset_callback = movement_controller_reset_callback
         self._teleport_service = teleport_service
-        self._current_view_type = "firstPerson"
+        self._current_view_type = "birdEye"
         self._VIEW_TYPE_SETTING = "/younite/camera/viewType"
         # Fixed (scene) camera: watch-only, no movement. Restore player camera on exit.
         self._fixed_camera_active = False

@@ -17,7 +17,8 @@ Single source of truth for how the stage becomes "ready". Coordinator: **StageWa
 | 5 | — | Timeline play, one frame | — |
 | 6 | — | Set readyForPlayer | `ready_for_player` "Preparing player..." |
 | 7 | **PlayerCore** | Sets /younite/player/ready when character ready | — |
-| 8 | **PlayerReadyService** | mark_initialized, scene.loaded | `ready` "Ready" |
+| 8 | **PlayerReadyService** | sky control, schedule _finalize_scene_load | `preparing_lights` "Preparing lights..." |
+| 9 | **_finalize_scene_load** | Wait 3 s for MDL, cycle lights off→on, mark_initialized, scene.loaded | `ready` "Ready" |
 
 ## Bounded waits (no "ready" API)
 
