@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useMemo, useEffect } from 'react';
-import { sendMessage, RouteMeasure, ExitResult } from '../streamConstants';
+import { sendMessage, RouteMeasure, ExitResult, PoiResult } from '../streamConstants';
 import { NavigationSpot, InteractionPointDef } from '../../ui/UIControls';
 
 export function useNavigationHandlers(streamReady: boolean) {
@@ -19,6 +19,12 @@ export function useNavigationHandlers(streamReady: boolean) {
     const [exitsWidgetOpen, setExitsWidgetOpen] = useState(false);
     const [seatWidgetOpen, setSeatWidgetOpen] = useState(false);
     const [exitsResults, setExitsResults] = useState<ExitResult[]>([]);
+    const [restroomWidgetOpen, setRestroomWidgetOpen] = useState(false);
+    const [restroomResults, setRestroomResults] = useState<PoiResult[]>([]);
+    const [activeRestroomRouteId, setActiveRestroomRouteId] = useState<string | null>(null);
+    const [movingToRestroomId, setMovingToRestroomId] = useState<string | null>(null);
+    const lastRestroomPrimPathRef = useRef<string | null>(null);
+    const [activeRestroomFilters, setActiveRestroomFilters] = useState<string[]>([]);
     const [routeMeasureByRouteId, setRouteMeasureByRouteId] = useState<Record<string, RouteMeasure>>({});
     const [routeMeasureEnabled, setRouteMeasureEnabled] = useState(true);
     const [avoidCrowds, setAvoidCrowds] = useState(false);
@@ -149,6 +155,113 @@ export function useNavigationHandlers(streamReady: boolean) {
         setExitsResults([]);
         try { sendMessage('navmeshRoutesToExitsRequest', {}); } catch {}
     }, [movingToExitId, activeExitRouteId]);
+
+    const handleOpenRestroomWidget = useCallback(() => {
+        setRestroomWidgetOpen(true);
+        setRestroomResults([]);
+        setActiveRestroomFilters([]);
+        try { sendMessage('navmeshRoutesToPoisRequest', { poiType: 'restroom' }); } catch {}
+    }, []);
+
+    const handleRestroomClick = useCallback((primPath: string, key: string) => {
+        const isSame = activeRestroomRouteId === key;
+        if (movingToRestroomId) {
+            try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
+            setMovingToRestroomId(null);
+        }
+        if (activeRestroomRouteId) {
+            try { sendMessage('navmeshRouteStop', { routeId: 'restroom_nav' }); } catch {}
+        }
+        if (isSame) {
+            setActiveRestroomRouteId(null);
+            lastRestroomPrimPathRef.current = null;
+            return;
+        }
+        setActiveRestroomRouteId(key);
+        lastRestroomPrimPathRef.current = primPath;
+        try {
+            sendMessage('navmeshRouteCalculate', {
+                routeId: 'restroom_nav', startpointPath: '/World/PlayerCharacter', endpointPath: primPath,
+                drawPath: true, enablePeriodicRecalc: true, startUseGround: true,
+            });
+        } catch {}
+    }, [activeRestroomRouteId, movingToRestroomId]);
+
+    const handleRestroomMoveStart = useCallback(() => {
+        if (!activeRestroomRouteId) return;
+        const primPath = lastRestroomPrimPathRef.current;
+        if (!primPath) return;
+        setMovingToRestroomId(activeRestroomRouteId);
+        try {
+            sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: true, routeId: 'restroom_nav', endpointPath: primPath, endPos: null });
+        } catch {}
+    }, [activeRestroomRouteId]);
+
+    const handleRestroomMoveStop = useCallback(() => {
+        if (!movingToRestroomId) return;
+        const primPath = lastRestroomPrimPathRef.current;
+        try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
+        if (primPath) {
+            try {
+                sendMessage('navmeshRouteCalculate', {
+                    routeId: 'restroom_nav', startpointPath: '/World/PlayerCharacter', endpointPath: primPath,
+                    drawPath: true, enablePeriodicRecalc: true, startUseGround: true,
+                });
+            } catch {}
+        }
+        try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player' }); } catch {}
+        setMovingToRestroomId(null);
+    }, [movingToRestroomId]);
+
+    const handleRestroomWidgetClose = useCallback(() => {
+        if (movingToRestroomId) {
+            try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
+            setMovingToRestroomId(null);
+        }
+        if (activeRestroomRouteId) {
+            try { sendMessage('navmeshRouteStop', { routeId: 'restroom_nav' }); } catch {}
+            setActiveRestroomRouteId(null);
+            lastRestroomPrimPathRef.current = null;
+        }
+        setRestroomWidgetOpen(false);
+    }, [movingToRestroomId, activeRestroomRouteId]);
+
+    const handleRestroomWidgetRefresh = useCallback((filters: string[]) => {
+        if (movingToRestroomId) {
+            try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
+            setMovingToRestroomId(null);
+        }
+        if (activeRestroomRouteId) {
+            try { sendMessage('navmeshRouteStop', { routeId: 'restroom_nav' }); } catch {}
+            setActiveRestroomRouteId(null);
+            lastRestroomPrimPathRef.current = null;
+        }
+        setRestroomResults([]);
+        try {
+            const payload: Record<string, any> = { poiType: 'restroom' };
+            if (filters.length > 0) payload.filters = filters;
+            sendMessage('navmeshRoutesToPoisRequest', payload);
+        } catch {}
+    }, [movingToRestroomId, activeRestroomRouteId]);
+
+    const handleRestroomFilterChange = useCallback((filters: string[]) => {
+        setActiveRestroomFilters(filters);
+        if (movingToRestroomId) {
+            try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
+            setMovingToRestroomId(null);
+        }
+        if (activeRestroomRouteId) {
+            try { sendMessage('navmeshRouteStop', { routeId: 'restroom_nav' }); } catch {}
+            setActiveRestroomRouteId(null);
+            lastRestroomPrimPathRef.current = null;
+        }
+        setRestroomResults([]);
+        try {
+            const payload: Record<string, any> = { poiType: 'restroom' };
+            if (filters.length > 0) payload.filters = filters;
+            sendMessage('navmeshRoutesToPoisRequest', payload);
+        } catch {}
+    }, [movingToRestroomId, activeRestroomRouteId]);
 
     const handleSpotNavigate = useCallback((spot: NavigationSpot) => {
         const isSameSpot = activeSpotRouteId === spot.id;
@@ -310,6 +423,12 @@ export function useNavigationHandlers(streamReady: boolean) {
         exitsWidgetOpen, setExitsWidgetOpen,
         seatWidgetOpen, setSeatWidgetOpen,
         exitsResults, setExitsResults,
+        restroomWidgetOpen, setRestroomWidgetOpen,
+        restroomResults, setRestroomResults,
+        activeRestroomRouteId, setActiveRestroomRouteId,
+        movingToRestroomId, setMovingToRestroomId,
+        lastRestroomPrimPathRef,
+        activeRestroomFilters,
         routeMeasureByRouteId, setRouteMeasureByRouteId,
         routeMeasureEnabled,
         avoidCrowds, avoidNoise,
@@ -322,6 +441,10 @@ export function useNavigationHandlers(streamReady: boolean) {
         handleCalculateRoutesToExits,
         handleExitClick, handleExitMoveStart, handleExitMoveStop,
         handleExitsWidgetClose, handleExitsWidgetRefresh,
+        handleOpenRestroomWidget, handleRestroomClick,
+        handleRestroomMoveStart, handleRestroomMoveStop,
+        handleRestroomWidgetClose, handleRestroomWidgetRefresh,
+        handleRestroomFilterChange,
         handleSpotNavigate, handleRefreshRouteMeasure,
         handleSpotMoveStart, handleSpotMoveStop,
         handleSeatNavigate, handleSeatMoveStart, handleSeatMoveStop,

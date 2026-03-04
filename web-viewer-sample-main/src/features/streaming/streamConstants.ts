@@ -48,6 +48,17 @@ export interface ExitResult {
     estimatedTimeSecondsActual: number;
 }
 
+export interface PoiResult {
+    poiRef: string | number[];
+    poiId: string;
+    success: boolean;
+    error?: string;
+    distanceMetersBase: number;
+    estimatedTimeSecondsBase: number;
+    distanceMetersActual: number;
+    estimatedTimeSecondsActual: number;
+}
+
 export interface CameraDataStats {
     current: number;
     unique_last_1m: number;

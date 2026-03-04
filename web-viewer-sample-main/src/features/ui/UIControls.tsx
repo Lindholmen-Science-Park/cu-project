@@ -92,6 +92,8 @@ export interface UIControlsProps {
     onRouteMeasureToggle?: () => void;
     // Calculate routes from player to exits (opens widget)
     onCalculateRoutesToExits?: () => void;
+    // Open restroom finder widget
+    onOpenRestroomWidget?: () => void;
     // Refresh current route measure (recalculate for active spot)
     onRefreshRouteMeasure?: () => void;
     // Route measure data — used by floating widgets only (not shown in menu)
@@ -218,6 +220,7 @@ const UIControls: React.FC<UIControlsProps> = ({
     routeMeasureEnabled = true,
     onRouteMeasureToggle,
     onCalculateRoutesToExits,
+    onOpenRestroomWidget,
     onRefreshRouteMeasure,
     routeMeasureByRouteId = {},
     availableScenes,
@@ -470,6 +473,11 @@ const UIControls: React.FC<UIControlsProps> = ({
                                 {onCalculateRoutesToExits != null && (
                                     <button className="controls-menu-button" onClick={() => { onCalculateRoutesToExits(); setIsMenuOpen(false); setActiveSubmenu(null); }}>
                                         <div className="controls-button-icon">🚪</div><span>Calculate routes to exits</span>
+                                    </button>
+                                )}
+                                {onOpenRestroomWidget != null && (
+                                    <button className="controls-menu-button" onClick={() => { onOpenRestroomWidget(); setIsMenuOpen(false); setActiveSubmenu(null); }}>
+                                        <div className="controls-button-icon">🚻</div><span>Find restrooms</span>
                                     </button>
                                 )}
                                 {onOpenSeatWidget != null && (
