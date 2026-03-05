@@ -195,7 +195,7 @@ class CameraDepthExtension(omni.ext.IExt):
         async def _run():
             try:
                 from .obstacle_detection import detect_and_create_areas
-                count = await detect_and_create_areas(POINTS_PRIM_PATH, CAMERA_PRIM_PATH)
+                count = await detect_and_create_areas(POINTS_PRIM_PATH)
                 print(f"{_LOG} created {count} obstacle area(s)")
 
                 if count > 0:
