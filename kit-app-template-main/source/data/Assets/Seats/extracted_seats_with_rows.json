@@ -57969,9 +57969,9 @@
     "rotation": 337.05
   },
   {
-    "id": "J-32-15",
+    "id": "J-31-15",
     "section": "J",
-    "row": 32,
+    "row": 31,
     "seat_number": "15",
     "tier": "upper",
     "x": 151045.4,
@@ -58759,9 +58759,9 @@
     "rotation": 344.49
   },
   {
-    "id": "J-32-1",
+    "id": "J-30-1",
     "section": "J",
-    "row": 32,
+    "row": 30,
     "seat_number": "1",
     "tier": "upper",
     "x": 143500.41,
@@ -58769,9 +58769,9 @@
     "rotation": 344.49
   },
   {
-    "id": "J-33-1",
+    "id": "J-31-1",
     "section": "J",
-    "row": 33,
+    "row": 31,
     "seat_number": "1",
     "tier": "upper",
     "x": 143673.66,
@@ -58779,9 +58779,9 @@
     "rotation": 344.49
   },
   {
-    "id": "J-34-1",
+    "id": "J-32-1",
     "section": "J",
-    "row": 34,
+    "row": 32,
     "seat_number": "1",
     "tier": "upper",
     "x": 143846.9,
@@ -60469,9 +60469,9 @@
     "rotation": 344.49
   },
   {
-    "id": "J-31-1",
+    "id": "J-29-1",
     "section": "J",
-    "row": 31,
+    "row": 29,
     "seat_number": "1",
     "tier": "upper",
     "x": 145663.9,
@@ -60479,9 +60479,9 @@
     "rotation": 344.49
   },
   {
-    "id": "J-30-1",
+    "id": "J-29-1",
     "section": "J",
-    "row": 30,
+    "row": 29,
     "seat_number": "1",
     "tier": "upper",
     "x": 146131.25,
@@ -62389,9 +62389,9 @@
     "rotation": 283.54
   },
   {
-    "id": "K-22-30",
+    "id": "K-21-30",
     "section": "K",
-    "row": 22,
+    "row": 21,
     "seat_number": "30",
     "tier": "upper",
     "x": 169584.51,

@@ -862,6 +862,24 @@ def main():
     total_upper_dups = sum(q["within_dups"] for q in upper_quality.values())
     print(f"  Total upper within-row dups: {total_upper_dups}")
 
+    # Apply per-seat overrides from section_overrides.json
+    for sec_name, sec_data in section_overrides.items():
+        for tier_key in ("lower", "upper"):
+            overrides = sec_data.get(tier_key, {}).get("seat_overrides", [])
+            for ov in overrides:
+                sn = ov["seat_number"]
+                fr = ov["from_row"]
+                tr = ov["to_row"]
+                target = tele_results if tier_key == "lower" else upper_results
+                for r in target:
+                    if (r["section"] == sec_name
+                            and r["seat_number"] == sn
+                            and r["row"] == fr):
+                        r["row"] = tr
+                        r["id"] = f"{sec_name}-{tr}-{sn}"
+                        print(f"  Override: {sec_name}-{fr}-{sn} -> "
+                              f"{sec_name}-{tr}-{sn}")
+
     # ==================================================================
     # Merge and output
     # ==================================================================

@@ -41,11 +41,21 @@
   },
   "J": {
     "lower":  { "min_row": 0, "max_row": 5 },
-    "upper":  { "min_row": 9, "max_row": 34, "note": "rows 6-8 wheelchair on both sides" }
+    "upper":  {
+      "min_row": 9, "max_row": 32, "note": "rows 6-8 wheelchair on both sides",
+      "seat_overrides": [
+        { "seat_number": "15", "from_row": 32, "to_row": 31 }
+      ]
+    }
   },
   "K": {
     "lower":  { "min_row": 0, "max_row": 5 },
-    "upper":  { "min_row": 6, "max_row": 25, "note": "rows 6-8 wheelchair on H side" }
+    "upper":  {
+      "min_row": 6, "max_row": 25, "note": "rows 6-8 wheelchair on H side",
+      "seat_overrides": [
+        { "seat_number": "30", "from_row": 22, "to_row": 21 }
+      ]
+    }
   },
   "L": {
     "lower":  { "min_row": 0, "max_row": 5 },
