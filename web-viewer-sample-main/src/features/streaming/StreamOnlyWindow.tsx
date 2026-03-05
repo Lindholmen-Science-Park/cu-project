@@ -200,6 +200,10 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                         onMoveStart={nav.handleRestroomMoveStart}
                         onMoveStop={nav.handleRestroomMoveStop}
                         onFilterChange={nav.handleRestroomFilterChange}
+                        avoidCrowds={nav.avoidCrowds}
+                        avoidNoise={nav.avoidNoise}
+                        onAvoidCrowdsToggle={nav.handleAvoidCrowdsToggle}
+                        onAvoidNoiseToggle={nav.handleAvoidNoiseToggle}
                     />
                 )}
 

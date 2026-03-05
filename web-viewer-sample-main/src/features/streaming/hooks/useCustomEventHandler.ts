@@ -312,7 +312,18 @@ export function useCustomEventHandler(setters: EventStateSetters) {
                     if (reason === 'arrived') {
                         try { sendMessage('navmeshRouteStop', { routeId: 'restroom_nav' }); } catch {}
                         setActiveRestroomRouteId(null);
+                        const arrivedPath = lastRestroomPrimPathRef.current;
                         lastRestroomPrimPathRef.current = null;
+                        playTriggerSound('arrival');
+                        const restroomName = arrivedPath
+                            ? arrivedPath.replace(/^.*\/toilet_/, '').replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase())
+                            : 'restroom';
+                        if (triggerZoneTimerRef.current) window.clearTimeout(triggerZoneTimerRef.current);
+                        setTriggerZoneNotification({ message: `You have arrived at ${restroomName}`, zoneType: 'navigation_arrival' });
+                        triggerZoneTimerRef.current = window.setTimeout(() => {
+                            setTriggerZoneNotification(null);
+                            triggerZoneTimerRef.current = null;
+                        }, 5000);
                     } else {
                         const primPath = lastRestroomPrimPathRef.current;
                         if (primPath) {

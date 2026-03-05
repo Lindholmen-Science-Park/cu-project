@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { PoiResult } from '../streamConstants';
+import { PoiResult, PRESET_COST_VALUE } from '../streamConstants';
 import PoiRoutesWidget from './PoiRoutesWidget';
 
 const RESTROOM_FILTERS = [
@@ -44,12 +44,16 @@ interface RestroomWidgetProps {
     onMoveStart: () => void;
     onMoveStop: () => void;
     onFilterChange: (filters: string[]) => void;
+    avoidCrowds: boolean;
+    avoidNoise: boolean;
+    onAvoidCrowdsToggle: () => void;
+    onAvoidNoiseToggle: () => void;
 }
 
 const RestroomWidget: React.FC<RestroomWidgetProps> = ({
     results, activeRouteId, movingToId,
     onClose, onRefresh, onItemClick, onMoveStart, onMoveStop,
-    onFilterChange,
+    onFilterChange, avoidCrowds, avoidNoise, onAvoidCrowdsToggle, onAvoidNoiseToggle,
 }) => {
     const [activeFilters, setActiveFilters] = useState<string[]>([]);
 
@@ -64,38 +68,68 @@ const RestroomWidget: React.FC<RestroomWidgetProps> = ({
     }, [onFilterChange]);
 
     const filterButtons = (
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 4 }}>
-            {RESTROOM_FILTERS.map((f) => {
-                const isActive = activeFilters.includes(f.key);
-                return (
-                    <button
-                        key={f.key}
-                        onClick={() => toggleFilter(f.key)}
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 4,
-                            padding: '4px 10px',
-                            borderRadius: 16,
-                            border: isActive
-                                ? '1px solid rgba(76, 175, 80, 0.6)'
-                                : '1px solid rgba(255,255,255,0.25)',
-                            background: isActive
-                                ? 'rgba(76, 175, 80, 0.25)'
-                                : 'rgba(255,255,255,0.08)',
-                            color: '#fff',
-                            cursor: 'pointer',
-                            fontSize: 12,
-                            fontWeight: isActive ? 600 : 400,
-                            transition: 'all 0.15s',
-                        }}
-                    >
-                        <span>{f.icon}</span>
-                        <span>{f.label}</span>
-                    </button>
-                );
-            })}
-        </div>
+        <>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
+                {RESTROOM_FILTERS.map((f) => {
+                    const isActive = activeFilters.includes(f.key);
+                    return (
+                        <button
+                            key={f.key}
+                            onClick={() => toggleFilter(f.key)}
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 4,
+                                padding: '4px 10px',
+                                borderRadius: 16,
+                                border: isActive
+                                    ? '1px solid rgba(76, 175, 80, 0.6)'
+                                    : '1px solid rgba(255,255,255,0.25)',
+                                background: isActive
+                                    ? 'rgba(76, 175, 80, 0.25)'
+                                    : 'rgba(255,255,255,0.08)',
+                                color: '#fff',
+                                cursor: 'pointer',
+                                fontSize: 12,
+                                fontWeight: isActive ? 600 : 400,
+                                transition: 'all 0.15s',
+                            }}
+                        >
+                            <span>{f.icon}</span>
+                            <span>{f.label}</span>
+                        </button>
+                    );
+                })}
+            </div>
+            <div style={{ display: 'flex', gap: 6 }}>
+                <button
+                    type="button"
+                    onClick={onAvoidCrowdsToggle}
+                    style={{
+                        flex: 1, padding: '5px 8px', borderRadius: 6, fontSize: 11, fontWeight: 600, cursor: 'pointer',
+                        border: avoidCrowds ? '1px solid rgba(255,152,0,0.6)' : '1px solid rgba(255,255,255,0.2)',
+                        background: avoidCrowds ? 'rgba(255,152,0,0.25)' : 'rgba(255,255,255,0.08)',
+                        color: avoidCrowds ? '#ffcc80' : 'rgba(255,255,255,0.6)',
+                    }}
+                    title={avoidCrowds ? 'Disable crowd avoidance (reset camera area costs to 1)' : `Enable crowd avoidance (set camera area costs to ${PRESET_COST_VALUE})`}
+                >
+                    {avoidCrowds ? '\u2713 Avoid crowds' : 'Avoid crowds'}
+                </button>
+                <button
+                    type="button"
+                    onClick={onAvoidNoiseToggle}
+                    style={{
+                        flex: 1, padding: '5px 8px', borderRadius: 6, fontSize: 11, fontWeight: 600, cursor: 'pointer',
+                        border: avoidNoise ? '1px solid rgba(33,150,243,0.6)' : '1px solid rgba(255,255,255,0.2)',
+                        background: avoidNoise ? 'rgba(33,150,243,0.25)' : 'rgba(255,255,255,0.08)',
+                        color: avoidNoise ? '#90caf9' : 'rgba(255,255,255,0.6)',
+                    }}
+                    title={avoidNoise ? 'Disable noise avoidance (reset sound area costs to 1)' : `Enable noise avoidance (set sound area costs to ${PRESET_COST_VALUE})`}
+                >
+                    {avoidNoise ? '\u2713 Avoid noise' : 'Avoid noise'}
+                </button>
+            </div>
+        </>
     );
 
     return (
