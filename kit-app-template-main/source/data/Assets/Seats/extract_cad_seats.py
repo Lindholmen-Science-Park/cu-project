@@ -161,7 +161,8 @@ def parse_dxf(dxf_path):
             continue
         rec = dict(section=section, text=e.dxf.text.strip(), tier=tier,
                    x=e.dxf.insert.x, y=e.dxf.insert.y,
-                   rotation=float(getattr(e.dxf, "rotation", 0.0)), layer=layer)
+                   rotation=float(getattr(e.dxf, "rotation", 0.0)), layer=layer,
+                   handle=e.dxf.handle)
         {"seat": seats, "row_label": row_labels, "wheelchair": wheelchair}[cat].append(rec)
 
     # Parse SEKTIONER radial divider lines
@@ -761,7 +762,8 @@ def main():
                 row=int(rn), seat_number=seat["text"],
                 tier=seat["tier"], x=round(seat["x"], 2),
                 y=round(seat["y"], 2),
-                rotation=round(seat["rotation"], 2))
+                rotation=round(seat["rotation"], 2),
+                handle=seat.get("handle", ""))
             orig = seat.get("original_section", "")
             if orig and orig != section:
                 rec["original_section"] = orig
@@ -848,7 +850,8 @@ def main():
                 row=int(rn), seat_number=seat["text"],
                 tier=seat["tier"], x=round(seat["x"], 2),
                 y=round(seat["y"], 2),
-                rotation=round(seat["rotation"], 2)))
+                rotation=round(seat["rotation"], 2),
+                handle=seat.get("handle", "")))
 
     print(f"\n  {'Group':<12s} {'Seats':>6s} {'Rows':>5s} {'Range':8s} "
           f"{'WDup':>5s} {'Method':<11s}")
@@ -869,16 +872,24 @@ def main():
             for ov in overrides:
                 sn = ov["seat_number"]
                 fr = ov["from_row"]
-                tr = ov["to_row"]
+                tr = ov.get("to_row", fr)
+                new_sn = ov.get("to_seat_number", sn)
+                ov_handle = ov.get("handle")
                 target = tele_results if tier_key == "lower" else upper_results
                 for r in target:
-                    if (r["section"] == sec_name
-                            and r["seat_number"] == sn
-                            and r["row"] == fr):
-                        r["row"] = tr
-                        r["id"] = f"{sec_name}-{tr}-{sn}"
-                        print(f"  Override: {sec_name}-{fr}-{sn} -> "
-                              f"{sec_name}-{tr}-{sn}")
+                    if ov_handle:
+                        if r.get("handle", "").upper() != ov_handle.upper():
+                            continue
+                    else:
+                        if not (r["section"] == sec_name
+                                and r["seat_number"] == sn
+                                and r["row"] == fr):
+                            continue
+                    old_id = r["id"]
+                    r["row"] = tr
+                    r["seat_number"] = new_sn
+                    r["id"] = f"{sec_name}-{tr}-{new_sn}"
+                    print(f"  Override: {old_id} -> {r['id']}")
 
     # ==================================================================
     # Merge and output

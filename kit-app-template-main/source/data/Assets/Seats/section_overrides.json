@@ -63,7 +63,12 @@
   },
   "M": {
     "lower":  { "min_row": 0, "max_row": 5 },
-    "upper":  { "min_row": 6, "max_row": 27 }
+    "upper":  {
+      "min_row": 6, "max_row": 25,
+      "seat_overrides": [
+        { "handle": "18AA1", "seat_number": "1", "from_row": 21, "to_seat_number": "17" }
+      ]
+    }
   },
   "N": {
     "lower":  { "min_row": 0, "max_row": 5 },
