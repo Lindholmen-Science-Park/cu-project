@@ -1,0 +1,20 @@
+#usda 1.0
+(
+    customLayerData = {
+        string description = "Avatars layer for main_scene."
+    }
+)
+
+over "World"
+{
+    def "Red_idle_107Frame" (
+        displayName = "Red_idle_107Frame"
+        prepend payload = @../../Assets/Avatars/Red_idle_107Frame.usd@
+    )
+    {
+        float3 xformOp:rotateXYZ = (0, -126.33638, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-849.0758320820333, 2264.538296606357, -4096.896050065645)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+}

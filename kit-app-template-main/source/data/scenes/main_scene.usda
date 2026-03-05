@@ -297,6 +297,7 @@
         @./sublayers/material_edit_layer.usda@,
         @./sublayers/heatmap_layer.usda@,
         @./sublayers/camera_tracker_layer.usda@,
+        @./sublayers/avatars_layer.usda@,
         @./sublayers/people_layer.usda@,
         @./sublayers/collider_layer.usda@,
         @./sublayers/maintenance_bot_layer.usda@,

@@ -1,12 +1,14 @@
-"""Extract seat data from Skandinavium DXF and assign rows.
+"""Extract seat data from Skandinavium DXF — two-phase pipeline.
 
-Algorithm:
-1. For each section, estimate the local center of curvature by intersecting
-   perpendicular rays cast from each seat's rotation angle.
-2. Compute each seat's radial distance from that center.
-3. K-gap clustering on radial distances (k = expected rows from RADNUMMER).
-4. Auto-increment k if within-row duplicate seat numbers remain.
-5. Map clusters to row numbers from RADNUMMER labels.
+Phase 1 — TELE seats:
+  Section assignment via angular wedges (SEKTIONER divider lines).
+  Row assignment via fan-sweep (rotate, sort, k-gap).
+
+Phase 2 — Upper seats:
+  Section from DXF layer name (already correct).
+  Row assignment via fan-sweep.
+
+The two phases are completely independent — no shared mutable state.
 
 Requires: ezdxf, numpy
 """
@@ -23,6 +25,8 @@ import numpy as np
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 DXF_PATH = os.path.join(SCRIPT_DIR, "260113 Scandinavium Arenaplan.dxf")
 OUTPUT_PATH = os.path.join(SCRIPT_DIR, "extracted_seats_with_rows.json")
+BOUNDARIES_PATH = os.path.join(SCRIPT_DIR, "tele_boundaries.json")
+OVERRIDES_PATH = os.path.join(SCRIPT_DIR, "section_overrides.json")
 
 # ---------------------------------------------------------------------------
 # Layer classification
@@ -42,39 +46,22 @@ def classify_layer(layer: str):
     if "STOLNR RULLSTOLSPLATS" in layer:
         return layer.split("-", 1)[0], "wheelchair", None
     if "EXTRA STOLNUMMER_TELE" in layer:
-        return layer.split("-", 1)[0], "seat", "extra_lower"
+        return None, None, None
     if "-" not in layer:
         return None, None, None
     section, rest = layer.split("-", 1)
+    section = section.rstrip("abcdefghijklmnopqrstuvwxyz")
     if rest in _LAYER_MAP:
         return section, *_LAYER_MAP[rest]
     return None, None, None
 
 
-# ---------------------------------------------------------------------------
-# DXF parsing
-# ---------------------------------------------------------------------------
-
-def parse_dxf(dxf_path):
-    doc = ezdxf.readfile(dxf_path)
-    msp = doc.modelspace()
-    seats, row_labels, wheelchair = [], [], []
-
-    for e in msp.query("TEXT"):
-        layer = e.dxf.layer.strip()
-        section, cat, tier = classify_layer(layer)
-        if cat is None:
-            continue
-        rec = dict(section=section, text=e.dxf.text.strip(), tier=tier,
-                   x=e.dxf.insert.x, y=e.dxf.insert.y,
-                   rotation=float(getattr(e.dxf, "rotation", 0.0)), layer=layer)
-        {"seat": seats, "row_label": row_labels, "wheelchair": wheelchair}[cat].append(rec)
-
-    return seats, row_labels, wheelchair
+def _is_tele_tier(tier):
+    return tier in ("lower", "lower2", "extra_lower")
 
 
 # ---------------------------------------------------------------------------
-# Center-of-curvature estimation
+# Local center of curvature
 # ---------------------------------------------------------------------------
 
 def _toward_center_sign(seats, gcx, gcy):
@@ -97,7 +84,12 @@ def _toward_center_sign(seats, gcx, gcy):
 
 
 def estimate_center(seats, sign, max_pairs=3000, max_dist=400000):
-    """Estimate center of curvature by intersecting toward-center rays."""
+    """Estimate center of curvature by intersecting toward-center rays.
+
+    Uses the perpendicular to each seat's text rotation angle as the
+    ray direction (pointing toward the local center of curvature).
+    The median intersection gives a robust center estimate.
+    """
     rads = [(s["x"], s["y"], math.radians(s["rotation"])) for s in seats]
     n = len(rads)
     if n < 3:
@@ -144,7 +136,50 @@ def estimate_center(seats, sign, max_pairs=3000, max_dist=400000):
 
 
 # ---------------------------------------------------------------------------
-# K-gap clustering on radial distances
+# DXF parsing
+# ---------------------------------------------------------------------------
+
+def parse_dxf(dxf_path):
+    """Parse seats, row labels, wheelchair, section letters, and divider lines."""
+    doc = ezdxf.readfile(dxf_path)
+    msp = doc.modelspace()
+
+    seats, row_labels, wheelchair = [], [], []
+    section_letters = {}
+
+    for e in msp.query("TEXT"):
+        layer = e.dxf.layer.strip()
+        if layer == "SEKTIONS_NR":
+            letter = e.dxf.text.strip()
+            if letter:
+                section_letters[letter] = dict(
+                    x=e.dxf.insert.x, y=e.dxf.insert.y,
+                    rotation=float(getattr(e.dxf, "rotation", 0.0)))
+            continue
+        section, cat, tier = classify_layer(layer)
+        if cat is None:
+            continue
+        rec = dict(section=section, text=e.dxf.text.strip(), tier=tier,
+                   x=e.dxf.insert.x, y=e.dxf.insert.y,
+                   rotation=float(getattr(e.dxf, "rotation", 0.0)), layer=layer)
+        {"seat": seats, "row_label": row_labels, "wheelchair": wheelchair}[cat].append(rec)
+
+    # Parse SEKTIONER radial divider lines
+    divider_lines = []
+    for e in msp:
+        if e.dxf.layer.strip() == "SEKTIONER" and e.dxftype() == "LINE":
+            sx, sy = e.dxf.start.x, e.dxf.start.y
+            ex, ey = e.dxf.end.x, e.dxf.end.y
+            length = math.hypot(ex - sx, ey - sy)
+            if length > 3000:
+                divider_lines.append(dict(sx=sx, sy=sy, ex=ex, ey=ey,
+                                         length=length))
+
+    return seats, row_labels, wheelchair, section_letters, divider_lines
+
+
+# ---------------------------------------------------------------------------
+# K-gap clustering
 # ---------------------------------------------------------------------------
 
 def _kgap_clusters(dists, k):
@@ -166,400 +201,151 @@ def _kgap_clusters(dists, k):
     return clusters
 
 
-def _within_row_dups(clusters, seats):
-    """Count total within-cluster duplicate seat numbers."""
-    total = 0
-    for cl in clusters:
-        sns = [seats[i]["text"] for i in cl]
-        total += len(sns) - len(set(sns))
-    return total
-
-
-def assign_rows_kgap(seats, labels, dists, max_extra=2, clamp=False):
-    """Assign rows using k-gap clustering on distances.
-    Try k from labels up to k + max_extra.  For each, run post-process
-    duplicate fix and keep the result with fewest remaining dups.
-    If clamp is True, force rows into the labeled range.
-    """
-    row_nums = sorted({int(lb["text"]) for lb in labels
-                       if lb["text"].lstrip("-").isdigit()})
-    if not row_nums:
-        return None
-
-    base_k = len(row_nums)
-    min_row, max_row = row_nums[0], row_nums[-1]
-
-    if clamp:
-        clamp_range = (min_row, max_row)
-    else:
-        clamp_range = (min_row, max_row + max_extra)
-
-    best_assignments = None
-    best_dups = float("inf")
-
-    for extra in range(max_extra + 1):
-        k = base_k + extra
-        if k > len(seats):
-            break
-        clusters = _kgap_clusters(dists, k)
-        centroids = [(float(np.mean([dists[i] for i in cl])), cl)
-                     for cl in clusters]
-        centroids.sort(key=lambda x: x[0])
-
-        assignments = [0] * len(seats)
-        for rank, (_, cl) in enumerate(centroids):
-            if rank < len(row_nums):
-                rn = row_nums[rank]
-            else:
-                rn = row_nums[-1] + (rank - len(row_nums) + 1)
-            for idx in cl:
-                assignments[idx] = rn
-
-        assignments = [max(clamp_range[0], min(clamp_range[1], a))
-                       for a in assignments]
-        assignments = _fix_row_duplicates(assignments, seats, dists,
-                                         clamp_range)
-
-        dups = 0
-        row_groups = defaultdict(list)
-        for i, rn in enumerate(assignments):
-            row_groups[rn].append(seats[i]["text"])
-        dups = sum(len(sns) - len(set(sns)) for sns in row_groups.values())
-
-        if dups < best_dups:
-            best_dups = dups
-            best_assignments = assignments
-        if dups == 0:
-            break
-
-    return best_assignments
-
-
 # ---------------------------------------------------------------------------
-# Fallback: K-gap with no labels
+# Fan-sweep row assignment
 # ---------------------------------------------------------------------------
 
-def assign_rows_uniform(seats, labels, dists, clamp=False):
-    """Assign rows by grid-searching over (spacing, offset) to find
-    the uniform binning that minimises within-row duplicate seat numbers."""
-    row_nums = sorted({int(lb["text"]) for lb in labels
-                       if lb["text"].lstrip("-").isdigit()})
-    if not row_nums or len(row_nums) < 2:
-        return None
-
-    k = len(row_nums)
-    d_sorted = sorted(dists)
-    d_min, d_max = d_sorted[0], d_sorted[-1]
-    d_range = d_max - d_min
-    if d_range < 1e-6:
-        return None
-
-    base_spacing = d_range / (k - 1)
-    best_assignments = None
-    best_dups = float("inf")
-
-    for sp_pct in range(70, 131, 2):
-        spacing = base_spacing * sp_pct / 100.0
-        if spacing < 1e-6:
-            continue
-        for off_pct in range(-60, 61, 3):
-            offset = d_min + off_pct / 100.0 * spacing
-
-            assignments = []
-            for d in dists:
-                bi = round((d - offset) / spacing)
-                bi = max(0, min(k - 1, bi))
-                assignments.append(row_nums[bi])
-
-            rg = defaultdict(list)
-            for i, rn in enumerate(assignments):
-                rg[rn].append(seats[i]["text"])
-            dups = sum(len(v) - len(set(v)) for v in rg.values())
-
-            if dups < best_dups:
-                best_dups = dups
-                best_assignments = assignments
-            if dups == 0:
-                return best_assignments
-
-    if best_assignments and clamp:
-        mn, mx = row_nums[0], row_nums[-1]
-        best_assignments = [max(mn, min(mx, a)) for a in best_assignments]
-
-    return best_assignments
+def _count_within_dups(seats, assignments):
+    """Count within-row duplicate seat numbers."""
+    row_map = defaultdict(list)
+    for s, rn in zip(seats, assignments):
+        row_map[rn].append(s["text"])
+    return sum(len(v) - len(set(v)) for v in row_map.values())
 
 
-# ---------------------------------------------------------------------------
-# Voronoi assignment anchored on RADNUMMER label positions
-# ---------------------------------------------------------------------------
+def _extract_label_rows(row_labels_for_section, cx, cy):
+    """Parse row labels into (row_number, radial_distance) pairs.
 
-def assign_rows_voronoi(seats, labels, dists, center=None, max_extra=2,
-                        clamp=False):
-    """Assign rows via Voronoi binning using RADNUMMER label distances.
-
-    Unlike k-gap (which splits at the largest data gaps), this places bin
-    boundaries at the midpoints between label reference distances — so
-    the bins are anchored to the known row positions.
-
-    If *center* is given, each label's reference distance is computed as
-    its own radial distance from that center (best when *dists* are also
-    radial from the same center).  Otherwise the distance of the nearest
-    seat to each label is used as the reference.
+    cx, cy is the center point (local center of curvature or global centroid).
     """
-    row_nums = sorted({int(lb["text"]) for lb in labels
-                       if lb["text"].lstrip("-").isdigit()})
-    if not row_nums or len(row_nums) < 2:
-        return None
-
-    rd = defaultdict(list)
-    for lb in labels:
-        try:
-            rn = int(lb["text"])
-        except ValueError:
-            continue
-        if center:
-            ref = math.hypot(lb["x"] - center[0], lb["y"] - center[1])
-        else:
-            best_d = float("inf")
-            ref = None
-            for j, s in enumerate(seats):
-                ed = math.hypot(lb["x"] - s["x"], lb["y"] - s["y"])
-                if ed < best_d:
-                    best_d = ed
-                    ref = dists[j]
-            if ref is None:
-                continue
-        rd[rn].append(ref)
-
-    if len(rd) < 2:
-        return None
-
-    refs = sorted([(rn, float(np.median(ds))) for rn, ds in rd.items()],
-                  key=lambda x: x[1])
-
-    spacings = [refs[i + 1][1] - refs[i][1] for i in range(len(refs) - 1)]
-    avg_sp = float(np.median(spacings))
-
-    ext = list(refs)
-    vmin, vmax = min(dists), max(dists)
-    for _ in range(max_extra):
-        if vmax > ext[-1][1] + avg_sp * 0.3:
-            ext.append((ext[-1][0] + 1, ext[-1][1] + avg_sp))
-
-    bounds = [(ext[i][1] + ext[i + 1][1]) / 2.0
-              for i in range(len(ext) - 1)]
-
-    min_row, max_row = row_nums[0], row_nums[-1]
-    if clamp:
-        cr = (min_row, max_row)
-    else:
-        cr = (min_row, ext[-1][0])
-
-    assignments = []
-    for d in dists:
-        bi = 0
-        for b in bounds:
-            if d > b:
-                bi += 1
-            else:
-                break
-        bi = max(0, min(bi, len(ext) - 1))
-        rn = ext[bi][0]
-        rn = max(cr[0], min(cr[1], rn))
-        assignments.append(rn)
-
-    assignments = _fix_row_duplicates(assignments, seats, dists, cr)
-    return assignments
-
-
-def assign_rows_kmeans(seats, labels, dists, center=None, max_extra=2,
-                       clamp=False, max_iter=20):
-    """K-means clustering on 1-D distances, initialised from label refs.
-
-    Unlike pure Voronoi, this iteratively re-centres each row's reference
-    distance to the mean of its assigned seats, so the boundaries drift
-    to where the actual row gaps are — even when the labels are offset
-    from the seat positions.
-    """
-    row_nums = sorted({int(lb["text"]) for lb in labels
-                       if lb["text"].lstrip("-").isdigit()})
-    if not row_nums or len(row_nums) < 2:
-        return None
-
-    rd = defaultdict(list)
-    for lb in labels:
-        try:
-            rn = int(lb["text"])
-        except ValueError:
-            continue
-        if center:
-            ref = math.hypot(lb["x"] - center[0], lb["y"] - center[1])
-        else:
-            best_d = float("inf")
-            ref = None
-            for j, s in enumerate(seats):
-                ed = math.hypot(lb["x"] - s["x"], lb["y"] - s["y"])
-                if ed < best_d:
-                    best_d = ed
-                    ref = dists[j]
-            if ref is None:
-                continue
-        rd[rn].append(ref)
-
-    if len(rd) < 2:
-        return None
-
-    centroids = sorted([(rn, float(np.median(ds))) for rn, ds in rd.items()],
-                       key=lambda x: x[1])
-
-    for _ in range(max_iter):
-        assignments = []
-        for d in dists:
-            best_rn = centroids[0][0]
-            best_diff = abs(d - centroids[0][1])
-            for rn, cd in centroids[1:]:
-                diff = abs(d - cd)
-                if diff < best_diff:
-                    best_diff = diff
-                    best_rn = rn
-            assignments.append(best_rn)
-
-        new_centroids = []
-        for rn, old_c in centroids:
-            members = [dists[i] for i, a in enumerate(assignments) if a == rn]
-            new_centroids.append(
-                (rn, float(np.mean(members)) if members else old_c))
-
-        if new_centroids == centroids:
-            break
-        centroids = sorted(new_centroids, key=lambda x: x[1])
-
-    min_row, max_row = row_nums[0], row_nums[-1]
-    if clamp:
-        cr = (min_row, max_row)
-    else:
-        cr = (min_row, centroids[-1][0])
-    assignments = [max(cr[0], min(cr[1], a)) for a in assignments]
-    assignments = _fix_row_duplicates(assignments, seats, dists, cr)
-    return assignments
-
-
-def assign_rows_per_seatnum(seats, labels, dists):
-    """Assign rows by sorting instances of each seat number by distance.
-
-    For each unique seat number, its instances are sorted by distance and
-    assigned to consecutive rows so that no two instances of the same number
-    share a row.  Row range is inferred from labels; high-numbered seats
-    that appear in fewer instances are placed in the OUTER (longer) rows.
-    """
-    row_nums = sorted({int(lb["text"]) for lb in labels
-                       if lb["text"].lstrip("-").isdigit()})
-    if not row_nums:
-        return None
-
-    k = len(row_nums)
-    min_row, max_row = row_nums[0], row_nums[-1]
-
-    sn_groups = defaultdict(list)
-    for i, s in enumerate(seats):
-        sn_groups[s["text"]].append(i)
-
-    assignments = [0] * len(seats)
-    for sn, indices in sn_groups.items():
-        sorted_idx = sorted(indices, key=lambda i: dists[i])
-        n = len(sorted_idx)
-        if n >= k:
-            start_row = min_row
-        else:
-            start_row = max_row - n + 1
-            if start_row < min_row:
-                start_row = min_row
-
-        for rank, i in enumerate(sorted_idx):
-            rn = start_row + rank
-            rn = max(min_row, min(max_row, rn))
-            assignments[i] = rn
-
-    return assignments
-
-
-def assign_rows_nearest_label(seats, labels, dists, clamp_range=None):
-    """Assign each seat to the row of its spatially nearest RADNUMMER label.
-
-    Unlike distance-metric approaches, this uses raw 2D Euclidean proximity
-    between each seat and every label.  Works well when the 1D distance metric
-    cannot cleanly separate rows (e.g. curved-end sections where radial
-    distances overlap between rows).
-    """
-    refs = []
-    for lb in labels:
-        try:
-            rn = int(lb["text"])
-        except ValueError:
-            continue
-        refs.append((rn, lb["x"], lb["y"]))
-
-    if not refs:
-        return None
-
-    assignments = []
-    for s in seats:
-        best_rn = refs[0][0]
-        best_d = float("inf")
-        for rn, lx, ly in refs:
-            d = math.hypot(s["x"] - lx, s["y"] - ly)
-            if d < best_d:
-                best_d = d
-                best_rn = rn
-        assignments.append(best_rn)
-
-    if clamp_range:
-        assignments = [max(clamp_range[0], min(clamp_range[1], a))
-                       for a in assignments]
-
-    assignments = _fix_row_duplicates(assignments, seats, dists, clamp_range)
-    return assignments
-
-
-def assign_fallback_kgap(seats, gcx, gcy, tier, k=6):
-    dists = [math.hypot(s["x"] - gcx, s["y"] - gcy) for s in seats]
-    n = len(dists)
-    order = np.argsort(dists).tolist()
-    svals = np.array(dists)[order]
-    gaps = np.diff(svals)
-
-    if len(gaps) < k - 1:
-        k = len(gaps) + 1
-
-    splits = sorted(np.argsort(gaps)[::-1][:k - 1].tolist())
-    clusters, start = [], 0
-    for si in splits:
-        clusters.append(order[start:si + 1])
-        start = si + 1
-    clusters.append(order[start:])
-
-    centroids = [float(np.mean([dists[i] for i in cl])) for cl in clusters]
-    rank_order = np.argsort(centroids).tolist()
-
-    start_row = 0 if tier in ("lower", "lower2", "extra_lower") else 6
-    result = [0] * n
-    for rank, ci in enumerate(rank_order):
-        for idx in clusters[ci]:
-            result[idx] = start_row + rank
+    result = []
+    for lb in row_labels_for_section:
+        txt = lb["text"].strip()
+        if txt.lstrip("-").isdigit():
+            row_num = int(txt)
+            dist = math.hypot(lb["x"] - cx, lb["y"] - cy)
+            result.append((row_num, dist))
+    result.sort(key=lambda x: x[1])
     return result
 
 
-# ---------------------------------------------------------------------------
-# Post-process: fix remaining duplicates by moving boundary seats
-# ---------------------------------------------------------------------------
+def assign_rows_nearest_label(seats, label_rows, cx, cy):
+    """Assign each seat to the nearest row label by radial distance.
+
+    cx, cy is the center point (local center of curvature or global centroid).
+    """
+    if not label_rows:
+        return None
+    assignments = []
+    for s in seats:
+        d = math.hypot(s["x"] - cx, s["y"] - cy)
+        best_row = min(label_rows, key=lambda lr: abs(lr[1] - d))[0]
+        assignments.append(best_row)
+    return assignments
+
+
+def assign_rows_nearest_label_projected(seats, label_rows, gcx, gcy):
+    """Assign rows by projecting seats onto the section's radial axis.
+
+    Computes a unit vector from the arena centre through the section
+    centroid.  Each seat's distance is measured as its projection onto
+    that axis, compensating for curvature in non-circular arenas.
+    Label radial distances are used directly (they are already
+    measured from the centre).
+    """
+    if not label_rows:
+        return None
+
+    cx = float(np.mean([s["x"] for s in seats]))
+    cy = float(np.mean([s["y"] for s in seats]))
+    rd = math.hypot(cx - gcx, cy - gcy)
+    if rd < 1:
+        return None
+    ux, uy = (cx - gcx) / rd, (cy - gcy) / rd
+
+    assignments = []
+    for s in seats:
+        p = (s["x"] - gcx) * ux + (s["y"] - gcy) * uy
+        best_row = min(label_rows, key=lambda lr: abs(lr[1] - p))[0]
+        assignments.append(best_row)
+    return assignments
+
+
+def assign_rows_kgap(seats, cx, cy, min_row, max_row):
+    """K-gap clustering on radial distance from (cx, cy).
+
+    cx, cy can be the local center of curvature or the global centroid.
+    Clusters are ordered by ascending mean distance (closest = min_row).
+    """
+    n = len(seats)
+    k = max_row - min_row + 1
+    if n == 0 or k <= 0 or k > n:
+        return None
+
+    dists = [math.hypot(s["x"] - cx, s["y"] - cy) for s in seats]
+    clusters = _kgap_clusters(dists, k)
+    if not clusters:
+        return None
+
+    cluster_order = sorted(
+        clusters,
+        key=lambda cl: float(np.mean([dists[i] for i in cl])))
+
+    row_numbers = list(range(min_row, max_row + 1))
+    assignments = [0] * n
+    for rank, cl in enumerate(cluster_order):
+        rn = row_numbers[min(rank, len(row_numbers) - 1)]
+        for idx in cl:
+            assignments[idx] = rn
+    return assignments
+
+
+def assign_rows_kgap_rotated(seats, text_rot_deg, gcx, gcy, min_row, max_row):
+    """K-gap clustering on rotated-Y (using TEXT rotation angle)."""
+    n = len(seats)
+    k = max_row - min_row + 1
+    if n == 0 or k <= 0 or k > n:
+        return None
+
+    a = math.radians(-text_rot_deg)
+    cos_a, sin_a = math.cos(a), math.sin(a)
+    ry = [(s["x"] - gcx) * sin_a + (s["y"] - gcy) * cos_a for s in seats]
+
+    clusters = _kgap_clusters(ry, k)
+    if not clusters:
+        return None
+
+    cluster_order = sorted(
+        clusters,
+        key=lambda cl: float(np.mean([ry[i] for i in cl])))
+
+    dists = [math.hypot(s["x"] - gcx, s["y"] - gcy) for s in seats]
+    first_dist = float(np.mean([dists[i] for i in cluster_order[0]]))
+    last_dist = float(np.mean([dists[i] for i in cluster_order[-1]]))
+    if first_dist > last_dist:
+        cluster_order.reverse()
+
+    row_numbers = list(range(min_row, max_row + 1))
+    assignments = [0] * n
+    for rank, cl in enumerate(cluster_order):
+        rn = row_numbers[min(rank, len(row_numbers) - 1)]
+        for idx in cl:
+            assignments[idx] = rn
+    return assignments
+
 
 def _try_cascade(assignments, seats, dists, row_map,
                  move_i, sn, from_rn, direction, clamp_range, depth=0):
-    """Recursively move seat to adjacent row, cascading blockers."""
+    """Recursively move a duplicate seat to an adjacent row.
+
+    If the target row already has that seat number, try to cascade-move
+    the blocker further in the same direction (up to depth 8).
+    """
     if depth > 8:
         return False
     target_rn = from_rn + direction
-    if clamp_range and (target_rn < clamp_range[0] or target_rn > clamp_range[1]):
+    if clamp_range and (target_rn < clamp_range[0]
+                        or target_rn > clamp_range[1]):
         return False
 
     target_indices = row_map.get(target_rn, [])
@@ -580,7 +366,8 @@ def _try_cascade(assignments, seats, dists, row_map,
     blocker = max(blockers, key=lambda j: abs(dists[j] - target_med))
 
     if _try_cascade(assignments, seats, dists, row_map,
-                    blocker, sn, target_rn, direction, clamp_range, depth + 1):
+                    blocker, sn, target_rn, direction, clamp_range,
+                    depth + 1):
         assignments[move_i] = target_rn
         row_map[from_rn].remove(move_i)
         row_map[target_rn].append(move_i)
@@ -589,7 +376,12 @@ def _try_cascade(assignments, seats, dists, row_map,
 
 
 def _fix_row_duplicates(assignments, seats, dists, clamp_range=None):
-    """Fix within-row duplicate seat numbers via cascade moves."""
+    """Eliminate within-row duplicate seat numbers via cascade moves.
+
+    Iteratively finds duplicate seat numbers within a row and tries to
+    move the most borderline duplicate to an adjacent row (cascading
+    through multiple rows if necessary).
+    """
     assignments = list(assignments)
 
     for _ in range(200):
@@ -609,7 +401,8 @@ def _fix_row_duplicates(assignments, seats, dists, clamp_range=None):
                     continue
 
                 row_med = float(np.median([dists[i] for i in indices]))
-                group.sort(key=lambda i: abs(dists[i] - row_med), reverse=True)
+                group.sort(key=lambda i: abs(dists[i] - row_med),
+                           reverse=True)
 
                 move_i = group[0]
                 d_i = dists[move_i]
@@ -631,370 +424,467 @@ def _fix_row_duplicates(assignments, seats, dists, clamp_range=None):
     return assignments
 
 
+def best_row_assignment(seats, candidates, cx, cy,
+                        clamp_range=None):
+    """Pick the assignment with fewest within-row duplicate seat numbers,
+    then apply cascade duplicate fixing within clamp_range."""
+    dists = [math.hypot(s["x"] - cx, s["y"] - cy) for s in seats]
+    best = None
+    best_dups = float("inf")
+    best_name = ""
+    for name, assignments in candidates:
+        if assignments is None:
+            continue
+        fixed = _fix_row_duplicates(assignments, seats, dists, clamp_range)
+        dups = _count_within_dups(seats, fixed)
+        if dups < best_dups:
+            best_dups = dups
+            best = fixed
+            best_name = name
+        if dups == 0:
+            break
+    return best, best_dups, best_name
+
+
+# ---------------------------------------------------------------------------
+# Angular wedge helpers (Phase 1)
+# ---------------------------------------------------------------------------
+
+def _angle_from_center(x, y, gcx, gcy):
+    return math.degrees(math.atan2(y - gcy, x - gcx)) % 360
+
+
+def _angle_between(angle, lo, hi):
+    """Is angle strictly between lo and hi going counter-clockwise?"""
+    if lo < hi:
+        return lo < angle < hi
+    return angle > lo or angle < hi
+
+
+def _is_radial_line(line, gcx, gcy):
+    """Check if a SEKTIONER line is roughly radial (pointing toward/away
+    from the arena centre)."""
+    mx = (line["sx"] + line["ex"]) / 2
+    my = (line["sy"] + line["ey"]) / 2
+    mid_angle = _angle_from_center(mx, my, gcx, gcy)
+    line_angle = math.degrees(
+        math.atan2(line["ey"] - line["sy"], line["ex"] - line["sx"])) % 360
+
+    diff1 = abs(line_angle - mid_angle) % 360
+    if diff1 > 180:
+        diff1 = 360 - diff1
+    diff2 = abs((line_angle + 180) % 360 - mid_angle) % 360
+    if diff2 > 180:
+        diff2 = 360 - diff2
+    return min(diff1, diff2) < 30
+
+
+def _line_side(px, py, sx, sy, ex, ey):
+    """Signed area test: positive = left of line from (sx,sy)->(ex,ey)."""
+    return (ex - sx) * (py - sy) - (ey - sy) * (px - sx)
+
+
+def load_tele_boundaries(boundaries_path, gcx, gcy):
+    """Load manually verified TELE section boundaries.
+
+    Returns (section_order, bd_lookup, angular_wedges).
+      bd_lookup[(sec_a,sec_b)] has directed lines (inner→outer).
+      angular_wedges is sorted [(angle, sec_ccw), ...] for coarse assignment.
+    """
+    with open(boundaries_path, encoding="utf-8") as f:
+        data = json.load(f)
+
+    section_order = data["section_order"]
+    bd_lookup = {}
+    angular_wedges = []
+
+    for bd_data in data["boundaries"]:
+        sec_a, sec_b = bd_data["between"]
+        is_entrance = bd_data.get("main_entrance", False)
+
+        directed_lines = {}
+        inner_pts = []
+        for ln in bd_data["lines"]:
+            sx, sy = ln["from"]
+            ex, ey = ln["to"]
+            d_s = math.hypot(sx - gcx, sy - gcy)
+            d_e = math.hypot(ex - gcx, ey - gcy)
+            if d_s <= d_e:
+                directed = (sx, sy, ex, ey)
+                inner_pts.append((sx, sy))
+            else:
+                directed = (ex, ey, sx, sy)
+                inner_pts.append((ex, ey))
+
+            side = ln.get("side")
+            if side:
+                directed_lines[side] = directed
+            else:
+                directed_lines[sec_a] = directed
+                directed_lines[sec_b] = directed
+
+        bd_info = dict(is_entrance=is_entrance,
+                       directed_lines=directed_lines)
+        bd_lookup[(sec_a, sec_b)] = bd_info
+        bd_lookup[(sec_b, sec_a)] = bd_info
+
+        ix = sum(p[0] for p in inner_pts) / len(inner_pts)
+        iy = sum(p[1] for p in inner_pts) / len(inner_pts)
+        angle = _angle_from_center(ix, iy, gcx, gcy)
+
+        idx_a = section_order.index(sec_a)
+        idx_b = section_order.index(sec_b)
+        sec_ccw = sec_b if (idx_b - idx_a) % len(section_order) == 1 \
+            else sec_a
+        angular_wedges.append((angle, sec_ccw))
+
+    angular_wedges.sort(key=lambda x: x[0])
+    return section_order, bd_lookup, angular_wedges
+
+
+def assign_tele_sections_from_boundaries(tele_seats, section_order,
+                                          bd_lookup, angular_wedges,
+                                          gcx, gcy):
+    """Assign TELE seat sections using angular wedges + half-plane refinement.
+
+    1. Angular wedge from inner-endpoint angles → coarse section.
+    2. Half-plane test on both boundary lines of the coarse section
+       corrects seats near boundary lines.  Line direction is inner→outer;
+       LEFT (positive cross) = CCW section, RIGHT (negative) = CW section.
+    """
+    n_w = len(angular_wedges)
+    w_angles = [w[0] for w in angular_wedges]
+    w_sections = {i: angular_wedges[i][1] for i in range(n_w)}
+
+    n_sec = len(section_order)
+    sec_idx = {s: i for i, s in enumerate(section_order)}
+
+    def _get_line(sec, neighbor):
+        bd = bd_lookup.get((sec, neighbor))
+        if bd is None:
+            return None
+        dl = bd["directed_lines"]
+        return dl.get(sec) or dl.get(neighbor)
+
+    for s in tele_seats:
+        px, py = s["x"], s["y"]
+        seat_angle = _angle_from_center(px, py, gcx, gcy)
+
+        coarse = None
+        for i in range(n_w):
+            lo = w_angles[i]
+            hi = w_angles[(i + 1) % n_w]
+            if _angle_between(seat_angle, lo, hi) or abs(seat_angle - lo) < 0.01:
+                coarse = w_sections[i]
+                break
+        if coarse is None:
+            continue
+
+        si = sec_idx[coarse]
+        cw_nbr = section_order[(si - 1) % n_sec]
+        ccw_nbr = section_order[(si + 1) % n_sec]
+
+        cw_line = _get_line(coarse, cw_nbr)
+        ccw_line = _get_line(coarse, ccw_nbr)
+
+        assigned = coarse
+
+        if cw_line is not None:
+            side = _line_side(px, py, *cw_line)
+            if side < 0:
+                assigned = cw_nbr
+
+        if ccw_line is not None and assigned == coarse:
+            side = _line_side(px, py, *ccw_line)
+            if side > 0:
+                assigned = ccw_nbr
+
+        s["section"] = assigned
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
 
 def main():
     print(f"Reading DXF: {DXF_PATH}")
-    seats, row_labels, wheelchair = parse_dxf(DXF_PATH)
-    print(f"  Seats: {len(seats)},  Row labels: {len(row_labels)},  "
-          f"Wheelchair: {len(wheelchair)}")
+    seats, row_labels, wheelchair, section_letters, divider_lines = \
+        parse_dxf(DXF_PATH)
+
+    with open(OVERRIDES_PATH, encoding="utf-8") as f:
+        section_overrides = {k: v for k, v in json.load(f).items()
+                             if not k.startswith("_")}
+
+    tele_sections = sorted(k for k, v in section_overrides.items()
+                           if "lower" in v)
 
     gcx = float(np.mean([s["x"] for s in seats]))
     gcy = float(np.mean([s["y"] for s in seats]))
-    print(f"  Global centroid: ({gcx:.0f}, {gcy:.0f})")
+    print(f"  Seats: {len(seats)},  Row labels: {len(row_labels)},  "
+          f"Wheelchair: {len(wheelchair)}")
+    print(f"  Arena centroid: ({gcx:.0f}, {gcy:.0f})")
+    print(f"  TELE sections: {tele_sections}")
+    print(f"  Section letters: {sorted(section_letters.keys())}")
+    print(f"  SEKTIONER divider lines: {len(divider_lines)}")
 
-    seat_groups = defaultdict(list)
-    for s in seats:
-        seat_groups[(s["section"], s["tier"])].append(s)
-    label_groups = defaultdict(list)
-    for lb in row_labels:
-        label_groups[(lb["section"], lb["tier"])].append(lb)
+    # ── Split seats into two independent pools ─────────────────────────
+    tele_seats = [s for s in seats if _is_tele_tier(s["tier"])]
+    upper_seats = [s for s in seats if not _is_tele_tier(s["tier"])]
+    print(f"\n  Pool split: {len(tele_seats)} TELE, {len(upper_seats)} upper")
 
-    # --- Detect and split sections with split-row numbering ---------------
-    # Some sections (e.g. C-lower, N-lower at the curved ends) have a left
-    # and right block of seats where seat numbers restart from 1.  This
-    # creates duplicate seat numbers within the same row.  We detect this
-    # by checking if any seat number appears more often than the number of
-    # expected rows, then split the group into two spatial halves.
-    split_keys = []
-    for (section, tier), group in list(seat_groups.items()):
-        label_tier = "lower" if tier in ("lower", "lower2", "extra_lower") \
-                     else "upper"
-        labels = label_groups.get((section, label_tier), [])
-        row_nums = sorted({int(lb["text"]) for lb in labels
-                           if lb["text"].lstrip("-").isdigit()})
-        k = len(row_nums) if row_nums else 6
-
-        sn_counts = Counter(s["text"] for s in group)
-        max_count = max(sn_counts.values()) if sn_counts else 0
-
-        if max_count > k * 1.5:
-            avg_rot = math.radians(
-                float(np.mean([s["rotation"] for s in group])))
-            along = (math.cos(avg_rot), math.sin(avg_rot))
-            cx_s = float(np.mean([s["x"] for s in group]))
-            cy_s = float(np.mean([s["y"] for s in group]))
-
-            projs = [(s["x"] - cx_s) * along[0] +
-                     (s["y"] - cy_s) * along[1] for s in group]
-
-            order = sorted(range(len(projs)), key=lambda i: projs[i])
-            gaps = [(projs[order[j + 1]] - projs[order[j]], j)
-                    for j in range(len(order) - 1)]
-            best_gap = max(gaps, key=lambda x: x[0])
-            split_val = (projs[order[best_gap[1]]] +
-                         projs[order[best_gap[1] + 1]]) / 2.0
-
-            left = [s for s, p in zip(group, projs) if p < split_val]
-            right = [s for s, p in zip(group, projs) if p >= split_val]
-
-            del seat_groups[(section, tier)]
-            seat_groups[(section + "L", tier)] = left
-            seat_groups[(section + "R", tier)] = right
-            label_groups[(section + "L", label_tier)] = labels
-            label_groups[(section + "R", label_tier)] = labels
-            split_keys.append((section, tier, len(left), len(right)))
-
-    if split_keys:
-        print(f"  Split-row sections detected:")
-        for sec, ti, nl, nr in split_keys:
-            print(f"    {sec}-{ti}: split into {sec}L ({nl}) + {sec}R ({nr})")
-
-    # Estimate ONE center per section using ALL seats (all tiers combined)
-    section_all = defaultdict(list)
-    for s in seats:
-        section_all[s["section"]].append(s)
+    # ── Estimate local center of curvature per section ─────────────────
+    # Uses UPPER seats only — they have correct rotations and correct
+    # section assignments.  The center is then shared with TELE seats
+    # in the same section.
+    upper_by_section = defaultdict(list)
+    for s in upper_seats:
+        upper_by_section[s["section"]].append(s)
 
     section_centers = {}
-    for sec, all_seats in section_all.items():
-        sign = _toward_center_sign(all_seats, gcx, gcy)
-        center = estimate_center(all_seats, sign)
-        section_centers[sec] = center
-    print(f"  Centers estimated for {sum(1 for v in section_centers.values() if v)} / "
-          f"{len(section_centers)} sections")
+    for sec, sec_seats in upper_by_section.items():
+        sign = _toward_center_sign(sec_seats, gcx, gcy)
+        section_centers[sec] = estimate_center(sec_seats, sign)
 
-    results = []
-    quality = {}
+    centers_found = sum(1 for v in section_centers.values() if v)
+    print(f"  Local centers estimated: {centers_found} / "
+          f"{len(section_centers)} sections (from upper seats)")
 
-    for (section, tier), group in sorted(seat_groups.items()):
-        label_tier = "lower" if tier in ("lower", "lower2", "extra_lower") else "upper"
-        labels = label_groups.get((section, label_tier), [])
+    # ==================================================================
+    # PHASE 1 — TELE seats
+    # ==================================================================
+    print(f"\n{'='*70}")
+    print(f" PHASE 1: TELE seats ({len(tele_seats)})")
+    print(f"{'='*70}")
 
-        base_section = section.rstrip("LR")
-        center = section_centers.get(section) or \
-                 section_centers.get(base_section)
+    # Load manually verified boundary lines
+    section_order_bd, bd_lookup, angular_wedges = load_tele_boundaries(
+        BOUNDARIES_PATH, gcx, gcy)
+    print(f"  Loaded {len(angular_wedges)} boundary lines from "
+          f"tele_boundaries.json")
 
-        # Try both radial distance from center AND projection onto
-        # section outward axis; keep the result with fewer within-row dups.
-        scx = float(np.mean([s["x"] for s in group]))
-        scy = float(np.mean([s["y"] for s in group]))
-        dx, dy = scx - gcx, scy - gcy
-        proj_len = math.hypot(dx, dy)
-        axis = (dx / proj_len, dy / proj_len) if proj_len > 1e-6 else (1, 0)
-        dists_proj = [(s["x"] - gcx) * axis[0] + (s["y"] - gcy) * axis[1]
-                      for s in group]
+    # Store original layer-name section, then reassign via boundaries
+    for s in tele_seats:
+        s["original_section"] = s["section"]
 
-        if center:
-            cx, cy = center
-            dists_radial = [math.hypot(s["x"] - cx, s["y"] - cy)
-                            for s in group]
-        else:
-            dists_radial = dists_proj
+    assign_tele_sections_from_boundaries(
+        tele_seats, section_order_bd, bd_lookup, angular_wedges, gcx, gcy)
 
-        method = "kgap"
-        assignments = None
+    changed_count = sum(1 for s in tele_seats
+                        if s["section"] != s["original_section"])
+    print(f"  Sections reassigned: {changed_count} / {len(tele_seats)}")
 
-        is_lower = tier in ("lower", "lower2", "extra_lower")
-        max_extra = 0 if is_lower else 2
-        clamp = is_lower
-
-        # Third metric: projection onto rotation-derived across-row direction
-        avg_rot_rad = math.radians(float(np.mean([s["rotation"] for s in group])))
-        sign = _toward_center_sign(group, gcx, gcy)
-        if sign == -1:
-            rot_axis = (math.sin(avg_rot_rad), -math.cos(avg_rot_rad))
-        else:
-            rot_axis = (-math.sin(avg_rot_rad), math.cos(avg_rot_rad))
-        dists_rot = [(s["x"] - gcx) * rot_axis[0] + (s["y"] - gcy) * rot_axis[1]
-                     for s in group]
-
-        # Per-seat rotation distance: each seat projects onto its OWN
-        # facing direction.  For curved rows this stays constant along
-        # the arc while radial distance varies at the ends.
-        if center:
-            cx_pr, cy_pr = center
-            dists_per_rot = []
-            for s in group:
-                rot_r = math.radians(s["rotation"])
-                ddx = s["x"] - cx_pr
-                ddy = s["y"] - cy_pr
-                if sign == -1:
-                    dists_per_rot.append(
-                        ddx * math.sin(rot_r) - ddy * math.cos(rot_r))
-                else:
-                    dists_per_rot.append(
-                        -ddx * math.sin(rot_r) + ddy * math.cos(rot_r))
-        else:
-            dists_per_rot = dists_radial
-
-        if labels:
-            def _count_wd(asgn, ss):
-                rg = defaultdict(list)
-                for i, rn in enumerate(asgn):
-                    rg[rn].append(ss[i]["text"])
-                return sum(len(v) - len(set(v)) for v in rg.values())
-
-            def _label_acc(asgn, ss, lbs):
-                correct = 0
-                for lb in lbs:
-                    try:
-                        expected = int(lb["text"])
-                    except ValueError:
-                        continue
-                    j = min(range(len(ss)),
-                            key=lambda j: math.hypot(lb["x"] - ss[j]["x"],
-                                                     lb["y"] - ss[j]["y"]))
-                    if asgn[j] == expected:
-                        correct += 1
-                return correct
-
-            candidates = []
-
-            # K-gap on each distance metric
-            for dv, mname in [
-                (dists_radial, "radial"),
-                (dists_proj, "proj"),
-                (dists_rot, "rot"),
-            ]:
-                a = assign_rows_kgap(group, labels, dv,
-                                     max_extra=max_extra, clamp=clamp)
-                if a is not None:
-                    wd = _count_wd(a, group)
-                    la = _label_acc(a, group, labels)
-                    candidates.append((wd, -la, mname, a, dv))
-
-            # Uniform-spacing grid search on each distance metric
-            for dv, mname in [
-                (dists_radial, "u_rad"),
-                (dists_proj, "u_proj"),
-                (dists_rot, "u_rot"),
-            ]:
-                a = assign_rows_uniform(group, labels, dv, clamp=clamp)
-                if a is not None:
-                    wd = _count_wd(a, group)
-                    la = _label_acc(a, group, labels)
-                    candidates.append((wd, -la, mname, a, dv))
-
-            # Voronoi using label's own radial distance from center
-            if center:
-                a = assign_rows_voronoi(group, labels, dists_radial,
-                                        center=center,
-                                        max_extra=max_extra, clamp=clamp)
-                if a is not None:
-                    wd = _count_wd(a, group)
-                    la = _label_acc(a, group, labels)
-                    candidates.append((wd, -la, "vor_c", a, dists_radial))
-
-            # Voronoi using nearest-seat distance
-            for dv, mname in [
-                (dists_radial, "vor_rad"),
-                (dists_proj, "vor_proj"),
-                (dists_rot, "vor_rot"),
-            ]:
-                a = assign_rows_voronoi(group, labels, dv,
-                                        center=None,
-                                        max_extra=max_extra, clamp=clamp)
-                if a is not None:
-                    wd = _count_wd(a, group)
-                    la = _label_acc(a, group, labels)
-                    candidates.append((wd, -la, mname, a, dv))
-
-            # 2D nearest-label (bypasses 1D distance metric entirely)
-            row_nums_nl = sorted({int(lb["text"]) for lb in labels
-                                  if lb["text"].lstrip("-").isdigit()})
-            if row_nums_nl:
-                cr_nl = (row_nums_nl[0],
-                         row_nums_nl[-1] if clamp
-                         else row_nums_nl[-1] + 100)
-                for dv, mname in [
-                    (dists_radial, "nlbl_rad"),
-                    (dists_proj, "nlbl_proj"),
-                ]:
-                    a = assign_rows_nearest_label(group, labels, dv,
-                                                  clamp_range=cr_nl)
-                    if a is not None:
-                        wd = _count_wd(a, group)
-                        la = _label_acc(a, group, labels)
-                        candidates.append((wd, -la, mname, a, dv))
-
-            # Per-seat-number sorting (zero dups by construction)
-            for dv, mname in [
-                (dists_radial, "sn_rad"),
-                (dists_per_rot, "sn_prot"),
-                (dists_proj, "sn_proj"),
-            ]:
-                a = assign_rows_per_seatnum(group, labels, dv)
-                if a is not None:
-                    wd = _count_wd(a, group)
-                    la = _label_acc(a, group, labels)
-                    candidates.append((wd, -la, mname, a, dv))
-
-            # K-means (iteratively re-centres Voronoi refs to seat means)
-            for ctr, dv, mname in [
-                (center, dists_radial, "km_c"),
-                (None, dists_radial, "km_rad"),
-                (None, dists_per_rot, "km_prot"),
-            ]:
-                if ctr is None and dv is dists_radial and center:
-                    pass  # already tried nearest-seat via km_c
-                a = assign_rows_kmeans(group, labels, dv, center=ctr,
-                                       max_extra=max_extra, clamp=clamp)
-                if a is not None:
-                    wd = _count_wd(a, group)
-                    la = _label_acc(a, group, labels)
-                    candidates.append((wd, -la, mname, a, dv))
-
-            # Per-seat-rotation metric on Voronoi + kgap
-            for dv, mname_pfx in [(dists_per_rot, "prot")]:
-                a = assign_rows_voronoi(group, labels, dv, center=None,
-                                        max_extra=max_extra, clamp=clamp)
-                if a is not None:
-                    wd = _count_wd(a, group)
-                    la = _label_acc(a, group, labels)
-                    candidates.append((wd, -la, f"vor_{mname_pfx}", a, dv))
-                a = assign_rows_kgap(group, labels, dv,
-                                     max_extra=max_extra, clamp=clamp)
-                if a is not None:
-                    wd = _count_wd(a, group)
-                    la = _label_acc(a, group, labels)
-                    candidates.append((wd, -la, f"kg_{mname_pfx}", a, dv))
-
-            if candidates:
-                candidates.sort(key=lambda c: (c[0], c[1]))
-                _, _, method, assignments, dists_best = candidates[0]
+    # Show wedge assignment breakdown per section
+    wedge_breakdown = defaultdict(lambda: defaultdict(int))
+    for s in tele_seats:
+        wedge_breakdown[s["section"]][s["original_section"]] += 1
+    print(f"\n  Wedge assignment (section <- original layers):")
+    for sec in sorted(wedge_breakdown.keys()):
+        origins = wedge_breakdown[sec]
+        parts = []
+        for orig, cnt in sorted(origins.items(), key=lambda x: -x[1]):
+            if orig == sec:
+                parts.append(f"{cnt} own")
             else:
-                assignments = None
+                parts.append(f"{cnt} from {orig}")
+        print(f"    {sec:>3s} ({sum(origins.values()):>3d}): {', '.join(parts)}")
+
+    # Reassign row labels for TELE tier using the same boundary approach
+    tele_labels = [lb for lb in row_labels if lb["tier"] == "lower"]
+    assign_tele_sections_from_boundaries(
+        tele_labels, section_order_bd, bd_lookup, angular_wedges, gcx, gcy)
+
+    tele_label_map = defaultdict(list)
+    for lb in tele_labels:
+        tele_label_map[lb["section"]].append(lb)
+
+    # Group TELE seats by section and assign rows
+    tele_groups = defaultdict(list)
+    for s in tele_seats:
+        tele_groups[s["section"]].append(s)
+
+    tele_results = []
+    tele_quality = {}
+
+    for section in sorted(tele_groups.keys()):
+        group = tele_groups[section]
+        sec_info = section_letters.get(section)
+        center = section_centers.get(section)
+        ov = section_overrides.get(section, {}).get("lower", {})
+        min_row = ov.get("min_row", 0)
+        max_row = ov.get("max_row", 5)
+
+        all_tele_labels = tele_label_map.get(section, [])
+
+        # Use local center if available, otherwise global centroid
+        cx, cy = center if center else (gcx, gcy)
+
+        label_rows = _extract_label_rows(all_tele_labels, cx, cy)
+
+        # Try multiple methods, pick best (zero within-row dups = correct)
+        candidates = [
+            ("kgap_local",
+             assign_rows_kgap(group, cx, cy, min_row, max_row)),
+            ("nearest_label",
+             assign_rows_nearest_label(group, label_rows, cx, cy)),
+        ]
+        # Also try global centroid as fallback
+        if center:
+            candidates.append((
+                "kgap_global",
+                assign_rows_kgap(group, gcx, gcy, min_row, max_row)))
+        if sec_info:
+            candidates.append((
+                "kgap_textrot",
+                assign_rows_kgap_rotated(
+                    group, sec_info["rotation"], gcx, gcy,
+                    min_row, max_row)))
+
+        assignments, within_dups, method = best_row_assignment(
+            group, candidates, cx, cy,
+            clamp_range=(min_row, max_row))
 
         if assignments is None:
-            method = "kgap_fb"
-            dists_best = dists_radial
-            assignments = assign_fallback_kgap(group, gcx, gcy, tier)
-            assignments = _fix_row_duplicates(assignments, group, dists_best, None)
+            assignments = list(range(len(group)))
+            within_dups = _count_within_dups(group, assignments)
+            method = "sequential"
 
-        n_expected = len({int(lb["text"]) for lb in labels
-                         if lb["text"].lstrip("-").isdigit()})
         found_rows = sorted(set(assignments))
-
-        row_seats = defaultdict(list)
-        for seat, rn in zip(group, assignments):
-            row_seats[rn].append(seat["text"])
-        within_dups = sum(len(sn) - len(set(sn)) for sn in row_seats.values())
-
-        if labels and '_label_acc' in dir():
-            la = _label_acc(assignments, group, labels)
-            la_total = sum(1 for lb in labels
-                           if lb["text"].lstrip("-").isdigit())
-        else:
-            la, la_total = 0, 0
-
-        quality[(section, tier)] = dict(
-            expected=n_expected, found=len(found_rows),
-            rows=f"{found_rows[0]}-{found_rows[-1]}" if found_rows else "?",
-            method=method, within_dups=within_dups,
-            label_acc=la, label_total=la_total)
-
-        tier_suffix = ""
-        if tier == "lower2":
-            tier_suffix = "b"
-        elif tier == "extra_lower":
-            tier_suffix = "e"
+        tele_quality[section] = dict(
+            seats=len(group), rows=len(found_rows),
+            range=f"{found_rows[0]}-{found_rows[-1]}",
+            within_dups=within_dups, method=method)
 
         for seat, rn in zip(group, assignments):
-            results.append(dict(
-                id=f"{section}{tier_suffix}-{rn}-{seat['text']}",
-                section=f"{section}{tier_suffix}",
+            rec = dict(
+                id=f"{section}-{rn}-{seat['text']}",
+                section=section,
                 row=int(rn), seat_number=seat["text"],
-                tier=tier, x=round(seat["x"], 2), y=round(seat["y"], 2),
+                tier=seat["tier"], x=round(seat["x"], 2),
+                y=round(seat["y"], 2),
+                rotation=round(seat["rotation"], 2))
+            orig = seat.get("original_section", "")
+            if orig and orig != section:
+                rec["original_section"] = orig
+            tele_results.append(rec)
+
+    print(f"\n  {'Section':<10s} {'Seats':>6s} {'Rows':>5s} {'Range':8s} "
+          f"{'WDup':>5s} {'Method':<16s}")
+    print(f"  {'-'*55}")
+    for sec in sorted(tele_quality.keys()):
+        q = tele_quality[sec]
+        print(f"  {sec:<10s} {q['seats']:>6d} {q['rows']:>5d} {q['range']:<8s} "
+              f"{q['within_dups']:>5d} {q['method']:<16s}")
+    total_tele_dups = sum(q["within_dups"] for q in tele_quality.values())
+    print(f"  Total TELE within-row dups: {total_tele_dups}")
+
+    # ==================================================================
+    # PHASE 2 — Upper seats
+    # ==================================================================
+    print(f"\n{'='*70}")
+    print(f" PHASE 2: Upper seats ({len(upper_seats)})")
+    print(f"{'='*70}")
+
+    upper_groups = defaultdict(list)
+    for s in upper_seats:
+        upper_groups[s["section"]].append(s)
+
+    upper_results = []
+    upper_quality = {}
+
+    for section in sorted(upper_groups.keys()):
+        group = upper_groups[section]
+        sec_info = section_letters.get(section)
+        center = section_centers.get(section)
+        ov = section_overrides.get(section, {}).get("upper", {})
+        min_row = ov.get("min_row")
+        max_row = ov.get("max_row")
+
+        # Use local center if available, otherwise global centroid
+        cx, cy = center if center else (gcx, gcy)
+
+        upper_labels = [lb for lb in row_labels
+                        if lb["section"] == section and lb["tier"] == "upper"]
+        label_rows = _extract_label_rows(upper_labels, cx, cy)
+
+        candidates = [
+            ("nearest_label",
+             assign_rows_nearest_label(group, label_rows, cx, cy)),
+        ]
+        if min_row is not None and max_row is not None:
+            candidates.append((
+                "kgap_local",
+                assign_rows_kgap(group, cx, cy, min_row, max_row)))
+            if center:
+                candidates.append((
+                    "kgap_global",
+                    assign_rows_kgap(group, gcx, gcy, min_row, max_row)))
+            if sec_info:
+                candidates.append((
+                    "kgap_textrot",
+                    assign_rows_kgap_rotated(
+                        group, sec_info["rotation"], gcx, gcy,
+                        min_row, max_row)))
+
+        clamp = (min_row, max_row) if (min_row is not None
+                                       and max_row is not None) else None
+        assignments, within_dups, method = best_row_assignment(
+            group, candidates, cx, cy, clamp_range=clamp)
+
+        if assignments is None:
+            assignments = list(range(len(group)))
+            within_dups = _count_within_dups(group, assignments)
+            method = "sequential"
+
+        found_rows = sorted(set(assignments))
+        upper_quality[(section, group[0]["tier"])] = dict(
+            seats=len(group), rows=len(found_rows),
+            range=f"{found_rows[0]}-{found_rows[-1]}",
+            within_dups=within_dups, method=method)
+
+        for seat, rn in zip(group, assignments):
+            upper_results.append(dict(
+                id=f"{section}-{rn}-{seat['text']}",
+                section=section,
+                row=int(rn), seat_number=seat["text"],
+                tier=seat["tier"], x=round(seat["x"], 2),
+                y=round(seat["y"], 2),
                 rotation=round(seat["rotation"], 2)))
 
-    for ws in wheelchair:
-        results.append(dict(
-            id=f"{ws['section']}-WC-{ws['text']}",
-            section=ws["section"], row="WC", seat_number=ws["text"],
-            tier="wheelchair", x=round(ws["x"], 2), y=round(ws["y"], 2),
-            rotation=round(ws["rotation"], 2)))
+    print(f"\n  {'Group':<12s} {'Seats':>6s} {'Rows':>5s} {'Range':8s} "
+          f"{'WDup':>5s} {'Method':<11s}")
+    print(f"  {'-'*55}")
+    for key in sorted(upper_quality.keys()):
+        sec, tier = key
+        q = upper_quality[key]
+        label = f"{sec}-{tier}"
+        print(f"  {label:<12s} {q['seats']:>6d} {q['rows']:>5d} "
+              f"{q['range']:<8s} {q['within_dups']:>5d} {q['method']:<11s}")
+    total_upper_dups = sum(q["within_dups"] for q in upper_quality.values())
+    print(f"  Total upper within-row dups: {total_upper_dups}")
 
-    # --- Summary ---
-    row_stats = defaultdict(lambda: dict(seats=0, rows=set()))
-    for r in results:
-        if r["row"] == "WC":
-            continue
-        key = f"{r['section']}-{r['tier']}"
-        row_stats[key]["seats"] += 1
-        row_stats[key]["rows"].add(r["row"])
+    # ==================================================================
+    # Merge and output
+    # ==================================================================
+    wc_results = [dict(
+        id=f"{ws['section']}-WC-{ws['text']}",
+        section=ws["section"], row="WC", seat_number=ws["text"],
+        tier="wheelchair", x=round(ws["x"], 2), y=round(ws["y"], 2),
+        rotation=round(ws["rotation"], 2)) for ws in wheelchair]
 
-    print(f"\n{'Group':<20s} {'Seats':>6s} {'Rows':>5s}  {'Range':8s}  "
-          f"{'Exp':>4s} {'WDup':>5s} {'LAcc':>8s} {'Method':<11s}")
-    print("-" * 85)
-    for key in sorted(row_stats.keys()):
-        s = row_stats[key]
-        rows = sorted(s["rows"])
-        rng = f"{rows[0]:>2d}-{rows[-1]:<2d}"
-        sec, ti = key.rsplit("-", 1)
-        q = quality.get((sec, ti), {})
-        la_str = f"{q.get('label_acc', 0)}/{q.get('label_total', 0)}"
-        print(f"  {key:<18s} {s['seats']:>6d} {len(rows):>5d}  {rng:<8s}  "
-              f"{q.get('expected', '?'):>4}  {q.get('within_dups', 0):>5d}  "
-              f"{la_str:>8s} {q.get('method', '?'):<11s}")
+    results = tele_results + upper_results + wc_results
 
-    total_seats = sum(1 for r in results if r["row"] != "WC")
-    total_wc = sum(1 for r in results if r["row"] == "WC")
+    # Summary
+    total_seats = len(tele_results) + len(upper_results)
     unique_ids = set(r["id"] for r in results)
     duplicates = len(results) - len(unique_ids)
 
-    print(f"\n  Total seats: {total_seats}  (+ {total_wc} wheelchair)")
+    print(f"\n{'='*70}")
+    print(f" SUMMARY")
+    print(f"{'='*70}")
+    print(f"  TELE seats:  {len(tele_results)}")
+    print(f"  Upper seats: {len(upper_results)}")
+    print(f"  Wheelchair:  {len(wc_results)}")
+    print(f"  Total:       {len(results)}")
     print(f"  Unique IDs:  {len(unique_ids)}")
 
     if duplicates:
