@@ -54,7 +54,9 @@ class IncidentExtension(omni.ext.IExt):
                     label = payload.get("label") or payload.get("incidentLabel") or "Incident"
                     width = float(payload["incidentWidth"]) if "incidentWidth" in payload else None
                     depth = float(payload["incidentDepth"]) if "incidentDepth" in payload else None
-                    path = self._placement.place_incident(pos, label=label, width=width, depth=depth)
+                    shape = str(payload["incidentShape"]) if "incidentShape" in payload else None
+                    path = self._placement.place_incident(
+                        pos, label=label, width=width, depth=depth, shape=shape)
                     if path:
                         severity = random.randint(1, 5)
                         dispatch_to_events2("incidentAdded", {

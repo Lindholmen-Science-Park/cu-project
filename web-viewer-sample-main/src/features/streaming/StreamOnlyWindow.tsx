@@ -171,6 +171,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 onAddIncidentClick={ctrl.handleAddIncidentClick}
                 incidentSizePreset={ctrl.incidentSizePreset}
                 onIncidentSizePresetChange={ctrl.setIncidentSizePreset}
+                incidentShape={ctrl.incidentShape}
+                onIncidentShapeChange={ctrl.setIncidentShape}
             />
 
             <div id="streamonly-wrapper" style={{ width: '100vw', height: '100vh', visibility: stream.streamReady ? 'visible' : 'hidden', position: 'absolute', top: 0, left: 0 }}>
@@ -401,6 +403,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     nextClickPlacesMarker={ctrl.nextClickPlacesMarker}
                     nextClickPlacesIncident={ctrl.nextClickPlacesIncident}
                     incidentSizePreset={ctrl.incidentSizePreset}
+                    incidentShape={ctrl.incidentShape}
                     onMarkerClickConsumed={ctrl.handleMarkerClickConsumed}
                     onIncidentClickConsumed={ctrl.handleIncidentClickConsumed}
                     pointClickEnabled={ctrl.controlMode === 'pointClick'}

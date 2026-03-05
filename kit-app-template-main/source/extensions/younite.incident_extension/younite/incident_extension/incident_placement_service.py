@@ -1,13 +1,17 @@
 """
-Incident placement: visible 3D box + flat NavMesh area mesh.
+Incident placement: visible 3D shape + flat NavMesh area mesh.
 
-The box is the visual representation (sticks up from ground, clips into it
+The shape is the visual representation (sticks up from ground, clips into it
 slightly). The flat mesh underneath carries NavMeshAreaAPI so the baker treats
 it as a non-walkable area — same pattern as camera_navmesh_areas.py.
 
-Supports rectangular dimensions (width × depth) for blocking corridors/doorways.
+Supports rectangular dimensions (width × depth) and multiple shapes:
+  - **cube** (default): UsdGeom.Cube
+  - **cone**: UsdGeom.Cone
+  - **torus**: procedural torus mesh
 """
 
+import math
 import time
 from typing import Optional
 
@@ -18,6 +22,7 @@ DEFAULT_DEPTH = 100.0   # 1m
 DEFAULT_HEIGHT = 150.0  # 1.5m
 MAX_INCIDENT_SLOTS = 20
 GROUND_OFFSET = 0.5
+VALID_SHAPES = ("cube", "cone", "torus")
 
 
 def _find_nav_layer(stage):
@@ -73,6 +78,63 @@ def _ensure_incident_material(stage, layer):
         shader.CreateInput("opacity", Sdf.ValueTypeNames.Float).Set(0.55)
         mat.CreateSurfaceOutput().ConnectToSource(shader.ConnectableAPI(), "surface")
     return mat
+
+
+def _create_torus_mesh(stage, path, major_r, minor_r, segments=24, sides=12):
+    """Create a torus mesh prim at *path*. Ring lies in the XZ plane."""
+    from pxr import Gf, UsdGeom
+
+    points = []
+    for i in range(segments):
+        theta = 2.0 * math.pi * i / segments
+        cos_t, sin_t = math.cos(theta), math.sin(theta)
+        for j in range(sides):
+            phi = 2.0 * math.pi * j / sides
+            cos_p, sin_p = math.cos(phi), math.sin(phi)
+            x = (major_r + minor_r * cos_p) * cos_t
+            z = (major_r + minor_r * cos_p) * sin_t
+            y = minor_r * sin_p
+            points.append(Gf.Vec3f(x, y, z))
+
+    fvc, fvi = [], []
+    for i in range(segments):
+        ni = (i + 1) % segments
+        for j in range(sides):
+            nj = (j + 1) % sides
+            fvc.append(4)
+            fvi.extend([
+                i * sides + j,
+                ni * sides + j,
+                ni * sides + nj,
+                i * sides + nj,
+            ])
+
+    mesh = UsdGeom.Mesh.Define(stage, path)
+    mesh.CreatePointsAttr().Set(points)
+    mesh.CreateFaceVertexCountsAttr().Set(fvc)
+    mesh.CreateFaceVertexIndicesAttr().Set(fvi)
+    mesh.CreateSubdivisionSchemeAttr().Set("none")
+    return mesh
+
+
+def _circular_area(radius, n_sides=16, area_y=GROUND_OFFSET):
+    """Generate a flat circular fan mesh (points, fvc, fvi, normals)."""
+    from pxr import Gf
+
+    pts = []
+    for i in range(n_sides):
+        a = 2.0 * math.pi * i / n_sides
+        pts.append(Gf.Vec3f(radius * math.cos(a), area_y, radius * math.sin(a)))
+    center_idx = n_sides
+    pts.append(Gf.Vec3f(0, area_y, 0))
+
+    fvc = [3] * n_sides
+    fvi = []
+    for i in range(n_sides):
+        fvi.extend([i, center_idx, (i + 1) % n_sides])
+
+    normals = [Gf.Vec3f(0, 1, 0)] * (n_sides * 3)
+    return pts, fvc, fvi, normals
 
 
 def remove_all_incidents() -> int:
@@ -174,10 +236,11 @@ class IncidentPlacementService:
         width: Optional[float] = None,
         depth: Optional[float] = None,
         height: Optional[float] = None,
+        shape: Optional[str] = None,
     ) -> Optional[str]:
         try:
             import omni.usd
-            from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade
+            from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade, UsdPhysics
 
             stage = omni.usd.get_context().get_stage()
             if not stage:
@@ -192,11 +255,14 @@ class IncidentPlacementService:
             w = float(width) if width else DEFAULT_WIDTH
             d = float(depth) if depth else DEFAULT_DEPTH
             h = float(height) if height else DEFAULT_HEIGHT
+            shape_type = (shape or "cube").strip().lower()
+            if shape_type not in VALID_SHAPES:
+                shape_type = "cube"
 
             label_str = str(label) if label else "Incident"
             incident_name = f"Incident_{int(time.time() * 1000)}"
             incident_path = f"{self._parent_path}/{incident_name}"
-            box_path = f"{incident_path}/Box"
+            vis_path = f"{incident_path}/Shape"
             area_path = f"{incident_path}/Area"
             slot_name = _next_incident_slot(stage, self._parent_path)
 
@@ -214,7 +280,6 @@ class IncidentPlacementService:
                     if rp:
                         UsdGeom.Imageable(rp).MakeVisible()
 
-                # -- Incident group Xform (translated to world pos) --
                 stage.DefinePrim(incident_path, "Xform")
                 xform = UsdGeom.Xformable(stage.GetPrimAtPath(incident_path))
                 xform.ClearXformOpOrder()
@@ -223,47 +288,75 @@ class IncidentPlacementService:
                 stage.GetPrimAtPath(incident_path).CreateAttribute(
                     "incident:label", Sdf.ValueTypeNames.String).Set(label_str)
 
-                # -- Visible box (UsdGeom.Cube scaled to width × height × depth) --
-                cube = UsdGeom.Cube.Define(stage, box_path)
-                cube.GetSizeAttr().Set(1.0)
-                cube_xform = UsdGeom.Xformable(cube)
-                cube_xform.ClearXformOpOrder()
-                cube_xform.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble).Set(
-                    Gf.Vec3d(0, h * 0.3, 0))
-                cube_xform.AddScaleOp(UsdGeom.XformOp.PrecisionDouble).Set(
-                    Gf.Vec3d(w, h, d))
-                UsdGeom.Imageable(cube).MakeVisible()
-                box_prim = stage.GetPrimAtPath(box_path)
-                if box_prim and box_prim.IsValid():
-                    UsdShade.MaterialBindingAPI.Apply(box_prim)
-                    UsdShade.MaterialBindingAPI(box_prim).Bind(material)
-                    from pxr import UsdPhysics
-                    UsdPhysics.CollisionAPI.Apply(box_prim)
+                # ── Visual shape ──
+                is_round = shape_type in ("cone", "torus")
+                footprint_radius = max(w, d) / 2.0
 
-                # -- Flat NavMesh area mesh (local coords at ground level) --
-                area_y = GROUND_OFFSET
-                points = [
-                    Gf.Vec3f(-half_w, area_y, -half_d),
-                    Gf.Vec3f(half_w, area_y, -half_d),
-                    Gf.Vec3f(half_w, area_y, half_d),
-                    Gf.Vec3f(-half_w, area_y, half_d),
-                    Gf.Vec3f(0, area_y, 0),
-                ]
-                center_idx = 4
-                face_vertex_counts = [3, 3, 3, 3]
-                face_vertex_indices = [
-                    0, center_idx, 1,
-                    1, center_idx, 2,
-                    2, center_idx, 3,
-                    3, center_idx, 0,
-                ]
-                normals = [Gf.Vec3f(0, 1, 0)] * len(face_vertex_indices)
+                if shape_type == "cube":
+                    cube = UsdGeom.Cube.Define(stage, vis_path)
+                    cube.GetSizeAttr().Set(1.0)
+                    vis_xform = UsdGeom.Xformable(cube)
+                    vis_xform.ClearXformOpOrder()
+                    vis_xform.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble).Set(
+                        Gf.Vec3d(0, h * 0.3, 0))
+                    vis_xform.AddScaleOp(UsdGeom.XformOp.PrecisionDouble).Set(
+                        Gf.Vec3d(w, h, d))
+
+                elif shape_type == "cone":
+                    cone = UsdGeom.Cone.Define(stage, vis_path)
+                    cone.CreateRadiusAttr().Set(float(footprint_radius))
+                    cone.CreateHeightAttr().Set(float(h))
+                    cone.CreateAxisAttr().Set("Y")
+                    vis_xform = UsdGeom.Xformable(cone)
+                    vis_xform.ClearXformOpOrder()
+                    vis_xform.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble).Set(
+                        Gf.Vec3d(0, h * 0.5, 0))
+
+                elif shape_type == "torus":
+                    major_r = footprint_radius * 0.65
+                    minor_r = footprint_radius * 0.35
+                    torus_mesh = _create_torus_mesh(
+                        stage, vis_path, major_r, minor_r)
+                    vis_xform = UsdGeom.Xformable(torus_mesh)
+                    vis_xform.ClearXformOpOrder()
+                    vis_xform.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble).Set(
+                        Gf.Vec3d(0, minor_r + 2.0, 0))
+
+                vis_prim = stage.GetPrimAtPath(vis_path)
+                if vis_prim and vis_prim.IsValid():
+                    UsdGeom.Imageable(vis_prim).MakeVisible()
+                    UsdShade.MaterialBindingAPI.Apply(vis_prim)
+                    UsdShade.MaterialBindingAPI(vis_prim).Bind(material)
+                    UsdPhysics.CollisionAPI.Apply(vis_prim)
+
+                # ── Flat NavMesh area mesh ──
+                if is_round:
+                    points, fvc, fvi, normals = _circular_area(
+                        footprint_radius, n_sides=16)
+                else:
+                    area_y = GROUND_OFFSET
+                    points = [
+                        Gf.Vec3f(-half_w, area_y, -half_d),
+                        Gf.Vec3f(half_w, area_y, -half_d),
+                        Gf.Vec3f(half_w, area_y, half_d),
+                        Gf.Vec3f(-half_w, area_y, half_d),
+                        Gf.Vec3f(0, area_y, 0),
+                    ]
+                    center_idx = 4
+                    fvc = [3, 3, 3, 3]
+                    fvi = [
+                        0, center_idx, 1,
+                        1, center_idx, 2,
+                        2, center_idx, 3,
+                        3, center_idx, 0,
+                    ]
+                    normals = [Gf.Vec3f(0, 1, 0)] * len(fvi)
 
                 area_prim = stage.DefinePrim(area_path, "Mesh")
                 mesh = UsdGeom.Mesh(area_prim)
                 mesh.CreatePointsAttr().Set(points)
-                mesh.CreateFaceVertexCountsAttr().Set(face_vertex_counts)
-                mesh.CreateFaceVertexIndicesAttr().Set(face_vertex_indices)
+                mesh.CreateFaceVertexCountsAttr().Set(fvc)
+                mesh.CreateFaceVertexIndicesAttr().Set(fvi)
                 mesh.CreateNormalsAttr().Set(normals)
                 mesh.SetNormalsInterpolation(UsdGeom.Tokens.faceVarying)
                 mesh.CreateDoubleSidedAttr().Set(True)
@@ -277,7 +370,8 @@ class IncidentPlacementService:
                 area_prim.SetMetadata("apiSchemas", schemas)
                 area_prim.CreateAttribute("nav:area", Sdf.ValueTypeNames.String).Set(slot_name)
 
-            print(f"[INCIDENT] Created incident at {incident_path} (slot={slot_name}, {w:.0f}x{d:.0f}x{h:.0f})")
+            print(f"[INCIDENT] Created {shape_type} at {incident_path} "
+                  f"(slot={slot_name}, {w:.0f}x{d:.0f}x{h:.0f})")
             return incident_path
         except Exception as e:
             print(f"[INCIDENT] Error creating incident: {e}")

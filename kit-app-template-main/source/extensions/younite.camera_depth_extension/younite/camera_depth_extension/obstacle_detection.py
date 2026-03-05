@@ -13,9 +13,9 @@ This approach is independent of the capture camera:
   - **Real-world data** — sensor point cloud imported directly; no virtual
     camera re-cast is needed.
 
-Ghost footprints are projected onto the XZ ground plane, clustered into
-rectangles, and written as NavMesh-blocking area meshes on the navigation
-sublayer.
+Ghost footprints are projected onto the XZ ground plane, their convex hull
+is computed, and the resulting polygon is written as a NavMesh-blocking area
+mesh on the navigation sublayer.
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ CONTACT_RADIUS = 10.0        # sphere radius for overlap contact check
 # Clustering
 GRID_CELL_SIZE = 25.0        # cm — XZ clustering grid
 MIN_POINTS_PER_CLUSTER = 3
-AREA_MARGIN = 5.0            # cm — expand area beyond point bounds
+AREA_MARGIN = 5.0            # cm — expand hull outward from centroid
 
 # How many points before yielding to the event loop
 POINTS_PER_YIELD = 5000
@@ -100,18 +100,84 @@ def _raycast_floor_y(
     return None
 
 
+# ------------------------------------------------------------------
+# 2D convex hull (Andrew's monotone chain — pure numpy)
+# ------------------------------------------------------------------
+
+def _convex_hull_2d(points_xz: np.ndarray) -> np.ndarray:
+    """Compute the 2D convex hull of an Nx2 array of (x, z) points.
+
+    Returns an Mx2 array of hull vertices in counter-clockwise order.
+    Uses Andrew's monotone chain algorithm — O(n log n), no scipy needed.
+    """
+    order = np.lexsort((points_xz[:, 1], points_xz[:, 0]))
+    pts = points_xz[order]
+
+    n = len(pts)
+    if n <= 2:
+        return pts
+
+    def _cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    lower: list = []
+    for p in pts:
+        tp = (float(p[0]), float(p[1]))
+        while len(lower) >= 2 and _cross(lower[-2], lower[-1], tp) <= 0:
+            lower.pop()
+        lower.append(tp)
+
+    upper: list = []
+    for p in reversed(pts):
+        tp = (float(p[0]), float(p[1]))
+        while len(upper) >= 2 and _cross(upper[-2], upper[-1], tp) <= 0:
+            upper.pop()
+        upper.append(tp)
+
+    hull = lower[:-1] + upper[:-1]
+    return np.array(hull, dtype=np.float64)
+
+
+def _expand_hull(hull: np.ndarray, margin: float) -> np.ndarray:
+    """Push each hull vertex outward from the centroid by *margin* cm."""
+    if len(hull) < 3 or margin <= 0:
+        return hull
+
+    cx = float(np.mean(hull[:, 0]))
+    cz = float(np.mean(hull[:, 1]))
+
+    expanded = hull.copy()
+    for i in range(len(expanded)):
+        dx = expanded[i, 0] - cx
+        dz = expanded[i, 1] - cz
+        dist = (dx * dx + dz * dz) ** 0.5
+        if dist > 1e-6:
+            factor = margin / dist
+            expanded[i, 0] += dx * factor
+            expanded[i, 1] += dz * factor
+
+    return expanded
+
+
+# ------------------------------------------------------------------
+# Clustering with convex-hull footprints
+# ------------------------------------------------------------------
+
 def _cluster_ghost_footprints(
     ghost_points: np.ndarray,
-) -> List[Tuple[float, float, float, float, float]]:
-    """Grid-based clustering of ghost point XZ footprints.
+) -> list:
+    """Grid-based clustering → convex hull per cluster.
 
-    The grid is only used to group nearby points (BFS flood-fill).
-    The final bounding box is computed from *actual* point positions,
-    not from the grid cell boundaries, giving a tight fit.
+    The grid groups nearby ghost points via BFS flood-fill.  For each
+    cluster the 2D convex hull of the XZ footprint is computed and
+    expanded outward by ``AREA_MARGIN``.
 
-    Returns (center_x, center_z, half_w, half_d, min_y) per cluster.
-    ``min_y`` is the lowest Y of ghost points in the cluster, used as
-    a starting height for the floor raycast.
+    Returns a list of tuples:
+        (hull_xz, center_x, center_z, half_w, half_d, min_y)
+
+    *hull_xz* — Mx2 ndarray of convex-hull vertices (world XZ coords).
+    *half_w / half_d* — bounding-box half-extents (used for floor raycast).
+    *min_y* — lowest Y in the cluster (starting height for floor raycast).
     """
     if len(ghost_points) < MIN_POINTS_PER_CLUSTER:
         return []
@@ -155,27 +221,46 @@ def _cluster_ghost_footprints(
         if cluster:
             clusters.append(cluster)
 
-    bboxes: List[Tuple[float, float, float, float, float]] = []
+    results: list = []
     for cluster in clusters:
         point_indices: List[int] = []
         for cell in cluster:
             point_indices.extend(cells[cell])
         pts = ghost_points[point_indices]
-
-        x_min = float(np.min(pts[:, 0]))
-        x_max = float(np.max(pts[:, 0]))
-        z_min = float(np.min(pts[:, 2]))
-        z_max = float(np.max(pts[:, 2]))
         min_y = float(np.min(pts[:, 1]))
 
+        xz = pts[:, [0, 2]]
+        hull = _convex_hull_2d(xz)
+
+        if len(hull) < 3:
+            # Degenerate — fall back to a small rectangle
+            x_lo, x_hi = float(np.min(xz[:, 0])), float(np.max(xz[:, 0]))
+            z_lo, z_hi = float(np.min(xz[:, 1])), float(np.max(xz[:, 1]))
+            if x_hi - x_lo < 10:
+                mid = (x_lo + x_hi) * 0.5
+                x_lo, x_hi = mid - 5, mid + 5
+            if z_hi - z_lo < 10:
+                mid = (z_lo + z_hi) * 0.5
+                z_lo, z_hi = mid - 5, mid + 5
+            hull = np.array([
+                [x_lo, z_lo], [x_hi, z_lo],
+                [x_hi, z_hi], [x_lo, z_hi],
+            ], dtype=np.float64)
+
+        hull = _expand_hull(hull, AREA_MARGIN)
+
+        x_min = float(np.min(hull[:, 0]))
+        x_max = float(np.max(hull[:, 0]))
+        z_min = float(np.min(hull[:, 1]))
+        z_max = float(np.max(hull[:, 1]))
         center_x = (x_min + x_max) * 0.5
         center_z = (z_min + z_max) * 0.5
-        half_w = (x_max - x_min) * 0.5 + AREA_MARGIN
-        half_d = (z_max - z_min) * 0.5 + AREA_MARGIN
+        half_w = (x_max - x_min) * 0.5
+        half_d = (z_max - z_min) * 0.5
 
-        bboxes.append((center_x, center_z, half_w, half_d, min_y))
+        results.append((hull, center_x, center_z, half_w, half_d, min_y))
 
-    return bboxes[:MAX_OBSTACLE_SLOTS]
+    return results[:MAX_OBSTACLE_SLOTS]
 
 
 def _ensure_obstacle_material(stage, layer):
@@ -216,6 +301,9 @@ async def detect_and_create_areas(
     overlap-sphere query checks whether collision geometry still exists
     at that position.  Points with no overlapping geometry are ghosts —
     objects present in the point cloud but absent from the virtual model.
+
+    Ghost clusters are projected onto the XZ ground plane and their convex
+    hull is used as the NavMesh obstacle area polygon.
 
     Returns the number of obstacle areas created.
     """
@@ -275,12 +363,12 @@ async def detect_and_create_areas(
 
     ghost_arr = np.array(ghost_list, dtype=np.float32)
 
-    bboxes = _cluster_ghost_footprints(ghost_arr)
-    if not bboxes:
+    footprints = _cluster_ghost_footprints(ghost_arr)
+    if not footprints:
         print("[camera_depth] Ghost points too scattered to cluster")
         return 0
 
-    print(f"[camera_depth] Clustered into {len(bboxes)} obstacle area(s)")
+    print(f"[camera_depth] Clustered into {len(footprints)} obstacle area(s)")
 
     # -- Remove existing obstacle areas --
     remove_obstacle_areas()
@@ -300,7 +388,7 @@ async def detect_and_create_areas(
         if not parent or not parent.IsValid():
             stage.DefinePrim(OBSTACLES_PARENT_PATH, "Xform")
 
-        for i, (cx, cz, half_w, half_d, cluster_min_y) in enumerate(bboxes):
+        for i, (hull_xz, cx, cz, half_w, half_d, cluster_min_y) in enumerate(footprints):
             slot_name = _next_obstacle_slot(used_slots)
             if not slot_name:
                 break
@@ -321,27 +409,28 @@ async def detect_and_create_areas(
             xform.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble).Set(
                 Gf.Vec3d(cx, gy, cz))
 
+            # ── Build fan mesh from convex-hull polygon ──
+            n_hull = len(hull_xz)
             area_y = GROUND_OFFSET
-            points = [
-                Gf.Vec3f(-half_w, area_y, -half_d),
-                Gf.Vec3f(half_w, area_y, -half_d),
-                Gf.Vec3f(half_w, area_y, half_d),
-                Gf.Vec3f(-half_w, area_y, half_d),
-                Gf.Vec3f(0, area_y, 0),
-            ]
-            center_idx = 4
-            face_vertex_counts = [3, 3, 3, 3]
-            face_vertex_indices = [
-                0, center_idx, 1,
-                1, center_idx, 2,
-                2, center_idx, 3,
-                3, center_idx, 0,
-            ]
-            normals = [Gf.Vec3f(0, 1, 0)] * len(face_vertex_indices)
+
+            mesh_points = []
+            for hx, hz in hull_xz:
+                mesh_points.append(
+                    Gf.Vec3f(float(hx - cx), area_y, float(hz - cz)))
+            center_idx = n_hull
+            mesh_points.append(Gf.Vec3f(0, area_y, 0))
+
+            face_vertex_counts = [3] * n_hull
+            face_vertex_indices = []
+            for j in range(n_hull):
+                face_vertex_indices.extend(
+                    [j, center_idx, (j + 1) % n_hull])
+
+            normals = [Gf.Vec3f(0, 1, 0)] * (n_hull * 3)
 
             area_prim = stage.DefinePrim(area_path, "Mesh")
             mesh = UsdGeom.Mesh(area_prim)
-            mesh.CreatePointsAttr().Set(points)
+            mesh.CreatePointsAttr().Set(mesh_points)
             mesh.CreateFaceVertexCountsAttr().Set(face_vertex_counts)
             mesh.CreateFaceVertexIndicesAttr().Set(face_vertex_indices)
             mesh.CreateNormalsAttr().Set(normals)
@@ -358,7 +447,8 @@ async def detect_and_create_areas(
             area_prim.CreateAttribute("nav:area", Sdf.ValueTypeNames.String).Set(slot_name)
 
             print(f"[camera_depth] Created area {obstacle_path} "
-                  f"(slot={slot_name}, {half_w * 2:.0f}x{half_d * 2:.0f} cm, "
+                  f"(slot={slot_name}, {n_hull}-vertex hull, "
+                  f"~{half_w * 2:.0f}x{half_d * 2:.0f} cm, "
                   f"center=({cx:.1f}, {cz:.1f}), floorY={gy:.1f})")
             count += 1
 

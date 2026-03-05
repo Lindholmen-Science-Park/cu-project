@@ -10,6 +10,7 @@ export function useControlHandlers() {
     const [incidentPlacementEnabled, setIncidentPlacementEnabled] = useState(false);
     const [nextClickPlacesIncident, setNextClickPlacesIncident] = useState(false);
     const [incidentSizePreset, setIncidentSizePreset] = useState<'1x1' | '2x2' | '2x1'>('1x1');
+    const [incidentShape, setIncidentShape] = useState<'cube' | 'cone' | 'torus'>('cube');
     const [poiMarkersVisible, setPoiMarkersVisible] = useState(false);
     const [peopleVisible, setPeopleVisible] = useState(false);
     const [npcTestActive, setNpcTestActive] = useState(false);
@@ -107,6 +108,7 @@ export function useControlHandlers() {
         markerPlacementEnabled, nextClickPlacesMarker,
         incidentPlacementEnabled, nextClickPlacesIncident,
         incidentSizePreset, setIncidentSizePreset,
+        incidentShape, setIncidentShape,
         poiMarkersVisible, peopleVisible, setPeopleVisible,
         npcTestActive, setNpcTestActive,
         maintenanceBotsActive, setMaintenanceBotsActive,
