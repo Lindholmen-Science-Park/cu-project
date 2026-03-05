@@ -293,6 +293,7 @@
     endTimeCode = 3600
     metersPerUnit = 0.01
     subLayers = [
+        @./sublayers/restroom_layer.usda@,
         @./sublayers/sensor_layer.usda@,
         @./sublayers/material_edit_layer.usda@,
         @./sublayers/heatmap_layer.usda@,

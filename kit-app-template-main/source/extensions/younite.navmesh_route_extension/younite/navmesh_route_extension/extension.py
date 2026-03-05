@@ -472,7 +472,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
 
             _observe("seatLayoutChange", _on_seat_layout_change)
 
-            # ── Route measure + exits ──
+            # ── Route measure + POI routes (exits, restrooms, etc.) ──
 
             def _on_route_measure_set(evt):
                 try:
@@ -482,7 +482,25 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 except Exception as e:
                     print(f"[navmesh_route] routeMeasureSet failed: {e}")
 
-            def _discover_exit_points():
+            POI_CONFIGS = {
+                "exit": {
+                    "prefix": "exit_point_",
+                    "max_results": 5,
+                },
+                "restroom": {
+                    "prefix": "toilet_",
+                    "max_results": 10,
+                    "filter_prefixes": {
+                        "accessible": "toilet_accessible_",
+                        "men": "toilet_men_",
+                        "women": "toilet_women_",
+                        "baby_care": "toilet_baby_",
+                    },
+                },
+            }
+
+            def _discover_pois(prefix, filter_prefixes=None, active_filters=None):
+                """Discover /World prims by name prefix, optionally filtered by sub-prefixes."""
                 try:
                     import omni.usd
                     ctx = omni.usd.get_context()
@@ -492,30 +510,36 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     world_prim = stage.GetPrimAtPath("/World")
                     if not world_prim or not world_prim.IsValid():
                         return []
+                    allowed_prefixes = None
+                    if active_filters and filter_prefixes:
+                        allowed_prefixes = [filter_prefixes[f] for f in active_filters if f in filter_prefixes]
                     refs = []
                     for child in world_prim.GetChildren():
                         name = child.GetName()
-                        if name.startswith("exit_point_") and child.IsValid():
-                            refs.append(child.GetPath().pathString)
+                        if not name.startswith(prefix) or not child.IsValid():
+                            continue
+                        if allowed_prefixes and not any(name.startswith(p) for p in allowed_prefixes):
+                            continue
+                        refs.append(child.GetPath().pathString)
                     refs.sort()
                     return refs
                 except Exception as e:
-                    print(f"[navmesh_route] _discover_exit_points error: {e}")
+                    print(f"[navmesh_route] _discover_pois error: {e}")
                     return []
 
-            MAX_EXIT_ROUTES = 5
-
             def _on_routes_to_exits_request(evt):
+                """Backward-compatible exit route handler, delegates to generic POI discovery."""
                 try:
                     payload = normalize_event_payload(getattr(evt, "payload", None) or {})
                     exit_refs = payload.get("exitRefs") or payload.get("exit_refs") or []
                     if not isinstance(exit_refs, (list, tuple)):
                         exit_refs = [exit_refs]
                     if not exit_refs:
-                        exit_refs = _discover_exit_points()
+                        cfg = POI_CONFIGS["exit"]
+                        exit_refs = _discover_pois(cfg["prefix"])
                     from younite.messaging_core_extension.message_utils import dispatch_to_events2
                     results = self._svc.compute_routes_to_exits(list(exit_refs))
-                    dispatch_to_events2("navmeshRoutesToExitsResult", {"results": results[:MAX_EXIT_ROUTES]})
+                    dispatch_to_events2("navmeshRoutesToExitsResult", {"results": results[:POI_CONFIGS["exit"]["max_results"]]})
                 except Exception as e:
                     print(f"[navmesh_route] navmeshRoutesToExitsRequest failed: {e}")
                     try:
@@ -524,8 +548,45 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     except Exception:
                         pass
 
+            def _on_routes_to_pois_request(evt):
+                """Generic POI route handler. Payload: { poiType, filters? }"""
+                try:
+                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    poi_type = payload.get("poiType") or payload.get("poi_type") or ""
+                    filters = payload.get("filters") or []
+                    if not isinstance(filters, (list, tuple)):
+                        filters = [filters]
+                    cfg = POI_CONFIGS.get(poi_type)
+                    if not cfg:
+                        from younite.messaging_core_extension.message_utils import dispatch_to_events2
+                        dispatch_to_events2("navmeshRoutesToPoisResult", {
+                            "poiType": poi_type, "results": [], "error": f"Unknown poiType: {poi_type}"
+                        })
+                        return
+                    refs = _discover_pois(
+                        cfg["prefix"],
+                        filter_prefixes=cfg.get("filter_prefixes"),
+                        active_filters=filters if filters else None,
+                    )
+                    from younite.messaging_core_extension.message_utils import dispatch_to_events2
+                    results = self._svc.compute_routes_to_exits(list(refs))
+                    max_results = cfg.get("max_results", 10)
+                    dispatch_to_events2("navmeshRoutesToPoisResult", {
+                        "poiType": poi_type, "results": results[:max_results]
+                    })
+                except Exception as e:
+                    print(f"[navmesh_route] navmeshRoutesToPoisRequest failed: {e}")
+                    try:
+                        from younite.messaging_core_extension.message_utils import dispatch_to_events2
+                        dispatch_to_events2("navmeshRoutesToPoisResult", {
+                            "poiType": payload.get("poiType", ""), "results": [], "error": str(e)
+                        })
+                    except Exception:
+                        pass
+
             _observe("routeMeasureSet", _on_route_measure_set)
             _observe("navmeshRoutesToExitsRequest", _on_routes_to_exits_request)
+            _observe("navmeshRoutesToPoisRequest", _on_routes_to_pois_request)
 
         except Exception as e:
             print(f"[navmesh_route] subscribe failed: {e}")

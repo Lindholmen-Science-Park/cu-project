@@ -9,14 +9,18 @@ interface PlacementButtonsProps {
     onAddIncidentClick: () => void;
     incidentSizePreset: '1x1' | '2x2' | '2x1';
     onIncidentSizePresetChange: (preset: '1x1' | '2x2' | '2x1') => void;
+    incidentShape: 'cube' | 'cone' | 'torus';
+    onIncidentShapeChange: (shape: 'cube' | 'cone' | 'torus') => void;
 }
 
 const INCIDENT_SIZES = [['1x1', '1\u00D71m'], ['2x2', '2\u00D72m'], ['2x1', '2\u00D71m']] as const;
+const INCIDENT_SHAPES = [['cube', '\u25A0 Cube'], ['cone', '\u25B2 Cone'], ['torus', '\u25CB Torus']] as const;
 
 const PlacementButtons: React.FC<PlacementButtonsProps> = ({
     markerPlacementEnabled, nextClickPlacesMarker, onAddMarkerClick,
     incidentPlacementEnabled, nextClickPlacesIncident, onAddIncidentClick,
     incidentSizePreset, onIncidentSizePresetChange,
+    incidentShape, onIncidentShapeChange,
 }) => {
     if (!markerPlacementEnabled && !incidentPlacementEnabled) return null;
 
@@ -73,6 +77,29 @@ const PlacementButtons: React.FC<PlacementButtonsProps> = ({
                     >
                         {nextClickPlacesIncident ? '\uD83D\uDEA7 Click ground to place incident' : '\uD83D\uDEA7 Add incident'}
                     </button>
+                    <div style={{ display: 'flex', gap: 4 }}>
+                        {INCIDENT_SHAPES.map(([key, label]) => (
+                            <button
+                                key={key}
+                                type="button"
+                                onClick={() => onIncidentShapeChange(key as 'cube' | 'cone' | 'torus')}
+                                style={{
+                                    flex: 1,
+                                    padding: '5px 0',
+                                    fontSize: 12,
+                                    fontWeight: incidentShape === key ? 700 : 500,
+                                    color: '#fff',
+                                    backgroundColor: incidentShape === key ? 'rgba(230, 140, 0, 0.7)' : 'rgba(0, 0, 0, 0.7)',
+                                    border: incidentShape === key ? '1px solid #e68c00' : '1px solid rgba(255,255,255,0.15)',
+                                    borderRadius: 6,
+                                    cursor: 'pointer',
+                                    transition: 'all 0.15s ease',
+                                }}
+                            >
+                                {label}
+                            </button>
+                        ))}
+                    </div>
                     <div style={{ display: 'flex', gap: 4 }}>
                         {INCIDENT_SIZES.map(([key, label]) => (
                             <button

@@ -1,5 +1,5 @@
 import { useCallback, useRef } from 'react';
-import { shouldLogEvent, sendMessage, RouteMeasure, ExitResult, CameraDataStats, CameraDepthStatus } from '../streamConstants';
+import { shouldLogEvent, sendMessage, RouteMeasure, ExitResult, PoiResult, CameraDataStats, CameraDepthStatus } from '../streamConstants';
 import { InteractionPointDef, InteractionBehavior, NavigationSpot } from '../../ui/UIControls';
 import { UiInteractionBoxesUpdate } from '../../ui/interactionBoxes/InteractionBoxesOverlay';
 import { playTriggerSound } from '../../ui/triggerSounds';
@@ -38,6 +38,10 @@ export interface EventStateSetters {
     setActiveExitRouteId: React.Dispatch<React.SetStateAction<string | null>>;
     setMovingToExitId: React.Dispatch<React.SetStateAction<string | null>>;
     lastExitPrimPathRef: React.MutableRefObject<string | null>;
+    setRestroomResults: React.Dispatch<React.SetStateAction<PoiResult[]>>;
+    setActiveRestroomRouteId: React.Dispatch<React.SetStateAction<string | null>>;
+    setMovingToRestroomId: React.Dispatch<React.SetStateAction<string | null>>;
+    lastRestroomPrimPathRef: React.MutableRefObject<string | null>;
     setTriggerZoneNotification: React.Dispatch<React.SetStateAction<{ message: string; zoneType: string } | null>>;
     triggerZoneTimerRef: React.MutableRefObject<number | null>;
     sceneLoadingRef: React.MutableRefObject<boolean>;
@@ -60,6 +64,7 @@ export function useCustomEventHandler(setters: EventStateSetters) {
         setCameraDataCalcActive, setCameraDataCalcBaking,
         setSoundDataCalcActive, setSoundDataCalcBaking,
         setActiveExitRouteId, setMovingToExitId, lastExitPrimPathRef,
+        setRestroomResults, setActiveRestroomRouteId, setMovingToRestroomId, lastRestroomPrimPathRef,
         setTriggerZoneNotification, triggerZoneTimerRef,
         sceneLoadingRef, navigationSpotsRef,
     } = setters;
@@ -97,6 +102,11 @@ export function useCustomEventHandler(setters: EventStateSetters) {
                     setMovingToExitId(null);
                     lastExitPrimPathRef.current = null;
                 }
+                if (rid === 'restroom_nav') {
+                    setActiveRestroomRouteId(null);
+                    setMovingToRestroomId(null);
+                    lastRestroomPrimPathRef.current = null;
+                }
             }
         }
 
@@ -123,6 +133,24 @@ export function useCustomEventHandler(setters: EventStateSetters) {
         if (event.event_type === 'navmeshRoutesToExitsResult') {
             const p = event.payload || {};
             setExitsResults(Array.isArray(p.results) ? p.results : []);
+        }
+
+        if (event.event_type === 'navmeshRoutesToPoisResult') {
+            const p = event.payload || {};
+            const poiType = String(p.poiType || '');
+            const results = Array.isArray(p.results) ? p.results : [];
+            if (poiType === 'restroom') {
+                setRestroomResults(results.map((r: any) => ({
+                    poiRef: r.exitRef ?? r.poiRef ?? '',
+                    poiId: r.exitId ?? r.poiId ?? '',
+                    success: r.success === true,
+                    error: r.error,
+                    distanceMetersBase: Number(r.distanceMetersBase) || 0,
+                    estimatedTimeSecondsBase: Number(r.estimatedTimeSecondsBase) || 0,
+                    distanceMetersActual: Number(r.distanceMetersActual) || 0,
+                    estimatedTimeSecondsActual: Number(r.estimatedTimeSecondsActual) || 0,
+                })));
+            }
         }
 
         if (event.event_type === 'seatNavigateResult') {
@@ -263,6 +291,45 @@ export function useCustomEventHandler(setters: EventStateSetters) {
                             try {
                                 sendMessage('navmeshRouteCalculate', {
                                     routeId: 'exit_nav',
+                                    startpointPath: '/World/PlayerCharacter',
+                                    endpointPath: primPath,
+                                    drawPath: true,
+                                    enablePeriodicRecalc: true,
+                                    startUseGround: true,
+                                });
+                            } catch {}
+                        }
+                    }
+                    try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player' }); } catch {}
+                    return null;
+                });
+            }
+
+            // Restroom auto-move
+            if (rid === 'restroom_nav') {
+                setMovingToRestroomId((prev) => {
+                    if (!prev) return prev;
+                    if (reason === 'arrived') {
+                        try { sendMessage('navmeshRouteStop', { routeId: 'restroom_nav' }); } catch {}
+                        setActiveRestroomRouteId(null);
+                        const arrivedPath = lastRestroomPrimPathRef.current;
+                        lastRestroomPrimPathRef.current = null;
+                        playTriggerSound('arrival');
+                        const restroomName = arrivedPath
+                            ? arrivedPath.replace(/^.*\/toilet_/, '').replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase())
+                            : 'restroom';
+                        if (triggerZoneTimerRef.current) window.clearTimeout(triggerZoneTimerRef.current);
+                        setTriggerZoneNotification({ message: `You have arrived at ${restroomName}`, zoneType: 'navigation_arrival' });
+                        triggerZoneTimerRef.current = window.setTimeout(() => {
+                            setTriggerZoneNotification(null);
+                            triggerZoneTimerRef.current = null;
+                        }, 5000);
+                    } else {
+                        const primPath = lastRestroomPrimPathRef.current;
+                        if (primPath) {
+                            try {
+                                sendMessage('navmeshRouteCalculate', {
+                                    routeId: 'restroom_nav',
                                     startpointPath: '/World/PlayerCharacter',
                                     endpointPath: primPath,
                                     drawPath: true,
@@ -419,6 +486,7 @@ export function useCustomEventHandler(setters: EventStateSetters) {
         setCameraDataCalcActive, setCameraDataCalcBaking,
         setSoundDataCalcActive, setSoundDataCalcBaking,
         setActiveExitRouteId, setMovingToExitId, lastExitPrimPathRef,
+        setRestroomResults, setActiveRestroomRouteId, setMovingToRestroomId, lastRestroomPrimPathRef,
         setTriggerZoneNotification, triggerZoneTimerRef,
         sceneLoadingRef, navigationSpotsRef,
     ]);

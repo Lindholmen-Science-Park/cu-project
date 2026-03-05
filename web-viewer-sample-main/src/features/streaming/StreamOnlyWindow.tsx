@@ -22,6 +22,7 @@ import { InteractionBoxesOverlay } from '../ui/interactionBoxes/InteractionBoxes
 
 import { FIXED_CAMERAS } from './streamConstants';
 import ExitsWidget from './widgets/ExitsWidget';
+import RestroomWidget from './widgets/RestroomWidget';
 import SeatNavigateWidget from './widgets/SeatNavigateWidget';
 import CameraPathfindingWidget from './widgets/CameraPathfindingWidget';
 import SoundCostWidget from './widgets/SoundCostWidget';
@@ -94,6 +95,10 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         setActiveExitRouteId: nav.setActiveExitRouteId,
         setMovingToExitId: nav.setMovingToExitId,
         lastExitPrimPathRef: nav.lastExitPrimPathRef,
+        setRestroomResults: nav.setRestroomResults,
+        setActiveRestroomRouteId: nav.setActiveRestroomRouteId,
+        setMovingToRestroomId: nav.setMovingToRestroomId,
+        lastRestroomPrimPathRef: nav.lastRestroomPrimPathRef,
         setTriggerZoneNotification: ctrl.setTriggerZoneNotification,
         triggerZoneTimerRef: ctrl.triggerZoneTimerRef,
         sceneLoadingRef: stream.sceneLoadingRef,
@@ -166,6 +171,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 onAddIncidentClick={ctrl.handleAddIncidentClick}
                 incidentSizePreset={ctrl.incidentSizePreset}
                 onIncidentSizePresetChange={ctrl.setIncidentSizePreset}
+                incidentShape={ctrl.incidentShape}
+                onIncidentShapeChange={ctrl.setIncidentShape}
             />
 
             <div id="streamonly-wrapper" style={{ width: '100vw', height: '100vh', visibility: stream.streamReady ? 'visible' : 'hidden', position: 'absolute', top: 0, left: 0 }}>
@@ -180,6 +187,25 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                         onExitClick={nav.handleExitClick}
                         onExitMoveStart={nav.handleExitMoveStart}
                         onExitMoveStop={nav.handleExitMoveStop}
+                    />
+                )}
+
+                {/* Restroom widget */}
+                {nav.restroomWidgetOpen && (
+                    <RestroomWidget
+                        results={nav.restroomResults}
+                        activeRouteId={nav.activeRestroomRouteId}
+                        movingToId={nav.movingToRestroomId}
+                        onClose={nav.handleRestroomWidgetClose}
+                        onRefresh={nav.handleRestroomWidgetRefresh}
+                        onItemClick={nav.handleRestroomClick}
+                        onMoveStart={nav.handleRestroomMoveStart}
+                        onMoveStop={nav.handleRestroomMoveStop}
+                        onFilterChange={nav.handleRestroomFilterChange}
+                        avoidCrowds={nav.avoidCrowds}
+                        avoidNoise={nav.avoidNoise}
+                        onAvoidCrowdsToggle={nav.handleAvoidCrowdsToggle}
+                        onAvoidNoiseToggle={nav.handleAvoidNoiseToggle}
                     />
                 )}
 
@@ -276,6 +302,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     routeMeasureEnabled={nav.routeMeasureEnabled}
                     onRouteMeasureToggle={nav.handleRouteMeasureToggle}
                     onCalculateRoutesToExits={nav.handleCalculateRoutesToExits}
+                    onOpenRestroomWidget={nav.handleOpenRestroomWidget}
                     routeMeasureByRouteId={nav.routeMeasureByRouteId}
                     onRefreshRouteMeasure={nav.handleRefreshRouteMeasure}
                     onSceneSwitch={handleSceneSwitch}
@@ -376,6 +403,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     nextClickPlacesMarker={ctrl.nextClickPlacesMarker}
                     nextClickPlacesIncident={ctrl.nextClickPlacesIncident}
                     incidentSizePreset={ctrl.incidentSizePreset}
+                    incidentShape={ctrl.incidentShape}
                     onMarkerClickConsumed={ctrl.handleMarkerClickConsumed}
                     onIncidentClickConsumed={ctrl.handleIncidentClickConsumed}
                     pointClickEnabled={ctrl.controlMode === 'pointClick'}

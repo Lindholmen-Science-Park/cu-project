@@ -1,21 +1,21 @@
 """
-Obstacle detection by comparing a camera depth point cloud to the live virtual scene.
+Obstacle detection by checking point cloud data against the virtual model.
 
-For each captured point, re-casts a ray from the camera position towards the
-point through the current virtual scene.  If the ray still hits at (or very
-near) the original point position the geometry is unchanged — skip it.  If
-the ray misses or lands far from the original position, the geometry was
-removed (or never existed in the virtual model) — that is a "ghost point"
-representing a real-world obstacle.
+Every captured point sits on a surface at the time of capture.  For each
+point a small PhysX overlap-sphere query checks whether collision geometry
+still exists at that position.  Points that overlap model geometry are
+known — they match the existing virtual scene.  Points with no overlapping
+geometry are "ghost points" — they represent real-world obstacles that the
+virtual model does not contain.
 
-This approach works identically for:
-  - **Test data** (virtual capture → remove object → detect ghost)
-  - **Real-world data** (sensor point cloud → compare against virtual model
-    using a virtual camera at the same physical position)
+This approach is independent of the capture camera:
+  - **Test data** — virtual capture → remove object → detect ghost
+  - **Real-world data** — sensor point cloud imported directly; no virtual
+    camera re-cast is needed.
 
-Ghost footprints are projected onto the XZ ground plane, clustered into
-rectangles, and written as NavMesh-blocking area meshes on the navigation
-sublayer.
+Ghost footprints are projected onto the XZ ground plane, their convex hull
+is computed, and the resulting polygon is written as a NavMesh-blocking area
+mesh on the navigation sublayer.
 """
 
 from __future__ import annotations
@@ -32,16 +32,16 @@ OBSTACLES_PARENT_PATH = "/World/CameraDepthObstacles"
 MAX_OBSTACLE_SLOTS = 10
 GROUND_OFFSET = 0.5          # flat mesh sits 0.5 cm above ground
 
-# Ghost detection threshold (cm, matching stage units)
-MATCH_TOLERANCE = 20.0       # re-cast hit within this of stored point → still exists
-MAX_RAY_DISTANCE = 100_000.0 # 1 km
+# Overlap check (cm, matching stage units)
+CONTACT_RADIUS = 10.0        # sphere radius for overlap contact check
 
 # Clustering
-GRID_CELL_SIZE = 50.0        # cm — XZ clustering grid
+GRID_CELL_SIZE = 25.0        # cm — XZ clustering grid
 MIN_POINTS_PER_CLUSTER = 3
+AREA_MARGIN = 5.0            # cm — expand hull outward from centroid
 
-# How many raycasts before yielding to the event loop
-RAYS_PER_YIELD = 5000
+# How many points before yielding to the event loop
+POINTS_PER_YIELD = 5000
 
 
 # ------------------------------------------------------------------
@@ -66,25 +66,118 @@ def _next_obstacle_slot(used: set) -> Optional[str]:
     return None
 
 
-def _raycast_floor_y(cx: float, cz: float, start_y: float) -> Optional[float]:
-    """Cast a ray straight down from (cx, start_y, cz) and return hit Y."""
+def _raycast_floor_y(
+    cx: float, cz: float, start_y: float,
+    half_w: float = 0.0, half_d: float = 0.0,
+) -> Optional[float]:
+    """Cast downward rays at the center (and corners if large enough) and
+    return the median hit Y.  Uses a short max distance (200 cm) so the
+    ray finds the floor directly below rather than a far-away surface."""
     sq = omni.physx.get_physx_scene_query_interface()
-    origin = _carb_c.Float3(cx, start_y, cz)
     direction = _carb_c.Float3(0.0, -1.0, 0.0)
-    hit = sq.raycast_closest(origin, direction, float(MAX_RAY_DISTANCE), True)
-    if hit and hit.get("hit", False):
-        pos = hit.get("position")
-        if pos is not None:
-            return float(pos[1])
+    max_dist = 200.0
+
+    samples = [(cx, cz)]
+    if half_w > 10.0 and half_d > 10.0:
+        iw, id_ = half_w * 0.6, half_d * 0.6
+        samples += [
+            (cx - iw, cz - id_), (cx + iw, cz - id_),
+            (cx - iw, cz + id_), (cx + iw, cz + id_),
+        ]
+
+    hits: List[float] = []
+    for sx, sz in samples:
+        origin = _carb_c.Float3(sx, start_y, sz)
+        hit = sq.raycast_closest(origin, direction, max_dist, True)
+        if hit and hit.get("hit", False):
+            pos = hit.get("position")
+            if pos is not None:
+                hits.append(float(pos[1]))
+
+    if hits:
+        hits.sort()
+        return hits[len(hits) // 2]
     return None
 
 
+# ------------------------------------------------------------------
+# 2D convex hull (Andrew's monotone chain — pure numpy)
+# ------------------------------------------------------------------
+
+def _convex_hull_2d(points_xz: np.ndarray) -> np.ndarray:
+    """Compute the 2D convex hull of an Nx2 array of (x, z) points.
+
+    Returns an Mx2 array of hull vertices in counter-clockwise order.
+    Uses Andrew's monotone chain algorithm — O(n log n), no scipy needed.
+    """
+    order = np.lexsort((points_xz[:, 1], points_xz[:, 0]))
+    pts = points_xz[order]
+
+    n = len(pts)
+    if n <= 2:
+        return pts
+
+    def _cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    lower: list = []
+    for p in pts:
+        tp = (float(p[0]), float(p[1]))
+        while len(lower) >= 2 and _cross(lower[-2], lower[-1], tp) <= 0:
+            lower.pop()
+        lower.append(tp)
+
+    upper: list = []
+    for p in reversed(pts):
+        tp = (float(p[0]), float(p[1]))
+        while len(upper) >= 2 and _cross(upper[-2], upper[-1], tp) <= 0:
+            upper.pop()
+        upper.append(tp)
+
+    hull = lower[:-1] + upper[:-1]
+    return np.array(hull, dtype=np.float64)
+
+
+def _expand_hull(hull: np.ndarray, margin: float) -> np.ndarray:
+    """Push each hull vertex outward from the centroid by *margin* cm."""
+    if len(hull) < 3 or margin <= 0:
+        return hull
+
+    cx = float(np.mean(hull[:, 0]))
+    cz = float(np.mean(hull[:, 1]))
+
+    expanded = hull.copy()
+    for i in range(len(expanded)):
+        dx = expanded[i, 0] - cx
+        dz = expanded[i, 1] - cz
+        dist = (dx * dx + dz * dz) ** 0.5
+        if dist > 1e-6:
+            factor = margin / dist
+            expanded[i, 0] += dx * factor
+            expanded[i, 1] += dz * factor
+
+    return expanded
+
+
+# ------------------------------------------------------------------
+# Clustering with convex-hull footprints
+# ------------------------------------------------------------------
+
 def _cluster_ghost_footprints(
     ghost_points: np.ndarray,
-) -> List[Tuple[float, float, float, float]]:
-    """Grid-based clustering of ghost point XZ footprints.
+) -> list:
+    """Grid-based clustering → convex hull per cluster.
 
-    Returns (center_x, center_z, half_w, half_d) per cluster.
+    The grid groups nearby ghost points via BFS flood-fill.  For each
+    cluster the 2D convex hull of the XZ footprint is computed and
+    expanded outward by ``AREA_MARGIN``.
+
+    Returns a list of tuples:
+        (hull_xz, center_x, center_z, half_w, half_d, min_y)
+
+    *hull_xz* — Mx2 ndarray of convex-hull vertices (world XZ coords).
+    *half_w / half_d* — bounding-box half-extents (used for floor raycast).
+    *min_y* — lowest Y in the cluster (starting height for floor raycast).
     """
     if len(ghost_points) < MIN_POINTS_PER_CLUSTER:
         return []
@@ -95,18 +188,18 @@ def _cluster_ghost_footprints(
     cell_x = np.floor(xs / GRID_CELL_SIZE).astype(int)
     cell_z = np.floor(zs / GRID_CELL_SIZE).astype(int)
 
-    cells: Dict[Tuple[int, int], int] = {}
-    for cx, cz in zip(cell_x, cell_z):
-        key = (int(cx), int(cz))
-        cells[key] = cells.get(key, 0) + 1
+    cells: Dict[Tuple[int, int], List[int]] = {}
+    for idx, (cx_i, cz_i) in enumerate(zip(cell_x, cell_z)):
+        key = (int(cx_i), int(cz_i))
+        cells.setdefault(key, []).append(idx)
 
-    occupied = {k for k, v in cells.items() if v >= MIN_POINTS_PER_CLUSTER}
+    occupied = {k for k, v in cells.items() if len(v) >= MIN_POINTS_PER_CLUSTER}
     if not occupied:
-        occupied = {k for k, v in cells.items() if v >= 1}
+        occupied = {k for k, v in cells.items() if len(v) >= 1}
     if not occupied:
         return []
 
-    # BFS to merge adjacent cells into rectangular clusters
+    # BFS to merge adjacent cells into clusters
     visited: set = set()
     clusters: List[set] = []
     for cell in occupied:
@@ -128,21 +221,46 @@ def _cluster_ghost_footprints(
         if cluster:
             clusters.append(cluster)
 
-    bboxes: List[Tuple[float, float, float, float]] = []
+    results: list = []
     for cluster in clusters:
-        x_indices = [c[0] for c in cluster]
-        z_indices = [c[1] for c in cluster]
-        x_min = min(x_indices) * GRID_CELL_SIZE
-        x_max = (max(x_indices) + 1) * GRID_CELL_SIZE
-        z_min = min(z_indices) * GRID_CELL_SIZE
-        z_max = (max(z_indices) + 1) * GRID_CELL_SIZE
+        point_indices: List[int] = []
+        for cell in cluster:
+            point_indices.extend(cells[cell])
+        pts = ghost_points[point_indices]
+        min_y = float(np.min(pts[:, 1]))
+
+        xz = pts[:, [0, 2]]
+        hull = _convex_hull_2d(xz)
+
+        if len(hull) < 3:
+            # Degenerate — fall back to a small rectangle
+            x_lo, x_hi = float(np.min(xz[:, 0])), float(np.max(xz[:, 0]))
+            z_lo, z_hi = float(np.min(xz[:, 1])), float(np.max(xz[:, 1]))
+            if x_hi - x_lo < 10:
+                mid = (x_lo + x_hi) * 0.5
+                x_lo, x_hi = mid - 5, mid + 5
+            if z_hi - z_lo < 10:
+                mid = (z_lo + z_hi) * 0.5
+                z_lo, z_hi = mid - 5, mid + 5
+            hull = np.array([
+                [x_lo, z_lo], [x_hi, z_lo],
+                [x_hi, z_hi], [x_lo, z_hi],
+            ], dtype=np.float64)
+
+        hull = _expand_hull(hull, AREA_MARGIN)
+
+        x_min = float(np.min(hull[:, 0]))
+        x_max = float(np.max(hull[:, 0]))
+        z_min = float(np.min(hull[:, 1]))
+        z_max = float(np.max(hull[:, 1]))
         center_x = (x_min + x_max) * 0.5
         center_z = (z_min + z_max) * 0.5
         half_w = (x_max - x_min) * 0.5
         half_d = (z_max - z_min) * 0.5
-        bboxes.append((center_x, center_z, half_w, half_d))
 
-    return bboxes[:MAX_OBSTACLE_SLOTS]
+        results.append((hull, center_x, center_z, half_w, half_d, min_y))
+
+    return results[:MAX_OBSTACLE_SLOTS]
 
 
 def _ensure_obstacle_material(stage, layer):
@@ -171,19 +289,21 @@ def _ensure_obstacle_material(stage, layer):
 
 
 # ------------------------------------------------------------------
-# Ghost point detection (async — camera re-cast against virtual scene)
+# Ghost detection (sphere overlap — no camera dependency)
 # ------------------------------------------------------------------
 
 async def detect_and_create_areas(
     points_prim_path: str,
-    camera_prim_path: str,
 ) -> int:
-    """Detect ghost points by re-casting from camera and create NavMesh areas.
+    """Detect ghost points via sphere overlap and create NavMesh areas.
 
-    For each captured point, shoots a ray from the camera origin towards the
-    point.  If the current virtual scene still has geometry at that position,
-    the point is skipped.  If not, it is a ghost — the geometry was removed
-    (test case) or never existed in the virtual model (real-world sensor data).
+    Every captured point sits on a surface.  For each point a small
+    overlap-sphere query checks whether collision geometry still exists
+    at that position.  Points with no overlapping geometry are ghosts —
+    objects present in the point cloud but absent from the virtual model.
+
+    Ghost clusters are projected onto the XZ ground plane and their convex
+    hull is used as the NavMesh obstacle area polygon.
 
     Returns the number of obstacle areas created.
     """
@@ -208,81 +328,47 @@ async def detect_and_create_areas(
     arr = np.array([[p[0], p[1], p[2]] for p in raw_points], dtype=np.float32)
     total = len(arr)
 
-    # -- Get camera origin for re-cast --
-    cam_prim = stage.GetPrimAtPath(camera_prim_path)
-    if not cam_prim or not cam_prim.IsValid():
-        raise RuntimeError(f"Camera prim not found: {camera_prim_path}")
-
-    cache = UsdGeom.XformCache()
-    cam_T_world = cache.GetLocalToWorldTransform(cam_prim)
-    cam_origin = cam_T_world.Transform(Gf.Vec3d(0, 0, 0))
-    cam_origin_f3 = _carb_c.Float3(
-        float(cam_origin[0]), float(cam_origin[1]), float(cam_origin[2]))
-
-    print(f"[camera_depth] Analyzing {total} points "
-          f"(re-casting from camera at {cam_origin[0]:.0f}, "
-          f"{cam_origin[1]:.0f}, {cam_origin[2]:.0f})")
+    print(f"[camera_depth] Analyzing {total} points (overlap r={CONTACT_RADIUS} cm)")
 
     sq = omni.physx.get_physx_scene_query_interface()
     app = omni.kit.app.get_app()
 
-    # ── Camera re-cast: compare each point against current scene ─
+    # ── Overlap check: does collision geometry exist at each point? ──
     ghost_list: List[Tuple[float, float, float]] = []
 
     for i in range(total):
         px, py, pz = float(arr[i, 0]), float(arr[i, 1]), float(arr[i, 2])
+        origin = _carb_c.Float3(px, py, pz)
 
-        dx = px - float(cam_origin[0])
-        dy = py - float(cam_origin[1])
-        dz = pz - float(cam_origin[2])
-        length = (dx * dx + dy * dy + dz * dz) ** 0.5
-        if length < 1e-6:
-            continue
-        inv_len = 1.0 / length
-        dx *= inv_len
-        dy *= inv_len
-        dz *= inv_len
+        found = [False]
 
-        dir_f3 = _carb_c.Float3(dx, dy, dz)
-        hit = sq.raycast_closest(cam_origin_f3, dir_f3, float(MAX_RAY_DISTANCE), True)
+        def _on_hit(hit):
+            found[0] = True
+            return False  # stop after first overlap
 
-        is_ghost = False
-        if not hit or not hit.get("hit", False):
-            is_ghost = True
-        else:
-            hp = hit.get("position")
-            if hp is not None:
-                hx, hy, hz = float(hp[0]), float(hp[1]), float(hp[2])
-                dist_sq = (hx - px) ** 2 + (hy - py) ** 2 + (hz - pz) ** 2
-                if dist_sq > MATCH_TOLERANCE * MATCH_TOLERANCE:
-                    is_ghost = True
-            else:
-                is_ghost = True
+        sq.overlap_sphere(CONTACT_RADIUS, origin, _on_hit, False)
 
-        if is_ghost:
+        if not found[0]:
             ghost_list.append((px, py, pz))
 
-        if (i + 1) % RAYS_PER_YIELD == 0:
+        if (i + 1) % POINTS_PER_YIELD == 0:
             await app.next_update_async()
 
     print(f"[camera_depth] {len(ghost_list)} ghost points / {total} total "
           f"({100 * len(ghost_list) / max(total, 1):.1f}%)")
 
     if not ghost_list:
-        print("[camera_depth] No ghost points — scene matches capture")
+        print("[camera_depth] No ghost points — all data matches model")
         return 0
 
     ghost_arr = np.array(ghost_list, dtype=np.float32)
 
-    fallback_y = float(np.min(ghost_arr[:, 1]))
-    ray_start_y = float(np.max(ghost_arr[:, 1])) + 100.0
-
-    bboxes = _cluster_ghost_footprints(ghost_arr)
-    if not bboxes:
+    footprints = _cluster_ghost_footprints(ghost_arr)
+    if not footprints:
         print("[camera_depth] Ghost points too scattered to cluster")
         return 0
 
-    print(f"[camera_depth] Clustered into {len(bboxes)} obstacle area(s)")
+    print(f"[camera_depth] Clustered into {len(footprints)} obstacle area(s)")
 
     # -- Remove existing obstacle areas --
     remove_obstacle_areas()
@@ -302,14 +388,17 @@ async def detect_and_create_areas(
         if not parent or not parent.IsValid():
             stage.DefinePrim(OBSTACLES_PARENT_PATH, "Xform")
 
-        for i, (cx, cz, half_w, half_d) in enumerate(bboxes):
+        for i, (hull_xz, cx, cz, half_w, half_d, cluster_min_y) in enumerate(footprints):
             slot_name = _next_obstacle_slot(used_slots)
             if not slot_name:
                 break
             slot_num = int(slot_name.split("_")[-1])
             used_slots.add(slot_num)
 
-            gy = _raycast_floor_y(cx, cz, ray_start_y) or fallback_y
+            ray_start = cluster_min_y + 10.0
+            gy = _raycast_floor_y(cx, cz, ray_start, half_w, half_d)
+            if gy is None:
+                gy = cluster_min_y
 
             obstacle_path = f"{OBSTACLES_PARENT_PATH}/Obstacle_{i:02d}"
             area_path = f"{obstacle_path}/Area"
@@ -320,27 +409,28 @@ async def detect_and_create_areas(
             xform.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble).Set(
                 Gf.Vec3d(cx, gy, cz))
 
+            # ── Build fan mesh from convex-hull polygon ──
+            n_hull = len(hull_xz)
             area_y = GROUND_OFFSET
-            points = [
-                Gf.Vec3f(-half_w, area_y, -half_d),
-                Gf.Vec3f(half_w, area_y, -half_d),
-                Gf.Vec3f(half_w, area_y, half_d),
-                Gf.Vec3f(-half_w, area_y, half_d),
-                Gf.Vec3f(0, area_y, 0),
-            ]
-            center_idx = 4
-            face_vertex_counts = [3, 3, 3, 3]
-            face_vertex_indices = [
-                0, center_idx, 1,
-                1, center_idx, 2,
-                2, center_idx, 3,
-                3, center_idx, 0,
-            ]
-            normals = [Gf.Vec3f(0, 1, 0)] * len(face_vertex_indices)
+
+            mesh_points = []
+            for hx, hz in hull_xz:
+                mesh_points.append(
+                    Gf.Vec3f(float(hx - cx), area_y, float(hz - cz)))
+            center_idx = n_hull
+            mesh_points.append(Gf.Vec3f(0, area_y, 0))
+
+            face_vertex_counts = [3] * n_hull
+            face_vertex_indices = []
+            for j in range(n_hull):
+                face_vertex_indices.extend(
+                    [j, center_idx, (j + 1) % n_hull])
+
+            normals = [Gf.Vec3f(0, 1, 0)] * (n_hull * 3)
 
             area_prim = stage.DefinePrim(area_path, "Mesh")
             mesh = UsdGeom.Mesh(area_prim)
-            mesh.CreatePointsAttr().Set(points)
+            mesh.CreatePointsAttr().Set(mesh_points)
             mesh.CreateFaceVertexCountsAttr().Set(face_vertex_counts)
             mesh.CreateFaceVertexIndicesAttr().Set(face_vertex_indices)
             mesh.CreateNormalsAttr().Set(normals)
@@ -357,7 +447,9 @@ async def detect_and_create_areas(
             area_prim.CreateAttribute("nav:area", Sdf.ValueTypeNames.String).Set(slot_name)
 
             print(f"[camera_depth] Created area {obstacle_path} "
-                  f"(slot={slot_name}, {half_w * 2:.0f}x{half_d * 2:.0f} cm)")
+                  f"(slot={slot_name}, {n_hull}-vertex hull, "
+                  f"~{half_w * 2:.0f}x{half_d * 2:.0f} cm, "
+                  f"center=({cx:.1f}, {cz:.1f}), floorY={gy:.1f})")
             count += 1
 
     return count
