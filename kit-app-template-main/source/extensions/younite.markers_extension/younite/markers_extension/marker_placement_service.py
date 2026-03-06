@@ -24,10 +24,6 @@ class MarkerPlacementService:
             markers_parent = stage.GetPrimAtPath(self._markers_parent_path)
             if not markers_parent or not markers_parent.IsValid():
                 UsdGeom.Xform.Define(stage, self._markers_parent_path)
-                parent_prim = stage.GetPrimAtPath(self._markers_parent_path)
-                if parent_prim:
-                    imageable = UsdGeom.Imageable(parent_prim)
-                    imageable.MakeVisible()
 
             cube = UsdGeom.Cube.Define(stage, marker_path)
             if not cube:
@@ -41,8 +37,10 @@ class MarkerPlacementService:
             translate_op = xform.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble)
             translate_op.Set(Gf.Vec3d(world_pos[0], world_pos[1], world_pos[2]))
 
-            imageable = UsdGeom.Imageable(cube)
-            imageable.MakeVisible()
+            from younite.payload_orchestrator_core_extension import show, Priority
+            if not show(self._markers_parent_path, Priority.HIGH, source="markers"):
+                UsdGeom.Imageable(cube).MakeVisible()
+            show(marker_path, Priority.HIGH, source="markers")
 
             # Optional: collider so PhysX raycasts can hit markers too
             try:

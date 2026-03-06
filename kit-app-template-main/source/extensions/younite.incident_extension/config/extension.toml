@@ -8,6 +8,7 @@ category = "Feature"
 [dependencies]
 "younite.messaging_core_extension" = {}
 "younite.picking_extension" = {}
+"younite.payload_orchestrator_core_extension" = {}
 "omni.usd" = {}
 
 [[python.module]]
