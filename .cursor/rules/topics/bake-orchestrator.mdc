@@ -20,18 +20,29 @@ Any object implementing `NavMeshAreaProvider` can be registered:
 | `set_active(bool)` | Toggle active state |
 | `show_areas` (property) | Whether debug visuals are currently shown |
 | `set_show_areas(bool)` | Toggle visibility of debug area visuals |
+| `get_area_definitions()` | Return list of `{areaName, color, defaultCost}` dicts for dynamic area registration (optional) |
 | `prepare_for_bake()` | Ensure area prims exist on nav layer (synchronous) |
 | `after_bake()` | Post-bake cleanup (e.g. hide debug visuals if user hasn't toggled them on) |
 | `remove_areas()` | Delete area prims from the nav layer |
+
+## Area registration
+
+**Hard constraint**: `omni.anim.navigation.core` reads `customLayerData.navmeshSettings.areas` **once at stage load**. Runtime modifications are ignored by the baker. All area names must be pre-registered in `main_scene.usda` before the session starts.
+
+1. **All 12 current areas** (4 base + 4 camera + 4 sound) are listed in `main_scene.usda` → `customLayerData.navmeshSettings.areas`. This is the **single source of truth**.
+2. The orchestrator's `ensure_areas_registered()` runs before each bake — it checks provider `get_area_definitions()` against existing entries and warns if any are missing. It writes them to `customLayerData` so a save captures them, but they only take effect after **saving and reloading**.
+
+When adding new cameras or sound locations, add their area entries to `main_scene.usda` → `customLayerData.navmeshSettings.areas`.
 
 ## Rebake lifecycle
 
 All handled by the orchestrator, serialised with `asyncio.Lock`:
 
-1. For each active provider → `prepare_for_bake()` (ensure area prims visible on nav layer)
-2. Trigger the actual bake (via `NavMeshRouteService`)
-3. For each active provider → `after_bake()` (e.g. hide debug visuals)
-4. Recalculate all active routes
+1. `ensure_areas_registered()` — merge base config + provider area definitions into `customLayerData`
+2. For each active provider → `prepare_for_bake()` (ensure area prims visible on nav layer)
+3. Trigger the actual bake (via `NavMeshRouteService`)
+4. For each active provider → `after_bake()` (e.g. hide debug visuals)
+5. Recalculate all active routes
 
 ## Registered providers
 
@@ -40,12 +51,20 @@ All handled by the orchestrator, serialised with `asyncio.Lock`:
 | `CameraAreaProvider` | `camera_areas` | `camera_navmesh_areas.py` | "Camera Data → Pathfinding" toggled on |
 | `SoundAreaProvider` | `sound_areas` | `sound_navmesh_areas.py` | "Sound → Pathfinding" toggled on |
 | `IncidentAreaProvider` | `incidents` | `incident_placement_service.py` | Always (at least one incident exists) |
+| `CameraDepthObstacleProvider` | `camera_depth_obstacles` | `obstacle_detection.py` | Always (at least one obstacle exists) |
+
+## Shared vs per-instance area names
+
+- **Incidents** and **camera depth obstacles** use a single shared area name (`incident_blocked`, `camera_depth_obstacle`). All instances are non-walkable (cost = -1). No slot limit.
+- **Camera** and **sound** areas use per-instance names (`{cam_name}_area`, `{loc_name}_area`) so each can have individually adjustable cost sliders.
 
 ## Adding a new area feature
 
 1. Implement `NavMeshAreaProvider` (or add a concrete class in `navmesh_bake_orchestrator.py`).
-2. Register with `orchestrator.register_provider(provider)` in `navmesh_route_extension/extension.py`.
-3. Every rebake will automatically include/exclude it based on `is_active()`.
+2. Add area entries to `main_scene.usda` → `customLayerData.navmeshSettings.areas`.
+3. If instances need individual cost control → implement `get_area_definitions()` to return per-instance defs (also serves as runtime validation).
+4. Register with `orchestrator.register_provider(provider)` in `navmesh_route_extension/extension.py`.
+5. Every rebake will automatically include/exclude it based on `is_active()` and register its areas.
 
 ## Frontend pattern (show areas + affect pathfinding)
 

@@ -20,7 +20,7 @@ INCIDENTS_PARENT_PATH = "/World/Incidents"
 DEFAULT_WIDTH = 100.0   # 1m
 DEFAULT_DEPTH = 100.0   # 1m
 DEFAULT_HEIGHT = 150.0  # 1.5m
-MAX_INCIDENT_SLOTS = 20
+INCIDENT_AREA_NAME = "incident_blocked"
 GROUND_OFFSET = 0.5
 VALID_SHAPES = ("cube", "cone", "torus")
 
@@ -34,25 +34,6 @@ def _find_nav_layer(stage):
             if layer:
                 return layer
     return None
-
-
-def _next_incident_slot(stage, parent_path: str) -> str:
-    used = set()
-    parent = stage.GetPrimAtPath(parent_path)
-    if parent and parent.IsValid():
-        for child in parent.GetChildren():
-            for desc in [child] + list(child.GetAllChildren()):
-                area_attr = desc.GetAttribute("nav:area")
-                if area_attr and area_attr.HasValue():
-                    val = area_attr.Get()
-                    if isinstance(val, str) and val.startswith("incident_"):
-                        suffix = val.replace("incident_", "").strip()
-                        if suffix.isdigit():
-                            used.add(int(suffix))
-    for n in range(1, MAX_INCIDENT_SLOTS + 1):
-        if n not in used:
-            return f"incident_{n:02d}"
-    return "incident_01"
 
 
 def _ensure_incident_material(stage, layer):
@@ -264,7 +245,6 @@ class IncidentPlacementService:
             incident_path = f"{self._parent_path}/{incident_name}"
             vis_path = f"{incident_path}/Shape"
             area_path = f"{incident_path}/Area"
-            slot_name = _next_incident_slot(stage, self._parent_path)
 
             material = _ensure_incident_material(stage, nav_layer)
 
@@ -364,14 +344,14 @@ class IncidentPlacementService:
                 schemas = Sdf.TokenListOp()
                 schemas.prependedItems = ["MaterialBindingAPI", "NavMeshAreaAPI"]
                 area_prim.SetMetadata("apiSchemas", schemas)
-                area_prim.CreateAttribute("nav:area", Sdf.ValueTypeNames.String).Set(slot_name)
+                area_prim.CreateAttribute("nav:area", Sdf.ValueTypeNames.String).Set(INCIDENT_AREA_NAME)
 
             from younite.payload_orchestrator_core_extension import show, Priority
             show(self._parent_path, Priority.HIGH, source="incident")
             show(vis_path, Priority.HIGH, source="incident")
 
             print(f"[INCIDENT] Created {shape_type} at {incident_path} "
-                  f"(slot={slot_name}, {w:.0f}x{d:.0f}x{h:.0f})")
+                  f"(area={INCIDENT_AREA_NAME}, {w:.0f}x{d:.0f}x{h:.0f})")
             return incident_path
         except Exception as e:
             print(f"[INCIDENT] Error creating incident: {e}")
