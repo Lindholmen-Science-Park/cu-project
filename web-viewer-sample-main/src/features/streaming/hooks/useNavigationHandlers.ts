@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useMemo, useEffect } from 'react';
-import { sendMessage, RouteMeasure, ExitResult, PoiResult } from '../streamConstants';
+import { sendMessage, RouteMeasure, ExitResult, PoiResult, OsmRouteInfo } from '../streamConstants';
 import { NavigationSpot, InteractionPointDef } from '../../ui/UIControls';
 
 export function useNavigationHandlers(streamReady: boolean) {
@@ -27,6 +27,10 @@ export function useNavigationHandlers(streamReady: boolean) {
     const [activeRestroomFilters, setActiveRestroomFilters] = useState<string[]>([]);
     const [routeMeasureByRouteId, setRouteMeasureByRouteId] = useState<Record<string, RouteMeasure>>({});
     const [routeMeasureEnabled, setRouteMeasureEnabled] = useState(true);
+    const [osmNavigateOpen, setOsmNavigateOpen] = useState(false);
+    const [osmSelectedPoiId, setOsmSelectedPoiId] = useState<string | null>(null);
+    const [osmRouteInfo, setOsmRouteInfo] = useState<OsmRouteInfo | null>(null);
+    const [osmMapVisible, setOsmMapVisible] = useState(false);
     const [avoidCrowds, setAvoidCrowds] = useState(false);
     const [avoidNoise, setAvoidNoise] = useState(false);
     const [pointClickCostsActive, setPointClickCostsActive] = useState(false);
@@ -405,6 +409,33 @@ export function useNavigationHandlers(streamReady: boolean) {
         sendMessage('navmeshCostCategoryToggle', { category: 'player', active: next });
     }, [pointClickCostsActive]);
 
+    const handleOsmPoiSelect = useCallback((poiId: string) => {
+        setOsmSelectedPoiId(poiId);
+        setOsmRouteInfo(null);
+        sendMessage('osmNavigateSetPoi', { poiId });
+    }, []);
+
+    const handleOsmClear = useCallback(() => {
+        setOsmSelectedPoiId(null);
+        setOsmRouteInfo(null);
+        setOsmMapVisible(false);
+        sendMessage('osmNavigateClear', {});
+    }, []);
+
+    const handleOsmNavigateClose = useCallback(() => {
+        setOsmNavigateOpen(false);
+        setOsmSelectedPoiId(null);
+        setOsmRouteInfo(null);
+        setOsmMapVisible(false);
+        sendMessage('osmNavigateClear', {});
+    }, []);
+
+    const handleOsmToggleMap = useCallback(() => {
+        const next = !osmMapVisible;
+        setOsmMapVisible(next);
+        sendMessage('osmNavigateToggleMap', { visible: next });
+    }, [osmMapVisible]);
+
     return {
         // State
         navmeshActive, setNavmeshActive,
@@ -451,5 +482,11 @@ export function useNavigationHandlers(streamReady: boolean) {
         handleRefreshSeatRouteMeasure, handleSeatingLayoutChange,
         handleNavmeshModeChange,
         handleAvoidCrowdsToggle, handleAvoidNoiseToggle, handlePointClickCostsToggle,
+        // OSM city navigation
+        osmNavigateOpen, setOsmNavigateOpen,
+        osmSelectedPoiId, setOsmSelectedPoiId,
+        osmRouteInfo, setOsmRouteInfo,
+        osmMapVisible,
+        handleOsmPoiSelect, handleOsmClear, handleOsmNavigateClose, handleOsmToggleMap,
     };
 }

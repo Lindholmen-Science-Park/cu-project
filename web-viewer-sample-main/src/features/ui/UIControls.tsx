@@ -126,6 +126,8 @@ export interface UIControlsProps {
     onSpotMoveStop?: () => void;
     // Opens draggable "Navigate to seat" widget
     onOpenSeatWidget?: () => void;
+    // Opens city-scale OSM navigation widget
+    onOpenOsmNavigateWidget?: () => void;
     // Opens draggable "Camera pathfinding costs" widget (when Camera Data → Pathfinding is active)
     onOpenCameraPathfindingWidget?: () => void;
     // NavMesh mode (wheelchair / walking)
@@ -238,6 +240,7 @@ const UIControls: React.FC<UIControlsProps> = ({
     onSpotMoveStart,
     onSpotMoveStop,
     onOpenSeatWidget,
+    onOpenOsmNavigateWidget,
     onOpenCameraPathfindingWidget,
     navmeshMode,
     navmeshBaking,
@@ -483,6 +486,11 @@ const UIControls: React.FC<UIControlsProps> = ({
                                 {onOpenSeatWidget != null && (
                                     <button className="controls-menu-button" onClick={() => { onOpenSeatWidget(); setIsMenuOpen(false); setActiveSubmenu(null); }}>
                                         <div className="controls-button-icon">💺</div><span>Navigate to seat</span>
+                                    </button>
+                                )}
+                                {onOpenOsmNavigateWidget != null && (
+                                    <button className="controls-menu-button" onClick={() => { onOpenOsmNavigateWidget(); setIsMenuOpen(false); setActiveSubmenu(null); }}>
+                                        <div className="controls-button-icon">🗺️</div><span>City navigate</span>
                                     </button>
                                 )}
                             </div>

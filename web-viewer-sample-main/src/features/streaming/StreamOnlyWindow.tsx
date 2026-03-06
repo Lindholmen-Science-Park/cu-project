@@ -26,6 +26,7 @@ import RestroomWidget from './widgets/RestroomWidget';
 import SeatNavigateWidget from './widgets/SeatNavigateWidget';
 import CameraPathfindingWidget from './widgets/CameraPathfindingWidget';
 import SoundCostWidget from './widgets/SoundCostWidget';
+import OsmNavigateWidget from './widgets/OsmNavigateWidget';
 import LoadingOverlay from './components/LoadingOverlay';
 import SceneLoadingOverlay from './components/SceneLoadingOverlay';
 import PlacementButtons from './components/PlacementButtons';
@@ -103,6 +104,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         triggerZoneTimerRef: ctrl.triggerZoneTimerRef,
         sceneLoadingRef: stream.sceneLoadingRef,
         navigationSpotsRef: nav.navigationSpotsRef,
+        setOsmRouteInfo: nav.setOsmRouteInfo,
     });
 
     // Combined event handler (own + scene + child-registered handlers)
@@ -254,6 +256,19 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     />
                 )}
 
+                {/* OSM city navigation widget */}
+                {nav.osmNavigateOpen && (
+                    <OsmNavigateWidget
+                        selectedPoiId={nav.osmSelectedPoiId}
+                        routeInfo={nav.osmRouteInfo}
+                        mapVisible={nav.osmMapVisible}
+                        onPoiSelect={nav.handleOsmPoiSelect}
+                        onClear={nav.handleOsmClear}
+                        onClose={nav.handleOsmNavigateClose}
+                        onToggleMap={nav.handleOsmToggleMap}
+                    />
+                )}
+
                 {/* Interaction boxes overlay */}
                 <InteractionBoxesOverlay update={stream.sceneLoading ? null : ctrl.uiInteractionBoxes} videoElementId="remote-video" />
 
@@ -308,6 +323,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onSceneSwitch={handleSceneSwitch}
                     fixedCameras={FIXED_CAMERAS}
                     onOpenSeatWidget={() => nav.setSeatWidgetOpen(true)}
+                    onOpenOsmNavigateWidget={() => nav.setOsmNavigateOpen(true)}
                     onOpenCameraPathfindingWidget={() => env.setCameraPathfindingWidgetOpen(true)}
                     cameraDataHeatmapActive={env.cameraDataHeatmapActive}
                     onCameraDataHeatmapToggle={env.handleCameraDataHeatmapToggle}
@@ -402,6 +418,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onStreamFailed={stream.handleStreamFailed}
                     nextClickPlacesMarker={ctrl.nextClickPlacesMarker}
                     nextClickPlacesIncident={ctrl.nextClickPlacesIncident}
+                    osmNavigateActive={nav.osmNavigateOpen && !!nav.osmSelectedPoiId}
                     incidentSizePreset={ctrl.incidentSizePreset}
                     incidentShape={ctrl.incidentShape}
                     onMarkerClickConsumed={ctrl.handleMarkerClickConsumed}

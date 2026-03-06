@@ -39,6 +39,7 @@ interface AppStreamProps {
     onMarkerClickConsumed?: () => void;
     onIncidentClickConsumed?: () => void;
     pointClickEnabled?: boolean;
+    osmNavigateActive?: boolean;
 }
 
 const CONNECT_TIMEOUT_MS = 15000;
@@ -81,6 +82,7 @@ const AppStream: React.FC<AppStreamProps> = ({
     onMarkerClickConsumed,
     onIncidentClickConsumed,
     pointClickEnabled = false,
+    osmNavigateActive = false,
 }) => {
     const [streamReady, setStreamReady] = useState(false);
     const [desiredResolution, setDesiredResolution] = useState(() =>
@@ -454,7 +456,6 @@ const AppStream: React.FC<AppStreamProps> = ({
             try {
                 const base = `${Date.now()}_${Math.random().toString(16).slice(2)}`;
                 if (nextClickPlacesMarker || nextClickPlacesIncident) {
-                    // Next-click mode: place marker and/or incident at this location; do not send pointClick (no navigation)
                     if (nextClickPlacesMarker) {
                         sendCustomMessage("younite.pick.request", { requestId: `marker_${base}`, intent: "marker", ndcX, ndcY });
                         onMarkerClickConsumed?.();
@@ -473,8 +474,14 @@ const AppStream: React.FC<AppStreamProps> = ({
                         });
                         onIncidentClickConsumed?.();
                     }
+                } else if (osmNavigateActive) {
+                    sendCustomMessage("younite.pick.request", {
+                        requestId: `osmnav_${base}`,
+                        intent: "osmNavigate",
+                        ndcX,
+                        ndcY,
+                    });
                 } else {
-                    // Normal click: point-and-click navigation
                     sendCustomMessage("younite.pick.request", {
                         requestId: `pc_${base}`,
                         intent: "pointClick",
@@ -506,7 +513,7 @@ const AppStream: React.FC<AppStreamProps> = ({
             video.removeEventListener('pointerup', handlePointerUp);
             video.removeEventListener('pointercancel', handlePointerCancel);
         };
-    }, [streamReady, nextClickPlacesMarker, nextClickPlacesIncident, incidentSizePreset, incidentShape, onMarkerClickConsumed, onIncidentClickConsumed, pointClickEnabled]);
+    }, [streamReady, nextClickPlacesMarker, nextClickPlacesIncident, incidentSizePreset, incidentShape, onMarkerClickConsumed, onIncidentClickConsumed, pointClickEnabled, osmNavigateActive]);
 
     // Inform Kit that UI is ready when stream is ready (Events 2.0 in Omniverse 109.0.2)
     useEffect(() => {

@@ -1,0 +1,196 @@
+---
+description: OSM city navigation — Dijkstra shortest path over OpenStreetMap road graph, route visualization, on-demand road network visibility
+globs:
+  - "**/osm_navigation_extension/**"
+  - "**/osm/**"
+  - "**/OsmNavigateWidget*"
+alwaysApply: false
+---
+
+# OSM city-scale navigation
+
+City-scale macro navigation using OpenStreetMap road data. Separate from the NavMesh system (which handles local/indoor pathfinding). Designed for walk/wheelchair mode — calculates shortest-path routes between a clicked point and a POI destination, visualized as a BasisCurves line in bird's-eye view.
+
+**Extension**: `younite.osm_navigation_extension` (order 1210)
+**Depends on**: `younite.messaging_core_extension`, `younite.picking_extension`, `younite.geo_poi_extension`, `younite.payload_orchestrator_core_extension`
+
+## Data pipeline (offline, one-shot)
+
+The road network is generated once by a standalone script, not fetched at runtime.
+
+**Script**: `source/data/osm/generate_roads.py`
+**Outputs**:
+- `source/data/osm/gothenburg_roads.usda` — visual BasisCurves colour-coded by road category
+- `source/data/osm/gothenburg_graph.json` — pathfinding graph (nodes + bidirectional adjacency)
+- `source/data/osm/osm_cache.json` — cached raw Overpass API response (avoids re-fetching)
+
+**To regenerate**: run `python generate_roads.py` from the `source/data/osm/` directory. Uses cached API response if `osm_cache.json` exists; delete it to force a fresh fetch.
+
+### Coordinate system
+
+Matches `geo_utils.py` exactly:
+- Reference point: Skandinavium (LAT_REF = 57.6993, LON_REF = 11.9877) = scene origin
+- +X = East, +Z = South, +Y = Up, 1 unit = 1 cm
+- Equirectangular projection with `cos(LAT_REF)` longitude correction
+
+### Road categories
+
+| Category | OSM `highway` values | Color | Width (cm) | Y offset |
+|---|---|---|---|---|
+| motorway | `motorway` | Red | 1400 | 0 |
+| trunk | `trunk` | Orange | 1000 | 20 |
+| primary | `primary` | Yellow | 700 | 40 |
+| secondary | `secondary` | Blue | 600 | 60 |
+| tertiary | `tertiary` | Green | 500 | 80 |
+| residential | `residential`, `living_street`, `unclassified` | Grey | 400 | 100 |
+| pedestrian | `footway`, `pedestrian`, `path`, `cycleway` | Purple | 250 | 120 |
+
+Y offsets stagger categories to prevent z-fighting. Roads sit at ground level (GROUND_Y = 0).
+
+### Scene integration
+
+Roads are referenced into the scene via sublayer:
+- `source/data/scenes/sublayers/osm_layer.usda` references `gothenburg_roads.usda` as `/World/OSM_Roads`
+- `osm_layer.usda` is a sublayer of `main_scene.usda`
+
+## Graph data (`gothenburg_graph.json`)
+
+```json
+{
+  "nodes": { "<osm_node_id>": [x, y, z], ... },
+  "adjacency": { "<osm_node_id>": [["<neighbour_id>", dist_cm], ...], ... }
+}
+```
+
+- Coordinates are in scene units (cm), same system as `geo_utils.py`
+- Edges are bidirectional (each direction stored explicitly)
+- Edge weights are Euclidean distance in cm between connected nodes
+- ~81k nodes, edges derived from OSM ways within 3 km radius of reference point
+
+## Kit extension architecture
+
+### OsmGraphService (`osm_graph_service.py`)
+
+Core pathfinding service. Stateless after loading — safe to call from any context.
+
+**Key methods:**
+
+- **`load(graph_path=None)`** — loads `gothenburg_graph.json`; auto-discovers path if None
+- **`nearest_node(x, z) -> str | None`** — brute-force nearest node by Euclidean XZ distance (sufficient for ~81k nodes)
+- **`shortest_path(start_id, end_id) -> (list[str], float)`** — Dijkstra's algorithm using `heapq` priority queue; returns `(node_id_list, total_distance_cm)`. Empty list on failure.
+- **`path_to_coords(path) -> list[tuple[float,float,float]]`** — converts node id list to scene coordinates
+- **`estimate_walk_time(distance_cm) -> float`** — seconds at `DEFAULT_WALK_SPEED_M_PER_S = 1.3`
+- **`node_coords(nid) -> tuple | None`** — single node coordinate lookup
+- **`is_loaded`** — property, True after successful `load()`
+
+### osm_route_drawer (`osm_route_drawer.py`)
+
+Draws/clears the calculated route as a `UsdGeom.BasisCurves` ribbon on the **session layer** (keeps main scene clean).
+
+**Constants:**
+- `ROUTE_PRIM_PATH = "/World/OSM_Route"`
+- `ROUTE_COLOR = Gf.Vec3f(0.0, 0.95, 0.95)` — bright cyan
+- `ROUTE_WIDTH = 250.0` cm
+- `ROUTE_FIXED_Y = 3000.0` — route drawn at a fixed 30 m height, always above terrain in bird's-eye view
+
+**Functions:**
+- **`draw_route(stage, coords)`** — creates a single linear BasisCurves prim; replaces any existing route
+- **`clear_route(stage)`** — removes the route prim from the session layer
+
+### OsmNavigationExtension (`extension.py`)
+
+Orchestrates the full flow: loads graph + POIs, listens for events, calculates routes, manages road network visibility.
+
+**Startup:**
+1. Loads `OsmGraphService` with graph JSON
+2. Loads POI lat/lon from `example_geo_data.json`, converts to scene coords via `geo_utils`
+3. Subscribes to events
+4. Hides `/World/OSM_Roads` via payload orchestrator (hidden by default)
+
+**Visibility management:**
+- Road network (`/World/OSM_Roads`) is **hidden by default** on startup
+- Route calculation does **not** auto-show the road network — only the cyan route line appears over the terrain
+- Road network visibility is toggled independently via "Show road map" / "Hide road map" button in the widget
+- **Hidden** when route is cleared or widget is closed (resets map toggle)
+- Uses `younite.payload_orchestrator_core_extension` convenience helpers (`show`, `hide` with `Priority.HIGH`)
+- Internal `_map_visible` flag tracks current visibility state
+
+**Prim offset compensation:**
+The `/World/OSM_Roads` prim may have a USD translate (e.g. set in Composer to align roads with the terrain). The extension reads this translate at route-calculation time via `_get_roads_offset()` and applies it:
+- Subtracts the offset from click/POI world coordinates before `nearest_node()` lookup (world → graph space)
+- Adds the offset back to graph path coordinates before drawing the route (graph → world space)
+This means the graph JSON stays in its original coordinate space and the visual alignment "just works" regardless of how the prim is positioned in the scene.
+
+## Event flow
+
+### Calculate route
+1. Web: user opens City Navigate widget, selects POI from dropdown
+2. Web sends `osmNavigateSetPoi { poiId }` → Kit stores target POI
+3. Web: user clicks on map → `younite.pick.request { intent: "osmNavigate", ndcX, ndcY }`
+4. Picking extension raycasts, dispatches `younite.pick.result` with `intent: "osmNavigate"` and world coords
+5. Kit: `_calculate_route(start_x, start_z)`:
+   - Finds nearest graph nodes to click point and POI destination
+   - Runs Dijkstra shortest path
+   - Shows `/World/OSM_Roads` via orchestrator
+   - Draws cyan route line via `osm_route_drawer.draw_route()`
+   - Dispatches `osmRouteResult` to web with distance/time
+
+### Clear route
+1. Web: user clicks "Clear Route" or closes widget → sends `osmNavigateClear {}`
+2. Kit: clears route prim, hides `/World/OSM_Roads` via orchestrator
+
+## Events
+
+| Event | Direction | Payload | Purpose |
+|---|---|---|---|
+| `osmNavigateSetPoi` | Web → Kit | `{ poiId: string }` | Set destination POI |
+| `osmNavigateClear` | Web → Kit | `{}` | Clear route and hide road network |
+| `osmNavigateToggleMap` | Web → Kit | `{ visible: bool }` | Show/hide road network independently |
+| `younite.pick.result` | Kit internal | `{ intent: "osmNavigate", hit: { world: {x,y,z} } }` | Click position for route start |
+| `osmRouteResult` | Kit → Web | `{ success, distanceMeters, estimatedTimeSeconds, poiId }` | Route calculation result |
+
+## Frontend files
+
+- **`OsmNavigateWidget.tsx`** — floating panel: POI dropdown, route info (distance + walk time), clear button
+- **`useNavigationHandlers.ts`** — state: `osmNavigateOpen`, `osmSelectedPoiId`, `osmRouteInfo`, `osmMapVisible`; handlers: `handleOsmPoiSelect`, `handleOsmClear`, `handleOsmNavigateClose`, `handleOsmToggleMap`
+- **`useCustomEventHandler.ts`** — processes `osmRouteResult` events
+- **`StreamOnlyWindow.tsx`** — renders widget when `osmNavigateOpen`, passes `osmNavigateActive` to `AppStream`
+- **`AppStream.tsx`** — sends pick requests with `intent: "osmNavigate"` when `osmNavigateActive`
+- **`UIControls.tsx`** — "City navigate" button in hamburger menu toggles the widget
+
+## Expanding this feature
+
+### Adding new POIs
+Add entries to `source/data/geo_layer/example_geo_data.json` with `id`, `lat`, `lon`. Also add to the `POIS` array in `OsmNavigateWidget.tsx`.
+
+### Extending the road network
+Modify `HIGHWAY_FILTER` and `ROAD_STYLES` in `generate_roads.py`, then re-run the script. Delete `osm_cache.json` first if the query parameters changed.
+
+### Using OsmGraphService from other extensions
+```python
+from younite.osm_navigation_extension.osm_graph_service import OsmGraphService
+
+graph = OsmGraphService()
+graph.load()
+start = graph.nearest_node(scene_x, scene_z)
+end = graph.nearest_node(dest_x, dest_z)
+path, dist_cm = graph.shortest_path(start, end)
+coords = graph.path_to_coords(path)
+walk_seconds = graph.estimate_walk_time(dist_cm)
+```
+
+### Custom route visualization
+Use `osm_route_drawer` as a reference or call it directly:
+```python
+from younite.osm_navigation_extension import osm_route_drawer
+osm_route_drawer.draw_route(stage, coords)
+osm_route_drawer.clear_route(stage)
+```
+
+## Related
+
+- NavMesh local pathfinding: `.cursor/rules/topics/navmesh-areas.mdc`
+- Route measurement (NavMesh-based): `.cursor/rules/topics/route-measurement.mdc`
+- Geo POI data: `younite.geo_poi_extension`, `source/data/geo_layer/example_geo_data.json`
+- Coordinate conversion: `source/data/geo_utils.py` (`lat_lon_to_scene_coords`)
+- Payload orchestrator (visibility): `.cursor/rules/topics/payload-orchestrator.mdc`

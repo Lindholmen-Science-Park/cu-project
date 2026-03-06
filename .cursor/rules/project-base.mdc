@@ -18,6 +18,7 @@ alwaysApply: true
 - **Seat data pipeline, seat navigation, auto-move, highlighting, route measurement, seating layout variants** → `.cursor/rules/topics/seat-navigation.mdc`
 - **Maintenance bots, incident orchestrator, NavMesh travel time dispatch, deferred rebake** → `.cursor/rules/topics/maintenance-bots.mdc`
 - **Payload Orchestrator, centralised visibility/payload queue, frame-budgeted execution** → `.cursor/rules/topics/payload-orchestrator.mdc`
+- **OSM city navigation, Dijkstra shortest path, road network visualization** → `.cursor/rules/topics/osm-navigation.mdc` — lives in `younite.osm_navigation_extension`; offline data generation in `source/data/osm/generate_roads.py`; graph service reusable from other extensions.
 
 ---
 
@@ -29,6 +30,7 @@ alwaysApply: true
 - **Picking** (click → 3D coord + prim): `younite.picking_extension` — events: `younite.pick.request` / `.response` / `.result`
 - **Web ↔ Kit messaging**: `younite.messaging_core_extension` — `IncomingMessageBridge`, `events_contracts.py`
 - **Payload/visibility orchestrator**: `younite.payload_orchestrator_core_extension` — use the convenience helpers (`show`, `hide`, `show_hide`, `batch_show_hide`, `load_prim`, `unload_prim` from the module). All prim visibility and payload load/unload operations **must** go through the orchestrator; **never** call `MakeVisible()` / `MakeInvisible()` / `prim.Load()` / `prim.Unload()` directly. See `.cursor/rules/topics/payload-orchestrator.mdc`.
+- **OSM city navigation**: `younite.osm_navigation_extension` — `OsmGraphService` (Dijkstra shortest path over OSM road graph), `osm_route_drawer` (BasisCurves route line). Reusable for any city-scale pathfinding. See `.cursor/rules/topics/osm-navigation.mdc`.
 
 Wire new features to these; never reimplement them.
 

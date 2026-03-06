@@ -1,5 +1,5 @@
 import { useCallback, useRef } from 'react';
-import { shouldLogEvent, sendMessage, RouteMeasure, ExitResult, PoiResult, CameraDataStats, CameraDepthStatus } from '../streamConstants';
+import { shouldLogEvent, sendMessage, RouteMeasure, ExitResult, PoiResult, CameraDataStats, CameraDepthStatus, OsmRouteInfo } from '../streamConstants';
 import { InteractionPointDef, InteractionBehavior, NavigationSpot } from '../../ui/UIControls';
 import { UiInteractionBoxesUpdate } from '../../ui/interactionBoxes/InteractionBoxesOverlay';
 import { playTriggerSound } from '../../ui/triggerSounds';
@@ -46,6 +46,7 @@ export interface EventStateSetters {
     triggerZoneTimerRef: React.MutableRefObject<number | null>;
     sceneLoadingRef: React.MutableRefObject<boolean>;
     navigationSpotsRef: React.MutableRefObject<NavigationSpot[]>;
+    setOsmRouteInfo: React.Dispatch<React.SetStateAction<OsmRouteInfo | null>>;
 }
 
 export function useCustomEventHandler(setters: EventStateSetters) {
@@ -67,6 +68,7 @@ export function useCustomEventHandler(setters: EventStateSetters) {
         setRestroomResults, setActiveRestroomRouteId, setMovingToRestroomId, lastRestroomPrimPathRef,
         setTriggerZoneNotification, triggerZoneTimerRef,
         sceneLoadingRef, navigationSpotsRef,
+        setOsmRouteInfo,
     } = setters;
 
     const customEventHandlersRef = useRef<Array<(event: any) => void>>([]);
@@ -107,6 +109,17 @@ export function useCustomEventHandler(setters: EventStateSetters) {
                     setMovingToRestroomId(null);
                     lastRestroomPrimPathRef.current = null;
                 }
+            }
+        }
+
+        if (event.event_type === 'osmRouteResult') {
+            const p = event.payload || {};
+            if (p.success) {
+                setOsmRouteInfo({
+                    distanceMeters: Number(p.distanceMeters) || 0,
+                    estimatedTimeSeconds: Number(p.estimatedTimeSeconds) || 0,
+                    poiId: String(p.poiId || ''),
+                });
             }
         }
 

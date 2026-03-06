@@ -59,6 +59,12 @@ export interface PoiResult {
     estimatedTimeSecondsActual: number;
 }
 
+export interface OsmRouteInfo {
+    distanceMeters: number;
+    estimatedTimeSeconds: number;
+    poiId: string;
+}
+
 export interface CameraDataStats {
     current: number;
     unique_last_1m: number;

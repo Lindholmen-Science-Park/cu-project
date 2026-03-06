@@ -1,0 +1,14 @@
+#usda 1.0
+
+over "World"
+{
+    def "OSM_Roads" (
+        references = @../../osm/gothenburg_roads.usda@</OSM_Roads>
+    )
+    {
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (5001.137036765944, 0, 4456.483511485272)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+}
