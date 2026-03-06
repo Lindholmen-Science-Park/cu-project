@@ -366,12 +366,14 @@ def set_camera_area_cubes_visible(visible: bool) -> None:
                 return
         else:
             return
-    imageable = UsdGeom.Imageable(root)
-    if imageable:
-        if visible:
-            imageable.MakeVisible()
-        else:
-            imageable.MakeInvisible()
+    from younite.payload_orchestrator_core_extension import show_hide, Priority
+    if not show_hide(CAMERA_AREAS_ROOT, visible, Priority.MEDIUM, source="camera_areas"):
+        imageable = UsdGeom.Imageable(root)
+        if imageable:
+            if visible:
+                imageable.MakeVisible()
+            else:
+                imageable.MakeInvisible()
 
 
 # ── NavMesh integration ──────────────────────────────────────────────────────

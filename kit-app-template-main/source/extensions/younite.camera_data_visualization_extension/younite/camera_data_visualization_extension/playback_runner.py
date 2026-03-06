@@ -68,6 +68,9 @@ def _ensure_xform_translate(prim):
     return xform.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble)
 
 def _set_visible(prim, visible: bool):
+    from younite.payload_orchestrator_core_extension import show_hide, Priority
+    if show_hide(prim.GetPath().pathString, visible, Priority.MEDIUM, source="camera_data_viz"):
+        return
     img = UsdGeom.Imageable(prim)
     if visible:
         img.MakeVisible()

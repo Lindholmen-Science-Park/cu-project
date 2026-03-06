@@ -14,6 +14,8 @@ from typing import List, Dict, Any, Optional
 import omni.usd
 from pxr import UsdGeom, Gf
 
+from younite.payload_orchestrator_core_extension import show_hide, batch_show_hide, Priority
+
 
 class GeoDataService:
     """Service for loading and visualizing geo-referenced POI data."""
@@ -175,15 +177,11 @@ class GeoDataService:
                     except Exception as e:
                         print(f"[GEO_DATA] Could not set display color: {e}")
 
-                imageable = UsdGeom.Imageable(pole_box)
-                if imageable:
-                    imageable.MakeVisible()
+                show_hide(pole_path, True, source="geo_poi")
 
                 print(f"[GEO_DATA] Created pole box at {pole_path} with size={DEFAULT_POLE_SIZE}, scale_y={scale_y:.2f}")
 
-            imageable = UsdGeom.Imageable(poi_xform)
-            if imageable:
-                imageable.MakeInvisible()
+            show_hide(poi_path, False, source="geo_poi")
 
             final_prim = stage.GetPrimAtPath(poi_path)
             if final_prim and final_prim.IsValid():
@@ -268,13 +266,9 @@ class GeoDataService:
                     except Exception as e:
                         print(f"[GEO_DATA] Could not set display color: {e}")
 
-                imageable = UsdGeom.Imageable(pole_box)
-                if imageable:
-                    imageable.MakeVisible()
+                show_hide(marker_path, True, source="geo_poi")
 
-            imageable = UsdGeom.Imageable(pole_xform)
-            if imageable:
-                imageable.MakeInvisible()
+            show_hide(pole_path, False, source="geo_poi")
 
             print("[GEO_DATA] ✓ Created reference pole at scene (0, 0, 0)")
             return pole_path
@@ -327,31 +321,10 @@ class GeoDataService:
     def set_poi_markers_visible(self, visible: bool) -> bool:
         """Toggle visibility of all POI markers (including reference pole)."""
         try:
-            stage = omni.usd.get_context().get_stage()
-            if not stage:
-                print("[GEO_DATA] No stage available for POI visibility toggle")
-                return False
-
-            for _poi_id, poi_path in self._loaded_pois.items():
-                prim = stage.GetPrimAtPath(poi_path)
-                if prim and prim.IsValid():
-                    imageable = UsdGeom.Imageable(prim)
-                    if imageable:
-                        if visible:
-                            imageable.MakeVisible()
-                        else:
-                            imageable.MakeInvisible()
-
+            items = [(path, visible) for path in self._loaded_pois.values()]
             reference_pole_path = f"{self._pois_parent_path}/ReferenceOrigin"
-            reference_prim = stage.GetPrimAtPath(reference_pole_path)
-            if reference_prim and reference_prim.IsValid():
-                imageable = UsdGeom.Imageable(reference_prim)
-                if imageable:
-                    if visible:
-                        imageable.MakeVisible()
-                    else:
-                        imageable.MakeInvisible()
-
+            items.append((reference_pole_path, visible))
+            batch_show_hide(items, source="geo_poi", group="poi_visibility")
             print(f"[GEO_DATA] ✓ POI markers {'shown' if visible else 'hidden'}")
             return True
         except Exception as e:

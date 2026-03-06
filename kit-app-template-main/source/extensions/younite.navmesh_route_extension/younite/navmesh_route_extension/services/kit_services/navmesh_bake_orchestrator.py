@@ -309,9 +309,9 @@ _DEPTH_OBSTACLES_ROOT = "/World/CameraDepthObstacles"
 def set_camera_depth_areas_visible(visible: bool) -> None:
     """Show / hide the camera-depth obstacle area meshes.
 
-    Sets visibility explicitly on every descendant Imageable prim
-    (root Xform, each Obstacle Xform, each Area Mesh) so the toggle
-    does not rely on visibility inheritance through the prim hierarchy.
+    Routes through the payload orchestrator when available. Falls back
+    to direct attr manipulation so the bake orchestrator still works
+    if the payload orchestrator hasn't started yet.
     """
     try:
         import omni.usd
@@ -323,6 +323,16 @@ def set_camera_depth_areas_visible(visible: bool) -> None:
             return
         root = stage.GetPrimAtPath(_DEPTH_OBSTACLES_ROOT)
         if not root or not root.IsValid():
+            return
+
+        from younite.payload_orchestrator_core_extension import batch_show_hide, Priority
+        items = [
+            (prim.GetPath().pathString, visible)
+            for prim in Usd.PrimRange(root)
+            if prim.IsA(UsdGeom.Imageable)
+        ]
+        if batch_show_hide(items, Priority.MEDIUM, source="camera_depth_obstacles", group="camera_depth_areas"):
+            print(f"[BAKE_ORCH] camera_depth areas visible={visible} ({len(items)} prims) -> orchestrator")
             return
 
         token = UsdGeom.Tokens.inherited if visible else UsdGeom.Tokens.invisible

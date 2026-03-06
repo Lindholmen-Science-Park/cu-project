@@ -124,6 +124,10 @@ class CameraDepthExtension(omni.ext.IExt):
     # -- Visibility helpers --
 
     def _set_prim_visible(self, prim_path: str, visible: bool):
+        from younite.payload_orchestrator_core_extension import show_hide, Priority
+        if show_hide(prim_path, visible, Priority.MEDIUM, source="camera_depth"):
+            print(f"{_LOG} set_prim_visible({prim_path}, {visible}) -> orchestrator")
+            return
         try:
             import omni.usd
             from pxr import UsdGeom
@@ -131,15 +135,12 @@ class CameraDepthExtension(omni.ext.IExt):
             if not stage:
                 return
             prim = stage.GetPrimAtPath(prim_path)
-            if not prim or not prim.IsValid():
-                return
-            imageable = UsdGeom.Imageable(prim)
-            if imageable:
+            if prim and prim.IsValid():
+                img = UsdGeom.Imageable(prim)
                 if visible:
-                    imageable.MakeVisible()
+                    img.MakeVisible()
                 else:
-                    imageable.MakeInvisible()
-            print(f"{_LOG} set_prim_visible({prim_path}, {visible}) OK")
+                    img.MakeInvisible()
         except Exception as e:
             print(f"{_LOG} set_prim_visible({prim_path}, {visible}) failed: {e}")
 

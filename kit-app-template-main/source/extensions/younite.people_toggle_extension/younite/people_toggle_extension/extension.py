@@ -53,43 +53,14 @@ class PeopleToggleExtension(omni.ext.IExt):
             except Exception:
                 pass
 
+            from younite.payload_orchestrator_core_extension import show_hide, batch_show_hide, Priority
+
             def _set_visibility(visible: bool):
-                try:
-                    from pxr import UsdGeom
-                    stage = omni.usd.get_context().get_stage()
-                    if not stage:
-                        return False
-                    prim = stage.GetPrimAtPath(PEOPLE_PRIM_PATH)
-                    if not prim.IsValid():
-                        print(f"[people_toggle] prim {PEOPLE_PRIM_PATH} not found")
-                        return False
-                    img = UsdGeom.Imageable(prim)
-                    if visible:
-                        img.MakeVisible()
-                    else:
-                        img.MakeInvisible()
-                    return True
-                except Exception as e:
-                    print(f"[people_toggle] visibility change failed: {e}")
-                    return False
+                return show_hide(PEOPLE_PRIM_PATH, visible, Priority.HIGH, source="people_toggle")
 
             def _set_traffic_visibility(visible: bool):
                 """Hide or show the entire traffic people group."""
-                try:
-                    from pxr import UsdGeom
-                    stage = omni.usd.get_context().get_stage()
-                    if not stage:
-                        return
-                    parent = stage.GetPrimAtPath(TRAFFIC_PEOPLE_PRIM_PATH)
-                    if not parent.IsValid():
-                        return
-                    img = UsdGeom.Imageable(parent)
-                    if visible:
-                        img.MakeVisible()
-                    else:
-                        img.MakeInvisible()
-                except Exception:
-                    pass
+                show_hide(TRAFFIC_PEOPLE_PRIM_PATH, visible, Priority.HIGH, source="people_toggle")
 
             def _set_traffic_density(density: float, max_density: float):
                 """Show a proportional number of peoples_test_02 children.
@@ -104,7 +75,6 @@ class PeopleToggleExtension(omni.ext.IExt):
                     return
 
                 try:
-                    from pxr import UsdGeom
                     stage = omni.usd.get_context().get_stage()
                     if not stage:
                         return
@@ -113,8 +83,7 @@ class PeopleToggleExtension(omni.ext.IExt):
                         print(f"[people_toggle] traffic prim {TRAFFIC_PEOPLE_PRIM_PATH} not found")
                         return
 
-                    parent_img = UsdGeom.Imageable(parent)
-                    parent_img.MakeVisible()
+                    show_hide(TRAFFIC_PEOPLE_PRIM_PATH, True, Priority.HIGH, source="people_toggle")
 
                     children = [c for c in parent.GetChildren() if c.IsValid()]
                     total = len(children)
@@ -124,12 +93,8 @@ class PeopleToggleExtension(omni.ext.IExt):
                     count = max(1, round(density / max_density * total))
                     count = min(count, total)
 
-                    for i, child in enumerate(children):
-                        img = UsdGeom.Imageable(child)
-                        if i < count:
-                            img.MakeVisible()
-                        else:
-                            img.MakeInvisible()
+                    items = [(child.GetPath().pathString, i < count) for i, child in enumerate(children)]
+                    batch_show_hide(items, Priority.HIGH, source="people_toggle", group="people_density")
 
                     print(f"[people_toggle] traffic density: {count}/{total} people visible (slider={density})")
                 except Exception as e:

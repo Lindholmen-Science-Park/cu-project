@@ -17,6 +17,7 @@ alwaysApply: true
 - **Route measurement (distance/time, move-to-x, routes to exits)** → `.cursor/rules/topics/route-measurement.mdc` — lives in `younite.navmesh_route_extension`; uses only same extension’s navmesh scripts; extension uses `younite.messaging_core_extension` for outbound events.
 - **Seat data pipeline, seat navigation, auto-move, highlighting, route measurement, seating layout variants** → `.cursor/rules/topics/seat-navigation.mdc`
 - **Maintenance bots, incident orchestrator, NavMesh travel time dispatch, deferred rebake** → `.cursor/rules/topics/maintenance-bots.mdc`
+- **Payload Orchestrator, centralised visibility/payload queue, frame-budgeted execution** → `.cursor/rules/topics/payload-orchestrator.mdc`
 
 ---
 
@@ -27,6 +28,7 @@ alwaysApply: true
 - **Player location**: `PlayerLocationService` in `younite.usd_viewer_player_core_extension/.../player_location_service.py`
 - **Picking** (click → 3D coord + prim): `younite.picking_extension` — events: `younite.pick.request` / `.response` / `.result`
 - **Web ↔ Kit messaging**: `younite.messaging_core_extension` — `IncomingMessageBridge`, `events_contracts.py`
+- **Payload/visibility orchestrator**: `younite.payload_orchestrator_core_extension` — use the convenience helpers (`show`, `hide`, `show_hide`, `batch_show_hide`, `load_prim`, `unload_prim` from the module). All prim visibility and payload load/unload operations **must** go through the orchestrator; **never** call `MakeVisible()` / `MakeInvisible()` / `prim.Load()` / `prim.Unload()` directly. See `.cursor/rules/topics/payload-orchestrator.mdc`.
 
 Wire new features to these; never reimplement them.
 

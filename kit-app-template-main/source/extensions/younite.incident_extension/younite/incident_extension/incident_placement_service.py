@@ -276,9 +276,6 @@ class IncidentPlacementService:
                 incidents_root = stage.GetPrimAtPath(self._parent_path)
                 if not incidents_root or not incidents_root.IsValid():
                     stage.DefinePrim(self._parent_path, "Xform")
-                    rp = stage.GetPrimAtPath(self._parent_path)
-                    if rp:
-                        UsdGeom.Imageable(rp).MakeVisible()
 
                 stage.DefinePrim(incident_path, "Xform")
                 xform = UsdGeom.Xformable(stage.GetPrimAtPath(incident_path))
@@ -324,7 +321,6 @@ class IncidentPlacementService:
 
                 vis_prim = stage.GetPrimAtPath(vis_path)
                 if vis_prim and vis_prim.IsValid():
-                    UsdGeom.Imageable(vis_prim).MakeVisible()
                     UsdShade.MaterialBindingAPI.Apply(vis_prim)
                     UsdShade.MaterialBindingAPI(vis_prim).Bind(material)
                     UsdPhysics.CollisionAPI.Apply(vis_prim)
@@ -369,6 +365,10 @@ class IncidentPlacementService:
                 schemas.prependedItems = ["MaterialBindingAPI", "NavMeshAreaAPI"]
                 area_prim.SetMetadata("apiSchemas", schemas)
                 area_prim.CreateAttribute("nav:area", Sdf.ValueTypeNames.String).Set(slot_name)
+
+            from younite.payload_orchestrator_core_extension import show, Priority
+            show(self._parent_path, Priority.HIGH, source="incident")
+            show(vis_path, Priority.HIGH, source="incident")
 
             print(f"[INCIDENT] Created {shape_type} at {incident_path} "
                   f"(slot={slot_name}, {w:.0f}x{d:.0f}x{h:.0f})")

@@ -381,12 +381,14 @@ def set_sound_areas_visible(visible: bool) -> None:
                 return
         else:
             return
-    imageable = UsdGeom.Imageable(root)
-    if imageable:
-        if visible:
-            imageable.MakeVisible()
-        else:
-            imageable.MakeInvisible()
+    from younite.payload_orchestrator_core_extension import show_hide, Priority
+    if not show_hide(SOUND_AREAS_ROOT, visible, Priority.MEDIUM, source="sound_areas"):
+        imageable = UsdGeom.Imageable(root)
+        if imageable:
+            if visible:
+                imageable.MakeVisible()
+            else:
+                imageable.MakeInvisible()
 
 
 def remove_sound_areas() -> List[str]:
