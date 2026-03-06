@@ -220,8 +220,10 @@ class OsmNavigationExtension(omni.ext.IExt):
 
         ox, _, oz = self._get_roads_offset()
 
+        # Click coords are in world space — subtract prim offset to get graph space
         start_node = self._graph.nearest_node(start_x - ox, start_z - oz)
-        end_node = self._graph.nearest_node(dest_x - ox, dest_z - oz)
+        # POI coords from geo_utils are already in graph space (same reference point)
+        end_node = self._graph.nearest_node(dest_x, dest_z)
 
         if not start_node or not end_node:
             print("[OSM Nav] Could not find graph nodes near start/end")

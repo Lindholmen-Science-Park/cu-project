@@ -3917,7 +3917,6 @@ over "World"
                         bool physics:collisionEnabled = 1
                     }
 
-
                     over "SC_Metal_Extension_Railing" (
                         prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
                     )
@@ -11045,5 +11044,58 @@ over "World"
             bool physics:collisionEnabled = 1
         }
     }
-}
 
+    over "CU_DT_8km2_Project_Scene"
+    {
+        over "Geometry"
+        {
+            over "_00068_CU_DT_8km2"
+            {
+                over "_00068_CU_DT_8km2_Terrain"
+                {
+                    over "Misc" (
+                        prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                    )
+                    {
+                        uniform token physics:approximation = "none"
+                        bool physics:collisionEnabled = 1
+                    }
+                }
+            }
+
+            over "_00069_CU_DT_8km2"
+            {
+                over "_00069_CU_DT_8km2_Terrain"
+                {
+                    over "Misc" (
+                        prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                    )
+                    {
+                        uniform token physics:approximation = "none"
+                        bool physics:collisionEnabled = 1
+                    }
+                }
+            }
+        }
+    }
+
+    over "CU_DT_8km2_Project_Scene"
+    {
+        over "Geometry"
+        {
+            over "_00088_CU_DT_8km2"
+            {
+                over "_00088_CU_DT_8km2_Terrain"
+                {
+                    over "Misc" (
+                        prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                    )
+                    {
+                        uniform token physics:approximation = "none"
+                        bool physics:collisionEnabled = 1
+                    }
+                }
+            }
+        }
+    }
+}

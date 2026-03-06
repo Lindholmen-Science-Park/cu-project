@@ -91,7 +91,10 @@ Draws/clears the calculated route as a `UsdGeom.BasisCurves` ribbon on the **ses
 - `ROUTE_PRIM_PATH = "/World/OSM_Route"`
 - `ROUTE_COLOR = Gf.Vec3f(0.0, 0.95, 0.95)` — bright cyan
 - `ROUTE_WIDTH = 250.0` cm
-- `ROUTE_FIXED_Y = 3000.0` — route drawn at a fixed 30 m height, always above terrain in bird's-eye view
+- `ROUTE_HOVER = 200.0` — route floats 2 m above terrain surface
+- `FALLBACK_Y = 3000.0` — used when raycast misses (water, map edge)
+
+**Terrain following:** Each route point is raycasted downward via `omni.physx.get_physx_scene_query_interface().raycast_closest()` to find the terrain surface height. The route line hugs the ground over hills and valleys instead of using a fixed Y.
 
 **Functions:**
 - **`draw_route(stage, coords)`** — creates a single linear BasisCurves prim; replaces any existing route

@@ -8,7 +8,13 @@ over "World"
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (5001.137036765944, 0, 4456.483511485272)
+        double3 xformOp:translate = (3519.394582560062, 3000, 1121.2551781519396)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 }
+
+over "OmniverseKit_Top"
+{
+    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -50000.000000000015)
+}
+

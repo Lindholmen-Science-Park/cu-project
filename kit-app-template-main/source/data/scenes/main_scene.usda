@@ -749,7 +749,6 @@ def Xform "World"
         double3 xformOp:translate = (5935.428064276606, 2591.4409179688855, 632.9217205243667)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
     }
-
 }
 
 def "Render" (
