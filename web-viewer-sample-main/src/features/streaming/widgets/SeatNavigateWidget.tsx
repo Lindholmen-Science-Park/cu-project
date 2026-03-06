@@ -72,7 +72,7 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
                     <input
                         type="text"
-                        placeholder="Seat number (e.g. 5432)"
+                        placeholder="Seat number (e.g. C-WC-R1)"
                         value={seatInput}
                         onChange={(e) => setSeatInput(e.target.value)}
                         onKeyDown={(e) => { if (e.key === 'Enter') handleGo(); }}

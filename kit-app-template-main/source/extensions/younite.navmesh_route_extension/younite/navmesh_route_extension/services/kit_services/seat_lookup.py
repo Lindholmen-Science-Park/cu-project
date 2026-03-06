@@ -1,6 +1,6 @@
-"""Seat position lookup: maps seat number -> world coordinates.
+"""Seat position lookup: maps seat ID -> world coordinates.
 
-Loads seats_lookup.json (compact: {"00":[x,y,z], ...}) and variant-aware
+Loads seats_lookup.json (compact: {"A-4-15":[x,y,z], ...}) and variant-aware
 availability from the extension's own config/ directory.
 
 Variant config is stored in seating_variants.json:
@@ -99,13 +99,18 @@ def _ensure_loaded() -> Dict[str, list]:
 
 
 def _normalize_seat_number(seat_number: str) -> Optional[str]:
-    """Resolve a seat number to the key used in the lookup dict."""
+    """Resolve a seat ID to the key used in the lookup dict.
+
+    Accepts IDs like "A-4-15" directly.  Also tries upper-casing for
+    case-insensitive matching.
+    """
     lookup = _ensure_loaded()
-    padded = seat_number.zfill(2) if len(seat_number) < 2 else seat_number
-    if padded in lookup:
-        return padded
-    if seat_number in lookup:
-        return seat_number
+    key = seat_number.strip()
+    if key in lookup:
+        return key
+    upper = key.upper()
+    if upper in lookup:
+        return upper
     return None
 
 

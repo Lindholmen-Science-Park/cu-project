@@ -4,7 +4,8 @@ import os
 from collections import defaultdict
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-DXF_PATH = os.path.join(SCRIPT_DIR, "260113 Scandinavium Arenaplan.dxf")
+DATA_DIR = os.path.join(os.path.normpath(os.path.join(SCRIPT_DIR, "..")), "Data")
+DXF_PATH = os.path.join(DATA_DIR, "260113 Scandinavium Arenaplan.dxf")
 
 doc = ezdxf.readfile(DXF_PATH)
 msp = doc.modelspace()

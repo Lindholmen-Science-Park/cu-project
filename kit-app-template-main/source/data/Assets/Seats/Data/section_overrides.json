@@ -15,7 +15,11 @@
   },
   "D": {
     "lower":  { "min_row": 0, "max_row": 5 },
-    "upper":  { "min_row": 7, "max_row": 25, "note": "rows 6-8 wheelchair on H side" }
+    "upper":  { "min_row": 7, "max_row": 25, "note": "rows 6-8 wheelchair on H side",
+    "seat_overrides": [
+        { "handle": "193EE", "seat_number": "1", "from_row": 10, "to_seat_number": "5" }
+      ]
+    }
   },
   "E": {
     "upper":  { "min_row": 26, "max_row": 37 }

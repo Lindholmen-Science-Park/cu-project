@@ -11,8 +11,10 @@ import os
 import re
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-INPUT_JSON = os.path.join(SCRIPT_DIR, "extracted_seats_with_rows.json")
-OUTPUT_USDA = os.path.join(SCRIPT_DIR, "seats_preview.usda")
+SEATS_DIR = os.path.normpath(os.path.join(SCRIPT_DIR, ".."))
+DATA_DIR = os.path.join(SEATS_DIR, "Data")
+INPUT_JSON = os.path.join(DATA_DIR, "extracted_seats_with_rows.json")
+OUTPUT_USDA = os.path.join(SEATS_DIR, "seats_preview.usda")
 
 TIER_COLORS = {
     "lower":       "(0, 0.7, 0.15)",

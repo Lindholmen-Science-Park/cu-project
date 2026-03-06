@@ -1,9 +1,11 @@
 """Create seats_lookup.json for ALL seats (not filtered by availability).
 
-Reads the full seat list from chairs_data.json (never filtered) and the
-world transform from the composed main_scene.usda. This ensures the lookup
-always contains every seat so the Kit extension can distinguish "not found"
-from "not available" at runtime.
+Reads the full seat list from extracted_seats_with_rows.json and the world
+transform from the composed main_scene.usda.  Seat IDs use the full format
+(e.g. "A-4-15").  This ensures the lookup always contains every seat so the
+Kit extension can distinguish "not found" from "not available" at runtime.
+
+Wheelchair spots are included (they share the same parent transform).
 
 Requires: pxr (OpenUSD)
 """
@@ -13,18 +15,20 @@ import os
 from pxr import Usd, UsdGeom, Gf
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-CHAIRS_JSON = os.path.join(SCRIPT_DIR, "chairs_data.json")
-MAIN_SCENE = os.path.join(SCRIPT_DIR, "..", "..", "scenes", "main_scene.usda")
-OUTPUT = os.path.join(SCRIPT_DIR, "..", "..", "..", "extensions",
+SEATS_DIR = os.path.normpath(os.path.join(SCRIPT_DIR, ".."))
+DATA_DIR = os.path.join(SEATS_DIR, "Data")
+SEATS_JSON = os.path.join(DATA_DIR, "extracted_seats_with_rows.json")
+MAIN_SCENE = os.path.join(SEATS_DIR, "..", "..", "scenes", "main_scene.usda")
+OUTPUT = os.path.join(SEATS_DIR, "..", "..", "..", "extensions",
                       "younite.navmesh_route_extension", "config", "seats_lookup.json")
 
 INSTANCER_PRIM_PATH = "/World/Skandinavium/seats_instanced/SeatInstancer"
 
 
 def main():
-    with open(CHAIRS_JSON) as f:
-        chairs = json.load(f)
-    print(f"Loaded {len(chairs)} chairs from chairs_data.json")
+    with open(SEATS_JSON, encoding="utf-8") as f:
+        seats = json.load(f)
+    print(f"Loaded {len(seats)} seats from extracted_seats_with_rows.json")
 
     scene_path = os.path.normpath(MAIN_SCENE)
     print(f"Opening {scene_path} for world transform...")
@@ -39,14 +43,13 @@ def main():
     xformable = UsdGeom.Xformable(prim)
     world_mtx = xformable.ComputeLocalToWorldTransform(Usd.TimeCode.Default())
 
-    print(f"Building world-space lookup...")
+    print("Building world-space lookup...")
 
     lookup = {}
-    for chair in chairs:
-        seat_id = chair["name"].split("_")[-1]
-        t = chair["translate"]
-        world_pos = world_mtx.Transform(Gf.Vec3d(t[0], t[1], t[2]))
-        lookup[seat_id] = [round(world_pos[0], 1),
+    for s in seats:
+        local_pos = Gf.Vec3d(s["x"], s["y"], s.get("z", 0.0))
+        world_pos = world_mtx.Transform(local_pos)
+        lookup[s["id"]] = [round(world_pos[0], 1),
                            round(world_pos[1], 1),
                            round(world_pos[2], 1)]
 

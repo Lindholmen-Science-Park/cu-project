@@ -23,10 +23,13 @@ from collections import Counter, defaultdict
 import numpy as np
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-DXF_PATH = os.path.join(SCRIPT_DIR, "260113 Scandinavium Arenaplan.dxf")
-OUTPUT_PATH = os.path.join(SCRIPT_DIR, "extracted_seats_with_rows.json")
-BOUNDARIES_PATH = os.path.join(SCRIPT_DIR, "tele_boundaries.json")
-OVERRIDES_PATH = os.path.join(SCRIPT_DIR, "section_overrides.json")
+SEATS_DIR = os.path.normpath(os.path.join(SCRIPT_DIR, ".."))
+DATA_DIR = os.path.join(SEATS_DIR, "Data")
+DXF_PATH = os.path.join(DATA_DIR, "260113 Scandinavium Arenaplan.dxf")
+OUTPUT_PATH = os.path.join(DATA_DIR, "extracted_seats_with_rows.json")
+BOUNDARIES_PATH = os.path.join(DATA_DIR, "tele_boundaries.json")
+OVERRIDES_PATH = os.path.join(DATA_DIR, "section_overrides.json")
+ROW_HEIGHTS_PATH = os.path.join(DATA_DIR, "row_heights.json")
 
 # ---------------------------------------------------------------------------
 # Layer classification
@@ -931,6 +934,26 @@ def main():
             print(f"    ... and {len(dups) - 10} more")
     else:
         print("  No duplicate IDs!")
+
+    # ==================================================================
+    # Apply row heights from row_heights.json
+    # ==================================================================
+    if os.path.isfile(ROW_HEIGHTS_PATH):
+        with open(ROW_HEIGHTS_PATH, encoding="utf-8") as f:
+            row_heights = json.load(f)
+        row_heights.pop("_comment", None)
+        applied = 0
+        for r in results:
+            row_key = str(r.get("row", ""))
+            if row_key in row_heights:
+                r["z"] = row_heights[row_key]
+                applied += 1
+            else:
+                r["z"] = 0.0
+        print(f"  Applied Z heights to {applied}/{len(results)} seats "
+              f"from {os.path.basename(ROW_HEIGHTS_PATH)}")
+    else:
+        print(f"  WARNING: {ROW_HEIGHTS_PATH} not found, z values not set")
 
     with open(OUTPUT_PATH, "w", encoding="utf-8") as f:
         json.dump(results, f, indent=2, ensure_ascii=False)

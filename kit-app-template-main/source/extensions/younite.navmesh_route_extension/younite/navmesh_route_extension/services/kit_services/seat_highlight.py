@@ -1,13 +1,15 @@
 """Runtime seat highlight via PointInstancer prototype swap.
 
-Prototypes 0-3 are the base chair variants (orange/white x normal/mirrored).
-Prototypes 4-5 are the highlight variants (normal/mirrored).
-Highlighting swaps protoIndices[i] from its base value to 4 + (base % 2),
-preserving the mirror bit. Unhighlighting restores the original value.
+Prototype layout (v2):
+  0 = Chair (orange/red, upper tier)
+  1 = ChairWhite (lower tier)
+  2 = ChairHighlight (green glow)
+
+Highlighting swaps protoIndices[i] to HIGHLIGHT_INDEX.
+Unhighlighting clears the session layer opinion so the variant data shows through.
 
 All highlight edits are written to the session layer so they never pollute
-the VariantSet data on the root layer. Unhighlighting simply clears the
-session layer opinion, letting the variant data show through.
+the VariantSet data on the root layer.
 """
 
 from typing import Dict, Optional
@@ -21,7 +23,7 @@ except ImportError:
     Vt = None
 
 INSTANCER_PATH = "/World/Skandinavium/seats_instanced/SeatInstancer"
-HIGHLIGHT_BASE_INDEX = 4
+HIGHLIGHT_INDEX = 2
 
 _seat_index_map: Optional[Dict[str, int]] = None
 _highlighted_seat: Optional[str] = None
@@ -95,11 +97,8 @@ def highlight_seat(seat_number: str) -> bool:
     unhighlight_seat()
 
     seat_map = _ensure_map()
-    raw = str(seat_number).strip()
-    key = raw.zfill(2) if len(raw) < 2 else raw
+    key = str(seat_number).strip()
     instance_idx = seat_map.get(key)
-    if instance_idx is None:
-        instance_idx = seat_map.get(raw)
     if instance_idx is None:
         print(f"[SEAT_HIGHLIGHT] Seat '{seat_number}' not found in index map")
         return False
@@ -113,10 +112,9 @@ def highlight_seat(seat_number: str) -> bool:
         return False
 
     original_proto = proto_indices[instance_idx]
-    highlight_proto = HIGHLIGHT_BASE_INDEX + (original_proto % 2)
 
     indices_list = list(proto_indices)
-    indices_list[instance_idx] = highlight_proto
+    indices_list[instance_idx] = HIGHLIGHT_INDEX
 
     stage = _get_stage()
     session = stage.GetSessionLayer()
@@ -128,7 +126,7 @@ def highlight_seat(seat_number: str) -> bool:
     _highlighted_original_proto = original_proto
 
     print(f"[SEAT_HIGHLIGHT] Highlighted seat {seat_number} "
-          f"(idx={instance_idx}, proto {original_proto} -> {highlight_proto})")
+          f"(idx={instance_idx}, proto {original_proto} -> {HIGHLIGHT_INDEX})")
     return True
 
 
