@@ -335,7 +335,6 @@ def ensure_camera_area_cubes() -> List[str]:
         created.append(cam_name)
 
     if created:
-        _register_areas_in_scene(stage, [_area_name(c) for c in created])
         print(f"[camera_areas] Created {len(created)} camera areas")
 
     return created
@@ -442,13 +441,3 @@ def remove_navmesh_api_from_areas() -> List[str]:
     return names
 
 
-def _register_areas_in_scene(stage, area_names: List[str]) -> None:
-    """Verify camera area definitions exist in customLayerData (pre-registered in scene file)."""
-    root_layer = stage.GetRootLayer()
-    custom_data = dict(root_layer.customLayerData)
-    nav_settings = dict(custom_data.get("navmeshSettings", {}))
-    areas = dict(nav_settings.get("areas", {}))
-    already = {v.get("areaName") for v in areas.values() if isinstance(v, dict)}
-    missing = [n for n in area_names if n not in already]
-    if missing:
-        print(f"[camera_areas] ⚠️ Areas NOT pre-registered in scene: {missing}")

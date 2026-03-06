@@ -29,7 +29,8 @@ import omni.kit.app
 
 _NAV_LAYER_FILENAME = "navigation_layer.usda"
 OBSTACLES_PARENT_PATH = "/World/CameraDepthObstacles"
-MAX_OBSTACLE_SLOTS = 10
+MAX_OBSTACLE_CLUSTERS = 10
+OBSTACLE_AREA_NAME = "camera_depth_obstacle"
 GROUND_OFFSET = 0.5          # flat mesh sits 0.5 cm above ground
 
 # Overlap check (cm, matching stage units)
@@ -56,13 +57,6 @@ def _find_nav_layer(stage):
             layer = Sdf.Layer.FindRelativeToLayer(root_layer, sub_path)
             if layer:
                 return layer
-    return None
-
-
-def _next_obstacle_slot(used: set) -> Optional[str]:
-    for n in range(1, MAX_OBSTACLE_SLOTS + 1):
-        if n not in used:
-            return f"camera_depth_obstacle_{n:02d}"
     return None
 
 
@@ -260,7 +254,7 @@ def _cluster_ghost_footprints(
 
         results.append((hull, center_x, center_z, half_w, half_d, min_y))
 
-    return results[:MAX_OBSTACLE_SLOTS]
+    return results[:MAX_OBSTACLE_CLUSTERS]
 
 
 def _ensure_obstacle_material(stage, layer):
@@ -380,7 +374,6 @@ async def detect_and_create_areas(
         nav_layer = stage.GetRootLayer()
 
     material = _ensure_obstacle_material(stage, nav_layer)
-    used_slots: set = set()
     count = 0
 
     with Usd.EditContext(stage, nav_layer):
@@ -389,12 +382,6 @@ async def detect_and_create_areas(
             stage.DefinePrim(OBSTACLES_PARENT_PATH, "Xform")
 
         for i, (hull_xz, cx, cz, half_w, half_d, cluster_min_y) in enumerate(footprints):
-            slot_name = _next_obstacle_slot(used_slots)
-            if not slot_name:
-                break
-            slot_num = int(slot_name.split("_")[-1])
-            used_slots.add(slot_num)
-
             ray_start = cluster_min_y + 10.0
             gy = _raycast_floor_y(cx, cz, ray_start, half_w, half_d)
             if gy is None:
@@ -409,7 +396,6 @@ async def detect_and_create_areas(
             xform.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble).Set(
                 Gf.Vec3d(cx, gy, cz))
 
-            # ── Build fan mesh from convex-hull polygon ──
             n_hull = len(hull_xz)
             area_y = GROUND_OFFSET
 
@@ -444,10 +430,10 @@ async def detect_and_create_areas(
             schemas = Sdf.TokenListOp()
             schemas.prependedItems = ["MaterialBindingAPI", "NavMeshAreaAPI"]
             area_prim.SetMetadata("apiSchemas", schemas)
-            area_prim.CreateAttribute("nav:area", Sdf.ValueTypeNames.String).Set(slot_name)
+            area_prim.CreateAttribute("nav:area", Sdf.ValueTypeNames.String).Set(OBSTACLE_AREA_NAME)
 
             print(f"[camera_depth] Created area {obstacle_path} "
-                  f"(slot={slot_name}, {n_hull}-vertex hull, "
+                  f"(area={OBSTACLE_AREA_NAME}, {n_hull}-vertex hull, "
                   f"~{half_w * 2:.0f}x{half_d * 2:.0f} cm, "
                   f"center=({cx:.1f}, {cz:.1f}), floorY={gy:.1f})")
             count += 1

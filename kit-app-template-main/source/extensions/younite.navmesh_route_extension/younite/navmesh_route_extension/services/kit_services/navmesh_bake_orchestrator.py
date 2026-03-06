@@ -86,6 +86,105 @@ class NavMeshBakeOrchestrator:
     def get_provider(self, name: str) -> Optional[NavMeshAreaProvider]:
         return self._providers.get(name)
 
+    # -- Area registration ---------------------------------------------------
+
+    def ensure_areas_registered(self) -> None:
+        """Check that every provider-declared area already exists in customLayerData.
+
+        The baker reads ``customLayerData.navmeshSettings.areas`` **once at
+        stage load** — runtime additions are ignored until the scene is saved
+        and reloaded.  This method detects missing entries so a warning can
+        be logged; it still writes them to ``customLayerData`` so that a
+        subsequent save captures them for the next session.
+        """
+        import omni.usd
+        from pxr import Gf
+
+        ctx = omni.usd.get_context()
+        stage = ctx.get_stage()
+        if not stage:
+            return
+
+        root_layer = stage.GetRootLayer()
+        custom_data = dict(root_layer.customLayerData)
+        nav_settings = dict(custom_data.get("navmeshSettings", {}))
+        raw_areas = nav_settings.get("areas", {})
+        areas = dict(raw_areas) if raw_areas else {}
+
+        existing_names: set = set()
+        for v in areas.values():
+            try:
+                name = v.get("areaName") if hasattr(v, "get") else None
+                if name:
+                    existing_names.add(str(name))
+            except Exception:
+                pass
+
+        next_id = max((int(k) for k in areas if str(k).isdigit()), default=-1) + 1
+
+        provider_defs: list = []
+        for provider in self._providers.values():
+            if hasattr(provider, "get_area_definitions"):
+                try:
+                    provider_defs.extend(provider.get_area_definitions())
+                except Exception as exc:
+                    print(f"[BAKE_ORCH] get_area_definitions failed for "
+                          f"'{provider.name}': {exc}")
+
+        added: List[str] = []
+        for defn in provider_defs:
+            name = defn.get("areaName")
+            if not name or name in existing_names:
+                continue
+            raw_color = defn.get("color", [0.5, 0.5, 0.5])
+            if isinstance(raw_color, (list, tuple)):
+                color = Gf.Vec3f(float(raw_color[0]), float(raw_color[1]),
+                                 float(raw_color[2]))
+            else:
+                color = raw_color
+            areas[str(next_id)] = {
+                "areaName": str(name),
+                "color": color,
+                "defaultCost": float(defn.get("defaultCost", 1.0)),
+            }
+            existing_names.add(name)
+            added.append(name)
+            next_id += 1
+
+        if added:
+            nav_settings["areas"] = areas
+            custom_data["navmeshSettings"] = nav_settings
+            try:
+                root_layer.customLayerData = custom_data
+            except Exception as exc:
+                print(f"[BAKE_ORCH] customLayerData write failed: {exc}")
+
+            print(f"[BAKE_ORCH] ⚠ {len(added)} area(s) missing from main_scene.usda: "
+                  f"{added}  — add them to customLayerData.navmeshSettings.areas, "
+                  f"save, and reload for the baker to recognise them")
+        else:
+            print(f"[BAKE_ORCH] All {len(existing_names)} area(s) present in customLayerData — OK")
+
+    @staticmethod
+    def log_baked_navmesh_areas() -> None:
+        """Diagnostic: print what areas the baked navmesh actually contains."""
+        try:
+            import omni.anim.navigation.core as nav_module
+            inav = nav_module.acquire_interface()
+            if not inav:
+                return
+            nm = inav.get_navmesh()
+            if not nm:
+                return
+            count = nm.get_area_count()
+            names = []
+            for i in range(count):
+                n = nm.get_area_name(i)
+                names.append(n)
+            print(f"[BAKE_ORCH] Baked navmesh has {count} area(s): {names}")
+        except Exception as exc:
+            print(f"[BAKE_ORCH] navmesh area diagnostic failed: {exc}")
+
     # -- Rebake entry-point -------------------------------------------------
 
     async def request_rebake(self, *, step_height: Optional[float] = None) -> bool:
@@ -94,6 +193,10 @@ class NavMeshBakeOrchestrator:
         Returns True when the bake succeeds.
         """
         async with self._bake_lock:
+            # 0. Ensure all area definitions exist in customLayerData
+            #    before the baker runs (base config + dynamic providers).
+            self.ensure_areas_registered()
+
             active_names: List[str] = []
 
             # 1. Pre-bake: ensure every active provider's prims are on the
@@ -115,7 +218,10 @@ class NavMeshBakeOrchestrator:
             else:
                 ok = await self._do_rebake()
 
-            # 3. Post-bake: let active providers clean up (e.g. hide visuals).
+            # 3. Post-bake diagnostics: what did the baker actually produce?
+            self.log_baked_navmesh_areas()
+
+            # 4. Post-bake: let active providers clean up (e.g. hide visuals).
             for provider in self._providers.values():
                 if provider.is_active():
                     try:
@@ -123,7 +229,7 @@ class NavMeshBakeOrchestrator:
                     except Exception as exc:
                         print(f"[BAKE_ORCH] after_bake failed for '{provider.name}': {exc}")
 
-            # 4. Recalculate all active routes with the fresh NavMesh.
+            # 5. Recalculate all active routes with the fresh NavMesh.
             try:
                 self._recalc_routes()
             except Exception as exc:
@@ -161,6 +267,23 @@ class CameraAreaProvider:
         self._show_areas = bool(visible)
         from ...scripts.camera_navmesh_areas import set_camera_area_cubes_visible
         set_camera_area_cubes_visible(visible)
+
+    def get_area_definitions(self) -> list:
+        """Return one area definition per discovered camera."""
+        try:
+            from ...scripts.camera_navmesh_areas import get_camera_area_names, _CAMERA_COLORS
+            names = get_camera_area_names()
+            defs = []
+            for i, area_name in enumerate(names.values()):
+                color = _CAMERA_COLORS[i % len(_CAMERA_COLORS)][0]
+                defs.append({
+                    "areaName": area_name,
+                    "color": list(color),
+                    "defaultCost": 1.0,
+                })
+            return defs
+        except Exception:
+            return []
 
     def prepare_for_bake(self) -> None:
         from ...scripts.camera_navmesh_areas import apply_navmesh_api_to_areas, set_camera_area_cubes_visible
@@ -202,6 +325,25 @@ class SoundAreaProvider:
         self._show_areas = bool(visible)
         from younite.sound_area_extension.scripts.sound_navmesh_areas import set_sound_areas_visible
         set_sound_areas_visible(visible)
+
+    def get_area_definitions(self) -> list:
+        """Return one area definition per discovered sound location."""
+        try:
+            from younite.sound_area_extension.scripts.sound_navmesh_areas import (
+                get_sound_location_names, _SOUND_COLORS,
+            )
+            names = get_sound_location_names()
+            defs = []
+            for i, area_name in enumerate(names.values()):
+                color = _SOUND_COLORS[i % len(_SOUND_COLORS)][0]
+                defs.append({
+                    "areaName": area_name,
+                    "color": list(color),
+                    "defaultCost": 1.0,
+                })
+            return defs
+        except Exception:
+            return []
 
     def prepare_for_bake(self) -> None:
         from younite.sound_area_extension.scripts.sound_navmesh_areas import ensure_sound_areas, set_sound_areas_visible
