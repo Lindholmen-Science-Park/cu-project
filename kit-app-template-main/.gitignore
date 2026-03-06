@@ -2,7 +2,8 @@
 _*/
 
 # Compiled python files.
-*.py[cod]
+*.pyc
+*.pyo
 
 # Visual Studio files.
 /.vs
