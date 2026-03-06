@@ -38087,6 +38087,30 @@
     "z": 29185
   },
   {
+    "id": "D-9-1",
+    "section": "D",
+    "row": 9,
+    "seat_number": "1",
+    "tier": "upper",
+    "x": 97971.44,
+    "y": 111034.81,
+    "rotation": 9.47,
+    "handle": "193CC",
+    "z": 19539
+  },
+  {
+    "id": "D-10-1",
+    "section": "D",
+    "row": 10,
+    "seat_number": "1",
+    "tier": "upper",
+    "x": 97814.77,
+    "y": 111819.73,
+    "rotation": 9.47,
+    "handle": "193CD",
+    "z": 19951
+  },
+  {
     "id": "D-11-1",
     "section": "D",
     "row": 11,
@@ -38109,18 +38133,6 @@
     "rotation": 9.47,
     "handle": "193CF",
     "z": 20777
-  },
-  {
-    "id": "D-9-1",
-    "section": "D",
-    "row": 9,
-    "seat_number": "1",
-    "tier": "upper",
-    "x": 97971.44,
-    "y": 111034.81,
-    "rotation": 9.47,
-    "handle": "193CC",
-    "z": 19539
   },
   {
     "id": "D-9-2",
@@ -38229,18 +38241,6 @@
     "rotation": 9.47,
     "handle": "193EA",
     "z": 19539
-  },
-  {
-    "id": "D-10-1",
-    "section": "D",
-    "row": 10,
-    "seat_number": "1",
-    "tier": "upper",
-    "x": 97814.77,
-    "y": 111819.73,
-    "rotation": 9.47,
-    "handle": "193CD",
-    "z": 19951
   },
   {
     "id": "D-10-2",
