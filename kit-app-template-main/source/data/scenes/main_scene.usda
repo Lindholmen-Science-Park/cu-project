@@ -139,7 +139,8 @@
         @./sublayers/exit_points_layer.usda@,
         @./sublayers/sound_location_layer.usda@,
         @./sublayers/dynamic_sky_layer.usda@,
-        @./sublayers/osm_layer.usda@
+        @./sublayers/osm_layer.usda@,
+        @./sublayers/player_spawnpoints_layer.usda@
     ]
     timeCodesPerSecond = 60
     upAxis = "Y"
@@ -345,24 +346,6 @@ def Xform "World"
             float inputs:exposure = 0
             float inputs:intensity = 933.8234
         }
-    }
-
-    def Xform "PlayerSpawnPoint_01"
-    {
-        token visibility = "inherited"
-        double3 xformOp:rotateXYZ = (0, -144.76279851329397, 0)
-        double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-2317.552340170976, 2237.9036697975785, -4785.4118273058575)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-    }
-
-    def Xform "PlayerSpawnPoint_02"
-    {
-        token visibility = "inherited"
-        double3 xformOp:rotateYXZ = (32.80000048875809, -173.20000258088112, -5.200000077486038)
-        double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (2615.5214067578745, 30604.30684176773, -44644.02311439957)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateYXZ", "xformOp:scale"]
     }
 
     def Xform "spawnpoint_poi_gothia_towers"

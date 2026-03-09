@@ -204,6 +204,51 @@
           }
         }
       ]
+    },
+    {
+      "id": "map_marker_entrance",
+      "label": "Entrance",
+      "interactionType": "area",
+      "category": "mapMarker",
+      "scene": "main_scene",
+      "position": { "type": "xform", "primName": "PlayerSpawnPoint_01", "positionOffset": [0, 300, 0] },
+      "trigger": { "type": "proximity", "activation": "always" },
+      "behaviors": [
+        {
+          "type": "projectable",
+          "ui": { "title": "Entrance", "style": "mapMarker", "icon": "entrance.png", "spawnPoint": "PlayerSpawnPoint_01" }
+        }
+      ]
+    },
+    {
+      "id": "map_marker_foyer",
+      "label": "Foyer",
+      "interactionType": "area",
+      "category": "mapMarker",
+      "scene": "main_scene",
+      "position": { "type": "xform", "primName": "PlayerSpawnPoint_Foyer", "positionOffset": [0, 300, 0] },
+      "trigger": { "type": "proximity", "activation": "always" },
+      "behaviors": [
+        {
+          "type": "projectable",
+          "ui": { "title": "Foyer", "style": "mapMarker", "icon": "foyer.png", "spawnPoint": "PlayerSpawnPoint_Foyer" }
+        }
+      ]
+    },
+    {
+      "id": "map_marker_arena",
+      "label": "Arena",
+      "interactionType": "area",
+      "category": "mapMarker",
+      "scene": "main_scene",
+      "position": { "type": "xform", "primName": "PlayerSpawnPoint_Arena", "positionOffset": [0, 300, 0] },
+      "trigger": { "type": "proximity", "activation": "always" },
+      "behaviors": [
+        {
+          "type": "projectable",
+          "ui": { "title": "Arena", "style": "mapMarker", "icon": "arena.png", "spawnPoint": "PlayerSpawnPoint_Arena" }
+        }
+      ]
     }
   ]
 }

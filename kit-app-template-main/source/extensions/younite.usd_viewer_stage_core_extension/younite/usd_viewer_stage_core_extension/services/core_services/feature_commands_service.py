@@ -127,6 +127,9 @@ class FeatureCommandsService:
                 name = f"spawnpoint_{poi_id}"
             if name:
                 self._camera.move_player_to_spawnpoint(name, apply_gravity=None)
+            view_type = str(payload.get("viewType") or "").strip()
+            if view_type:
+                self._camera.set_view_type(view_type)
         except Exception:
             pass
 

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import './InteractionBoxesOverlay.css';
+import { sendMessage } from '../../streaming/streamConstants';
 
 type ScreenPt = { x: number; y: number };
 type ViewportSize = { width: number; height: number };
@@ -55,6 +56,16 @@ function computeVideoContentRect(video: HTMLVideoElement): ContentRect | null {
   return { left: contentLeft, top: contentTop, width: contentWidth, height: contentHeight };
 }
 
+const markerImgModules = import.meta.glob(
+  '@kit-map-markers/*.{png,jpg,webp}',
+  { eager: true, import: 'default' },
+) as Record<string, string>;
+const markerImages: Record<string, string> = {};
+for (const [path, url] of Object.entries(markerImgModules)) {
+  const filename = path.split('/').pop();
+  if (filename) markerImages[filename] = url;
+}
+
 type CardData = {
   key: string;
   x: number;
@@ -65,6 +76,8 @@ type CardData = {
   body: string;
   severity: string;
   style: string;
+  ui?: Record<string, any>;
+  onTeleport?: () => void;
 };
 
 const STYLE_RENDERERS: Record<string, (c: CardData) => JSX.Element> = {
@@ -85,12 +98,37 @@ const STYLE_RENDERERS: Record<string, (c: CardData) => JSX.Element> = {
       <p className="ibox-speech-text">{c.title}</p>
     </div>
   ),
+  mapMarker: (c) => {
+    const iconSrc = markerImages[c.ui?.icon] || '';
+    const spawnPoint = c.ui?.spawnPoint || '';
+    return (
+      <div
+        key={c.key}
+        className="ibox-map-marker"
+        style={{ left: c.x, top: c.y }}
+        onClick={() => {
+          if (spawnPoint) {
+            sendMessage('teleportToSpawnpoint', {
+              spawnpointName: spawnPoint,
+              viewType: 'firstPerson',
+            });
+            c.onTeleport?.();
+          }
+        }}
+      >
+        {iconSrc && <img className="ibox-map-marker-icon" src={iconSrc} alt={c.title} />}
+        <span className="ibox-map-marker-label">{c.title}</span>
+      </div>
+    );
+  },
 };
 
 export const InteractionBoxesOverlay: React.FC<{
   update: UiInteractionBoxesUpdate | null;
   videoElementId?: string;
-}> = ({ update, videoElementId = 'remote-video' }) => {
+  hiddenStyles?: string[];
+  onMapMarkerTeleport?: (spawnPoint: string) => void;
+}> = ({ update, videoElementId = 'remote-video', hiddenStyles, onMapMarkerTeleport }) => {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [contentRect, setContentRect] = useState<ContentRect | null>(null);
 
@@ -144,8 +182,16 @@ export const InteractionBoxesOverlay: React.FC<{
 
     const rootRect = rootRef.current?.getBoundingClientRect() ?? { left: 0, top: 0 };
 
+    const hidden = hiddenStyles;
     return update.items
-      .filter((it) => it.inView && it.screen && viewport.width > 0 && viewport.height > 0)
+      .filter((it) => {
+        if (!it.inView || !it.screen || viewport.width <= 0 || viewport.height <= 0) return false;
+        if (hidden && hidden.length > 0) {
+          const s = (it.ui as any)?.style || 'infoCard';
+          if (hidden.includes(s)) return false;
+        }
+        return true;
+      })
       .map((it) => {
         const scr = it.screen as ScreenPt;
         const xClient = contentRect.left + (scr.x / viewport.width) * contentRect.width;
@@ -167,9 +213,11 @@ export const InteractionBoxesOverlay: React.FC<{
           body: ui.body || '',
           severity,
           style,
+          ui: ui as Record<string, any>,
+          onTeleport: style === 'mapMarker' ? () => onMapMarkerTeleport?.(ui.spawnPoint || '') : undefined,
         };
       });
-  }, [update, contentRect]);
+  }, [update, contentRect, hiddenStyles, onMapMarkerTeleport]);
 
   if (!update || !update.viewport) return null;
 

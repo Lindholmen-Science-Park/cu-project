@@ -291,8 +291,13 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     />
                 )}
 
-                {/* Interaction boxes overlay */}
-                <InteractionBoxesOverlay update={stream.sceneLoading ? null : ctrl.uiInteractionBoxes} videoElementId="remote-video" />
+                {/* Interaction boxes overlay — hide mapMarker style when not in bird's eye view */}
+                <InteractionBoxesOverlay
+                    update={stream.sceneLoading ? null : ctrl.uiInteractionBoxes}
+                    videoElementId="remote-video"
+                    hiddenStyles={env.currentCamera !== 'bird_eye' ? ['mapMarker'] : undefined}
+                    onMapMarkerTeleport={() => env.setCurrentCamera('first_person')}
+                />
 
                 {/* Avatar chat overlay */}
                 {ctrl.avatarChatOpen && ctrl.avatarChatConfig && (
