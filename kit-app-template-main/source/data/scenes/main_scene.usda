@@ -21,30 +21,6 @@
             string boundCamera = "/OmniverseKit_Persp"
         }
         dictionary metricsAssembler = {
-            dictionary "/World/Black_Oak" = {
-            }
-            dictionary "/World/Black_Oak_01" = {
-            }
-            dictionary "/World/Blue_Berry_Elder" = {
-            }
-            dictionary "/World/Blue_Berry_Elder_01" = {
-            }
-            dictionary "/World/Blue_Berry_Elder_02" = {
-            }
-            dictionary "/World/CU_DT_8km2_Project_Scene" = {
-            }
-            dictionary "/World/Common_Apple" = {
-            }
-            dictionary "/World/Common_Apple_01" = {
-            }
-            dictionary "/World/Dogwood" = {
-            }
-            dictionary "/World/Hawthorn" = {
-            }
-            dictionary "/World/Japanese_Cherry" = {
-            }
-            dictionary "/World/Shumard_Oak" = {
-            }
             dictionary "/World/edited_tile_1" = {
             }
             dictionary "/World/edited_tile_2" = {
@@ -145,7 +121,8 @@
         }
     }
     defaultPrim = "World"
-    endTimeCode = 3600
+    endTimeCode = 378
+    startTimeCode = 0
     metersPerUnit = 0.01
     subLayers = [
         @./sublayers/restroom_layer.usda@,
