@@ -131,7 +131,8 @@ class CesiumOmniverseExtension(omni.ext.IExt):
         if show_on_startup:
             asyncio.ensure_future(perform_action_after_n_frames_async(15, CesiumOmniverseExtension._open_window))
 
-        self._credits_viewport_controller = CreditsViewportController(_cesium_omniverse_interface)
+        if settings.get_as_bool("/exts/cesium.omniverse/showCreditsOnScreen") is not False:
+            self._credits_viewport_controller = CreditsViewportController(_cesium_omniverse_interface)
 
         self._add_menu_controller = CesiumAddMenuController(_cesium_omniverse_interface)
 
@@ -275,7 +276,8 @@ class CesiumOmniverseExtension(omni.ext.IExt):
             viewports.append(viewport)
 
         if len(viewports) != self._num_credits_viewport_frames:
-            self._setup_credits_viewport_frames()
+            if self._credits_viewport_controller is not None:
+                self._setup_credits_viewport_frames()
             self._num_credits_viewport_frames = len(viewports)
 
         wait_for_loading_tiles = (

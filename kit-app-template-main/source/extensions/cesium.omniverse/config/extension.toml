@@ -61,6 +61,7 @@ path = "bin/cesium.omniverse.plugin"
 exts."cesium.omniverse".defaultAccessToken = ""
 persistent.exts."cesium.omniverse".userAccessToken = ""
 exts."cesium.omniverse".showOnStartup = true
+exts."cesium.omniverse".showCreditsOnScreen = true
 
 [[test]]
 args = [
