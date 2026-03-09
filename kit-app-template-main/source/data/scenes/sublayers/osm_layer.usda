@@ -6,6 +6,7 @@ over "World"
         references = @../../osm/gothenburg_roads.usda@</OSM_Roads>
     )
     {
+        token visibility = "invisible"
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
         double3 xformOp:translate = (3519.394582560062, 3000, 1121.2551781519396)

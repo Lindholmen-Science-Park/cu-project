@@ -11076,13 +11076,7 @@ over "World"
                     }
                 }
             }
-        }
-    }
 
-    over "CU_DT_8km2_Project_Scene"
-    {
-        over "Geometry"
-        {
             over "_00088_CU_DT_8km2"
             {
                 over "_00088_CU_DT_8km2_Terrain"

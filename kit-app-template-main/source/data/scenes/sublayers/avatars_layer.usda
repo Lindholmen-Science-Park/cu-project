@@ -7,14 +7,15 @@
 
 over "World"
 {
-    def "Red_idle_107Frame" (
-        displayName = "Red_idle_107Frame"
-        prepend payload = @../../Assets/Avatars/Red_idle_107Frame.usd@
+    def "Red" (
+        displayName = "Red"
+        prepend payload = @../../Assets/Avatars/Red.usda@
     )
     {
-        float3 xformOp:rotateXYZ = (0, -126.33638, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-849.0758320820333, 2264.538296606357, -4096.896050065645)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+        quatf xformOp:orient = (-0.3339298, 7.816478e-17, 0.9425979, 8.1679645e-17)
+        float3 xformOp:scale = (0.8250234, 0.8250234, 1)
+        double3 xformOp:translate = (4.0207472861550026e-12, 2263.534545377493, -4251.506129193289)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
     }
 }
+
