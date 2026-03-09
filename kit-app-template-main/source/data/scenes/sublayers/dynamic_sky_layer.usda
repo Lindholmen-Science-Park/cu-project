@@ -75,6 +75,7 @@ over "World"
 
             over "DomeLight"
             {
+                float inputs:intensity = 0.9
                 float3 xformOp:rotateZYX = (270, 0, 0)
                 float3 xformOp:scale = (1, 1, 1)
                 float3 xformOp:translate = (0, 0, 0)

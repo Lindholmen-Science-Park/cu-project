@@ -351,7 +351,7 @@ def apply_sky_control(raw_payload):
                     set_attribute(sky_shader_prim, "inputs:CumulusEnabled", cumulus_enabled, bool)
 
             # Ensure minimum light intensities so scene is never pitch black (refs can load with 0 or low values)
-            MIN_DOME_INTENSITY = 1.0
+            MIN_DOME_INTENSITY = 0.5
             MIN_DISTANT_INTENSITY = 3000.0
             if dome_light_prim:
                 attr = dome_light_prim.GetAttribute("inputs:intensity")
