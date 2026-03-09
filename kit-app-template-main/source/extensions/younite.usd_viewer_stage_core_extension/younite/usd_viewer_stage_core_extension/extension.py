@@ -15,6 +15,7 @@ from .services.core_services.sky_control_service import SkyControlService
 from .services.core_services.feature_commands_service import FeatureCommandsService
 from .services.core_services.resolution_service import ResolutionService
 from .services.core_services.player_ready_service import PlayerReadyService
+from .services.core_services.cesium_tile_orchestrator import CesiumTileOrchestrator
 
 
 class StageCoreExtension(omni.ext.IExt):
@@ -105,6 +106,7 @@ class StageCoreExtension(omni.ext.IExt):
             track_task_cb=self._track_task,
             frame_delay=6,
         )
+        self._cesium_orchestrator = CesiumTileOrchestrator(track_task_cb=self._track_task)
 
         # Reset app/player readiness flags on startup
         try:
@@ -135,6 +137,10 @@ class StageCoreExtension(omni.ext.IExt):
             pass
         try:
             self._resolution_service.start()
+        except Exception:
+            pass
+        try:
+            self._cesium_orchestrator.start()
         except Exception:
             pass
 
@@ -301,6 +307,14 @@ class StageCoreExtension(omni.ext.IExt):
                 pass
 
     def on_shutdown(self):
+        # Stop Cesium orchestrator
+        try:
+            if getattr(self, "_cesium_orchestrator", None):
+                self._cesium_orchestrator.stop()
+        except Exception:
+            pass
+        self._cesium_orchestrator = None
+
         # Stop always-on services first (unsubscribe events)
         try:
             if getattr(self, "_player_ready_service", None):
