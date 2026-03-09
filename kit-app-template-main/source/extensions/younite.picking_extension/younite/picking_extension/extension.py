@@ -197,6 +197,8 @@ class PickingExtension(omni.ext.IExt):
                             meta.get("primPath")
                             or meta.get("prim_path")
                             or meta.get("path")
+                            or meta.get("collider")
+                            or meta.get("rigidBody")
                             or meta.get("colliderPrimPath")
                             or meta.get("bodyPrimPath")
                             or meta.get("rigidBodyPrimPath")

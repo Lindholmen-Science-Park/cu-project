@@ -122,7 +122,6 @@
     }
     defaultPrim = "World"
     endTimeCode = 378
-    startTimeCode = 0
     metersPerUnit = 0.01
     subLayers = [
         @./sublayers/restroom_layer.usda@,
@@ -824,7 +823,7 @@ over "OmniverseKit_Persp" (
     custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -449544.67167479824)
     float3 xformOp:rotateXYZ = (168.56975, -23.246275, 180)
     float3 xformOp:scale = (1, 1, 1)
-    double3 xformOp:translate = (-146119.76495449757, 139899.15821431731, -314186.13439472474)
+    double3 xformOp:translate = (-2206.9880977335597, 2692.817102581055, -5115.756614686462)
     uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 }
 
@@ -901,5 +900,26 @@ over "OmniverseKit_Top" (
     float3 xformOp:scale = (1, 1, 1)
     double3 xformOp:translate = (0, 50000, 0)
     uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+}
+
+def CesiumDataPrim "Cesium"
+{
+    prepend rel cesium:selectedIonServer = </CesiumServers/IonOfficial>
+}
+
+def CesiumGeoreferencePrim "CesiumGeoreference"
+{
+    matrix4d cesium:ecefToUsdTransform = ( (96.47534819407177, -20.236455032458025, -16.822398121311892, 0), (-26.315531361395948, -74.18885139192189, -61.67258011721836, 0), (1.6940658945086007e-15, 63.92573986170699, -76.89928337204039, 0), (-6.8727578277617806e-9, -637165682.2771803, -2102570.187787831, 1) )
+}
+
+def "CesiumServers"
+{
+    def CesiumIonServerPrim "IonOfficial"
+    {
+        string cesium:displayName = "ion.cesium.com"
+        string cesium:ionServerApiUrl = "https://api.cesium.com/"
+        int64 cesium:ionServerApplicationId = 413
+        string cesium:ionServerUrl = "https://ion.cesium.com/"
+    }
 }
 

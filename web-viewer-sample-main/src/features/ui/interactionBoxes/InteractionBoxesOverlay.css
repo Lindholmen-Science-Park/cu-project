@@ -83,3 +83,36 @@
   opacity: 0.95;
 }
 
+/* ── speechBubble style ── */
+
+.ibox-speech-bubble {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 14px));
+  padding: 12px 20px;
+  border-radius: 16px;
+  background: #ffffff;
+  color: #1e1b4b;
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.15),
+    0 2px 8px rgba(0, 0, 0, 0.1);
+  white-space: nowrap;
+}
+
+.ibox-speech-bubble::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  width: 14px;
+  height: 14px;
+  transform: translateX(-50%) rotate(45deg);
+  background: #ffffff;
+}
+
+.ibox-speech-text {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+

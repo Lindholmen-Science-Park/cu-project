@@ -12,10 +12,26 @@ over "World"
         prepend payload = @../../Assets/Avatars/Red.usda@
     )
     {
-        quatf xformOp:orient = (-0.3339298, 7.816478e-17, 0.9425979, 8.1679645e-17)
+        quatf xformOp:orient = (-0.69889325, 4.296001e-16, 0.715226, 3.904735e-16)
         float3 xformOp:scale = (0.8250234, 0.8250234, 1)
-        double3 xformOp:translate = (4.0207472861550026e-12, 2263.534545377493, -4251.506129193289)
+        double3 xformOp:translate = (-1068.698000327105, 2255.534545377493, -4212.811765398788)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+        def Cube "Collider" (
+            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI"]
+        )
+        {
+            float3 xformOp:scale = (30, 90, 20)
+            double3 xformOp:translate = (0, 90, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            token visibility = "invisible"
+            bool physics:collisionEnabled = 1
+        }
     }
+}
+
+over "OmniverseKit_Persp"
+{
+    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -468.3872580151628)
 }
 

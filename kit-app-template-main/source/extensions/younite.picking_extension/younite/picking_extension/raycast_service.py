@@ -94,6 +94,7 @@ class RaycastService:
             meta = {}
             if isinstance(hit_result, dict):
                 for k in (
+                    "collider", "rigidBody",
                     "colliderPrimPath", "bodyPrimPath", "primPath", "path",
                     "collider_path", "body_path", "rigidBodyPrimPath",
                 ):

@@ -38,7 +38,7 @@ def _resolve_prim_bounds(prim_path: str):
         if not prim or not prim.IsValid():
             return None, None
         imageable = UsdGeom.Imageable(prim)
-        bbox = imageable.ComputeWorldBound(Usd.TimeCode.Default(), "default")
+        bbox = imageable.ComputeWorldBound(Usd.TimeCode.Default(), "default", "render")
         rng = bbox.GetRange()
         if rng.IsEmpty():
             return None, None
@@ -56,6 +56,122 @@ def _resolve_prim_bounds(prim_path: str):
         return center, bounds
     except Exception:
         return None, None
+
+
+def _resolve_prim_top(prim_path: str):
+    """Get the world-space top of a prim's Collider child cube.
+
+    Convention: interactive prims have a child ``Cube "Collider"`` whose
+    local-space top (0, 1, 0) maps to the display anchor above the object.
+    """
+    try:
+        import omni.usd
+        from pxr import Usd, UsdGeom, Gf
+
+        stage = omni.usd.get_context().get_stage()
+        if not stage:
+            return None
+        collider = stage.GetPrimAtPath(f"{prim_path}/Collider")
+        if not collider or not collider.IsValid():
+            return None
+        cache = UsdGeom.XformCache(Usd.TimeCode.Default())
+        l2w = cache.GetLocalToWorldTransform(collider)
+        top = l2w.Transform(Gf.Vec3d(0, 1, 0))
+        return (float(top[0]), float(top[1]), float(top[2]))
+    except Exception:
+        return None
+
+
+_active_rotations: dict = {}
+
+def _start_rotation_toward(prim_path: str, target_pos, duration: float = 0.6):
+    """Queue a smooth Y-axis rotation of a prim toward a target world position."""
+    try:
+        import math, time
+        import omni.usd
+        from pxr import Usd, UsdGeom, Gf
+
+        stage = omni.usd.get_context().get_stage()
+        if not stage:
+            return
+        prim = stage.GetPrimAtPath(prim_path)
+        if not prim or not prim.IsValid():
+            return
+        orient_attr = prim.GetAttribute("xformOp:orient")
+        if not orient_attr or not orient_attr.IsValid():
+            return
+
+        cache = UsdGeom.XformCache(Usd.TimeCode.Default())
+        l2w = cache.GetLocalToWorldTransform(prim)
+        prim_pos = l2w.ExtractTranslation()
+
+        cur = orient_attr.Get()
+        start_angle = 2.0 * math.atan2(float(cur.GetImaginary()[1]), float(cur.GetReal()))
+
+        dx = float(target_pos[0]) - float(prim_pos[0])
+        dz = float(target_pos[2]) - float(prim_pos[2])
+        end_angle = math.atan2(dx, dz)
+
+        diff = end_angle - start_angle
+        while diff > math.pi:
+            diff -= 2.0 * math.pi
+        while diff < -math.pi:
+            diff += 2.0 * math.pi
+
+        _active_rotations[prim_path] = {
+            "start_angle": start_angle,
+            "diff": diff,
+            "start_time": time.time(),
+            "duration": duration,
+        }
+    except Exception:
+        pass
+
+
+def _tick_rotations():
+    """Advance all queued smooth rotations. Called once per update frame."""
+    if not _active_rotations:
+        return
+    try:
+        import math, time
+        import omni.usd
+        from pxr import Gf
+
+        stage = omni.usd.get_context().get_stage()
+        if not stage:
+            return
+
+        now = time.time()
+        done = []
+        for prim_path, r in _active_rotations.items():
+            t = min((now - r["start_time"]) / r["duration"], 1.0)
+            t_ease = t * t * (3.0 - 2.0 * t)
+            angle = r["start_angle"] + r["diff"] * t_ease
+            half = angle / 2.0
+            quat = Gf.Quatf(math.cos(half), 0, math.sin(half), 0)
+
+            prim = stage.GetPrimAtPath(prim_path)
+            if prim and prim.IsValid():
+                orient_attr = prim.GetAttribute("xformOp:orient")
+                if orient_attr and orient_attr.IsValid():
+                    orient_attr.Set(quat)
+            if t >= 1.0:
+                done.append(prim_path)
+
+        for p in done:
+            _active_rotations.pop(p, None)
+    except Exception:
+        pass
+
+
+def _resolve_prim_path_from_config(pos_cfg: dict) -> str:
+    """Resolve a prim path from position config, supporting both primPath and primName."""
+    prim_path = str(pos_cfg.get("primPath") or "").strip()
+    if not prim_path:
+        prim_name = str(pos_cfg.get("primName") or "").strip()
+        if prim_name:
+            prim_path = f"/World/{prim_name}"
+    return prim_path
 
 
 class InteractionsExtension(omni.ext.IExt):
@@ -331,7 +447,7 @@ class InteractionsExtension(omni.ext.IExt):
             bounds = None
 
             if pos_type == "xform":
-                prim_path = str(pos_cfg.get("primPath") or "")
+                prim_path = _resolve_prim_path_from_config(pos_cfg)
                 if prim_path:
                     world_pos = _resolve_prim_position(prim_path)
             elif pos_type == "coordinates":
@@ -349,11 +465,19 @@ class InteractionsExtension(omni.ext.IExt):
             if world_pos is None:
                 continue
 
+            offset = pos_cfg.get("positionOffset")
+            if isinstance(offset, (list, tuple)) and len(offset) >= 3:
+                world_pos = (
+                    world_pos[0] + float(offset[0]),
+                    world_pos[1] + float(offset[1]),
+                    world_pos[2] + float(offset[2]),
+                )
+
             # Classify by trigger type
             if trigger_type == "click":
-                prim_path = str(pos_cfg.get("primPath") or "")
-                if prim_path:
-                    click_by_path[prim_path] = pt
+                click_path = _resolve_prim_path_from_config(pos_cfg)
+                if click_path:
+                    click_by_path[click_path] = pt
             elif trigger_type in ("proximity", "volume"):
                 activation = str(trigger_cfg.get("activation") or "always")
                 one_shot = bool(trigger_cfg.get("oneShot", False))
@@ -549,7 +673,7 @@ class InteractionsExtension(omni.ext.IExt):
                 if not isinstance(hit, dict):
                     hit = {}
                 prim_path = str(
-                    hit.get("primPath") or hit.get("colliderPrimPath") or hit.get("bodyPrimPath") or ""
+                    hit.get("primPath") or hit.get("collider") or hit.get("colliderPrimPath") or hit.get("bodyPrimPath") or ""
                 ).strip()
                 by_path = getattr(self, "_click_points_by_path", {}) or {}
 
@@ -584,11 +708,13 @@ class InteractionsExtension(omni.ext.IExt):
                                 actions.extend(list(((b.get("actions") or {}).get("onClick") or [])))
                     except Exception:
                         actions = []
-                    try:
-                        wx, wy, wz = world if world else (0, 0, 0)
-                        print(f"[interactions] clicked: {interactable_id} at ({wx:.1f}, {wy:.1f}, {wz:.1f})")
-                    except Exception:
-                        pass
+
+                    if str(clickable.get("interactionType") or "") == "npc":
+                        click_prim = _resolve_prim_path_from_config(clickable.get("position") or {})
+                        player_pos = self._get_player_world_pos()
+                        if click_prim and player_pos:
+                            _start_rotation_toward(click_prim, player_pos)
+
                     self._action_handler.execute_onclick(interactable_id=interactable_id, actions=actions)
                     return
 
@@ -738,6 +864,8 @@ class InteractionsExtension(omni.ext.IExt):
         return pls.get_player_world_position() if pls else None
 
     def _on_update(self, _e=None):
+        _tick_rotations()
+
         # Spatial triggers: every frame, no throttle
         try:
             svc = getattr(self, "_spatial_service", None)
@@ -789,7 +917,7 @@ class InteractionsExtension(omni.ext.IExt):
                     world = None
                     prim_path = None
                     if pos_type == "xform":
-                        prim_path = str(pos_cfg.get("primPath") or "")
+                        prim_path = _resolve_prim_path_from_config(pos_cfg)
                         if prim_path:
                             world = self._projection.get_anchor_world(stage, prim_path)
                     elif pos_type == "coordinates":
@@ -800,7 +928,15 @@ class InteractionsExtension(omni.ext.IExt):
                     if world is None:
                         continue
 
-                    # Range gating
+                    offset = pos_cfg.get("positionOffset")
+                    if isinstance(offset, (list, tuple)) and len(offset) >= 3:
+                        world = (
+                            world[0] + float(offset[0]),
+                            world[1] + float(offset[1]),
+                            world[2] + float(offset[2]),
+                        )
+
+                    # Range gating (uses prim root position)
                     trigger_cfg = pt.get("trigger") or {}
                     r_meters = trigger_cfg.get("radiusMeters")
                     r_units = trigger_cfg.get("radius")
@@ -819,6 +955,17 @@ class InteractionsExtension(omni.ext.IExt):
                         dist_units = (dx * dx + dy * dy + dz * dz) ** 0.5
                         if dist_units > float(r_units):
                             continue
+
+                    # After range gating, adjust anchor to top-of-prim for speechBubble display
+                    ui_style = ""
+                    for b in (pt.get("behaviors") or []):
+                        if isinstance(b, dict) and b.get("type") == "projectable":
+                            ui_style = str((b.get("ui") or {}).get("style") or "")
+                            break
+                    if ui_style == "speechBubble" and prim_path:
+                        top = _resolve_prim_top(prim_path)
+                        if top is not None:
+                            world = top
 
                     screen, in_view = self._projection.world_to_screen(
                         world=world, viewport_api=viewport_api, usd_context=usd_context

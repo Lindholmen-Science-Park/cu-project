@@ -4,6 +4,14 @@ import './InteractionBoxesOverlay.css';
 type ScreenPt = { x: number; y: number };
 type ViewportSize = { width: number; height: number };
 
+export type InteractionUi = {
+  title?: string;
+  subtitle?: string;
+  body?: string;
+  severity?: 'info' | 'warning' | 'critical' | string;
+  style?: string;
+};
+
 export type UiInteractionBoxesUpdate = {
   timestampMs: number;
   viewport: ViewportSize | null;
@@ -13,12 +21,7 @@ export type UiInteractionBoxesUpdate = {
     world: { x: number; y: number; z: number };
     screen: ScreenPt | null;
     inView: boolean;
-    ui?: {
-      title?: string;
-      subtitle?: string;
-      body?: string;
-      severity?: 'info' | 'warning' | 'critical' | string;
-    };
+    ui?: InteractionUi;
   }>;
 };
 
@@ -51,6 +54,38 @@ function computeVideoContentRect(video: HTMLVideoElement): ContentRect | null {
 
   return { left: contentLeft, top: contentTop, width: contentWidth, height: contentHeight };
 }
+
+type CardData = {
+  key: string;
+  x: number;
+  y: number;
+  id: string;
+  title: string;
+  subtitle?: string;
+  body: string;
+  severity: string;
+  style: string;
+};
+
+const STYLE_RENDERERS: Record<string, (c: CardData) => JSX.Element> = {
+  infoCard: (c) => (
+    <div key={c.key} className="ibox-card" style={{ left: c.x, top: c.y }}>
+      <div className="ibox-header">
+        <p className="ibox-title">{c.title}</p>
+        <span className={`ibox-badge ${c.severity.toLowerCase()}`}>
+          {c.severity.toUpperCase()}
+        </span>
+      </div>
+      {c.subtitle ? <p className="ibox-subtitle">{c.subtitle}</p> : null}
+      {c.body ? <p className="ibox-body">{c.body}</p> : null}
+    </div>
+  ),
+  speechBubble: (c) => (
+    <div key={c.key} className="ibox-speech-bubble" style={{ left: c.x, top: c.y }}>
+      <p className="ibox-speech-text">{c.title}</p>
+    </div>
+  ),
+};
 
 export const InteractionBoxesOverlay: React.FC<{
   update: UiInteractionBoxesUpdate | null;
@@ -121,6 +156,7 @@ export const InteractionBoxesOverlay: React.FC<{
 
         const ui = it.ui || {};
         const severity = (ui.severity || 'info') as string;
+        const style = (ui.style || 'infoCard') as string;
         return {
           key: it.path || it.id,
           x,
@@ -130,6 +166,7 @@ export const InteractionBoxesOverlay: React.FC<{
           subtitle: ui.subtitle,
           body: ui.body || '',
           severity,
+          style,
         };
       });
   }, [update, contentRect]);
@@ -138,18 +175,10 @@ export const InteractionBoxesOverlay: React.FC<{
 
   return (
     <div ref={rootRef} className="ibox-overlay-root">
-      {cards.map((c) => (
-        <div key={c.key} className="ibox-card" style={{ left: c.x, top: c.y }}>
-          <div className="ibox-header">
-            <p className="ibox-title">{c.title}</p>
-            <span className={`ibox-badge ${String(c.severity).toLowerCase()}`}>
-              {String(c.severity).toUpperCase()}
-            </span>
-          </div>
-          {c.subtitle ? <p className="ibox-subtitle">{c.subtitle}</p> : null}
-          {c.body ? <p className="ibox-body">{c.body}</p> : null}
-        </div>
-      ))}
+      {cards.map((c) => {
+        const renderer = STYLE_RENDERERS[c.style] || STYLE_RENDERERS.infoCard;
+        return renderer(c);
+      })}
     </div>
   );
 };

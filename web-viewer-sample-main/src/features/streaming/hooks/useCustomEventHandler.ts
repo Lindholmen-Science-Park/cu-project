@@ -47,6 +47,7 @@ export interface EventStateSetters {
     sceneLoadingRef: React.MutableRefObject<boolean>;
     navigationSpotsRef: React.MutableRefObject<NavigationSpot[]>;
     setOsmRouteInfo: React.Dispatch<React.SetStateAction<OsmRouteInfo | null>>;
+    dispatchInteractionAction?: (interactableId: string, action: string, payload: any) => boolean;
 }
 
 export function useCustomEventHandler(setters: EventStateSetters) {
@@ -69,6 +70,7 @@ export function useCustomEventHandler(setters: EventStateSetters) {
         setTriggerZoneNotification, triggerZoneTimerRef,
         sceneLoadingRef, navigationSpotsRef,
         setOsmRouteInfo,
+        dispatchInteractionAction,
     } = setters;
 
     const customEventHandlersRef = useRef<Array<(event: any) => void>>([]);
@@ -394,7 +396,10 @@ export function useCustomEventHandler(setters: EventStateSetters) {
                 const action = String(p.action || '');
                 const interactableId = String(p.interactableId || '');
                 const payload = (p.payload && typeof p.payload === 'object') ? p.payload : {};
-                if (action === 'debug.consoleLog') {
+
+                if (dispatchInteractionAction && dispatchInteractionAction(interactableId, action, payload)) {
+                    console.log(`[interactionTriggered] dispatched: action=${action}`, { interactableId, payload });
+                } else if (action === 'debug.consoleLog') {
                     console.log(`[interactionTriggered] ${String((payload as any).message || `${interactableId} triggered`)}`, { interactableId, payload });
                 } else {
                     console.log(`[interactionTriggered] action=${action}`, { interactableId, payload });
@@ -502,6 +507,7 @@ export function useCustomEventHandler(setters: EventStateSetters) {
         setRestroomResults, setActiveRestroomRouteId, setMovingToRestroomId, lastRestroomPrimPathRef,
         setTriggerZoneNotification, triggerZoneTimerRef,
         sceneLoadingRef, navigationSpotsRef,
+        dispatchInteractionAction,
     ]);
 
     /** Register a child event handler (e.g. ChatWidget). Deduped by identity. */

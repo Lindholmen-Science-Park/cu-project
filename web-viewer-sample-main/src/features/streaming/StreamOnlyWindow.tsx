@@ -38,6 +38,9 @@ import { useNavigationHandlers } from './hooks/useNavigationHandlers';
 import { useEnvironmentHandlers } from './hooks/useEnvironmentHandlers';
 import { useControlHandlers } from './hooks/useControlHandlers';
 import { useJoystickHandlers } from './hooks/useJoystickHandlers';
+import { useInteractionActions } from './hooks/useInteractionActions';
+import AvatarChatOverlay from '../ui/avatarChat/AvatarChatOverlay';
+import type { AvatarChatConfig } from '../ui/avatarChat/AvatarChatOverlay';
 
 declare global {
     interface Window {
@@ -60,6 +63,24 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
 
     // ── Joystick input ──
     const joystick = useJoystickHandlers(stream.streamReady, ctrl.controlMode);
+
+    // ── Interaction action registry ──
+    const interactionActions = useInteractionActions();
+
+    useEffect(() => {
+        interactionActions.register('avatarChat.open', (_interactableId: string, payload: any) => {
+            const config: AvatarChatConfig = {
+                avatarId: String(payload.avatarId || ''),
+                avatarName: String(payload.avatarName || 'Avatar'),
+                avatarImage: payload.avatarImage,
+                greeting: String(payload.greeting || 'Hello!'),
+                quickActions: Array.isArray(payload.quickActions) ? payload.quickActions : [],
+            };
+            ctrl.setAvatarChatConfig(config);
+            ctrl.setAvatarChatOpen(true);
+        });
+        return () => { interactionActions.unregister('avatarChat.open'); };
+    }, [interactionActions, ctrl.setAvatarChatConfig, ctrl.setAvatarChatOpen]);
 
     // ── Custom event handler (dispatches Kit events to all state setters) ──
     const events = useCustomEventHandler({
@@ -105,6 +126,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         sceneLoadingRef: stream.sceneLoadingRef,
         navigationSpotsRef: nav.navigationSpotsRef,
         setOsmRouteInfo: nav.setOsmRouteInfo,
+        dispatchInteractionAction: interactionActions.dispatch,
     });
 
     // Combined event handler (own + scene + child-registered handlers)
@@ -271,6 +293,20 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
 
                 {/* Interaction boxes overlay */}
                 <InteractionBoxesOverlay update={stream.sceneLoading ? null : ctrl.uiInteractionBoxes} videoElementId="remote-video" />
+
+                {/* Avatar chat overlay */}
+                {ctrl.avatarChatOpen && ctrl.avatarChatConfig && (
+                    <AvatarChatOverlay
+                        config={ctrl.avatarChatConfig}
+                        onClose={() => ctrl.setAvatarChatOpen(false)}
+                        onSend={(text) => {
+                            console.log(`[AvatarChat] User sent: ${text}`);
+                        }}
+                        onQuickAction={(actionId) => {
+                            console.log(`[AvatarChat] Quick action: ${actionId}`);
+                        }}
+                    />
+                )}
 
                 {/* Trigger zone notification toast */}
                 {ctrl.triggerZoneNotification && (

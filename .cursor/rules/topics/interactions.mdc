@@ -1,0 +1,143 @@
+---
+description: Interactions extension — spatial triggers, click detection, Collider convention, projectable overlays, web action registry, interactions.json schema
+---
+
+# Interactions Extension
+
+Unified spatial interaction system: proximity triggers, projectable overlays, click detection with parent-path traversal, and web-side action dispatch. Data-driven via `interactions.json` — new interaction points require no code changes.
+
+**Extension**: `younite.interactions_extension`
+**Config**: `source/data/interactions.json` (hot-reloaded every ~1s when file hash changes)
+**Depends on**: `younite.picking_extension`, `younite.messaging_core_extension`, `younite.usd_viewer_player_core_extension`
+**Frontend**: `InteractionBoxesOverlay.tsx` (projectable overlays), `useInteractionActions.ts` (action registry)
+
+## interactions.json schema
+
+```json
+{
+  "id": "unique_id",
+  "label": "Display Name",
+  "interactionType": "npc | area | object",
+  "category": "interactive",
+  "scene": "main_scene",
+  "position": {
+    "type": "xform | coordinates | volume",
+    "primName": "MyPrim",
+    "primPath": "/World/MyPrim",
+    "positionOffset": [0, 200, 0],
+    "min": [-100, 0, -100], "max": [100, 300, 100]
+  },
+  "trigger": {
+    "type": "proximity | click | volume",
+    "radiusMeters": 10,
+    "activation": "always | once"
+  },
+  "behaviors": [
+    { "type": "projectable", "ui": { "title": "Hello!", "style": "speechBubble" } },
+    { "type": "action", "action": "myAction.open", "payload": { ... } }
+  ]
+}
+```
+
+Key fields:
+- **`position.type`**: `"xform"` (USD prim transform), `"coordinates"` (fixed world pos), `"volume"` (AABB trigger)
+- **`position.primPath`** or **`position.primName`**: prim reference. `primName` resolves to `/World/<primName>` via `_resolve_prim_path_from_config()`
+- **`position.positionOffset`**: optional `[x, y, z]` added after resolving world position
+- **`interactionType`**: semantic tag — `"npc"`, `"area"`, `"object"`. Drives type-specific behavior (e.g. NPCs face player on click). See topic guides for type-specific details.
+- **`trigger.type`**: `"proximity"` (range-gated per frame), `"click"` (PhysX raycast hit), `"volume"` (AABB overlap)
+- **`behaviors[].type`**: `"projectable"` (screen-projected overlay), `"action"` (dispatch to web/Kit)
+- **`ui.style`**: selects renderer from `STYLE_RENDERERS` map — `"speechBubble"`, `"infoCard"`, etc.
+
+## Collider convention (clickable prims)
+
+Every interactive prim that needs click detection must have a child `Cube "Collider"`:
+
+```usda
+def Cube "Collider" (
+    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI"]
+)
+{
+    float3 xformOp:scale = (30, 90, 20)
+    double3 xformOp:translate = (0, 90, 0)
+    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    token visibility = "invisible"
+    bool physics:collisionEnabled = 1
+}
+```
+
+- Sized to encompass the interactive object
+- `visibility = "invisible"` — not rendered, only used for PhysX raycasting
+- Lives in the **same layer** as the interactive prim, not in `collider_layer.usda`
+- The Collider's local-space top `(0, 1, 0)` is also used by `_resolve_prim_top()` to anchor overlays above the prim
+
+**Do NOT use mesh colliders on individual sub-parts.** A single invisible box per interactive prim is the standard pattern. This applies to NPCs, doors, interactive objects — anything clickable.
+
+## Click detection flow
+
+1. User clicks in viewport → web sends `younite.pick.request` with `intent: "pointClick"`
+2. `younite.picking_extension` → PhysX `raycast_closest` → `younite.pick.response` with `hit.primPath`
+3. `_on_pick_response` in interactions extension receives the hit path (e.g. `/World/Red/Collider`)
+4. **Parent-path traversal** walks up the path hierarchy checking `_click_points_by_path`:
+   - `/World/Red/Collider` → not registered
+   - `/World/Red` → matched to `avatar_red_chat` entry
+5. `ActionHandlerService.execute_onclick()` dispatches the configured actions
+
+PhysX raycast meta keys checked: `primPath`, `collider`, `rigidBody`, `colliderPrimPath`, `bodyPrimPath`, `rigidBodyPrimPath` (handles multiple naming conventions across Kit versions).
+
+## Projectable overlay anchoring
+
+For `ui.style == "speechBubble"`, the overlay anchors at the **top of the Collider child**:
+
+1. `_resolve_prim_top()` finds `{primPath}/Collider` on the stage
+2. Gets local-to-world transform via `UsdGeom.XformCache`
+3. Transforms `(0, 1, 0)` to world space → screen projection anchor
+
+**Range gating vs display anchor**: proximity triggers use the prim's **root transform** for distance checking. The Collider-top position is only used for screen projection after range gating passes. This ensures triggers fire at the correct distance while overlays render at the correct height.
+
+## Web-side action registry
+
+`useInteractionActions.ts` provides a pluggable action dispatch registry:
+
+```typescript
+const interactionActions = useInteractionActions();
+interactionActions.register('avatarChat.open', (interactableId, payload) => { ... });
+interactionActions.register('door.toggle', (interactableId, payload) => { ... });
+```
+
+- `register(action, handler)` / `unregister(action)` / `dispatch(interactableId, action, payload)`
+- `useCustomEventHandler` delegates `interactionTriggered` events to this registry
+- New interaction types register handlers in `StreamOnlyWindow.tsx` via `useEffect`
+
+To add a new web-side interaction: register a handler for a new action string, then reference that action in `interactions.json` behaviors.
+
+## UI styles (InteractionBoxesOverlay)
+
+Renderers selected via `STYLE_RENDERERS` map in `InteractionBoxesOverlay.tsx`:
+
+| Style | CSS class | Use case |
+|-------|-----------|----------|
+| `infoCard` | `.ibox-card` | Info panels with title/subtitle/body/severity badge |
+| `speechBubble` | `.ibox-speech-bubble` | Speech — white bg, dark text, pointer arrow below |
+
+Add new styles by adding an entry to `STYLE_RENDERERS` and corresponding CSS in `InteractionBoxesOverlay.css`.
+
+## Key files
+
+| File | Purpose |
+|------|---------|
+| `interactions_extension/extension.py` | Core: config loading, spatial triggers, projectables, click routing |
+| `interactions_extension/projection_service.py` | World-to-screen coordinate projection |
+| `interactions_extension/spatial_service.py` | Per-frame proximity/volume trigger evaluation |
+| `interactions_extension/action_handler_service.py` | onClick action dispatch (Kit-side + web-side via messaging) |
+| `source/data/interactions.json` | Interaction point definitions (hot-reloaded) |
+| `InteractionBoxesOverlay.tsx` + `.css` | Projectable overlay rendering |
+| `useInteractionActions.ts` | Web-side pluggable action registry |
+| `useCustomEventHandler.ts` | Routes `interactionTriggered` events to action registry |
+| `StreamOnlyWindow.tsx` | Wires action handlers + renders overlays |
+
+## Related topics
+
+- NPC avatars (face-player, chat overlay, avatar images): `.cursor/rules/topics/interactions-avatars.mdc`
+- Picking extension: `younite.picking_extension` — PhysX + RTX raycasting
+- Messaging: `younite.messaging_core_extension` — `interactionTriggered` event dispatch to web
+- Player location: `younite.usd_viewer_player_core_extension` — `PlayerLocationService.get_player_world_position()`

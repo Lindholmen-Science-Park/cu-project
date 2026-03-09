@@ -2,6 +2,7 @@ import { useState, useCallback, useRef } from 'react';
 import { sendMessage } from '../streamConstants';
 import { ControlMode } from '../../ui/UIControls';
 import { UiInteractionBoxesUpdate } from '../../ui/interactionBoxes/InteractionBoxesOverlay';
+import { AvatarChatConfig } from '../../ui/avatarChat/AvatarChatOverlay';
 
 export function useControlHandlers() {
     const [controlMode, setControlMode] = useState<ControlMode>('pointClick');
@@ -18,6 +19,8 @@ export function useControlHandlers() {
     const [uiInteractionBoxes, setUiInteractionBoxes] = useState<UiInteractionBoxesUpdate | null>(null);
     const [triggerZoneNotification, setTriggerZoneNotification] = useState<{ message: string; zoneType: string } | null>(null);
     const triggerZoneTimerRef = useRef<number | null>(null);
+    const [avatarChatOpen, setAvatarChatOpen] = useState(false);
+    const [avatarChatConfig, setAvatarChatConfig] = useState<AvatarChatConfig | null>(null);
 
     const handleControlModeChange = useCallback((mode: ControlMode) => {
         if (mode === controlMode) return;
@@ -115,6 +118,8 @@ export function useControlHandlers() {
         uiInteractionBoxes, setUiInteractionBoxes,
         triggerZoneNotification, setTriggerZoneNotification,
         triggerZoneTimerRef,
+        avatarChatOpen, setAvatarChatOpen,
+        avatarChatConfig, setAvatarChatConfig,
         // Handlers
         handleControlModeChange,
         handleMarkerPlacementToggle, handleIncidentPlacementToggle,

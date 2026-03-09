@@ -1,0 +1,139 @@
+---
+description: NPC avatar interactions — face-player rotation, chat overlay, avatar image serving, speechBubble anchoring for skeletal meshes, adding new NPCs
+---
+
+# NPC Avatar Interactions
+
+NPC-specific features built on the interactions extension. Covers avatar chat, face-player rotation, skeletal mesh gotchas, and the data-driven workflow for adding new NPCs.
+
+**Builds on**: `.cursor/rules/topics/interactions.mdc` (general interaction framework)
+**Frontend components**: `AvatarChatOverlay.tsx` + `.css` (chat panel)
+**Avatar assets**: `source/data/Assets/Avatars/` (portrait images, `.usda` payloads)
+
+## interactionType: "npc"
+
+Setting `"interactionType": "npc"` in `interactions.json` enables NPC-specific behavior:
+
+- **Face-player on click**: when clicked, the prim smoothly rotates to face the player
+- **speechBubble anchoring**: uses the Collider child's top for overlay positioning (see general topic)
+- Future: animation triggers, dialogue state, etc.
+
+## Face-player rotation
+
+When a clickable with `interactionType: "npc"` is clicked, the prim smoothly rotates around the Y axis to face the player:
+
+- `_start_rotation_toward(prim_path, target_pos, duration=0.6)` — computes shortest-arc Y rotation from current `xformOp:orient`, stores start angle + delta + timestamp in `_active_rotations` dict
+- `_tick_rotations()` — runs every frame in `_on_update`, interpolates each active rotation with smoothstep easing: `t * t * (3.0 - 2.0 * t)`
+- Sets `xformOp:orient` as `Quatf(cos(half), 0, sin(half), 0)` — Y-axis only
+- Completed rotations (t >= 1.0) are removed from the dict
+
+The prim **must** have an `xformOp:orient` attribute for rotation to work.
+
+## Skeletal mesh gotchas
+
+Avatar prims (e.g. Ready Player Me models) use skeletal/skinned meshes:
+
+- **`ComputeWorldBound` returns empty/zero bounds** for skeletal meshes — do NOT use AABB-based approaches for avatar positioning
+- **Mesh colliders on individual body parts don't work reliably** — use the invisible `Cube "Collider"` convention instead (see general interactions topic)
+- The Collider child's transform is the only reliable way to compute the overlay anchor point
+
+## Avatar chat overlay
+
+`AvatarChatOverlay.tsx` — reusable chat panel for NPC conversations, configured via `AvatarChatConfig`:
+
+```typescript
+interface AvatarChatConfig {
+  avatarId: string;
+  avatarName: string;
+  avatarImage: string;      // filename, e.g. "red_image.png"
+  greeting: string;
+  quickActions: Array<{ id: string; label: string }>;
+}
+```
+
+Dispatched from Kit via `"action": "avatarChat.open"` behavior in `interactions.json`. The action payload contains the full config. Web-side handler in `StreamOnlyWindow.tsx` sets the overlay state.
+
+**Closing**: chat closes when clicking outside the chat panel / avatar (handled by the `avatarChat.close` action dispatched on off-target picks).
+
+### Avatar image serving
+
+Avatar portrait images live in `source/data/Assets/Avatars/` (Kit-side, single source of truth).
+
+Vite serves them to the web frontend via alias:
+- `vite.config.ts`: `resolve.alias['@kit-avatars']` → Kit avatars directory
+- `vite.config.ts`: `server.fs.allow` includes the Kit data path
+- Frontend uses `import.meta.glob('@kit-avatars/*.{png,jpg,webp}')` to dynamically discover available images
+
+**Do NOT copy images into the web app.** Always reference from the Kit data directory.
+
+### Chat UI structure
+
+- Portrait circle with lime-green border/background (`#DCFF7D`)
+- Avatar name as speaker label
+- Greeting as first assistant message (white bubble, dark text)
+- Quick action buttons: white bg, indigo border (`#312e81`), highlight on hover/active
+- Close button: indigo bg, white text
+- User messages: lime-green bubble (`#DCFF7D`)
+
+## Adding a new interactive NPC
+
+Fully data-driven — no code changes needed:
+
+1. **Avatar asset**: place `.usda` model in `source/data/Assets/Avatars/`
+2. **Avatar layer** (`avatars_layer.usda`): define the prim with `prepend payload` + add `Cube "Collider"` child:
+   - Scale to fit the character (e.g. `(30, 90, 20)` for humanoid = 60×180×40 cm)
+   - Translate to center vertically (e.g. `(0, 90, 0)`)
+   - Set `visibility = "invisible"`, apply `PhysicsCollisionAPI` + `PhysxCollisionAPI`
+3. **interactions.json**: add two entries:
+   - **Proximity** trigger with `"style": "speechBubble"` for the greeting message
+   - **Click** trigger with `"type": "action"` dispatching `"avatarChat.open"` with chat config payload
+4. **Portrait image**: place in `source/data/Assets/Avatars/` — frontend discovers it automatically via glob
+
+### Example interactions.json entries for an NPC
+
+```json
+{
+  "id": "avatar_blue_welcome",
+  "interactionType": "npc",
+  "position": { "type": "xform", "primName": "Blue" },
+  "trigger": { "type": "proximity", "radiusMeters": 10, "activation": "always" },
+  "behaviors": [{
+    "type": "projectable",
+    "ui": { "title": "Hi there!", "style": "speechBubble" }
+  }]
+},
+{
+  "id": "avatar_blue_chat",
+  "interactionType": "npc",
+  "position": { "type": "xform", "primName": "Blue" },
+  "trigger": { "type": "click" },
+  "behaviors": [{
+    "type": "action",
+    "action": "avatarChat.open",
+    "payload": {
+      "avatarId": "blue",
+      "avatarName": "Blue",
+      "avatarImage": "blue_image.png",
+      "greeting": "How can I help you?",
+      "quickActions": [
+        { "id": "info", "label": "Tell me more" }
+      ]
+    }
+  }]
+}
+```
+
+## Key files (NPC-specific)
+
+| File | Purpose |
+|------|---------|
+| `AvatarChatOverlay.tsx` + `.css` | Chat panel UI component + styling |
+| `avatars_layer.usda` | Avatar prim definitions + Collider children |
+| `source/data/Assets/Avatars/` | Avatar models (`.usda`) and portrait images |
+| `vite.config.ts` | `@kit-avatars` alias for image serving |
+
+## Related
+
+- General interactions framework: `.cursor/rules/topics/interactions.mdc`
+- Collider convention + click detection: `.cursor/rules/topics/interactions.mdc` § Collider convention
+- Picking extension: `younite.picking_extension`

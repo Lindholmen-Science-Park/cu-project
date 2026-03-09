@@ -10,6 +10,7 @@
  * its affiliates is strictly prohibited.
  */
 import { defineConfig } from "vite";
+import { resolve } from "path";
 import { viteExternalsPlugin } from 'vite-plugin-externals';
 import react from "@vitejs/plugin-react";
 
@@ -20,5 +21,15 @@ export default defineConfig({
         viteExternalsPlugin({
             GFN: 'GFN'
         }),
-    ]
+    ],
+    resolve: {
+        alias: {
+            '@kit-avatars': resolve(__dirname, '../kit-app-template-main/source/data/Assets/Avatars'),
+        },
+    },
+    server: {
+        fs: {
+            allow: ['.', '../kit-app-template-main/source/data/Assets'],
+        },
+    },
 });
