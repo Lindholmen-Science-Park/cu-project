@@ -10,7 +10,7 @@ over "World"
         token visibility = "inherited"
         double3 xformOp:rotateXYZ = (0, -144.76279851329397, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-2317.552340170976, 2237.9036697975785, -4785.4118273058575)
+        double3 xformOp:translate = (-6715.266927819774, 2242.8156507351146, -5558.394035744071)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -27,7 +27,7 @@ over "World"
     {
         double3 xformOp:rotateXYZ = (0, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (722.4981079101562, 2371.801025390625, 119.0659408569336)
+        double3 xformOp:translate = (1613.6014703978624, 2377.208826550912, -602.8288877413047)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -35,7 +35,8 @@ over "World"
     {
         double3 xformOp:rotateXYZ = (0, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (1466.33935546875, 2266.9064293011065, -2335.83837890625)
+        double3 xformOp:translate = (-2363.385712213292, 2276.178902477269, -4656.588274898639)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 }
+

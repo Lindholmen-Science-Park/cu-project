@@ -41,6 +41,7 @@ import { useJoystickHandlers } from './hooks/useJoystickHandlers';
 import { useInteractionActions } from './hooks/useInteractionActions';
 import AvatarChatOverlay from '../ui/avatarChat/AvatarChatOverlay';
 import type { AvatarChatConfig } from '../ui/avatarChat/AvatarChatOverlay';
+import WelcomeAvatarOverlay from '../ui/welcomeAvatar/WelcomeAvatarOverlay';
 
 declare global {
     interface Window {
@@ -298,6 +299,11 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     hiddenStyles={env.currentCamera !== 'bird_eye' ? ['mapMarker'] : undefined}
                     onMapMarkerTeleport={() => env.setCurrentCamera('first_person')}
                 />
+
+                {/* Welcome avatar overlay — shown only in bird's eye view */}
+                {env.currentCamera === 'bird_eye' && !stream.sceneLoading && (
+                    <WelcomeAvatarOverlay />
+                )}
 
                 {/* Avatar chat overlay */}
                 {ctrl.avatarChatOpen && ctrl.avatarChatConfig && (

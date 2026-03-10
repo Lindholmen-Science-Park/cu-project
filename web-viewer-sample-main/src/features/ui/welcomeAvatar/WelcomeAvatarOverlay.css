@@ -1,0 +1,117 @@
+/* ── WelcomeAvatarOverlay ──
+   Layout strategy:
+   - Root is a fixed-height clip container at the viewport bottom.
+     overflow:hidden crops the avatar's lower body automatically.
+   - Wrapper sets the image width and positions it right-of-center.
+   - Bubble is absolutely positioned within the wrapper so it always
+     sits at chest level regardless of viewport size. */
+
+.welcome-avatar-root {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: min(50vh, 500px);
+  z-index: 1400;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.welcome-avatar-wrapper {
+  position: relative;
+  width: min(180vw, 80vh, 700px);
+  margin: 0 auto;
+
+}
+
+@media (min-width: 768px) {
+  .welcome-avatar-wrapper {
+    margin: 0 5vw 0 auto;
+    transform: none;
+  }
+}
+
+/* ── Avatar image ── */
+
+.welcome-avatar-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+}
+
+/* ── Chat bubble ── */
+
+.welcome-avatar-bubble {
+  position: absolute;
+  top: 28%;
+  left: 50%;
+  transform: translateX(-95%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: 22px;
+  background: #F6F6F6;
+  box-shadow:
+    0 4px 16px rgba(0, 0, 0, 0.12),
+    0 1px 4px rgba(0, 0, 0, 0.08);
+  pointer-events: auto;
+  z-index: 2;
+  white-space: nowrap;
+}
+
+.welcome-avatar-bubble::after {
+  content: "";
+  position: absolute;
+  right: -6px;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  transform: translateY(-50%) rotate(45deg);
+  background: #F6F6F6;
+}
+
+.welcome-avatar-bubble-text {
+  margin: 0;
+  font-family: 'Lexend', sans-serif;
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 110%;
+  color: #1e1b4b;
+}
+
+.welcome-avatar-bubble-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.welcome-avatar-bubble-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1.5px solid #312e81;
+  background: transparent;
+  color: #312e81;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 14px;
+  padding: 0;
+  pointer-events: auto;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.welcome-avatar-bubble-btn:hover {
+  background: #312e81;
+  color: #fff;
+}
+
+.welcome-avatar-bubble-btn.close {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+}
