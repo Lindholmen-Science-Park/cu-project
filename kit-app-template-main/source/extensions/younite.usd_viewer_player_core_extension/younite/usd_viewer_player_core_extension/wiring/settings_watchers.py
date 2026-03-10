@@ -11,6 +11,7 @@ class SettingsWatchers:
         self._ready_for_player_sub: Optional[Any] = None
         self._movement_speed_sub: Optional[Any] = None
         self._camera_view_type_sub: Optional[Any] = None
+        self._view_type_event_sub: Optional[Any] = None
 
     def start(self) -> None:
         h = self._h
@@ -94,6 +95,28 @@ class SettingsWatchers:
         except Exception:
             self._camera_view_type_sub = None
 
+        # Also observe the eventdispatcher event directly — carb settings
+        # callbacks can fire asynchronously, but eventdispatcher observers
+        # are invoked synchronously during dispatch.
+        try:
+            import carb.eventdispatcher
+            import carb.events
+            import omni.kit.app as kit_app
+
+            evt_name = "younite.camera.viewTypeChanged"
+            try:
+                kit_app.register_event_alias(carb.events.type_from_string(evt_name), evt_name)
+            except Exception:
+                pass
+            self._view_type_event_sub = carb.eventdispatcher.get_eventdispatcher().observe_event(
+                observer_name="younite.player_core/viewTypeChanged",
+                event_name=evt_name,
+                on_event=lambda evt: _on_view_type_changed(),
+                order=0,
+            )
+        except Exception:
+            self._view_type_event_sub = None
+
         # Catch-up if StageCore already signaled readiness
         try:
             if bool(settings.get(getattr(h, "READY_FOR_PLAYER_SETTING", "/younite/player/readyForPlayer"))):
@@ -102,7 +125,7 @@ class SettingsWatchers:
             pass
 
     def stop(self) -> None:
-        for sub_name in ("_ready_for_player_sub", "_movement_speed_sub", "_camera_view_type_sub"):
+        for sub_name in ("_ready_for_player_sub", "_movement_speed_sub", "_camera_view_type_sub", "_view_type_event_sub"):
             sub = getattr(self, sub_name, None)
             try:
                 if sub is not None and hasattr(sub, "unsubscribe"):

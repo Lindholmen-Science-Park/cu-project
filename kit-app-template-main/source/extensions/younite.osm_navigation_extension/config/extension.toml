@@ -11,6 +11,7 @@ category = "Feature"
 "younite.picking_extension" = {}
 "younite.geo_poi_extension" = {}
 "younite.payload_orchestrator_core_extension" = {}
+"younite.usd_viewer_stage_core_extension" = {}
 
 [[python.module]]
 name = "younite.osm_navigation_extension"

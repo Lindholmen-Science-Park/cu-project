@@ -19,11 +19,11 @@ class OsmNavigationExtension(omni.ext.IExt):
         self._graph = OsmGraphService()
 
         self._poi_scene_coords: dict[str, tuple[float, float, float]] = {}
+        self._pois_loaded = False
 
         self._map_visible = False
 
         self._graph.load()
-        self._load_pois()
         self._subscribe()
 
         hide(_OSM_ROADS_PRIM, Priority.HIGH, source=_SRC)
@@ -36,7 +36,7 @@ class OsmNavigationExtension(omni.ext.IExt):
 
     def _load_pois(self):
         """Load POI lat/lon from example_geo_data.json and convert to scene
-        coords using the Cesium georeference (falls back to legacy flat-earth)."""
+        coords using the GeoCoordinateService."""
         import json
         from pathlib import Path
 
@@ -62,13 +62,12 @@ class OsmNavigationExtension(omni.ext.IExt):
             return
 
         try:
-            import sys
-            data_dir = str(geo_json.parent.parent)
-            if data_dir not in sys.path:
-                sys.path.insert(0, data_dir)
-            import geo_utils  # type: ignore
+            from younite.usd_viewer_stage_core_extension import get_geo_coordinate_service
 
-            convert = self._build_converter(geo_utils)
+            geo = get_geo_coordinate_service()
+            if not geo or not geo.ready:
+                print("[OSM Nav] GeoCoordinateService not ready — cannot convert POIs")
+                return
 
             with open(geo_json, "r", encoding="utf-8") as f:
                 data = json.load(f)
@@ -78,31 +77,16 @@ class OsmNavigationExtension(omni.ext.IExt):
                 lat = poi.get("lat")
                 lon = poi.get("lon")
                 if pid and lat and lon:
-                    x, y, z = convert(lat, lon, 0.0)
-                    self._poi_scene_coords[pid] = (x, y, z)
-                    print(f"[OSM Nav] POI '{pid}' at scene ({x:.0f}, {y:.0f}, {z:.0f})")
+                    result = geo.latlon_to_usd(lat, lon, 0.0)
+                    if result:
+                        self._poi_scene_coords[pid] = result
+                        print(f"[OSM Nav] POI '{pid}' at scene ({result[0]:.0f}, {result[1]:.0f}, {result[2]:.0f})")
+
+            if self._poi_scene_coords:
+                self._pois_loaded = True
+                print(f"[OSM Nav] {len(self._poi_scene_coords)} POIs loaded")
         except Exception as e:
             print(f"[OSM Nav] Failed to load POIs: {e}")
-
-    @staticmethod
-    def _build_converter(geo_utils):
-        """Return a ``(lat, lon, h) -> (x, y, z)`` callable that uses the
-        Cesium georeference when available."""
-        try:
-            stage = omni.usd.get_context().get_stage()
-            if stage:
-                prim = stage.GetPrimAtPath("/CesiumGeoreference")
-                if prim and prim.IsValid():
-                    attr = prim.GetAttribute("cesium:ecefToUsdTransform")
-                    if attr and attr.IsValid():
-                        mtx = attr.Get()
-                        if mtx is not None:
-                            print("[OSM Nav] Using Cesium georeference for POI conversion")
-                            return lambda lat, lon, h: geo_utils.lat_lon_to_scene_coords_cesium(lat, lon, h, mtx)
-        except Exception:
-            pass
-        print("[OSM Nav] Cesium georeference not found — using legacy conversion")
-        return lambda lat, lon, h: geo_utils.lat_lon_to_scene_coords(lat, lon, h)
 
     # ------------------------------------------------------------------
     # Event subscriptions
@@ -196,6 +180,11 @@ class OsmNavigationExtension(omni.ext.IExt):
 
                 self._calculate_route(sx, sz)
 
+            def _on_scene_loaded(evt):
+                if not self._pois_loaded:
+                    self._load_pois()
+
+            _observe("scene.loaded", _on_scene_loaded)
             _observe("osmNavigateSetPoi", _on_set_poi)
             _observe("osmNavigateClear", _on_clear)
             _observe("osmNavigateToggleMap", _on_toggle_map)
@@ -245,7 +234,7 @@ class OsmNavigationExtension(omni.ext.IExt):
 
         # Click coords are in world space — subtract prim offset to get graph space
         start_node = self._graph.nearest_node(start_x - ox, start_z - oz)
-        # POI coords from geo_utils are already in graph space (same reference point)
+        # POI coords are in the same space as the graph (both use scene coordinates)
         end_node = self._graph.nearest_node(dest_x, dest_z)
 
         if not start_node or not end_node:
