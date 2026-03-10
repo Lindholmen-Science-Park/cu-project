@@ -12,7 +12,7 @@
   left: 0;
   right: 0;
   height: min(50vh, 500px);
-  z-index: 1400;
+  z-index: 950; /* above video & interaction boxes (900), below UI controls (1000) */
   pointer-events: none;
   overflow: hidden;
 }
