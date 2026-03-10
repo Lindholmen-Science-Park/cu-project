@@ -68,13 +68,49 @@ class CameraService:
                 pass
         return True
 
+    def _apply_view_type(self, view_type: str) -> bool:
+        """Set view-type state, dispatch events, and rebind the viewport camera.
+
+        This is the single source of truth for all view-type transitions.
+        It does NOT teleport — callers handle positioning separately.
+        """
+        try:
+            from omni.kit.viewport.utility import get_active_viewport
+            import omni.usd
+
+            self._current_view_type = view_type
+            try:
+                carb.settings.get_settings().set(self._VIEW_TYPE_SETTING, str(view_type))
+            except Exception:
+                pass
+            try:
+                ed = carb.eventdispatcher.get_eventdispatcher()
+                ed.dispatch_event("younite.camera.viewTypeChanged", {"viewType": str(view_type)})
+            except Exception:
+                pass
+
+            resolved_player_path = str(self._player_character_path or PLAYER_CHARACTER_PATH)
+            camera_path = player_camera_path(
+                player_path=resolved_player_path,
+                camera_name=PLAYER_FIRST_PERSON_CAMERA_NAME,
+            )
+
+            stage = omni.usd.get_context().get_stage()
+            if stage:
+                cam_prim = stage.GetPrimAtPath(camera_path)
+                if cam_prim and cam_prim.IsValid():
+                    viewport = get_active_viewport()
+                    if viewport:
+                        viewport.set_active_camera(camera_path)
+
+            return True
+        except Exception as e:
+            print(f"[camera_service] _apply_view_type error: {e}")
+            return False
+
     def set_view_type(self, view_type: str):
         """Update the current view type without teleporting or switching cameras."""
-        self._current_view_type = view_type
-        try:
-            carb.settings.get_settings().set(self._VIEW_TYPE_SETTING, str(view_type))
-        except Exception:
-            pass
+        self._apply_view_type(view_type)
 
     def _teleport_player_to_spawn_point(self, spawn_point_name: str) -> bool:
         if self._teleport_service:
@@ -113,57 +149,23 @@ class CameraService:
             except Exception:
                 pass
 
-    def switch_camera_view(self, view_type: str) -> bool:
+    def switch_camera_view(self, view_type: str, *, spawn_point: str = "") -> bool:
+        """Switch between first-person and bird's-eye view.
+
+        Teleports to the default spawnpoint for the view type unless
+        ``spawn_point`` overrides it (e.g. "PlayerSpawnPoint_Arena").
+        """
         try:
-            from omni.kit.viewport.utility import get_active_viewport
-            import omni.usd
-
-            usd_context = omni.usd.get_context()
-            stage = usd_context.get_stage()
-            if not stage:
-                print("No USD stage found")
-                return False
-
-            resolved_player_path = str(self._player_character_path or PLAYER_CHARACTER_PATH)
-            prim = stage.GetPrimAtPath(resolved_player_path)
-            if not (prim and prim.IsValid()):
-                print(f"PlayerCharacter not found at {resolved_player_path}")
-                return False
-            self._player_character_path = resolved_player_path
-
             if view_type == "firstPerson":
-                # Gravity is managed by CCT activate/deactivate, not camera switches.
-                self.move_player_to_spawnpoint("PlayerSpawnPoint_01", apply_gravity=None)
-                camera_path = player_camera_path(player_path=resolved_player_path, camera_name=PLAYER_FIRST_PERSON_CAMERA_NAME)
+                target = spawn_point or "PlayerSpawnPoint_01"
             elif view_type == "birdEye":
-                self.move_player_to_spawnpoint("PlayerSpawnPoint_02", apply_gravity=None)
-                camera_path = player_camera_path(player_path=resolved_player_path, camera_name=PLAYER_FIRST_PERSON_CAMERA_NAME)
+                target = spawn_point or "PlayerSpawnPoint_02"
             else:
                 print(f"Unknown view type: {view_type}")
                 return False
 
-            self._current_view_type = view_type
-            try:
-                carb.settings.get_settings().set(self._VIEW_TYPE_SETTING, str(view_type))
-            except Exception:
-                pass
-            try:
-                ed = carb.eventdispatcher.get_eventdispatcher()
-                ed.dispatch_event("younite.camera.viewTypeChanged", {"viewType": str(view_type)})
-            except Exception:
-                pass
-
-            camera_prim = stage.GetPrimAtPath(camera_path)
-            if not camera_prim:
-                print(f"Camera not found at {camera_path}")
-                return False
-
-            viewport = get_active_viewport()
-            if not viewport:
-                print("No active viewport found")
-                return False
-
-            viewport.set_active_camera(camera_path)
+            self.move_player_to_spawnpoint(target, apply_gravity=None)
+            self._apply_view_type(view_type)
 
             try:
                 ed = carb.eventdispatcher.get_eventdispatcher()

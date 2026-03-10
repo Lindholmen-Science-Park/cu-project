@@ -1,0 +1,170 @@
+---
+description: Camera view switching, spawnpoint teleport, view-type propagation, fixed scene cameras, TeleportService
+globs:
+  - "**/camera_service*"
+  - "**/teleport_service*"
+  - "**/feature_commands_service*"
+  - "**/settings_watchers*"
+  - "**/player_spawnpoints_layer*"
+alwaysApply: false
+---
+
+# Camera view switching & spawnpoint teleport
+
+Two view modes: **firstPerson** (ground level, mouse look) and **birdEye** (overhead, mouse pan). Both use the same camera prim (`/World/PlayerCharacter/first_person_camera`) — the difference is spawnpoint height and how input is interpreted.
+
+## Architecture overview
+
+```
+Web UI event ─► FeatureCommandsService ─► CameraService
+                                              │
+                              ┌───────────────┼────────────────┐
+                              ▼               ▼                ▼
+                     TeleportService    _apply_view_type   Fixed cameras
+                     (position)        (state + events)    (watch-only)
+                                              │
+                              ┌───────────────┼────────────────┐
+                              ▼               ▼                ▼
+                        carb setting    eventdispatcher    viewport rebind
+                    /younite/camera/   viewTypeChanged
+                       viewType
+                              │               │
+                              ▼               ▼
+                     SettingsWatchers (player_core)
+                     → h._camera_view_type
+                              │
+                    ┌─────────┼──────────┐
+                    ▼                    ▼
+          PlayerInputController   ManualMovementRouter
+          _is_bird_eye()          bird-eye vs CCT mover
+```
+
+## CameraService
+
+**File**: `stage_core_extension/services/kit_services/camera_service.py`
+**Owner**: `younite.usd_viewer_stage_core_extension`
+
+### Key methods
+
+**`_apply_view_type(view_type)`** — single source of truth for all view-type transitions. Does NOT teleport.
+1. Sets `_current_view_type`
+2. Writes carb setting `/younite/camera/viewType`
+3. Dispatches `younite.camera.viewTypeChanged` via eventdispatcher
+4. Rebinds viewport to player camera via `viewport.set_active_camera()`
+
+**`switch_camera_view(view_type, *, spawn_point="")`** — full view switch with teleport.
+- Teleports to `spawn_point` or the default for the view type (`PlayerSpawnPoint_01` for firstPerson, `PlayerSpawnPoint_02` for birdEye)
+- Calls `_apply_view_type`
+- Dispatches `cameraViewSwitchResponse`
+
+**`set_view_type(view_type)`** — delegates to `_apply_view_type`. Used when only the mode needs to change without teleport.
+
+**`move_player_to_spawnpoint(name, apply_gravity=None)`** — teleport only, no view-type change.
+
+### Fixed scene cameras
+
+**`switch_to_fixed_camera(prim_path)`** — switches viewport to a scene `UsdGeom.Camera`, saves the player camera path, sets `_fixed_camera_active = True` and carb setting `/younite/camera/fixedCameraActive`. Movement is suppressed while active.
+
+**`exit_fixed_camera()`** — restores viewport to saved player camera, clears fixed state.
+
+Both dispatch `fixedCameraStatus` events to the web UI.
+
+## TeleportService
+
+**File**: `stage_core_extension/services/kit_services/teleport_service.py`
+
+Handles the physical repositioning of `/World/PlayerCharacter`.
+
+**`teleport_to_spawn_point(name)`**:
+1. Finds spawn point prim via `find_spawn_point_prim()` (checks `/World/<name>`, then traverses descendants)
+2. Reads translate + rotation from the spawn point's xform ops (supports both `rotateXYZ` and `rotateYXZ`)
+3. Applies to player prim (USD xform + CCT teleport if available)
+4. Resets camera rotation to `(0, 0, 0)`
+5. Calls movement controller reset callback
+
+**`teleport_to_coordinates(x, y, z)`** — direct CCT teleport without spawn point lookup.
+
+## FeatureCommandsService (event routing)
+
+**File**: `stage_core_extension/services/core_services/feature_commands_service.py`
+
+Routes incoming web/chat events to `CameraService`:
+
+| Event | Handler | Action |
+|---|---|---|
+| `cameraViewSwitchRequest` | `_on_camera_view_switch` | `switch_camera_view(viewType)` — default spawnpoints |
+| `teleportToSpawnpoint` | `_on_spawnpoint_teleport` | `switch_camera_view(viewType, spawn_point=name)` — named spawnpoint |
+| `chat.moveToSpawnpoint` | `_on_spawnpoint_teleport` | Same as above |
+| `chat.moveAccepted` | `_on_spawnpoint_teleport` | Same as above |
+| `fixedCameraSwitchRequest` | `_on_fixed_camera_switch` | `switch_to_fixed_camera(path)` |
+| `fixedCameraExitRequest` | `_on_fixed_camera_exit` | `exit_fixed_camera()` |
+| `resetStage` | `_on_reset_stage` | `reset_camera()` |
+
+`_on_spawnpoint_teleport` defaults `viewType` to `"firstPerson"` when not provided in the payload.
+
+## View-type propagation to player core
+
+The player core extension (`younite.usd_viewer_player_core_extension`) needs to know the current view type every frame for input routing. `_camera_view_type` on the `PlayerCoreExtension` host is updated via two redundant listeners in `SettingsWatchers`:
+
+1. **Carb settings subscription** on `/younite/camera/viewType` — may fire asynchronously
+2. **EventDispatcher observation** on `younite.camera.viewTypeChanged` — fires synchronously during dispatch
+
+Both call the same `_on_view_type_changed` callback which:
+- Sets `h._camera_view_type`
+- Resets bird-eye mover height when entering birdEye
+- Resets `PlayerInputController` yaw/pitch (prevents rotation snap after teleport)
+- Snaps player to ground when entering firstPerson
+
+### How input branches on view type
+
+**`PlayerInputController._is_bird_eye()`** — reads `_camera_view_type` via lambda. When `True`:
+- Touch drag → XZ movement (pan) instead of camera rotation
+- Mouse deltas consumed and discarded (no look)
+- Early return skips all camera rotation logic
+
+**`ManualMovementRouter.drive()`** — reads `_camera_view_type`. When `"birdEye"`:
+- Uses `BirdEyeUsdTranslateMover` (direct USD translate at locked height)
+- Otherwise uses `FirstPersonCctMover` (PhysX CCT control_state)
+
+## Spawnpoints
+
+**File**: `source/data/scenes/sublayers/player_spawnpoints_layer.usda` (sublayer of main scene)
+
+| Prim | Purpose |
+|---|---|
+| `PlayerSpawnPoint_01` | Default first-person spawn (ground level) |
+| `PlayerSpawnPoint_02` | Default bird's-eye spawn (high altitude, angled down) |
+| `PlayerSpawnPoint_Arena` | Named spawn — arena interior |
+| `PlayerSpawnPoint_Foyer` | Named spawn — foyer |
+
+Each is a `def Xform` with `xformOp:translate`, rotation, and scale. Adding a new spawn point: add a new Xform to this layer, then reference its name in `interactions.json` (for map markers) or use it directly via `teleportToSpawnpoint` events.
+
+## Events summary
+
+| Event | Direction | Purpose |
+|---|---|---|
+| `cameraViewSwitchRequest` | Web → Kit | Switch first-person / bird's-eye (camera buttons) |
+| `cameraViewSwitchResponse` | Kit → Web | Success/error result |
+| `teleportToSpawnpoint` | Web → Kit | Teleport to named spawnpoint + set view type |
+| `younite.camera.viewTypeChanged` | Kit internal | Notifies player core, Cesium orchestrator |
+| `fixedCameraSwitchRequest` | Web → Kit | Switch to scene camera |
+| `fixedCameraExitRequest` | Web → Kit | Return to player camera |
+| `fixedCameraStatus` | Kit → Web | Fixed camera active/inactive + camera ID |
+
+## Key files
+
+| File | Role |
+|---|---|
+| `camera_service.py` | View switching, fixed cameras, `_apply_view_type` |
+| `teleport_service.py` | Spawn point resolution and player repositioning |
+| `feature_commands_service.py` | Event routing from web/chat to CameraService |
+| `world_conventions.py` | Path constants, `find_spawn_point_prim()` |
+| `settings_watchers.py` | Dual carb/event listener → `_camera_view_type` |
+| `player_spawnpoints_layer.usda` | Spawn point Xform definitions |
+
+## Related
+
+- Map markers (bird's eye overlays → spawnpoint click): `.cursor/rules/topics/map-markers.mdc`
+- Cesium tile orchestrator (reacts to viewTypeChanged): `.cursor/rules/topics/cesium-geolocation.mdc`
+- Stage init / loading phases: `.cursor/rules/topics/stage-init.mdc`
+- Seat auto-move (uses teleport): `.cursor/rules/topics/seat-navigation.mdc`

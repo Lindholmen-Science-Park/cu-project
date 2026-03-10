@@ -16,6 +16,7 @@ from .services.core_services.feature_commands_service import FeatureCommandsServ
 from .services.core_services.resolution_service import ResolutionService
 from .services.core_services.player_ready_service import PlayerReadyService
 from .services.core_services.cesium_tile_orchestrator import CesiumTileOrchestrator
+from .services.core_services.geo_coordinate_service import GeoCoordinateService
 
 
 class StageCoreExtension(omni.ext.IExt):
@@ -107,6 +108,8 @@ class StageCoreExtension(omni.ext.IExt):
             frame_delay=6,
         )
         self._cesium_orchestrator = CesiumTileOrchestrator(track_task_cb=self._track_task)
+        self._geo_coordinate_service = GeoCoordinateService()
+        self._geo_coordinate_service.start()
 
         # Reset app/player readiness flags on startup
         try:
@@ -229,6 +232,13 @@ class StageCoreExtension(omni.ext.IExt):
             await asyncio.sleep(MDL_COMPILE_WAIT)
 
             stage = omni.usd.get_context().get_stage()
+
+            try:
+                if self._geo_coordinate_service:
+                    self._geo_coordinate_service.load_from_stage()
+            except Exception as e:
+                print(f"[stage_core] geo coordinate service load failed: {e}")
+
             if stage:
                 from pxr import Sdf, Usd, UsdGeom, UsdLux
 
@@ -307,6 +317,14 @@ class StageCoreExtension(omni.ext.IExt):
                 pass
 
     def on_shutdown(self):
+        # Stop geo coordinate service
+        try:
+            if getattr(self, "_geo_coordinate_service", None):
+                self._geo_coordinate_service.stop()
+        except Exception:
+            pass
+        self._geo_coordinate_service = None
+
         # Stop Cesium orchestrator
         try:
             if getattr(self, "_cesium_orchestrator", None):

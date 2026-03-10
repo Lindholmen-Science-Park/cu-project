@@ -9,7 +9,7 @@ over "World"
         token visibility = "invisible"
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (3519.394582560062, 3000, 1121.2551781519396)
+        double3 xformOp:translate = (0, 6094.843646124116, 0)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 }

@@ -11,7 +11,7 @@ over "World"
         token nav:volume:type = "Include"
         float3 xformOp:rotateXYZ = (0, -0, 0)
         float3 xformOp:scale = (139.97966, 53.09845, 186.24164)
-        double3 xformOp:translate = (426926.85308946756, 2140.7373046874995, 215049.23307709754)
+        double3 xformOp:translate = (-443.8220200474243, 2140.737304687571, -1184.9918568832873)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -200,7 +200,7 @@ over "World"
         token nav:volume:type = "Exclude"
         float3 xformOp:rotateXYZ = (0, -0, 0)
         float3 xformOp:scale = (2, 2, 2)
-        double3 xformOp:translate = (427905.33138665, 2261.800048828125, 211173.73388767213)
+        double3 xformOp:translate = (534.6562771351491, 2261.8000488281673, -5060.4910463091655)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -213,7 +213,7 @@ over "World"
         token nav:volume:type = "Exclude"
         float3 xformOp:rotateXYZ = (0, -0, 0)
         float3 xformOp:scale = (5.406052, 2, 2)
-        double3 xformOp:translate = (426458.160366946, 2329.7381661436098, 209691.86134406758)
+        double3 xformOp:translate = (-912.5147425686828, 2329.738166143667, -6542.363589914061)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -226,7 +226,7 @@ over "World"
         token nav:volume:type = "Exclude"
         float3 xformOp:rotateXYZ = (0, -0, 0)
         float3 xformOp:scale = (5.406052, 0.86466146, -1.9198294)
-        double3 xformOp:translate = (425989.6010890739, 2298.3218969666036, 209806.02434600485)
+        double3 xformOp:translate = (-1381.0740204408976, 2298.3218969666723, -6428.200587976635)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -239,7 +239,7 @@ over "World"
         token nav:volume:type = "Exclude"
         float3 xformOp:rotateXYZ = (0, -0, 0)
         float3 xformOp:scale = (5.406052, 0.86466146, -1.9198294)
-        double3 xformOp:translate = (425449.2841527653, 2298.3218969666036, 209956.1728410985)
+        double3 xformOp:translate = (-1921.3909567494884, 2298.321896966674, -6278.052092883007)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -252,7 +252,7 @@ over "World"
         token nav:volume:type = "Exclude"
         float3 xformOp:rotateXYZ = (0, -0, 0)
         float3 xformOp:scale = (3.3741634, 2, 2)
-        double3 xformOp:translate = (428531.6854796375, 2261.800048828125, 209656.88127664183)
+        double3 xformOp:translate = (1161.0103701226162, 2261.800048828169, -6577.343657339992)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -265,7 +265,7 @@ over "World"
         token nav:volume:type = "Exclude"
         float3 xformOp:rotateXYZ = (0, -0, 0)
         float3 xformOp:scale = (2, 2, 2)
-        double3 xformOp:translate = (428912.064229979, 2261.800048828125, 209769.02154271855)
+        double3 xformOp:translate = (1541.3891204642696, 2261.800048828171, -6465.203391262952)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -278,7 +278,7 @@ over "World"
         token nav:volume:type = "Exclude"
         float3 xformOp:rotateXYZ = (0, -0, 0)
         float3 xformOp:scale = (2, 2, 2)
-        double3 xformOp:translate = (429892.33540920477, 2261.800048828125, 209940.77015071645)
+        double3 xformOp:translate = (2521.6602996898127, 2261.800048828197, -6293.454783264969)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -286,7 +286,7 @@ over "World"
     {
         double3 xformOp:rotateXYZ = (0, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (426432.78125, 2261.800048828125, 211931.484375)
+        double3 xformOp:translate = (-937.893859514943, 2261.8000488281746, -4302.740558981609)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 
         def Xform "npc_1_start_point"

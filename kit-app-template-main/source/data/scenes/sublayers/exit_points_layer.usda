@@ -9,7 +9,7 @@ over "World"
     {
         double3 xformOp:rotateXYZ = (0, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (7474.8056640625, 2385.68222718246, -858.3919067382812)
+        double3 xformOp:translate = (4340.474216485803, 2385.6822271824617, -2749.991686250394)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -17,7 +17,7 @@ over "World"
     {
         double3 xformOp:rotateXYZ = (0, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (7916.9697265625, 2371.801025390625, -230.55828857421875)
+        double3 xformOp:translate = (4782.6382789858135, 2371.801025390627, -2122.158068086308)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -25,7 +25,7 @@ over "World"
     {
         double3 xformOp:rotateXYZ = (0, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (8554.943359375, 2385.766016757832, 1118.0986328125)
+        double3 xformOp:translate = (5420.611911798323, 2385.7660167578333, -773.5011466994783)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -33,7 +33,7 @@ over "World"
     {
         double3 xformOp:rotateXYZ = (0, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (7857.18603515625, 2374.363570450232, 5475.06005859375)
+        double3 xformOp:translate = (4722.854587579558, 2374.3635704502326, 3583.460279082039)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -41,7 +41,7 @@ over "World"
     {
         double3 xformOp:rotateXYZ = (0, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (1983.343994140625, 2372.9016992388815, 7734.02783203125)
+        double3 xformOp:translate = (-1150.987453436117, 2372.9016992388824, 5842.428052519686)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -49,7 +49,7 @@ over "World"
     {
         double3 xformOp:rotateXYZ = (0, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-156.03936767578125, 2372.642893037715, 6602.5234375)
+        double3 xformOp:translate = (-3290.370815252525, 2372.6428930377147, 4710.923657988329)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -57,7 +57,7 @@ over "World"
     {
         double3 xformOp:rotateXYZ = (0, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-803.7469482421875, 2373.2448537760256, 5891.67724609375)
+        double3 xformOp:translate = (-3938.0783958189313, 2373.2448537760265, 4000.0774665820627)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -65,7 +65,7 @@ over "World"
     {
         double3 xformOp:rotateXYZ = (0, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-1260.2432861328125, 2373.546682770344, 5254.3876953125)
+        double3 xformOp:translate = (-4394.574733709553, 2373.546682770345, 3362.787915800747)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -73,7 +73,7 @@ over "World"
     {
         double3 xformOp:rotateXYZ = (0, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-1460.3095703125, 2373.849486191964, 252.8121795654297)
+        double3 xformOp:translate = (-4594.6410178892365, 2373.849486191965, -1638.7875999466369)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -81,7 +81,7 @@ over "World"
     {
         double3 xformOp:rotateXYZ = (0, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (805.7794799804688, 2265.835901074081, -4263.65771484375)
+        double3 xformOp:translate = (-2328.551967596255, 2265.8359010740814, -6155.25749435601)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 }

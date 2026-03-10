@@ -12,7 +12,7 @@ alwaysApply: false
 City-scale macro navigation using OpenStreetMap road data. Separate from the NavMesh system (which handles local/indoor pathfinding). Designed for walk/wheelchair mode — calculates shortest-path routes between a clicked point and a POI destination, visualized as a BasisCurves line in bird's-eye view.
 
 **Extension**: `younite.osm_navigation_extension` (order 1210)
-**Depends on**: `younite.messaging_core_extension`, `younite.picking_extension`, `younite.geo_poi_extension`, `younite.payload_orchestrator_core_extension`
+**Depends on**: `younite.messaging_core_extension`, `younite.picking_extension`, `younite.geo_poi_extension`, `younite.payload_orchestrator_core_extension`, `younite.usd_viewer_stage_core_extension`
 
 ## Data pipeline (offline, one-shot)
 
@@ -28,10 +28,12 @@ The road network is generated once by a standalone script, not fetched at runtim
 
 ### Coordinate system
 
-Matches `geo_utils.py` exactly:
-- Reference point: Skandinavium (LAT_REF = 57.6993, LON_REF = 11.9877) = scene origin
-- +X = East, +Z = South, +Y = Up, 1 unit = 1 cm
+**Graph data uses a flat-earth coordinate system (generated offline):**
+- Reference point: Skandinavium (`LAT_REF = 57.6993`, `LON_REF = 11.9877`) = scene origin `(0, 0, 0)`
+- +X = East, +Z = South (−North), +Y = Up, 1 unit = 1 cm
 - Equirectangular projection with `cos(LAT_REF)` longitude correction
+
+**POI conversion** uses `GeoCoordinateService` from `younite.usd_viewer_stage_core_extension` — same WGS84 ENU tangent-plane math as all other extensions.
 
 ### Road categories
 
@@ -62,7 +64,7 @@ Roads are referenced into the scene via sublayer:
 }
 ```
 
-- Coordinates are in scene units (cm), same system as `geo_utils.py`
+- Coordinates are in scene units (cm)
 - Edges are bidirectional (each direction stored explicitly)
 - Edge weights are Euclidean distance in cm between connected nodes
 - ~81k nodes, edges derived from OSM ways within 3 km radius of reference point
@@ -106,9 +108,9 @@ Orchestrates the full flow: loads graph + POIs, listens for events, calculates r
 
 **Startup:**
 1. Loads `OsmGraphService` with graph JSON
-2. Loads POI lat/lon from `example_geo_data.json`, converts to scene coords via `geo_utils`
-3. Subscribes to events
-4. Hides `/World/OSM_Roads` via payload orchestrator (hidden by default)
+2. Subscribes to events (including `scene.loaded`)
+3. Hides `/World/OSM_Roads` via payload orchestrator (hidden by default)
+4. On `scene.loaded`: loads POI lat/lon from `example_geo_data.json`, converts to scene coords via `GeoCoordinateService` (deferred because the service reads its origin from the Cesium prim during stage finalisation)
 
 **Visibility management:**
 - Road network (`/World/OSM_Roads`) is **hidden by default** on startup
@@ -134,7 +136,6 @@ This means the graph JSON stays in its original coordinate space and the visual 
 5. Kit: `_calculate_route(start_x, start_z)`:
    - Finds nearest graph nodes to click point and POI destination
    - Runs Dijkstra shortest path
-   - Shows `/World/OSM_Roads` via orchestrator
    - Draws cyan route line via `osm_route_drawer.draw_route()`
    - Dispatches `osmRouteResult` to web with distance/time
 
@@ -192,8 +193,9 @@ osm_route_drawer.clear_route(stage)
 
 ## Related
 
+- Cesium geolocation & coordinate service: `.cursor/rules/topics/cesium-geolocation.mdc`
 - NavMesh local pathfinding: `.cursor/rules/topics/navmesh-areas.mdc`
 - Route measurement (NavMesh-based): `.cursor/rules/topics/route-measurement.mdc`
 - Geo POI data: `younite.geo_poi_extension`, `source/data/geo_layer/example_geo_data.json`
-- Coordinate conversion: `source/data/geo_utils.py` (`lat_lon_to_scene_coords`)
+- Coordinate conversion: `GeoCoordinateService` in `younite.usd_viewer_stage_core_extension`
 - Payload orchestrator (visibility): `.cursor/rules/topics/payload-orchestrator.mdc`

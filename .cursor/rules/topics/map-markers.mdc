@@ -20,7 +20,7 @@ Clickable map markers projected onto spawn point positions in the bird's eye vie
 3. Kit interactions extension resolves world position, projects to screen coords, sends `uiInteractionBoxesUpdate` to web
 4. `InteractionBoxesOverlay` renders the `mapMarker` style: icon image + label, with pointer arrow
 5. On click, the overlay element sends `teleportToSpawnpoint` with `{ spawnpointName, viewType: 'firstPerson' }` via `sendMessage()` (existing messaging infra)
-6. Kit `FeatureCommandsService` receives the event → `CameraService.move_player_to_spawnpoint()` → `TeleportService`; if `viewType` is present, `CameraService.set_view_type()` also updates the Kit-side camera mode (prevents stale bird's eye movement controls)
+6. Kit `FeatureCommandsService` receives the event → `CameraService.switch_camera_view("firstPerson", spawn_point=name)` — single call that teleports to the named spawnpoint, sets carb settings, dispatches `younite.camera.viewTypeChanged`, and rebinds the viewport camera (same code path as the First Person / Bird's Eye camera buttons)
 7. Web side: `onMapMarkerTeleport` callback updates `currentCamera` to `'first_person'`, which hides markers and syncs UI controls
 
 ## interactions.json entry format
@@ -55,7 +55,7 @@ Clickable map markers projected onto spawn point positions in the bird's eye vie
 Key fields:
 - `"style": "mapMarker"` — selects the mapMarker renderer in `InteractionBoxesOverlay.tsx`
 - `"icon"` — filename of the marker image in `source/data/map_markers/`
-- `"spawnPoint"` — spawn point prim name passed to `teleportToSpawnpoint` on click; teleport also switches to first-person mode on both Kit and web side
+- `"spawnPoint"` — spawn point prim name passed to `teleportToSpawnpoint` on click; Kit calls `switch_camera_view("firstPerson", spawn_point=...)` which teleports and switches to first-person mode in one call
 - No `radiusMeters` / `radius` in trigger — skips range gating, marker is always visible when in camera view
 - `"positionOffset": [0, 300, 0]` — raises the overlay anchor above the ground-level spawn point
 

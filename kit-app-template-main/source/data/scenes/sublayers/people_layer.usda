@@ -14,7 +14,7 @@ over "World"
         double xformOp:rotateX:unitsResolve = -90
         float3 xformOp:rotateXYZ = (0, -72.158226, -2.842171e-14)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (430171.7717262148, 2591.4409179687964, 214975.5468749933)
+        double3 xformOp:translate = (2801.096616699928, 2591.4409179688855, -1258.6780589876053)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve"]
 
         over "Draken_ani_cwom0309m4_ANI_00007_AnimSequence"

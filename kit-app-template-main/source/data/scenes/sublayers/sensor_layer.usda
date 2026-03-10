@@ -19,7 +19,7 @@ over "World"
         custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -400)
         double3 xformOp:rotateYXZ = (2.4506419457682966, -97.93233118458218, -17.059862811919004)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (976.1894781021048, 2500.5532226562473, -2250.1455306487705)
+        double3 xformOp:translate = (-2158.141969474642, 2500.553222656252, -4141.745310160889)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateYXZ", "xformOp:scale"]
     }
 }
