@@ -20,21 +20,69 @@ from younite.payload_orchestrator_core_extension import show_hide, batch_show_hi
 class GeoDataService:
     """Service for loading and visualizing geo-referenced POI data."""
 
+    CESIUM_GEOREFERENCE_PATH = "/CesiumGeoreference"
+
     def __init__(self):
-        self._pois_parent_path = "/World/GeoDataLayer/POIs"
+        self._pois_parent_path = "/World/POIs"
         self._geo_utils_path = None
         self._loaded_pois: Dict[str, str] = {}  # poi_id -> prim_path
+        self._ecef_to_usd_matrix = None
 
-    def _get_geo_utils(self):
-        """Import geo_utils module dynamically."""
+    # ------------------------------------------------------------------
+    # Coordinate conversion
+    # ------------------------------------------------------------------
+
+    def _read_cesium_transform(self):
+        """Read the ECEF-to-USD transform from the CesiumGeoreferencePrim."""
+        try:
+            stage = omni.usd.get_context().get_stage()
+            if not stage:
+                return None
+            prim = stage.GetPrimAtPath(self.CESIUM_GEOREFERENCE_PATH)
+            if not prim or not prim.IsValid():
+                return None
+            attr = prim.GetAttribute("cesium:ecefToUsdTransform")
+            if not attr or not attr.IsValid():
+                return None
+            mtx = attr.Get()
+            if mtx is None:
+                return None
+            print(f"[GEO_DATA] Using Cesium georeference at {self.CESIUM_GEOREFERENCE_PATH}")
+            return mtx
+        except Exception as e:
+            print(f"[GEO_DATA] Could not read Cesium georeference: {e}")
+            return None
+
+    def _get_converter(self):
+        """Return a callable ``(lat, lon, height) -> (x, y, z)`` that uses the
+        Cesium georeference when available, falling back to the legacy
+        flat-earth approximation.
+        """
+        if self._ecef_to_usd_matrix is None:
+            self._ecef_to_usd_matrix = self._read_cesium_transform()
+
+        geo_utils = self._get_geo_utils_module()
+
+        if self._ecef_to_usd_matrix is not None and geo_utils is not None:
+            mtx = self._ecef_to_usd_matrix
+            convert = geo_utils.lat_lon_to_scene_coords_cesium
+            return lambda lat, lon, h: convert(lat, lon, h, mtx)
+
+        if geo_utils is not None:
+            print("[GEO_DATA] Cesium georeference not found — using legacy flat-earth conversion")
+            return geo_utils.lat_lon_to_scene_coords
+
+        return None
+
+    def _get_geo_utils_module(self):
+        """Import the ``geo_utils`` module dynamically."""
         if self._geo_utils_path is None:
             try:
                 import sys
 
                 def find_source_data_dir():
-                    """Find source/data directory by ascending from current file location."""
                     probe = Path(__file__).resolve()
-                    for _ in range(10):  # Try up to 10 levels up
+                    for _ in range(10):
                         if probe.name == "source" and (probe / "data").exists():
                             return probe / "data"
                         data_dir = probe / "data"
@@ -60,17 +108,14 @@ class GeoDataService:
                 import geo_utils  # type: ignore
 
                 self._geo_utils_path = "geo_utils"
-                print(f"[GEO_DATA] Successfully imported geo_utils from {data_dir}")
-                return geo_utils.lat_lon_to_scene_coords
+                return geo_utils
             except ImportError as e:
                 print(f"[GEO_DATA] Failed to import geo_utils: {e}")
                 return None
 
         try:
             import importlib
-
-            geo_utils = importlib.import_module(self._geo_utils_path)
-            return geo_utils.lat_lon_to_scene_coords
+            return importlib.import_module(self._geo_utils_path)
         except Exception as e:
             print(f"[GEO_DATA] Failed to import geo_utils module: {e}")
             return None
@@ -108,12 +153,12 @@ class GeoDataService:
                 print("[GEO_DATA] No stage available")
                 return None
 
-            lat_lon_to_scene_coords = self._get_geo_utils()
-            if not lat_lon_to_scene_coords:
-                print("[GEO_DATA] Cannot convert lat/lon without geo_utils")
+            convert = self._get_converter()
+            if not convert:
+                print("[GEO_DATA] Cannot convert lat/lon — no conversion backend available")
                 return None
 
-            x, y, z = lat_lon_to_scene_coords(lat, lon, height_offset)
+            x, y, z = convert(lat, lon, height_offset)
             print(f"[GEO_DATA] Converting POI '{name}': lat={lat}, lon={lon} -> scene coords ({x:.2f}, {y:.2f}, {z:.2f})")
 
             pois_parent = stage.GetPrimAtPath(self._pois_parent_path)
@@ -122,11 +167,6 @@ class GeoDataService:
                 if not world_prim or not world_prim.IsValid():
                     print("[GEO_DATA] /World prim not found")
                     return None
-
-                geo_layer = stage.GetPrimAtPath("/World/GeoDataLayer")
-                if not geo_layer or not geo_layer.IsValid():
-                    print("[GEO_DATA] /World/GeoDataLayer not found, creating it")
-                    UsdGeom.Xform.Define(stage, "/World/GeoDataLayer")
 
                 UsdGeom.Xform.Define(stage, self._pois_parent_path)
                 print(f"[GEO_DATA] Created POIs parent at {self._pois_parent_path}")
@@ -153,8 +193,8 @@ class GeoDataService:
             prim.SetCustomDataByKey("geo:name", name)
             prim.SetCustomDataByKey("geo:id", poi_id)
 
-            DEFAULT_POLE_HEIGHT = 10000.0  # 100 meters in cm
-            DEFAULT_POLE_SIZE = 500.0  # 5 meters in cm
+            DEFAULT_POLE_HEIGHT = 50000.0  # 500 metres in cm
+            DEFAULT_POLE_SIZE = 500.0  # 5 metres in cm
 
             pole_path = f"{poi_path}/MarkerPole"
             pole_box = UsdGeom.Cube.Define(stage, pole_path)
@@ -199,86 +239,9 @@ class GeoDataService:
             print(f"[GEO_DATA] ❌ Error creating POI marker: {e}")
             return None
 
-    def _create_reference_pole_at_origin(self) -> Optional[str]:
-        """Create a reference pole directly at scene (0, 0, 0) without lat/lon conversion."""
-        try:
-            stage = omni.usd.get_context().get_stage()
-            if not stage:
-                print("[GEO_DATA] No stage available for reference pole")
-                return None
-
-            pois_parent = stage.GetPrimAtPath(self._pois_parent_path)
-            if not pois_parent or not pois_parent.IsValid():
-                world_prim = stage.GetPrimAtPath("/World")
-                if not world_prim or not world_prim.IsValid():
-                    print("[GEO_DATA] /World prim not found")
-                    return None
-
-                geo_layer = stage.GetPrimAtPath("/World/GeoDataLayer")
-                if not geo_layer or not geo_layer.IsValid():
-                    UsdGeom.Xform.Define(stage, "/World/GeoDataLayer")
-
-                UsdGeom.Xform.Define(stage, self._pois_parent_path)
-
-            pole_path = f"{self._pois_parent_path}/ReferenceOrigin"
-
-            existing_prim = stage.GetPrimAtPath(pole_path)
-            if existing_prim and existing_prim.IsValid():
-                stage.RemovePrim(pole_path)
-
-            pole_xform = UsdGeom.Xform.Define(stage, pole_path)
-            if not pole_xform:
-                print("[GEO_DATA] Failed to create reference pole Xform")
-                return None
-
-            xformable = UsdGeom.Xformable(pole_xform)
-            xformable.ClearXformOpOrder()
-            translate_op = xformable.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble)
-            translate_op.Set(Gf.Vec3d(0.0, 0.0, 0.0))
-
-            prim = stage.GetPrimAtPath(pole_path)
-            prim.SetCustomDataByKey("geo:name", "Reference Origin (Scene 0,0,0)")
-            prim.SetCustomDataByKey("geo:id", "reference_origin")
-            prim.SetCustomDataByKey("geo:note", "Direct scene coordinates, no lat/lon conversion")
-
-            DEFAULT_POLE_HEIGHT = 10000.0
-            DEFAULT_POLE_SIZE = 500.0
-
-            marker_path = f"{pole_path}/MarkerPole"
-            pole_box = UsdGeom.Cube.Define(stage, marker_path)
-            if pole_box:
-                pole_box.GetSizeAttr().Set(DEFAULT_POLE_SIZE)
-
-                pole_box_xform = UsdGeom.Xformable(pole_box)
-                pole_box_xform.ClearXformOpOrder()
-                scale_op = pole_box_xform.AddScaleOp(UsdGeom.XformOp.PrecisionDouble)
-                scale_y = DEFAULT_POLE_HEIGHT / DEFAULT_POLE_SIZE
-                scale_op.Set(Gf.Vec3d(1.0, scale_y, 1.0))
-
-                marker_prim = stage.GetPrimAtPath(marker_path)
-                if marker_prim:
-                    from pxr import Sdf
-
-                    try:
-                        display_color_attr = marker_prim.CreateAttribute("primvars:displayColor", Sdf.ValueTypeNames.Color3fArray)
-                        if display_color_attr:
-                            display_color_attr.Set([Gf.Vec3f(1.0, 1.0, 0.0)])
-                    except Exception as e:
-                        print(f"[GEO_DATA] Could not set display color: {e}")
-
-                show_hide(marker_path, True, source="geo_poi")
-
-            show_hide(pole_path, False, source="geo_poi")
-
-            print("[GEO_DATA] ✓ Created reference pole at scene (0, 0, 0)")
-            return pole_path
-        except Exception as e:
-            print(f"[GEO_DATA] ❌ Error creating reference pole: {e}")
-            return None
-
     def load_and_create_pois(self, json_path: str, plane_height: float = 50.0) -> bool:
         """Load POI data from JSON and create all markers."""
-        _ = plane_height  # Plane height is handled by the GeoDataLayer prim transform in the scene
+        _ = plane_height
         data = self.load_geo_data(json_path)
         if not data:
             return False
@@ -287,11 +250,6 @@ class GeoDataService:
         if not pois:
             print("[GEO_DATA] No POIs found in data file")
             return False
-
-        print("[GEO_DATA] Creating test reference pole at scene origin (0, 0, 0)")
-        test_pole_path = self._create_reference_pole_at_origin()
-        if test_pole_path:
-            print("[GEO_DATA] ✓ Created reference pole at scene origin")
 
         success_count = 0
         for poi_data in pois:
@@ -319,11 +277,9 @@ class GeoDataService:
         return success_count > 0
 
     def set_poi_markers_visible(self, visible: bool) -> bool:
-        """Toggle visibility of all POI markers (including reference pole)."""
+        """Toggle visibility of all POI markers."""
         try:
             items = [(path, visible) for path in self._loaded_pois.values()]
-            reference_pole_path = f"{self._pois_parent_path}/ReferenceOrigin"
-            items.append((reference_pole_path, visible))
             batch_show_hide(items, source="geo_poi", group="poi_visibility")
             print(f"[GEO_DATA] ✓ POI markers {'shown' if visible else 'hidden'}")
             return True
@@ -344,6 +300,7 @@ class GeoDataService:
                     stage.RemovePrim(poi_path)
 
             self._loaded_pois.clear()
+            self._ecef_to_usd_matrix = None
             print("[GEO_DATA] ✓ Cleared all POI markers")
         except Exception as e:
             print(f"[GEO_DATA] ❌ Error clearing POIs: {e}")

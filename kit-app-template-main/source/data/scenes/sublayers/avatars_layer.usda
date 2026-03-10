@@ -12,9 +12,9 @@ over "World"
         prepend payload = @../../Assets/Avatars/Red.usda@
     )
     {
-        quatf xformOp:orient = (-0.69889325, 4.296001e-16, 0.715226, 3.904735e-16)
+        quatf xformOp:orient = (0.69889325, -1.9970475e-16, -0.715226, -6.743139e-17)
         float3 xformOp:scale = (0.8250234, 0.8250234, 1)
-        double3 xformOp:translate = (-1068.698000327105, 2255.534545377493, -4212.811765398788)
+        double3 xformOp:translate = (-4203.029447903849, 2255.534545377493, -6104.411544911045)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
 
         def Cube "Collider" (

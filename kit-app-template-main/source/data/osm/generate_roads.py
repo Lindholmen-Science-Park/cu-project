@@ -3,9 +3,10 @@ One-shot script: fetch Gothenburg road network from OSM and produce:
   1. gothenburg_roads.usda  — visual BasisCurves (colour-coded by road type)
   2. gothenburg_graph.json  — pathfinding graph (nodes + bidirectional adjacency)
 
-Coordinate system matches geo_utils.py:
-  Reference = Skandinavium (57.6993, 11.9877) = scene origin
-  +X = East, +Z = South, +Y = Up, 1 unit = 1 cm
+Coordinate conversion uses the Cesium georeference (ecefToUsdTransform) from
+main_scene.usda so that roads align with the Cesium terrain tiles.
+
+Requires: pxr (OpenUSD)
 """
 
 import json
@@ -15,17 +16,22 @@ import urllib.parse
 import urllib.request
 
 # ---------------------------------------------------------------------------
-# Configuration — aligned with geo_utils.py
+# Configuration
 # ---------------------------------------------------------------------------
 
 LAT_REF = 57.6993
 LON_REF = 11.9877
-EARTH_RADIUS_M = 6_378_137.0
 RADIUS_M = 3000
-GROUND_Y = 0.0
 
-_LAT_REF_RAD = math.radians(LAT_REF)
-_COS_LAT_REF = math.cos(_LAT_REF_RAD)
+MAIN_SCENE = os.path.normpath(os.path.join(
+    os.path.dirname(os.path.abspath(__file__)),
+    "..", "scenes", "main_scene.usda",
+))
+
+# WGS-84 ellipsoid
+_WGS84_A = 6_378_137.0
+_WGS84_B = 6_356_752.314245
+_WGS84_E2 = 1.0 - (_WGS84_B ** 2) / (_WGS84_A ** 2)
 
 HIGHWAY_FILTER = (
     "motorway|trunk|primary|secondary|tertiary|"
@@ -45,16 +51,53 @@ ROAD_STYLES = {
 
 
 # ---------------------------------------------------------------------------
-# Coordinate conversion (matches geo_utils.lat_lon_to_scene_coords exactly)
+# Coordinate conversion — Cesium-aligned (WGS-84 → ECEF → USD)
 # ---------------------------------------------------------------------------
 
+_ecef_to_usd_matrix = None  # set once in main
+
+
+def _lat_lon_to_ecef(lat: float, lon: float, height: float = 0.0):
+    lat_r = math.radians(lat)
+    lon_r = math.radians(lon)
+    sin_lat = math.sin(lat_r)
+    cos_lat = math.cos(lat_r)
+    sin_lon = math.sin(lon_r)
+    cos_lon = math.cos(lon_r)
+    N = _WGS84_A / math.sqrt(1.0 - _WGS84_E2 * sin_lat ** 2)
+    x = (N + height) * cos_lat * cos_lon
+    y = (N + height) * cos_lat * sin_lon
+    z = (N * (1.0 - _WGS84_E2) + height) * sin_lat
+    return (x, y, z)
+
+
+def _ecef_to_usd(ecef_xyz, mtx):
+    from pxr import Gf
+    p = Gf.Vec4d(ecef_xyz[0], ecef_xyz[1], ecef_xyz[2], 1.0)
+    r = p * mtx
+    return (r[0], r[1], r[2])
+
+
+def _read_cesium_transform():
+    """Read cesium:ecefToUsdTransform from main_scene.usda."""
+    from pxr import Usd, Gf
+    if not os.path.isfile(MAIN_SCENE):
+        raise FileNotFoundError(f"Scene not found: {MAIN_SCENE}")
+    stage = Usd.Stage.Open(MAIN_SCENE)
+    prim = stage.GetPrimAtPath("/CesiumGeoreference")
+    if not prim or not prim.IsValid():
+        raise RuntimeError("No /CesiumGeoreference prim in scene")
+    attr = prim.GetAttribute("cesium:ecefToUsdTransform")
+    if not attr or not attr.IsValid():
+        raise RuntimeError("cesium:ecefToUsdTransform attribute not found")
+    return attr.Get()
+
+
 def latlon_to_scene(lat, lon):
-    """Return (x_cm, z_cm) in scene coordinates."""
-    delta_lat_rad = math.radians(lat - LAT_REF)
-    delta_lon_rad = math.radians(lon - LON_REF)
-    east_cm = delta_lon_rad * EARTH_RADIUS_M * _COS_LAT_REF * 100.0
-    north_cm = delta_lat_rad * EARTH_RADIUS_M * 100.0
-    return east_cm, -north_cm
+    """Return (x, y, z) in USD scene coordinates using the Cesium transform."""
+    ecef = _lat_lon_to_ecef(lat, lon, 0.0)
+    usd = _ecef_to_usd(ecef, _ecef_to_usd_matrix)
+    return usd[0], usd[1], usd[2]
 
 
 def categorise(tag):
@@ -145,8 +188,8 @@ def build_outputs(osm_data):
             if not n:
                 continue
             if nid not in node_coords:
-                x, z = latlon_to_scene(*n)
-                node_coords[nid] = (x, GROUND_Y, z)
+                x, y, z = latlon_to_scene(*n)
+                node_coords[nid] = (x, y, z)
             road_coords.append(node_coords[nid])
             resolved_ids.append(nid)
 
@@ -216,8 +259,7 @@ def build_outputs(osm_data):
             "lat_ref": LAT_REF,
             "lon_ref": LON_REF,
             "radius_m": RADIUS_M,
-            "ground_y": GROUND_Y,
-            "coord_system": "+X=East, +Z=South, +Y=Up, 1unit=1cm",
+            "coord_system": "Cesium ecefToUsdTransform (world-space USD coords)",
         },
         "nodes": serialisable_nodes,
         "adjacency": serialisable_adj,
@@ -233,6 +275,10 @@ def build_outputs(osm_data):
 
 if __name__ == "__main__":
     out_dir = os.path.dirname(os.path.abspath(__file__))
+
+    print(f"Reading Cesium georeference from {MAIN_SCENE} …")
+    _ecef_to_usd_matrix = _read_cesium_transform()
+    print("  Transform matrix loaded")
 
     data = fetch()
     usda_text, graph_data = build_outputs(data)

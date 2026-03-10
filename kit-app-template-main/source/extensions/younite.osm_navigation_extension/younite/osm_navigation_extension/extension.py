@@ -35,7 +35,8 @@ class OsmNavigationExtension(omni.ext.IExt):
     # ------------------------------------------------------------------
 
     def _load_pois(self):
-        """Load POI lat/lon from example_geo_data.json and convert to scene coords."""
+        """Load POI lat/lon from example_geo_data.json and convert to scene
+        coords using the Cesium georeference (falls back to legacy flat-earth)."""
         import json
         from pathlib import Path
 
@@ -67,6 +68,8 @@ class OsmNavigationExtension(omni.ext.IExt):
                 sys.path.insert(0, data_dir)
             import geo_utils  # type: ignore
 
+            convert = self._build_converter(geo_utils)
+
             with open(geo_json, "r", encoding="utf-8") as f:
                 data = json.load(f)
 
@@ -75,11 +78,31 @@ class OsmNavigationExtension(omni.ext.IExt):
                 lat = poi.get("lat")
                 lon = poi.get("lon")
                 if pid and lat and lon:
-                    x, y, z = geo_utils.lat_lon_to_scene_coords(lat, lon)
+                    x, y, z = convert(lat, lon, 0.0)
                     self._poi_scene_coords[pid] = (x, y, z)
                     print(f"[OSM Nav] POI '{pid}' at scene ({x:.0f}, {y:.0f}, {z:.0f})")
         except Exception as e:
             print(f"[OSM Nav] Failed to load POIs: {e}")
+
+    @staticmethod
+    def _build_converter(geo_utils):
+        """Return a ``(lat, lon, h) -> (x, y, z)`` callable that uses the
+        Cesium georeference when available."""
+        try:
+            stage = omni.usd.get_context().get_stage()
+            if stage:
+                prim = stage.GetPrimAtPath("/CesiumGeoreference")
+                if prim and prim.IsValid():
+                    attr = prim.GetAttribute("cesium:ecefToUsdTransform")
+                    if attr and attr.IsValid():
+                        mtx = attr.Get()
+                        if mtx is not None:
+                            print("[OSM Nav] Using Cesium georeference for POI conversion")
+                            return lambda lat, lon, h: geo_utils.lat_lon_to_scene_coords_cesium(lat, lon, h, mtx)
+        except Exception:
+            pass
+        print("[OSM Nav] Cesium georeference not found — using legacy conversion")
+        return lambda lat, lon, h: geo_utils.lat_lon_to_scene_coords(lat, lon, h)
 
     # ------------------------------------------------------------------
     # Event subscriptions
