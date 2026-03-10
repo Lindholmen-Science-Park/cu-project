@@ -10,7 +10,7 @@ over "World"
         token visibility = "inherited"
         double3 xformOp:rotateXYZ = (0, -144.76279851329397, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-6715.266927819774, 2242.8156507351146, -5558.394035744071)
+        double3 xformOp:translate = (-5778.041302571314, 2245.785888627629, -5929.339475028431)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -27,7 +27,7 @@ over "World"
     {
         double3 xformOp:rotateXYZ = (0, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (1613.6014703978624, 2377.208826550912, -602.8288877413047)
+        double3 xformOp:translate = (2754.4137042841894, 2386.9043981078676, -837.2655671687743)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
@@ -35,8 +35,13 @@ over "World"
     {
         double3 xformOp:rotateXYZ = (0, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-2363.385712213292, 2276.178902477269, -4656.588274898639)
+        double3 xformOp:translate = (-1972.5856781970579, 2285.4629807289966, -4444.121881314821)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
+}
+
+over "OmniverseKit_Persp"
+{
+    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -190.8848375987393)
 }
 
