@@ -116,3 +116,65 @@
   letter-spacing: 0.3px;
 }
 
+/* ── mapMarker style ── */
+
+.ibox-map-marker {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 14px));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px 10px 10px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 2.5px solid #C8FF00;
+  color: #1e1b4b;
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.18),
+    0 2px 8px rgba(0, 0, 0, 0.12);
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+  z-index: 1;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, z-index 0s;
+}
+
+.ibox-map-marker:hover {
+  z-index: 10;
+  transform: translate(-50%, calc(-100% - 14px)) scale(1.05);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.22),
+    0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.ibox-map-marker:active {
+  transform: translate(-50%, calc(-100% - 14px)) scale(0.97);
+}
+
+.ibox-map-marker::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  width: 14px;
+  height: 14px;
+  transform: translateX(-50%) rotate(45deg);
+  background: #ffffff;
+  border-right: 2.5px solid #C8FF00;
+  border-bottom: 2.5px solid #C8FF00;
+}
+
+.ibox-map-marker-icon {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.ibox-map-marker-label {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+}
+

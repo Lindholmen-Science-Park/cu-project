@@ -21,6 +21,8 @@ alwaysApply: true
 - **OSM city navigation, Dijkstra shortest path, road network visualization** → `.cursor/rules/topics/osm-navigation.mdc` — lives in `younite.osm_navigation_extension`; offline data generation in `source/data/osm/generate_roads.py`; graph service reusable from other extensions.
 - **Interactions, click detection, Collider convention, projectable overlays, action registry** → `.cursor/rules/topics/interactions.mdc` — lives in `younite.interactions_extension`; data-driven config in `interactions.json`; general framework for all interaction types.
 - **NPC avatar interactions, face-player rotation, chat overlay, avatar images** → `.cursor/rules/topics/interactions-avatars.mdc` — NPC-specific features built on the interactions framework; adding new NPCs is data-driven.
+- **USD sublayers, scene composition, sublayer conventions** → `.cursor/rules/topics/sublayers.mdc` — how sublayers work in this project; file structure; existing sublayers list; adding new sublayers.
+- **Map marker overlays, bird's eye view markers, spawn point teleport** → `.cursor/rules/topics/map-markers.mdc` — clickable markers projected onto spawn points via the interactions extension; data-driven via `interactions.json`; marker images in `source/data/map_markers/`.
 
 ---
 

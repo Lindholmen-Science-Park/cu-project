@@ -1,0 +1,92 @@
+---
+description: Map marker overlays — bird's eye view markers, spawn point teleport, mapMarker projectable style, adding new markers
+---
+
+# Map Marker Overlays
+
+Clickable map markers projected onto spawn point positions in the bird's eye view. Uses the interactions extension projectable overlay system with a custom `mapMarker` style renderer. Clicking a marker teleports the player to that spawn point.
+
+**Bird's eye only**: Map markers are filtered out when not in bird's eye camera mode. `StreamOnlyWindow.tsx` passes `hiddenStyles={['mapMarker']}` to `InteractionBoxesOverlay` when `currentCamera !== 'bird_eye'`. The `hiddenStyles` prop filters items by their `ui.style` before rendering.
+
+**Config**: `source/data/interactions.json` (map marker entries with `"style": "mapMarker"`)
+**Marker images**: `source/data/map_markers/` (PNG files served to web via `@kit-map-markers` Vite alias)
+**Spawn points**: `source/data/scenes/sublayers/player_spawnpoints_layer.usda`
+**Frontend**: `InteractionBoxesOverlay.tsx` (mapMarker style renderer), `InteractionBoxesOverlay.css`
+
+## Data flow
+
+1. Spawn point Xforms defined in `player_spawnpoints_layer.usda` (sublayer)
+2. `interactions.json` entries reference spawn points via `"primName"`, with `"style": "mapMarker"` and no `radiusMeters` (always visible)
+3. Kit interactions extension resolves world position, projects to screen coords, sends `uiInteractionBoxesUpdate` to web
+4. `InteractionBoxesOverlay` renders the `mapMarker` style: icon image + label, with pointer arrow
+5. On click, the overlay element sends `teleportToSpawnpoint` with `{ spawnpointName, viewType: 'firstPerson' }` via `sendMessage()` (existing messaging infra)
+6. Kit `FeatureCommandsService` receives the event → `CameraService.move_player_to_spawnpoint()` → `TeleportService`; if `viewType` is present, `CameraService.set_view_type()` also updates the Kit-side camera mode (prevents stale bird's eye movement controls)
+7. Web side: `onMapMarkerTeleport` callback updates `currentCamera` to `'first_person'`, which hides markers and syncs UI controls
+
+## interactions.json entry format
+
+```json
+{
+  "id": "map_marker_entrance",
+  "label": "Entrance",
+  "interactionType": "area",
+  "category": "mapMarker",
+  "scene": "main_scene",
+  "position": {
+    "type": "xform",
+    "primName": "PlayerSpawnPoint_01",
+    "positionOffset": [0, 300, 0]
+  },
+  "trigger": { "type": "proximity", "activation": "always" },
+  "behaviors": [
+    {
+      "type": "projectable",
+      "ui": {
+        "title": "Entrance",
+        "style": "mapMarker",
+        "icon": "entrance.png",
+        "spawnPoint": "PlayerSpawnPoint_01"
+      }
+    }
+  ]
+}
+```
+
+Key fields:
+- `"style": "mapMarker"` — selects the mapMarker renderer in `InteractionBoxesOverlay.tsx`
+- `"icon"` — filename of the marker image in `source/data/map_markers/`
+- `"spawnPoint"` — spawn point prim name passed to `teleportToSpawnpoint` on click; teleport also switches to first-person mode on both Kit and web side
+- No `radiusMeters` / `radius` in trigger — skips range gating, marker is always visible when in camera view
+- `"positionOffset": [0, 300, 0]` — raises the overlay anchor above the ground-level spawn point
+
+## Adding a new map marker
+
+1. **Spawn point**: Add a new `def Xform` to `player_spawnpoints_layer.usda` with the desired position/rotation
+2. **Marker image**: Add a PNG to `source/data/map_markers/` — the Vite glob import discovers it automatically
+3. **interactions.json**: Add an entry following the format above, with matching `primName`, `icon`, and `spawnPoint`
+
+No code changes needed — the system is fully data-driven.
+
+## Marker image serving
+
+Images in `source/data/map_markers/` are served to the web frontend via Vite:
+- `vite.config.ts`: `resolve.alias['@kit-map-markers']` → Kit map_markers directory
+- `vite.config.ts`: `server.fs.allow` includes the Kit data path
+- Frontend uses `import.meta.glob('@kit-map-markers/*.{png,jpg,webp}')` to discover images at build time
+
+## Key files
+
+| File | Purpose |
+|------|---------|
+| `source/data/interactions.json` | Map marker interaction point definitions |
+| `source/data/map_markers/*.png` | Marker icon images |
+| `source/data/scenes/sublayers/player_spawnpoints_layer.usda` | Spawn point Xform prims |
+| `InteractionBoxesOverlay.tsx` + `.css` | mapMarker style renderer + styling |
+| `vite.config.ts` | `@kit-map-markers` alias for image serving |
+| `streamConstants.ts` | `sendMessage` helper used for teleport |
+
+## Related
+
+- Interactions extension: `.cursor/rules/topics/interactions.mdc`
+- USD sublayers: `.cursor/rules/topics/sublayers.mdc`
+- Teleport service: `younite.usd_viewer_stage_core_extension/.../teleport_service.py`

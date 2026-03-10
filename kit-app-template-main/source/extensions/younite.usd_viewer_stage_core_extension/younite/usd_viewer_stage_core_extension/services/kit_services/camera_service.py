@@ -68,6 +68,14 @@ class CameraService:
                 pass
         return True
 
+    def set_view_type(self, view_type: str):
+        """Update the current view type without teleporting or switching cameras."""
+        self._current_view_type = view_type
+        try:
+            carb.settings.get_settings().set(self._VIEW_TYPE_SETTING, str(view_type))
+        except Exception:
+            pass
+
     def _teleport_player_to_spawn_point(self, spawn_point_name: str) -> bool:
         if self._teleport_service:
             return self._teleport_service.teleport_to_spawn_point(spawn_point_name)

@@ -219,7 +219,7 @@ export function useEnvironmentHandlers(streamReady: boolean) {
 
     return {
         // State
-        currentCamera, currentPhysics,
+        currentCamera, setCurrentCamera, currentPhysics,
         showWeather, showEnvironmentalLight,
         fogIntensity, timeOfDay, dayOfYear,
         activeFixedCamera, setActiveFixedCamera,

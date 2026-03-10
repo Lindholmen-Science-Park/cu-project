@@ -25,11 +25,12 @@ export default defineConfig({
     resolve: {
         alias: {
             '@kit-avatars': resolve(__dirname, '../kit-app-template-main/source/data/Assets/Avatars'),
+            '@kit-map-markers': resolve(__dirname, '../kit-app-template-main/source/data/map_markers'),
         },
     },
     server: {
         fs: {
-            allow: ['.', '../kit-app-template-main/source/data/Assets'],
+            allow: ['.', '../kit-app-template-main/source/data'],
         },
     },
 });
