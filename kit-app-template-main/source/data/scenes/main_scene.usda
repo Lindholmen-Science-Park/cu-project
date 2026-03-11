@@ -130,7 +130,8 @@
         @./sublayers/sound_location_layer.usda@,
         @./sublayers/dynamic_sky_layer.usda@,
         @./sublayers/osm_layer.usda@,
-        @./sublayers/player_spawnpoints_layer.usda@
+        @./sublayers/player_spawnpoints_layer.usda@,
+        @./sublayers/lighting_layer.usda@
     ]
     timeCodesPerSecond = 60
     upAxis = "Y"
