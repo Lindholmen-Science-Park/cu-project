@@ -1,0 +1,19 @@
+#usda 1.0
+(
+    defaultPrim = "Character"
+)
+
+def Xform "Character" (
+    prepend references = [
+        @../../Props/SK_bwom20008m4_ANI.usd@,
+        @../../Animations/Draken_ani_bwom20008m4_ANI_00012_AnimSequence.usd@
+    ]
+)
+{
+    over "SK_bwom20008m4_ANI" (
+        prepend apiSchemas = ["SkelBindingAPI"]
+    )
+    {
+        rel skel:animationSource = </Character/Draken_ani_bwom20008m4_ANI_00012_AnimSequence>
+    }
+}
