@@ -14,24 +14,46 @@ City-scale macro navigation using OpenStreetMap road data. Separate from the Nav
 **Extension**: `younite.osm_navigation_extension` (order 1210)
 **Depends on**: `younite.messaging_core_extension`, `younite.picking_extension`, `younite.geo_poi_extension`, `younite.payload_orchestrator_core_extension`, `younite.usd_viewer_stage_core_extension`
 
-## Data pipeline (offline, one-shot)
+## Data pipeline (offline)
 
-The road network is generated once by a standalone script, not fetched at runtime.
+Two generation modes — flat (standalone Python) and terrain-following (Kit-based bake).
+
+### Flat generation (original)
 
 **Script**: `source/data/osm/generate_roads.py`
-**Outputs**:
-- `source/data/osm/gothenburg_roads.usda` — visual BasisCurves colour-coded by road category
-- `source/data/osm/gothenburg_graph.json` — pathfinding graph (nodes + bidirectional adjacency)
-- `source/data/osm/osm_cache.json` — cached raw Overpass API response (avoids re-fetching)
+**Run**: `python generate_roads.py` from the `source/data/osm/` directory. Only requires `pxr`.
+**Outputs**: flat roads at WGS-84 ellipsoid Y — requires a Y translate on the `/World/OSM_Roads` prim to align with terrain.
 
-**To regenerate**: run `python generate_roads.py` from the `source/data/osm/` directory. Uses cached API response if `osm_cache.json` exists; delete it to force a fresh fetch.
+### Terrain-following bake (preferred)
+
+**Script**: `bake_terrain_roads.py` (project root, runs inside Kit via `--exec`)
+**Run**: `bake_roads.bat` from the `kit-app-template-main/` directory
+**What it does**:
+1. Opens the scene in Kit (Composer, headless via `--no-window`)
+2. Applies `PhysicsCollisionAPI` to all mesh prims under `*_Terrain` Xforms on the session layer (temporary, handles tiles that already have colliders)
+3. Waits for PhysX to cook collision meshes
+4. Reads Cesium `ecefToUsdTransform` from the live stage
+5. Loads OSM data from `osm_cache.json`
+6. Converts road points to scene coords, subdivides long segments (max 10 m)
+7. Raycasts each point downward via PhysX to get terrain surface Y
+8. Writes `gothenburg_roads.usda` and `gothenburg_graph.json` with terrain-following Y values
+9. Shuts down Kit
+
+**Outputs**:
+- `source/data/osm/gothenburg_roads.usda` — visual BasisCurves colour-coded by road category, terrain-following Y
+- `source/data/osm/gothenburg_graph.json` — pathfinding graph with terrain Y values, `"terrain_baked": true` in meta
+- `source/data/osm/osm_cache.json` — cached raw Overpass API response (shared with flat generation)
+
+**To regenerate**: run `bake_roads.bat` (or `bake_roads.bat <scene_name>`). Requires a prior run of `generate_roads.py` or an existing `osm_cache.json`.
+
+**When to re-bake**: after terrain tiles change, after re-running `generate_roads.py` with new OSM data, or after modifying the Cesium georeference.
 
 ### Coordinate system
 
-**Graph data uses a flat-earth coordinate system (generated offline):**
-- Reference point: Skandinavium (`LAT_REF = 57.6993`, `LON_REF = 11.9877`) = scene origin `(0, 0, 0)`
+**Graph data uses Cesium-aligned world-space coordinates (generated offline):**
+- WGS-84 lat/lon → ECEF → USD via `cesium:ecefToUsdTransform` from `/CesiumGeoreference`
 - +X = East, +Z = South (−North), +Y = Up, 1 unit = 1 cm
-- Equirectangular projection with `cos(LAT_REF)` longitude correction
+- Y values are terrain surface height (from PhysX raycast) when terrain-baked, or ellipsoid height when flat
 
 **POI conversion** uses `GeoCoordinateService` from `younite.usd_viewer_stage_core_extension` — same WGS84 ENU tangent-plane math as all other extensions.
 
@@ -47,13 +69,14 @@ The road network is generated once by a standalone script, not fetched at runtim
 | residential | `residential`, `living_street`, `unclassified` | Grey | 400 | 100 |
 | pedestrian | `footway`, `pedestrian`, `path`, `cycleway` | Purple | 250 | 120 |
 
-Y offsets stagger categories to prevent z-fighting. Roads sit at ground level (GROUND_Y = 0).
+Y offsets stagger categories to prevent z-fighting. An additional 50 cm hover prevents z-fighting with the terrain surface itself (terrain-baked mode only).
 
 ### Scene integration
 
 Roads are referenced into the scene via sublayer:
 - `source/data/scenes/sublayers/osm_layer.usda` references `gothenburg_roads.usda` as `/World/OSM_Roads`
 - `osm_layer.usda` is a sublayer of `main_scene.usda`
+- With terrain-baked roads, the prim translate is `(0, 0, 0)` — roads are already in world space
 
 ## Graph data (`gothenburg_graph.json`)
 
@@ -121,10 +144,10 @@ Orchestrates the full flow: loads graph + POIs, listens for events, calculates r
 - Internal `_map_visible` flag tracks current visibility state
 
 **Prim offset compensation:**
-The `/World/OSM_Roads` prim may have a USD translate (e.g. set in Composer to align roads with the terrain). The extension reads this translate at route-calculation time via `_get_roads_offset()` and applies it:
+The `/World/OSM_Roads` prim may have a USD translate. The extension reads this translate at route-calculation time via `_get_roads_offset()` and applies it:
 - Subtracts the offset from click/POI world coordinates before `nearest_node()` lookup (world → graph space)
 - Adds the offset back to graph path coordinates before drawing the route (graph → world space)
-This means the graph JSON stays in its original coordinate space and the visual alignment "just works" regardless of how the prim is positioned in the scene.
+With terrain-baked roads, the translate is `(0, 0, 0)` and offset compensation is a no-op — graph coords = world coords. The mechanism is preserved for backward compatibility if someone repositions the prim in Composer.
 
 ## Event flow
 
@@ -168,7 +191,10 @@ This means the graph JSON stays in its original coordinate space and the visual 
 Add entries to `source/data/geo_layer/example_geo_data.json` with `id`, `lat`, `lon`. Also add to the `POIS` array in `OsmNavigateWidget.tsx`.
 
 ### Extending the road network
-Modify `HIGHWAY_FILTER` and `ROAD_STYLES` in `generate_roads.py`, then re-run the script. Delete `osm_cache.json` first if the query parameters changed.
+Modify `HIGHWAY_FILTER` and `ROAD_STYLES` in `generate_roads.py`, then re-run `generate_roads.py` (to refresh `osm_cache.json` and flat USDA) followed by `bake_roads.bat` (to bake terrain Y). Delete `osm_cache.json` first if the Overpass query parameters changed.
+
+### Re-baking after terrain changes
+Run `bake_roads.bat` from the project root. The script applies temporary colliders to all terrain tile meshes, raycasts road points, and writes updated output files. Existing `osm_cache.json` is reused.
 
 ### Using OsmGraphService from other extensions
 ```python
