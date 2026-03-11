@@ -133,11 +133,44 @@ async def _apply_terrain_colliders(stage, app):
     return count
 
 
+async def _disable_non_terrain_colliders(stage, app):
+    """Disable collision on any existing non-terrain prims (e.g. arena walls).
+
+    Prevents arena/building colliders from interfering with road raycasts.
+    """
+    from pxr import Usd, Sdf, UsdPhysics
+
+    session = stage.GetSessionLayer()
+    disabled = 0
+
+    with Usd.EditContext(stage, session):
+        for prim in stage.Traverse():
+            if not prim.HasAPI(UsdPhysics.CollisionAPI):
+                continue
+            path_str = str(prim.GetPath())
+            if "Terrain" in path_str:
+                continue
+            enabled = prim.GetAttribute("physics:collisionEnabled")
+            if not enabled or not enabled.IsValid():
+                prim.CreateAttribute(
+                    "physics:collisionEnabled", Sdf.ValueTypeNames.Bool
+                ).Set(False)
+            else:
+                enabled.Set(False)
+            disabled += 1
+
+    _log(f"Disabled {disabled} non-terrain colliders (arena/buildings)")
+    for _ in range(5):
+        await app.next_update_async()
+    return disabled
+
+
 # ---------------------------------------------------------------------------
 # Raycasting
 # ---------------------------------------------------------------------------
 
 _sqi = None
+_raycast_stats = {"hits": 0, "multi": 0, "lowest_chosen": 0, "debug_logged": 0}
 
 def _get_sqi():
     global _sqi
@@ -147,23 +180,65 @@ def _get_sqi():
     return _sqi
 
 
+def _extract_terrain_y(hit) -> float | None:
+    """Extract Y from a single hit dict if the prim path contains 'Terrain'."""
+    prim_path = str(hit.get("rigidBody", "") or hit.get("collision", "") or "")
+    if _raycast_stats["debug_logged"] < 15:
+        pos = hit.get("position", "?")
+        _log(f"  DEBUG hit prim='{prim_path}' pos={pos}")
+        _raycast_stats["debug_logged"] += 1
+    if "Terrain" not in prim_path:
+        return None
+    pos = hit.get("position")
+    if pos is not None and hasattr(pos, "__getitem__") and len(pos) >= 2:
+        return float(pos[1])
+    return None
+
+
 def _terrain_y(x: float, z: float) -> float | None:
-    """Raycast straight down to find terrain height. Returns None on miss."""
+    """Raycast down and return the LOWEST terrain surface Y.
+
+    Fires multiple passes of raycast_closest, each starting just below the
+    previous hit, to penetrate through bridges/overpasses and find the
+    actual ground surface underneath.
+    """
     import carb._carb as _carb_c
 
     sqi = _get_sqi()
     if not sqi:
         return None
 
-    origin = _carb_c.Float3(float(x), RAYCAST_START_Y, float(z))
     direction = _carb_c.Float3(0.0, -1.0, 0.0)
-    hit = sqi.raycast_closest(origin, direction, RAYCAST_MAX_DIST, True)
+    terrain_ys: list[float] = []
+    ray_y = RAYCAST_START_Y
 
-    if hit and hit.get("hit", False):
+    for _ in range(5):
+        origin = _carb_c.Float3(float(x), ray_y, float(z))
+        hit = sqi.raycast_closest(origin, direction, RAYCAST_MAX_DIST, True)
+        if not hit or not hit.get("hit", False):
+            break
         pos = hit.get("position")
-        if pos is not None and hasattr(pos, "__getitem__") and len(pos) >= 2:
-            return float(pos[1])
-    return None
+        if pos is None or not hasattr(pos, "__getitem__") or len(pos) < 2:
+            break
+        hit_y = float(pos[1])
+        y = _extract_terrain_y(hit)
+        if y is not None:
+            terrain_ys.append(y)
+        ray_y = hit_y - 100.0
+        if ray_y < -100000.0:
+            break
+
+    if not terrain_ys:
+        return None
+
+    _raycast_stats["hits"] += 1
+    if len(terrain_ys) > 1:
+        _raycast_stats["multi"] += 1
+        best = min(terrain_ys)
+        if max(terrain_ys) - best > 100:
+            _raycast_stats["lowest_chosen"] += 1
+        return best
+    return terrain_ys[0]
 
 
 # ---------------------------------------------------------------------------
@@ -236,6 +311,9 @@ async def _bake():
     n_colliders = await _apply_terrain_colliders(stage, app)
     if n_colliders == 0:
         print(f"{_TAG} WARNING: No terrain meshes found — raycasts may miss")
+
+    # Disable non-terrain colliders so raycasts only hit terrain surfaces
+    await _disable_non_terrain_colliders(stage, app)
 
     # Disable livestream capture to speed up frame processing
     import carb.settings
@@ -341,10 +419,73 @@ async def _bake():
             miss_count += 1
 
     _log(f"Raycasts: {hit_count} hits, {miss_count} misses")
+    _log(f"Raycast stats: multi-surface={_raycast_stats['multi']}, "
+         f"lowest-Y-chosen={_raycast_stats['lowest_chosen']}")
 
     hit_ys = [ty for ty in node_terrain_y.values() if ty is not None]
     avg_terrain_y = sum(hit_ys) / len(hit_ys) if hit_ys else 0.0
     _log(f"Average terrain Y from hits: {avg_terrain_y:.1f}")
+
+    # --- Iterative grade-based spike removal ---
+    # Real urban roads rarely exceed ~10% grade. Any pair of consecutive
+    # road nodes whose Y difference implies a steeper grade is flagged;
+    # the higher node is removed.  Iterating erodes elevated segments
+    # (bridges, ramps, overpasses) from their edges inward.
+    MAX_GRADE = 0.10
+    total_spikes_removed = 0
+    for iteration in range(50):
+        flagged: set[int] = set()
+        for way in ways:
+            ids = [nid for nid in way.get("nodes", []) if nid in node_coords]
+            for i in range(len(ids) - 1):
+                a, b = ids[i], ids[i + 1]
+                ya = node_terrain_y.get(a)
+                yb = node_terrain_y.get(b)
+                if ya is None or yb is None:
+                    continue
+                ax, _, az = node_coords[a]
+                bx, _, bz = node_coords[b]
+                dist = math.hypot(bx - ax, bz - az)
+                if dist < 10.0:
+                    continue
+                if abs(yb - ya) / dist > MAX_GRADE:
+                    if yb > ya:
+                        flagged.add(b)
+                    else:
+                        flagged.add(a)
+        if not flagged:
+            break
+        for nid in flagged:
+            node_terrain_y[nid] = None
+        total_spikes_removed += len(flagged)
+
+    # Repair removed nodes: set Y to average of surviving road-neighbors
+    repaired = 0
+    for _repair_pass in range(5):
+        repaired_this = 0
+        for way in ways:
+            ids = [nid for nid in way.get("nodes", []) if nid in node_coords]
+            for i, nid in enumerate(ids):
+                if node_terrain_y.get(nid) is not None:
+                    continue
+                nb_ys = []
+                for j in (i - 1, i + 1):
+                    if 0 <= j < len(ids):
+                        ny = node_terrain_y.get(ids[j])
+                        if ny is not None:
+                            nb_ys.append(ny)
+                if nb_ys:
+                    node_terrain_y[nid] = sum(nb_ys) / len(nb_ys)
+                    repaired_this += 1
+        repaired += repaired_this
+        if repaired_this == 0:
+            break
+
+    hit_ys = [ty for ty in node_terrain_y.values() if ty is not None]
+    avg_terrain_y = sum(hit_ys) / len(hit_ys) if hit_ys else avg_terrain_y
+    _log(f"Spike filter: {total_spikes_removed} grade violations removed "
+         f"(>{MAX_GRADE*100:.0f}% slope), {repaired} nodes repaired from "
+         f"neighbors, {iteration + 1} iterations, avg Y: {avg_terrain_y:.1f}")
 
     # Second pass: build roads with subdivision and terrain Y
     total_visual_points = 0
@@ -376,7 +517,7 @@ async def _bake():
             adjacency.setdefault(a, []).append([b, dist])
             adjacency.setdefault(b, []).append([a, dist])
 
-        # Build visual road with subdivision
+        # Build visual road with subdivision (Y is interpolated, not raycasted)
         road_points = []
         for i, nid in enumerate(resolved_ids):
             x, _, z = node_coords[nid]
@@ -386,13 +527,23 @@ async def _bake():
             if i == 0:
                 road_points.append((x, final_y, z))
             else:
-                prev_x, _, prev_z = node_coords[resolved_ids[i - 1]]
+                prev_nid = resolved_ids[i - 1]
+                prev_x, _, prev_z = node_coords[prev_nid]
+                prev_ty = node_terrain_y.get(prev_nid)
+                prev_y = prev_ty if prev_ty is not None else avg_terrain_y
+
                 for sx, sz in _subdivide_segment(prev_x, prev_z, x, z):
                     if sx == x and sz == z:
                         sub_y = final_y
                     else:
-                        sub_ty = _terrain_y(sx, sz)
-                        sub_y = sub_ty if sub_ty is not None else avg_terrain_y
+                        dx_total = x - prev_x
+                        dz_total = z - prev_z
+                        seg_total = math.hypot(dx_total, dz_total)
+                        if seg_total > 0:
+                            t = math.hypot(sx - prev_x, sz - prev_z) / seg_total
+                        else:
+                            t = 0.5
+                        sub_y = prev_y + (final_y - prev_y) * t
                     road_points.append((sx, sub_y, sz))
 
         buckets.setdefault(cat, []).append(road_points)

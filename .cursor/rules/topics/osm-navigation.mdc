@@ -29,15 +29,17 @@ Two generation modes — flat (standalone Python) and terrain-following (Kit-bas
 **Script**: `bake_terrain_roads.py` (project root, runs inside Kit via `--exec`)
 **Run**: `bake_roads.bat` from the `kit-app-template-main/` directory
 **What it does**:
-1. Opens the scene in Kit (Composer, headless via `--no-window`)
-2. Applies `PhysicsCollisionAPI` to all mesh prims under `*_Terrain` Xforms on the session layer (temporary, handles tiles that already have colliders)
-3. Waits for PhysX to cook collision meshes
-4. Reads Cesium `ecefToUsdTransform` from the live stage
-5. Loads OSM data from `osm_cache.json`
-6. Converts road points to scene coords, subdivides long segments (max 10 m)
-7. Raycasts each point downward via PhysX to get terrain surface Y
-8. Writes `gothenburg_roads.usda` and `gothenburg_graph.json` with terrain-following Y values
-9. Shuts down Kit
+1. Opens the scene in Kit (headless via `--no-window`, RTX rendering disabled for speed)
+2. Applies `PhysicsCollisionAPI` to all mesh prims under `*_Terrain` Xforms on the session layer (temporary colliders, batched in groups of 50 with pauses to avoid GPU cooking crashes)
+3. Disables all pre-existing non-terrain colliders (arena walls, etc.) on the session layer so raycasts only hit terrain surfaces
+4. Starts physics simulation and polls for PhysX readiness
+5. Reads Cesium `ecefToUsdTransform` from the live stage
+6. Loads OSM data from `osm_cache.json`, converts road nodes to scene coords
+7. Raycasts each node downward via PhysX using **multi-pass penetration**: fires up to 5 `raycast_closest` calls per node, each starting below the previous hit, to find the **lowest** terrain surface (bypasses bridges/overpasses in favour of actual ground). Only accepts hits on prims with `Terrain` in their path.
+8. **Iterative grade-based spike removal** (max 10% slope): flags consecutive road nodes whose Y difference implies >10% grade; the higher node is removed. Runs iteratively to erode elevated segments (bridges, ramps) from their edges inward. Removed nodes are then repaired by averaging surviving road-neighbor Y values (cascading repair fills in gaps).
+9. Subdivides long road segments (max 10 m) with **linear Y interpolation** between nodes (no runtime raycasts for subdivision points)
+10. Writes `gothenburg_roads.usda` and `gothenburg_graph.json` with terrain-following Y values
+11. Shuts down Kit
 
 **Outputs**:
 - `source/data/osm/gothenburg_roads.usda` — visual BasisCurves colour-coded by road category, terrain-following Y
@@ -48,12 +50,14 @@ Two generation modes — flat (standalone Python) and terrain-following (Kit-bas
 
 **When to re-bake**: after terrain tiles change, after re-running `generate_roads.py` with new OSM data, or after modifying the Cesium georeference.
 
+**Typical stats** (~3 km radius Gothenburg): ~81k nodes, ~25k terrain hits, ~138 multi-surface bridge cases, ~2.4k grade violations removed, ~23k nodes repaired from neighbors.
+
 ### Coordinate system
 
 **Graph data uses Cesium-aligned world-space coordinates (generated offline):**
 - WGS-84 lat/lon → ECEF → USD via `cesium:ecefToUsdTransform` from `/CesiumGeoreference`
 - +X = East, +Z = South (−North), +Y = Up, 1 unit = 1 cm
-- Y values are terrain surface height (from PhysX raycast) when terrain-baked, or ellipsoid height when flat
+- Y values are terrain ground-level height (from multi-pass PhysX raycast + grade-based spike filter) when terrain-baked, or ellipsoid height when flat
 
 **POI conversion** uses `GeoCoordinateService` from `younite.usd_viewer_stage_core_extension` — same WGS84 ENU tangent-plane math as all other extensions.
 
@@ -117,9 +121,8 @@ Draws/clears the calculated route as a `UsdGeom.BasisCurves` ribbon on the **ses
 - `ROUTE_COLOR = Gf.Vec3f(0.0, 0.95, 0.95)` — bright cyan
 - `ROUTE_WIDTH = 250.0` cm
 - `ROUTE_HOVER = 200.0` — route floats 2 m above terrain surface
-- `FALLBACK_Y = 3000.0` — used when raycast misses (water, map edge)
 
-**Terrain following:** Each route point is raycasted downward via `omni.physx.get_physx_scene_query_interface().raycast_closest()` to find the terrain surface height. The route line hugs the ground over hills and valleys instead of using a fixed Y.
+**Terrain following:** Route points use the Y values from the graph (terrain-baked via `bake_terrain_roads.py`) plus a `ROUTE_HOVER` offset. No runtime raycasts needed — the graph already contains accurate terrain surface heights. Subdivision between graph nodes uses linear Y interpolation.
 
 **Functions:**
 - **`draw_route(stage, coords)`** — creates a single linear BasisCurves prim; replaces any existing route
@@ -194,7 +197,7 @@ Add entries to `source/data/geo_layer/example_geo_data.json` with `id`, `lat`, `
 Modify `HIGHWAY_FILTER` and `ROAD_STYLES` in `generate_roads.py`, then re-run `generate_roads.py` (to refresh `osm_cache.json` and flat USDA) followed by `bake_roads.bat` (to bake terrain Y). Delete `osm_cache.json` first if the Overpass query parameters changed.
 
 ### Re-baking after terrain changes
-Run `bake_roads.bat` from the project root. The script applies temporary colliders to all terrain tile meshes, raycasts road points, and writes updated output files. Existing `osm_cache.json` is reused.
+Run `bake_roads.bat` from the project root. The script applies temporary terrain colliders, disables non-terrain colliders, raycasts road points with multi-pass penetration and grade-based spike removal, and writes updated output files. Existing `osm_cache.json` is reused. The bake takes ~2-3 minutes on a typical workstation.
 
 ### Using OsmGraphService from other extensions
 ```python
