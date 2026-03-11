@@ -2,7 +2,7 @@
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 1500; /* keep above video/most UI; below explicit modals if any */
+  z-index: 900; /* above video, below UI controls (1000) and widgets (1100) */
 }
 
 .ibox-card {
