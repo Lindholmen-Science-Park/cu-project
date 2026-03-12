@@ -445,6 +445,12 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onTimeOfDayChange={env.handleTimeOfDayChange}
                     dayOfYear={env.dayOfYear}
                     onDayOfYearChange={env.handleDayOfYearChange}
+                    cloudCoverage={env.cloudCoverage}
+                    onCloudCoverageChange={env.handleCloudCoverageChange}
+                    cumulusEnabled={env.cumulusEnabled}
+                    onCumulusToggle={env.handleCumulusToggle}
+                    weatherPreset={env.weatherPreset}
+                    onWeatherPresetChange={env.handleWeatherPresetChange}
                     onClose={() => env.handleEnvironmentalLightToggle()}
                 />
 

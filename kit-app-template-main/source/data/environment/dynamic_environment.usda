@@ -26,7 +26,7 @@ def Xform "Environment"
                     float inputs:DayOfYear = 100
                     float inputs:Declination = 7.9998345
                     float inputs:Elevation = 40.139137
-                    custom float inputs:haze = 0
+                    float inputs:Haze = 0
                     float inputs:Latitude = 51.426
                     float inputs:Longitude = -0.985
                     float inputs:NorthOrientation = 0

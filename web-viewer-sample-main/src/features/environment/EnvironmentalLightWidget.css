@@ -69,6 +69,61 @@
 .sky-value { font-weight: 600; color: #ffffff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); }
 .sky-label-text { color: #ffffff; font-weight: 500; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); }
 
+/* Sky type dropdown */
+.sky-select {
+    width: 100%;
+    padding: 8px 12px;
+    background: #222;
+    color: #fff;
+    border: 1px solid #555;
+    border-radius: 6px;
+    font-size: 14px;
+    font-family: inherit;
+    cursor: pointer;
+    outline: none;
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%2376b900' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+}
+
+.sky-select:hover {
+    border-color: #76b900;
+}
+
+.sky-select:focus {
+    border-color: #76b900;
+    box-shadow: 0 0 0 2px rgba(118, 185, 0, 0.3);
+}
+
+.sky-select option {
+    background: #222;
+    color: #fff;
+}
+
+/* Divider between sections */
+.sky-control-divider {
+    height: 1px;
+    background: #444;
+    margin: 20px 0;
+}
+
+/* Toggle row for checkbox controls */
+.sky-toggle-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+}
+
+.sky-checkbox {
+    width: 18px;
+    height: 18px;
+    accent-color: #76b900;
+    cursor: pointer;
+}
+
 /* Responsive adjustments */
 @media (max-width: 768px) {
     .environmental-light-widget {

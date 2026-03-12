@@ -13,12 +13,27 @@
 import React from 'react';
 import './EnvironmentalLightWidget.css';
 
+const WEATHER_PRESET_OPTIONS = [
+    { value: 'clearSky', label: 'Clear Sky' },
+    { value: 'partlyCloudy', label: 'Partly Cloudy' },
+    { value: 'cloudy', label: 'Cloudy' },
+    { value: 'overcast', label: 'Overcast' },
+    { value: 'stormy', label: 'Stormy' },
+    { value: 'darkStorm', label: 'Dark Storm' },
+];
+
 interface EnvironmentalLightWidgetProps {
     isVisible: boolean;
     timeOfDay: number;
     onTimeOfDayChange?: (time: number) => void;
     dayOfYear: number;
     onDayOfYearChange?: (day: number) => void;
+    cloudCoverage: number;
+    onCloudCoverageChange?: (coverage: number) => void;
+    cumulusEnabled: boolean;
+    onCumulusToggle?: () => void;
+    weatherPreset: string;
+    onWeatherPresetChange?: (preset: string) => void;
     onClose: () => void;
 }
 
@@ -28,6 +43,12 @@ const EnvironmentalLightWidget: React.FC<EnvironmentalLightWidgetProps> = ({
     onTimeOfDayChange,
     dayOfYear,
     onDayOfYearChange,
+    cloudCoverage,
+    onCloudCoverageChange,
+    cumulusEnabled,
+    onCumulusToggle,
+    weatherPreset,
+    onWeatherPresetChange,
     onClose
 }) => {
     if (!isVisible) {
@@ -96,6 +117,58 @@ const EnvironmentalLightWidget: React.FC<EnvironmentalLightWidgetProps> = ({
                             </span>
                         </div>
                     </div>
+                </div>
+
+                <div className="sky-control-divider" />
+
+                {/* Weather Preset */}
+                <div className="sky-control">
+                    <label className="sky-label">Weather Preset</label>
+                    <select
+                        className="sky-select"
+                        value={weatherPreset}
+                        onChange={(e) => onWeatherPresetChange && onWeatherPresetChange(e.target.value)}
+                    >
+                        {WEATHER_PRESET_OPTIONS.map(opt => (
+                            <option key={opt.value} value={opt.value}>{opt.label}</option>
+                        ))}
+                    </select>
+                </div>
+
+                {/* Cloud Coverage */}
+                <div className="sky-control">
+                    <label className="sky-label">Cloud Coverage</label>
+                    <div className="sky-slider-container">
+                        <input
+                            type="range"
+                            min="0"
+                            max="1"
+                            step="0.01"
+                            value={cloudCoverage}
+                            onChange={(e) => onCloudCoverageChange && onCloudCoverageChange(parseFloat(e.target.value))}
+                            className="sky-slider"
+                        />
+                        <div className="sky-display">
+                            <span className="sky-value">{Math.round(cloudCoverage * 100)}%</span>
+                            <span className="sky-label-text">
+                                {cloudCoverage < 0.3 ? 'Blue Sky' :
+                                 cloudCoverage < 0.6 ? 'Default' : 'Overcast'}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Cumulus Clouds Toggle */}
+                <div className="sky-control">
+                    <label className="sky-toggle-row">
+                        <span className="sky-label" style={{ marginBottom: 0 }}>Cumulus Clouds</span>
+                        <input
+                            type="checkbox"
+                            checked={cumulusEnabled}
+                            onChange={() => onCumulusToggle && onCumulusToggle()}
+                            className="sky-checkbox"
+                        />
+                    </label>
                 </div>
             </div>
         </div>

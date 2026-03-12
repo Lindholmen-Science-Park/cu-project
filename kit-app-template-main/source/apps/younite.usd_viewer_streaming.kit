@@ -223,7 +223,7 @@ multiGpu.enabled = true
 maxFramesInFlight = 2
 
 [settings.rtx-transient]
-dlssg.enabled=true  # Enable DLSS for better performance and quality
+dlssg.enabled=false  # Frame Generation OFF — interpolated frames add artifacts on procedural sky when stationary
 scenedb.forceMaxTLASInstancesLimit = 500000  # Increased TLAS instances
 scenedb.instanceBudget = 250000  # Increased scene database instances
 
@@ -232,10 +232,17 @@ scenedb.instanceBudget = 250000  # Increased scene database instances
 geometrystreaming.instanceBudget = 500000  # Max instances to render
 
 [settings.rtx.post]
-aa.op = 3
+aa.op = 1  # FXAA (spatial only) — no temporal jitter, prevents progressive noise on procedural sky
+tonemap.ditherStrength = 0.0  # Disable tonemap dithering — causes visible stippling on smooth sky gradients
+tvNoise.enabled = false
+filmGrain.enabled = false
 
 [settings.rtx]
 verifyDriverVersion.enabled = false
+
+[settings.rtx.domeLight]
+upperLowerStrategy = 4  # Approximated IBL — artifact-free in real-time mode (default 0 causes sampling noise on sky)
+
 # RTX Ambient Light Settings - Use scene-defined ambient lighting
 [settings.rtx.sceneDb]
 ambientLightIntensity = 0.0  # No extra ambient; scene lights provide all illumination

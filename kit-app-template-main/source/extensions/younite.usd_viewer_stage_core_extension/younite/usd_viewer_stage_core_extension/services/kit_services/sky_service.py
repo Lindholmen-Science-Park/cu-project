@@ -3,6 +3,18 @@ Sky control: applies time-of-day, clouds, and sun direction to the dynamic sky.
 Enforces minimum light intensities so the scene is never pitch black (references may load with 0 or low values).
 """
 
+# Weather presets: cloud_coverage (-0.5 blue sky to 0.5 overcast),
+# sun/dome intensity, sun color (RGB — warm white for clear, cool blue-gray for storms)
+WEATHER_PRESETS = {
+    "clearSky":      {"cloud_coverage": -0.5, "cumulus": True,  "distant": 5000, "dome": 0.9,  "sun_color": (1.0, 0.98, 0.95)},
+    "partlyCloudy":  {"cloud_coverage":  0.0, "cumulus": True,  "distant": 4500, "dome": 0.85, "sun_color": (0.95, 0.95, 0.95)},
+    "cloudy":        {"cloud_coverage":  0.3, "cumulus": True,  "distant": 3500, "dome": 0.7,  "sun_color": (0.85, 0.87, 0.92)},
+    "overcast":      {"cloud_coverage":  0.5, "cumulus": True,  "distant": 2500, "dome": 0.55, "sun_color": (0.75, 0.78, 0.85)},
+    "stormy":        {"cloud_coverage":  0.5, "cumulus": True,  "distant": 1500, "dome": 0.35, "sun_color": (0.6, 0.63, 0.72)},
+    "darkStorm":     {"cloud_coverage":  0.5, "cumulus": True,  "distant":  800, "dome": 0.2,  "sun_color": (0.45, 0.48, 0.58)},
+}
+
+
 def apply_sky_control(raw_payload):
     """Apply sky/environment controls to the current USD stage.
 
@@ -239,18 +251,13 @@ def apply_sky_control(raw_payload):
                     set_attribute(sky_shader_prim, "inputs:Azimuth", solar_angles["azimuth"], float)
 
             if "cloudCoverage" in payload:
-                cloud_coverage = _to_float(payload["cloudCoverage"], 0.5)
+                raw_coverage = _to_float(payload["cloudCoverage"], 0.5)
+                # Frontend sends 0-1; Composer/RTX uses -0.5 to 0.5
+                cloud_coverage = raw_coverage - 0.5
                 if env_prim:
                     set_attribute(env_prim, "weather:cloud_coverage", cloud_coverage, float)
                 if sky_shader_prim:
                     set_attribute(sky_shader_prim, "inputs:CloudCoverage", cloud_coverage, float)
-
-            if "haze" in payload:
-                haze_value = _to_float(payload["haze"], 0.0)
-                if env_prim:
-                    set_attribute(env_prim, "weather:haze", haze_value, float)
-                if sky_shader_prim:
-                    set_attribute(sky_shader_prim, "inputs:haze", haze_value, float)
 
             if "dayOfYear" in payload:
                 day_of_year = _to_float(payload["dayOfYear"], day_of_year)
@@ -350,31 +357,60 @@ def apply_sky_control(raw_payload):
                 if sky_shader_prim:
                     set_attribute(sky_shader_prim, "inputs:CumulusEnabled", cumulus_enabled, bool)
 
-            # Ensure minimum light intensities so scene is never pitch black (refs can load with 0 or low values)
-            MIN_DOME_INTENSITY = 0.5
-            MIN_DISTANT_INTENSITY = 3000.0
-            if dome_light_prim:
-                attr = dome_light_prim.GetAttribute("inputs:intensity")
-                if attr:
-                    try:
-                        val = attr.Get()
-                        if val is not None and float(val) < MIN_DOME_INTENSITY:
+            if "weatherPreset" in payload:
+                preset_key = str(payload["weatherPreset"])
+                preset = WEATHER_PRESETS.get(preset_key)
+                if preset:
+                    cc = preset["cloud_coverage"]
+                    cu = preset["cumulus"]
+                    if env_prim:
+                        set_attribute(env_prim, "weather:cloud_coverage", cc, float)
+                        set_attribute(env_prim, "weather:cumulus_enabled", cu, bool)
+                    if sky_shader_prim:
+                        set_attribute(sky_shader_prim, "inputs:CloudCoverage", cc, float)
+                        set_attribute(sky_shader_prim, "inputs:CumulusEnabled", cu, bool)
+                    if distant_light_prim:
+                        set_attribute(distant_light_prim, "inputs:intensity", preset["distant"], float)
+                        sc = preset.get("sun_color", (1.0, 0.98, 0.95))
+                        color_attr = distant_light_prim.GetAttribute("inputs:color")
+                        if color_attr:
+                            color_attr.Set(Gf.Vec3f(sc[0], sc[1], sc[2]))
+                        else:
+                            distant_light_prim.CreateAttribute("inputs:color", Sdf.ValueTypeNames.Color3f).Set(
+                                Gf.Vec3f(sc[0], sc[1], sc[2])
+                            )
+                    if dome_light_prim:
+                        set_attribute(dome_light_prim, "inputs:intensity", preset["dome"], float)
+                    print(f"[sky] Weather preset applied: {preset_key}")
+                else:
+                    print(f"[sky] Unknown weather preset: {preset_key}")
+
+            # When no preset was applied, enforce minimum light intensities
+            if "weatherPreset" not in payload:
+                MIN_DOME_INTENSITY = 0.5
+                MIN_DISTANT_INTENSITY = 3000.0
+                if dome_light_prim:
+                    attr = dome_light_prim.GetAttribute("inputs:intensity")
+                    if attr:
+                        try:
+                            val = attr.Get()
+                            if val is not None and float(val) < MIN_DOME_INTENSITY:
+                                set_attribute(dome_light_prim, "inputs:intensity", MIN_DOME_INTENSITY, float)
+                        except (TypeError, ValueError):
                             set_attribute(dome_light_prim, "inputs:intensity", MIN_DOME_INTENSITY, float)
-                    except (TypeError, ValueError):
+                    else:
                         set_attribute(dome_light_prim, "inputs:intensity", MIN_DOME_INTENSITY, float)
-                else:
-                    set_attribute(dome_light_prim, "inputs:intensity", MIN_DOME_INTENSITY, float)
-            if distant_light_prim:
-                attr = distant_light_prim.GetAttribute("inputs:intensity")
-                if attr:
-                    try:
-                        val = attr.Get()
-                        if val is not None and float(val) < MIN_DISTANT_INTENSITY:
+                if distant_light_prim:
+                    attr = distant_light_prim.GetAttribute("inputs:intensity")
+                    if attr:
+                        try:
+                            val = attr.Get()
+                            if val is not None and float(val) < MIN_DISTANT_INTENSITY:
+                                set_attribute(distant_light_prim, "inputs:intensity", MIN_DISTANT_INTENSITY, float)
+                        except (TypeError, ValueError):
                             set_attribute(distant_light_prim, "inputs:intensity", MIN_DISTANT_INTENSITY, float)
-                    except (TypeError, ValueError):
+                    else:
                         set_attribute(distant_light_prim, "inputs:intensity", MIN_DISTANT_INTENSITY, float)
-                else:
-                    set_attribute(distant_light_prim, "inputs:intensity", MIN_DISTANT_INTENSITY, float)
 
         try:
             from omni.kit.viewport.utility import get_active_viewport

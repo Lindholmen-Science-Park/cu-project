@@ -11,6 +11,9 @@ export function useEnvironmentHandlers(streamReady: boolean) {
     const [fogIntensity, setFogIntensity] = useState(0.0);
     const [timeOfDay, setTimeOfDay] = useState(9.0);
     const [dayOfYear, setDayOfYear] = useState(187);
+    const [cloudCoverage, setCloudCoverage] = useState(0.5);
+    const [cumulusEnabled, setCumulusEnabled] = useState(true);
+    const [weatherPreset, setWeatherPreset] = useState<string>('partlyCloudy');
     const [activeFixedCamera, setActiveFixedCamera] = useState<string | null>(null);
 
     // Camera data visualization
@@ -104,6 +107,22 @@ export function useEnvironmentHandlers(streamReady: boolean) {
         console.log(`Day of year changed to: ${day}`);
         setDayOfYear(day);
         sendMessage('skyControlRequest', { dayOfYear: day });
+    }, []);
+
+    const handleCloudCoverageChange = useCallback((coverage: number) => {
+        setCloudCoverage(coverage);
+        sendMessage('skyControlRequest', { cloudCoverage: coverage });
+    }, []);
+
+    const handleCumulusToggle = useCallback(() => {
+        const newState = !cumulusEnabled;
+        setCumulusEnabled(newState);
+        sendMessage('skyControlRequest', { cumulusEnabled: newState });
+    }, [cumulusEnabled]);
+
+    const handleWeatherPresetChange = useCallback((preset: string) => {
+        setWeatherPreset(preset);
+        sendMessage('skyControlRequest', { weatherPreset: preset });
     }, []);
 
     const handleCctv1TrafficChange = useCallback((value: number) => {
@@ -221,7 +240,7 @@ export function useEnvironmentHandlers(streamReady: boolean) {
         // State
         currentCamera, setCurrentCamera, currentPhysics,
         showWeather, showEnvironmentalLight,
-        fogIntensity, timeOfDay, dayOfYear,
+        fogIntensity, timeOfDay, dayOfYear, cloudCoverage, cumulusEnabled, weatherPreset,
         activeFixedCamera, setActiveFixedCamera,
         cameraDataHeatmapActive, setCameraDataHeatmapActive,
         cameraDataTrackerActive, setCameraDataTrackerActive,
@@ -248,7 +267,7 @@ export function useEnvironmentHandlers(streamReady: boolean) {
         handleWeatherChange, handleWeatherToggle,
         handleEnvironmentalLightToggle,
         handleFogIntensityChange, handleSpeedChange,
-        handleTimeOfDayChange, handleDayOfYearChange,
+        handleTimeOfDayChange, handleDayOfYearChange, handleCloudCoverageChange, handleCumulusToggle, handleWeatherPresetChange,
         handleCctv1TrafficChange, handleCameraCostChange,
         handleCameraDataHeatmapToggle, handleCameraDataTrackerToggle,
         handleCameraAreaCubesToggle, handleCameraDataCalcToggle,
