@@ -23,6 +23,7 @@ import "./App.css";
 import StreamOnlyWindow from '../features/streaming/StreamOnlyWindow';
 import { Application, ServerURLsForm, ApplicationsForm, VersionsForm, ProfilesForm } from "../features/streaming/Forms"
 import StreamConfig from '../config/stream.config.json';
+import { AppModeProvider } from '../context/AppModeContext';
 import {
     getStreamingSessionInfo,
     createStreamingSession,
@@ -331,6 +332,7 @@ const App: React.FC = () => {
     }, [sessionId, endStream]);
             
     return (
+        <AppModeProvider>
             <div
             style={{
                 position: 'absolute',
@@ -448,6 +450,7 @@ const App: React.FC = () => {
                 />    
             }  
         </div>
+        </AppModeProvider>
     );
 };
 

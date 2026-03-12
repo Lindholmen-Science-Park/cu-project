@@ -42,6 +42,8 @@ import { useInteractionActions } from './hooks/useInteractionActions';
 import AvatarChatOverlay from '../ui/avatarChat/AvatarChatOverlay';
 import type { AvatarChatConfig } from '../ui/avatarChat/AvatarChatOverlay';
 import WelcomeAvatarOverlay from '../ui/welcomeAvatar/WelcomeAvatarOverlay';
+import CUControls from '../cu/CUControls';
+import { useAppMode } from '../../context/AppModeContext';
 
 declare global {
     interface Window {
@@ -52,6 +54,7 @@ declare global {
 const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const isViewer = props.isViewer ?? false;
     const [viewerJoined, setViewerJoined] = useState(false);
+    const appMode = useAppMode();
 
     // ── Stream connection lifecycle ──
     const stream = useStreamConnection(props.userId, props.onStreamFailed, isViewer);
@@ -374,127 +377,130 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     />
                 )}
 
-                {/* UI Controls (hamburger menu panel) — hidden for viewers */}
-                <UIControls
-                    isViewer={isViewer}
-                    currentCamera={env.currentCamera}
-                    onCameraChange={env.handleCameraChange}
-                    currentPhysics={env.currentPhysics}
-                    onPhysicsChange={env.handlePhysicsChange}
-                    isVisible={stream.streamReady}
-                    showWeather={env.showWeather}
-                    onWeatherToggle={env.handleWeatherToggle}
-                    fogIntensity={env.fogIntensity}
-                    onFogIntensityChange={env.handleFogIntensityChange}
-                    onSpeedChange={env.handleSpeedChange}
-                    showEnvironmentalLight={env.showEnvironmentalLight}
-                    onEnvironmentalLightToggle={env.handleEnvironmentalLightToggle}
-                    markerPlacementEnabled={ctrl.markerPlacementEnabled}
-                    onMarkerPlacementToggle={ctrl.handleMarkerPlacementToggle}
-                    incidentPlacementEnabled={ctrl.incidentPlacementEnabled}
-                    onIncidentPlacementToggle={ctrl.handleIncidentPlacementToggle}
-                    poiMarkersVisible={ctrl.poiMarkersVisible}
-                    onPoiMarkersToggle={ctrl.handlePoiMarkersToggle}
-                    navmeshActive={nav.navmeshActive}
-                    onNavmeshToggle={handleNavmeshToggle}
-                    pointClickCostsActive={nav.pointClickCostsActive}
-                    onPointClickCostsToggle={nav.handlePointClickCostsToggle}
-                    routeMeasureEnabled={nav.routeMeasureEnabled}
-                    onRouteMeasureToggle={nav.handleRouteMeasureToggle}
-                    onCalculateRoutesToExits={nav.handleCalculateRoutesToExits}
-                    onOpenRestroomWidget={nav.handleOpenRestroomWidget}
-                    routeMeasureByRouteId={nav.routeMeasureByRouteId}
-                    onRefreshRouteMeasure={nav.handleRefreshRouteMeasure}
-                    onSceneSwitch={handleSceneSwitch}
-                    fixedCameras={FIXED_CAMERAS}
-                    onOpenSeatWidget={() => nav.setSeatWidgetOpen(true)}
-                    onOpenOsmNavigateWidget={() => nav.setOsmNavigateOpen(true)}
-                    onOpenCameraPathfindingWidget={() => env.setCameraPathfindingWidgetOpen(true)}
-                    cameraDataHeatmapActive={env.cameraDataHeatmapActive}
-                    onCameraDataHeatmapToggle={env.handleCameraDataHeatmapToggle}
-                    cameraDataTrackerActive={env.cameraDataTrackerActive}
-                    onCameraDataTrackerToggle={env.handleCameraDataTrackerToggle}
-                    cameraDataStats={env.cameraDataStats}
-                    controlMode={ctrl.controlMode}
-                    onControlModeChange={ctrl.handleControlModeChange}
-                    navigationSpots={nav.navigationSpots}
-                    activeSpotRouteId={nav.activeSpotRouteId}
-                    onSpotNavigate={nav.handleSpotNavigate}
-                    movingToSpotId={nav.movingToSpotId}
-                    onSpotMoveStart={nav.handleSpotMoveStart}
-                    onSpotMoveStop={nav.handleSpotMoveStop}
-                    navmeshMode={nav.navmeshMode}
-                    navmeshBaking={nav.navmeshBaking}
-                    onNavmeshModeChange={nav.handleNavmeshModeChange}
-                    peopleVisible={ctrl.peopleVisible}
-                    onPeopleToggle={ctrl.handlePeopleToggle}
-                    activeFixedCamera={env.activeFixedCamera}
-                    onFixedCameraChange={handleFixedCameraChange}
-                    cameraAreaCubesVisible={env.cameraAreaCubesVisible}
-                    onCameraAreaCubesToggle={env.handleCameraAreaCubesToggle}
-                    npcTestActive={ctrl.npcTestActive}
-                    onNpcTestToggle={ctrl.handleNpcTestToggle}
-                    maintenanceBotsActive={ctrl.maintenanceBotsActive}
-                    onMaintenanceBotsToggle={ctrl.handleMaintenanceBotsToggle}
-                    cameraDepthStatus={env.cameraDepthStatus}
-                    cameraDepthPointCount={env.cameraDepthPointCount}
-                    cameraDepthObstacleCount={env.cameraDepthObstacleCount}
-                    cameraDepthPointsVisible={env.cameraDepthPointsVisible}
-                    cameraDepthAreasVisible={env.cameraDepthAreasVisible}
-                    onCameraDepthCapture={env.handleCameraDepthCapture}
-                    onCameraDepthDetectObstacles={env.handleCameraDepthDetectObstacles}
-                    onCameraDepthClear={env.handleCameraDepthClear}
-                    onCameraDepthTogglePoints={env.handleCameraDepthTogglePoints}
-                    onCameraDepthToggleAreas={env.handleCameraDepthToggleAreas}
-                    cameraDataCalcActive={env.cameraDataCalcActive}
-                    cameraDataCalcBaking={env.cameraDataCalcBaking}
-                    onCameraDataCalcToggle={env.handleCameraDataCalcToggle}
-                    cameraCosts={env.cameraCosts}
-                    onCameraCostChange={env.handleCameraCostChange}
-                    onSeatNavigate={nav.handleSeatNavigate}
-                    activeSeatRouteId={nav.activeSeatRouteId}
-                    movingToSeatId={nav.movingToSeatId}
-                    onSeatMoveStart={nav.handleSeatMoveStart}
-                    onSeatMoveStop={nav.handleSeatMoveStop}
-                    seatingLayout={nav.seatingLayout}
-                    availableSeatingLayouts={nav.availableSeatingLayouts}
-                    onSeatingLayoutChange={nav.handleSeatingLayoutChange}
-                    soundAreasVisible={env.soundAreasVisible}
-                    onSoundAreasToggle={env.handleSoundAreasToggle}
-                    soundDataCalcActive={env.soundDataCalcActive}
-                    soundDataCalcBaking={env.soundDataCalcBaking}
-                    onSoundDataCalcToggle={env.handleSoundDataCalcToggle}
-                    soundCosts={env.soundCosts}
-                    onSoundCostChange={env.handleSoundCostChange}
-                    onOpenSoundCostWidget={() => env.setSoundCostWidgetOpen(true)}
-                />
-
-                {/* Joystick widgets — hidden for viewers */}
-                {!isViewer && (
+                {/* Dev-mode: full controls hamburger (top-left) + dev widgets */}
+                {appMode === 'dev' && (
                     <>
+                        <UIControls
+                            isViewer={isViewer}
+                            currentCamera={env.currentCamera}
+                            onCameraChange={env.handleCameraChange}
+                            currentPhysics={env.currentPhysics}
+                            onPhysicsChange={env.handlePhysicsChange}
+                            isVisible={stream.streamReady}
+                            showWeather={env.showWeather}
+                            onWeatherToggle={env.handleWeatherToggle}
+                            fogIntensity={env.fogIntensity}
+                            onFogIntensityChange={env.handleFogIntensityChange}
+                            onSpeedChange={env.handleSpeedChange}
+                            showEnvironmentalLight={env.showEnvironmentalLight}
+                            onEnvironmentalLightToggle={env.handleEnvironmentalLightToggle}
+                            markerPlacementEnabled={ctrl.markerPlacementEnabled}
+                            onMarkerPlacementToggle={ctrl.handleMarkerPlacementToggle}
+                            incidentPlacementEnabled={ctrl.incidentPlacementEnabled}
+                            onIncidentPlacementToggle={ctrl.handleIncidentPlacementToggle}
+                            poiMarkersVisible={ctrl.poiMarkersVisible}
+                            onPoiMarkersToggle={ctrl.handlePoiMarkersToggle}
+                            navmeshActive={nav.navmeshActive}
+                            onNavmeshToggle={handleNavmeshToggle}
+                            pointClickCostsActive={nav.pointClickCostsActive}
+                            onPointClickCostsToggle={nav.handlePointClickCostsToggle}
+                            routeMeasureEnabled={nav.routeMeasureEnabled}
+                            onRouteMeasureToggle={nav.handleRouteMeasureToggle}
+                            onCalculateRoutesToExits={nav.handleCalculateRoutesToExits}
+                            onOpenRestroomWidget={nav.handleOpenRestroomWidget}
+                            routeMeasureByRouteId={nav.routeMeasureByRouteId}
+                            onRefreshRouteMeasure={nav.handleRefreshRouteMeasure}
+                            onSceneSwitch={handleSceneSwitch}
+                            fixedCameras={FIXED_CAMERAS}
+                            onOpenSeatWidget={() => nav.setSeatWidgetOpen(true)}
+                            onOpenOsmNavigateWidget={() => nav.setOsmNavigateOpen(true)}
+                            onOpenCameraPathfindingWidget={() => env.setCameraPathfindingWidgetOpen(true)}
+                            cameraDataHeatmapActive={env.cameraDataHeatmapActive}
+                            onCameraDataHeatmapToggle={env.handleCameraDataHeatmapToggle}
+                            cameraDataTrackerActive={env.cameraDataTrackerActive}
+                            onCameraDataTrackerToggle={env.handleCameraDataTrackerToggle}
+                            cameraDataStats={env.cameraDataStats}
+                            controlMode={ctrl.controlMode}
+                            onControlModeChange={ctrl.handleControlModeChange}
+                            navigationSpots={nav.navigationSpots}
+                            activeSpotRouteId={nav.activeSpotRouteId}
+                            onSpotNavigate={nav.handleSpotNavigate}
+                            movingToSpotId={nav.movingToSpotId}
+                            onSpotMoveStart={nav.handleSpotMoveStart}
+                            onSpotMoveStop={nav.handleSpotMoveStop}
+                            navmeshMode={nav.navmeshMode}
+                            navmeshBaking={nav.navmeshBaking}
+                            onNavmeshModeChange={nav.handleNavmeshModeChange}
+                            peopleVisible={ctrl.peopleVisible}
+                            onPeopleToggle={ctrl.handlePeopleToggle}
+                            activeFixedCamera={env.activeFixedCamera}
+                            onFixedCameraChange={handleFixedCameraChange}
+                            cameraAreaCubesVisible={env.cameraAreaCubesVisible}
+                            onCameraAreaCubesToggle={env.handleCameraAreaCubesToggle}
+                            npcTestActive={ctrl.npcTestActive}
+                            onNpcTestToggle={ctrl.handleNpcTestToggle}
+                            maintenanceBotsActive={ctrl.maintenanceBotsActive}
+                            onMaintenanceBotsToggle={ctrl.handleMaintenanceBotsToggle}
+                            cameraDepthStatus={env.cameraDepthStatus}
+                            cameraDepthPointCount={env.cameraDepthPointCount}
+                            cameraDepthObstacleCount={env.cameraDepthObstacleCount}
+                            cameraDepthPointsVisible={env.cameraDepthPointsVisible}
+                            cameraDepthAreasVisible={env.cameraDepthAreasVisible}
+                            onCameraDepthCapture={env.handleCameraDepthCapture}
+                            onCameraDepthDetectObstacles={env.handleCameraDepthDetectObstacles}
+                            onCameraDepthClear={env.handleCameraDepthClear}
+                            onCameraDepthTogglePoints={env.handleCameraDepthTogglePoints}
+                            onCameraDepthToggleAreas={env.handleCameraDepthToggleAreas}
+                            cameraDataCalcActive={env.cameraDataCalcActive}
+                            cameraDataCalcBaking={env.cameraDataCalcBaking}
+                            onCameraDataCalcToggle={env.handleCameraDataCalcToggle}
+                            cameraCosts={env.cameraCosts}
+                            onCameraCostChange={env.handleCameraCostChange}
+                            onSeatNavigate={nav.handleSeatNavigate}
+                            activeSeatRouteId={nav.activeSeatRouteId}
+                            movingToSeatId={nav.movingToSeatId}
+                            onSeatMoveStart={nav.handleSeatMoveStart}
+                            onSeatMoveStop={nav.handleSeatMoveStop}
+                            seatingLayout={nav.seatingLayout}
+                            availableSeatingLayouts={nav.availableSeatingLayouts}
+                            onSeatingLayoutChange={nav.handleSeatingLayoutChange}
+                            soundAreasVisible={env.soundAreasVisible}
+                            onSoundAreasToggle={env.handleSoundAreasToggle}
+                            soundDataCalcActive={env.soundDataCalcActive}
+                            soundDataCalcBaking={env.soundDataCalcBaking}
+                            onSoundDataCalcToggle={env.handleSoundDataCalcToggle}
+                            soundCosts={env.soundCosts}
+                            onSoundCostChange={env.handleSoundCostChange}
+                            onOpenSoundCostWidget={() => env.setSoundCostWidgetOpen(true)}
+                        />
+
                         <JoystickWidget isVisible={stream.streamReady && ctrl.controlMode === 'joystick'} position="left" onJoystickChange={joystick.handleJoystickChange} />
                         <JoystickWidget isVisible={stream.streamReady && ctrl.controlMode === 'joystick'} position="right" onJoystickChange={joystick.handleLookJoystickChange} />
+
+                        <WeatherWidget isVisible={stream.streamReady && env.showWeather} onWeatherChange={env.handleWeatherChange} />
+
+                        <EnvironmentalLightWidget
+                            isVisible={stream.streamReady && env.showEnvironmentalLight}
+                            timeOfDay={env.timeOfDay}
+                            onTimeOfDayChange={env.handleTimeOfDayChange}
+                            dayOfYear={env.dayOfYear}
+                            onDayOfYearChange={env.handleDayOfYearChange}
+                            cloudCoverage={env.cloudCoverage}
+                            onCloudCoverageChange={env.handleCloudCoverageChange}
+                            cumulusEnabled={env.cumulusEnabled}
+                            onCumulusToggle={env.handleCumulusToggle}
+                            weatherPreset={env.weatherPreset}
+                            onWeatherPresetChange={env.handleWeatherPresetChange}
+                            onClose={() => env.handleEnvironmentalLightToggle()}
+                        />
                     </>
                 )}
 
-                {/* Weather widget — hidden for viewers */}
-                {!isViewer && <WeatherWidget isVisible={stream.streamReady && env.showWeather} onWeatherChange={env.handleWeatherChange} />}
-
-                {/* Environmental light widget — hidden for viewers */}
-                {!isViewer && (
-                    <EnvironmentalLightWidget
-                        isVisible={stream.streamReady && env.showEnvironmentalLight}
-                        timeOfDay={env.timeOfDay}
-                        onTimeOfDayChange={env.handleTimeOfDayChange}
-                        dayOfYear={env.dayOfYear}
-                        onDayOfYearChange={env.handleDayOfYearChange}
-                        cloudCoverage={env.cloudCoverage}
-                        onCloudCoverageChange={env.handleCloudCoverageChange}
-                        cumulusEnabled={env.cumulusEnabled}
-                        onCumulusToggle={env.handleCumulusToggle}
-                        weatherPreset={env.weatherPreset}
-                        onWeatherPresetChange={env.handleWeatherPresetChange}
-                        onClose={() => env.handleEnvironmentalLightToggle()}
+                {/* CU-mode: design-oriented hamburger (top-right) */}
+                {appMode === 'cu' && (
+                    <CUControls
+                        isVisible={stream.streamReady}
+                        isViewer={isViewer}
                     />
                 )}
 
