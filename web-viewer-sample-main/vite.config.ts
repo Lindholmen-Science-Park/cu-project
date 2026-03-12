@@ -13,7 +13,6 @@ import { defineConfig } from "vite";
 import { resolve } from "path";
 import { viteExternalsPlugin } from 'vite-plugin-externals';
 import react from "@vitejs/plugin-react";
-
 // https://vitejs.dev/config/
 export default defineConfig({
     plugins: [
@@ -29,6 +28,7 @@ export default defineConfig({
         },
     },
     server: {
+        host: true,
         fs: {
             allow: ['.', '../kit-app-template-main/source/data'],
         },

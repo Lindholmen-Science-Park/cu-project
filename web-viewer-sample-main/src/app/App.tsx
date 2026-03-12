@@ -113,6 +113,7 @@ const App: React.FC = () => {
     const [accessToken, setAccessToken] = useState('');
     const [sessionId, setSessionId] = useState('');
     const [userId, setUserId] = useState(`user_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
+    const [isViewer] = useState(() => new URLSearchParams(window.location.search).get('viewer') === 'true');
 
     /**
      * Ends the currently running stream by the unique ID
@@ -443,6 +444,7 @@ const App: React.FC = () => {
                     accessToken={accessToken}
                     userId={userId}
                     onStreamFailed={cleanupSession}
+                    isViewer={isViewer}
                 />    
             }  
         </div>

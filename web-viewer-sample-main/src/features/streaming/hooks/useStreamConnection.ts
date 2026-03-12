@@ -7,7 +7,7 @@ export interface LoadingPhase {
     message: string;
 }
 
-export function useStreamConnection(userId: string | undefined, onStreamFailedProp?: () => void) {
+export function useStreamConnection(userId: string | undefined, onStreamFailedProp?: () => void, isViewer = false) {
     const [streamReady, setStreamReady] = useState(false);
     const [loadingText, setLoadingText] = useState(
         StreamConfig.source === 'local' ? 'Connecting to local stream...' : `User ${userId} connecting to stream...`
@@ -33,6 +33,13 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
         setStreamReady(true);
         setLoadingText(`User ${userId} stream connected!`);
 
+        if (isViewer) {
+            sceneLoadedOnceRef.current = true;
+            setSceneLoading(false);
+            setLoadingPhase({ phase: 'ready', message: 'Ready' });
+            return;
+        }
+
         if (!sceneLoadedOnceRef.current) {
             setSceneLoading(true);
             setLoadingPhase({ phase: 'connecting', message: 'Stream connected, waiting for scene...' });
@@ -54,7 +61,7 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
 
         sendMessage('skyControlRequest', { cumulusEnabled: true, timeOfDay: 9, dayOfYear: 187 });
         console.log('Cumulus and default time/day sent on stream start');
-    }, [userId]);
+    }, [userId, isViewer]);
 
     const handleStreamFailed = useCallback(() => {
         console.log('Stream connection failed');

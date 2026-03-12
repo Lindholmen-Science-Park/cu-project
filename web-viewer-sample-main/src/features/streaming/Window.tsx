@@ -41,6 +41,7 @@ export interface AppProps {
     accessToken: string
     userId?: string
     onStreamFailed: () => void;
+    isViewer?: boolean;
 }
 
 interface AppStreamMessageType {
