@@ -40,7 +40,15 @@ interface AppStreamProps {
     onIncidentClickConsumed?: () => void;
     pointClickEnabled?: boolean;
     osmNavigateActive?: boolean;
+    isViewer?: boolean;
 }
+
+const getEffectiveServer = (configServer: string): string => {
+    if (typeof window === 'undefined') return configServer;
+    const h = window.location.hostname;
+    if (h === 'localhost' || h === '127.0.0.1') return configServer;
+    return h;
+};
 
 const CONNECT_TIMEOUT_MS = 15000;
 const MAX_CONNECT_RETRIES = 1;
@@ -83,6 +91,7 @@ const AppStream: React.FC<AppStreamProps> = ({
     onIncidentClickConsumed,
     pointClickEnabled = false,
     osmNavigateActive = false,
+    isViewer = false,
 }) => {
     const [streamReady, setStreamReady] = useState(false);
     const [desiredResolution, setDesiredResolution] = useState(() =>
@@ -140,32 +149,36 @@ const AppStream: React.FC<AppStreamProps> = ({
             }
 
             else if (StreamConfig.source === 'local') {
+                const server = getEffectiveServer(StreamConfig.local.server);
+                const sigPort = isViewer
+                    ? (StreamConfig.local as any).spectatorSignalingPort ?? 49200
+                    : StreamConfig.local.signalingPort;
+                const medPort = isViewer
+                    ? (StreamConfig.local as any).spectatorMediaPort ?? 48000
+                    : StreamConfig.local.mediaPort;
                 streamSource = StreamType.DIRECT;
                 streamConfig = {
                     videoElementId: 'remote-video',
                     audioElementId: 'remote-audio',
                     authenticate: true,
-                    maxReconnects: 0, // Disabled - we use our own retry logic to avoid zombie connections from library's internal retries
-                    signalingServer: StreamConfig.local.server,
-                    signalingPort: StreamConfig.local.signalingPort,
-                    mediaServer: StreamConfig.local.server,
-                    ...(StreamConfig.local.mediaPort != null && { mediaPort: StreamConfig.local.mediaPort }),
-                    nativeTouchEvents: true,
+                    maxReconnects: 0,
+                    signalingServer: server,
+                    signalingPort: sigPort,
+                    mediaServer: server,
+                    ...(medPort != null && { mediaPort: medPort }),
+                    nativeTouchEvents: !isViewer,
                     width: desiredResolution.width,
                     height: desiredResolution.height,
                     fps: 60,
-                    // Input capture handled via click handler (pointer/keyboard lock)
                     onUpdate: (message: StreamEvent) => onUpdate(message),
                     onStart: (message: StreamEvent) => onStart(message),
                     onCustomEvent: (message: any) => onCustomEvent(message),
                     onStop: (message: StreamEvent) => { 
-                        // Only log important stop events
                         if ((message as any).type === 'error' || (message as any).action === 'stop') {
                             console.log('Stream stopped:', message);
                         }
                     },
                     onTerminate: (message: StreamEvent) => { 
-                        // Only log important terminate events
                         if ((message as any).type === 'error' || (message as any).action === 'terminate') {
                             console.log('Stream terminated:', message);
                         }
@@ -354,6 +367,7 @@ const AppStream: React.FC<AppStreamProps> = ({
 
     // Send custom messages via AppStreamer (Events 2.0 in Omniverse 109.0.2)
     const sendCustomMessage = (eventType: string, payload: any) => {
+        if (isViewer) return;
         try {
             const message = {
                 event_type: eventType,
@@ -373,7 +387,7 @@ const AppStream: React.FC<AppStreamProps> = ({
     // Pointer gesture handler: tap = pick request, hold+drag = touch look (camera rotation).
     // Works with both mouse (left button) and touch for mobile-first UX.
     useEffect(() => {
-        if (!streamReady) return;
+        if (!streamReady || isViewer) return;
 
         const video = document.getElementById('remote-video') as HTMLVideoElement | null;
         if (!video) return;
@@ -513,7 +527,7 @@ const AppStream: React.FC<AppStreamProps> = ({
             video.removeEventListener('pointerup', handlePointerUp);
             video.removeEventListener('pointercancel', handlePointerCancel);
         };
-    }, [streamReady, nextClickPlacesMarker, nextClickPlacesIncident, incidentSizePreset, incidentShape, onMarkerClickConsumed, onIncidentClickConsumed, pointClickEnabled, osmNavigateActive]);
+    }, [streamReady, isViewer, nextClickPlacesMarker, nextClickPlacesIncident, incidentSizePreset, incidentShape, onMarkerClickConsumed, onIncidentClickConsumed, pointClickEnabled, osmNavigateActive]);
 
     // Inform Kit that UI is ready when stream is ready (Events 2.0 in Omniverse 109.0.2)
     useEffect(() => {
@@ -528,8 +542,15 @@ const AppStream: React.FC<AppStreamProps> = ({
     // Two-phase resolution sync.
     // Phase 1: push desired resolution to Kit via a throwaway connection, then reconnect.
     // Phase 2: Kit renderer is already at the right resolution — stream starts cleanly.
+    // Viewers skip this entirely — they observe the host's framebuffer as-is.
     useEffect(() => {
         if (!streamReady) return;
+
+        if (isViewer) {
+            resolutionSyncedRef.current = true;
+            onStarted();
+            return;
+        }
 
         if (!resolutionSyncedRef.current) {
             const t1 = window.setTimeout(() => {
@@ -560,8 +581,11 @@ const AppStream: React.FC<AppStreamProps> = ({
         return () => window.clearTimeout(t);
     }, [streamReady]);
 
-    // Reconnect when the aligned resolution changes (orientation flip, significant resize)
+    // Reconnect when the aligned resolution changes (orientation flip, significant resize).
+    // Viewers skip this — they receive the host's framebuffer and don't control resolution.
     useEffect(() => {
+        if (isViewer) return;
+
         let debounceTimer: number | null = null;
 
         const handleResize = () => {
@@ -636,14 +660,20 @@ const AppStream: React.FC<AppStreamProps> = ({
                 />
                 <audio id="remote-audio" muted></audio>
                 <h3 style={{ visibility: 'hidden' }} id="message-display">...</h3>
+
+                {isViewer && (
+                    <div className="viewer-overlay" />
+                )}
                 
-                {/* REMOVED: MovementControls - AppStreamer handles input automatically */}
-                
-                <InteractionButtons
-                    isActive={streamReady}
-                    onCustomEvent={handleCustomEvent}
-                />
-                <ChatWidget isActive={streamReady} onCustomEvent={handleCustomEvent} />
+                {!isViewer && (
+                    <>
+                        <InteractionButtons
+                            isActive={streamReady}
+                            onCustomEvent={handleCustomEvent}
+                        />
+                        <ChatWidget isActive={streamReady} onCustomEvent={handleCustomEvent} />
+                    </>
+                )}
             </div>
         );
     }

@@ -797,4 +797,78 @@
     .status-icon { font-size: 11px; }
 }
 
+/* ── Viewer overlay ── */
+.viewer-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 10;
+    cursor: default;
+}
 
+/* ── View Only badge ── */
+.viewer-badge {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    z-index: 1000;
+    background: rgba(0, 0, 0, 0.65);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 6px 16px;
+    border-radius: 20px;
+    letter-spacing: 0.5px;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    pointer-events: none;
+    user-select: none;
+}
+
+/* ── Share Session URL box ── */
+.share-session-url-box {
+    display: flex;
+    gap: 6px;
+    align-items: stretch;
+}
+
+.share-session-url-input {
+    flex: 1;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 6px;
+    color: #fff;
+    font-size: 12px;
+    font-family: monospace;
+    padding: 8px 10px;
+    outline: none;
+    min-width: 0;
+}
+
+.share-session-url-input:focus {
+    border-color: rgba(118, 185, 0, 0.6);
+}
+
+.share-session-copy-btn {
+    background: rgba(118, 185, 0, 0.8);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.2s;
+}
+
+.share-session-copy-btn:hover {
+    background: rgba(118, 185, 0, 1);
+}
+
+.share-session-copy-btn.copied {
+    background: rgba(76, 175, 80, 0.9);
+}

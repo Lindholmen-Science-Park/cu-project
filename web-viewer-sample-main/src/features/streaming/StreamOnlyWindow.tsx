@@ -9,7 +9,7 @@
  * without an express license agreement from NVIDIA CORPORATION or
  * its affiliates is strictly prohibited.
  */
-import React, { useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 
 import AppStream from './AppStream';
 import { AppProps } from './Window';
@@ -50,8 +50,11 @@ declare global {
 }
 
 const StreamOnlyWindow: React.FC<AppProps> = (props) => {
+    const isViewer = props.isViewer ?? false;
+    const [viewerJoined, setViewerJoined] = useState(false);
+
     // ── Stream connection lifecycle ──
-    const stream = useStreamConnection(props.userId, props.onStreamFailed);
+    const stream = useStreamConnection(props.userId, props.onStreamFailed, isViewer);
 
     // ── Navigation state & handlers ──
     const nav = useNavigationHandlers(stream.streamReady);
@@ -179,6 +182,38 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
 
     const showRetry = stream.loadingText.includes('timeout') || stream.loadingText.includes('failed');
 
+    if (isViewer && !viewerJoined) {
+        return (
+            <div style={{
+                position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh',
+                display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center',
+                backgroundColor: '#1a1a1a', color: '#ffffff',
+            }}>
+                <div style={{ fontSize: '14px', color: '#76b900', fontWeight: '600', letterSpacing: '2px', textTransform: 'uppercase', marginBottom: '8px' }}>
+                    Spectator Mode
+                </div>
+                <div style={{ fontSize: '24px', fontWeight: '500', marginBottom: '32px' }}>
+                    Ready to join the session
+                </div>
+                <button
+                    onClick={() => setViewerJoined(true)}
+                    style={{
+                        padding: '14px 40px', backgroundColor: '#76b900', color: 'white',
+                        border: 'none', borderRadius: '4px', fontSize: '18px',
+                        cursor: 'pointer', fontWeight: '600', transition: 'background-color 0.2s',
+                    }}
+                    onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#8dd200')}
+                    onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#76b900')}
+                >
+                    Join Session
+                </button>
+                <div style={{ fontSize: '13px', color: '#888', marginTop: '16px' }}>
+                    You will be connected as a view-only spectator
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', padding: 0, margin: 0, overflow: 'hidden' }}>
             {/* Pre-stream loading */}
@@ -186,19 +221,21 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 <LoadingOverlay loadingText={stream.loadingText} showRetry={showRetry} onRetry={retryConnection} />
             )}
 
-            {/* Floating placement buttons */}
-            <PlacementButtons
-                markerPlacementEnabled={ctrl.markerPlacementEnabled}
-                nextClickPlacesMarker={ctrl.nextClickPlacesMarker}
-                onAddMarkerClick={ctrl.handleAddMarkerClick}
-                incidentPlacementEnabled={ctrl.incidentPlacementEnabled}
-                nextClickPlacesIncident={ctrl.nextClickPlacesIncident}
-                onAddIncidentClick={ctrl.handleAddIncidentClick}
-                incidentSizePreset={ctrl.incidentSizePreset}
-                onIncidentSizePresetChange={ctrl.setIncidentSizePreset}
-                incidentShape={ctrl.incidentShape}
-                onIncidentShapeChange={ctrl.setIncidentShape}
-            />
+            {/* Floating placement buttons — hidden for viewers */}
+            {!isViewer && (
+                <PlacementButtons
+                    markerPlacementEnabled={ctrl.markerPlacementEnabled}
+                    nextClickPlacesMarker={ctrl.nextClickPlacesMarker}
+                    onAddMarkerClick={ctrl.handleAddMarkerClick}
+                    incidentPlacementEnabled={ctrl.incidentPlacementEnabled}
+                    nextClickPlacesIncident={ctrl.nextClickPlacesIncident}
+                    onAddIncidentClick={ctrl.handleAddIncidentClick}
+                    incidentSizePreset={ctrl.incidentSizePreset}
+                    onIncidentSizePresetChange={ctrl.setIncidentSizePreset}
+                    incidentShape={ctrl.incidentShape}
+                    onIncidentShapeChange={ctrl.setIncidentShape}
+                />
+            )}
 
             <div id="streamonly-wrapper" style={{ width: '100vw', height: '100vh', visibility: stream.streamReady ? 'visible' : 'hidden', position: 'absolute', top: 0, left: 0 }}>
                 {/* Exits widget */}
@@ -337,8 +374,9 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     />
                 )}
 
-                {/* UI Controls (hamburger menu panel) */}
+                {/* UI Controls (hamburger menu panel) — hidden for viewers */}
                 <UIControls
+                    isViewer={isViewer}
                     currentCamera={env.currentCamera}
                     onCameraChange={env.handleCameraChange}
                     currentPhysics={env.currentPhysics}
@@ -431,32 +469,39 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onOpenSoundCostWidget={() => env.setSoundCostWidgetOpen(true)}
                 />
 
-                {/* Joystick widgets */}
-                <JoystickWidget isVisible={stream.streamReady && ctrl.controlMode === 'joystick'} position="left" onJoystickChange={joystick.handleJoystickChange} />
-                <JoystickWidget isVisible={stream.streamReady && ctrl.controlMode === 'joystick'} position="right" onJoystickChange={joystick.handleLookJoystickChange} />
+                {/* Joystick widgets — hidden for viewers */}
+                {!isViewer && (
+                    <>
+                        <JoystickWidget isVisible={stream.streamReady && ctrl.controlMode === 'joystick'} position="left" onJoystickChange={joystick.handleJoystickChange} />
+                        <JoystickWidget isVisible={stream.streamReady && ctrl.controlMode === 'joystick'} position="right" onJoystickChange={joystick.handleLookJoystickChange} />
+                    </>
+                )}
 
-                {/* Weather widget */}
-                <WeatherWidget isVisible={stream.streamReady && env.showWeather} onWeatherChange={env.handleWeatherChange} />
+                {/* Weather widget — hidden for viewers */}
+                {!isViewer && <WeatherWidget isVisible={stream.streamReady && env.showWeather} onWeatherChange={env.handleWeatherChange} />}
 
-                {/* Environmental light widget */}
-                <EnvironmentalLightWidget
-                    isVisible={stream.streamReady && env.showEnvironmentalLight}
-                    timeOfDay={env.timeOfDay}
-                    onTimeOfDayChange={env.handleTimeOfDayChange}
-                    dayOfYear={env.dayOfYear}
-                    onDayOfYearChange={env.handleDayOfYearChange}
-                    cloudCoverage={env.cloudCoverage}
-                    onCloudCoverageChange={env.handleCloudCoverageChange}
-                    cumulusEnabled={env.cumulusEnabled}
-                    onCumulusToggle={env.handleCumulusToggle}
-                    weatherPreset={env.weatherPreset}
-                    onWeatherPresetChange={env.handleWeatherPresetChange}
-                    onClose={() => env.handleEnvironmentalLightToggle()}
-                />
+                {/* Environmental light widget — hidden for viewers */}
+                {!isViewer && (
+                    <EnvironmentalLightWidget
+                        isVisible={stream.streamReady && env.showEnvironmentalLight}
+                        timeOfDay={env.timeOfDay}
+                        onTimeOfDayChange={env.handleTimeOfDayChange}
+                        dayOfYear={env.dayOfYear}
+                        onDayOfYearChange={env.handleDayOfYearChange}
+                        cloudCoverage={env.cloudCoverage}
+                        onCloudCoverageChange={env.handleCloudCoverageChange}
+                        cumulusEnabled={env.cumulusEnabled}
+                        onCumulusToggle={env.handleCumulusToggle}
+                        weatherPreset={env.weatherPreset}
+                        onWeatherPresetChange={env.handleWeatherPresetChange}
+                        onClose={() => env.handleEnvironmentalLightToggle()}
+                    />
+                )}
 
                 {/* Stream renderer */}
                 <AppStream
                     key={stream.appStreamKey}
+                    isViewer={isViewer}
                     sessionId={StreamConfig.source === 'local' ? '' : props.sessionId}
                     backendUrl={StreamConfig.source === 'local' ? '' : props.backendUrl}
                     signalingserver={StreamConfig.source === 'local' ? StreamConfig.local.server : props.signalingserver}
@@ -479,6 +524,10 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     pointClickEnabled={ctrl.controlMode === 'pointClick'}
                 />
             </div>
+
+            {isViewer && stream.streamReady && (
+                <div className="viewer-badge">View Only</div>
+            )}
         </div>
     );
 };

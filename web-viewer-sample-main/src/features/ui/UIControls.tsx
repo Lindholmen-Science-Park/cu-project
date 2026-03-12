@@ -59,6 +59,7 @@ export interface NavigationSpot {
 }
 
 export interface UIControlsProps {
+    isViewer?: boolean;
     currentCamera: CameraType;
     onCameraChange: (cameraType: CameraType) => void;
     currentPhysics: PhysicsState;
@@ -199,6 +200,7 @@ const DEFAULT_SCENES: { id: string; label: string }[] = [
 ];
 
 const UIControls: React.FC<UIControlsProps> = ({ 
+    isViewer = false,
     currentCamera, 
     onCameraChange,
     currentPhysics,
@@ -287,10 +289,23 @@ const UIControls: React.FC<UIControlsProps> = ({
     const [activeSubmenu, setActiveSubmenu] = useState<string | null>(null);
     const [movementSpeed, setMovementSpeed] = useState(1.0);
     const [isChatOpen, setIsChatOpen] = useState(false);
+    const [shareUrlCopied, setShareUrlCopied] = useState(false);
+    const [shareUrl, setShareUrl] = useState(() => {
+        const proto = window.location.protocol;
+        const host = window.location.hostname;
+        const port = window.location.port ? `:${window.location.port}` : '';
+        return `${proto}//${host}${port}?viewer=true`;
+    });
+    const shareUrlIsLocalhost = shareUrl.includes('localhost') || shareUrl.includes('127.0.0.1');
 
     const scenes = availableScenes?.length ? availableScenes : DEFAULT_SCENES;
 
-    
+    const handleCopyShareUrl = () => {
+        navigator.clipboard.writeText(shareUrl).then(() => {
+            setShareUrlCopied(true);
+            setTimeout(() => setShareUrlCopied(false), 2000);
+        }).catch(() => {});
+    };
 
     const toggleMenu = () => {
         const next = !isMenuOpen;
@@ -300,10 +315,8 @@ const UIControls: React.FC<UIControlsProps> = ({
 
     const handleCameraChange = (cameraType: CameraType) => {
         onCameraChange(cameraType);
-        setIsMenuOpen(false); // Close menu after selection
+        setIsMenuOpen(false);
     };
-
-    
 
     const handleSpeedChange = (newSpeed: number) => {
         setMovementSpeed(newSpeed);
@@ -312,7 +325,7 @@ const UIControls: React.FC<UIControlsProps> = ({
         }
     };
 
-    if (!isVisible) {
+    if (!isVisible || isViewer) {
         return null;
     }
 
@@ -344,6 +357,7 @@ const UIControls: React.FC<UIControlsProps> = ({
                                     { id: 'scene', label: 'Scene', icon: '🏙️' },
                                     { id: 'simulation', label: 'Simulation', icon: '👥' },
                                     { id: 'tools', label: 'Tools', icon: '🛠️' },
+                                    { id: 'sharing', label: 'Share Session', icon: '📡' },
                                 ].map((cat) => (
                                     <button
                                         key={cat.id}
@@ -664,6 +678,44 @@ const UIControls: React.FC<UIControlsProps> = ({
                                     <p className="controls-menu-hint" style={{ color: '#ff6b6b' }}>Capture failed. Check Kit logs.</p>
                                 )}
                             </>)}
+                        </div>
+                        )}
+
+                        {/* ── SUBMENU: SHARE SESSION ── */}
+                        {activeSubmenu === 'sharing' && (
+                        <div className="controls-submenu">
+                            <button className="controls-submenu-back" onClick={() => setActiveSubmenu(null)}>&#8249; Back</button>
+                            <h3 className="controls-menu-title">Share Session</h3>
+
+                            <p className="controls-menu-hint" style={{ marginBottom: 8 }}>
+                                Share this URL with a colleague on the same network. They will see your stream in view-only mode.
+                            </p>
+
+                            <div className="share-session-url-box">
+                                <input
+                                    type="text"
+                                    className="share-session-url-input"
+                                    value={shareUrl}
+                                    onChange={(e) => setShareUrl(e.target.value)}
+                                    onFocus={(e) => e.target.select()}
+                                />
+                                <button
+                                    className={`share-session-copy-btn ${shareUrlCopied ? 'copied' : ''}`}
+                                    onClick={handleCopyShareUrl}
+                                >
+                                    {shareUrlCopied ? 'Copied!' : 'Copy'}
+                                </button>
+                            </div>
+
+                            {shareUrlIsLocalhost && (
+                                <p className="controls-menu-hint" style={{ marginTop: 6, fontSize: '11px', color: '#ffb74d' }}>
+                                    Replace "localhost" with your LAN IP for remote viewers (e.g. 10.1.116.201).
+                                </p>
+                            )}
+
+                            <p className="controls-menu-hint" style={{ marginTop: 6, fontSize: '11px', opacity: 0.7 }}>
+                                Viewers connect to Kit's spectator stream (port 49200). They can watch but cannot interact.
+                            </p>
                         </div>
                         )}
 

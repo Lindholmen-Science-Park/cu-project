@@ -64,6 +64,7 @@ template_name = "omni.usd_viewer"
 "omni.kit.environment.core" = {}  # Required for dynamic sky controls (TimeOfDay, CloudCoverage, etc.)
 "omni.services.core" = {}
 "omni.services.transport.server.http" = {}
+"omni.services.livestream.webrtc" = {}
 
 [settings.persistent.app]
 viewport.autoFrame.mode = "never"  # Disable auto framing to prevent camera issues
@@ -383,9 +384,15 @@ logLevel = "error"  # Only log errors, not warnings
 suppressNVMLWarnings = true  # Suppress NVML device warnings
 logLevel = "error"  # Only log errors, not warnings
 
-# Enable event tracing for WebRTC to see actual event names
 [settings.exts."omni.kit.livestream.app"]
-primaryStream.enableEventTracing = true  # Enable event tracing to see actual event names
+primaryStream.enableEventTracing = true
+primaryStream.allowDynamicResize = false
+spectatorStream.0.streamType = "webrtc"
+spectatorStream.0.signalPort = 49200
+spectatorStream.0.streamPort = 48000
+
+[settings.exts."omni.services.transport.server.http"]
+port = 8011
 
 [settings.app.extensions]
 registryEnabled = true
