@@ -43,7 +43,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
             import carb
             from younite.messaging_core_extension.message_utils import normalize_event_payload, register_outbound_events
 
-            register_outbound_events(["seatNavigateResult", "seatLayoutChanged"])
+            register_outbound_events(["seatNavigateResult", "seatTeleportResult", "seatLayoutChanged"])
 
             ed = carb.eventdispatcher.get_eventdispatcher()
 
@@ -394,6 +394,62 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     pass
 
             _observe("seatNavigate", _on_seat_navigate)
+
+            # ── Seat teleport (instant jump) ──
+
+            def _on_seat_teleport(evt):
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                seat_number = str(payload.get("seatNumber") or payload.get("seat_number") or "").strip()
+                if not seat_number:
+                    return
+
+                from .services.kit_services.seat_lookup import get_seat_position, is_seat_available
+                pos = get_seat_position(seat_number)
+                if not pos:
+                    print(f"[navmesh_route] Seat teleport: '{seat_number}' not found")
+                    try:
+                        from younite.messaging_core_extension.message_utils import dispatch_to_events2
+                        dispatch_to_events2("seatTeleportResult", {"seatNumber": seat_number, "success": False, "error": "not_found"})
+                    except Exception:
+                        pass
+                    return
+
+                if is_seat_available(seat_number) is False:
+                    print(f"[navmesh_route] Seat teleport: '{seat_number}' not available")
+                    try:
+                        from younite.messaging_core_extension.message_utils import dispatch_to_events2
+                        dispatch_to_events2("seatTeleportResult", {"seatNumber": seat_number, "success": False, "error": "not_available"})
+                    except Exception:
+                        pass
+                    return
+
+                teleported = False
+                try:
+                    from younite.usd_viewer_stage_core_extension.teleport_registry import get_teleport_service
+                    tp = get_teleport_service()
+                    if tp:
+                        teleported = tp.teleport_to_coordinates(float(pos[0]), float(pos[1]), float(pos[2]))
+                    else:
+                        print("[navmesh_route] Seat teleport: TeleportService not available")
+                except Exception as e:
+                    print(f"[navmesh_route] Seat teleport failed: {e}")
+
+                if teleported:
+                    self._svc.stop_route("seat_nav")
+                    try:
+                        from .services.kit_services import seat_highlight
+                        seat_highlight.unhighlight_seat()
+                    except Exception:
+                        pass
+                    print(f"[navmesh_route] Teleported to seat {seat_number} at ({pos[0]:.1f}, {pos[1]:.1f}, {pos[2]:.1f})")
+
+                try:
+                    from younite.messaging_core_extension.message_utils import dispatch_to_events2
+                    dispatch_to_events2("seatTeleportResult", {"seatNumber": seat_number, "success": teleported, "position": list(pos)})
+                except Exception:
+                    pass
+
+            _observe("seatTeleport", _on_seat_teleport)
 
             # ── Seat layout variant switching ──
 

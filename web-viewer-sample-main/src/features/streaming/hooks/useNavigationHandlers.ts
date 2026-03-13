@@ -376,6 +376,21 @@ export function useNavigationHandlers(streamReady: boolean) {
         console.log(`Seat auto-move stopped: seat ${seatNum}`);
     }, [movingToSeatId]);
 
+    const handleSeatTeleport = useCallback((seatNumber: string) => {
+        if (!seatNumber.trim()) return;
+        if (movingToSeatId) {
+            try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
+            setMovingToSeatId(null);
+        }
+        if (activeSeatRouteId && !activeSeatRouteId.includes(':')) {
+            try { sendMessage('seatNavigate', { seatNumber: activeSeatRouteId, action: 'stop' }); } catch {}
+            setActiveSeatRouteId(null);
+            lastSeatPositionRef.current = null;
+        }
+        try { sendMessage('seatTeleport', { seatNumber: seatNumber.trim() }); } catch {}
+        console.log(`Seat teleport request sent: ${seatNumber.trim()}`);
+    }, [activeSeatRouteId, movingToSeatId]);
+
     const handleRefreshSeatRouteMeasure = useCallback(() => {
         if (!activeSeatRouteId || activeSeatRouteId.includes(':')) return;
         try { sendMessage('seatNavigate', { seatNumber: activeSeatRouteId }); } catch {}
@@ -478,7 +493,7 @@ export function useNavigationHandlers(streamReady: boolean) {
         handleRestroomFilterChange,
         handleSpotNavigate, handleRefreshRouteMeasure,
         handleSpotMoveStart, handleSpotMoveStop,
-        handleSeatNavigate, handleSeatMoveStart, handleSeatMoveStop,
+        handleSeatNavigate, handleSeatMoveStart, handleSeatMoveStop, handleSeatTeleport,
         handleRefreshSeatRouteMeasure, handleSeatingLayoutChange,
         handleNavmeshModeChange,
         handleAvoidCrowdsToggle, handleAvoidNoiseToggle, handlePointClickCostsToggle,

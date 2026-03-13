@@ -171,30 +171,35 @@ class TeleportService:
 
     def teleport_to_coordinates(self, x: float, y: float, z: float) -> bool:
         try:
-            cct = self._get_cct_interface()
-            player_path, _ = self._resolve_player_path()
-            if not player_path:
+            player_path, player_prim = self._resolve_player_path()
+            if not player_prim:
                 print("[TELEPORT] PlayerCharacter not found; cannot teleport")
                 return False
 
-            if not cct:
-                print("[TELEPORT] No CCT interface available; cannot teleport")
-                return False
+            translate = Gf.Vec3d(float(x), float(y), float(z))
 
-            if self._cct_teleport_method is None:
-                for method in ("teleport", "set_position", "warp"):
-                    if hasattr(cct, method):
-                        self._cct_teleport_method = method
-                        break
-                if self._cct_teleport_method is None:
-                    print("[TELEPORT] Teleport APIs not available on CCT")
-                    return False
+            player_xform = UsdGeom.Xformable(player_prim)
+            existing_translate_op = player_xform.GetTranslateOp()
+            translate_op = existing_translate_op if existing_translate_op else player_xform.AddTranslateOp()
+            translate_op.Set(translate)
 
-            try:
-                getattr(cct, self._cct_teleport_method)(str(player_path), float(x), float(y), float(z))
-                return True
-            except Exception:
-                return False
+            cct = self._get_cct_interface()
+            if cct:
+                try:
+                    if hasattr(cct, "teleport"):
+                        cct.teleport(player_path, x, y, z)
+                    elif hasattr(cct, "set_position"):
+                        cct.set_position(player_path, x, y, z)
+                except Exception:
+                    pass
+
+            if self._movement_controller_reset_callback:
+                try:
+                    self._movement_controller_reset_callback()
+                except Exception:
+                    pass
+
+            return True
         except Exception as e:
             print(f"[TELEPORT] Teleport failure: {e}")
             return False

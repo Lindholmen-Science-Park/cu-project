@@ -180,6 +180,26 @@ export function useCustomEventHandler(setters: EventStateSetters) {
             }
         }
 
+        if (event.event_type === 'seatTeleportResult') {
+            const seatNum = event.payload?.seatNumber;
+            if (event.payload?.success) {
+                setActiveSeatRouteId(null);
+                setMovingToSeatId(null);
+                lastSeatPositionRef.current = null;
+                playTriggerSound('arrival');
+                if (triggerZoneTimerRef.current) window.clearTimeout(triggerZoneTimerRef.current);
+                setTriggerZoneNotification({ message: `Teleported to seat ${seatNum}`, zoneType: 'navigation_arrival' });
+                triggerZoneTimerRef.current = window.setTimeout(() => {
+                    setTriggerZoneNotification(null);
+                    triggerZoneTimerRef.current = null;
+                }, 5000);
+            } else if (event.payload?.success === false) {
+                const errorType = event.payload?.error === 'not_available' ? 'not_available' : 'not_found';
+                setActiveSeatRouteId(`${errorType}:${seatNum}`);
+                setTimeout(() => setActiveSeatRouteId((prev) => prev === `${errorType}:${seatNum}` ? null : prev), 3000);
+            }
+        }
+
         if (event.event_type === 'seatLayoutChanged') {
             if (event.payload?.success) {
                 setSeatingLayout(event.payload.variant);

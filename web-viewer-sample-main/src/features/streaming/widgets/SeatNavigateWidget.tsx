@@ -8,6 +8,7 @@ interface SeatNavigateWidgetProps {
     movingToSeatId: string | null;
     onSeatMoveStart: () => void;
     onSeatMoveStop: () => void;
+    onSeatTeleport?: (seatNumber: string) => void;
     routeMeasure?: RouteMeasure;
     routeMeasureEnabled: boolean;
     onRefreshRouteMeasure?: () => void;
@@ -19,7 +20,7 @@ interface SeatNavigateWidgetProps {
 
 const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
     onClose, onSeatNavigate, activeSeatRouteId, movingToSeatId,
-    onSeatMoveStart, onSeatMoveStop, routeMeasure, routeMeasureEnabled,
+    onSeatMoveStart, onSeatMoveStop, onSeatTeleport, routeMeasure, routeMeasureEnabled,
     onRefreshRouteMeasure, avoidCrowds, avoidNoise, onAvoidCrowdsToggle, onAvoidNoiseToggle,
 }) => {
     const [pos, setPos] = useState({ x: 80, y: 180 });
@@ -85,6 +86,17 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                     >
                         {hasValidRoute ? 'Stop' : 'Go'}
                     </button>
+                    {onSeatTeleport && (
+                        <button
+                            type="button"
+                            onClick={() => { const trimmed = seatInput.trim(); if (trimmed) onSeatTeleport(trimmed); }}
+                            disabled={!seatInput.trim()}
+                            style={{ padding: '8px 10px', borderRadius: 6, border: '1px solid rgba(156,39,176,0.5)', background: seatInput.trim() ? 'rgba(156,39,176,0.4)' : 'rgba(156,39,176,0.15)', color: seatInput.trim() ? '#fff' : 'rgba(255,255,255,0.4)', cursor: seatInput.trim() ? 'pointer' : 'default', fontWeight: 600, whiteSpace: 'nowrap', fontSize: '0.85rem' }}
+                            title="Teleport directly to this seat"
+                        >
+                            Take Me There
+                        </button>
+                    )}
                 </div>
                 {activeSeatRouteId && (
                     <div style={{ fontSize: '0.8rem', color: activeSeatRouteId.startsWith('not_found:') || activeSeatRouteId.startsWith('not_available:') ? '#ff6b6b' : 'rgba(255,255,255,0.8)', marginBottom: 6 }}>
