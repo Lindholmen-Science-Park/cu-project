@@ -412,6 +412,12 @@ excluded = [
     "omni.physx.ui",            # Viewport overlay with PhysX logo — not needed for streaming viewer
     "omni.physx.supportui",     # PhysX inspector/authoring UI — not needed for streaming viewer
     "omni.physx.demos",         # PhysX demo scenes — not needed for streaming viewer
+    "omni.physx.vehicle",       # Vehicle wizard/property UI — depends on omni.physxui
+    "omni.physx.camera",        # PhysX camera follow — depends on omni.physxvehicle
+    "omni.physx.cct",           # Character controller UI — depends on omni.physxui
+    "omni.physx.graph",         # PhysX graph nodes — depends on omni.physxdemos
+    "omni.physx.bundle",        # Meta-package pulling all PhysX UI extensions
+    "omni.kit.property.physics", # Physics property panel — depends on omni.physxui
     "omni.physics.physx.ui",    # Physics authoring UI — not needed for streaming viewer
     "omni.physics.ui",          # Physics properties UI — not needed for streaming viewer
     "omni.usdphysics.ui",       # USD physics schema UI — not needed for streaming viewer
