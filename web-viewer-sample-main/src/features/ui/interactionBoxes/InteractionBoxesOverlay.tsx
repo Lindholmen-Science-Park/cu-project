@@ -11,6 +11,7 @@ export type InteractionUi = {
   body?: string;
   severity?: 'info' | 'warning' | 'critical' | string;
   style?: string;
+  spawnPoint?: string;
 };
 
 export type UiInteractionBoxesUpdate = {
@@ -42,15 +43,15 @@ function computeVideoContentRect(video: HTMLVideoElement): ContentRect | null {
   let contentWidth = rect.width;
   let contentHeight = rect.height;
 
-  // Matches AppStream.tsx click handling (objectFit: 'contain')
+  // Matches AppStream.tsx click handling (objectFit: 'cover').
+  // The video fills the element and overflows on one axis; the content rect
+  // extends beyond the element so that Kit viewport coords map correctly.
   if (elementAspect > videoAspect) {
-    // Bars left/right
-    contentWidth = rect.height * videoAspect;
-    contentLeft = rect.left + (rect.width - contentWidth) / 2;
-  } else if (elementAspect < videoAspect) {
-    // Bars top/bottom
     contentHeight = rect.width / videoAspect;
-    contentTop = rect.top + (rect.height - contentHeight) / 2;
+    contentTop = rect.top - (contentHeight - rect.height) / 2;
+  } else if (elementAspect < videoAspect) {
+    contentWidth = rect.height * videoAspect;
+    contentLeft = rect.left - (contentWidth - rect.width) / 2;
   }
 
   return { left: contentLeft, top: contentTop, width: contentWidth, height: contentHeight };

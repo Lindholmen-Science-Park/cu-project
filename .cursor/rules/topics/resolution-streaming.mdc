@@ -1,0 +1,105 @@
+---
+description: Streaming resolution sync — two-phase connect, NVST encoder constraints, safeTerminateStream, object-fit cover NDC mapping. Read when working on streaming, resolution, resize, reconnection, or loading overlays.
+---
+
+# Streaming resolution sync
+
+How the web app matches the Kit renderer resolution to the browser viewport, and the constraints involved.
+
+## Architecture overview
+
+```
+Browser viewport (e.g. 375×812)
+  → getAlignedResolution() → encoder-safe dims (e.g. 384×816)
+  → AppStream two-phase sync → Kit ResolutionService
+  → Kit renderer + NVST encoder resize → WebRTC stream at new resolution
+```
+
+## Key files
+
+| File | Role |
+|------|------|
+| `web-viewer-sample-main/src/features/streaming/AppStream.tsx` | Two-phase connect, resize listener, NDC click mapping |
+| `web-viewer-sample-main/src/features/streaming/streamUtils.ts` | `safeTerminateStream()` — force-clears library state |
+| `web-viewer-sample-main/src/features/streaming/hooks/useStreamConnection.ts` | Loading text, stream lifecycle, scene events |
+| `web-viewer-sample-main/src/features/streaming/StreamOnlyWindow.tsx` | Wires `onLoadingStatus` to `setLoadingText` |
+| `web-viewer-sample-main/src/features/ui/interactionBoxes/InteractionBoxesOverlay.tsx` | `computeVideoContentRect()` — overlay positioning (cover semantics) |
+| `kit-app-template-main/.../resolution_service.py` | Kit-side: updates `/app/renderer/resolution/*` and `/app/window/*` |
+| `kit-app-template-main/source/apps/younite.usd_viewer_streaming.kit` | Livestream settings, spectator stream config |
+
+## getAlignedResolution
+
+Converts viewport dimensions to encoder-safe values:
+- Width: 32-aligned (NVENC macroblock constraint)
+- Height: 16-aligned (avoids FrameGrabFailed on certain heights like 1384, 1386)
+- Clamped to 640×360 – 1920×1440
+- Preserves aspect ratio
+
+## Two-phase connection flow
+
+1. **Phase 1 (throwaway):** Connect → send `changeResolutionRequest` → Kit's `ResolutionService` updates renderer resolution → wait 800ms → `safeTerminateStream()` → trigger reconnect
+2. **Phase 2 (clean):** Connect again → Kit is already rendering at the correct resolution → NVST encoder outputs matching stream → send `changeResolutionRequest` again (confirmation) → call `onStarted()`
+
+The `resolutionSyncedRef` ref tracks which phase we're in. During phase 1, `onStarted()` is NOT called, so `LoadingOverlay` stays visible.
+
+## safeTerminateStream — critical fix
+
+The NVIDIA library (`@nvidia/omniverse-webrtc-streaming-library` v5.18.0) has a race condition:
+- `stop()` sets `_disconnectStatus = 1` and returns immediately
+- `terminate()` checks `_disconnectStatus !== 0` → throws "Stream is already stopping"
+- `_terminateStream()` never runs → `_ragnarokApp` stays alive
+- Next `connect()` finds `_ragnarokApp` → returns "Stream already connected" with no real WebRTC connection
+
+**Fix:** After fire-and-forget `stop()`/`terminate()`, force-clear internal state:
+- `_stream._ragnarokApp.destroy()` then null it
+- `_stream = null`
+- `_disconnectStatus = 0`
+- `_streamStatus = 0`
+
+**Never remove this force-clear** — it is essential for reliable reconnection.
+
+## Resize handling
+
+- `resize` and `orientationchange` events are debounced (500ms)
+- `getAlignedResolution()` computes new dims; if unchanged, no-op
+- If changed: `resolutionSyncedRef = false`, `streamReady = false`, `desiredResolution` state updates
+- `desiredResolution` in the connect effect's dependency array triggers full reconnect → two-phase sync
+
+## NVST encoder resize constraint (spectator streams)
+
+The Kit livestream plugin blocks ALL stream resize operations (both static and dynamic) when **any `spectatorStream` entry** exists in the `.kit` config — even if no viewer is connected. The `ResolutionService` still changes the renderer resolution, but the NVST encoder stays at its original resolution, causing a mismatch.
+
+**Current state:** Spectator stream lines are **commented out** in `younite.usd_viewer_streaming.kit` to allow resize. Re-enable only when viewer mode is needed AND resolution sync is not required.
+
+## object-fit: cover and NDC mapping
+
+The `<video>` element uses `object-fit: cover` so the stream fills the viewport completely (no black bars). Since aligned resolution may differ slightly from viewport, `cover` crops the tiny overflow (~30px max).
+
+Both the NDC click handler (`AppStream.tsx`) and the overlay positioning (`InteractionBoxesOverlay.tsx`) use **cover semantics**: they compute the full scaled video rect (which extends slightly beyond the element) and map coordinates through it. These two must always agree — if you change one, change the other.
+
+## Loading status flow
+
+| Phase | Loading text | Source |
+|-------|-------------|--------|
+| Connecting | "Connecting to local stream…" | `useStreamConnection` initial state |
+| Phase 1 sync | "Syncing resolution to WxH…" | `AppStream` via `onLoadingStatus` |
+| Reconnecting | "Reconnecting at WxH…" | `AppStream` via `onLoadingStatus` |
+| Resize triggered | "Resolution changed to WxH, reconnecting…" | `AppStream` via `onLoadingStatus` |
+| Phase 2 done | "Stream connected, waiting for scene…" | `useStreamConnection.handleStreamStarted` |
+| Scene loading | Kit loading.phase messages | `useStreamConnection.processSceneEvent` |
+| Ready | Hidden | `scene.loaded` or `loading.phase` phase=ready |
+
+## Four initialization scenarios
+
+1. **Browser before Kit:** Connect fails → timeout → retry button → Kit starts → connects → two-phase sync
+2. **Kit first, then user:** Connect succeeds → two-phase sync → scene loading → ready
+3. **User resizes:** Debounced resize → new `desiredResolution` → cleanup → reconnect → two-phase sync
+4. **User refreshes:** Kit detects CLIENT_DISCONNECTED → new page load → same as scenario 2
+
+## Gotchas
+
+- React StrictMode double-invokes effects in dev — `connectionIdRef` guards against stale callbacks
+- The `connectWithDelay` uses exponential backoff (1s, 2s, 4s, max 5s) to give Kit time to accept the new connection
+- `maxReconnects: 0` in DirectConfig — we manage retries ourselves to avoid zombie connections from the library's internal retry queue
+- The static `AppStream.stop()` method uses `safeTerminateStream()` for backward compatibility
+- Viewers skip resolution sync entirely — they observe the host's framebuffer as-is

@@ -41,6 +41,7 @@ interface AppStreamProps {
     pointClickEnabled?: boolean;
     osmNavigateActive?: boolean;
     isViewer?: boolean;
+    onLoadingStatus?: (text: string) => void;
 }
 
 const getEffectiveServer = (configServer: string): string => {
@@ -92,6 +93,7 @@ const AppStream: React.FC<AppStreamProps> = ({
     pointClickEnabled = false,
     osmNavigateActive = false,
     isViewer = false,
+    onLoadingStatus,
 }) => {
     const [streamReady, setStreamReady] = useState(false);
     const [desiredResolution, setDesiredResolution] = useState(() =>
@@ -442,30 +444,30 @@ const AppStream: React.FC<AppStreamProps> = ({
 
             if (wasDragging) return;
 
-            // Quick tap — send pick request (same NDC conversion as before)
+            // Quick tap — send pick request (NDC for object-fit: cover)
             const rect = video.getBoundingClientRect();
             const videoW = video.videoWidth || 1920;
             const videoH = video.videoHeight || 1080;
             const elementAspect = rect.width / rect.height;
             const videoAspect = videoW / videoH;
 
-            let contentLeft = rect.left;
-            let contentTop = rect.top;
-            let contentWidth = rect.width;
-            let contentHeight = rect.height;
-
+            // With cover the video fills the element and overflows on one axis.
+            let videoDisplayW: number, videoDisplayH: number;
             if (elementAspect > videoAspect) {
-                contentWidth = rect.height * videoAspect;
-                contentLeft = rect.left + (rect.width - contentWidth) / 2;
-            } else if (elementAspect < videoAspect) {
-                contentHeight = rect.width / videoAspect;
-                contentTop = rect.top + (rect.height - contentHeight) / 2;
+                videoDisplayW = rect.width;
+                videoDisplayH = rect.width / videoAspect;
+            } else {
+                videoDisplayH = rect.height;
+                videoDisplayW = rect.height * videoAspect;
             }
 
-            const xInContent = Math.min(Math.max(startX - contentLeft, 0), contentWidth);
-            const yInContent = Math.min(Math.max(startY - contentTop, 0), contentHeight);
-            const ndcX = (xInContent / contentWidth) * 2 - 1;
-            const ndcY = 1 - (yInContent / contentHeight) * 2;
+            const videoLeft = rect.left - (videoDisplayW - rect.width) / 2;
+            const videoTop = rect.top - (videoDisplayH - rect.height) / 2;
+
+            const xInVideo = Math.min(Math.max(startX - videoLeft, 0), videoDisplayW);
+            const yInVideo = Math.min(Math.max(startY - videoTop, 0), videoDisplayH);
+            const ndcX = (xInVideo / videoDisplayW) * 2 - 1;
+            const ndcY = 1 - (yInVideo / videoDisplayH) * 2;
 
             try {
                 const base = `${Date.now()}_${Math.random().toString(16).slice(2)}`;
@@ -553,6 +555,7 @@ const AppStream: React.FC<AppStreamProps> = ({
         }
 
         if (!resolutionSyncedRef.current) {
+            onLoadingStatus?.(`Syncing resolution to ${desiredResolution.width}×${desiredResolution.height}…`);
             const t1 = window.setTimeout(() => {
                 console.log(`[resolution] phase 1: pushing ${desiredResolution.width}x${desiredResolution.height} to Kit`);
                 sendCustomMessage('changeResolutionRequest', {
@@ -562,6 +565,7 @@ const AppStream: React.FC<AppStreamProps> = ({
             }, 100);
             const t2 = window.setTimeout(() => {
                 console.log('[resolution] phase 1 complete, reconnecting for clean stream');
+                onLoadingStatus?.(`Reconnecting at ${desiredResolution.width}×${desiredResolution.height}…`);
                 resolutionSyncedRef.current = true;
                 setStreamReady(false);
                 safeTerminateStream();
@@ -595,6 +599,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                 setDesiredResolution((prev) => {
                     if (prev.width === next.width && prev.height === next.height) return prev;
                     console.log(`[resolution] change: ${prev.width}x${prev.height} -> ${next.width}x${next.height}`);
+                    onLoadingStatus?.(`Resolution changed to ${next.width}×${next.height}, reconnecting…`);
                     resolutionSyncedRef.current = false;
                     setStreamReady(false);
                     return next;
@@ -649,7 +654,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                         top: 0,
                         width: '100%',
                         height: '100%',
-                        objectFit: 'contain',
+                        objectFit: 'cover',
                         objectPosition: 'center',
                         touchAction: 'none',
                     }}
@@ -687,10 +692,7 @@ const AppStream: React.FC<AppStreamProps> = ({
 };
 
 (AppStream as any).stop = () => {
-    AppStreamer.stop();
-    (AppStreamer as any)._stream = null; // Accessing a private member
+    safeTerminateStream();
 };
 
 export default AppStream;
-
-

@@ -389,9 +389,14 @@ logLevel = "error"  # Only log errors, not warnings
 [settings.exts."omni.kit.livestream.app"]
 primaryStream.enableEventTracing = true
 primaryStream.allowDynamicResize = false
-spectatorStream.0.streamType = "webrtc"
-spectatorStream.0.signalPort = 49200
-spectatorStream.0.streamPort = 48000
+# Spectator stream MUST be disabled for the primary stream's NVST encoder to
+# support static/dynamic resize.  The plugin blocks ALL resize operations when
+# any spectatorStream entry is present, regardless of whether a viewer is
+# actually connected.  Re-enable only when viewer mode is needed AND resize is
+# not required.
+# spectatorStream.0.streamType = "webrtc"
+# spectatorStream.0.signalPort = 49200
+# spectatorStream.0.streamPort = 48000
 
 [settings.exts."omni.services.transport.server.http"]
 port = 8011
@@ -404,6 +409,12 @@ excluded = [
     # "omni.kit.livestream.messaging",  # enabled to route UI messages in local mode
     # NOTE: Do NOT exclude manipulator extensions - they're needed as dependencies by PhysX extensions
     # Instead, we disable them via settings and viewport API to prevent selection/gizmos
+    "omni.physx.ui",            # Viewport overlay with PhysX logo — not needed for streaming viewer
+    "omni.physx.supportui",     # PhysX inspector/authoring UI — not needed for streaming viewer
+    "omni.physx.demos",         # PhysX demo scenes — not needed for streaming viewer
+    "omni.physics.physx.ui",    # Physics authoring UI — not needed for streaming viewer
+    "omni.physics.ui",          # Physics properties UI — not needed for streaming viewer
+    "omni.usdphysics.ui",       # USD physics schema UI — not needed for streaming viewer
 ]
 
 [settings.app.exts]

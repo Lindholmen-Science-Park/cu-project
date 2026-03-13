@@ -528,6 +528,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onMarkerClickConsumed={ctrl.handleMarkerClickConsumed}
                     onIncidentClickConsumed={ctrl.handleIncidentClickConsumed}
                     pointClickEnabled={ctrl.controlMode === 'pointClick'}
+                    onLoadingStatus={stream.setLoadingText}
                 />
             </div>
 

@@ -158,6 +158,7 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
     return {
         streamReady,
         loadingText,
+        setLoadingText,
         appStreamKey,
         sceneLoading,
         sceneLoadingRef,

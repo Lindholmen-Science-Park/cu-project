@@ -1,40 +1,41 @@
 /**
  * Safe wrapper for AppStreamer.stop() and AppStreamer.terminate().
- * The WebRTC library rejects with "There is no stream controller. Please call the setup method."
- * when terminate() is called before connect() has run. This catches and ignores that case.
- * 
- * We call both stop() and terminate() to ensure all pending operations are cancelled,
- * including the library's internal retry queue.
+ *
+ * The library's stop() sets _disconnectStatus=1 and returns immediately with
+ * status 'inProgress'. terminate() then checks _disconnectStatus !== 0 and
+ * throws "Stream is already stopping", so _terminateStream() never runs and
+ * _ragnarokApp stays alive. The next connect() finds _ragnarokApp and returns
+ * "Stream already connected" without establishing a real WebRTC connection.
+ *
+ * After the fire-and-forget stop/terminate, we force-clear the library's
+ * internal state so the next connect() always starts clean.
  */
 import { AppStreamer } from '@nvidia/omniverse-webrtc-streaming-library';
 
 export function safeTerminateStream(): void {
-    // First try stop() which may cancel more aggressively
     try {
-        const stopResult = AppStreamer.stop();
-        if (stopResult && typeof (stopResult as Promise<unknown>).catch === 'function') {
-            (stopResult as Promise<unknown>).catch(() => {
-                // ignore - stop may fail if no active stream
-            });
+        const r = AppStreamer.stop();
+        if (r && typeof (r as Promise<unknown>).catch === 'function') {
+            (r as Promise<unknown>).catch(() => {});
         }
-    } catch {
-        // ignore sync errors
-    }
-    
-    // Then terminate() to clean up the controller
+    } catch {}
+
     try {
-        const result = AppStreamer.terminate();
-        if (result && typeof (result as Promise<unknown>).catch === 'function') {
-            (result as Promise<unknown>).catch((err: unknown) => {
-                const msg = typeof err === 'object' && err !== null && 'info' in err
-                    ? String((err as { info?: string }).info)
-                    : String(err);
-                if (!msg.includes('stream controller') && !msg.includes('setup method')) {
-                    console.warn('[stream] terminate rejected:', err);
-                }
-            });
+        const r = AppStreamer.terminate();
+        if (r && typeof (r as Promise<unknown>).catch === 'function') {
+            (r as Promise<unknown>).catch(() => {});
         }
-    } catch {
-        // ignore sync errors
-    }
+    } catch {}
+
+    // Force-clear internal state so the next connect() creates a fresh instance.
+    try {
+        const stream = (AppStreamer as any)._stream;
+        if (stream && stream._ragnarokApp) {
+            try { stream._ragnarokApp.destroy(); } catch {}
+            stream._ragnarokApp = null;
+        }
+    } catch {}
+    try { (AppStreamer as any)._stream = null; } catch {}
+    try { (AppStreamer as any)._disconnectStatus = 0; } catch {}
+    try { (AppStreamer as any)._streamStatus = 0; } catch {}
 }
