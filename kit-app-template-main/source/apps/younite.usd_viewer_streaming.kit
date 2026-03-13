@@ -16,8 +16,9 @@ keywords = ["experience", "app", "streaming"]
 template_name = "omni.usd_viewer"
 
 [dependencies]
-"cesium.usd.plugins" = {}
-"cesium.omniverse" = {}
+# Cesium disabled until Kit 110-compatible build is available (C++ ABI break: OpenUSD 25.11 + Carbonite 210)
+# "cesium.usd.plugins" = {}
+# "cesium.omniverse" = {}
 "omni.anim.curve.core" = {}
 "omni.anim.timeline" = {}
 "omni.graph.action" = {}
@@ -141,9 +142,10 @@ scene.lights.visible = true
 transform.gizmoVisible = false
 transform.gizmoEnabled = false
 
-[settings.exts."cesium.omniverse"]
-showOnStartup = false
-showCreditsOnScreen = false
+# Cesium disabled until Kit 110-compatible build is available
+# [settings.exts."cesium.omniverse"]
+# showOnStartup = false
+# showCreditsOnScreen = false
 
 [settings.app.viewport]
 outline.enabled = false  # Disable selection outline/highlighting at viewport level
@@ -422,6 +424,8 @@ type = "ApplicationLayerTemplate" # Repo Template Metadata
 # BEGIN GENERATED PART (Remove from 'BEGIN' to 'END' to regenerate)
 ########################################################################################################################
 
+# Kit SDK Version: 110.0.0
+
 ########################################################################################################################
 # END GENERATED PART
 ########################################################################################################################
@@ -430,54 +434,58 @@ type = "ApplicationLayerTemplate" # Repo Template Metadata
 # BEGIN GENERATED PART (Remove from 'BEGIN' to 'END' to regenerate)
 ########################################################################################################################
 
-# Kit SDK Version: 109.0.3+production.263267.62477c11.gl
+# Kit SDK Version: 110.0.0+feature.276876.4a5123f4.gl
 
 # Version lock for all dependencies:
 [settings.app.exts]
 enabled = [
-	"omni.anim.curve.core-1.5.3",
-	"omni.anim.timeline-109.0.1",
-	"omni.asset_validator.core-1.9.2",
-	"omni.convexdecomposition-109.0.10",
-	"omni.graph.action-2.0.0",
-	"omni.graph.action_nodes-2.0.3",
-	"omni.graph.action_nodes_core-2.0.1",
-	"omni.kit.environment.core-1.4.1",
-	"omni.kit.livestream.app-9.0.0",
-	"omni.kit.livestream.core-9.0.0",
+	"omni.anim.curve.core-1.6.0",
+	"omni.anim.navigation.core-110.0.3",
+	"omni.anim.navigation.schema-110.0.0",
+	"omni.anim.timeline-110.0.0",
+	"omni.asset_validator.core-1.11.2",
+	"omni.convexdecomposition-110.0.6",
+	"omni.graph.action-2.10.2",
+	"omni.graph.action_nodes-2.10.2",
+	"omni.graph.action_nodes_core-2.10.2",
+	"omni.kit.environment.core-1.4.2",
+	"omni.kit.livestream.app-10.1.0",
+	"omni.kit.livestream.core-10.0.0",
 	"omni.kit.livestream.messaging-1.2.1",
-	"omni.kit.livestream.webrtc-9.0.2",
-	"omni.kit.property.physx-109.0.10",
-	"omni.kit.sequencer.core-108.1.1",
-	"omni.kit.sequencer.usd-108.1.1",
+	"omni.kit.livestream.webrtc-10.1.0",
+	"omni.kit.property.physics-110.0.6",
+	"omni.kit.sequencer.core-110.0.0",
+	"omni.kit.sequencer.usd-110.0.0",
 	"omni.kit.widget.sliderbar-1.1.0",
-	"omni.kvdb-109.0.10",
-	"omni.localcache-109.0.10",
-	"omni.physics-109.0.10",
-	"omni.physics.physx-109.0.10",
-	"omni.physics.stageupdate-109.0.10",
-	"omni.physx-109.0.10",
-	"omni.physx.asset_validator-109.0.10",
-	"omni.physx.bundle-109.0.10",
-	"omni.physx.camera-109.0.10",
-	"omni.physx.cct-109.0.10",
-	"omni.physx.commands-109.0.10",
-	"omni.physx.cooking-109.0.10",
-	"omni.physx.demos-109.0.10",
-	"omni.physx.foundation-109.0.10",
-	"omni.physx.graph-109.0.10",
-	"omni.physx.supportui-109.0.10",
-	"omni.physx.telemetry-109.0.10",
-	"omni.physx.ui-109.0.10",
-	"omni.physx.vehicle-109.0.10",
+	"omni.mesh_tools.libs-110.0.1",
+	"omni.physics-110.0.6",
+	"omni.physics.isaacsimready-110.0.6",
+	"omni.physics.physx-110.0.6",
+	"omni.physics.physx.ui-110.0.6",
+	"omni.physics.stageupdate-110.0.6",
+	"omni.physics.ui-110.0.6",
+	"omni.physx-110.0.6",
+	"omni.physx.asset_validator-110.0.6",
+	"omni.physx.bundle-110.0.6",
+	"omni.physx.camera-110.0.6",
+	"omni.physx.cct-110.0.6",
+	"omni.physx.commands-110.0.6",
+	"omni.physx.cooking-110.0.6",
+	"omni.physx.demos-110.0.6",
+	"omni.physx.foundation-110.0.6",
+	"omni.physx.graph-110.0.6",
+	"omni.physx.supportui-110.0.6",
+	"omni.physx.ui-110.0.6",
+	"omni.physx.vehicle-110.0.6",
 	"omni.services.core-1.9.3",
 	"omni.services.facilities.base-1.0.5",
+	"omni.services.livestream.webrtc-10.0.0",
 	"omni.services.transport.server.base-1.1.2",
 	"omni.services.transport.server.http-1.3.2",
-	"omni.usd.schema.physx-109.0.10",
-	"omni.usd.schema.sequence-3.1.2",
-	"omni.usdphysics-109.0.10",
-	"omni.usdphysics.ui-109.0.10",
+	"omni.usd.schema.physx-110.0.6",
+	"omni.usd.schema.sequence-3.2.0",
+	"omni.usdphysics-110.0.6",
+	"omni.usdphysics.ui-110.0.6",
 ]
 
 ########################################################################################################################

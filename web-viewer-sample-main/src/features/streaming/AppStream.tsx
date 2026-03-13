@@ -160,7 +160,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                 streamConfig = {
                     videoElementId: 'remote-video',
                     audioElementId: 'remote-audio',
-                    authenticate: true,
+                    authenticate: false,
                     maxReconnects: 0,
                     signalingServer: server,
                     signalingPort: sigPort,
@@ -373,7 +373,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                 event_type: eventType,
                 payload: payload || {}
             };
-            AppStreamer.sendMessage(JSON.stringify(message));
+            AppStreamer.sendMessage(message);
         } catch (error) {
             console.warn('Failed to send custom message:', error);
         }
