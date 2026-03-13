@@ -151,6 +151,20 @@
     flex-shrink: 0;
 }
 
+.controls-menu-divider {
+    height: 1px;
+    background: rgba(255, 255, 255, 0.1);
+    margin: 4px 0;
+}
+
+.controls-mode-switch {
+    opacity: 0.6;
+}
+
+.controls-mode-switch:hover {
+    opacity: 1;
+}
+
 /* Submenu panel (replaces category list) */
 .controls-submenu {
     animation: submenuSlideIn 0.2s ease-out;

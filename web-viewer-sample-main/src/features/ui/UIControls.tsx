@@ -11,6 +11,7 @@
  */
 
 import React, { useState } from 'react';
+import { useAppMode } from '../../context/AppModeContext';
 import './UIControls.css';
 
 export type CameraType = 'first_person' | 'bird_eye';
@@ -289,6 +290,7 @@ const UIControls: React.FC<UIControlsProps> = ({
     const [activeSubmenu, setActiveSubmenu] = useState<string | null>(null);
     const [movementSpeed, setMovementSpeed] = useState(1.0);
     const [isChatOpen, setIsChatOpen] = useState(false);
+    const { setMode } = useAppMode();
     const [shareUrlCopied, setShareUrlCopied] = useState(false);
     const [shareUrl, setShareUrl] = useState(() => {
         const proto = window.location.protocol;
@@ -369,6 +371,15 @@ const UIControls: React.FC<UIControlsProps> = ({
                                         <span className="controls-category-arrow">›</span>
                                     </button>
                                 ))}
+
+                                <div className="controls-menu-divider" />
+                                <button
+                                    className="controls-menu-category-btn controls-mode-switch"
+                                    onClick={() => { setIsMenuOpen(false); setActiveSubmenu(null); setMode('cu'); }}
+                                >
+                                    <span className="controls-category-icon">🎨</span>
+                                    <span className="controls-category-label">CU Mode</span>
+                                </button>
                             </div>
                         )}
 

@@ -54,7 +54,7 @@ declare global {
 const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const isViewer = props.isViewer ?? false;
     const [viewerJoined, setViewerJoined] = useState(false);
-    const appMode = useAppMode();
+    const { mode: appMode } = useAppMode();
 
     // ── Stream connection lifecycle ──
     const stream = useStreamConnection(props.userId, props.onStreamFailed, isViewer);

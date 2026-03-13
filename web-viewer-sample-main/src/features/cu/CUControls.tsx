@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useAppMode } from '../../context/AppModeContext';
 import './CUControls.css';
 
 interface CUControlsProps {
@@ -8,6 +9,7 @@ interface CUControlsProps {
 
 const CUControls: React.FC<CUControlsProps> = ({ isVisible, isViewer }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
+    const { setMode } = useAppMode();
 
     if (!isVisible || isViewer) {
         return null;
@@ -15,6 +17,11 @@ const CUControls: React.FC<CUControlsProps> = ({ isVisible, isViewer }) => {
 
     const toggleMenu = () => {
         setIsMenuOpen((prev) => !prev);
+    };
+
+    const switchToDevMode = () => {
+        setIsMenuOpen(false);
+        setMode('dev');
     };
 
     return (
@@ -39,6 +46,13 @@ const CUControls: React.FC<CUControlsProps> = ({ isVisible, isViewer }) => {
                                 Menu items will appear here as features are added.
                             </div>
                         </div>
+
+                        <div className="cu-menu-divider" />
+
+                        <button className="cu-mode-switch-btn" onClick={switchToDevMode}>
+                            <span className="cu-mode-switch-icon">&#128736;</span>
+                            <span>Dev Mode</span>
+                        </button>
                     </div>
                 </div>
             )}
