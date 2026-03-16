@@ -252,6 +252,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                         onExitClick={nav.handleExitClick}
                         onExitMoveStart={nav.handleExitMoveStart}
                         onExitMoveStop={nav.handleExitMoveStop}
+                        onTeleport={nav.handlePoiTeleport}
                     />
                 )}
 
@@ -266,6 +267,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                         onItemClick={nav.handleRestroomClick}
                         onMoveStart={nav.handleRestroomMoveStart}
                         onMoveStop={nav.handleRestroomMoveStop}
+                        onTeleport={nav.handlePoiTeleport}
                         onFilterChange={nav.handleRestroomFilterChange}
                         avoidCrowds={nav.avoidCrowds}
                         avoidNoise={nav.avoidNoise}

@@ -11,6 +11,7 @@ export interface PoiRoutesWidgetProps {
     onItemClick: (primPath: string, itemKey: string) => void;
     onMoveStart: () => void;
     onMoveStop: () => void;
+    onTeleport?: (primPath: string, itemKey: string) => void;
     headerExtra?: React.ReactNode;
     itemIcon?: (result: PoiResult, index: number) => string;
     itemLabel?: (result: PoiResult, index: number) => string;
@@ -25,7 +26,7 @@ const defaultItemLabel = (r: PoiResult, i: number) => {
 
 const PoiRoutesWidget: React.FC<PoiRoutesWidgetProps> = ({
     title, results, activeRouteId, movingToId,
-    onClose, onRefresh, onItemClick, onMoveStart, onMoveStop,
+    onClose, onRefresh, onItemClick, onMoveStart, onMoveStop, onTeleport,
     headerExtra, itemIcon = defaultItemIcon, itemLabel = defaultItemLabel,
     emptyText = 'No results yet. Calculating\u2026',
 }) => {
@@ -173,35 +174,66 @@ const PoiRoutesWidget: React.FC<PoiRoutesWidgetProps> = ({
                 )}
 
                 {activeRouteId && (
-                    <button
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            if (isMoving) onMoveStop();
-                            else onMoveStart();
-                        }}
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: 6,
-                            width: '100%',
-                            marginTop: 10,
-                            padding: '8px 12px',
-                            borderRadius: 8,
-                            border: 'none',
-                            cursor: 'pointer',
-                            fontSize: 13,
-                            fontWeight: 600,
-                            color: '#fff',
-                            background: isMoving
-                                ? 'rgba(244, 67, 54, 0.7)'
-                                : 'rgba(76, 175, 80, 0.7)',
-                            transition: 'background 0.2s',
-                        }}
-                    >
-                        <span>{isMoving ? '\u23F9' : '\uD83D\uDEB6'}</span>
-                        <span>{isMoving ? 'Stop moving' : `Move to ${activeRouteId.replace(/^.*\//, '')}`}</span>
-                    </button>
+                    <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
+                        <button
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                if (isMoving) onMoveStop();
+                                else onMoveStart();
+                            }}
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: 6,
+                                flex: 1,
+                                padding: '8px 12px',
+                                borderRadius: 8,
+                                border: 'none',
+                                cursor: 'pointer',
+                                fontSize: 13,
+                                fontWeight: 600,
+                                color: '#fff',
+                                background: isMoving
+                                    ? 'rgba(244, 67, 54, 0.7)'
+                                    : 'rgba(76, 175, 80, 0.7)',
+                                transition: 'background 0.2s',
+                            }}
+                        >
+                            <span>{isMoving ? '\u23F9' : '\uD83D\uDEB6'}</span>
+                            <span>{isMoving ? 'Stop moving' : `Move to ${activeRouteId.replace(/^.*\//, '')}`}</span>
+                        </button>
+                        {onTeleport && (() => {
+                            const activeResult = results.find((r) => (r.poiId || r.poiRef) === activeRouteId);
+                            const primPath = activeResult ? (typeof activeResult.poiRef === 'string' ? activeResult.poiRef : '') : '';
+                            if (!primPath) return null;
+                            return (
+                                <button
+                                    onClick={(e) => { e.stopPropagation(); onTeleport(primPath, activeRouteId); }}
+                                    style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        gap: 6,
+                                        flex: 1,
+                                        padding: '8px 12px',
+                                        borderRadius: 8,
+                                        border: 'none',
+                                        cursor: 'pointer',
+                                        fontSize: 13,
+                                        fontWeight: 600,
+                                        color: '#fff',
+                                        background: 'rgba(156, 39, 176, 0.7)',
+                                        transition: 'background 0.2s',
+                                    }}
+                                    title="Teleport directly to this location"
+                                >
+                                    <span>{'\u26A1'}</span>
+                                    <span>Take Me There</span>
+                                </button>
+                            );
+                        })()}
+                    </div>
                 )}
             </div>
         </div>

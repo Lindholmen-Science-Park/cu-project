@@ -77,27 +77,27 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                         value={seatInput}
                         onChange={(e) => setSeatInput(e.target.value)}
                         onKeyDown={(e) => { if (e.key === 'Enter') handleGo(); }}
-                        style={{ flex: 1, padding: '8px 10px', borderRadius: 6, border: '1px solid rgba(255,255,255,0.2)', background: 'rgba(0,0,0,0.3)', color: '#fff', fontSize: '0.9rem' }}
+                        style={{ flex: 1, padding: '8px 10px', borderRadius: 6, border: '1px solid rgba(255,255,255,0.2)', background: 'rgba(0,0,0,0.3)', color: '#fff', fontSize: '0.9rem', minWidth: 0 }}
                     />
                     <button
                         type="button"
                         onClick={() => hasValidRoute ? onSeatNavigate(activeSeatRouteId!) : handleGo()}
-                        style={{ padding: '8px 14px', borderRadius: 6, border: '1px solid rgba(255,255,255,0.3)', background: hasValidRoute ? 'rgba(244,67,54,0.4)' : 'rgba(76,175,80,0.4)', color: '#fff', cursor: 'pointer', fontWeight: 600 }}
+                        style={{ padding: '8px 14px', borderRadius: 6, border: '1px solid rgba(255,255,255,0.3)', background: hasValidRoute ? 'rgba(244,67,54,0.4)' : 'rgba(76,175,80,0.4)', color: '#fff', cursor: 'pointer', fontWeight: 600, flexShrink: 0 }}
                     >
                         {hasValidRoute ? 'Stop' : 'Go'}
                     </button>
-                    {onSeatTeleport && (
-                        <button
-                            type="button"
-                            onClick={() => { const trimmed = seatInput.trim(); if (trimmed) onSeatTeleport(trimmed); }}
-                            disabled={!seatInput.trim()}
-                            style={{ padding: '8px 10px', borderRadius: 6, border: '1px solid rgba(156,39,176,0.5)', background: seatInput.trim() ? 'rgba(156,39,176,0.4)' : 'rgba(156,39,176,0.15)', color: seatInput.trim() ? '#fff' : 'rgba(255,255,255,0.4)', cursor: seatInput.trim() ? 'pointer' : 'default', fontWeight: 600, whiteSpace: 'nowrap', fontSize: '0.85rem' }}
-                            title="Teleport directly to this seat"
-                        >
-                            Take Me There
-                        </button>
-                    )}
                 </div>
+                {onSeatTeleport && (
+                    <button
+                        type="button"
+                        onClick={() => { const trimmed = seatInput.trim(); if (trimmed) onSeatTeleport(trimmed); }}
+                        disabled={!seatInput.trim()}
+                        style={{ width: '100%', marginBottom: 8, padding: '7px 12px', borderRadius: 6, border: '1px solid rgba(156,39,176,0.5)', background: seatInput.trim() ? 'rgba(156,39,176,0.4)' : 'rgba(156,39,176,0.15)', color: seatInput.trim() ? '#fff' : 'rgba(255,255,255,0.4)', cursor: seatInput.trim() ? 'pointer' : 'default', fontWeight: 600, fontSize: 13 }}
+                        title="Teleport directly to this seat"
+                    >
+                        Take Me There
+                    </button>
+                )}
                 {activeSeatRouteId && (
                     <div style={{ fontSize: '0.8rem', color: activeSeatRouteId.startsWith('not_found:') || activeSeatRouteId.startsWith('not_available:') ? '#ff6b6b' : 'rgba(255,255,255,0.8)', marginBottom: 6 }}>
                         {activeSeatRouteId.startsWith('not_found:') ? `Seat ${activeSeatRouteId.replace('not_found:', '')} does not exist` :

@@ -1,0 +1,174 @@
+---
+description: POI teleportation — instant teleport to seats, exits, restrooms, and any future Xform-based POI. Read when working on teleport, "Take Me There", or adding new POI types.
+globs:
+  - "**/teleport_service*"
+  - "**/teleport_registry*"
+  - "**/PoiRoutesWidget*"
+  - "**/SeatNavigateWidget*"
+  - "**/ExitsWidget*"
+  - "**/RestroomWidget*"
+  - "**/useNavigationHandlers*"
+alwaysApply: false
+---
+
+# POI Teleportation (Take Me There)
+
+Instant teleport to any point of interest — seats, exits, restrooms, or future POI types (kiosks, restaurants, etc.). Bypasses NavMesh pathfinding entirely; uses `TeleportService` to reposition the player directly.
+
+## Two teleport flavours
+
+| Flavour | Event | Lookup | Used by |
+|---|---|---|---|
+| **Seat teleport** | `seatTeleport` | `seat_lookup.json` (seat ID → world coords) | `SeatNavigateWidget` |
+| **POI teleport** | `poiTeleport` | USD stage prim transform (`ComputeLocalToWorldTransform`) | `PoiRoutesWidget` (exits, restrooms, any Xform-based POI) |
+
+Both ultimately call `TeleportService.teleport_to_coordinates(x, y, z)`.
+
+## Architecture overview
+
+```
+Seat path:
+[SeatNavigateWidget]  ──onSeatTeleport(seatNumber)──▸  handleSeatTeleport
+                                                            │
+                                                    sendMessage('seatTeleport')
+                                                            │
+                                            [Kit: _on_seat_teleport]
+                                              seat_lookup → position
+                                              TeleportService.teleport_to_coordinates()
+                                                            │
+                                              dispatch('seatTeleportResult')
+                                                            │
+[useCustomEventHandler]  ◂───────────────────────────────────┘
+  clear route state, arrival sound, toast
+
+POI path (generic — exits, restrooms, future types):
+[PoiRoutesWidget]  ──onTeleport(primPath)──▸  handlePoiTeleport
+                                                   │
+                                           sendMessage('poiTeleport')
+                                                   │
+                                       [Kit: _on_poi_teleport]
+                                         stage.GetPrimAtPath()
+                                         ComputeLocalToWorldTransform()
+                                         TeleportService.teleport_to_coordinates()
+                                                   │
+                                         dispatch('poiTeleportResult')
+                                                   │
+[useCustomEventHandler]  ◂──────────────────────────┘
+  arrival sound, toast "Teleported to {name}"
+```
+
+## TeleportService.teleport_to_coordinates
+
+**File**: `stage_core_extension/services/kit_services/teleport_service.py`
+
+Sets the player's USD Xform translate op directly (no CCT dependency). Optionally syncs the PhysX CCT position if available, and calls the movement controller reset callback.
+
+The same singleton instance is used by camera switching (`teleport_to_spawn_point`) and direct teleport (`teleport_to_coordinates`). Accessed from other extensions via `teleport_registry.get_teleport_service()`.
+
+## Seat teleport (Kit backend)
+
+**Handler**: `_on_seat_teleport` in `navmesh_route_extension/extension.py`
+**Event**: `seatTeleport` — payload `{ seatNumber: string }`
+**Response**: `seatTeleportResult` — `{ seatNumber, success, position?, error? }`
+
+Flow:
+1. Looks up seat position via `seat_lookup.get_seat_position(seatNumber)`
+2. Checks availability via `is_seat_available(seatNumber)`
+3. Calls `TeleportService.teleport_to_coordinates(x, y, z)`
+4. On success: stops active `seat_nav` route, unhighlights seat
+5. Dispatches `seatTeleportResult`
+
+Seats use a separate event because their positions come from a lookup JSON (`seats_lookup.json`), not from a scene prim.
+
+## POI teleport (Kit backend — generic)
+
+**Handler**: `_on_poi_teleport` in `navmesh_route_extension/extension.py`
+**Event**: `poiTeleport` — payload `{ primPath: string }`
+**Response**: `poiTeleportResult` — `{ primPath, success, error? }`
+
+Flow:
+1. Reads prim at `primPath` from the USD stage
+2. Computes world-space position via `UsdGeom.Xformable.ComputeLocalToWorldTransform(0)`
+3. Calls `TeleportService.teleport_to_coordinates(x, y, z)`
+4. Dispatches `poiTeleportResult`
+
+This handler is type-agnostic — works for any Xform prim (exits, restrooms, kiosks, etc.).
+
+## Web frontend
+
+### SeatNavigateWidget
+
+**File**: `widgets/SeatNavigateWidget.tsx`
+
+"Take Me There" button appears below the seat input row. It reads directly from the input field — no route calculation needed. Sends `seatTeleport` with the seat number. Independent from the "Go" button (which calculates a NavMesh route).
+
+**Props**: `onSeatTeleport?: (seatNumber: string) => void`
+
+### PoiRoutesWidget (shared list component)
+
+**File**: `widgets/PoiRoutesWidget.tsx`
+
+Optional `onTeleport` prop. When provided and an item is active (route selected), a "Take Me There" button appears next to the existing "Move to" button at the bottom of the list.
+
+**Props**: `onTeleport?: (primPath: string, itemKey: string) => void`
+
+Widgets that use `PoiRoutesWidget` and inherit teleport:
+- `ExitsWidget` — passes `onTeleport` through
+- `RestroomWidget` — passes `onTeleport` through
+- Future POI widgets — just pass `onTeleport` to get teleport for free
+
+### useNavigationHandlers
+
+| Handler | Sends | Purpose |
+|---|---|---|
+| `handleSeatTeleport(seatNumber)` | `seatTeleport` | Seat-specific (lookup-based) |
+| `handlePoiTeleport(primPath)` | `poiTeleport` | Generic (prim-path-based) |
+
+Both stop any active auto-move and clean up route state before sending the teleport message.
+
+### useCustomEventHandler
+
+| Event | Action |
+|---|---|
+| `seatTeleportResult` (success) | Clear seat route state, play arrival sound, show "Teleported to seat X" toast |
+| `seatTeleportResult` (failure) | Show error state (not_found / not_available) for 3 seconds |
+| `poiTeleportResult` (success) | Play arrival sound, show "Teleported to {name}" toast |
+
+## Adding teleport to a new POI type
+
+When creating a new POI widget (e.g. kiosks, restaurants):
+
+1. Use `PoiRoutesWidget` as the list component (existing pattern)
+2. Pass `onTeleport={nav.handlePoiTeleport}` from `StreamOnlyWindow.tsx`
+3. Done — no backend changes needed. The generic `poiTeleport` handler reads any prim's world transform.
+
+For a non-prim-based POI (like seats, which use a lookup JSON), add a dedicated event + handler following the `seatTeleport` pattern.
+
+## Events summary
+
+| Event | Direction | Payload | Purpose |
+|---|---|---|---|
+| `seatTeleport` | Web → Kit | `{ seatNumber }` | Teleport to seat (lookup-based) |
+| `seatTeleportResult` | Kit → Web | `{ seatNumber, success, position?, error? }` | Result |
+| `poiTeleport` | Web → Kit | `{ primPath }` | Teleport to any Xform prim |
+| `poiTeleportResult` | Kit → Web | `{ primPath, success, error? }` | Result |
+
+## Key files
+
+| File | Role |
+|---|---|
+| `teleport_service.py` | `teleport_to_coordinates()` — position-only player repositioning |
+| `teleport_registry.py` | Singleton access for other extensions |
+| `navmesh_route_extension/extension.py` | `_on_seat_teleport`, `_on_poi_teleport` handlers |
+| `SeatNavigateWidget.tsx` | "Take Me There" button for seats |
+| `PoiRoutesWidget.tsx` | "Take Me There" button for generic POIs (shared component) |
+| `ExitsWidget.tsx` | Passes `onTeleport` through to `PoiRoutesWidget` |
+| `RestroomWidget.tsx` | Passes `onTeleport` through to `PoiRoutesWidget` |
+| `useNavigationHandlers.ts` | `handleSeatTeleport`, `handlePoiTeleport` |
+| `useCustomEventHandler.ts` | `seatTeleportResult`, `poiTeleportResult` handlers |
+
+## Related
+
+- Camera view switching and spawnpoint teleport: `.cursor/rules/topics/camera-teleport.mdc`
+- Seat navigation, auto-move, highlighting: `.cursor/rules/topics/seat-navigation.mdc`
+- Route measurement (distance/time for walk paths): `.cursor/rules/topics/route-measurement.mdc`

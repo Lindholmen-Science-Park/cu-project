@@ -396,6 +396,12 @@ export function useNavigationHandlers(streamReady: boolean) {
         try { sendMessage('seatNavigate', { seatNumber: activeSeatRouteId }); } catch {}
     }, [activeSeatRouteId]);
 
+    const handlePoiTeleport = useCallback((primPath: string) => {
+        if (!primPath) return;
+        try { sendMessage('poiTeleport', { primPath }); } catch {}
+        console.log(`POI teleport request sent: ${primPath}`);
+    }, []);
+
     const handleSeatingLayoutChange = useCallback((variant: string) => {
         try { sendMessage('seatLayoutChange', { variant }); } catch {}
         console.log(`Seating layout change request sent: ${variant}`);
@@ -494,7 +500,7 @@ export function useNavigationHandlers(streamReady: boolean) {
         handleSpotNavigate, handleRefreshRouteMeasure,
         handleSpotMoveStart, handleSpotMoveStop,
         handleSeatNavigate, handleSeatMoveStart, handleSeatMoveStop, handleSeatTeleport,
-        handleRefreshSeatRouteMeasure, handleSeatingLayoutChange,
+        handleRefreshSeatRouteMeasure, handleSeatingLayoutChange, handlePoiTeleport,
         handleNavmeshModeChange,
         handleAvoidCrowdsToggle, handleAvoidNoiseToggle, handlePointClickCostsToggle,
         // OSM city navigation

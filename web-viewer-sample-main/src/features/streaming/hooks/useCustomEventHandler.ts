@@ -200,6 +200,20 @@ export function useCustomEventHandler(setters: EventStateSetters) {
             }
         }
 
+        if (event.event_type === 'poiTeleportResult') {
+            if (event.payload?.success) {
+                const primPath = event.payload?.primPath || '';
+                const label = primPath ? primPath.replace(/^.*\//, '') : 'location';
+                playTriggerSound('arrival');
+                if (triggerZoneTimerRef.current) window.clearTimeout(triggerZoneTimerRef.current);
+                setTriggerZoneNotification({ message: `Teleported to ${label}`, zoneType: 'navigation_arrival' });
+                triggerZoneTimerRef.current = window.setTimeout(() => {
+                    setTriggerZoneNotification(null);
+                    triggerZoneTimerRef.current = null;
+                }, 5000);
+            }
+        }
+
         if (event.event_type === 'seatLayoutChanged') {
             if (event.payload?.success) {
                 setSeatingLayout(event.payload.variant);

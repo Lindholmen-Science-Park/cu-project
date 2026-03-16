@@ -43,6 +43,7 @@ interface RestroomWidgetProps {
     onItemClick: (primPath: string, itemKey: string) => void;
     onMoveStart: () => void;
     onMoveStop: () => void;
+    onTeleport?: (primPath: string, itemKey: string) => void;
     onFilterChange: (filters: string[]) => void;
     avoidCrowds: boolean;
     avoidNoise: boolean;
@@ -52,7 +53,7 @@ interface RestroomWidgetProps {
 
 const RestroomWidget: React.FC<RestroomWidgetProps> = ({
     results, activeRouteId, movingToId,
-    onClose, onRefresh, onItemClick, onMoveStart, onMoveStop,
+    onClose, onRefresh, onItemClick, onMoveStart, onMoveStop, onTeleport,
     onFilterChange, avoidCrowds, avoidNoise, onAvoidCrowdsToggle, onAvoidNoiseToggle,
 }) => {
     const [activeFilters, setActiveFilters] = useState<string[]>([]);
@@ -143,6 +144,7 @@ const RestroomWidget: React.FC<RestroomWidgetProps> = ({
             onItemClick={onItemClick}
             onMoveStart={onMoveStart}
             onMoveStop={onMoveStop}
+            onTeleport={onTeleport}
             headerExtra={filterButtons}
             itemIcon={restroomIcon}
             itemLabel={restroomLabel}

@@ -43,7 +43,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
             import carb
             from younite.messaging_core_extension.message_utils import normalize_event_payload, register_outbound_events
 
-            register_outbound_events(["seatNavigateResult", "seatTeleportResult", "seatLayoutChanged"])
+            register_outbound_events(["seatNavigateResult", "seatTeleportResult", "seatLayoutChanged", "poiTeleportResult"])
 
             ed = carb.eventdispatcher.get_eventdispatcher()
 
@@ -643,6 +643,52 @@ class NavMeshRouteExtension(omni.ext.IExt):
             _observe("routeMeasureSet", _on_route_measure_set)
             _observe("navmeshRoutesToExitsRequest", _on_routes_to_exits_request)
             _observe("navmeshRoutesToPoisRequest", _on_routes_to_pois_request)
+
+            # ── Generic POI teleport (exits, restrooms, kiosks, etc.) ──
+
+            def _on_poi_teleport(evt):
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                prim_path = str(payload.get("primPath") or payload.get("prim_path") or "").strip()
+                if not prim_path:
+                    return
+
+                try:
+                    import omni.usd
+                    from pxr import UsdGeom, Gf
+
+                    stage = omni.usd.get_context().get_stage()
+                    if not stage:
+                        raise RuntimeError("No USD stage")
+
+                    prim = stage.GetPrimAtPath(prim_path)
+                    if not prim or not prim.IsValid():
+                        raise RuntimeError(f"Prim not found: {prim_path}")
+
+                    xformable = UsdGeom.Xformable(prim)
+                    world_mtx = xformable.ComputeLocalToWorldTransform(0)
+                    pos = world_mtx.ExtractTranslation()
+
+                    from younite.usd_viewer_stage_core_extension.teleport_registry import get_teleport_service
+                    tp = get_teleport_service()
+                    if not tp:
+                        raise RuntimeError("TeleportService not available")
+
+                    ok = tp.teleport_to_coordinates(float(pos[0]), float(pos[1]), float(pos[2]))
+                    if not ok:
+                        raise RuntimeError("teleport_to_coordinates returned False")
+
+                    print(f"[navmesh_route] POI teleport to {prim_path} at ({pos[0]:.1f}, {pos[1]:.1f}, {pos[2]:.1f})")
+                    from younite.messaging_core_extension.message_utils import dispatch_to_events2
+                    dispatch_to_events2("poiTeleportResult", {"primPath": prim_path, "success": True})
+                except Exception as e:
+                    print(f"[navmesh_route] POI teleport failed: {e}")
+                    try:
+                        from younite.messaging_core_extension.message_utils import dispatch_to_events2
+                        dispatch_to_events2("poiTeleportResult", {"primPath": prim_path, "success": False, "error": str(e)})
+                    except Exception:
+                        pass
+
+            _observe("poiTeleport", _on_poi_teleport)
 
         except Exception as e:
             print(f"[navmesh_route] subscribe failed: {e}")

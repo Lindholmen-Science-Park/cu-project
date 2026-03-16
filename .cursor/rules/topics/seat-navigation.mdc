@@ -242,4 +242,10 @@ The seat widget includes **"Avoid crowds"** and **"Avoid noise"** toggle buttons
 | `navmesh_route_extension/services/kit_services/route_measure_service.py` | Distance + estimated time calculation (shared with spot routes) |
 | **Web frontend** | |
 | `StreamOnlyWindow.tsx` | State, handlers, event routing for seat nav + auto-move + variant query |
-| `UIControls.tsx` | Seat input, floating move button, layout variant selector, route measure display |
+| `UIControls.tsx` | Floating move button, layout variant selector, route measure display |
+| `SeatNavigateWidget.tsx` | Seat input, Go button, "Take Me There" teleport button, route measure |
+
+## Related
+
+- **Instant seat teleport** ("Take Me There" button, `seatTeleport` event): `.cursor/rules/topics/poi-teleport.mdc`
+- **Route measurement** (distance/time for walk paths): `.cursor/rules/topics/route-measurement.mdc`

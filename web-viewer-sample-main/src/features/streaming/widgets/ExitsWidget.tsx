@@ -11,6 +11,7 @@ interface ExitsWidgetProps {
     onExitClick: (exitRef: string, exitId: string) => void;
     onExitMoveStart: () => void;
     onExitMoveStop: () => void;
+    onTeleport?: (primPath: string, itemKey: string) => void;
 }
 
 function exitToPoiResult(r: ExitResult): PoiResult {
@@ -30,7 +31,7 @@ const exitIcon = (_r: PoiResult, i: number) => (i === 0 ? '\uD83D\uDFE2' : '\uD8
 
 const ExitsWidget: React.FC<ExitsWidgetProps> = ({
     results, activeExitRouteId, movingToExitId,
-    onClose, onRefresh, onExitClick, onExitMoveStart, onExitMoveStop,
+    onClose, onRefresh, onExitClick, onExitMoveStart, onExitMoveStop, onTeleport,
 }) => {
     const poiResults = useMemo(() => results.map(exitToPoiResult), [results]);
 
@@ -45,6 +46,7 @@ const ExitsWidget: React.FC<ExitsWidgetProps> = ({
             onItemClick={onExitClick}
             onMoveStart={onExitMoveStart}
             onMoveStop={onExitMoveStop}
+            onTeleport={onTeleport}
             itemIcon={exitIcon}
         />
     );
