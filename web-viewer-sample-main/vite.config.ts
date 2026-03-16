@@ -25,6 +25,7 @@ export default defineConfig({
         alias: {
             '@kit-avatars': resolve(__dirname, '../kit-app-template-main/source/data/Assets/Avatars'),
             '@kit-map-markers': resolve(__dirname, '../kit-app-template-main/source/data/map_markers'),
+            '@kit-videos': resolve(__dirname, '../kit-app-template-main/source/data/Assets/Videos'),
         },
     },
     server: {

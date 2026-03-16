@@ -3,6 +3,7 @@ import { sendMessage } from '../streamConstants';
 import { ControlMode } from '../../ui/UIControls';
 import { UiInteractionBoxesUpdate } from '../../ui/interactionBoxes/InteractionBoxesOverlay';
 import { AvatarChatConfig } from '../../ui/avatarChat/AvatarChatOverlay';
+import { VideoConfig } from '../../ui/videoPlayer/VideoPlayerOverlay';
 
 export function useControlHandlers() {
     const [controlMode, setControlMode] = useState<ControlMode>('pointClick');
@@ -21,6 +22,9 @@ export function useControlHandlers() {
     const triggerZoneTimerRef = useRef<number | null>(null);
     const [avatarChatOpen, setAvatarChatOpen] = useState(false);
     const [avatarChatConfig, setAvatarChatConfig] = useState<AvatarChatConfig | null>(null);
+    const [videoPlayerOpen, setVideoPlayerOpen] = useState(false);
+    const [videoPlayerConfig, setVideoPlayerConfig] = useState<VideoConfig | null>(null);
+    const [videoList, setVideoList] = useState<VideoConfig[]>([]);
 
     const handleControlModeChange = useCallback((mode: ControlMode) => {
         if (mode === controlMode) return;
@@ -98,6 +102,26 @@ export function useControlHandlers() {
         }
     }, [maintenanceBotsActive]);
 
+    const handlePlayVideo = useCallback((video?: VideoConfig) => {
+        const target = video || videoList[0];
+        if (!target) {
+            sendMessage('videoListRequest', {});
+            return;
+        }
+        setVideoPlayerConfig(target);
+        setVideoPlayerOpen(true);
+    }, [videoList]);
+
+    const handleVideoClose = useCallback(() => {
+        setVideoPlayerOpen(false);
+        setVideoPlayerConfig(null);
+    }, []);
+
+    const handleVideoComplete = useCallback((_config: VideoConfig) => {
+        setVideoPlayerOpen(false);
+        setVideoPlayerConfig(null);
+    }, []);
+
     const cleanupTimers = useCallback(() => {
         if (triggerZoneTimerRef.current) {
             window.clearTimeout(triggerZoneTimerRef.current);
@@ -120,6 +144,9 @@ export function useControlHandlers() {
         triggerZoneTimerRef,
         avatarChatOpen, setAvatarChatOpen,
         avatarChatConfig, setAvatarChatConfig,
+        videoPlayerOpen, setVideoPlayerOpen,
+        videoPlayerConfig, setVideoPlayerConfig,
+        videoList, setVideoList,
         // Handlers
         handleControlModeChange,
         handleMarkerPlacementToggle, handleIncidentPlacementToggle,
@@ -127,6 +154,7 @@ export function useControlHandlers() {
         handleAddIncidentClick, handleIncidentClickConsumed,
         handlePoiMarkersToggle, handlePeopleToggle,
         handleNpcTestToggle, handleMaintenanceBotsToggle,
+        handlePlayVideo, handleVideoClose, handleVideoComplete,
         cleanupTimers,
     };
 }

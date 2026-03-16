@@ -20,7 +20,7 @@ import WeatherWidget from '../environment/WeatherWidget';
 import EnvironmentalLightWidget from '../environment/EnvironmentalLightWidget';
 import { InteractionBoxesOverlay } from '../ui/interactionBoxes/InteractionBoxesOverlay';
 
-import { FIXED_CAMERAS } from './streamConstants';
+import { FIXED_CAMERAS, sendMessage } from './streamConstants';
 import ExitsWidget from './widgets/ExitsWidget';
 import RestroomWidget from './widgets/RestroomWidget';
 import SeatNavigateWidget from './widgets/SeatNavigateWidget';
@@ -41,6 +41,7 @@ import { useJoystickHandlers } from './hooks/useJoystickHandlers';
 import { useInteractionActions } from './hooks/useInteractionActions';
 import AvatarChatOverlay from '../ui/avatarChat/AvatarChatOverlay';
 import type { AvatarChatConfig } from '../ui/avatarChat/AvatarChatOverlay';
+import VideoPlayerOverlay from '../ui/videoPlayer/VideoPlayerOverlay';
 import WelcomeAvatarOverlay from '../ui/welcomeAvatar/WelcomeAvatarOverlay';
 import CUControls from '../cu/CUControls';
 import { useAppMode } from '../../context/AppModeContext';
@@ -89,6 +90,27 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         return () => { interactionActions.unregister('avatarChat.open'); };
     }, [interactionActions, ctrl.setAvatarChatConfig, ctrl.setAvatarChatOpen]);
 
+    // Request video catalog from Kit once the scene is loaded
+    useEffect(() => {
+        if (stream.streamReady && !stream.sceneLoading) {
+            sendMessage('videoListRequest', {});
+        }
+    }, [stream.streamReady, stream.sceneLoading]);
+
+    useEffect(() => {
+        interactionActions.register('video.open', (_interactableId: string, payload: any) => {
+            ctrl.handlePlayVideo({
+                id: String(payload.videoId || payload.id || ''),
+                title: String(payload.title || 'Video'),
+                description: payload.description ? String(payload.description) : undefined,
+                source: String(payload.source || ''),
+                durationSeconds: payload.durationSeconds ? Number(payload.durationSeconds) : undefined,
+                onCompleteAction: payload.onCompleteAction || undefined,
+            });
+        });
+        return () => { interactionActions.unregister('video.open'); };
+    }, [interactionActions, ctrl.handlePlayVideo]);
+
     // ── Custom event handler (dispatches Kit events to all state setters) ──
     const events = useCustomEventHandler({
         setNavmeshActive: nav.setNavmeshActive,
@@ -133,6 +155,9 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         sceneLoadingRef: stream.sceneLoadingRef,
         navigationSpotsRef: nav.navigationSpotsRef,
         setOsmRouteInfo: nav.setOsmRouteInfo,
+        setVideoList: ctrl.setVideoList,
+        setVideoPlayerOpen: ctrl.setVideoPlayerOpen,
+        setVideoPlayerConfig: ctrl.setVideoPlayerConfig,
         dispatchInteractionAction: interactionActions.dispatch,
     });
 
@@ -363,6 +388,15 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     />
                 )}
 
+                {/* Video player overlay */}
+                {ctrl.videoPlayerOpen && ctrl.videoPlayerConfig && (
+                    <VideoPlayerOverlay
+                        config={ctrl.videoPlayerConfig}
+                        onClose={ctrl.handleVideoClose}
+                        onComplete={ctrl.handleVideoComplete}
+                    />
+                )}
+
                 {/* Trigger zone notification toast */}
                 {ctrl.triggerZoneNotification && (
                     <TriggerZoneToast
@@ -476,6 +510,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                             soundCosts={env.soundCosts}
                             onSoundCostChange={env.handleSoundCostChange}
                             onOpenSoundCostWidget={() => env.setSoundCostWidgetOpen(true)}
+                            onPlayVideo={ctrl.handlePlayVideo}
                         />
 
                         <JoystickWidget isVisible={stream.streamReady && ctrl.controlMode === 'joystick'} position="left" onJoystickChange={joystick.handleJoystickChange} />

@@ -1,0 +1,156 @@
+---
+description: Video playback — pre-rendered video overlay, Kit video catalog, interaction-driven triggers, mobile-first player. Read when working on video, media playback, or video trigger features.
+---
+
+# Video Playback
+
+Fullscreen HTML5 video overlay on top of the streaming app. The stream continues running underneath; after the video the user returns to the scene. Video catalog is managed Kit-side; the frontend resolves sources and plays them client-side.
+
+**Extension**: `younite.video_extension`
+**Frontend**: `VideoPlayerOverlay.tsx` + `.css`, state in `useControlHandlers`, events in `useCustomEventHandler`
+**Depends on**: `younite.messaging_core_extension`
+
+## Architecture
+
+```
+Kit (video catalog)  ──videoListSync──▶  Frontend (video list state)
+                     ◀──videoListRequest──
+                     ──videoOpen──▶       Frontend (opens player overlay)
+                     ◀──videoPlaybackEvent──  (opened / ended / closed)
+```
+
+- Kit holds the **source of truth** for which videos are available (catalog in `_DEFAULT_VIDEOS`, future: JSON config or DB).
+- Frontend requests the catalog on scene load (`videoListRequest`), receives it via `videoListSync`.
+- Kit can also push `videoOpen` to tell the frontend to play a specific video (for trigger boxes / interactions).
+- Frontend notifies Kit of playback lifecycle via `videoPlaybackEvent` (for analytics / post-video actions).
+
+## Video source resolution
+
+`VideoPlayerOverlay` resolves `source` strings in this order:
+
+1. **Full URL** (`http://` / `https://`) — used as-is (future: S3/CDN)
+2. **Filename** — resolved via Vite alias `@kit-videos` → `source/data/Assets/Videos/`
+
+The Vite alias is defined in `web-viewer-sample-main/vite.config.ts` and the `server.fs.allow` includes the Kit data path. Videos are discovered at build time via `import.meta.glob('@kit-videos/*.{mp4,webm,ogg}')`.
+
+## Messaging contracts
+
+### Inbound (web → Kit)
+
+| Event | Payload | Purpose |
+|-------|---------|---------|
+| `videoListRequest` | `{}` | Frontend asks for the video catalog |
+| `videoPlaybackEvent` | `{ videoId, action }` | Playback lifecycle notification (`opened`, `ended`, `closed`) |
+
+### Outbound (Kit → web)
+
+| Event | Payload | Purpose |
+|-------|---------|---------|
+| `videoListSync` | `{ videos: VideoConfig[] }` | Full video catalog |
+| `videoOpen` | `VideoConfig` fields | Push-open a video from Kit (trigger boxes, interactions) |
+
+Both outbound events are registered in `messaging_core_extension/extension.py`.
+
+## VideoConfig schema
+
+```typescript
+interface VideoConfig {
+    id: string;
+    title: string;
+    description?: string;
+    source: string;            // filename or full URL
+    durationSeconds?: number;
+    onCompleteAction?: {       // future: post-video teleport, etc.
+        type: string;
+        payload: Record<string, any>;
+    };
+}
+```
+
+## Frontend components
+
+### VideoPlayerOverlay
+
+- Fullscreen overlay (`z-index: 10000`) with dark backdrop
+- `object-fit: contain` — video always shown in full, letterboxed on mobile
+- Auto-hiding controls (show on mouse move / tap, hide after 3 s during playback)
+- Keyboard: `Esc` = close, `Space` / `k` = play/pause
+- Disables player movement input while open (`movementInputControl`)
+- Backdrop click = close
+
+### State (useControlHandlers)
+
+| State | Type | Purpose |
+|-------|------|---------|
+| `videoPlayerOpen` | `boolean` | Whether the overlay is shown |
+| `videoPlayerConfig` | `VideoConfig \| null` | Currently playing video |
+| `videoList` | `VideoConfig[]` | Catalog received from Kit |
+
+Handlers: `handlePlayVideo(video?)`, `handleVideoClose()`, `handleVideoComplete(config)`
+
+### Event handling (useCustomEventHandler)
+
+- `videoListSync` → updates `videoList`
+- `videoOpen` → sets `videoPlayerConfig` + opens overlay
+
+### Interaction action registry
+
+`video.open` is registered in `StreamOnlyWindow.tsx` via `useInteractionActions`. Trigger boxes in `interactions.json` can open videos using:
+
+```json
+{
+    "behaviors": [
+        {
+            "type": "action",
+            "action": "video.open",
+            "payload": {
+                "videoId": "test_video_01",
+                "title": "Welcome to the Arena",
+                "source": "test_video.mp4"
+            }
+        }
+    ]
+}
+```
+
+## Menu entry
+
+Hamburger menu → **Media** → **Play Video**. The Media category is a top-level entry for future media features.
+
+## Adding a new video
+
+1. Place the video file in `source/data/Assets/Videos/` (`.mp4`, `.webm`, or `.ogg`)
+2. Add an entry to `_DEFAULT_VIDEOS` in `younite.video_extension/extension.py`:
+   ```python
+   {
+       "id": "my_video",
+       "title": "My Video Title",
+       "description": "Optional description",
+       "source": "my_video.mp4",
+       "durationSeconds": 45,
+   }
+   ```
+3. The frontend will pick it up on next `videoListRequest` (scene load or manual request)
+
+For external URLs (S3, CDN), set `source` to the full URL — no local file needed.
+
+## Key files
+
+| File | Purpose |
+|------|---------|
+| `younite.video_extension/extension.py` | Kit extension: video catalog, event handlers |
+| `VideoPlayerOverlay.tsx` + `.css` | Fullscreen video player overlay |
+| `useControlHandlers.ts` | Video state + handlers |
+| `useCustomEventHandler.ts` | `videoListSync` / `videoOpen` event handling |
+| `UIControls.tsx` | Media → Play Video menu entry |
+| `StreamOnlyWindow.tsx` | Wiring: overlay render, `video.open` action, catalog request on load |
+| `vite.config.ts` | `@kit-videos` alias |
+| `source/data/Assets/Videos/` | Video file storage |
+
+## Future extensions
+
+- **Trigger-box videos**: Add `video.open` behavior to `interactions.json` entries with proximity or click triggers
+- **Post-video teleport**: Use `onCompleteAction` with `{ type: "teleport", payload: { primPath: "..." } }` — wire `handleVideoComplete` to `TeleportService`
+- **Video catalog from JSON**: Replace `_DEFAULT_VIDEOS` with a `videos.json` file (hot-reloaded like `interactions.json`)
+- **S3/CDN sources**: Set `source` to full URL; `resolveVideoSource()` already passes URLs through unchanged
+- **Video dialog prompt**: Before playing, show a confirmation dialog (e.g. triggered by proximity) — add a `videoPrompt` UI style or use the existing interaction overlay system

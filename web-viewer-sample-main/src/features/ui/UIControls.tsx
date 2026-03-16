@@ -179,6 +179,8 @@ export interface UIControlsProps {
     soundCosts?: Record<string, number>;
     onSoundCostChange?: (areaName: string, cost: number) => void;
     onOpenSoundCostWidget?: () => void;
+    // Video playback
+    onPlayVideo?: () => void;
     // Camera Depth Capture
     cameraDepthStatus?: 'idle' | 'capturing' | 'done' | 'detecting' | 'obstacles_done' | 'error';
     cameraDepthPointCount?: number;
@@ -285,6 +287,7 @@ const UIControls: React.FC<UIControlsProps> = ({
     onCameraDepthClear,
     onCameraDepthTogglePoints,
     onCameraDepthToggleAreas,
+    onPlayVideo,
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [activeSubmenu, setActiveSubmenu] = useState<string | null>(null);
@@ -341,6 +344,7 @@ const UIControls: React.FC<UIControlsProps> = ({
                                     { id: 'sound', label: 'Sound', icon: '🔊' },
                                     { id: 'navigation', label: 'Navigation', icon: '🗺️' },
                                     { id: 'scene', label: 'Scene', icon: '🏙️' },
+                                    { id: 'media', label: 'Media', icon: '🎬' },
                                     { id: 'simulation', label: 'Simulation', icon: '👥' },
                                     { id: 'tools', label: 'Tools', icon: '🛠️' },
                                 ].map((cat) => (
@@ -576,6 +580,24 @@ const UIControls: React.FC<UIControlsProps> = ({
                                     ))}
                                 </div>
                             </>)}
+                        </div>
+                        )}
+
+                        {/* ── SUBMENU: MEDIA ── */}
+                        {activeSubmenu === 'media' && (
+                        <div className="controls-submenu">
+                            <button className="controls-submenu-back" onClick={() => setActiveSubmenu(null)}>‹ Back</button>
+                            <h3 className="controls-menu-title">Media</h3>
+
+                            <h4 className="controls-subtitle">Video</h4>
+                            <div className="controls-menu-buttons">
+                                {onPlayVideo && (
+                                    <button className="controls-menu-button" onClick={() => { onPlayVideo(); setIsMenuOpen(false); setActiveSubmenu(null); }}>
+                                        <div className="controls-button-icon">▶️</div><span>Play Video</span>
+                                    </button>
+                                )}
+                            </div>
+                            <p className="controls-menu-hint">Play pre-rendered video content on top of the scene.</p>
                         </div>
                         )}
 
