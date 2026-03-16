@@ -11,7 +11,6 @@ over "World"
         custom float time:current = 14.009137
         custom float weather:cloud_coverage = 0
         custom bool weather:cumulus_enabled = 1
-        custom float weather:haze = 0
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
         double3 xformOp:translate = (-3134.3314475767547, -2.02817318495363e-10, -1891.5997795118928)
@@ -94,7 +93,6 @@ over "World"
                         float inputs:DayOfYear = 100
                         float inputs:Declination = 7.9998345
                         float inputs:Elevation = 40.139137
-                        float inputs:Haze = 0
                         float inputs:Latitude = 51.426
                         float inputs:Longitude = -0.985
                         float inputs:NorthOrientation = 0

@@ -59,7 +59,16 @@ class PeopleToggleExtension(omni.ext.IExt):
                 return show_hide(PEOPLE_PRIM_PATH, visible, Priority.HIGH, source="people_toggle")
 
             def _set_traffic_visibility(visible: bool):
-                """Hide or show the entire traffic people group."""
+                """Hide or show the entire traffic people group (no-op if prim missing)."""
+                try:
+                    stage = omni.usd.get_context().get_stage()
+                    if not stage:
+                        return
+                    prim = stage.GetPrimAtPath(TRAFFIC_PEOPLE_PRIM_PATH)
+                    if not prim or not prim.IsValid():
+                        return
+                except Exception:
+                    return
                 show_hide(TRAFFIC_PEOPLE_PRIM_PATH, visible, Priority.HIGH, source="people_toggle")
 
             def _set_traffic_density(density: float, max_density: float):

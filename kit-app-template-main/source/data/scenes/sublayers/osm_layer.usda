@@ -3,7 +3,7 @@
 over "World"
 {
     def "OSM_Roads" (
-        references = @../../osm/gothenburg_roads.usda@</OSM_Roads>
+        payload = @../../osm/gothenburg_roads.usda@</OSM_Roads>
     )
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)

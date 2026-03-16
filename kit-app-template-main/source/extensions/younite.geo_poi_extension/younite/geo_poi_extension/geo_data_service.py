@@ -180,6 +180,8 @@ class GeoDataService:
             return False
 
     def clear_pois(self):
+        if not self._loaded_pois:
+            return
         try:
             stage = omni.usd.get_context().get_stage()
             if not stage:
@@ -188,7 +190,8 @@ class GeoDataService:
                 prim = stage.GetPrimAtPath(poi_path)
                 if prim and prim.IsValid():
                     stage.RemovePrim(poi_path)
+            count = len(self._loaded_pois)
             self._loaded_pois.clear()
-            print("[GEO_DATA] Cleared all POI markers")
+            print(f"[GEO_DATA] Cleared {count} POI markers")
         except Exception as e:
             print(f"[GEO_DATA] Error clearing POIs: {e}")

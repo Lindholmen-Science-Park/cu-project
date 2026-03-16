@@ -361,30 +361,13 @@ suppressUJITSOWarnings = true
 suppressNVMLWarnings = true
 suppressArchitectureWarnings = true
 
-# MDL compiler warning suppression  
-[settings.exts."rtx.neuraylib.plugin"]
-# Note: ProceduralSky.mdl warnings are from external Omniverse asset and cannot be suppressed
-# These are harmless compilation warnings about unused functions
-logLevel = "error"  # Only log errors, suppress warnings where possible
-
-# UJITSO warning suppression
-[settings.exts."rtx.materialdb.plugin"]
-suppressUJITSOWarnings = true  # Suppress UJITSO agent warnings
-logLevel = "error"  # Only log errors, not warnings
-
-[settings.exts."omni.hydra"]
-suppressUJITSOWarnings = true  # Suppress UJITSO agent warnings
-logLevel = "error"  # Only log errors, not warnings
-
-[settings.exts."gpu.foundation.plugin"]
-suppressUJITSOWarnings = true  # Suppress UJITSO agent warnings
-suppressArchitectureWarnings = true  # Suppress device architecture warnings
-logLevel = "error"  # Only log errors, not warnings
-
-# GPU warning suppression
-[settings.exts."carb.cudainterop.plugin"]
-suppressNVMLWarnings = true  # Suppress NVML device warnings
-logLevel = "error"  # Only log errors, not warnings
+# Per-channel log level filtering (Carb native plugins)
+[settings.log.channels]
+"rtx.neuraylib.plugin" = "error"
+"omni.rtx.materials" = "error"
+"gpu.foundation.plugin" = "error"
+"rtx.materialdb.plugin" = "error"
+"carb.cudainterop.plugin" = "error"
 
 [settings.exts."omni.kit.livestream.app"]
 primaryStream.enableEventTracing = true
