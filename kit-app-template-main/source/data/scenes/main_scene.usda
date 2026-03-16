@@ -114,6 +114,7 @@
     endTimeCode = 378
     metersPerUnit = 0.01
     subLayers = [
+        @./sublayers/video_stream_trigger_layer.usda@,
         @./sublayers/restroom_layer.usda@,
         @./sublayers/sensor_layer.usda@,
         @./sublayers/material_edit_layer.usda@,
