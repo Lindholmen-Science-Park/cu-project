@@ -228,6 +228,8 @@ maxFramesInFlight = 2
 
 [settings.rtx-transient]
 dlssg.enabled=false  # Frame Generation OFF — interpolated frames add artifacts on procedural sky when stationary
+dlss.enabled = true   # DLSS Super Resolution — renders at lower internal res, AI-upscales via Tensor Cores
+dlss.mode = 2         # 2 = Quality (67% internal res); 1 = Balanced (58%); 0 = MaxPerformance (50%)
 scenedb.forceMaxTLASInstancesLimit = 500000  # Increased TLAS instances
 scenedb.instanceBudget = 250000  # Increased scene database instances
 
