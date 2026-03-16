@@ -221,7 +221,7 @@ active = "rtx"
 enabled = "rtx"
 # By default rtx is setup to be mgpu but in some context you might want to run on
 # a single gpu if so set this setting to false
-multiGpu.enabled = true
+multiGpu.enabled = false  # Single GPU — disables unused multi-GPU sync overhead
 
 [settings.rendergraph]
 maxFramesInFlight = 2
@@ -230,6 +230,7 @@ maxFramesInFlight = 2
 dlssg.enabled=false  # Frame Generation OFF — interpolated frames add artifacts on procedural sky when stationary
 dlss.enabled = true   # DLSS Super Resolution — renders at lower internal res, AI-upscales via Tensor Cores
 dlss.mode = 2         # 2 = Quality (67% internal res); 1 = Balanced (58%); 0 = MaxPerformance (50%)
+ecoMode.enabled = true  # Throttle GPU when scene is truly static — saves thermal headroom for active moments
 scenedb.forceMaxTLASInstancesLimit = 500000  # Increased TLAS instances
 scenedb.instanceBudget = 250000  # Increased scene database instances
 
@@ -238,13 +239,14 @@ scenedb.instanceBudget = 250000  # Increased scene database instances
 geometrystreaming.instanceBudget = 500000  # Max instances to render
 
 [settings.rtx.post]
-aa.op = 1  # FXAA (spatial only) — no temporal jitter, prevents progressive noise on procedural sky
+aa.op = 0  # AA disabled — DLSS Super Resolution includes temporal anti-aliasing; FXAA on top blurs the upscaled output
 tonemap.ditherStrength = 0.0  # Disable tonemap dithering — causes visible stippling on smooth sky gradients
 tvNoise.enabled = false
 filmGrain.enabled = false
 
 [settings.rtx]
 verifyDriverVersion.enabled = false
+reflections.maxBounces = 1  # Single bounce — saves significant ray cost with many lights; no visible difference in streamed output
 
 [settings.rtx.domeLight]
 upperLowerStrategy = 4  # Approximated IBL — artifact-free in real-time mode (default 0 causes sampling noise on sky)
@@ -333,7 +335,7 @@ fogColor = [0.75, 0.75, 0.75]
 fogColorIntensity = 0.0  # Start at 0 intensity
 
 [settings.app.rendergraph]
-maxFramesInFlight = 3  # Allow more frames in flight for streaming
+maxFramesInFlight = 2  # Match rendergraph setting — lower = less input latency for interactive streaming
 
 
 [settings.exts."omni.kit.livestream.webrtc"]
