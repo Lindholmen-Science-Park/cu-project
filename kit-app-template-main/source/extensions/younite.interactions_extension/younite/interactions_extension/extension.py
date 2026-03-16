@@ -400,8 +400,10 @@ class InteractionsExtension(omni.ext.IExt):
     def _load_v2(self, raw: dict, scene_candidates: set) -> None:
         def _scene_match(entry: dict) -> bool:
             s = entry.get("scene", None)
-            if s is None or str(s).strip() == "":
+            if s is None or (isinstance(s, str) and s.strip() == ""):
                 return True
+            if isinstance(s, list):
+                return any(str(v) in scene_candidates for v in s)
             return str(s) in scene_candidates
 
         all_points = []
@@ -530,8 +532,10 @@ class InteractionsExtension(omni.ext.IExt):
     def _load_v1(self, raw: dict, scene_candidates: set) -> None:
         def _scene_match(entry: dict) -> bool:
             s = entry.get("scene", None)
-            if s is None or str(s).strip() == "":
+            if s is None or (isinstance(s, str) and s.strip() == ""):
                 return True
+            if isinstance(s, list):
+                return any(str(v) in scene_candidates for v in s)
             return str(s) in scene_candidates
 
         projectable = []

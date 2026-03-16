@@ -10,7 +10,6 @@ category = "Feature"
 "younite.messaging_core_extension" = {}
 "younite.picking_extension" = {}
 "younite.geo_poi_extension" = {}
-"younite.payload_orchestrator_core_extension" = {}
 "younite.usd_viewer_stage_core_extension" = {}
 
 [[python.module]]

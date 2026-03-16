@@ -12,7 +12,7 @@ alwaysApply: false
 City-scale macro navigation using OpenStreetMap road data. Separate from the NavMesh system (which handles local/indoor pathfinding). Designed for walk/wheelchair mode — calculates shortest-path routes between a clicked point and a POI destination, visualized as a BasisCurves line in bird's-eye view.
 
 **Extension**: `younite.osm_navigation_extension` (order 1210)
-**Depends on**: `younite.messaging_core_extension`, `younite.picking_extension`, `younite.geo_poi_extension`, `younite.payload_orchestrator_core_extension`, `younite.usd_viewer_stage_core_extension`
+**Depends on**: `younite.messaging_core_extension`, `younite.picking_extension`, `younite.geo_poi_extension`, `younite.usd_viewer_stage_core_extension`
 
 ## Data pipeline (offline)
 
@@ -77,9 +77,10 @@ Y offsets stagger categories to prevent z-fighting. An additional 50 cm hover pr
 
 ### Scene integration
 
-Roads are brought into the scene via sublayer with a **payload** arc (not a reference — allows load/unload):
-- `source/data/scenes/sublayers/osm_layer.usda` payloads `gothenburg_roads.usda` as `/World/OSM_Roads`
-- `osm_layer.usda` is a sublayer of `main_scene.usda`
+Roads are in the scene composition but **deactivated** by default (`active = false`):
+- `source/data/scenes/sublayers/osm_layer.usda` is a sublayer of `main_scene.usda`
+- `/World/OSM_Roads` has `active = false` — composed but not traversed/rendered at startup
+- The extension calls `prim.SetActive(True/False)` to toggle on demand
 - With terrain-baked roads, the prim translate is `(0, 0, 0)` — roads are already in world space
 
 ## Graph data (`gothenburg_graph.json`)
@@ -135,16 +136,16 @@ Orchestrates the full flow: loads graph + POIs, listens for events, calculates r
 **Startup:**
 1. Creates `OsmGraphService` instance (does **not** load the graph — deferred to first use)
 2. Subscribes to events
-3. **Unloads** `/World/OSM_Roads` payload via orchestrator (unloaded by default to save memory)
-4. Graph (~81k nodes) and POIs are **not** loaded at startup — both lazy-load on first `osmNavigateSetPoi` event (when user selects a POI in the city navigate widget). By that point `GeoCoordinateService` is always ready.
+3. Nothing else — roads are not in the scene, graph is not loaded, POIs are not converted
+4. Graph (~81k nodes) and POIs lazy-load on first `osmNavigateSetPoi` event (when user selects a POI in the city navigate widget)
 
-**Payload management:**
-- Road network (`/World/OSM_Roads`) is a **USD payload** (not a reference) — **unloaded by default** on startup to save memory
-- Route calculation does **not** auto-load the road network — only the cyan route line appears over the terrain
-- Road network is loaded/shown independently via "Show road map" / "Hide road map" button in the widget
-- **Unloaded** when route is cleared or widget is closed (frees memory)
-- Uses `younite.payload_orchestrator_core_extension` convenience helpers (`load_prim`, `unload_prim`, `show` with `Priority.HIGH`); on load, uses `load_prim` callback to chain `show` after loading completes
-- Internal `_map_visible` flag tracks current load/visibility state
+**Road network management (active/inactive):**
+- Road network (`/World/OSM_Roads`) is `active = false` in the USD layer — composed but not rendered at startup
+- The extension calls `prim.SetActive(True)` when the user toggles the road map on
+- Calls `prim.SetActive(False)` when toggling off, clearing the route, or closing the widget
+- Route calculation does **not** auto-activate the road network — only the cyan route line appears over the terrain
+- No payload orchestrator involvement — `SetActive()` is a direct USD call
+- Internal `_map_visible` flag tracks current state
 
 **Prim offset compensation:**
 The `/World/OSM_Roads` prim may have a USD translate. The extension reads this translate at route-calculation time via `_get_roads_offset()` and applies it:
@@ -174,8 +175,8 @@ With terrain-baked roads, the translate is `(0, 0, 0)` and offset compensation i
 | Event | Direction | Payload | Purpose |
 |---|---|---|---|
 | `osmNavigateSetPoi` | Web → Kit | `{ poiId: string }` | Set destination POI |
-| `osmNavigateClear` | Web → Kit | `{}` | Clear route and unload road network |
-| `osmNavigateToggleMap` | Web → Kit | `{ visible: bool }` | Load+show / unload road network |
+| `osmNavigateClear` | Web → Kit | `{}` | Clear route and deactivate road network |
+| `osmNavigateToggleMap` | Web → Kit | `{ visible: bool }` | Activate / deactivate road network prim |
 | `younite.pick.result` | Kit internal | `{ intent: "osmNavigate", hit: { world: {x,y,z} } }` | Click position for route start |
 | `osmRouteResult` | Kit → Web | `{ success, distanceMeters, estimatedTimeSeconds, poiId }` | Route calculation result |
 

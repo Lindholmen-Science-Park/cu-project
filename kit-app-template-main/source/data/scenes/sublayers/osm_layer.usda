@@ -3,6 +3,7 @@
 over "World"
 {
     def "OSM_Roads" (
+        active = false
         payload = @../../osm/gothenburg_roads.usda@</OSM_Roads>
     )
     {

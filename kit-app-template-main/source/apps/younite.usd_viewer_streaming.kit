@@ -363,9 +363,12 @@ suppressNVMLWarnings = true
 suppressArchitectureWarnings = true
 
 # Per-channel log level filtering (Carb native plugins)
+# Suppresses harmless startup warnings from NVIDIA's remote CumulusLight/ProceduralSky
+# MDL assets and Fabric scene-delegate incompatibilities.
 [settings.log.channels]
 "rtx.neuraylib.plugin" = "error"
 "omni.rtx.materials" = "error"
+"omni.fabric.plugin" = "error"
 "gpu.foundation.plugin" = "error"
 "rtx.materialdb.plugin" = "error"
 "carb.cudainterop.plugin" = "error"

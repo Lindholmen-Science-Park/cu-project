@@ -1,8 +1,6 @@
 import omni.ext
 import omni.usd
 
-from younite.payload_orchestrator_core_extension import show, hide, load_prim, unload_prim, Priority
-
 from .osm_graph_service import OsmGraphService
 from . import osm_route_drawer
 
@@ -25,8 +23,6 @@ class OsmNavigationExtension(omni.ext.IExt):
 
         self._subscribe()
 
-        unload_prim(_OSM_ROADS_PRIM, Priority.HIGH, source=_SRC)
-
         print("[OSM Nav] Extension started (graph deferred)")
 
     def _ensure_graph(self) -> bool:
@@ -35,6 +31,22 @@ class OsmNavigationExtension(omni.ext.IExt):
             return True
         self._graph.load()
         return self._graph.is_loaded
+
+    # ------------------------------------------------------------------
+    # Roads activation — prim is active=false in USD, activated on demand
+    # ------------------------------------------------------------------
+
+    def _set_roads_active(self, active: bool):
+        try:
+            stage = omni.usd.get_context().get_stage()
+            if not stage:
+                return
+            prim = stage.GetPrimAtPath(_OSM_ROADS_PRIM)
+            if not prim or not prim.IsValid():
+                return
+            prim.SetActive(active)
+        except Exception as e:
+            print(f"[OSM Nav] Failed to {'activate' if active else 'deactivate'} roads: {e}")
 
     # ------------------------------------------------------------------
     # POI loading (from geo_data json, same source as geo_poi_extension)
@@ -150,7 +162,7 @@ class OsmNavigationExtension(omni.ext.IExt):
                     osm_route_drawer.clear_route(stage)
                 if self._map_visible:
                     self._map_visible = False
-                    unload_prim(_OSM_ROADS_PRIM, Priority.HIGH, source=_SRC)
+                    self._set_roads_active(False)
                 print("[OSM Nav] Route cleared")
 
             def _on_toggle_map(evt):
@@ -159,12 +171,8 @@ class OsmNavigationExtension(omni.ext.IExt):
                 )
                 visible = bool(payload.get("visible", not self._map_visible))
                 self._map_visible = visible
-                if visible:
-                    load_prim(_OSM_ROADS_PRIM, Priority.HIGH, source=_SRC,
-                              callback=lambda _rid, ok: show(_OSM_ROADS_PRIM, Priority.HIGH, source=_SRC) if ok else None)
-                else:
-                    unload_prim(_OSM_ROADS_PRIM, Priority.HIGH, source=_SRC)
-                print(f"[OSM Nav] Road map {'loaded+shown' if visible else 'unloaded'}")
+                self._set_roads_active(visible)
+                print(f"[OSM Nav] Road map {'activated' if visible else 'deactivated'}")
 
             def _on_pick_result(evt):
                 payload = normalize_event_payload(
@@ -205,7 +213,7 @@ class OsmNavigationExtension(omni.ext.IExt):
     def _get_roads_offset(self) -> tuple[float, float, float]:
         """Read the translate on /World/OSM_Roads so graph coords map to world coords."""
         try:
-            from pxr import UsdGeom, Gf
+            from pxr import UsdGeom
             stage = omni.usd.get_context().get_stage()
             if not stage:
                 return (0.0, 0.0, 0.0)
@@ -237,9 +245,7 @@ class OsmNavigationExtension(omni.ext.IExt):
 
         ox, _, oz = self._get_roads_offset()
 
-        # Click coords are in world space — subtract prim offset to get graph space
         start_node = self._graph.nearest_node(start_x - ox, start_z - oz)
-        # POI coords are in the same space as the graph (both use scene coordinates)
         end_node = self._graph.nearest_node(dest_x, dest_z)
 
         if not start_node or not end_node:
