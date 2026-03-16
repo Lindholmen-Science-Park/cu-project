@@ -270,14 +270,21 @@ enableAnonymousData = true
 enableAnonymousAppName = true
 
 [settings.UJITSO]
-# UJITSO supports loading cached representations of assets.
-# These settings controls what is loaded from cache and where from.
-enabled = true	# Enable or disable the use of UJITSO cache.
-textures = true
-geometry = true
-materials = true
-datastore.localCachePath=""	# The absolute path to the root directory containing cached assets.
-readCacheWithAssetRoot=""	# The absolute path to the root directory containing the original non-cached assets.
+# UJITSO disabled — no agent available in current setup.
+# Re-enable when UJITSO agent infrastructure is available for digital twin workflows.
+enabled = false
+textures = false
+geometry = false
+materials = false
+datastore.localCachePath=""
+readCacheWithAssetRoot=""
+
+# Override persistent settings from previous sessions that had UJITSO geometry enabled
+[settings.persistent.UJITSO]
+enabled = false
+textures = false
+geometry = false
+materials = false
 
 [settings.privacy]
 externalBuild = true
