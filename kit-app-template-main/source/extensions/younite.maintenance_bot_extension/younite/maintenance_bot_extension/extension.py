@@ -824,16 +824,7 @@ class MaintenanceBotExtension(omni.ext.IExt):
                 self._reset_all()
             except Exception:
                 pass
-        if self._update_sub:
-            try:
-                self._update_sub = None
-            except Exception:
-                pass
+        self._update_sub = None
         self._ticking = False
-        for sub in getattr(self, "_subs", []) or []:
-            try:
-                sub.unsubscribe()
-            except Exception:
-                pass
-        self._subs = []
+        self._subs.clear()
         self._active = False

@@ -94,12 +94,8 @@ class CameraDepthExtension(omni.ext.IExt):
     def on_shutdown(self):
         if self._capture_task and not self._capture_task.done():
             self._capture_task.cancel()
-        for sub in getattr(self, "_subs", []) or []:
-            try:
-                sub.unsubscribe()
-            except Exception:
-                pass
-        self._subs = []
+        if getattr(self, "_subs", None) is not None:
+            self._subs.clear()
 
     # -- Dispatch helpers --
 

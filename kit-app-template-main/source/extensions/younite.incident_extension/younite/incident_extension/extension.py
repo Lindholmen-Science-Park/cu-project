@@ -105,10 +105,6 @@ class IncidentExtension(omni.ext.IExt):
             traceback.print_exc()
 
     def on_shutdown(self):
-        for sub in getattr(self, "_subs", []) or []:
-            try:
-                sub.unsubscribe()
-            except Exception:
-                pass
-        self._subs = []
+        if getattr(self, "_subs", None) is not None:
+            self._subs.clear()
         self._placement = None

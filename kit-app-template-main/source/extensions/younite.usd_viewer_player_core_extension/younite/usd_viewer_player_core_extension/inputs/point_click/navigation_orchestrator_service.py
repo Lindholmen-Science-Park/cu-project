@@ -190,12 +190,7 @@ class NavigationOrchestratorService:
             print(f"[player_core] navigation orchestrator start failed: {e}")
 
     def stop(self) -> None:
-        for sub in getattr(self, "_subs", []) or []:
-            try:
-                sub.unsubscribe()
-            except Exception:
-                pass
-        self._subs = []
+        self._subs.clear()
 
     def _merge_state_from_payload(self, payload: Dict[str, Any]) -> None:
         s = self._state

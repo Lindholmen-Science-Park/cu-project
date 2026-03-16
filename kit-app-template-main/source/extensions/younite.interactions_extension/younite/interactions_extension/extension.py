@@ -1016,21 +1016,8 @@ class InteractionsExtension(omni.ext.IExt):
     # ------------------------------------------------------------------
 
     def on_shutdown(self):
-        if getattr(self, "_stage_sub", None):
-            self._stage_sub = None
-
-        for sub in getattr(self, "_subs", []) or []:
-            try:
-                sub.unsubscribe()
-            except Exception:
-                pass
-        self._subs = []
-
-        try:
-            if getattr(self, "_update_sub", None):
-                self._update_sub.unsubscribe()
-        except Exception:
-            pass
+        self._stage_sub = None
+        self._subs.clear()
         self._update_sub = None
 
         try:

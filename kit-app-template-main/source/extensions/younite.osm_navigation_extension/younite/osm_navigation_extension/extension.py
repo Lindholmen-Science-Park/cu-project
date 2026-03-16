@@ -286,12 +286,7 @@ class OsmNavigationExtension(omni.ext.IExt):
     # ------------------------------------------------------------------
 
     def on_shutdown(self):
-        for sub in self._subs:
-            try:
-                sub.unsubscribe()
-            except Exception:
-                pass
-        self._subs = []
+        self._subs.clear()
 
         stage = omni.usd.get_context().get_stage()
         if stage:

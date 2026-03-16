@@ -66,11 +66,6 @@ class GeoCoordinateService:
         self._observe_events()
 
     def stop(self):
-        for sub in self._subs:
-            try:
-                sub.unsubscribe()
-            except Exception:
-                pass
         self._subs.clear()
         _set_geo_coordinate_service(None)
 

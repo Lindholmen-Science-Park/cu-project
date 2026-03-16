@@ -60,14 +60,6 @@ class SceneSwitchExtension(omni.ext.IExt):
             self._sub = None
 
     def on_shutdown(self):
-        try:
-            if getattr(self, "_sub", None) is not None:
-                try:
-                    self._sub.unsubscribe()
-                except Exception:
-                    pass
-        except Exception:
-            pass
         self._sub = None
 
         try:

@@ -51,11 +51,7 @@ class AiChatExtension(omni.ext.IExt):
             print(f"[ai_chat] AIService init failed: {e}")
 
     def on_shutdown(self):
-        for sub in getattr(self, "_subs", []) or []:
-            try:
-                sub.unsubscribe()
-            except Exception:
-                pass
-        self._subs = []
+        if getattr(self, "_subs", None) is not None:
+            self._subs.clear()
         self._svc = None
 

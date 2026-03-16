@@ -178,9 +178,5 @@ class PeopleToggleExtension(omni.ext.IExt):
     def on_shutdown(self):
         if getattr(self, "_usd_sub", None):
             self._usd_sub = None
-        for sub in getattr(self, "_subs", []) or []:
-            try:
-                sub.unsubscribe()
-            except Exception:
-                pass
-        self._subs = []
+        if getattr(self, "_subs", None) is not None:
+            self._subs.clear()
