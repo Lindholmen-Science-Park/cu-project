@@ -60,7 +60,15 @@ class StageWatcher:
         self._stage_subscription = None
 
     def start(self):
-        """Subscribe to stage events early (before SetupExtension opens the stage). Uses stage event stream (Events 2.0 misses OPENED/ASSETS_LOADED for this subscriber)."""
+        """Subscribe to stage events early (before SetupExtension opens the stage).
+
+        Uses the legacy get_stage_event_stream() intentionally: this call
+        activates the Events 1.0 → 2.0 bridge for ``omni.usd@stage_event``.
+        Without at least one old-style subscriber, Events 2.0 observers in
+        other extensions will never receive OPENED / ASSETS_LOADED.  This
+        single subscriber therefore keeps one deprecation warning but enables
+        all downstream Events 2.0 stage-event observers to work.
+        """
         try:
             import omni.usd
 

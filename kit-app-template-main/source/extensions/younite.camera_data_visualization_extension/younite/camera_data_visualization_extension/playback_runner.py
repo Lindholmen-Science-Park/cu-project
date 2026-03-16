@@ -574,8 +574,14 @@ def start_playback(rows: List[dict], camera_id: str = "camera_main_entrance_exit
     _state["sphere_targets"] = {}
     _state["playing"] = True
     _state["loop"] = True
-    app = omni.kit.app.get_app()
-    _subscription = app.get_update_event_stream().create_subscription_to_pop(_on_update, name="HumanPlayback")
+    import carb.eventdispatcher
+    ed = carb.eventdispatcher.get_eventdispatcher()
+    _subscription = ed.observe_event(
+        observer_name="younite.camera_data_visualization_extension/playback/update",
+        event_name=omni.kit.app.GLOBAL_EVENT_UPDATE,
+        on_event=_on_update,
+        order=0,
+    )
     print(f"[Playback] Camera '{camera_id}': Loaded {len(rows)} rows, {len(timestamps)} unique timestamps.")
     print(f"[Playback] Playing at {FPS} fps, looping: {_state['loop']}")
     print("[Playback] Update subscription created - spheres will appear and animate over time")

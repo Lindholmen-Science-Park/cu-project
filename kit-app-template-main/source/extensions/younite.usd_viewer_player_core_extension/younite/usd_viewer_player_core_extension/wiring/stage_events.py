@@ -14,23 +14,20 @@ class StageEventWiring:
 
     def start(self) -> None:
         try:
-            import omni.usd
+            import carb.eventdispatcher
 
-            usd_context = omni.usd.get_context()
-            self._stage_subscription = usd_context.get_stage_event_stream().create_subscription_to_pop(
-                self._on_stage_event, name="PlayerCore Stage Event Watcher"
+            ed = carb.eventdispatcher.get_eventdispatcher()
+            self._stage_subscription = ed.observe_event(
+                observer_name="younite.usd_viewer_player_core_extension/stage_events",
+                event_name="omni.usd@stage_event",
+                on_event=self._on_stage_event,
+                order=0,
             )
         except Exception as e:
             print(f"[player_core] Failed to subscribe stage events: {e}")
             self._stage_subscription = None
 
     def stop(self) -> None:
-        try:
-            sub = getattr(self, "_stage_subscription", None)
-            if sub is not None and hasattr(sub, "unsubscribe"):
-                sub.unsubscribe()
-        except Exception:
-            pass
         self._stage_subscription = None
 
     def _on_stage_event(self, event) -> None:

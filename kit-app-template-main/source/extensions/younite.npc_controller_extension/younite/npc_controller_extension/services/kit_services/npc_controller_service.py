@@ -178,9 +178,13 @@ class NpcControllerService:
         if self._ticking:
             return
         try:
-            app = kit_app.get_app()
-            self._update_sub = app.get_update_event_stream().create_subscription_to_pop(
-                self._tick, name="younite.npc_controller.tick"
+            import carb.eventdispatcher
+            ed = carb.eventdispatcher.get_eventdispatcher()
+            self._update_sub = ed.observe_event(
+                observer_name="younite.npc_controller_extension/tick",
+                event_name=kit_app.GLOBAL_EVENT_UPDATE,
+                on_event=self._tick,
+                order=0,
             )
             self._ticking = True
         except Exception as e:

@@ -796,8 +796,7 @@ class InteractionsExtension(omni.ext.IExt):
 
     def _subscribe_stage_events(self) -> None:
         try:
-            ctx = __import__("omni.usd").usd.get_context()
-            stream = ctx.get_stage_event_stream()
+            import carb.eventdispatcher
 
             def _on_stage_event(e):
                 try:
@@ -817,9 +816,12 @@ class InteractionsExtension(omni.ext.IExt):
                 except Exception:
                     pass
 
-            self._stage_sub = stream.create_subscription_to_pop(
-                _on_stage_event,
-                name="younite.interactions_extension/stage_events",
+            ed = carb.eventdispatcher.get_eventdispatcher()
+            self._stage_sub = ed.observe_event(
+                observer_name="younite.interactions_extension/stage_events",
+                event_name="omni.usd@stage_event",
+                on_event=_on_stage_event,
+                order=0,
             )
         except Exception:
             self._stage_sub = None
@@ -830,12 +832,15 @@ class InteractionsExtension(omni.ext.IExt):
 
     def _start_update_loop(self) -> None:
         try:
-            import omni.kit.app as kit_app
+            import carb.eventdispatcher
+            import omni.kit.app
 
-            app = kit_app.get_app()
-            self._update_sub = app.get_update_event_stream().create_subscription_to_pop(
-                self._on_update,
-                name="InteractionsUpdate",
+            ed = carb.eventdispatcher.get_eventdispatcher()
+            self._update_sub = ed.observe_event(
+                observer_name="younite.interactions_extension/update",
+                event_name=omni.kit.app.GLOBAL_EVENT_UPDATE,
+                on_event=self._on_update,
+                order=0,
             )
         except Exception as e:
             self._update_sub = None

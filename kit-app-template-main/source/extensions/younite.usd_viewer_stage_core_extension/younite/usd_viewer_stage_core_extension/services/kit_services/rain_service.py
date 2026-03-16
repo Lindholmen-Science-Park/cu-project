@@ -235,10 +235,14 @@ def start_rain(intensity: float):
     _active = True
 
     try:
-        import omni.kit.app as kit_app
-        app = kit_app.get_app()
-        _update_sub = app.get_update_event_stream().create_subscription_to_pop(
-            _on_update, name="RainService.Update"
+        import carb.eventdispatcher
+        import omni.kit.app
+        ed = carb.eventdispatcher.get_eventdispatcher()
+        _update_sub = ed.observe_event(
+            observer_name="younite.usd_viewer_stage_core_extension/rain_service/update",
+            event_name=omni.kit.app.GLOBAL_EVENT_UPDATE,
+            on_event=_on_update,
+            order=0,
         )
     except Exception as e:
         print(f"[rain] Failed to subscribe to update loop: {e}")
@@ -256,12 +260,7 @@ def stop_rain():
     was_active = _active
     _active = False
 
-    if _update_sub is not None:
-        try:
-            _update_sub.unsubscribe()
-        except Exception:
-            pass
-        _update_sub = None
+    _update_sub = None
 
     stage = _get_stage()
     if stage:

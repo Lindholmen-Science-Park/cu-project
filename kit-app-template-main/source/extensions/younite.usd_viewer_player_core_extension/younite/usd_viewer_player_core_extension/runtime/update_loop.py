@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any, Optional
 
 import carb
+import carb.eventdispatcher
 
 
 class PlayerUpdateLoop:
@@ -14,23 +15,19 @@ class PlayerUpdateLoop:
 
     def start(self) -> None:
         try:
-            import omni.kit.app as kit_app
-
-            app = kit_app.get_app()
-            self._update_subscription = app.get_update_event_stream().create_subscription_to_pop(
-                self._on_update, name="PlayerCore Movement Update"
+            import omni.kit.app
+            ed = carb.eventdispatcher.get_eventdispatcher()
+            self._update_subscription = ed.observe_event(
+                observer_name="younite.usd_viewer_player_core_extension/update_loop",
+                event_name=omni.kit.app.GLOBAL_EVENT_UPDATE,
+                on_event=self._on_update,
+                order=0,
             )
         except Exception as e:
             print(f"[player_core] Failed to subscribe update loop: {e}")
             self._update_subscription = None
 
     def stop(self) -> None:
-        try:
-            sub = getattr(self, "_update_subscription", None)
-            if sub is not None and hasattr(sub, "unsubscribe"):
-                sub.unsubscribe()
-        except Exception:
-            pass
         self._update_subscription = None
 
     def _on_update(self, event) -> None:

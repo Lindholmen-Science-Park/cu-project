@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import heapq
 import carb
-import omni.kit.app
+import carb.eventdispatcher
 from pxr import UsdGeom
 
 from .operation import PayloadOperation, OpType, Priority
@@ -21,9 +21,13 @@ class FrameScheduler:
 
     def start(self, get_stage_fn) -> None:
         self._stage_fn = get_stage_fn
-        app = omni.kit.app.get_app()
-        self._sub = app.get_update_event_stream().create_subscription_to_pop(
-            self._on_update, name="PayloadOrchestrator.FrameScheduler"
+        import omni.kit.app
+        ed = carb.eventdispatcher.get_eventdispatcher()
+        self._sub = ed.observe_event(
+            observer_name="younite.payload_orchestrator_core_extension/frame_scheduler/update",
+            event_name=omni.kit.app.GLOBAL_EVENT_UPDATE,
+            on_event=self._on_update,
+            order=0,
         )
 
     def stop(self) -> None:

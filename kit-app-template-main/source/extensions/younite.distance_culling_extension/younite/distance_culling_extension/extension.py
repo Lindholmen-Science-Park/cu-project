@@ -34,10 +34,14 @@ class DistanceCullingExtension(omni.ext.IExt):
         carb.log_info("Using optimized tile manager with predictive loading and memory management")
         self._initialized = False
         
-        # Subscribe to stage events
-        self._stage_event_sub = omni.usd.get_context().get_stage_event_stream().create_subscription_to_pop(
-                self._on_stage_event, name="DistanceCullingStageEvent"
-            )
+        import carb.eventdispatcher
+        ed = carb.eventdispatcher.get_eventdispatcher()
+        self._stage_event_sub = ed.observe_event(
+            observer_name="younite.distance_culling_extension/stage_events",
+            event_name="omni.usd@stage_event",
+            on_event=self._on_stage_event,
+            order=0,
+        )
         
         # Initialize if stage is already available
         if omni.usd.get_context().get_stage():
