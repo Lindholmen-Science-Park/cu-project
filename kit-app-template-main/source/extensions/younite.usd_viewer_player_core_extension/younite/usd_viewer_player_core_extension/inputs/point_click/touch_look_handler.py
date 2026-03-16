@@ -62,12 +62,7 @@ class TouchLookHandler:
             self._sub = None
 
     def stop(self) -> None:
-        if self._sub is not None:
-            try:
-                self._sub.unsubscribe()
-            except Exception:
-                pass
-            self._sub = None
+        self._sub = None
 
     def is_active(self) -> bool:
         """True if the user is currently dragging (delta received within ACTIVE_TIMEOUT_S)."""

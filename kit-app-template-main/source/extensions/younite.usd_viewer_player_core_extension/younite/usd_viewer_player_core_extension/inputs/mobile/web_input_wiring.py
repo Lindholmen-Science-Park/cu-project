@@ -78,11 +78,5 @@ class WebInputWiring:
 
     def stop(self) -> None:
         for sub_name in ("_joystick_sub", "_look_input_sub"):
-            sub = getattr(self, sub_name, None)
-            try:
-                if sub is not None and hasattr(sub, "unsubscribe"):
-                    sub.unsubscribe()
-            except Exception:
-                pass
             setattr(self, sub_name, None)
 

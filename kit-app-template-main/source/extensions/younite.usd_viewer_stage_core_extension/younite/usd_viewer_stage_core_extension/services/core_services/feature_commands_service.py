@@ -47,15 +47,7 @@ class FeatureCommandsService:
             pass
 
     def stop(self):
-        try:
-            for sub in getattr(self, "_subs", []) or []:
-                try:
-                    sub.unsubscribe()
-                except Exception:
-                    pass
-        except Exception:
-            pass
-        self._subs = []
+        self._subs.clear()
 
     def _on_fog_control(self, event):
         try:

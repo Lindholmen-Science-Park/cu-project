@@ -33,11 +33,6 @@ class PlayerReadyService:
             pass
 
     def stop(self):
-        try:
-            if getattr(self, "_sub", None) is not None and hasattr(self._sub, "unsubscribe"):
-                self._sub.unsubscribe()
-        except Exception:
-            pass
         self._sub = None
 
     def _on_player_ready_changed(self, *_args, **_kwargs):

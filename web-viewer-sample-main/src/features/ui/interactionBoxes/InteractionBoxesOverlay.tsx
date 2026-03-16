@@ -79,6 +79,7 @@ type CardData = {
   style: string;
   ui?: Record<string, any>;
   onTeleport?: () => void;
+  onAction?: (action: string, payload: Record<string, any>) => void;
 };
 
 const STYLE_RENDERERS: Record<string, (c: CardData) => JSX.Element> = {
@@ -122,6 +123,22 @@ const STYLE_RENDERERS: Record<string, (c: CardData) => JSX.Element> = {
       </div>
     );
   },
+  videoTrigger: (c) => {
+    const action = c.ui?.action || 'video.open';
+    const payload = c.ui?.actionPayload || {};
+    return (
+      <div key={c.key} className="ibox-video-trigger" style={{ left: c.x, top: c.y }}>
+        <p className="ibox-video-trigger-title">{c.title}</p>
+        <button
+          className="ibox-video-trigger-btn"
+          onClick={() => c.onAction?.(action, payload)}
+        >
+          <svg viewBox="0 0 24 24" width="14" height="14"><polygon points="5,3 19,12 5,21" fill="currentColor" /></svg>
+          Watch
+        </button>
+      </div>
+    );
+  },
 };
 
 export const InteractionBoxesOverlay: React.FC<{
@@ -129,7 +146,8 @@ export const InteractionBoxesOverlay: React.FC<{
   videoElementId?: string;
   hiddenStyles?: string[];
   onMapMarkerTeleport?: (spawnPoint: string) => void;
-}> = ({ update, videoElementId = 'remote-video', hiddenStyles, onMapMarkerTeleport }) => {
+  onAction?: (action: string, payload: Record<string, any>) => void;
+}> = ({ update, videoElementId = 'remote-video', hiddenStyles, onMapMarkerTeleport, onAction }) => {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [contentRect, setContentRect] = useState<ContentRect | null>(null);
 
@@ -216,9 +234,10 @@ export const InteractionBoxesOverlay: React.FC<{
           style,
           ui: ui as Record<string, any>,
           onTeleport: style === 'mapMarker' ? () => onMapMarkerTeleport?.(ui.spawnPoint || '') : undefined,
+          onAction,
         };
       });
-  }, [update, contentRect, hiddenStyles, onMapMarkerTeleport]);
+  }, [update, contentRect, hiddenStyles, onMapMarkerTeleport, onAction]);
 
   if (!update || !update.viewport) return null;
 

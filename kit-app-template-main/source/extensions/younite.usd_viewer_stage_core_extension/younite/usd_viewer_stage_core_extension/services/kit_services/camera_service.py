@@ -9,6 +9,9 @@ from ..core_services.world_conventions import (
 )
 
 
+_CCT_UNAVAILABLE = object()
+
+
 class CameraService:
     """Camera view switching and reset."""
 
@@ -17,13 +20,11 @@ class CameraService:
     def __init__(self, stage_manager, movement_controller_reset_callback=None, teleport_service=None):
         self._stage_manager = stage_manager
         self._cct_interface = None
-        # Canonical convention in this app: PlayerCharacter is under /World.
         self._player_character_path = PLAYER_CHARACTER_PATH
         self._movement_controller_reset_callback = movement_controller_reset_callback
         self._teleport_service = teleport_service
         self._current_view_type = "birdEye"
         self._VIEW_TYPE_SETTING = "/younite/camera/viewType"
-        # Fixed (scene) camera: watch-only, no movement. Restore player camera on exit.
         self._fixed_camera_active = False
         self._saved_player_camera_path = None
 
@@ -34,6 +35,9 @@ class CameraService:
                 self._cct_interface = nv_utils.get_physx_cct_interface()
             except Exception as e:
                 print(f"Could not get CCT interface: {e}")
+                self._cct_interface = _CCT_UNAVAILABLE
+        if self._cct_interface is _CCT_UNAVAILABLE:
+            return None
         return self._cct_interface
 
     def _set_player_gravity(self, enabled: bool) -> bool:

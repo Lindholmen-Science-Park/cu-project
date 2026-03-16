@@ -752,11 +752,6 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 self._svc.stop_route_calculation()
         except Exception:
             pass
-        for sub in getattr(self, "_subs", []) or []:
-            try:
-                sub.unsubscribe()
-            except Exception:
-                pass
-        self._subs = []
+        self._subs.clear()
         self._svc = None
         self._orchestrator = None

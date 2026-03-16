@@ -76,12 +76,8 @@ class MarkersExtension(omni.ext.IExt):
             print(f"[markers] subscribe failed: {e}")
 
     def on_shutdown(self):
-        for sub in getattr(self, "_subs", []) or []:
-            try:
-                sub.unsubscribe()
-            except Exception:
-                pass
-        self._subs = []
+        if getattr(self, "_subs", None) is not None:
+            self._subs.clear()
         self._marker_service = None
         self._settings = None
 

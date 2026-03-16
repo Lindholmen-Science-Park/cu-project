@@ -126,12 +126,6 @@ class SettingsWatchers:
 
     def stop(self) -> None:
         for sub_name in ("_ready_for_player_sub", "_movement_speed_sub", "_camera_view_type_sub", "_view_type_event_sub"):
-            sub = getattr(self, sub_name, None)
-            try:
-                if sub is not None and hasattr(sub, "unsubscribe"):
-                    sub.unsubscribe()
-            except Exception:
-                pass
             setattr(self, sub_name, None)
 
     def _on_movement_speed_changed(self, *_args, **_kwargs) -> None:

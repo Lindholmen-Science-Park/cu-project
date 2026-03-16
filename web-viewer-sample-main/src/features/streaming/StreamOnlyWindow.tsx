@@ -367,6 +367,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     videoElementId="remote-video"
                     hiddenStyles={env.currentCamera !== 'bird_eye' ? ['mapMarker'] : undefined}
                     onMapMarkerTeleport={() => env.setCurrentCamera('first_person')}
+                    onAction={(action, payload) => interactionActions.dispatch('overlay', action, payload)}
                 />
 
                 {/* Welcome avatar overlay — shown only in bird's eye view */}

@@ -40,15 +40,7 @@ class SkyControlService:
             pass
 
     def stop(self):
-        try:
-            for sub in getattr(self, "_subs", []) or []:
-                try:
-                    sub.unsubscribe()
-                except Exception:
-                    pass
-        except Exception:
-            pass
-        self._subs = []
+        self._subs.clear()
 
     def _apply_with_retry(self, payload, retry_index=0):
         """Apply sky control; if no_env or no_light, schedule a retry (Environment/lights may load late)."""

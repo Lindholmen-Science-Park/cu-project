@@ -118,8 +118,20 @@ Renderers selected via `STYLE_RENDERERS` map in `InteractionBoxesOverlay.tsx`:
 |-------|-----------|----------|
 | `infoCard` | `.ibox-card` | Info panels with title/subtitle/body/severity badge |
 | `speechBubble` | `.ibox-speech-bubble` | Speech — white bg, dark text, pointer arrow below |
+| `mapMarker` | `.ibox-map-marker` | Bird's eye map markers with icon + teleport click |
+| `videoTrigger` | `.ibox-video-trigger` | Video prompt bubble with title + green "Watch" button |
 
 Add new styles by adding an entry to `STYLE_RENDERERS` and corresponding CSS in `InteractionBoxesOverlay.css`.
+
+### onAction callback
+
+`InteractionBoxesOverlay` accepts an `onAction(action, payload)` prop for styles that need to dispatch actions from UI buttons (e.g. `videoTrigger`). The callback is wired in `StreamOnlyWindow.tsx` to the interaction action registry:
+
+```tsx
+onAction={(action, payload) => interactionActions.dispatch('overlay', action, payload)}
+```
+
+Styles that use `onAction` read `ui.action` and `ui.actionPayload` from the interaction config and pass them to `onAction` when the user clicks. This allows data-driven action dispatch from projectable overlays without separate click entries in `interactions.json`.
 
 ## Key files
 
@@ -138,6 +150,7 @@ Add new styles by adding an entry to `STYLE_RENDERERS` and corresponding CSS in 
 ## Related topics
 
 - NPC avatars (face-player, chat overlay, avatar images): `.cursor/rules/topics/interactions-avatars.mdc`
+- Video playback (videoTrigger overlay, video player, Kit catalog): `.cursor/rules/topics/video-playback.mdc`
 - Picking extension: `younite.picking_extension` — PhysX + RTX raycasting
 - Messaging: `younite.messaging_core_extension` — `interactionTriggered` event dispatch to web
 - Player location: `younite.usd_viewer_player_core_extension` — `PlayerLocationService.get_player_world_position()`

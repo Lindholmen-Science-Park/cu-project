@@ -41,15 +41,7 @@ class UiStageService:
             pass
 
     def stop(self):
-        try:
-            for sub in getattr(self, "_subs", []) or []:
-                try:
-                    sub.unsubscribe()
-                except Exception:
-                    pass
-        except Exception:
-            pass
-        self._subs = []
+        self._subs.clear()
 
     def _on_ui_ready(self, _event):
         """Respond to client (re-request scene status / late connect): send current loading phase, then scene.loaded if ready."""

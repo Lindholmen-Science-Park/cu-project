@@ -1,5 +1,5 @@
 ---
-description: Video playback — pre-rendered video overlay, Kit video catalog, interaction-driven triggers, mobile-first player. Read when working on video, media playback, or video trigger features.
+description: Video playback — pre-rendered video overlay, Kit video catalog, videoTrigger interaction bubble, mobile-first player. Read when working on video, media playback, or video trigger features.
 ---
 
 # Video Playback
@@ -8,7 +8,7 @@ Fullscreen HTML5 video overlay on top of the streaming app. The stream continues
 
 **Extension**: `younite.video_extension`
 **Frontend**: `VideoPlayerOverlay.tsx` + `.css`, state in `useControlHandlers`, events in `useCustomEventHandler`
-**Depends on**: `younite.messaging_core_extension`
+**Depends on**: `younite.messaging_core_extension`, `younite.interactions_extension` (for trigger-box integration)
 
 ## Architecture
 
@@ -60,7 +60,7 @@ interface VideoConfig {
     description?: string;
     source: string;            // filename or full URL
     durationSeconds?: number;
-    onCompleteAction?: {       // future: post-video teleport, etc.
+    onCompleteAction?: {       // post-video action (teleport, chain video, etc.)
         type: string;
         payload: Record<string, any>;
     };
@@ -95,44 +95,107 @@ Handlers: `handlePlayVideo(video?)`, `handleVideoClose()`, `handleVideoComplete(
 
 ### Interaction action registry
 
-`video.open` is registered in `StreamOnlyWindow.tsx` via `useInteractionActions`. Trigger boxes in `interactions.json` can open videos using:
+`video.open` is registered in `StreamOnlyWindow.tsx` via `useInteractionActions`. It is invoked both by Kit-side `interactionTriggered` events and by the `onAction` callback from the `InteractionBoxesOverlay`.
+
+## Trigger-box integration (videoTrigger overlay style)
+
+Videos are triggered in-scene via the interactions system. A single `interactions.json` entry with the `videoTrigger` projectable style shows a proximity-gated bubble with a clickable "Watch" button. No separate click entry is needed.
+
+### interactions.json entry pattern
 
 ```json
 {
+    "id": "video_trigger_01_card",
+    "label": "Watch Video",
+    "interactionType": "object",
+    "category": "interactive",
+    "scene": "main_scene",
+    "position": { "type": "xform", "primName": "video_trigger_01", "positionOffset": [0, -50, 0] },
+    "trigger": { "type": "proximity", "radiusMeters": 10, "activation": "always" },
     "behaviors": [
         {
-            "type": "action",
-            "action": "video.open",
-            "payload": {
-                "videoId": "test_video_01",
+            "type": "projectable",
+            "ui": {
                 "title": "Welcome to the Arena",
-                "source": "test_video.mp4"
+                "style": "videoTrigger",
+                "action": "video.open",
+                "actionPayload": {
+                    "videoId": "test_video_01",
+                    "title": "Welcome to the Arena",
+                    "source": "test_video.mp4"
+                }
             }
         }
     ]
 }
 ```
 
+Key `ui` fields for `videoTrigger` style:
+- **`style`**: `"videoTrigger"` — selects the bubble renderer with play button
+- **`action`**: action string dispatched via `onAction` callback (default: `"video.open"`)
+- **`actionPayload`**: payload passed to the action handler (video config fields)
+
+### USD layer setup
+
+The trigger prim needs a Collider child (standard convention) for overlay anchoring:
+
+```usda
+def Xform "video_trigger_01"
+{
+    double3 xformOp:translate = (...)
+    ...
+    def Cube "Collider" (
+        prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI"]
+    )
+    {
+        float3 xformOp:scale = (50, 120, 50)
+        double3 xformOp:translate = (0, 60, 0)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+        token visibility = "invisible"
+        bool physics:collisionEnabled = 1
+    }
+}
+```
+
+The Collider is used by `_resolve_prim_top()` for overlay screen-projection anchoring. Use `positionOffset` in the interaction config to fine-tune bubble height.
+
+### Data flow
+
+```
+Player walks near trigger prim (proximity check)
+  → interactions extension sends projectable update
+    → InteractionBoxesOverlay renders videoTrigger bubble
+      → User clicks "Watch" button
+        → onAction callback fires
+          → interactionActions.dispatch('overlay', 'video.open', payload)
+            → video.open handler opens VideoPlayerOverlay
+```
+
 ## Menu entry
 
-Hamburger menu → **Media** → **Play Video**. The Media category is a top-level entry for future media features.
+Hamburger menu → **Media** → **Play Video**. The Media category is a top-level entry for future media features. Clicking "Play Video" opens the first video from the Kit catalog.
 
-## Adding a new video
+## Adding a new video trigger
 
 1. Place the video file in `source/data/Assets/Videos/` (`.mp4`, `.webm`, or `.ogg`)
-2. Add an entry to `_DEFAULT_VIDEOS` in `younite.video_extension/extension.py`:
-   ```python
-   {
-       "id": "my_video",
-       "title": "My Video Title",
-       "description": "Optional description",
-       "source": "my_video.mp4",
-       "durationSeconds": 45,
-   }
-   ```
-3. The frontend will pick it up on next `videoListRequest` (scene load or manual request)
+2. Add an entry to `_DEFAULT_VIDEOS` in `younite.video_extension/extension.py`
+3. Create an Xform with a Collider child in a sublayer (or use an existing prim)
+4. Add a `videoTrigger` interaction entry to `interactions.json` (copy the pattern above, update `primName`, `videoId`, `source`, `title`)
+5. The bubble appears when the player is near; clicking "Watch" opens the video
 
 For external URLs (S3, CDN), set `source` to the full URL — no local file needed.
+
+## Post-video actions (onCompleteAction)
+
+`VideoConfig.onCompleteAction` supports dispatching actions after the video ends. To implement:
+
+1. Set `onCompleteAction` in the video data (interactions.json `actionPayload` or Kit catalog):
+   ```json
+   "onCompleteAction": { "type": "teleport", "payload": { "primPath": "/World/PlayerSpawnPoint_Arena" } }
+   ```
+2. Extend `handleVideoComplete` in `useControlHandlers.ts` to read `config.onCompleteAction` and dispatch (e.g. `sendMessage('teleportToSpawnpoint', ...)` or route through the interaction action registry).
+
+Possible action types: `teleport`, `video.open` (chain), `avatarChat.open`, `sendMessage` (generic Kit event).
 
 ## Key files
 
@@ -140,17 +203,17 @@ For external URLs (S3, CDN), set `source` to the full URL — no local file need
 |------|---------|
 | `younite.video_extension/extension.py` | Kit extension: video catalog, event handlers |
 | `VideoPlayerOverlay.tsx` + `.css` | Fullscreen video player overlay |
+| `InteractionBoxesOverlay.tsx` + `.css` | `videoTrigger` style renderer + `onAction` callback |
 | `useControlHandlers.ts` | Video state + handlers |
 | `useCustomEventHandler.ts` | `videoListSync` / `videoOpen` event handling |
 | `UIControls.tsx` | Media → Play Video menu entry |
-| `StreamOnlyWindow.tsx` | Wiring: overlay render, `video.open` action, catalog request on load |
+| `StreamOnlyWindow.tsx` | Wiring: overlay render, `video.open` action, `onAction` callback, catalog request |
+| `interactions.json` | Video trigger point definitions (hot-reloaded) |
+| `video_stream_trigger_layer.usda` | Video trigger Xform prims with Colliders |
 | `vite.config.ts` | `@kit-videos` alias |
 | `source/data/Assets/Videos/` | Video file storage |
 
-## Future extensions
+## Related topics
 
-- **Trigger-box videos**: Add `video.open` behavior to `interactions.json` entries with proximity or click triggers
-- **Post-video teleport**: Use `onCompleteAction` with `{ type: "teleport", payload: { primPath: "..." } }` — wire `handleVideoComplete` to `TeleportService`
-- **Video catalog from JSON**: Replace `_DEFAULT_VIDEOS` with a `videos.json` file (hot-reloaded like `interactions.json`)
-- **S3/CDN sources**: Set `source` to full URL; `resolveVideoSource()` already passes URLs through unchanged
-- **Video dialog prompt**: Before playing, show a confirmation dialog (e.g. triggered by proximity) — add a `videoPrompt` UI style or use the existing interaction overlay system
+- Interactions extension (spatial triggers, projectables, action registry): `.cursor/rules/topics/interactions.mdc`
+- NPC avatar interactions (similar bubble + click pattern): `.cursor/rules/topics/interactions-avatars.mdc`

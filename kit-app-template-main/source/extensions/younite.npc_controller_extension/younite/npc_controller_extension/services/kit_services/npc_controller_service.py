@@ -393,10 +393,5 @@ class NpcControllerService:
 
     def shutdown(self) -> None:
         self.stop_all()
-        if self._update_sub:
-            try:
-                self._update_sub.unsubscribe()
-            except Exception:
-                pass
-            self._update_sub = None
+        self._update_sub = None
         self._ticking = False

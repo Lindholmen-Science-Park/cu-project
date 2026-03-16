@@ -178,10 +178,5 @@ class NpcControllerExtension(omni.ext.IExt):
                 self._svc.shutdown()
             except Exception:
                 pass
-        for sub in getattr(self, "_subs", []) or []:
-            try:
-                sub.unsubscribe()
-            except Exception:
-                pass
-        self._subs = []
+        self._subs.clear()
         self._svc = None

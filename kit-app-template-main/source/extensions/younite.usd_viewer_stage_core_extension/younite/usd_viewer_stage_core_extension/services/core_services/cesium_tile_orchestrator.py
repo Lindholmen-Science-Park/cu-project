@@ -75,15 +75,7 @@ class CesiumTileOrchestrator:
 
     def stop(self):
         self._cancel_tasks()
-        try:
-            for sub in getattr(self, "_subs", []) or []:
-                try:
-                    sub.unsubscribe()
-                except Exception:
-                    pass
-        except Exception:
-            pass
-        self._subs = []
+        self._subs.clear()
         self._active_mode = None
         self._scene_loaded = False
 

@@ -77,12 +77,8 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
                 self._stop_mode("tracker")
         except Exception:
             pass
-        for sub in getattr(self, "_subs", []) or []:
-            try:
-                sub.unsubscribe()
-            except Exception:
-                pass
-        self._subs = []
+        if getattr(self, "_subs", None) is not None:
+            self._subs.clear()
         self._heatmap_active = False
         self._tracker_active = False
         self._footprint = None

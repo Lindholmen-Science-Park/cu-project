@@ -7,12 +7,14 @@ from ..core_services.world_conventions import (
 )
 
 
+_CCT_UNAVAILABLE = object()
+
+
 class TeleportService:
     """Service for teleporting the player character to spawn points or coordinates."""
 
     def __init__(self, movement_controller_reset_callback=None):
         self._cct_interface = None
-        # Canonical convention in this app: PlayerCharacter is under /World.
         self._player_character_path = PLAYER_CHARACTER_PATH
         self._movement_controller_reset_callback = movement_controller_reset_callback
         self._cct_teleport_method = None
@@ -24,6 +26,9 @@ class TeleportService:
                 self._cct_interface = nv_utils.get_physx_cct_interface()
             except Exception as e:
                 print(f"Could not get CCT interface: {e}")
+                self._cct_interface = _CCT_UNAVAILABLE
+        if self._cct_interface is _CCT_UNAVAILABLE:
+            return None
         return self._cct_interface
 
     def _resolve_player_path(self):

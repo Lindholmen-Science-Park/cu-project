@@ -58,10 +58,5 @@ class IncomingMessageBridge:
                 pass
 
     def stop(self) -> None:
-        for sub in self._subs:
-            try:
-                sub.unsubscribe()
-            except Exception:
-                pass
         self._subs.clear()
 
