@@ -129,6 +129,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 camera_area_costs = payload.get("cameraAreaCosts")
                 if isinstance(camera_area_costs, dict):
                     self._svc.update_camera_area_costs_batch(camera_area_costs)
+                is_user_route = route_id not in ("player", "default")
                 self._svc.set_route_for_id(
                     route_id,
                     start,
@@ -139,6 +140,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     start_use_ground=bool(start_use_ground),
                     draw_path=bool(draw_path),
                     recalc_now_if_active=True,
+                    face_direction=is_user_route,
                 )
 
             def _on_camera_area_cost(evt):
@@ -395,6 +397,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     enable_periodic_recalc=True,
                     start_use_ground=True,
                     recalc_now_if_active=True,
+                    face_direction=True,
                 )
                 try:
                     from younite.messaging_core_extension.message_utils import dispatch_to_events2

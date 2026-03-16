@@ -23,9 +23,10 @@ Uses `routeId = "exit_nav"` (same pattern as seat navigation with `"seat_nav"`).
 **Flow:**
 1. Web requests `navmeshRoutesToExitsRequest` (empty payload) → Kit discovers exits, returns top 5 sorted.
 2. User **hovers** exit in widget → visual highlight (CSS).
-3. User **clicks** exit → web sends `navmeshRouteCalculate` with `routeId: 'exit_nav'`, `endpointPath: '/World/exit_point_XX'`, `drawPath: true`. Path spheres appear.
-4. User clicks **"Move to ..."** button → web sends `navigationStateSet` with `autoMove: true`, `routeId: 'exit_nav'`. Auto-mover follows waypoints.
-5. Kit sends `autoMoveStatus { routeId: 'exit_nav', reason: 'arrived'|'cancelled' }` → web clears state.
+3. User **clicks** exit → web sends `navmeshRouteCalculate` with `routeId: 'exit_nav'`, `endpointPath: '/World/exit_point_XX'`, `drawPath: true`. Since the route ID is not `player`/`default`, `face_direction=True` is set automatically.
+4. On the first successful waypoint dispatch, the player's camera instantly turns to face the route direction (`faceDirection` flag in `navmeshRouteWaypoints` payload, handled by `NavigationOrchestratorService._face_route_direction()`). Periodic recalculations do not trigger this. Path spheres appear.
+5. User clicks **"Move to ..."** button → web sends `navigationStateSet` with `autoMove: true`, `routeId: 'exit_nav'`. Auto-mover follows waypoints.
+6. Kit sends `autoMoveStatus { routeId: 'exit_nav', reason: 'arrived'|'cancelled' }` → web clears state.
 
 **State variables** (StreamOnlyWindow.tsx):
 - `activeExitRouteId` — exit key with drawn route (null = none)
@@ -84,6 +85,17 @@ Three independent toggles control whether cost categories affect pathfinding. Al
 - **`navmeshRoutesToExitsResult`** (outbound) — Payload: `results` (list of exit measure dicts, max 5, sorted by quickest).
 - **`navmeshRouteCalculate`** (inbound) — Used with `routeId: 'exit_nav'` for individual exit route with drawn path.
 - **`autoMoveStatus`** (outbound) — `routeId: 'exit_nav'`, `reason: 'arrived'|'cancelled'`.
+
+## Face route direction on initial calculation
+
+When a non-player route (e.g. `exit_nav`, `seat_nav`, `restroom_nav`) is first calculated, the player's camera instantly turns to face the route direction. This makes it easy to spot the path spheres without manually turning around.
+
+**Mechanism**: `NavMeshRouteService.set_route_for_id(..., face_direction=True)` adds the route ID to `_face_pending_routes`. On the first successful `_dispatch_waypoints` for that route, `faceDirection: true` is included in the `navmeshRouteWaypoints` payload and the pending entry is cleared. The `NavigationOrchestratorService._face_route_direction()` method receives this flag and:
+1. Walks 800 stage-units along the route polyline (look-ahead)
+2. Computes world-space yaw, converts to camera-local by subtracting the player capsule's parent yaw
+3. Writes the yaw to the camera prim's `RotateXYZOp` and syncs `PlayerInputController._yaw` via `set_view_angles()`
+
+**Not triggered by**: periodic recalculations, cost/area updates, point-and-click player routes.
 
 ## Related
 

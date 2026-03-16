@@ -79,3 +79,14 @@ All five required (missing any = extension silently won't load):
 - Web app streams from Kit viewer — implement features **web-side** when possible.
 - New features as modular extensions/services wired to existing ones.
 - Composer for world building; viewer for runtime.
+
+## Post-Implementation Checklist
+
+When a feature is finished and the user has confirmed it works:
+
+1. **Ask about cleanup** — review the implementation for modularity and reusability: check for duplicate code, unnecessary fallbacks, and opportunities to consolidate. Then offer to remove any leftover debugging/development code (e.g. `console.log`, `print()` statements, commented-out blocks, temporary workarounds).
+2. **Ask about documentation** — offer to create or update topic files in `.cursor/rules/topics/`:
+   - **New feature** → create a new topic file (`.cursor/rules/topics/<feature-name>.mdc`) and add a reference to it in this file's "Topic guides" list.
+   - **Updated feature** → update the existing topic file that covers it.
+
+Do not skip this step. Always ask explicitly after the user confirms the feature is working.

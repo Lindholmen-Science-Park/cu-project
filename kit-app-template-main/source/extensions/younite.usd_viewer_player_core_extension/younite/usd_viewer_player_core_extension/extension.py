@@ -105,6 +105,9 @@ class PlayerCoreExtension(omni.ext.IExt):
                 movement_controller=getattr(self, "_movement_controller", None),
                 auto_mover=getattr(self, "_point_click_mover", None),
                 mode_change_callback=self._on_movement_mode_changed,
+                get_player_path=lambda: getattr(self, "_player_character_path", None) or "/World/PlayerCharacter",
+                get_camera_path=lambda: getattr(self, "_camera_path", None)
+                or f"{getattr(self, '_player_character_path', '/World/PlayerCharacter')}/first_person_camera",
             )
             self._nav_orchestrator.start()
         except Exception as e:

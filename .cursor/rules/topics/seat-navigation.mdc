@@ -14,12 +14,17 @@ Navigate to any seat by section, row, and seat number. The route is calculated v
                                                                     _resolve_seat_number()
                                                                     → "Section-Row-Seat"
                                                                            │
-                                                                    seat_lookup.py  ──▸  set_route_for_id("seat_nav", pos)
+                                                                    seat_lookup.py  ──▸  set_route_for_id("seat_nav", pos, face_direction=True)
                                                                            │                         │
                                                                            ▼                         ▼
                                                                      seat_highlight.py    route_measure_service.py
                                                                      (session layer)      (distance + time)
                                                                            │                         │
+                                                              navmeshRouteWaypoints { faceDirection: true }
+                                                                           │
+                                                              NavigationOrchestratorService._face_route_direction()
+                                                              → player camera turns to face route
+                                                                           │
 [Web: handleSeatMoveStart]  ──navigationStateSet──▸  [Kit: orchestrator]  ──▸  auto-mover follows waypoints
                                                                                                      │
 [Kit: autoMoveStatus(seat_nav)]  ────────────────────────────────────────────▸  [Web: clear state + unhighlight]
@@ -176,7 +181,7 @@ Shared helper used by both `_on_seat_navigate` and `_on_seat_teleport`. Builds t
 ### Event: `seatNavigate`
 - **Handler**: `_on_seat_navigate` in `extension.py`
 - **Payload**: `{ section: string, row: string, seat: string, action?: "navigate"|"stop" }` (or legacy `{ seatNumber: string }`)
-- **Navigate flow**: Resolves seat ID via `_resolve_seat_number()`, looks up position via `seat_lookup.get_seat_position()`, checks availability via `is_seat_available()`, highlights the seat via `seat_highlight.highlight_seat()`, then calls `self._svc.set_route_for_id("seat_nav", ...)`. Route measure is computed automatically since `routeId != "player"`.
+- **Navigate flow**: Resolves seat ID via `_resolve_seat_number()`, looks up position via `seat_lookup.get_seat_position()`, checks availability via `is_seat_available()`, highlights the seat via `seat_highlight.highlight_seat()`, then calls `self._svc.set_route_for_id("seat_nav", ..., face_direction=True)`. On the first successful waypoint dispatch, the player's camera instantly turns to face the route direction. Route measure is computed automatically since `routeId != "player"`.
 - **Stop flow**: Stops the route, calls `seat_highlight.unhighlight_seat()`.
 - **Response event**: `seatNavigateResult` with `{ seatNumber, success, position?, error? }` — `position` is `[x, y, z]` on success.
 
@@ -256,10 +261,11 @@ The available seating layouts are queried from Kit at two points:
 ### Seat route flow
 1. User fills in Section, Row (unless wheelchair), and Seat → clicks "Get directions".
 2. `handleSeatNavigate(query)` sends `seatNavigate` with `{ section, row, seat }` to Kit.
-3. Kit resolves the seat ID, highlights the seat, computes route, and responds with `seatNavigateResult` → position saved to `lastSeatPositionRef`.
-4. Route is drawn on screen. Floating "Move to seat X" button appears (reuses `spot-move-fab` CSS class).
-5. Route measure (distance + time) is displayed in the widget and below the floating move button.
-6. If the NavMesh path query fails, `navmeshRouteError` is received → `activeSeatRouteId` set to `unreachable:X`.
+3. Kit resolves the seat ID, highlights the seat, computes route (`face_direction=True`), and responds with `seatNavigateResult` → position saved to `lastSeatPositionRef`.
+4. On the first successful waypoint dispatch, the player's camera instantly turns to face the route direction (look-ahead 800 units along the path). Periodic recalculations do not trigger this — only the initial calculation after clicking the button.
+5. Route is drawn on screen. Floating "Move to seat X" button appears (reuses `spot-move-fab` CSS class).
+6. Route measure (distance + time) is displayed in the widget and below the floating move button.
+7. If the NavMesh path query fails, `navmeshRouteError` is received → `activeSeatRouteId` set to `unreachable:X`.
 
 ### Auto-move flow (mirrors spot auto-move)
 1. **Start**: User clicks "Move to seat X" → `handleSeatMoveStart()` sends `navigationStateSet` with `{ autoMove: true, routeId: 'seat_nav', endPos: [x,y,z] }`. The orchestrator triggers `navmeshRouteCalculate` → waypoints → `PointClickAutoMover` moves the player.
@@ -311,6 +317,8 @@ The seat widget includes **"Avoid crowds"** and **"Avoid noise"** toggle buttons
 | `navmesh_route_extension/services/kit_services/seat_lookup.py` | Position lookup, availability, variant management |
 | `navmesh_route_extension/services/kit_services/seat_highlight.py` | Session-layer prototype swap for per-seat highlighting |
 | `navmesh_route_extension/services/kit_services/route_measure_service.py` | Distance + estimated time calculation (shared with spot routes) |
+| **Player extension** | |
+| `navigation_orchestrator_service.py` | `_face_route_direction()` — turns camera toward route on initial calculation |
 | **Web frontend** | |
 | `SeatNavigateWidget.tsx` | Section/Row/Seat inputs, Get directions + Teleport me there buttons, wheelchair mode, error display |
 | `StreamOnlyWindow.tsx` | State, handlers, event routing for seat nav + auto-move + variant query |

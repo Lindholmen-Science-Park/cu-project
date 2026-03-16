@@ -344,6 +344,7 @@ class NavMeshRouteService:
         self._crowd_costs_active: bool = False
         self._sound_costs_active: bool = False
         self._player_costs_active: bool = False
+        self._face_pending_routes: set = set()
 
     def _get_all_area_costs(self) -> Dict[str, float]:
         merged: Dict[str, float] = {}
@@ -663,6 +664,7 @@ class NavMeshRouteService:
         recalc_now_if_active: bool = True,
         recalc_interval: Optional[float] = None,
         position_recalc_threshold: Optional[float] = None,
+        face_direction: bool = False,
     ) -> bool:
         """
         Create/update a route identified by route_id.
@@ -675,6 +677,9 @@ class NavMeshRouteService:
             rid = str(route_id or "default")
             new_start = self._normalize_vec3_ref(start_ref)
             new_end = self._normalize_vec3_ref(end_ref)
+
+            if face_direction:
+                self._face_pending_routes.add(rid)
 
             # Default path prim:
             # - Keep old default prim for the legacy/default route
@@ -739,6 +744,11 @@ class NavMeshRouteService:
         }
         if error:
             payload["error"] = str(error)
+        if success and route_id in self._face_pending_routes:
+            self._face_pending_routes.discard(route_id)
+            payload["faceDirection"] = True
+        elif not success:
+            self._face_pending_routes.discard(route_id)
         if measure is not None:
             payload["distanceMetersBase"] = measure.distance_meters_base
             payload["estimatedTimeSecondsBase"] = measure.estimated_time_seconds_base

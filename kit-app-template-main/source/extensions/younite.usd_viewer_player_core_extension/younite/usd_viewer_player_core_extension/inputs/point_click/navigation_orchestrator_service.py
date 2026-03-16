@@ -1,6 +1,7 @@
+import math
 import time
 from dataclasses import dataclass, field
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 
 @dataclass
@@ -41,10 +42,22 @@ class NavigationOrchestratorService:
     It is readiness-gated: it will not act until PlayerCore reports ready.
     """
 
-    def __init__(self, *, movement_controller=None, auto_mover=None, mode_change_callback=None):
+    FACE_LOOK_AHEAD_DIST: float = 800.0
+
+    def __init__(
+        self,
+        *,
+        movement_controller=None,
+        auto_mover=None,
+        mode_change_callback=None,
+        get_player_path: Optional[Callable[[], str]] = None,
+        get_camera_path: Optional[Callable[[], str]] = None,
+    ):
         self._movement_controller = movement_controller
         self._auto_mover = auto_mover
         self._mode_change_callback = mode_change_callback
+        self._get_player_path = get_player_path or (lambda: "/World/PlayerCharacter")
+        self._get_camera_path = get_camera_path or (lambda: "/World/PlayerCharacter/first_person_camera")
         self._subs = []
         self._player_ready = False
         self._state = NavigationState()
@@ -161,6 +174,11 @@ class NavigationOrchestratorService:
                         self._auto_mover.on_route_waypoints(payload)
                 except Exception:
                     pass
+                if payload.get("faceDirection") and payload.get("success"):
+                    try:
+                        self._face_route_direction(payload)
+                    except Exception:
+                        pass
 
             _observe("younite.player.ready", _on_player_ready)
             _observe("navigationStateSet", _on_nav_state_set)
@@ -309,6 +327,99 @@ class NavigationOrchestratorService:
                 payload["cameraAreaCosts"] = dict(self._state.camera_area_costs)
 
             dispatch_to_events2("navmeshRouteCalculate", payload)
+        except Exception:
+            pass
+
+    # ------------------------------------------------------------------
+    # Face route direction on initial calculation
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _look_ahead_point(
+        points: List[List[float]],
+        budget: float,
+    ) -> Optional[Tuple[float, float, float]]:
+        """Walk *budget* stage-units along the polyline and return the reached point."""
+        if len(points) < 2:
+            return None
+        prev = points[0]
+        target = points[1]
+        for p in points[1:]:
+            dx = p[0] - prev[0]
+            dz = p[2] - prev[2]
+            seg_len = math.sqrt(dx * dx + dz * dz)
+            if seg_len < 1e-6:
+                prev = p
+                continue
+            if budget <= seg_len:
+                t = budget / seg_len
+                return (prev[0] + dx * t, prev[1], prev[2] + dz * t)
+            budget -= seg_len
+            prev = p
+            target = p
+        return (target[0], target[1], target[2])
+
+    def _face_route_direction(self, payload: Dict[str, Any]) -> None:
+        """Instantly rotate the camera to face the direction of a newly calculated route."""
+        points = payload.get("points")
+        if not isinstance(points, list) or len(points) < 2:
+            return
+
+        start = points[0]
+        la = self._look_ahead_point(points, self.FACE_LOOK_AHEAD_DIST)
+        if la is None:
+            return
+
+        dx = la[0] - start[0]
+        dz = la[2] - start[2]
+        if (dx * dx + dz * dz) < 1e-6:
+            return
+
+        world_yaw = math.degrees(math.atan2(-dx, -dz))
+
+        try:
+            import omni.usd
+            from pxr import UsdGeom, Gf
+
+            stage = omni.usd.get_context().get_stage()
+            if not stage:
+                return
+
+            player_path = self._get_player_path()
+            player_prim = stage.GetPrimAtPath(str(player_path))
+            if not (player_prim and player_prim.IsValid()):
+                return
+
+            # Resolve parent (player capsule) yaw for camera-local conversion
+            parent_yaw = 0.0
+            p_xf = UsdGeom.Xformable(player_prim)
+            rot_op = p_xf.GetRotateXYZOp()
+            if rot_op and rot_op.Get():
+                parent_yaw = float(rot_op.Get()[1])
+            else:
+                rot_op = p_xf.GetRotateYXZOp()
+                if rot_op and rot_op.Get():
+                    parent_yaw = float(rot_op.Get()[0])
+
+            target_yaw = world_yaw - parent_yaw
+
+            # Write to camera prim for immediate visual effect
+            cam_path = self._get_camera_path()
+            cam_prim = stage.GetPrimAtPath(str(cam_path))
+            if cam_prim and cam_prim.IsValid():
+                cam_xf = UsdGeom.Xformable(cam_prim)
+                cam_rot = cam_xf.GetRotateXYZOp() or cam_xf.AddRotateXYZOp()
+                cur_rot = cam_rot.Get() or Gf.Vec3d(0.0, 0.0, 0.0)
+                cam_rot.Set(Gf.Vec3d(float(cur_rot[0]), float(target_yaw), 0.0))
+
+            # Sync the input controller's internal yaw so it doesn't snap back
+            if self._movement_controller and hasattr(self._movement_controller, "set_view_angles"):
+                cur_pitch = 0.0
+                try:
+                    _, cur_pitch = self._movement_controller.get_view_angles()
+                except Exception:
+                    pass
+                self._movement_controller.set_view_angles(float(target_yaw), cur_pitch)
         except Exception:
             pass
 
