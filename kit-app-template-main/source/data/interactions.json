@@ -210,7 +210,7 @@
       "label": "Watch Video",
       "interactionType": "object",
       "category": "interactive",
-      "scene": "main_scene",
+      "scene": ["main_scene", "main_scene_light"],
       "position": { "type": "xform", "primName": "video_trigger_01", "positionOffset": [0, -25, 0] },
       "trigger": { "type": "proximity", "radiusMeters": 10, "activation": "always" },
       "behaviors": [
