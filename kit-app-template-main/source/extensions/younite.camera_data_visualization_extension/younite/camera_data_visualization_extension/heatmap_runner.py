@@ -386,9 +386,13 @@ def start_heatmap(
     _heatmap_state["heatmap_prim_path"] = hp
     _heatmap_state["hull_mask"] = hull_mask
 
-    app = omni.kit.app.get_app()
-    _heatmap_subscription = app.get_update_event_stream().create_subscription_to_pop(
-        _heatmap_on_update, name="HeatmapPlayback"
+    import carb.eventdispatcher
+    ed = carb.eventdispatcher.get_eventdispatcher()
+    _heatmap_subscription = ed.observe_event(
+        observer_name="younite.camera_data_visualization_extension/heatmap/update",
+        event_name=omni.kit.app.GLOBAL_EVENT_UPDATE,
+        on_event=_heatmap_on_update,
+        order=0,
     )
     print(f"[Heatmap] Started: {len(timestamps)} frames, prim={hp}, "
           f"detection_map={'yes' if detection_map else 'NO'}")

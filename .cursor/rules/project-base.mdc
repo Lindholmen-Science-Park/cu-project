@@ -25,6 +25,7 @@ alwaysApply: true
 - **Map marker overlays, bird's eye view markers, spawn point teleport** → `.cursor/rules/topics/map-markers.mdc` — clickable markers projected onto spawn points via the interactions extension; data-driven via `interactions.json`; marker images in `source/data/map_markers/`.
 - **Streaming resolution sync, two-phase connect, safeTerminateStream, NVST constraints** → `.cursor/rules/topics/resolution-streaming.mdc` — how viewport resolution is synced to Kit renderer; `getAlignedResolution`; `safeTerminateStream` force-clear; spectator stream resize blocker; `object-fit: cover` NDC mapping.
 - **POI teleportation, "Take Me There", instant teleport to seats/exits/restrooms/future POIs** → `.cursor/rules/topics/poi-teleport.mdc` — two flavours: seat-specific (lookup-based) and generic prim-path-based; modular `PoiRoutesWidget` integration; adding teleport to new POI types.
+- **Kit Events API (1.0 vs 2.0), stage-event bridge, migration rules** → `.cursor/rules/topics/events-api.mdc` — Events 2.0 patterns for per-frame updates and stage events; the lazy bridge that requires `stage_watcher.py` to stay on Events 1.0; observer naming convention; NVST_R_BUSY explanation.
 
 ---
 
@@ -41,6 +42,8 @@ alwaysApply: true
 - **Interactions** (proximity triggers, NPC chat, click actions): `younite.interactions_extension` — data-driven via `interactions.json`; supports `primName` / `primPath` resolution, speech bubbles, avatar chat overlays, Collider convention for click targets. Add new NPCs/interactive objects via config only — no code changes needed. See `.cursor/rules/topics/interactions.mdc`.
 
 Wire new features to these; never reimplement them.
+
+**Events API (Kit 110+)**: All new event subscriptions **must** use Events 2.0 (`carb.eventdispatcher`). Use `omni.kit.app.GLOBAL_EVENT_UPDATE` for per-frame updates and `"omni.usd@stage_event"` for stage events. **Never** add new `get_stage_event_stream()` or `get_update_event_stream()` calls — `stage_watcher.py` is the sole permitted exception (it activates the lazy Events 1.0 → 2.0 bridge for stage events). See `.cursor/rules/topics/events-api.mdc`.
 
 **NavMesh rebakes**: Any feature that adds/removes NavMesh area prims or needs to trigger a rebake (e.g. new area types, obstacles, mode changes) must use the **NavMesh Bake Orchestrator** — do not call `rebake_navmesh()` or dispatch `navmeshRebakeRequest` without going through it. New area sources implement `NavMeshAreaProvider` and register with the orchestrator. See `.cursor/rules/topics/bake-orchestrator.mdc`.
 

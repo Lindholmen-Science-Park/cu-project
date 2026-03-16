@@ -146,8 +146,7 @@ class PeopleToggleExtension(omni.ext.IExt):
             # Hide people on stage open (default = off).
             # Traffic people default to showing 1 person (density=1).
             try:
-                ctx = omni.usd.get_context()
-                stream = ctx.get_stage_event_stream()
+                import carb.eventdispatcher
 
                 def _on_stage_event(e):
                     try:
@@ -163,9 +162,12 @@ class PeopleToggleExtension(omni.ext.IExt):
                     except Exception:
                         pass
 
-                self._usd_sub = stream.create_subscription_to_pop(
-                    _on_stage_event,
-                    name="younite.people_toggle_extension/stage_events",
+                ed = carb.eventdispatcher.get_eventdispatcher()
+                self._usd_sub = ed.observe_event(
+                    observer_name="younite.people_toggle_extension/stage_events",
+                    event_name="omni.usd@stage_event",
+                    on_event=_on_stage_event,
+                    order=0,
                 )
             except Exception as e:
                 print(f"[people_toggle] stage event subscribe failed: {e}")

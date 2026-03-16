@@ -217,17 +217,24 @@ class WaypointCustomizationManager:
             self._subscribe_to_waypoints()
             
             # Subscribe to stage changes
-            self._usd_context.get_stage_event_stream().create_subscription_to_pop(
-                self._on_stage_event, name="waypoint_customization"
+            import carb.eventdispatcher
+            ed = carb.eventdispatcher.get_eventdispatcher()
+            self._stage_event_observer = ed.observe_event(
+                observer_name="younite.waypoint_customization_extension/stage_events",
+                event_name="omni.usd@stage_event",
+                on_event=self._on_stage_event,
+                order=0,
             )
             
             # Subscribe to viewport mouse events for hover detection
             self._subscribe_to_viewport_hover()
             
             # Subscribe to selection changes to detect hover/selection of waypoints
-            # This helps us detect when waypoints are interacted with (hover/select)
-            self._selection_subscription = self._usd_context.get_stage_event_stream().create_subscription_to_pop(
-                self._on_selection_changed_for_hover, name="waypoint_hover_detection"
+            self._selection_subscription = ed.observe_event(
+                observer_name="younite.waypoint_customization_extension/hover_detection",
+                event_name="omni.usd@stage_event",
+                on_event=self._on_selection_changed_for_hover,
+                order=0,
             )
             
             # Note: We don't subscribe to selection changes for click handling - we use recall interception
@@ -515,10 +522,13 @@ class WaypointCustomizationManager:
                         sys.stdout.flush()
             
             # Subscribe to update events (called each frame) - just for projecting waypoints
-            app = omni.kit.app.get_app()
-            self._update_subscription = app.get_update_event_stream().create_subscription_to_pop(
-                on_update,
-                name="WaypointHoverUpdate"
+            import carb.eventdispatcher
+            ed = carb.eventdispatcher.get_eventdispatcher()
+            self._update_subscription = ed.observe_event(
+                observer_name="younite.waypoint_customization_extension/update",
+                event_name=omni.kit.app.GLOBAL_EVENT_UPDATE,
+                on_event=on_update,
+                order=0,
             )
             
             # Subscribe to mouse move events as per documentation

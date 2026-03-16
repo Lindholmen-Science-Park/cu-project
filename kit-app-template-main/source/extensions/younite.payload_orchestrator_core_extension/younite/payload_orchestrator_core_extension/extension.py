@@ -3,6 +3,7 @@ from __future__ import annotations
 import omni.ext
 import omni.usd
 import carb
+import carb.eventdispatcher
 
 from .payload_orchestrator import PayloadOrchestrator
 
@@ -14,10 +15,12 @@ class PayloadOrchestratorExtension(omni.ext.IExt):
         self._orchestrator = PayloadOrchestrator()
         PayloadOrchestrator._instance = self._orchestrator
 
-        self._stage_event_sub = (
-            omni.usd.get_context()
-            .get_stage_event_stream()
-            .create_subscription_to_pop(self._on_stage_event, name="PayloadOrchestrator.StageEvent")
+        ed = carb.eventdispatcher.get_eventdispatcher()
+        self._stage_event_sub = ed.observe_event(
+            observer_name="younite.payload_orchestrator_core_extension/stage_events",
+            event_name="omni.usd@stage_event",
+            on_event=self._on_stage_event,
+            order=0,
         )
 
         if omni.usd.get_context().get_stage():

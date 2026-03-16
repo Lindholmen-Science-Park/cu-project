@@ -122,13 +122,11 @@ class GeoPoiExtension(omni.ext.IExt):
 
             # Handle scene switches (extensions stay enabled across stage opens).
             try:
-                ctx = omni.usd.get_context()
-                stream = ctx.get_stage_event_stream()
+                import carb.eventdispatcher
 
                 def _on_stage_event(e):
                     try:
                         et = int(getattr(e, "type", 0))
-                        # Import lazily to avoid hard dependency issues at import time
                         from omni.usd import StageEventType
 
                         if et == int(StageEventType.CLOSED):
@@ -136,16 +134,19 @@ class GeoPoiExtension(omni.ext.IExt):
                             if self._svc:
                                 self._svc.clear_pois()
                         elif et == int(StageEventType.OPENED):
-                            # Stage switched: reset, but do NOT auto-load.
-                            # Geo data + prim creation should happen only on user action
-                            # (poiMarkersToggle enabled).
                             self._loaded = False
                             if self._svc:
                                 self._svc.clear_pois()
                     except Exception:
                         pass
 
-                self._usd_sub = stream.create_subscription_to_pop(_on_stage_event, name="younite.geo_poi_extension/stage_events")
+                ed = carb.eventdispatcher.get_eventdispatcher()
+                self._usd_sub = ed.observe_event(
+                    observer_name="younite.geo_poi_extension/stage_events",
+                    event_name="omni.usd@stage_event",
+                    on_event=_on_stage_event,
+                    order=0,
+                )
             except Exception as e:
                 print(f"[geo_poi] stage event subscribe failed: {e}")
 
