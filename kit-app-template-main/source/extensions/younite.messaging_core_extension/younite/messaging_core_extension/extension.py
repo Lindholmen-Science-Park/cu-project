@@ -75,6 +75,9 @@ class MessagingCoreExtension(omni.ext.IExt):
             "soundDataCalcStatus",
             # Camera depth capture
             "cameraDepthStatus",
+            # Video playback
+            "videoListSync",
+            "videoOpen",
         ]
         try:
             register_outbound_events(outbound_events)

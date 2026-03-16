@@ -3,6 +3,7 @@ import { shouldLogEvent, sendMessage, RouteMeasure, ExitResult, PoiResult, Camer
 import { InteractionPointDef, InteractionBehavior, NavigationSpot } from '../../ui/UIControls';
 import { UiInteractionBoxesUpdate } from '../../ui/interactionBoxes/InteractionBoxesOverlay';
 import { playTriggerSound } from '../../ui/triggerSounds';
+import { VideoConfig } from '../../ui/videoPlayer/VideoPlayerOverlay';
 
 export interface EventStateSetters {
     setNavmeshActive: React.Dispatch<React.SetStateAction<boolean>>;
@@ -47,6 +48,9 @@ export interface EventStateSetters {
     sceneLoadingRef: React.MutableRefObject<boolean>;
     navigationSpotsRef: React.MutableRefObject<NavigationSpot[]>;
     setOsmRouteInfo: React.Dispatch<React.SetStateAction<OsmRouteInfo | null>>;
+    setVideoList: React.Dispatch<React.SetStateAction<VideoConfig[]>>;
+    setVideoPlayerOpen: React.Dispatch<React.SetStateAction<boolean>>;
+    setVideoPlayerConfig: React.Dispatch<React.SetStateAction<VideoConfig | null>>;
     dispatchInteractionAction?: (interactableId: string, action: string, payload: any) => boolean;
 }
 
@@ -70,6 +74,9 @@ export function useCustomEventHandler(setters: EventStateSetters) {
         setTriggerZoneNotification, triggerZoneTimerRef,
         sceneLoadingRef, navigationSpotsRef,
         setOsmRouteInfo,
+        setVideoList,
+        setVideoPlayerOpen,
+        setVideoPlayerConfig,
         dispatchInteractionAction,
     } = setters;
 
@@ -509,6 +516,33 @@ export function useCustomEventHandler(setters: EventStateSetters) {
             else if (s === 'error') { setCameraDepthStatus('error'); console.error(`[camera_depth] Error: ${p.error}`); }
         }
 
+        if (event.event_type === 'videoListSync') {
+            try {
+                const p = event.payload || {};
+                const videos: VideoConfig[] = Array.isArray(p.videos) ? p.videos : [];
+                setVideoList(videos);
+                console.log(`[video] Synced ${videos.length} video(s) from Kit`);
+            } catch {}
+        }
+
+        if (event.event_type === 'videoOpen') {
+            try {
+                const p = event.payload || {};
+                const video: VideoConfig = {
+                    id: String(p.id || ''),
+                    title: String(p.title || 'Video'),
+                    description: p.description ? String(p.description) : undefined,
+                    source: String(p.source || ''),
+                    durationSeconds: p.durationSeconds ? Number(p.durationSeconds) : undefined,
+                    onCompleteAction: p.onCompleteAction || undefined,
+                };
+                if (video.source) {
+                    setVideoPlayerConfig(video);
+                    setVideoPlayerOpen(true);
+                }
+            } catch {}
+        }
+
         // Spatial trigger fired (Kit -> web)
         if (event.event_type === 'interactionPointTriggered') {
             try {
@@ -564,6 +598,7 @@ export function useCustomEventHandler(setters: EventStateSetters) {
         setRestroomResults, setActiveRestroomRouteId, setMovingToRestroomId, lastRestroomPrimPathRef,
         setTriggerZoneNotification, triggerZoneTimerRef,
         sceneLoadingRef, navigationSpotsRef,
+        setVideoList, setVideoPlayerOpen, setVideoPlayerConfig,
         dispatchInteractionAction,
     ]);
 
