@@ -1,7 +1,7 @@
 import omni.ext
 import omni.usd
 
-from younite.payload_orchestrator_core_extension import show, hide, Priority
+from younite.payload_orchestrator_core_extension import show, hide, load_prim, unload_prim, Priority
 
 from .osm_graph_service import OsmGraphService
 from . import osm_route_drawer
@@ -23,12 +23,18 @@ class OsmNavigationExtension(omni.ext.IExt):
 
         self._map_visible = False
 
-        self._graph.load()
         self._subscribe()
 
-        hide(_OSM_ROADS_PRIM, Priority.HIGH, source=_SRC)
+        unload_prim(_OSM_ROADS_PRIM, Priority.HIGH, source=_SRC)
 
-        print(f"[OSM Nav] Extension started, graph loaded: {self._graph.is_loaded}")
+        print("[OSM Nav] Extension started (graph deferred)")
+
+    def _ensure_graph(self) -> bool:
+        """Lazy-load the road graph on first use."""
+        if self._graph.is_loaded:
+            return True
+        self._graph.load()
+        return self._graph.is_loaded
 
     # ------------------------------------------------------------------
     # POI loading (from geo_data json, same source as geo_poi_extension)
@@ -126,6 +132,9 @@ class OsmNavigationExtension(omni.ext.IExt):
                 payload = normalize_event_payload(
                     getattr(evt, "payload", None) or {}
                 )
+                self._ensure_graph()
+                if not self._pois_loaded:
+                    self._load_pois()
                 poi_id = payload.get("poiId")
                 if poi_id and poi_id in self._poi_scene_coords:
                     self._target_poi_id = poi_id
@@ -141,7 +150,7 @@ class OsmNavigationExtension(omni.ext.IExt):
                     osm_route_drawer.clear_route(stage)
                 if self._map_visible:
                     self._map_visible = False
-                    hide(_OSM_ROADS_PRIM, Priority.HIGH, source=_SRC)
+                    unload_prim(_OSM_ROADS_PRIM, Priority.HIGH, source=_SRC)
                 print("[OSM Nav] Route cleared")
 
             def _on_toggle_map(evt):
@@ -151,10 +160,11 @@ class OsmNavigationExtension(omni.ext.IExt):
                 visible = bool(payload.get("visible", not self._map_visible))
                 self._map_visible = visible
                 if visible:
-                    show(_OSM_ROADS_PRIM, Priority.HIGH, source=_SRC)
+                    load_prim(_OSM_ROADS_PRIM, Priority.HIGH, source=_SRC,
+                              callback=lambda _rid, ok: show(_OSM_ROADS_PRIM, Priority.HIGH, source=_SRC) if ok else None)
                 else:
-                    hide(_OSM_ROADS_PRIM, Priority.HIGH, source=_SRC)
-                print(f"[OSM Nav] Road map {'shown' if visible else 'hidden'}")
+                    unload_prim(_OSM_ROADS_PRIM, Priority.HIGH, source=_SRC)
+                print(f"[OSM Nav] Road map {'loaded+shown' if visible else 'unloaded'}")
 
             def _on_pick_result(evt):
                 payload = normalize_event_payload(
@@ -180,11 +190,6 @@ class OsmNavigationExtension(omni.ext.IExt):
 
                 self._calculate_route(sx, sz)
 
-            def _on_scene_loaded(evt):
-                if not self._pois_loaded:
-                    self._load_pois()
-
-            _observe("scene.loaded", _on_scene_loaded)
             _observe("osmNavigateSetPoi", _on_set_poi)
             _observe("osmNavigateClear", _on_clear)
             _observe("osmNavigateToggleMap", _on_toggle_map)
@@ -221,7 +226,7 @@ class OsmNavigationExtension(omni.ext.IExt):
     # ------------------------------------------------------------------
 
     def _calculate_route(self, start_x: float, start_z: float):
-        if not self._graph.is_loaded or not self._target_poi_id:
+        if not self._ensure_graph() or not self._target_poi_id:
             return
 
         dest = self._poi_scene_coords.get(self._target_poi_id)
