@@ -4,21 +4,45 @@ description: Seat data generation pipeline, seat navigation, seat auto-move, sea
 
 # Seat Navigation & Auto-Move
 
-Navigate to any seat by number. The route is calculated via NavMesh; the player can auto-move along it — same pattern as predefined spot navigation. The target seat is highlighted with a glowing green material during navigation.
+Navigate to any seat by section, row, and seat number. The route is calculated via NavMesh; the player can auto-move along it — same pattern as predefined spot navigation. The target seat is highlighted with a glowing green material during navigation.
 
 ## Architecture overview
 
 ```
-[Web: UIControls]  ──seatNavigate──▸  [Kit: _on_seat_navigate]  ──▸  seat_lookup.py  ──▸  set_route_for_id("seat_nav", pos)
-                                                │                                              │
-                                                ▼                                              ▼
-                                          seat_highlight.py                         route_measure_service.py
-                                          (session layer)                           (distance + time)
-                                                │                                              │
+[Web: SeatNavigateWidget]  ──seatNavigate { section, row, seat }──▸  [Kit: _on_seat_navigate]
+                                                                           │
+                                                                    _resolve_seat_number()
+                                                                    → "Section-Row-Seat"
+                                                                           │
+                                                                    seat_lookup.py  ──▸  set_route_for_id("seat_nav", pos)
+                                                                           │                         │
+                                                                           ▼                         ▼
+                                                                     seat_highlight.py    route_measure_service.py
+                                                                     (session layer)      (distance + time)
+                                                                           │                         │
 [Web: handleSeatMoveStart]  ──navigationStateSet──▸  [Kit: orchestrator]  ──▸  auto-mover follows waypoints
-                                                                                               │
-[Kit: autoMoveStatus(seat_nav)]  ──────────────────────────────────────────▸  [Web: clear state + unhighlight]
+                                                                                                     │
+[Kit: autoMoveStatus(seat_nav)]  ────────────────────────────────────────────▸  [Web: clear state + unhighlight]
+
+Route failure path:
+[Kit: navmeshRouteWaypoints { routeId: "seat_nav", success: false }]  ──▸  navmeshRouteError  ──▸  [Web: "unreachable" error]
 ```
+
+## Structured seat input (SeatQuery)
+
+The widget sends seat data as a structured object, not a string:
+
+```typescript
+interface SeatQuery {
+    section: string;   // e.g. "L"
+    row: string;       // e.g. "8" (or "WC" in wheelchair mode)
+    seat: string;      // e.g. "14"
+}
+```
+
+**Wheelchair mode**: When the accessibility mode is set to `wheelchair`, the Row input is hidden and `row` is automatically set to `"WC"`. Only Section and Seat need to be filled.
+
+The backend's `_resolve_seat_number(payload)` helper builds the seat ID string (`"Section-Row-Seat"`) from the structured fields. It also supports legacy `seatNumber` string payloads for backward compatibility.
 
 ## Offline data generation pipeline
 
@@ -142,10 +166,17 @@ Runtime per-seat highlight using PointInstancer prototype swapping.
 
 ## Kit backend (younite.navmesh_route_extension)
 
+### Payload parsing: `_resolve_seat_number(payload)`
+
+Shared helper used by both `_on_seat_navigate` and `_on_seat_teleport`. Builds the seat ID from structured or legacy payloads:
+
+1. If `{ section, row, seat }` fields are all present → returns `"section-row-seat"` (e.g. `"A-4-15"`)
+2. Otherwise falls back to `seatNumber` string (legacy)
+
 ### Event: `seatNavigate`
 - **Handler**: `_on_seat_navigate` in `extension.py`
-- **Payload**: `{ seatNumber: string, action?: "navigate"|"stop" }`
-- **Navigate flow**: Looks up position via `seat_lookup.get_seat_position()`, checks availability via `is_seat_available()`, highlights the seat via `seat_highlight.highlight_seat()`, then calls `self._svc.set_route_for_id("seat_nav", ...)`. Route measure is computed automatically since `routeId != "player"`.
+- **Payload**: `{ section: string, row: string, seat: string, action?: "navigate"|"stop" }` (or legacy `{ seatNumber: string }`)
+- **Navigate flow**: Resolves seat ID via `_resolve_seat_number()`, looks up position via `seat_lookup.get_seat_position()`, checks availability via `is_seat_available()`, highlights the seat via `seat_highlight.highlight_seat()`, then calls `self._svc.set_route_for_id("seat_nav", ...)`. Route measure is computed automatically since `routeId != "player"`.
 - **Stop flow**: Stops the route, calls `seat_highlight.unhighlight_seat()`.
 - **Response event**: `seatNavigateResult` with `{ seatNumber, success, position?, error? }` — `position` is `[x, y, z]` on success.
 
@@ -154,6 +185,10 @@ Runtime per-seat highlight using PointInstancer prototype swapping.
 - **Payload**: `{ variant: string }` (empty = query current)
 - **Flow**: Unhighlights active seat first, sets USD VariantSet `"seating"` on the SeatInstancer prim, calls `seat_lookup.set_active_variant()`, invalidates highlight cache.
 - **Response event**: `seatLayoutChanged` with `{ variant, success, variants[] }`.
+
+### Route failure relay: `navmeshRouteError`
+
+When any route calculation fails (the async NavMesh path query returns no result), the internal `navmeshRouteWaypoints` event fires with `success: false`. A listener in `extension.py` relays this as a `navmeshRouteError` outbound event with `{ routeId, error }`. This is generic — works for `seat_nav`, `exit_nav`, `restroom_nav`, and any future route type.
 
 ### Key module: `seat_lookup.py`
 - `get_seat_position(seat_number) → tuple | None`
@@ -165,16 +200,53 @@ Runtime per-seat highlight using PointInstancer prototype swapping.
 ### Route measurement integration
 The `seat_nav` route goes through `set_route_for_id()` which creates a `_RouteInstance`. Since `routeId != "player"`, the `route_measure_service` computes distance and estimated time (base + crowd-adjusted) automatically. The measure is dispatched as `navmeshRouteMeasure` with `routeId: "seat_nav"` and updates on every periodic recalc.
 
-## Web frontend (StreamOnlyWindow.tsx + UIControls.tsx)
+## Web frontend (SeatNavigateWidget + StreamOnlyWindow.tsx + UIControls.tsx)
+
+### SeatNavigateWidget
+
+**File**: `widgets/SeatNavigateWidget.tsx`
+
+The widget presents three labeled inputs: **Section**, **Row**, **Seat**. When the accessibility mode is `wheelchair`, the Row input is hidden and row defaults to `"WC"`.
+
+Two action buttons (both disabled until all fields are filled):
+- **Get directions** — calculates a NavMesh route (`seatNavigate` event)
+- **Teleport me there** — instant teleport (`seatTeleport` event, see `poi-teleport.mdc`)
+
+The widget also shows:
+- Cost toggles: "Avoid crowds" / "Avoid noise"
+- Route measure (distance + time) when a route is active
+- "Move to seat" auto-walk button when a route is active
+- Error messages for not-found, not-available, and unreachable seats
+
+**Props**:
+```typescript
+onSeatNavigate: (query: SeatQuery) => void;
+onSeatTeleport?: (query: SeatQuery) => void;
+accessibilityMode: 'wheelchair' | 'walking';
+activeSeatRouteId: string | null;
+movingToSeatId: string | null;
+onSeatMoveStart: () => void;
+onSeatMoveStop: () => void;
+```
 
 ### State variables
 | Variable | Type | Purpose |
 |---|---|---|
-| `activeSeatRouteId` | `string \| null` | Seat number with active route, or `"not_found:X"` / `"not_available:X"` for errors |
-| `movingToSeatId` | `string \| null` | Seat number the player is auto-moving toward (null = not moving) |
+| `activeSeatRouteId` | `string \| null` | Seat ID with active route, or `"not_found:X"` / `"not_available:X"` / `"unreachable:X"` for errors |
+| `movingToSeatId` | `string \| null` | Seat ID the player is auto-moving toward (null = not moving) |
 | `lastSeatPositionRef` | `ref<number[]>` | Cached `[x,y,z]` from last successful `seatNavigateResult` — needed for auto-move |
 | `seatingLayout` | `string \| null` | Currently active seating layout variant name |
 | `availableSeatingLayouts` | `string[]` | All variant names available for switching (populated from `seatLayoutChanged` response) |
+
+### Error states
+
+| `activeSeatRouteId` prefix | Meaning | Display |
+|---|---|---|
+| `not_found:` | Seat ID not in lookup | "Seat X does not exist" |
+| `not_available:` | Seat exists but not in current variant | "Seat X is not available" |
+| `unreachable:` | Seat found but NavMesh path failed | "Seat X is unreachable — no walkable path found" |
+
+Errors auto-clear after 3–5 seconds. While an error prefix is present, `hasValidRoute` is false and the Move/Stop buttons are hidden.
 
 ### Variant query timing
 The available seating layouts are queried from Kit at two points:
@@ -182,31 +254,18 @@ The available seating layouts are queried from Kit at two points:
 2. **Scene loaded** (`scene.loaded` event): re-queries to handle cases where Kit wasn't ready at stream start
 
 ### Seat route flow
-1. User enters seat number in the input → `handleSeatNavigate(seatNumber)`.
-2. Sends `seatNavigate` message to Kit.
-3. Kit highlights the seat, computes route, and responds with `seatNavigateResult` → position saved to `lastSeatPositionRef`.
+1. User fills in Section, Row (unless wheelchair), and Seat → clicks "Get directions".
+2. `handleSeatNavigate(query)` sends `seatNavigate` with `{ section, row, seat }` to Kit.
+3. Kit resolves the seat ID, highlights the seat, computes route, and responds with `seatNavigateResult` → position saved to `lastSeatPositionRef`.
 4. Route is drawn on screen. Floating "Move to seat X" button appears (reuses `spot-move-fab` CSS class).
-5. Route measure (distance + time) is displayed below the seat input in the menu and below the floating move button.
+5. Route measure (distance + time) is displayed in the widget and below the floating move button.
+6. If the NavMesh path query fails, `navmeshRouteError` is received → `activeSeatRouteId` set to `unreachable:X`.
 
 ### Auto-move flow (mirrors spot auto-move)
 1. **Start**: User clicks "Move to seat X" → `handleSeatMoveStart()` sends `navigationStateSet` with `{ autoMove: true, routeId: 'seat_nav', endPos: [x,y,z] }`. The orchestrator triggers `navmeshRouteCalculate` → waypoints → `PointClickAutoMover` moves the player.
 2. **Arrival**: Kit sends `autoMoveStatus { routeId: 'seat_nav', reason: 'arrived' }` → web sends `seatNavigate` stop (which unhighlights the seat and clears the route), resets `activeSeatRouteId` and `movingToSeatId`.
 3. **Cancelled**: Kit sends `autoMoveStatus { routeId: 'seat_nav', reason: 'cancelled' }` → web re-requests the seat route to resume periodic recalc (highlight stays active).
 4. **Manual stop**: User clicks "Stop moving" → `handleSeatMoveStop()` disables auto-move, re-requests seat route, restores orchestrator to default `routeId: 'player'`.
-
-### UIControls props for seats
-```typescript
-onSeatNavigate?: (seatNumber: string) => void;
-activeSeatRouteId?: string | null;
-movingToSeatId?: string | null;
-onSeatMoveStart?: () => void;
-onSeatMoveStop?: () => void;
-seatingLayout?: string | null;
-availableSeatingLayouts?: string[];
-onSeatingLayoutChange?: (variant: string) => void;
-```
-
-Route measure data for seats uses the existing `routeMeasureByRouteId['seat_nav']` entry and the `routeMeasureEnabled` toggle — same infrastructure as spot route measurements. The measure now includes per-source breakdown deltas (`distanceMetersCrowdDelta`, `estimatedTimeSecondsCrowdDelta`, `distanceMetersSoundDelta`, `estimatedTimeSecondsSoundDelta`) when camera and/or sound area costs are active.
 
 ### Cost category toggles (Avoid crowds / Avoid noise / Areas affect player movement)
 
@@ -217,6 +276,18 @@ The seat widget includes **"Avoid crowds"** and **"Avoid noise"** toggle buttons
 - Seat routes always use `routeId = "seat_nav"` (fixed, not per-seat) — only one seat route active at a time.
 - Spot routes use the spot's `id` (e.g. `"wheelchair_ramp_01"`).
 - The default player route uses `routeId = "player"`.
+
+## Events summary
+
+| Event | Direction | Payload | Purpose |
+|---|---|---|---|
+| `seatNavigate` | Web → Kit | `{ section, row, seat, action? }` | Navigate to seat / stop |
+| `seatNavigateResult` | Kit → Web | `{ seatNumber, success, position?, error? }` | Seat found/not-found result |
+| `seatTeleport` | Web → Kit | `{ section, row, seat }` | Instant teleport to seat |
+| `seatTeleportResult` | Kit → Web | `{ seatNumber, success, position?, error? }` | Teleport result |
+| `seatLayoutChange` | Web → Kit | `{ variant }` | Switch seating variant |
+| `seatLayoutChanged` | Kit → Web | `{ variant, success, variants[] }` | Variant switch result |
+| `navmeshRouteError` | Kit → Web | `{ routeId, error }` | Route calculation failure (generic, any route) |
 
 ## Key files
 
@@ -236,16 +307,19 @@ The seat widget includes **"Avoid crowds"** and **"Avoid noise"** toggle buttons
 | `navmesh_route_extension/config/seating_variants.json` | Variant name → availability filename |
 | `navmesh_route_extension/config/availability_*.json` | Per-variant availability sets |
 | **Kit extension** | |
-| `navmesh_route_extension/extension.py` | `_on_seat_navigate`, `_on_seat_layout_change` handlers |
+| `navmesh_route_extension/extension.py` | `_on_seat_navigate`, `_on_seat_teleport`, `_on_seat_layout_change`, `_on_route_waypoints` handlers |
 | `navmesh_route_extension/services/kit_services/seat_lookup.py` | Position lookup, availability, variant management |
 | `navmesh_route_extension/services/kit_services/seat_highlight.py` | Session-layer prototype swap for per-seat highlighting |
 | `navmesh_route_extension/services/kit_services/route_measure_service.py` | Distance + estimated time calculation (shared with spot routes) |
 | **Web frontend** | |
+| `SeatNavigateWidget.tsx` | Section/Row/Seat inputs, Get directions + Teleport me there buttons, wheelchair mode, error display |
 | `StreamOnlyWindow.tsx` | State, handlers, event routing for seat nav + auto-move + variant query |
 | `UIControls.tsx` | Floating move button, layout variant selector, route measure display |
-| `SeatNavigateWidget.tsx` | Seat input, Go button, "Take Me There" teleport button, route measure |
+| `useNavigationHandlers.ts` | `handleSeatNavigate(SeatQuery)`, `handleSeatTeleport(SeatQuery)`, `handleSeatMoveStart/Stop` |
+| `useCustomEventHandler.ts` | `seatNavigateResult`, `seatTeleportResult`, `navmeshRouteError` handlers |
 
 ## Related
 
-- **Instant seat teleport** ("Take Me There" button, `seatTeleport` event): `.cursor/rules/topics/poi-teleport.mdc`
+- **Instant seat/POI teleport** ("Teleport me there" button, `seatTeleport` / `poiTeleport` events): `.cursor/rules/topics/poi-teleport.mdc`
 - **Route measurement** (distance/time for walk paths): `.cursor/rules/topics/route-measurement.mdc`
+- **Camera view switching and spawnpoint teleport**: `.cursor/rules/topics/camera-teleport.mdc`

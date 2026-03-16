@@ -1,6 +1,7 @@
 import { useState, useCallback, useRef, useMemo, useEffect } from 'react';
 import { sendMessage, RouteMeasure, ExitResult, PoiResult, OsmRouteInfo } from '../streamConstants';
 import { NavigationSpot, InteractionPointDef } from '../../ui/UIControls';
+import { SeatQuery } from '../widgets/SeatNavigateWidget';
 
 export function useNavigationHandlers(streamReady: boolean) {
     const [navmeshActive, setNavmeshActive] = useState(false);
@@ -330,16 +331,18 @@ export function useNavigationHandlers(streamReady: boolean) {
         console.log(`Spot auto-move stopped: ${rid}`);
     }, [movingToSpotId]);
 
-    const handleSeatNavigate = useCallback((seatNumber: string) => {
-        if (activeSeatRouteId === seatNumber) {
+    const handleSeatNavigate = useCallback((query: SeatQuery) => {
+        const seatPayload = { section: query.section, row: query.row, seat: query.seat };
+        const seatKey = `${query.section}-${query.row}-${query.seat}`;
+        if (activeSeatRouteId === seatKey) {
             if (movingToSeatId) {
                 try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
                 setMovingToSeatId(null);
             }
-            try { sendMessage('seatNavigate', { seatNumber, action: 'stop' }); } catch {}
+            try { sendMessage('seatNavigate', { ...seatPayload, action: 'stop' }); } catch {}
             setActiveSeatRouteId(null);
             lastSeatPositionRef.current = null;
-            console.log(`Seat route stopped: ${seatNumber}`);
+            console.log(`Seat route stopped: ${seatKey}`);
             return;
         }
         if (movingToSeatId) {
@@ -347,12 +350,12 @@ export function useNavigationHandlers(streamReady: boolean) {
             setMovingToSeatId(null);
         }
         if (activeSeatRouteId && !activeSeatRouteId.startsWith('not_found:') && !activeSeatRouteId.startsWith('not_available:')) {
-            try { sendMessage('seatNavigate', { seatNumber: activeSeatRouteId, action: 'stop' }); } catch {}
+            try { sendMessage('seatNavigate', { section: activeSeatRouteId.split('-')[0], row: activeSeatRouteId.split('-')[1], seat: activeSeatRouteId.split('-').slice(2).join('-'), action: 'stop' }); } catch {}
         }
         lastSeatPositionRef.current = null;
-        setActiveSeatRouteId(seatNumber);
-        try { sendMessage('seatNavigate', { seatNumber }); } catch {}
-        console.log(`Seat navigate request sent: ${seatNumber}`);
+        setActiveSeatRouteId(seatKey);
+        try { sendMessage('seatNavigate', seatPayload); } catch {}
+        console.log(`Seat navigate request sent: ${seatKey}`);
     }, [activeSeatRouteId, movingToSeatId]);
 
     const handleSeatMoveStart = useCallback(() => {
@@ -376,19 +379,19 @@ export function useNavigationHandlers(streamReady: boolean) {
         console.log(`Seat auto-move stopped: seat ${seatNum}`);
     }, [movingToSeatId]);
 
-    const handleSeatTeleport = useCallback((seatNumber: string) => {
-        if (!seatNumber.trim()) return;
+    const handleSeatTeleport = useCallback((query: SeatQuery) => {
+        if (!query.section || !query.row || !query.seat) return;
         if (movingToSeatId) {
             try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
             setMovingToSeatId(null);
         }
         if (activeSeatRouteId && !activeSeatRouteId.includes(':')) {
-            try { sendMessage('seatNavigate', { seatNumber: activeSeatRouteId, action: 'stop' }); } catch {}
+            try { sendMessage('seatNavigate', { section: activeSeatRouteId.split('-')[0], row: activeSeatRouteId.split('-')[1], seat: activeSeatRouteId.split('-').slice(2).join('-'), action: 'stop' }); } catch {}
             setActiveSeatRouteId(null);
             lastSeatPositionRef.current = null;
         }
-        try { sendMessage('seatTeleport', { seatNumber: seatNumber.trim() }); } catch {}
-        console.log(`Seat teleport request sent: ${seatNumber.trim()}`);
+        try { sendMessage('seatTeleport', { section: query.section, row: query.row, seat: query.seat }); } catch {}
+        console.log(`Seat teleport request sent: ${query.section}-${query.row}-${query.seat}`);
     }, [activeSeatRouteId, movingToSeatId]);
 
     const handleRefreshSeatRouteMeasure = useCallback(() => {

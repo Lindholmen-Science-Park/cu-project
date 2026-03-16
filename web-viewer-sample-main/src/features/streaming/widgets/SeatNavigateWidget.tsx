@@ -1,14 +1,21 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { PRESET_COST_VALUE, RouteMeasure } from '../streamConstants';
 
+export interface SeatQuery {
+    section: string;
+    row: string;
+    seat: string;
+}
+
 interface SeatNavigateWidgetProps {
     onClose: () => void;
-    onSeatNavigate: (seatNumber: string) => void;
+    onSeatNavigate: (query: SeatQuery) => void;
     activeSeatRouteId: string | null;
     movingToSeatId: string | null;
     onSeatMoveStart: () => void;
     onSeatMoveStop: () => void;
-    onSeatTeleport?: (seatNumber: string) => void;
+    onSeatTeleport?: (query: SeatQuery) => void;
+    accessibilityMode: 'wheelchair' | 'walking';
     routeMeasure?: RouteMeasure;
     routeMeasureEnabled: boolean;
     onRefreshRouteMeasure?: () => void;
@@ -20,13 +27,26 @@ interface SeatNavigateWidgetProps {
 
 const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
     onClose, onSeatNavigate, activeSeatRouteId, movingToSeatId,
-    onSeatMoveStart, onSeatMoveStop, onSeatTeleport, routeMeasure, routeMeasureEnabled,
+    onSeatMoveStart, onSeatMoveStop, onSeatTeleport, accessibilityMode,
+    routeMeasure, routeMeasureEnabled,
     onRefreshRouteMeasure, avoidCrowds, avoidNoise, onAvoidCrowdsToggle, onAvoidNoiseToggle,
 }) => {
     const [pos, setPos] = useState({ x: 80, y: 180 });
     const [dragging, setDragging] = useState(false);
-    const [seatInput, setSeatInput] = useState('');
+    const [section, setSection] = useState('');
+    const [row, setRow] = useState('');
+    const [seat, setSeat] = useState('');
     const dragStartRef = useRef({ mouseX: 0, mouseY: 0, posX: 0, posY: 0 });
+
+    const isWheelchair = accessibilityMode === 'wheelchair';
+    const effectiveRow = isWheelchair ? 'WC' : row.trim();
+    const isComplete = section.trim() !== '' && effectiveRow !== '' && seat.trim() !== '';
+
+    const buildQuery = (): SeatQuery => ({
+        section: section.trim(),
+        row: effectiveRow,
+        seat: seat.trim(),
+    });
 
     useEffect(() => {
         if (!dragging) return;
@@ -47,8 +67,7 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
     };
 
     const handleGo = () => {
-        const trimmed = seatInput.trim();
-        if (trimmed) onSeatNavigate(trimmed);
+        if (isComplete) onSeatNavigate(buildQuery());
     };
 
     const fmt = (n: number) => (n < 10 ? n.toFixed(1) : Math.round(n).toString());
@@ -63,45 +82,97 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
     const hasCrowdDelta = (routeMeasure?.distanceMetersCrowdDelta ?? 0) > 0.05 || (routeMeasure?.estimatedTimeSecondsCrowdDelta ?? 0) > 0.05;
     const hasSoundDelta = (routeMeasure?.distanceMetersSoundDelta ?? 0) > 0.05 || (routeMeasure?.estimatedTimeSecondsSoundDelta ?? 0) > 0.05;
 
+    const inputStyle: React.CSSProperties = {
+        width: '100%', padding: '8px 10px', borderRadius: 6,
+        border: '1px solid rgba(255,255,255,0.2)', background: 'rgba(0,0,0,0.3)',
+        color: '#fff', fontSize: '0.9rem', boxSizing: 'border-box',
+    };
+    const labelStyle: React.CSSProperties = {
+        fontSize: 11, color: 'rgba(255,255,255,0.6)', marginBottom: 3, fontWeight: 600,
+    };
+
     return (
-        <div style={{ position: 'absolute', left: pos.x, top: pos.y, zIndex: 1100, minWidth: 260, maxWidth: 340, background: 'rgba(0,0,0,0.75)', borderRadius: 10, color: '#fff', fontSize: 13, backdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.2)', boxShadow: '0 4px 20px rgba(0,0,0,0.4)' }}>
+        <div style={{ position: 'absolute', left: pos.x, top: pos.y, zIndex: 1100, width: 320, background: 'rgba(0,0,0,0.75)', borderRadius: 10, color: '#fff', fontSize: 13, backdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.2)', boxShadow: '0 4px 20px rgba(0,0,0,0.4)', overflow: 'hidden' }}>
             <div role="button" tabIndex={0} onMouseDown={onHeaderMouseDown} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.1)', cursor: dragging ? 'grabbing' : 'grab', userSelect: 'none' }} title="Drag to move">
-                <strong>Navigate to seat</strong>
+                <strong>Find my seat</strong>
                 <button type="button" onClick={onClose} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.7)', cursor: 'pointer', fontSize: 18, padding: '0 4px' }}>{'\u00D7'}</button>
             </div>
             <div style={{ padding: '12px' }}>
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
-                    <input
-                        type="text"
-                        placeholder="Seat number (e.g. C-WC-R1)"
-                        value={seatInput}
-                        onChange={(e) => setSeatInput(e.target.value)}
-                        onKeyDown={(e) => { if (e.key === 'Enter') handleGo(); }}
-                        style={{ flex: 1, padding: '8px 10px', borderRadius: 6, border: '1px solid rgba(255,255,255,0.2)', background: 'rgba(0,0,0,0.3)', color: '#fff', fontSize: '0.9rem', minWidth: 0 }}
-                    />
-                    <button
-                        type="button"
-                        onClick={() => hasValidRoute ? onSeatNavigate(activeSeatRouteId!) : handleGo()}
-                        style={{ padding: '8px 14px', borderRadius: 6, border: '1px solid rgba(255,255,255,0.3)', background: hasValidRoute ? 'rgba(244,67,54,0.4)' : 'rgba(76,175,80,0.4)', color: '#fff', cursor: 'pointer', fontWeight: 600, flexShrink: 0 }}
-                    >
-                        {hasValidRoute ? 'Stop' : 'Go'}
-                    </button>
+                <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={labelStyle}>Section</div>
+                        <input
+                            type="text" placeholder="ex: L" value={section}
+                            onChange={(e) => setSection(e.target.value)}
+                            onKeyDown={(e) => { if (e.key === 'Enter') handleGo(); }}
+                            style={inputStyle}
+                        />
+                    </div>
+                    {!isWheelchair && (
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={labelStyle}>Row</div>
+                            <input
+                                type="text" placeholder="ex: 8" value={row}
+                                onChange={(e) => setRow(e.target.value)}
+                                onKeyDown={(e) => { if (e.key === 'Enter') handleGo(); }}
+                                style={inputStyle}
+                            />
+                        </div>
+                    )}
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={labelStyle}>Seat</div>
+                        <input
+                            type="text" placeholder="ex: 14" value={seat}
+                            onChange={(e) => setSeat(e.target.value)}
+                            onKeyDown={(e) => { if (e.key === 'Enter') handleGo(); }}
+                            style={inputStyle}
+                        />
+                    </div>
                 </div>
-                {onSeatTeleport && (
+                {isWheelchair && (
+                    <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)', marginBottom: 6 }}>
+                        Wheelchair mode — row is set to WC automatically
+                    </div>
+                )}
+                <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
                     <button
                         type="button"
-                        onClick={() => { const trimmed = seatInput.trim(); if (trimmed) onSeatTeleport(trimmed); }}
-                        disabled={!seatInput.trim()}
-                        style={{ width: '100%', marginBottom: 8, padding: '7px 12px', borderRadius: 6, border: '1px solid rgba(156,39,176,0.5)', background: seatInput.trim() ? 'rgba(156,39,176,0.4)' : 'rgba(156,39,176,0.15)', color: seatInput.trim() ? '#fff' : 'rgba(255,255,255,0.4)', cursor: seatInput.trim() ? 'pointer' : 'default', fontWeight: 600, fontSize: 13 }}
-                        title="Teleport directly to this seat"
+                        onClick={() => hasValidRoute ? onSeatNavigate(buildQuery()) : handleGo()}
+                        disabled={!hasValidRoute && !isComplete}
+                        style={{
+                            flex: 1, padding: '8px 14px', borderRadius: 6, fontWeight: 600, fontSize: 13,
+                            border: '1px solid rgba(255,255,255,0.3)',
+                            background: hasValidRoute ? 'rgba(244,67,54,0.4)' : (isComplete ? 'rgba(76,175,80,0.4)' : 'rgba(76,175,80,0.15)'),
+                            color: (hasValidRoute || isComplete) ? '#fff' : 'rgba(255,255,255,0.4)',
+                            cursor: (hasValidRoute || isComplete) ? 'pointer' : 'default',
+                        }}
                     >
-                        Take Me There
+                        {hasValidRoute ? 'Stop' : 'Get directions'}
                     </button>
-                )}
+                    {onSeatTeleport && (
+                        <button
+                            type="button"
+                            onClick={() => { if (isComplete) onSeatTeleport(buildQuery()); }}
+                            disabled={!isComplete}
+                            style={{
+                                flex: 1, padding: '8px 14px', borderRadius: 6, fontWeight: 600, fontSize: 13,
+                                border: '1px solid rgba(156,39,176,0.5)',
+                                background: isComplete ? 'rgba(156,39,176,0.4)' : 'rgba(156,39,176,0.15)',
+                                color: isComplete ? '#fff' : 'rgba(255,255,255,0.4)',
+                                cursor: isComplete ? 'pointer' : 'default',
+                            }}
+                            title="Teleport directly to this seat"
+                        >
+                            Teleport me there
+                        </button>
+                    )}
+                </div>
                 {activeSeatRouteId && (
-                    <div style={{ fontSize: '0.8rem', color: activeSeatRouteId.startsWith('not_found:') || activeSeatRouteId.startsWith('not_available:') ? '#ff6b6b' : 'rgba(255,255,255,0.8)', marginBottom: 6 }}>
+                    <div style={{ fontSize: '0.8rem', color: activeSeatRouteId.includes(':') ? '#ff6b6b' : 'rgba(255,255,255,0.8)', marginBottom: 6 }}>
                         {activeSeatRouteId.startsWith('not_found:') ? `Seat ${activeSeatRouteId.replace('not_found:', '')} does not exist` :
-                         activeSeatRouteId.startsWith('not_available:') ? `Seat ${activeSeatRouteId.replace('not_available:', '')} is not available` : `Route to seat ${activeSeatRouteId}`}
+                         activeSeatRouteId.startsWith('not_available:') ? `Seat ${activeSeatRouteId.replace('not_available:', '')} is not available` :
+                         activeSeatRouteId.startsWith('unreachable:') ? `Seat ${activeSeatRouteId.replace('unreachable:', '')} is unreachable — no walkable path found` :
+                         `Route to seat ${activeSeatRouteId}`}
                     </div>
                 )}
                 {hasMeasure && (

@@ -168,6 +168,29 @@ export function useCustomEventHandler(setters: EventStateSetters) {
             }
         }
 
+        if (event.event_type === 'navmeshRouteError') {
+            const routeId = event.payload?.routeId;
+            const error = event.payload?.error || 'Route calculation failed';
+            if (routeId === 'seat_nav') {
+                setActiveSeatRouteId((prev) => {
+                    if (!prev || prev.includes(':')) return prev;
+                    const errorId = `unreachable:${prev}`;
+                    setTimeout(() => setActiveSeatRouteId((cur) => cur === errorId ? null : cur), 5000);
+                    return errorId;
+                });
+                lastSeatPositionRef.current = null;
+            }
+            if (routeId === 'exit_nav') {
+                setActiveExitRouteId(null);
+                lastExitPrimPathRef.current = null;
+            }
+            if (routeId === 'restroom_nav') {
+                setActiveRestroomRouteId(null);
+                lastRestroomPrimPathRef.current = null;
+            }
+            console.warn(`[navmeshRouteError] Route "${routeId}" failed: ${error}`);
+        }
+
         if (event.event_type === 'seatNavigateResult') {
             const seatNum = event.payload?.seatNumber;
             if (event.payload?.success === false) {

@@ -157,7 +157,7 @@ export interface UIControlsProps {
     cameraCosts?: Record<string, number>;
     onCameraCostChange?: (areaName: string, cost: number) => void;
     // Seat navigation
-    onSeatNavigate?: (seatNumber: string) => void;
+    onSeatNavigate?: (query: { section: string; row: string; seat: string }) => void;
     activeSeatRouteId?: string | null;
     // Seat auto-move
     movingToSeatId?: string | null;

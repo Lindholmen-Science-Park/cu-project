@@ -43,7 +43,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
             import carb
             from younite.messaging_core_extension.message_utils import normalize_event_payload, register_outbound_events
 
-            register_outbound_events(["seatNavigateResult", "seatTeleportResult", "seatLayoutChanged", "poiTeleportResult"])
+            register_outbound_events(["seatNavigateResult", "seatTeleportResult", "seatLayoutChanged", "poiTeleportResult", "navmeshRouteError"])
 
             ed = carb.eventdispatcher.get_eventdispatcher()
 
@@ -325,9 +325,18 @@ class NavMeshRouteExtension(omni.ext.IExt):
 
             # ── Seat navigation ──
 
+            def _resolve_seat_number(payload):
+                """Build seat ID from structured {section, row, seat} or legacy seatNumber string."""
+                section = str(payload.get("section") or "").strip()
+                row = str(payload.get("row") or "").strip()
+                seat = str(payload.get("seat") or "").strip()
+                if section and row and seat:
+                    return f"{section}-{row}-{seat}"
+                return str(payload.get("seatNumber") or payload.get("seat_number") or "").strip()
+
             def _on_seat_navigate(evt):
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
-                seat_number = str(payload.get("seatNumber") or payload.get("seat_number") or "").strip()
+                seat_number = _resolve_seat_number(payload)
                 if not seat_number:
                     return
 
@@ -395,11 +404,29 @@ class NavMeshRouteExtension(omni.ext.IExt):
 
             _observe("seatNavigate", _on_seat_navigate)
 
+            # ── Relay seat/exit/restroom route failures to the web UI ──
+
+            def _on_route_waypoints(evt):
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                route_id = str(payload.get("routeId") or payload.get("route_id") or "")
+                if payload.get("success", True):
+                    return
+                error_msg = str(payload.get("error") or "Route calculation failed")
+                if error_msg == "stopped":
+                    return
+                try:
+                    from younite.messaging_core_extension.message_utils import dispatch_to_events2
+                    dispatch_to_events2("navmeshRouteError", {"routeId": route_id, "error": error_msg})
+                except Exception:
+                    pass
+
+            _observe("navmeshRouteWaypoints", _on_route_waypoints)
+
             # ── Seat teleport (instant jump) ──
 
             def _on_seat_teleport(evt):
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
-                seat_number = str(payload.get("seatNumber") or payload.get("seat_number") or "").strip()
+                seat_number = _resolve_seat_number(payload)
                 if not seat_number:
                     return
 

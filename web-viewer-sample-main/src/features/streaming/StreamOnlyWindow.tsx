@@ -286,6 +286,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                         onSeatMoveStart={nav.handleSeatMoveStart}
                         onSeatMoveStop={nav.handleSeatMoveStop}
                         onSeatTeleport={nav.handleSeatTeleport}
+                        accessibilityMode={nav.navmeshMode}
                         routeMeasure={nav.routeMeasureByRouteId['seat_nav']}
                         routeMeasureEnabled={nav.routeMeasureEnabled}
                         onRefreshRouteMeasure={nav.handleRefreshSeatRouteMeasure}
