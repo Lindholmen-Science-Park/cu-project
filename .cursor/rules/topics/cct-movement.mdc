@@ -136,13 +136,36 @@ Called when user switches back to point-and-click. Tears down CCT so sweep queri
 
 ## Movement speed
 
-The UI speed slider affects **WASD and joystick** (CCT-based) movement only. Point-and-click auto-move uses a fixed base speed (300 cm/s) and is not affected by the slider.
+The UI speed slider affects all movement modes: **WASD**, **joystick** (CCT-based), **point-and-click** (auto-mover), and **bird-eye** (direct USD translate).
 
-The PhysX `CharacterController.setup_controls(speed)` method creates a `ControlState` with `state.speed = speed`. The built-in `update_movement` callback reads `state.speed * dt` each physics step. To change speed at runtime, `MovementSpeedTuner` sets `control_state.speed` directly.
+### How speed is applied per mode
+
+| Mode | Where speed is read | Mechanism |
+|------|-------------------|-----------|
+| WASD / Joystick | `ControlState.speed` | CCT's built-in `update_movement` reads `state.speed * dt` each physics step |
+| Point-and-click | `_movement_speed_multiplier` | `PointClickAutoMover.update()` reads `get_speed_multiplier()` × base 300 cm/s each frame |
+| Bird-eye | `_movement_speed_multiplier` | `BirdEyeUsdTranslateMover.drive()` reads multiplier × base 10000 cm/s |
+
+### CCT speed initialization
+
+`setup_controls(speed)` is called once during CCT activation. It **must** receive the current slider value:
+
+```python
+initial_speed = BASE_CCT_SPEED * float(getattr(h, "_movement_speed_multiplier", 1.0))
+controller.setup_controls(initial_speed)
+```
+
+If you pass a hardcoded value, the CCT ignores the slider until the user moves it again.
+
+### Runtime speed changes
+
+`MovementSpeedTuner.set_movement_speed()` updates `control_state.speed` directly — this is the ONLY safe way to change CCT speed at runtime.
 
 **NEVER** call `setup_controls()` again to change speed — it calls `get_input_manager().clear()`, destroys all registered input bindings, creates new overlapping event subscriptions, and breaks all movement.
 
-Bird-eye movement also uses the speed multiplier (via `_movement_speed_multiplier` in `ManualMovementRouter`).
+### Video focus and the speed slider
+
+The speed slider is an `<input type="range">`. Interacting with it steals focus from the `<video>` element. The blur handler in `StreamOnlyWindow.tsx` must NOT skip refocusing for non-text inputs (range, checkbox, button), only for text-entry inputs (`text`, `search`, `email`, `password`) and `<textarea>`. If the blur handler blocks refocusing for all `<input>` types, dragging the slider permanently kills WASD.
 
 ## Movement routing (`ManualMovementRouter.drive()`)
 
@@ -163,6 +186,7 @@ Per-frame, reads `h._camera_view_type`:
 | `player_input_controller.py` | Aggregates desktop + mobile input into unified movement_state |
 | `manual_movement_router.py` | Routes movement to bird-eye or CCT mover per frame |
 | `cct_driver.py` | `FirstPersonCctMover` — translates input to CCT control_state |
+| `speed_tuner.py` | Runtime CCT speed changes via `control_state.speed` |
 | `extension.py` (player_core) | `_on_movement_mode_changed`, `jump()`, creates all input controllers |
 | `setup.py` (setup_extension) | Hides non-Viewport windows after startup |
 | `StreamOnlyWindow.tsx` | Video focus management for WASD mode |
@@ -175,6 +199,8 @@ Per-frame, reads `h._camera_view_type`:
 3. **`ManualMovementRouter.drive()` throwing silently** — Any exception inside `drive()` is swallowed by `_drive_manual_movement`'s `try/except: pass`. Add temporary logging OUTSIDE the drive call to verify it's being reached.
 4. **CCT not activated** — Check Kit logs for `PhysX CCT activated for WASD mode`. If missing, `activate_cct()` failed.
 5. **Wrong view type** — `_camera_view_type` must be `"firstPerson"` for CCT routing. If it reads `"birdEye"`, the BirdEyeUsdTranslateMover handles input instead.
+6. **WASD dies after UI interaction (slider, button)** — A non-text `<input>` stole focus from the video. Check the blur handler in `StreamOnlyWindow.tsx` — it must only skip refocusing for text-entry inputs, not range sliders or buttons.
+7. **Speed resets when switching to WASD/joystick** — `setup_controls()` in `_setup_character_controller_inputs` must pass `BASE_CCT_SPEED * _movement_speed_multiplier`, not a hardcoded value.
 
 ## Related topics
 
