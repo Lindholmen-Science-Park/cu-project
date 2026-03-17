@@ -780,6 +780,510 @@ over "World"
             matrix4d xformOp:transform = ( (0, -3.3306690738754696e-16, 1, 0), (1, 0, 0, 0), (0, 0.9999999999999999, 2.2204460492503128e-16, 0), (-5920.224852750063, 1810.0000000000273, 358.28801014622434, 1) )
             uniform token[] xformOpOrder = ["xformOp:transform"]
         }
+
+        def SphereLight "L_Extension_Ceiling_Downlight0_41" (
+            prepend apiSchemas = ["ShapingAPI"]
+        )
+        {
+            color3f inputs:color = (1, 1, 1)
+            float inputs:colorTemperature = 4500
+            bool inputs:enableColorTemperature = 1
+            float inputs:exposure = 15
+            float inputs:intensity = 200
+            float inputs:radius = 6
+            float inputs:shaping:cone:angle = 65
+            float inputs:shaping:cone:softness = 1
+            bool treatAsPoint = 0
+            token visibility = "inherited"
+            matrix4d xformOp:transform = ( (0.9884938948653184, -6.245004513516491e-16, 0.15126076759684967, 0), (0.15126076759685014, 2.2204460492503146e-16, -0.9884938948653215, 0), (5.689893001203932e-16, 1.0000000000000009, 3.3306690738754726e-16, 0), (-1394.7451696144271, 2246.9095105652495, 4873.825196068537, 1) )
+            uniform token[] xformOpOrder = ["xformOp:transform"]
+        }
+
+        def SphereLight "L_Extension_Ceiling_Downlight0_42" (
+            prepend apiSchemas = ["ShapingAPI"]
+        )
+        {
+            color3f inputs:color = (1, 1, 1)
+            float inputs:colorTemperature = 4500
+            bool inputs:enableColorTemperature = 1
+            float inputs:exposure = 15
+            float inputs:intensity = 200
+            float inputs:radius = 6
+            float inputs:shaping:cone:angle = 65
+            float inputs:shaping:cone:softness = 1
+            bool treatAsPoint = 0
+            token visibility = "inherited"
+            matrix4d xformOp:transform = ( (0.9884938948653172, -8.187894806610501e-16, 0.15126076759684967, 0), (0.15126076759685025, 1.110223024625157e-15, -0.988493894865321, 0), (6.522560269672809e-16, 1.0000000000000022, 1.221245327087675e-15, 0), (-1494.479806746002, 2442.5206571314893, 4336.788967194713, 1) )
+            uniform token[] xformOpOrder = ["xformOp:transform"]
+        }
+
+        def SphereLight "L_Extension_Ceiling_Downlight0_43" (
+            prepend apiSchemas = ["ShapingAPI"]
+        )
+        {
+            color3f inputs:color = (1, 1, 1)
+            float inputs:colorTemperature = 4500
+            bool inputs:enableColorTemperature = 1
+            float inputs:exposure = 15
+            float inputs:intensity = 200
+            float inputs:radius = 6
+            float inputs:shaping:cone:angle = 65
+            float inputs:shaping:cone:softness = 1
+            bool treatAsPoint = 0
+            token visibility = "inherited"
+            matrix4d xformOp:transform = ( (0.9884938948653162, -1.6792123247455418e-15, 0.1512607675968498, 0), (0.15126076759685003, 6.66133814775092e-16, -0.9884938948653177, 0), (1.5681900222830372e-15, 1.0000000000000022, 8.881784197001272e-16, 0), (-1670.5139745614965, 2867.906323706055, 4903.574182748716, 1) )
+            uniform token[] xformOpOrder = ["xformOp:transform"]
+        }
+
+        def SphereLight "L_Extension_Ceiling_Downlight0_44" (
+            prepend apiSchemas = ["ShapingAPI"]
+        )
+        {
+            color3f inputs:color = (1, 1, 1)
+            float inputs:colorTemperature = 4500
+            bool inputs:enableColorTemperature = 1
+            float inputs:exposure = 15
+            float inputs:intensity = 200
+            float inputs:radius = 6
+            float inputs:shaping:cone:angle = 65
+            float inputs:shaping:cone:softness = 1
+            bool treatAsPoint = 0
+            token visibility = "inherited"
+            matrix4d xformOp:transform = ( (0.9884938948653162, -1.8041124150158715e-15, 0.15126076759684973, 0), (0.15126076759684973, 6.66133814775091e-16, -0.9884938948653161, 0), (1.6930901125533675e-15, 1.0000000000000022, 9.99200722162643e-16, 0), (1473.3782575545974, 2873.799703520433, 4881.182318472215, 1) )
+            uniform token[] xformOpOrder = ["xformOp:transform"]
+        }
+
+        def SphereLight "L_Extension_Ceiling_Downlight0_45" (
+            prepend apiSchemas = ["ShapingAPI"]
+        )
+        {
+            color3f inputs:color = (1, 1, 1)
+            float inputs:colorTemperature = 4500
+            bool inputs:enableColorTemperature = 1
+            float inputs:exposure = 15
+            float inputs:intensity = 200
+            float inputs:radius = 6
+            float inputs:shaping:cone:angle = 65
+            float inputs:shaping:cone:softness = 1
+            bool treatAsPoint = 0
+            token visibility = "inherited"
+            matrix4d xformOp:transform = ( (0.9884938948653161, -2.1926904736346743e-15, 0.15126076759684973, 0), (0.15126076759684948, 6.661338147750898e-16, -0.9884938948653145, 0), (2.0539125955565443e-15, 1.0000000000000022, 9.99200722162643e-16, 0), (1391.0802494762816, 2557.91971744329, 4439.051196682464, 1) )
+            uniform token[] xformOpOrder = ["xformOp:transform"]
+        }
+
+        def SphereLight "L_Extension_Ceiling_Downlight0_46" (
+            prepend apiSchemas = ["ShapingAPI"]
+        )
+        {
+            color3f inputs:color = (1, 1, 1)
+            float inputs:colorTemperature = 4500
+            bool inputs:enableColorTemperature = 1
+            float inputs:exposure = 15
+            float inputs:intensity = 200
+            float inputs:radius = 6
+            float inputs:shaping:cone:angle = 65
+            float inputs:shaping:cone:softness = 1
+            bool treatAsPoint = 0
+            token visibility = "inherited"
+            matrix4d xformOp:transform = ( (0.9884938948653159, -2.220446049250302e-15, 0.15126076759684964, 0), (0.1512607675968494, 6.661338147750895e-16, -0.988493894865314, 0), (2.109423746787802e-15, 1.0000000000000022, 9.99200722162643e-16, 0), (1364.1543577630296, 2897.1276080019584, -4781.628565171581, 1) )
+            uniform token[] xformOpOrder = ["xformOp:transform"]
+        }
+
+        def SphereLight "L_Extension_Ceiling_Downlight0_47" (
+            prepend apiSchemas = ["ShapingAPI"]
+        )
+        {
+            color3f inputs:color = (1, 1, 1)
+            float inputs:colorTemperature = 4500
+            bool inputs:enableColorTemperature = 1
+            float inputs:exposure = 15
+            float inputs:intensity = 200
+            float inputs:radius = 6
+            float inputs:shaping:cone:angle = 65
+            float inputs:shaping:cone:softness = 1
+            bool treatAsPoint = 0
+            token visibility = "inherited"
+            matrix4d xformOp:transform = ( (0.9884938948653159, -2.220446049250302e-15, 0.15126076759684964, 0), (0.1512607675968494, 6.661338147750895e-16, -0.988493894865314, 0), (2.109423746787802e-15, 1.0000000000000022, 9.99200722162643e-16, 0), (1216.0100563981268, 2625.7577302091977, -4306.762852833436, 1) )
+            uniform token[] xformOpOrder = ["xformOp:transform"]
+        }
+
+        def SphereLight "L_Extension_Ceiling_Downlight0_48" (
+            prepend apiSchemas = ["ShapingAPI"]
+        )
+        {
+            color3f inputs:color = (1, 1, 1)
+            float inputs:colorTemperature = 4500
+            bool inputs:enableColorTemperature = 1
+            float inputs:exposure = 15
+            float inputs:intensity = 200
+            float inputs:radius = 6
+            float inputs:shaping:cone:angle = 65
+            float inputs:shaping:cone:softness = 1
+            bool treatAsPoint = 0
+            token visibility = "inherited"
+            matrix4d xformOp:transform = ( (0.9884938948653159, -2.220446049250302e-15, 0.15126076759684964, 0), (0.1512607675968494, 6.661338147750895e-16, -0.988493894865314, 0), (2.109423746787802e-15, 1.0000000000000022, 9.99200722162643e-16, 0), (1327.1109346123135, 2489.633672983246, -4450.901882915811, 1) )
+            uniform token[] xformOpOrder = ["xformOp:transform"]
+        }
+
+        def SphereLight "L_Extension_Ceiling_Downlight0_49" (
+            prepend apiSchemas = ["ShapingAPI"]
+        )
+        {
+            color3f inputs:color = (1, 1, 1)
+            float inputs:colorTemperature = 4500
+            bool inputs:enableColorTemperature = 1
+            float inputs:exposure = 15
+            float inputs:intensity = 200
+            float inputs:radius = 6
+            float inputs:shaping:cone:angle = 65
+            float inputs:shaping:cone:softness = 1
+            bool treatAsPoint = 0
+            token visibility = "inherited"
+            matrix4d xformOp:transform = ( (0.9884938948653159, -2.220446049250302e-15, 0.15126076759684964, 0), (0.1512607675968494, 6.661338147750895e-16, -0.988493894865314, 0), (2.109423746787802e-15, 1.0000000000000022, 9.99200722162643e-16, 0), (1025.7828345098073, 2489.6336729832465, -4497.011545258455, 1) )
+            uniform token[] xformOpOrder = ["xformOp:transform"]
+        }
+
+        def SphereLight "L_Extension_Ceiling_Downlight0_50" (
+            prepend apiSchemas = ["ShapingAPI"]
+        )
+        {
+            color3f inputs:color = (1, 1, 1)
+            float inputs:colorTemperature = 4500
+            bool inputs:enableColorTemperature = 1
+            float inputs:exposure = 15
+            float inputs:intensity = 200
+            float inputs:radius = 6
+            float inputs:shaping:cone:angle = 65
+            float inputs:shaping:cone:softness = 1
+            bool treatAsPoint = 0
+            token visibility = "inherited"
+            matrix4d xformOp:transform = ( (0.9884938948653159, -2.220446049250302e-15, 0.15126076759684964, 0), (0.1512607675968494, 6.661338147750895e-16, -0.988493894865314, 0), (2.109423746787802e-15, 1.0000000000000022, 9.99200722162643e-16, 0), (1021.2816941233292, 2529.533786979977, -4927.615172613277, 1) )
+            uniform token[] xformOpOrder = ["xformOp:transform"]
+        }
+
+        def SphereLight "L_Extension_Ceiling_Downlight0_51" (
+            prepend apiSchemas = ["ShapingAPI"]
+        )
+        {
+            color3f inputs:color = (1, 1, 1)
+            float inputs:colorTemperature = 4500
+            bool inputs:enableColorTemperature = 1
+            float inputs:exposure = 15
+            float inputs:intensity = 200
+            float inputs:radius = 6
+            float inputs:shaping:cone:angle = 65
+            float inputs:shaping:cone:softness = 1
+            bool treatAsPoint = 0
+            token visibility = "inherited"
+            matrix4d xformOp:transform = ( (0.9884938948653159, -2.220446049250302e-15, 0.15126076759684964, 0), (0.1512607675968494, 6.661338147750895e-16, -0.988493894865314, 0), (2.109423746787802e-15, 1.0000000000000022, 9.99200722162643e-16, 0), (470.13615417623134, 2500.9257416268174, -5099.762405432637, 1) )
+            uniform token[] xformOpOrder = ["xformOp:transform"]
+        }
+
+        def SphereLight "L_Extension_Ceiling_Downlight0_52" (
+            prepend apiSchemas = ["ShapingAPI"]
+        )
+        {
+            color3f inputs:color = (1, 1, 1)
+            float inputs:colorTemperature = 4500
+            bool inputs:enableColorTemperature = 1
+            float inputs:exposure = 15
+            float inputs:intensity = 200
+            float inputs:radius = 6
+            float inputs:shaping:cone:angle = 65
+            float inputs:shaping:cone:softness = 1
+            bool treatAsPoint = 0
+            token visibility = "inherited"
+            matrix4d xformOp:transform = ( (0.9884938948653159, -2.220446049250302e-15, 0.15126076759684964, 0), (0.1512607675968494, 6.661338147750895e-16, -0.988493894865314, 0), (2.109423746787802e-15, 1.0000000000000022, 9.99200722162643e-16, 0), (13.269582431356412, 2510.0251990934094, -5564.5722894752935, 1) )
+            uniform token[] xformOpOrder = ["xformOp:transform"]
+        }
+
+        def SphereLight "L_Extension_Ceiling_Downlight0_53" (
+            prepend apiSchemas = ["ShapingAPI"]
+        )
+        {
+            color3f inputs:color = (1, 1, 1)
+            float inputs:colorTemperature = 4500
+            bool inputs:enableColorTemperature = 1
+            float inputs:exposure = 15
+            float inputs:intensity = 200
+            float inputs:radius = 6
+            float inputs:shaping:cone:angle = 65
+            float inputs:shaping:cone:softness = 1
+            bool treatAsPoint = 0
+            token visibility = "inherited"
+            matrix4d xformOp:transform = ( (0.9884938948653159, -2.220446049250302e-15, 0.15126076759684964, 0), (0.1512607675968494, 6.661338147750895e-16, -0.988493894865314, 0), (2.109423746787802e-15, 1.0000000000000022, 9.99200722162643e-16, 0), (-63.17159804540688, 2510.0251990934094, -5065.026760135034, 1) )
+            uniform token[] xformOpOrder = ["xformOp:transform"]
+        }
+
+        def SphereLight "L_Extension_Ceiling_Downlight0_54" (
+            prepend apiSchemas = ["ShapingAPI"]
+        )
+        {
+            color3f inputs:color = (1, 1, 1)
+            float inputs:colorTemperature = 4500
+            bool inputs:enableColorTemperature = 1
+            float inputs:exposure = 15
+            float inputs:intensity = 200
+            float inputs:radius = 6
+            float inputs:shaping:cone:angle = 65
+            float inputs:shaping:cone:softness = 1
+            bool treatAsPoint = 0
+            token visibility = "inherited"
+            matrix4d xformOp:transform = ( (0.9884938948653159, -2.220446049250302e-15, 0.15126076759684964, 0), (0.1512607675968494, 6.661338147750895e-16, -0.988493894865314, 0), (2.109423746787802e-15, 1.0000000000000022, 9.99200722162643e-16, 0), (2.1094835859200884, 2466.1411367576925, -5491.640690951208, 1) )
+            uniform token[] xformOpOrder = ["xformOp:transform"]
+        }
+
+        def SphereLight "L_Extension_Ceiling_Downlight0_55" (
+            prepend apiSchemas = ["ShapingAPI"]
+        )
+        {
+            color3f inputs:color = (1, 1, 1)
+            float inputs:colorTemperature = 4500
+            bool inputs:enableColorTemperature = 1
+            float inputs:exposure = 15
+            float inputs:intensity = 200
+            float inputs:radius = 6
+            float inputs:shaping:cone:angle = 65
+            float inputs:shaping:cone:softness = 1
+            bool treatAsPoint = 0
+            token visibility = "inherited"
+            matrix4d xformOp:transform = ( (0.9884938948653159, -2.220446049250302e-15, 0.15126076759684964, 0), (0.1512607675968494, 6.661338147750895e-16, -0.988493894865314, 0), (2.109423746787802e-15, 1.0000000000000022, 9.99200722162643e-16, 0), (-1104.2670311950862, 2501.2241305176694, -5384.131449095706, 1) )
+            uniform token[] xformOpOrder = ["xformOp:transform"]
+        }
+
+        def SphereLight "L_Extension_Ceiling_Downlight0_56" (
+            prepend apiSchemas = ["ShapingAPI"]
+        )
+        {
+            color3f inputs:color = (1, 1, 1)
+            float inputs:colorTemperature = 4500
+            bool inputs:enableColorTemperature = 1
+            float inputs:exposure = 15
+            float inputs:intensity = 200
+            float inputs:radius = 6
+            float inputs:shaping:cone:angle = 65
+            float inputs:shaping:cone:softness = 1
+            bool treatAsPoint = 0
+            token visibility = "inherited"
+            matrix4d xformOp:transform = ( (0.9884938948653159, -2.220446049250302e-15, 0.15126076759684964, 0), (0.1512607675968494, 6.661338147750895e-16, -0.988493894865314, 0), (2.109423746787802e-15, 1.0000000000000022, 9.99200722162643e-16, 0), (-1563.069636753808, 2501.2241305176694, -5175.18950777115, 1) )
+            uniform token[] xformOpOrder = ["xformOp:transform"]
+        }
+
+        def SphereLight "L_Extension_Ceiling_Downlight0_57" (
+            prepend apiSchemas = ["ShapingAPI"]
+        )
+        {
+            color3f inputs:color = (1, 1, 1)
+            float inputs:colorTemperature = 4500
+            bool inputs:enableColorTemperature = 1
+            float inputs:exposure = 15
+            float inputs:intensity = 200
+            float inputs:radius = 6
+            float inputs:shaping:cone:angle = 65
+            float inputs:shaping:cone:softness = 1
+            bool treatAsPoint = 0
+            token visibility = "inherited"
+            matrix4d xformOp:transform = ( (0.9884938948653159, -2.220446049250302e-15, 0.15126076759684964, 0), (0.1512607675968494, 6.661338147750895e-16, -0.988493894865314, 0), (2.109423746787802e-15, 1.0000000000000022, 9.99200722162643e-16, 0), (-839.3757235937583, 2528.567938702492, -5064.448816929888, 1) )
+            uniform token[] xformOpOrder = ["xformOp:transform"]
+        }
+
+        def SphereLight "L_Extension_Ceiling_Downlight0_58" (
+            prepend apiSchemas = ["ShapingAPI"]
+        )
+        {
+            color3f inputs:color = (1, 1, 1)
+            float inputs:colorTemperature = 4500
+            bool inputs:enableColorTemperature = 1
+            float inputs:exposure = 15
+            float inputs:intensity = 200
+            float inputs:radius = 6
+            float inputs:shaping:cone:angle = 65
+            float inputs:shaping:cone:softness = 1
+            bool treatAsPoint = 0
+            token visibility = "inherited"
+            matrix4d xformOp:transform = ( (0.9884938948653159, -2.220446049250302e-15, 0.15126076759684964, 0), (0.1512607675968494, 6.661338147750895e-16, -0.988493894865314, 0), (2.109423746787802e-15, 1.0000000000000022, 9.99200722162643e-16, 0), (-801.8086579603299, 2559.263006794719, -4486.291872047911, 1) )
+            uniform token[] xformOpOrder = ["xformOp:transform"]
+        }
+
+        def SphereLight "L_Extension_Ceiling_Downlight0_59" (
+            prepend apiSchemas = ["ShapingAPI"]
+        )
+        {
+            color3f inputs:color = (1, 1, 1)
+            float inputs:colorTemperature = 4500
+            bool inputs:enableColorTemperature = 1
+            float inputs:exposure = 15
+            float inputs:intensity = 200
+            float inputs:radius = 6
+            float inputs:shaping:cone:angle = 65
+            float inputs:shaping:cone:softness = 1
+            bool treatAsPoint = 0
+            token visibility = "inherited"
+            matrix4d xformOp:transform = ( (0.9884938948653159, -2.220446049250302e-15, 0.15126076759684964, 0), (0.1512607675968494, 6.661338147750895e-16, -0.988493894865314, 0), (2.109423746787802e-15, 1.0000000000000022, 9.99200722162643e-16, 0), (-669.1757755958806, 2559.263006794719, -4289.405674372615, 1) )
+            uniform token[] xformOpOrder = ["xformOp:transform"]
+        }
+
+        def SphereLight "L_Extension_Ceiling_Downlight0_60" (
+            prepend apiSchemas = ["ShapingAPI"]
+        )
+        {
+            color3f inputs:color = (1, 1, 1)
+            float inputs:colorTemperature = 4500
+            bool inputs:enableColorTemperature = 1
+            float inputs:exposure = 15
+            float inputs:intensity = 200
+            float inputs:radius = 6
+            float inputs:shaping:cone:angle = 65
+            float inputs:shaping:cone:softness = 1
+            bool treatAsPoint = 0
+            token visibility = "inherited"
+            matrix4d xformOp:transform = ( (0.9884938948653159, -2.220446049250302e-15, 0.15126076759684964, 0), (0.1512607675968494, 6.661338147750895e-16, -0.988493894865314, 0), (2.109423746787802e-15, 1.0000000000000022, 9.99200722162643e-16, 0), (-377.58241963499836, 2485.82685517806, -4244.785636679008, 1) )
+            uniform token[] xformOpOrder = ["xformOp:transform"]
+        }
+
+        def SphereLight "L_Extension_Ceiling_Downlight0_61" (
+            prepend apiSchemas = ["ShapingAPI"]
+        )
+        {
+            color3f inputs:color = (1, 1, 1)
+            float inputs:colorTemperature = 4500
+            bool inputs:enableColorTemperature = 1
+            float inputs:exposure = 15
+            float inputs:intensity = 200
+            float inputs:radius = 6
+            float inputs:shaping:cone:angle = 65
+            float inputs:shaping:cone:softness = 1
+            bool treatAsPoint = 0
+            token visibility = "inherited"
+            matrix4d xformOp:transform = ( (0.9884938948653159, -2.220446049250302e-15, 0.15126076759684964, 0), (0.1512607675968494, 6.661338147750895e-16, -0.988493894865314, 0), (2.109423746787802e-15, 1.0000000000000022, 9.99200722162643e-16, 0), (311.92125174815544, 2485.82685517806, -4313.60978409291, 1) )
+            uniform token[] xformOpOrder = ["xformOp:transform"]
+        }
+
+        def SphereLight "L_Extension_Ceiling_Downlight0_62" (
+            prepend apiSchemas = ["ShapingAPI"]
+        )
+        {
+            color3f inputs:color = (1, 1, 1)
+            float inputs:colorTemperature = 4500
+            bool inputs:enableColorTemperature = 1
+            float inputs:exposure = 15
+            float inputs:intensity = 200
+            float inputs:radius = 6
+            float inputs:shaping:cone:angle = 65
+            float inputs:shaping:cone:softness = 1
+            bool treatAsPoint = 0
+            token visibility = "inherited"
+            matrix4d xformOp:transform = ( (0.9884938948653159, -2.220446049250302e-15, 0.15126076759684964, 0), (0.1512607675968494, 6.661338147750895e-16, -0.988493894865314, 0), (2.109423746787802e-15, 1.0000000000000022, 9.99200722162643e-16, 0), (-1276.9469529539988, 2534.136335274799, -4326.133109206558, 1) )
+            uniform token[] xformOpOrder = ["xformOp:transform"]
+        }
+
+        def SphereLight "L_Extension_Ceiling_Downlight0_63" (
+            prepend apiSchemas = ["ShapingAPI"]
+        )
+        {
+            color3f inputs:color = (1, 1, 1)
+            float inputs:colorTemperature = 4500
+            bool inputs:enableColorTemperature = 1
+            float inputs:exposure = 15
+            float inputs:intensity = 200
+            float inputs:radius = 6
+            float inputs:shaping:cone:angle = 65
+            float inputs:shaping:cone:softness = 1
+            bool treatAsPoint = 0
+            token visibility = "inherited"
+            matrix4d xformOp:transform = ( (0.9884938948653159, -2.220446049250302e-15, 0.15126076759684964, 0), (0.1512607675968494, 6.661338147750895e-16, -0.988493894865314, 0), (2.109423746787802e-15, 1.0000000000000022, 9.99200722162643e-16, 0), (-1966.7656600273908, 2501.0993734907165, -4219.510479008093, 1) )
+            uniform token[] xformOpOrder = ["xformOp:transform"]
+        }
+
+        def SphereLight "L_Extension_Ceiling_Downlight0_64" (
+            prepend apiSchemas = ["ShapingAPI"]
+        )
+        {
+            color3f inputs:color = (1, 1, 1)
+            float inputs:colorTemperature = 4500
+            bool inputs:enableColorTemperature = 1
+            float inputs:exposure = 15
+            float inputs:intensity = 200
+            float inputs:radius = 6
+            float inputs:shaping:cone:angle = 65
+            float inputs:shaping:cone:softness = 1
+            bool treatAsPoint = 0
+            token visibility = "inherited"
+            matrix4d xformOp:transform = ( (0.9884938948653159, -2.220446049250302e-15, 0.15126076759684964, 0), (0.1512607675968494, 6.661338147750895e-16, -0.988493894865314, 0), (2.109423746787802e-15, 1.0000000000000022, 9.99200722162643e-16, 0), (-2326.598927396995, 2501.099373490717, -4274.572686788977, 1) )
+            uniform token[] xformOpOrder = ["xformOp:transform"]
+        }
+
+        def SphereLight "L_Extension_Ceiling_Downlight0_65" (
+            prepend apiSchemas = ["ShapingAPI"]
+        )
+        {
+            color3f inputs:color = (1, 1, 1)
+            float inputs:colorTemperature = 4500
+            bool inputs:enableColorTemperature = 1
+            float inputs:exposure = 15
+            float inputs:intensity = 200
+            float inputs:radius = 6
+            float inputs:shaping:cone:angle = 65
+            float inputs:shaping:cone:softness = 1
+            bool treatAsPoint = 0
+            token visibility = "inherited"
+            matrix4d xformOp:transform = ( (0.9884938948653159, -2.220446049250302e-15, 0.15126076759684964, 0), (0.1512607675968494, 6.661338147750895e-16, -0.988493894865314, 0), (2.109423746787802e-15, 1.0000000000000022, 9.99200722162643e-16, 0), (-2265.5327891069232, 2501.099373490717, -4673.641829711585, 1) )
+            uniform token[] xformOpOrder = ["xformOp:transform"]
+        }
+
+        def SphereLight "L_Extension_Ceiling_Downlight0_66" (
+            prepend apiSchemas = ["ShapingAPI"]
+        )
+        {
+            color3f inputs:color = (1, 1, 1)
+            float inputs:colorTemperature = 4500
+            bool inputs:enableColorTemperature = 1
+            float inputs:exposure = 15
+            float inputs:intensity = 200
+            float inputs:radius = 6
+            float inputs:shaping:cone:angle = 65
+            float inputs:shaping:cone:softness = 1
+            bool treatAsPoint = 0
+            token visibility = "inherited"
+            matrix4d xformOp:transform = ( (0.9884938948653159, -2.220446049250302e-15, 0.15126076759684964, 0), (0.1512607675968494, 6.661338147750895e-16, -0.988493894865314, 0), (2.109423746787802e-15, 1.0000000000000022, 9.99200722162643e-16, 0), (-2095.0657131374705, 2478.7484643326497, -4959.858249281764, 1) )
+            uniform token[] xformOpOrder = ["xformOp:transform"]
+        }
+
+        def SphereLight "L_Extension_Ceiling_Downlight0_67" (
+            prepend apiSchemas = ["ShapingAPI"]
+        )
+        {
+            color3f inputs:color = (1, 1, 1)
+            float inputs:colorTemperature = 4500
+            bool inputs:enableColorTemperature = 1
+            float inputs:exposure = 15
+            float inputs:intensity = 200
+            float inputs:radius = 6
+            float inputs:shaping:cone:angle = 65
+            float inputs:shaping:cone:softness = 1
+            bool treatAsPoint = 0
+            token visibility = "inherited"
+            matrix4d xformOp:transform = ( (0.9884938948653159, -2.220446049250302e-15, 0.15126076759684964, 0), (0.1512607675968494, 6.661338147750895e-16, -0.988493894865314, 0), (2.109423746787802e-15, 1.0000000000000022, 9.99200722162643e-16, 0), (-1168.3594550313583, 2871.492970116403, -4937.189586879111, 1) )
+            uniform token[] xformOpOrder = ["xformOp:transform"]
+        }
+
+        def SphereLight "L_Extension_Ceiling_Downlight0_68" (
+            prepend apiSchemas = ["ShapingAPI"]
+        )
+        {
+            color3f inputs:color = (1, 1, 1)
+            float inputs:colorTemperature = 4500
+            bool inputs:enableColorTemperature = 1
+            float inputs:exposure = 15
+            float inputs:intensity = 200
+            float inputs:radius = 6
+            float inputs:shaping:cone:angle = 65
+            float inputs:shaping:cone:softness = 1
+            bool treatAsPoint = 0
+            token visibility = "inherited"
+            matrix4d xformOp:transform = ( (0.9884938948653159, -2.220446049250302e-15, 0.15126076759684964, 0), (0.1512607675968494, 6.661338147750895e-16, -0.988493894865314, 0), (2.109423746787802e-15, 1.0000000000000022, 9.99200722162643e-16, 0), (1720.4490117502328, 2859.538579731594, -4664.697769839472, 1) )
+            uniform token[] xformOpOrder = ["xformOp:transform"]
+        }
     }
 }
 
@@ -792,3 +1296,4 @@ over "L_Extension_Ceiling_Downlight3_01"
 {
     matrix4d xformOp:transform = ( (0, -3.3306690738754696e-16, 1, 0), (1, 0, 0, 0), (0, 0.9999999999999999, 2.2204460492503128e-16, 0), (-6462.865699043218, 1810.0000000000086, 925.547897083247, 1) )
 }
+

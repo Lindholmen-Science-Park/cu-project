@@ -3046,6 +3046,74 @@ over "World"
                 )
             }
         }
+
+        def Material "Glass_Reflectors_Base_Clear_Thick_179"
+        {
+            token outputs:mdl:displacement.connect = </World/Looks/Glass_Reflectors_Base_Clear_Thick_179/Shader.outputs:out>
+            token outputs:mdl:surface.connect = </World/Looks/Glass_Reflectors_Base_Clear_Thick_179/Shader.outputs:out>
+            token outputs:mdl:volume.connect = </World/Looks/Glass_Reflectors_Base_Clear_Thick_179/Shader.outputs:out>
+
+            def Shader "Shader"
+            {
+                uniform token info:implementationSource = "sourceAsset"
+                uniform asset info:mdl:sourceAsset = @https://omniverse-content-production.s3.us-west-2.amazonaws.com/Materials/2023_2_1/Automotive/Pristine/Glass/Glass_Reflectors_Base_Clear_Thick.mdl@
+                uniform token info:mdl:sourceAsset:subIdentifier = "Glass_Reflectors_Base_Clear_Thick"
+                token outputs:out (
+                    renderType = "material"
+                )
+            }
+        }
+
+        def Material "Glass_Reflectors_Base_Clear_Thick_180"
+        {
+            token outputs:mdl:displacement.connect = </World/Looks/Glass_Reflectors_Base_Clear_Thick_180/Shader.outputs:out>
+            token outputs:mdl:surface.connect = </World/Looks/Glass_Reflectors_Base_Clear_Thick_180/Shader.outputs:out>
+            token outputs:mdl:volume.connect = </World/Looks/Glass_Reflectors_Base_Clear_Thick_180/Shader.outputs:out>
+
+            def Shader "Shader"
+            {
+                uniform token info:implementationSource = "sourceAsset"
+                uniform asset info:mdl:sourceAsset = @https://omniverse-content-production.s3.us-west-2.amazonaws.com/Materials/2023_2_1/Automotive/Pristine/Glass/Glass_Reflectors_Base_Clear_Thick.mdl@
+                uniform token info:mdl:sourceAsset:subIdentifier = "Glass_Reflectors_Base_Clear_Thick"
+                token outputs:out (
+                    renderType = "material"
+                )
+            }
+        }
+
+        def Material "Glass_Reflectors_Base_Clear_Thick_181"
+        {
+            token outputs:mdl:displacement.connect = </World/Looks/Glass_Reflectors_Base_Clear_Thick_181/Shader.outputs:out>
+            token outputs:mdl:surface.connect = </World/Looks/Glass_Reflectors_Base_Clear_Thick_181/Shader.outputs:out>
+            token outputs:mdl:volume.connect = </World/Looks/Glass_Reflectors_Base_Clear_Thick_181/Shader.outputs:out>
+
+            def Shader "Shader"
+            {
+                uniform token info:implementationSource = "sourceAsset"
+                uniform asset info:mdl:sourceAsset = @https://omniverse-content-production.s3.us-west-2.amazonaws.com/Materials/2023_2_1/Automotive/Pristine/Glass/Glass_Reflectors_Base_Clear_Thick.mdl@
+                uniform token info:mdl:sourceAsset:subIdentifier = "Glass_Reflectors_Base_Clear_Thick"
+                token outputs:out (
+                    renderType = "material"
+                )
+            }
+        }
+
+        def Material "Glass_Reflectors_Base_Clear_Thick_182"
+        {
+            token outputs:mdl:displacement.connect = </World/Looks/Glass_Reflectors_Base_Clear_Thick_182/Shader.outputs:out>
+            token outputs:mdl:surface.connect = </World/Looks/Glass_Reflectors_Base_Clear_Thick_182/Shader.outputs:out>
+            token outputs:mdl:volume.connect = </World/Looks/Glass_Reflectors_Base_Clear_Thick_182/Shader.outputs:out>
+
+            def Shader "Shader"
+            {
+                uniform token info:implementationSource = "sourceAsset"
+                uniform asset info:mdl:sourceAsset = @https://omniverse-content-production.s3.us-west-2.amazonaws.com/Materials/2023_2_1/Automotive/Pristine/Glass/Glass_Reflectors_Base_Clear_Thick.mdl@
+                uniform token info:mdl:sourceAsset:subIdentifier = "Glass_Reflectors_Base_Clear_Thick"
+                token outputs:out (
+                    renderType = "material"
+                )
+            }
+        }
     }
 
     over "Skandinavium"
@@ -4403,6 +4471,45 @@ over "World"
                         rel material:binding = </World/Looks/Glass_Reflectors_Base_Clear_Thick_165> (
                             bindMaterialAs = "weakerThanDescendants"
                         )
+                    }
+                }
+
+                over "MEZZNORTH_NULL"
+                {
+                    over "SC_Glass_Mezz_Windows" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        rel material:binding = </World/Looks/Glass_Reflectors_Base_Clear_Thick_179> (
+                            bindMaterialAs = "weakerThanDescendants"
+                        )
+                    }
+
+                    over "SC_White_Mezz_Windows" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        rel material:binding = None (
+                            bindMaterialAs = "weakerThanDescendants"
+                        )
+
+                        over "Section1" (
+                            prepend apiSchemas = ["MaterialBindingAPI"]
+                        )
+                        {
+                            rel material:binding = </World/Looks/Glass_Reflectors_Base_Clear_Thick_182> (
+                                bindMaterialAs = "weakerThanDescendants"
+                            )
+                        }
+
+                        over "Section0" (
+                            prepend apiSchemas = ["MaterialBindingAPI"]
+                        )
+                        {
+                            rel material:binding = </World/Skandinavium/SC_Foyer/FOYER_NULL/MEZZNORTH_NULL/SC_White_Mezz_Windows/Section0/UnrealMaterial> (
+                                bindMaterialAs = "weakerThanDescendants"
+                            )
+                        }
                     }
                 }
             }

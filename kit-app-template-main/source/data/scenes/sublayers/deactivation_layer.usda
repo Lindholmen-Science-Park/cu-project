@@ -9,6 +9,26 @@ over "World"
         float3 xformOp:scale = (1, 1, 1)
         double3 xformOp:translate = (427756.37692004564, 699.7269597310427, 208843.87674693167)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+
+        over "SC_Foyer"
+        {
+            over "FOYER_NULL"
+            {
+                over "MEZZNORTH_NULL"
+                {
+                    over "SC_White_Mezz_Wall" (
+                        active = false
+                    )
+                    {
+                    }
+
+                    over "SC_White_Mezz_Doors"
+                    {
+                        token visibility = "inherited"
+                    }
+                }
+            }
+        }
     }
 
     over "CU_DT_8km2_Project_Scene"
