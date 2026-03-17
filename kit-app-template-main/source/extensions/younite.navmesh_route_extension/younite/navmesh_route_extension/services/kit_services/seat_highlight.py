@@ -100,6 +100,10 @@ def highlight_seat(seat_number: str) -> bool:
     key = str(seat_number).strip()
     instance_idx = seat_map.get(key)
     if instance_idx is None:
+        instance_idx = seat_map.get(key.upper())
+        if instance_idx is not None:
+            key = key.upper()
+    if instance_idx is None:
         print(f"[SEAT_HIGHLIGHT] Seat '{seat_number}' not found in index map")
         return False
 

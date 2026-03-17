@@ -329,8 +329,8 @@ class NavMeshRouteExtension(omni.ext.IExt):
 
             def _resolve_seat_number(payload):
                 """Build seat ID from structured {section, row, seat} or legacy seatNumber string."""
-                section = str(payload.get("section") or "").strip()
-                row = str(payload.get("row") or "").strip()
+                section = str(payload.get("section") or "").strip().upper()
+                row = str(payload.get("row") or "").strip().upper()
                 seat = str(payload.get("seat") or "").strip()
                 if section and row and seat:
                     return f"{section}-{row}-{seat}"
