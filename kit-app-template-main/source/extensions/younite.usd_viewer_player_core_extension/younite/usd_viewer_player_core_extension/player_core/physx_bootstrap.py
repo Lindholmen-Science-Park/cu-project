@@ -412,7 +412,9 @@ class PhysxBootstrap:
                 h._nv_character_controller = controller
                 if hasattr(controller, "setup_controls"):
                     try:
-                        controller.setup_controls(500.0)
+                        from .speed_tuner import BASE_CCT_SPEED
+                        initial_speed = BASE_CCT_SPEED * float(getattr(h, "_movement_speed_multiplier", 1.0))
+                        controller.setup_controls(initial_speed)
                     except Exception:
                         pass
 

@@ -86,7 +86,11 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
 
         const refocus = (e: FocusEvent) => {
             const target = e.relatedTarget as HTMLElement | null;
-            if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+            if (target?.tagName === 'TEXTAREA') return;
+            if (target?.tagName === 'INPUT') {
+                const inputType = (target as HTMLInputElement).type?.toLowerCase();
+                if (inputType === 'text' || inputType === 'search' || inputType === 'email' || inputType === 'password') return;
+            }
             requestAnimationFrame(() => video.focus());
         };
 

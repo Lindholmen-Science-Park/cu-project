@@ -6,6 +6,7 @@ globs:
   - "**/web_input_wiring*"
   - "**/cct_driver*"
   - "**/manual_movement_router*"
+  - "**/speed_tuner*"
   - "**/StreamOnlyWindow*"
 alwaysApply: false
 ---
@@ -56,7 +57,7 @@ The `@nvidia/omniverse-webrtc-streaming-library` SDK only forwards keyboard even
 1. Sets `tabIndex=0` on the video element (makes it focusable)
 2. Calls `video.focus()` to grab focus immediately
 3. Listens for `blur` events and refocuses the video via `requestAnimationFrame`
-4. Skips refocusing if the new focus target is an `<input>` or `<textarea>` (e.g. chat)
+4. Skips refocusing only if the new focus target is a text-entry input (`<input type="text|search|email|password">` or `<textarea>`). Non-text inputs like range sliders, buttons, and checkboxes do NOT suppress refocusing.
 
 When the user switches away from WASD mode, the cleanup function removes the blur listener and focus management stops — clicks work normally for point-and-click.
 
@@ -132,6 +133,16 @@ Called when user switches back to point-and-click. Tears down CCT so sweep queri
 **NEVER** disable PhysX UI extensions at runtime via `set_extension_enabled_immediate(..., False)` — CCT depends on them and disabling cascades into a crash.
 
 **NEVER** load CCT dynamically via `set_extension_enabled_immediate("omni.physx.cct", True)` — it triggers a dependency re-resolution that restarts extensions and breaks `carb.input` subscriptions.
+
+## Movement speed
+
+The UI speed slider affects **WASD and joystick** (CCT-based) movement only. Point-and-click auto-move uses a fixed base speed (300 cm/s) and is not affected by the slider.
+
+The PhysX `CharacterController.setup_controls(speed)` method creates a `ControlState` with `state.speed = speed`. The built-in `update_movement` callback reads `state.speed * dt` each physics step. To change speed at runtime, `MovementSpeedTuner` sets `control_state.speed` directly.
+
+**NEVER** call `setup_controls()` again to change speed — it calls `get_input_manager().clear()`, destroys all registered input bindings, creates new overlapping event subscriptions, and breaks all movement.
+
+Bird-eye movement also uses the speed multiplier (via `_movement_speed_multiplier` in `ManualMovementRouter`).
 
 ## Movement routing (`ManualMovementRouter.drive()`)
 
