@@ -5,6 +5,7 @@ export interface SeatQuery {
     section: string;
     row: string;
     seat: string;
+    useWaypoints?: boolean;
 }
 
 interface SeatNavigateWidgetProps {
@@ -36,6 +37,7 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
     const [section, setSection] = useState('');
     const [row, setRow] = useState('');
     const [seat, setSeat] = useState('');
+    const [useWaypoints, setUseWaypoints] = useState(true);
     const dragStartRef = useRef({ mouseX: 0, mouseY: 0, posX: 0, posY: 0 });
 
     const isWheelchair = accessibilityMode === 'wheelchair';
@@ -46,6 +48,7 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
         section: section.trim(),
         row: effectiveRow,
         seat: seat.trim(),
+        useWaypoints,
     });
 
     useEffect(() => {
@@ -191,6 +194,15 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                         )}
                     </div>
                 )}
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6, marginBottom: 4, cursor: 'pointer', fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>
+                    <input
+                        type="checkbox"
+                        checked={useWaypoints}
+                        onChange={() => setUseWaypoints(!useWaypoints)}
+                        style={{ accentColor: '#4caf50' }}
+                    />
+                    Use corridor waypoints
+                </label>
                 <div style={{ display: 'flex', gap: 6, marginBottom: hasValidRoute ? 4 : 0, marginTop: 4 }}>
                     <button
                         type="button"

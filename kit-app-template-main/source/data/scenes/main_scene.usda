@@ -7,8 +7,8 @@
                 double radius = 500
             }
             dictionary Perspective = {
-                double3 position = (-146119.76495449757, 139899.15821431731, -314186.13439472474)
-                double3 target = (27789.388586456713, 50810.6904065219, 90670.9552672081)
+                double3 position = (-8965.21117557953, 4664.259037705205, -11963.869253163863)
+                double3 target = (-8262.998855322585, 4564.546423585806, -11062.579630248405)
             }
             dictionary Right = {
                 double3 position = (-50000, 0, 0)
@@ -114,6 +114,7 @@
     endTimeCode = 378
     metersPerUnit = 0.01
     subLayers = [
+        @./sublayers/nav_waypoints_layer.usda@,
         @./sublayers/video_stream_trigger_layer.usda@,
         @./sublayers/restroom_layer.usda@,
         @./sublayers/sensor_layer.usda@,

@@ -59,6 +59,7 @@ Extensions that create prims at runtime target specific sublayers via helper fun
 | `heatmap_layer.usda` | Heatmap visualization prims |
 | `maintenance_bot_layer.usda` | Maintenance bot prims |
 | `material_edit_layer.usda` | Material overrides |
+| `nav_waypoints_layer.usda` | Navigation waypoint Xforms (`nav_waypoint_*`) for corridor routing |
 | `navigation_layer.usda` | NavMesh area prims (camera, sound, incident areas) |
 | `osm_layer.usda` | OSM road network visualization |
 | `people_layer.usda` | Animated crowd/people payload |

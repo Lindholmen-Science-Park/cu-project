@@ -388,7 +388,28 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 except Exception as e:
                     print(f"[navmesh_route] Seat highlight failed: {e}")
 
-                print(f"[navmesh_route] Navigating to seat {seat_number} at ({pos[0]:.1f}, {pos[1]:.1f}, {pos[2]:.1f})")
+                use_waypoints = payload.get("useWaypoints", True)
+                if isinstance(use_waypoints, str):
+                    use_waypoints = use_waypoints.lower() not in ("false", "0", "no")
+                section = str(payload.get("section") or "").strip()
+
+                via_points = []
+                if use_waypoints and section:
+                    try:
+                        import omni.usd
+                        from .services.kit_services import waypoint_router
+                        from .scripts.navmesh_shortest_path import resolve_position
+                        ctx = omni.usd.get_context()
+                        stage = ctx.get_stage() if ctx else None
+                        if stage:
+                            player_pos_gf = resolve_position(stage, "/World/PlayerCharacter", use_ground=True)
+                            player_pos_t = (float(player_pos_gf[0]), float(player_pos_gf[1]), float(player_pos_gf[2]))
+                            via_points = waypoint_router.plan_route(player_pos_t, pos, section)
+                    except Exception as e:
+                        print(f"[navmesh_route] Waypoint routing failed, using direct path: {e}")
+                        via_points = []
+
+                print(f"[navmesh_route] Navigating to seat {seat_number} at ({pos[0]:.1f}, {pos[1]:.1f}, {pos[2]:.1f}), via {len(via_points)} waypoints (useWaypoints={use_waypoints})")
                 self._svc.set_route_for_id(
                     route_id,
                     "/World/PlayerCharacter",
@@ -398,6 +419,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     start_use_ground=True,
                     recalc_now_if_active=True,
                     face_direction=True,
+                    via_points=via_points if via_points else None,
                 )
                 try:
                     from younite.messaging_core_extension.message_utils import dispatch_to_events2

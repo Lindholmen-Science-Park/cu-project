@@ -332,7 +332,8 @@ export function useNavigationHandlers(streamReady: boolean) {
     }, [movingToSpotId]);
 
     const handleSeatNavigate = useCallback((query: SeatQuery) => {
-        const seatPayload = { section: query.section, row: query.row, seat: query.seat };
+        const seatPayload: Record<string, any> = { section: query.section, row: query.row, seat: query.seat };
+        if (query.useWaypoints === false) seatPayload.useWaypoints = false;
         const seatKey = `${query.section}-${query.row}-${query.seat}`;
         if (activeSeatRouteId === seatKey) {
             if (movingToSeatId) {

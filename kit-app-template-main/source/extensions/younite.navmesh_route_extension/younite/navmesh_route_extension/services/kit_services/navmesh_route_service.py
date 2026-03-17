@@ -43,6 +43,11 @@ class RouteConfig:
     enable_periodic_recalc: bool = True
     recalc_interval: float = 5.0
     position_recalc_threshold: float = 10.0
+    via_points: List[Tuple[float, float, float]] = None  # type: ignore[assignment]
+
+    def __post_init__(self):
+        if self.via_points is None:
+            self.via_points = []
 
 
 class _RouteInstance:
@@ -214,6 +219,102 @@ class _RouteInstance:
         except Exception:
             return True
 
+    @staticmethod
+    def _dist_xz(a: Tuple[float, float, float], b: Tuple[float, float, float]) -> float:
+        dx = a[0] - b[0]
+        dz = a[2] - b[2]
+        return (dx * dx + dz * dz) ** 0.5
+
+    def _prune_passed_via_points(
+        self,
+        player_pos: Tuple[float, float, float],
+        via_points: List[Tuple[float, float, float]],
+    ) -> List[Tuple[float, float, float]]:
+        """
+        Remove via_points the player has already passed so recalculation
+        doesn't route backwards.  Finds the nearest via_point and keeps it
+        plus all subsequent ones.  If the player is very close to the nearest,
+        it is also dropped (already reached).
+        """
+        if not via_points:
+            return []
+
+        REACHED_THRESHOLD = 300.0  # cm — close enough to consider "reached"
+
+        best_i = 0
+        best_d = self._dist_xz(player_pos, via_points[0])
+        for i in range(1, len(via_points)):
+            d = self._dist_xz(player_pos, via_points[i])
+            if d < best_d:
+                best_d = d
+                best_i = i
+
+        # If the player is close enough to the nearest waypoint, skip it too
+        if best_d < REACHED_THRESHOLD and best_i < len(via_points) - 1:
+            best_i += 1
+
+        pruned = via_points[best_i:]
+        if len(pruned) < len(via_points):
+            print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] Pruned {len(via_points) - len(pruned)} passed via-points, {len(pruned)} remaining")
+        return pruned
+
+    def _compute_multi_segment(
+        self,
+        all_costs: Dict[str, float],
+    ) -> Tuple[bool, List[Tuple[float, float, float]], Optional[str]]:
+        """Compute a multi-segment path through via_points and concatenate."""
+        # Resolve current player position for pruning
+        try:
+            ctx = omni.usd.get_context()
+            stage = ctx.get_stage()
+            if stage:
+                start_pos = resolve_position(stage, self._cfg.start_ref, use_ground=self._cfg.start_use_ground)
+                player_pos = (float(start_pos[0]), float(start_pos[1]), float(start_pos[2]))
+                vps = self._prune_passed_via_points(player_pos, self._cfg.via_points)
+            else:
+                vps = list(self._cfg.via_points)
+        except Exception:
+            vps = list(self._cfg.via_points)
+
+        if not vps:
+            # All via-points passed; fall back to direct routing
+            ok, pts_gf, err = calculate_path_points(
+                self._cfg.start_ref,
+                self._cfg.end_ref,
+                start_use_ground=self._cfg.start_use_ground,
+                camera_area_costs=all_costs if all_costs else None,
+            )
+            if not ok:
+                return False, [], err
+            return True, [(float(p[0]), float(p[1]), float(p[2])) for p in pts_gf], None
+
+        legs: List[Tuple[Any, Any, bool]] = []
+        legs.append((self._cfg.start_ref, vps[0], True))
+        for i in range(len(vps) - 1):
+            legs.append((vps[i], vps[i + 1], False))
+        legs.append((vps[-1], self._cfg.end_ref, False))
+
+        all_points: List[Tuple[float, float, float]] = []
+
+        for seg_idx, (seg_start, seg_end, use_ground) in enumerate(legs):
+            ok, pts_gf, err = calculate_path_points(
+                seg_start,
+                seg_end,
+                start_use_ground=use_ground,
+                camera_area_costs=all_costs if all_costs else None,
+            )
+            if not ok:
+                return False, [], f"Segment {seg_idx} failed: {err}"
+
+            seg_pts = [(float(p[0]), float(p[1]), float(p[2])) for p in pts_gf]
+            if all_points and seg_pts:
+                seg_pts = seg_pts[1:]
+            all_points.extend(seg_pts)
+
+        if len(all_points) < 2:
+            return False, [], "Multi-segment path too short after concatenation"
+        return True, all_points, None
+
     def _compute_and_optionally_draw(self) -> Tuple[bool, List[Tuple[float, float, float]], Optional[str], Optional[RouteMeasure]]:
         cam_costs = self._get_camera_area_costs() or {}
         snd_costs = self._get_sound_area_costs() or {}
@@ -224,7 +325,25 @@ class _RouteInstance:
             all_costs.update(snd_costs)
         do_measure = (self._cfg.route_id != "player") and self._get_route_measure_enabled()
 
-        if do_measure:
+        has_via = bool(self._cfg.via_points)
+
+        if has_via:
+            success, points, error = self._compute_multi_segment(all_costs)
+            measure = None
+            if success and do_measure and points:
+                from pxr import Gf as _Gf
+                from ...scripts.navmesh_shortest_path import path_length_cm, estimate_walk_time_seconds
+                pts_gf = [_Gf.Vec3f(float(p[0]), float(p[1]), float(p[2])) for p in points]
+                len_cm = path_length_cm(pts_gf)
+                dist_m = len_cm / 100.0
+                time_s = estimate_walk_time_seconds(len_cm, DEFAULT_WALK_SPEED_M_PER_S)
+                measure = RouteMeasure(
+                    distance_meters_base=dist_m,
+                    estimated_time_seconds_base=time_s,
+                    distance_meters_actual=dist_m,
+                    estimated_time_seconds_actual=time_s,
+                )
+        elif do_measure:
             success, points, measure, error = compute_route_measure(
                 self._cfg.start_ref,
                 self._cfg.end_ref,
@@ -665,6 +784,7 @@ class NavMeshRouteService:
         recalc_interval: Optional[float] = None,
         position_recalc_threshold: Optional[float] = None,
         face_direction: bool = False,
+        via_points: Optional[List[Tuple[float, float, float]]] = None,
     ) -> bool:
         """
         Create/update a route identified by route_id.
@@ -690,6 +810,15 @@ class NavMeshRouteService:
                 else:
                     path_prim = f"/World/NavmeshRoutes/{_safe_prim_name(rid)}"
 
+            # Resolve via_points: None = inherit from existing route, [] = clear
+            existing_route = self._routes.get(rid)
+            if via_points is not None:
+                resolved_via = list(via_points)
+            elif existing_route is not None:
+                resolved_via = list(existing_route._cfg.via_points)
+            else:
+                resolved_via = []
+
             cfg = RouteConfig(
                 route_id=rid,
                 start_ref=new_start,
@@ -701,9 +830,10 @@ class NavMeshRouteService:
                 enable_periodic_recalc=bool(enable_periodic_recalc),
                 recalc_interval=float(recalc_interval) if recalc_interval is not None else 5.0,
                 position_recalc_threshold=float(position_recalc_threshold) if position_recalc_threshold is not None else 10.0,
+                via_points=resolved_via,
             )
 
-            route = self._routes.get(rid)
+            route = existing_route
             is_player_route = rid in ("player", "default")
             if route is None:
                 route = _RouteInstance(
