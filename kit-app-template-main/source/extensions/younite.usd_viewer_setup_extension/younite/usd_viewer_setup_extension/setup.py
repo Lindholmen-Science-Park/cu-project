@@ -47,6 +47,12 @@ class SetupExtension(omni.ext.IExt):
             # if warmup mode is enabled, we don't want to load the stage just return
             return
 
+        # Force-disable the PhysX "Physics Authoring" toolbar (pill).
+        # omni.physx.supportui watches this setting and will tear down its
+        # ActionBar via _action_bar_enabled_changed → remove_action_bar().
+        if self._settings:
+            self._settings.set("/persistent/physics/supportUiActionBarEnabled", False)
+
         try:
             self._await_layout = asyncio.ensure_future(self._delayed_layout())
         except Exception:
@@ -97,10 +103,24 @@ class SetupExtension(omni.ext.IExt):
             self._imgui_style_pushed = False
 
     async def _hide_non_viewport_windows(self):
-        """Hide all omni.ui windows except Viewport after extensions have settled."""
+        """Hide all omni.ui windows except Viewport and strip the viewport menubar.
+
+        Runs multiple passes because PhysX UI extensions create windows
+        asynchronously (some appear only after CCT activation).
+        """
         app = omni.kit.app.get_app()
         for _ in range(8):
             await app.next_update_async()
+        self._do_hide_pass()
+        self._hide_viewport_menubar()
+
+        for _ in range(5):
+            for _ in range(30):
+                await app.next_update_async()
+            self._do_hide_pass()
+            self._hide_viewport_menubar()
+
+    def _do_hide_pass(self):
         try:
             import omni.ui as ui
             for w in ui.Workspace.get_windows():
@@ -109,6 +129,18 @@ class SetupExtension(omni.ext.IExt):
                         w.visible = False
                     except Exception:
                         pass
+        except Exception:
+            pass
+
+    def _hide_viewport_menubar(self):
+        """Hide the viewport top menubar (Renderer, Display, Camera, Physics, etc.)
+        by setting each registered ViewportMenubar's visible flag to False."""
+        try:
+            from omni.kit.viewport.menubar.core import get_instance
+            instance = get_instance()
+            if instance:
+                for menubar in instance.get_menubars():
+                    menubar.visible = False
         except Exception:
             pass
 

@@ -11,9 +11,6 @@ category = "Core"
 "omni.usd" = {}
 "omni.physx" = {}
 "omni.physx.bundle" = {}
-# omni.physx.cct is loaded on-demand by PhysxBootstrap.activate_cct() when
-# user switches to WASD/joystick mode.  It is guaranteed available because
-# stage_core_extension depends on it (loaded at order 950, before player_core).
 "omni.timeline" = {}
 "omni.kit.viewport.utility" = {}
 
