@@ -153,6 +153,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         setCameraDataTrackerActive: env.setCameraDataTrackerActive,
         setCameraDataStats: env.setCameraDataStats,
         setPeopleVisible: ctrl.setPeopleVisible,
+        setLightCullingEnabled: ctrl.setLightCullingEnabled,
         setActiveFixedCamera: env.setActiveFixedCamera,
         setUiInteractionBoxes: ctrl.setUiInteractionBoxes,
         setInteractionPointDefs: nav.setInteractionPointDefs,
@@ -498,6 +499,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                             onNavmeshModeChange={nav.handleNavmeshModeChange}
                             peopleVisible={ctrl.peopleVisible}
                             onPeopleToggle={ctrl.handlePeopleToggle}
+                            lightCullingEnabled={ctrl.lightCullingEnabled}
+                            onLightCullingToggle={ctrl.handleLightCullingToggle}
                             activeFixedCamera={env.activeFixedCamera}
                             onFixedCameraChange={handleFixedCameraChange}
                             cameraAreaCubesVisible={env.cameraAreaCubesVisible}
