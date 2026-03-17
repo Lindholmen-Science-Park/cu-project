@@ -61,6 +61,8 @@ class MessagingCoreExtension(omni.ext.IExt):
             "cameraDataCalcStatus",
             # People layer toggle
             "peopleToggleStatus",
+            # Light culling toggle
+            "lightCullingToggleStatus",
             # Unified interaction points
             "interactionPointsSync",
             "interactionPointTriggered",

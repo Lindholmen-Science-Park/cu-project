@@ -139,6 +139,9 @@ export interface UIControlsProps {
     // Animated People
     peopleVisible: boolean;
     onPeopleToggle: () => void;
+    // Light Culling
+    lightCullingEnabled: boolean;
+    onLightCullingToggle: () => void;
     // Fixed (scene) camera view — watch-only, no movement. null = off.
     activeFixedCamera: string | null;
     onFixedCameraChange: (cameraId: string | null) => void;
@@ -252,6 +255,8 @@ const UIControls: React.FC<UIControlsProps> = ({
     onNavmeshModeChange,
     peopleVisible,
     onPeopleToggle,
+    lightCullingEnabled,
+    onLightCullingToggle,
     activeFixedCamera,
     onFixedCameraChange,
     fixedCameras = [],
@@ -610,6 +615,9 @@ const UIControls: React.FC<UIControlsProps> = ({
                             <div className="controls-menu-buttons">
                                 <button className={`controls-menu-button ${peopleVisible ? 'active' : ''}`} onClick={() => { onPeopleToggle(); setIsMenuOpen(false); setActiveSubmenu(null); }}>
                                     <div className="controls-button-icon">{peopleVisible ? '🚶' : '👥'}</div><span>{peopleVisible ? 'Hide People' : 'Show People'}</span>
+                                </button>
+                                <button className={`controls-menu-button ${lightCullingEnabled ? 'active' : ''}`} onClick={() => { onLightCullingToggle(); setIsMenuOpen(false); setActiveSubmenu(null); }}>
+                                    <div className="controls-button-icon">{lightCullingEnabled ? '💡' : '🔦'}</div><span>{lightCullingEnabled ? 'Disable Light Culling' : 'Enable Light Culling'}</span>
                                 </button>
                                 <button className={`controls-menu-button ${npcTestActive ? 'active' : ''}`} onClick={() => { onNpcTestToggle(); setIsMenuOpen(false); setActiveSubmenu(null); }}>
                                     <div className="controls-button-icon">{npcTestActive ? '⏹️' : '🚶'}</div><span>{npcTestActive ? 'Stop NPC' : 'Start NPC Walk'}</span>

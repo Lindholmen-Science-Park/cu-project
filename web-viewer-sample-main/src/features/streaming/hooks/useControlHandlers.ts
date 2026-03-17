@@ -17,6 +17,7 @@ export function useControlHandlers() {
     const [peopleVisible, setPeopleVisible] = useState(false);
     const [npcTestActive, setNpcTestActive] = useState(false);
     const [maintenanceBotsActive, setMaintenanceBotsActive] = useState(false);
+    const [lightCullingEnabled, setLightCullingEnabled] = useState(false);
     const [uiInteractionBoxes, setUiInteractionBoxes] = useState<UiInteractionBoxesUpdate | null>(null);
     const [triggerZoneNotification, setTriggerZoneNotification] = useState<{ message: string; zoneType: string } | null>(null);
     const triggerZoneTimerRef = useRef<number | null>(null);
@@ -92,6 +93,12 @@ export function useControlHandlers() {
         }
     }, [npcTestActive]);
 
+    const handleLightCullingToggle = useCallback(() => {
+        const newState = !lightCullingEnabled;
+        setLightCullingEnabled(newState);
+        sendMessage('lightCullingToggle', { enabled: newState });
+    }, [lightCullingEnabled]);
+
     const handleMaintenanceBotsToggle = useCallback(() => {
         if (maintenanceBotsActive) {
             setMaintenanceBotsActive(false);
@@ -138,6 +145,7 @@ export function useControlHandlers() {
         incidentShape, setIncidentShape,
         poiMarkersVisible, peopleVisible, setPeopleVisible,
         npcTestActive, setNpcTestActive,
+        lightCullingEnabled, setLightCullingEnabled,
         maintenanceBotsActive, setMaintenanceBotsActive,
         uiInteractionBoxes, setUiInteractionBoxes,
         triggerZoneNotification, setTriggerZoneNotification,
@@ -153,6 +161,7 @@ export function useControlHandlers() {
         handleAddMarkerClick, handleMarkerClickConsumed,
         handleAddIncidentClick, handleIncidentClickConsumed,
         handlePoiMarkersToggle, handlePeopleToggle,
+        handleLightCullingToggle,
         handleNpcTestToggle, handleMaintenanceBotsToggle,
         handlePlayVideo, handleVideoClose, handleVideoComplete,
         cleanupTimers,
