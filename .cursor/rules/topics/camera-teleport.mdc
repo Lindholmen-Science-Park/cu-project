@@ -168,3 +168,4 @@ Each is a `def Xform` with `xformOp:translate`, rotation, and scale. Adding a ne
 - Cesium tile orchestrator (reacts to viewTypeChanged): `.cursor/rules/topics/cesium-geolocation.mdc`
 - Stage init / loading phases: `.cursor/rules/topics/stage-init.mdc`
 - Seat auto-move (uses teleport): `.cursor/rules/topics/seat-navigation.mdc`
+- PhysX CCT movement (WASD/joystick, on-demand CCT, jump): `.cursor/rules/topics/cct-movement.mdc`

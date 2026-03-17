@@ -1,0 +1,184 @@
+---
+description: PhysX CCT movement — startup-loaded CCT, WASD/joystick input, video focus for WebRTC keyboard forwarding, jump, teleport to first-person spawn, PhysX UI suppression. Read when working on WASD, joystick, CCT, PhysX movement, jump, movement mode switching, or keyboard input issues.
+globs:
+  - "**/physx_bootstrap*"
+  - "**/keyboard_mouse_input*"
+  - "**/web_input_wiring*"
+  - "**/cct_driver*"
+  - "**/manual_movement_router*"
+  - "**/speed_tuner*"
+  - "**/StreamOnlyWindow*"
+alwaysApply: false
+---
+
+# PhysX CCT Movement (WASD / Joystick)
+
+The player can move using **point-and-click** (no physics), **WASD keyboard**, or **mobile joystick** (both use PhysX CCT). CCT is loaded at startup via the `.kit` file — it is NOT loaded dynamically.
+
+**Kit extension**: `younite.usd_viewer_player_core_extension`
+
+## Architecture
+
+```
+Desktop browser                              Kit (Omniverse)
+──────────────                               ────────────────
+WASD/Space keys                              carb.input keyboard
+      │                                            ▲
+      ▼                                            │
+ <video> element ──[WebRTC SDK forwarding]────────►│
+ (MUST have focus)                                  │
+                                                    ▼
+                                             KeyboardMouseInput
+                                             (W/A/S/D state + Space→jump)
+                                                    │
+Mobile joystick ── joystickInput msg ──────► WebInputWiring
+                                             → WebJoystickInput
+                                             (forward, right)
+                                                    │
+                                                    ▼
+                                          PlayerInputController.update()
+                                             builds movement_state
+                                                    │
+                                                    ▼
+                                          ManualMovementRouter.drive()
+                                             ├─ birdEye → BirdEyeUsdTranslateMover
+                                             └─ firstPerson → FirstPersonCctMover
+                                                                  │
+                                                                  ▼
+                                                            PhysX CCT API
+                                                         (physics-based movement)
+```
+
+## Video element focus (critical for WASD)
+
+The `@nvidia/omniverse-webrtc-streaming-library` SDK only forwards keyboard events to Kit's `carb.input` when the `<video id="remote-video">` element **has browser focus**. Clicking any UI control (hamburger menu, mode switcher, etc.) moves focus away from the video, silently breaking WASD input.
+
+**Solution**: `StreamOnlyWindow.tsx` has a `useEffect` that, when `controlMode === 'wasd'`:
+1. Sets `tabIndex=0` on the video element (makes it focusable)
+2. Calls `video.focus()` to grab focus immediately
+3. Listens for `blur` events and refocuses the video via `requestAnimationFrame`
+4. Skips refocusing only if the new focus target is a text-entry input (`<input type="text|search|email|password">` or `<textarea>`). Non-text inputs like range sliders, buttons, and checkboxes do NOT suppress refocusing.
+
+When the user switches away from WASD mode, the cleanup function removes the blur listener and focus management stops — clicks work normally for point-and-click.
+
+**Kit-side requirements**: The `.kit` file must have these settings under `[settings.exts."omni.kit.livestream.webrtc"]` so the SDK accepts forwarded keyboard events:
+```
+transferKeyboardEvents = true
+captureKeyboard = true
+transferMouseEvents = true
+enablePointerLock = true
+focusOnClick = true
+```
+
+These MUST be in the `.kit` file (not applied at runtime) because `omni.kit.livestream.webrtc` reads its settings during extension startup, before `stage_core` runs.
+
+## Why CCT is loaded at startup
+
+`omni.physx.cct` and its UI dependencies are loaded at startup via the `.kit` file (removed from the `excluded` list). Previously, CCT was loaded dynamically via `set_extension_enabled_immediate()` when the user switched to WASD mode. This caused Kit's extension dependency resolver to **restart the entire player_core extension**, destroying `KeyboardMouseInput` and its `carb.input` subscriptions mid-call. The result was that WASD keyboard input broke because the old extension instance continued executing on dead state while the new instance's subscriptions were disconnected from the CCT setup.
+
+Loading CCT at startup eliminates this cascade entirely. PhysX UI windows are suppressed via carb settings in the `.kit` file and hidden by the setup extension's layout pass.
+
+## Input path
+
+### Desktop WASD (native carb.input via WebRTC)
+
+`KeyboardMouseInput` in `inputs/desktop/keyboard_mouse_input.py` subscribes to `carb.input.subscribe_to_keyboard_events()` on the default app window's keyboard device. The WebRTC livestream SDK forwards browser keyboard events into `carb.input` — but **only when the `<video>` element has focus** (see "Video element focus" above).
+
+### Mobile joystick (custom messaging)
+
+`WebInputWiring` subscribes to `joystickInput` and `lookInput` messages sent from the mobile joystick UI over the WebRTC data channel. These feed into `WebJoystickInput` which stores analog `forward`/`right`/`yaw`/`pitch` values. This path does NOT depend on video element focus.
+
+### Aggregation
+
+`PlayerInputController.update()` merges both input sources into a unified `movement_state` dict each frame:
+- Digital keys from `KeyboardMouseInput.get_movement_state()` (W/A/S/D/Q/E)
+- Analog `forward`/`right` from `WebJoystickInput.get_move()` (overrides digital when active)
+
+## CCT lifecycle
+
+### Phase 1: Startup (no CCT active)
+
+`PhysxBootstrap.setup_player_character()` runs during `readyForPlayer`. Creates the `PlayerCharacter` prim, binds viewport camera, places at default spawn. No CCT activation.
+
+### Phase 2: Activation (`activate_cct()`)
+
+Called when user switches to WASD or joystick mode (`_on_movement_mode_changed` in `extension.py`).
+
+1. Sets `h._camera_view_type = "firstPerson"` and the carb setting
+2. Makes player capsule visible
+3. `_try_setup_cct()` — activates CCT on the player prim, enables gravity, wires CharacterController. No dynamic extension loading needed — `omni.physxcct` is already available.
+4. `_teleport_to_first_person_spawn()` — moves player prim AND CCT physics capsule to `PlayerSpawnPoint_01` (ground level). Teleport MUST happen AFTER CCT setup because the CCT overrides USD transforms with its cached physics position.
+
+### Phase 3: Deactivation (`deactivate_cct()`)
+
+Called when user switches back to point-and-click. Tears down CCT so sweep queries stop.
+
+## Teleport to first-person spawn
+
+`_teleport_to_first_person_spawn()` in `physx_bootstrap.py`:
+
+1. Looks up `PlayerSpawnPoint_01` via `find_spawn_point_prim()`
+2. Sets USD translate + rotation on the player prim
+3. Calls `cct.set_position(player_path, carb.Double3(x, y, z))` to move the physics capsule
+
+**Critical**: `cct.set_position()` expects a `carb.Double3` object, not three separate floats.
+
+## PhysX UI suppression
+
+`omni.physx.cct` depends on several PhysX UI extensions (`omni.physx.ui`, `omni.usdphysics.ui`, etc.) that create Composer windows and viewport overlays. These are suppressed in the streaming viewer via:
+
+1. **Carb settings in `.kit`**: `/persistent/physics/showSimulationToolbar`, visualisation toggles, etc. set to `false` before extensions start.
+2. **Setup extension layout pass**: `_hide_non_viewport_windows()` in `setup.py` hides all `omni.ui` windows except "Viewport" after extensions have settled.
+
+**NEVER** disable PhysX UI extensions at runtime via `set_extension_enabled_immediate(..., False)` — CCT depends on them and disabling cascades into a crash.
+
+**NEVER** load CCT dynamically via `set_extension_enabled_immediate("omni.physx.cct", True)` — it triggers a dependency re-resolution that restarts extensions and breaks `carb.input` subscriptions.
+
+## Movement speed
+
+The UI speed slider affects **WASD and joystick** (CCT-based) movement only. Point-and-click auto-move uses a fixed base speed (300 cm/s) and is not affected by the slider.
+
+The PhysX `CharacterController.setup_controls(speed)` method creates a `ControlState` with `state.speed = speed`. The built-in `update_movement` callback reads `state.speed * dt` each physics step. To change speed at runtime, `MovementSpeedTuner` sets `control_state.speed` directly.
+
+**NEVER** call `setup_controls()` again to change speed — it calls `get_input_manager().clear()`, destroys all registered input bindings, creates new overlapping event subscriptions, and breaks all movement.
+
+Bird-eye movement also uses the speed multiplier (via `_movement_speed_multiplier` in `ManualMovementRouter`).
+
+## Movement routing (`ManualMovementRouter.drive()`)
+
+Per-frame, reads `h._camera_view_type`:
+- `"birdEye"` → `BirdEyeUsdTranslateMover` (direct USD translate, locked height)
+- `"firstPerson"` → `FirstPersonCctMover` (PhysX CCT `control_state`)
+
+**NEVER** add diagnostic/logging code with f-string dict comprehensions inside `drive()` — the `_drive_manual_movement` caller wraps it in a `try/except: pass`, so syntax errors silently kill all movement (both WASD and joystick).
+
+## Key files
+
+| File | Purpose |
+|------|---------|
+| `physx_bootstrap.py` | CCT lifecycle: setup, activate, deactivate, teleport |
+| `keyboard_mouse_input.py` | Desktop WASD+Space via `carb.input` |
+| `web_input_wiring.py` | Subscribes to `joystickInput`, `lookInput` messages from mobile |
+| `web_joystick_input.py` | Stores current forward/right/yaw/pitch values |
+| `player_input_controller.py` | Aggregates desktop + mobile input into unified movement_state |
+| `manual_movement_router.py` | Routes movement to bird-eye or CCT mover per frame |
+| `cct_driver.py` | `FirstPersonCctMover` — translates input to CCT control_state |
+| `extension.py` (player_core) | `_on_movement_mode_changed`, `jump()`, creates all input controllers |
+| `setup.py` (setup_extension) | Hides non-Viewport windows after startup |
+| `StreamOnlyWindow.tsx` | Video focus management for WASD mode |
+| `younite.usd_viewer_streaming.kit` | PhysX CCT deps, UI suppression settings, WebRTC input forwarding settings |
+
+## Troubleshooting WASD not working
+
+1. **Video element doesn't have focus** — Check browser DevTools: `document.activeElement` should be the `<video>` element. If not, the focus management `useEffect` in `StreamOnlyWindow.tsx` may not be running (wrong `controlMode`?).
+2. **`.kit` missing input settings** — Verify `transferKeyboardEvents = true` and `captureKeyboard = true` under `[settings.exts."omni.kit.livestream.webrtc"]`.
+3. **`ManualMovementRouter.drive()` throwing silently** — Any exception inside `drive()` is swallowed by `_drive_manual_movement`'s `try/except: pass`. Add temporary logging OUTSIDE the drive call to verify it's being reached.
+4. **CCT not activated** — Check Kit logs for `PhysX CCT activated for WASD mode`. If missing, `activate_cct()` failed.
+5. **Wrong view type** — `_camera_view_type` must be `"firstPerson"` for CCT routing. If it reads `"birdEye"`, the BirdEyeUsdTranslateMover handles input instead.
+
+## Related topics
+
+- Camera view switching & spawnpoints: `.cursor/rules/topics/camera-teleport.mdc`
+- Stage init / loading phases: `.cursor/rules/topics/stage-init.mdc`
+- Events 2.0 patterns: `.cursor/rules/topics/events-api.mdc`
+- Streaming resolution & AppStream: `.cursor/rules/topics/resolution-streaming.mdc`

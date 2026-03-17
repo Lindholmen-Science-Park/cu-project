@@ -344,6 +344,17 @@ fogColorIntensity = 0.0  # Start at 0 intensity
 [settings.app.rendergraph]
 maxFramesInFlight = 2  # Match rendergraph setting — lower = less input latency for interactive streaming
 
+# Suppress PhysX UI overlays — extensions are loaded at startup for CCT but
+# their visual UI is not wanted in a streaming viewer.
+[settings.persistent.physics]
+showSimulationToolbar = false
+supportUiActionBarEnabled = false
+visualizationDisplayColliders = false
+visualizationDisplayJoints = false
+visualizationDisplayContacts = false
+mouseInteractionEnabled = false
+overlapVisualizationEnabled = false
+
 
 [settings.exts."omni.kit.livestream.webrtc"]
 # Multi-user WebRTC plugin settings for game-like environment
@@ -359,6 +370,14 @@ enableConnectionPooling = true  # Enable connection pooling
 connectionPoolSize = 64  # Pool size for multiple users
 enableSessionIsolation = true  # Enable session isolation for user privacy
 dynamicResize = true  # Enable dynamic resize to handle resolution changes
+# Input forwarding — must be in .kit so they're available before the extension initializes
+transferKeyboardEvents = true
+transferMouseEvents = true
+captureKeyboard = true
+enablePointerLock = true
+consumeAltKey = true
+relativeMouse = true
+focusOnClick = true
 
 # Warning suppression settings
 [settings.warnings]
@@ -407,18 +426,13 @@ excluded = [
     # "omni.kit.livestream.messaging",  # enabled to route UI messages in local mode
     # NOTE: Do NOT exclude manipulator extensions - they're needed as dependencies by PhysX extensions
     # Instead, we disable them via settings and viewport API to prevent selection/gizmos
-    "omni.physx.ui",            # Viewport overlay with PhysX logo — not needed for streaming viewer
-    "omni.physx.supportui",     # PhysX inspector/authoring UI — not needed for streaming viewer
-    "omni.physx.demos",         # PhysX demo scenes — not needed for streaming viewer
-    "omni.physx.vehicle",       # Vehicle wizard/property UI — depends on omni.physxui
-    "omni.physx.camera",        # PhysX camera follow — depends on omni.physxvehicle
-    "omni.physx.cct",           # Character controller UI — depends on omni.physxui
-    "omni.physx.graph",         # PhysX graph nodes — depends on omni.physxdemos
-    "omni.physx.bundle",        # Meta-package pulling all PhysX UI extensions
-    "omni.kit.property.physics", # Physics property panel — depends on omni.physxui
-    "omni.physics.physx.ui",    # Physics authoring UI — not needed for streaming viewer
-    "omni.physics.ui",          # Physics properties UI — not needed for streaming viewer
-    "omni.usdphysics.ui",       # USD physics schema UI — not needed for streaming viewer
+    # NOTE: All PhysX extensions (including UI) are loaded at startup so that
+    # omni.physx.cct is available without calling set_extension_enabled_immediate()
+    # at runtime. Dynamic loading triggers an extension restart cascade that
+    # destroys carb.input subscriptions and breaks native WASD keyboard input.
+    # PhysX UI is suppressed via carb settings and the setup extension's
+    # layout/window-hiding pass. Do NOT re-exclude any omni.physx.* extensions —
+    # they have internal cross-dependencies (e.g. CCT imports omni.physxdemos).
 ]
 
 [settings.app.exts]
@@ -439,16 +453,6 @@ type = "ApplicationLayerTemplate" # Repo Template Metadata
 # BEGIN GENERATED PART (Remove from 'BEGIN' to 'END' to regenerate)
 ########################################################################################################################
 
-# Kit SDK Version: 110.0.0
-
-########################################################################################################################
-# END GENERATED PART
-########################################################################################################################
-
-########################################################################################################################
-# BEGIN GENERATED PART (Remove from 'BEGIN' to 'END' to regenerate)
-########################################################################################################################
-
 # Kit SDK Version: 110.0.0+feature.276876.4a5123f4.gl
 
 # Version lock for all dependencies:
@@ -459,7 +463,7 @@ enabled = [
 	"omni.anim.navigation.schema-110.0.0",
 	"omni.anim.timeline-110.0.0",
 	"omni.asset_validator.core-1.11.2",
-	"omni.convexdecomposition-110.0.6",
+	"omni.convexdecomposition-110.0.7",
 	"omni.graph.action-2.10.2",
 	"omni.graph.action_nodes-2.10.2",
 	"omni.graph.action_nodes_core-2.10.2",
@@ -467,40 +471,40 @@ enabled = [
 	"omni.kit.livestream.app-10.1.0",
 	"omni.kit.livestream.core-10.0.0",
 	"omni.kit.livestream.messaging-1.2.1",
-	"omni.kit.livestream.webrtc-10.1.0",
-	"omni.kit.property.physics-110.0.6",
+	"omni.kit.livestream.webrtc-10.1.2",
+	"omni.kit.property.physics-110.0.7",
 	"omni.kit.sequencer.core-110.0.0",
 	"omni.kit.sequencer.usd-110.0.0",
 	"omni.kit.widget.sliderbar-1.1.0",
 	"omni.mesh_tools.libs-110.0.1",
-	"omni.physics-110.0.6",
-	"omni.physics.isaacsimready-110.0.6",
-	"omni.physics.physx-110.0.6",
-	"omni.physics.physx.ui-110.0.6",
-	"omni.physics.stageupdate-110.0.6",
-	"omni.physics.ui-110.0.6",
-	"omni.physx-110.0.6",
-	"omni.physx.asset_validator-110.0.6",
-	"omni.physx.bundle-110.0.6",
-	"omni.physx.camera-110.0.6",
-	"omni.physx.cct-110.0.6",
-	"omni.physx.commands-110.0.6",
-	"omni.physx.cooking-110.0.6",
-	"omni.physx.demos-110.0.6",
-	"omni.physx.foundation-110.0.6",
-	"omni.physx.graph-110.0.6",
-	"omni.physx.supportui-110.0.6",
-	"omni.physx.ui-110.0.6",
-	"omni.physx.vehicle-110.0.6",
+	"omni.physics-110.0.7",
+	"omni.physics.isaacsimready-110.0.7",
+	"omni.physics.physx-110.0.7",
+	"omni.physics.physx.ui-110.0.7",
+	"omni.physics.stageupdate-110.0.7",
+	"omni.physics.ui-110.0.7",
+	"omni.physx-110.0.7",
+	"omni.physx.asset_validator-110.0.7",
+	"omni.physx.bundle-110.0.7",
+	"omni.physx.camera-110.0.7",
+	"omni.physx.cct-110.0.7",
+	"omni.physx.commands-110.0.7",
+	"omni.physx.cooking-110.0.7",
+	"omni.physx.demos-110.0.7",
+	"omni.physx.foundation-110.0.7",
+	"omni.physx.graph-110.0.7",
+	"omni.physx.supportui-110.0.7",
+	"omni.physx.ui-110.0.7",
+	"omni.physx.vehicle-110.0.7",
 	"omni.services.core-1.9.3",
 	"omni.services.facilities.base-1.0.5",
 	"omni.services.livestream.webrtc-10.0.0",
 	"omni.services.transport.server.base-1.1.2",
 	"omni.services.transport.server.http-1.3.2",
-	"omni.usd.schema.physx-110.0.6",
+	"omni.usd.schema.physx-110.0.7",
 	"omni.usd.schema.sequence-3.2.0",
-	"omni.usdphysics-110.0.6",
-	"omni.usdphysics.ui-110.0.6",
+	"omni.usdphysics-110.0.7",
+	"omni.usdphysics.ui-110.0.7",
 ]
 
 ########################################################################################################################

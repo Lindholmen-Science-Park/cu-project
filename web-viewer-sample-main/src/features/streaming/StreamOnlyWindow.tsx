@@ -72,6 +72,32 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     // ── Joystick input ──
     const joystick = useJoystickHandlers(stream.streamReady, ctrl.controlMode);
 
+    // ── Video focus for native carb.input keyboard forwarding ──
+    // The WebRTC SDK forwards keyboard events only when the <video> has focus.
+    // In WASD mode we keep focus on the video so key events reach Kit via carb.input.
+    useEffect(() => {
+        if (!stream.streamReady || ctrl.controlMode !== 'wasd') return;
+
+        const video = document.getElementById('remote-video') as HTMLVideoElement | null;
+        if (!video) return;
+
+        video.tabIndex = 0;
+        video.focus();
+
+        const refocus = (e: FocusEvent) => {
+            const target = e.relatedTarget as HTMLElement | null;
+            if (target?.tagName === 'TEXTAREA') return;
+            if (target?.tagName === 'INPUT') {
+                const inputType = (target as HTMLInputElement).type?.toLowerCase();
+                if (inputType === 'text' || inputType === 'search' || inputType === 'email' || inputType === 'password') return;
+            }
+            requestAnimationFrame(() => video.focus());
+        };
+
+        video.addEventListener('blur', refocus);
+        return () => video.removeEventListener('blur', refocus);
+    }, [stream.streamReady, ctrl.controlMode]);
+
     // ── Interaction action registry ──
     const interactionActions = useInteractionActions();
 

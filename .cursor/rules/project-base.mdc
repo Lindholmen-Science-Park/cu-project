@@ -27,6 +27,7 @@ alwaysApply: true
 - **POI teleportation, "Take Me There", instant teleport to seats/exits/restrooms/future POIs** → `.cursor/rules/topics/poi-teleport.mdc` — two flavours: seat-specific (lookup-based) and generic prim-path-based; modular `PoiRoutesWidget` integration; adding teleport to new POI types.
 - **Kit Events API (1.0 vs 2.0), stage-event bridge, migration rules** → `.cursor/rules/topics/events-api.mdc` — Events 2.0 patterns for per-frame updates and stage events; the lazy bridge that requires `stage_watcher.py` to stay on Events 1.0; observer naming convention; NVST_R_BUSY explanation.
 - **Video playback, pre-rendered video overlay, Kit video catalog, interaction triggers** → `.cursor/rules/topics/video-playback.mdc` — lives in `younite.video_extension`; fullscreen HTML5 player over stream; catalog managed Kit-side; `video.open` interaction action for trigger boxes.
+- **PhysX CCT movement, WASD/joystick input, on-demand CCT, jump, Composer UI suppression** → `.cursor/rules/topics/cct-movement.mdc` — on-demand PhysX CCT activation for WASD/joystick modes; frontend keyboard capture via messaging; teleport to first-person spawn; Composer UI hiding after CCT load.
 
 ---
 
