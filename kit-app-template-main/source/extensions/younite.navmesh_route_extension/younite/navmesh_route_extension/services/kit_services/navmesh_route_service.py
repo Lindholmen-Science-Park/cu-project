@@ -21,6 +21,9 @@ from younite.messaging_core_extension.message_utils import dispatch_to_events2
 # Default camera area traffic costs: light=1.0, medium=5, heavy=10+
 DEFAULT_CAMERA_AREA_COSTS = {"cctv1_navmesh_area": 1.0}
 
+# Via-point within this distance (cm) is considered "reached" during pruning.
+VIA_POINT_REACHED_CM = 300.0
+
 Vec3Ref = Union[str, Sequence[float]]
 
 
@@ -239,8 +242,6 @@ class _RouteInstance:
         if not via_points:
             return []
 
-        REACHED_THRESHOLD = 300.0  # cm — close enough to consider "reached"
-
         best_i = 0
         best_d = self._dist_xz(player_pos, via_points[0])
         for i in range(1, len(via_points)):
@@ -249,8 +250,7 @@ class _RouteInstance:
                 best_d = d
                 best_i = i
 
-        # If the player is close enough to the nearest waypoint, skip it too
-        if best_d < REACHED_THRESHOLD and best_i < len(via_points) - 1:
+        if best_d < VIA_POINT_REACHED_CM and best_i < len(via_points) - 1:
             best_i += 1
 
         pruned = via_points[best_i:]

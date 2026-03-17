@@ -1,0 +1,113 @@
+---
+description: Corridor waypoint routing — ring graph, section-to-entrance mapping, via-point multi-segment paths, dynamic pruning, useWaypoints toggle
+---
+
+# Corridor Waypoint Routing
+
+Waypoint-guided routing keeps the player in the centre of arena corridors instead of "hugging walls". `nav_waypoint_*` Xform prims placed at corridor midpoints form a ring graph; routes are planned as multi-segment NavMesh paths through selected waypoints.
+
+## USD layer
+
+Waypoint prims live in `source/data/scenes/sublayers/nav_waypoints_layer.usda` (sublayer of `main_scene.usda`). Two types:
+
+- **Section entrance waypoints** (`nav_waypoint_A` … `nav_waypoint_U`) — placed in front of section doors on the main corridor ring.
+- **Midpoint waypoints** (`nav_waypoint_AB`, `nav_waypoint_BC`, …) — placed between adjacent entrance waypoints to keep the ring path smooth.
+
+All are `/World/nav_waypoint_*` Xform prims resolved on the composed stage.
+
+## Section-to-entrance mapping
+
+Inner sections that don't have their own corridor entrance are mapped to the nearest main entrance:
+
+| Inner section | Uses entrance of |
+|---|---|
+| E, F | D |
+| H | G |
+| P | O |
+| S | R |
+
+All other section letters (A, B, C, D, G, J, K, L, M, N, O, R, T, U) map directly to `nav_waypoint_{letter}`.
+
+Mapping is defined in `SECTION_TO_ENTRANCE` dict in `waypoint_router.py`.
+
+## Architecture
+
+```
+[SeatNavigateWidget]
+  useWaypoints checkbox (default: checked)
+        │
+  buildQuery() → SeatQuery { section, row, seat, useWaypoints }
+        │
+  handleSeatNavigate → sendMessage('seatNavigate', { section, row, seat, useWaypoints? })
+        │
+[Kit: extension.py _on_seat_navigate]
+  ├─ if useWaypoints && section:
+  │    waypoint_router.plan_route(player_pos, seat_pos, section) → via_points[]
+  └─ set_route_for_id(..., via_points=...)
+        │
+[navmesh_route_service.py]
+  RouteConfig.via_points stores the waypoint list
+  ├─ _compute_multi_segment(): builds legs [start→wp1, wp1→wp2, …, wpN→seat],
+  │   calls calculate_path_points per leg, concatenates
+  ├─ _prune_passed_via_points(): during periodic recalc, drops waypoints
+  │   the player has already passed (nearest + within VIA_POINT_REACHED_CM)
+  └─ set_route_for_id(): via_points=None inherits from existing route
+     (preserves waypoints when auto-move recalculates)
+```
+
+## Key files
+
+| File | Role |
+|---|---|
+| `waypoint_router.py` | Ring graph, section mapping, `plan_route()` |
+| `navmesh_route_service.py` | Multi-segment execution, via-point pruning, via-point inheritance |
+| `extension.py` (`_on_seat_navigate`) | Reads `useWaypoints` + `section`, calls `plan_route`, passes `via_points` to route service |
+| `SeatNavigateWidget.tsx` | "Use corridor waypoints" checkbox, `SeatQuery.useWaypoints` |
+| `useNavigationHandlers.ts` | Passes `useWaypoints: false` in `seatNavigate` payload when unchecked |
+| `nav_waypoints_layer.usda` | USD sublayer with all `nav_waypoint_*` prims |
+
+## waypoint_router.py internals
+
+- **`_scan_waypoints(stage)`** — finds all `/World/nav_waypoint_*` prims, extracts world positions.
+- **`_build_ring(stage)`** — sorts waypoints by angular position (atan2) around their centroid; cached until `invalidate()`.
+- **`_exit_index_for_section(ring, section)`** — resolves inner sections via `SECTION_TO_ENTRANCE`, finds ring index by waypoint name.
+- **`_direction_aware_start_index(ring, player_pos, end_idx)`** — picks the start waypoint nearest to the player, but avoids 180-degree turns by checking dot product against the direction to the exit waypoint. Falls back to ring neighbours if the nearest is behind the player.
+- **`_ring_path(ring_len, from_idx, to_idx)`** — returns the shorter traversal (CW or CCW) around the ring.
+- **`plan_route(player_pos, seat_pos, section)`** — main entry point; returns ordered via-point positions.
+
+## navmesh_route_service.py via-point handling
+
+- **`RouteConfig.via_points`** — list of `(x, y, z)` tuples representing intermediate waypoints.
+- **`set_route_for_id(..., via_points=None)`** — `None` = inherit from existing route (preserves waypoints during auto-move recalc); `[]` = explicitly clear.
+- **`_compute_multi_segment(all_costs)`** — prunes passed waypoints, builds leg list, concatenates NavMesh path segments, deduplicates junction points.
+- **`_prune_passed_via_points(player_pos, via_points)`** — finds nearest remaining waypoint, drops all before it; if within `VIA_POINT_REACHED_CM` (300 cm), drops that one too.
+- **`_compute_and_optionally_draw()`** — branches on `has_via`: multi-segment path + inline measurement vs. standard single-segment `compute_route_measure`.
+
+## Constants
+
+| Constant | File | Value | Purpose |
+|---|---|---|---|
+| `SKIP_THRESHOLD_CM` | `waypoint_router.py` | 200 | Skip waypoint if player is already this close |
+| `VIA_POINT_REACHED_CM` | `navmesh_route_service.py` | 300 | Drop waypoint during pruning if player is this close |
+| `SECTION_TO_ENTRANCE` | `waypoint_router.py` | dict | Inner section → parent entrance mapping |
+
+## "Use waypoints" toggle
+
+- **Default**: enabled (checked)
+- **Scope**: seat navigation only (does not affect point-and-click, exit routes, restroom routes, or spot navigation)
+- **When disabled**: `useWaypoints: false` is sent in the `seatNavigate` payload; backend skips `plan_route()` entirely and uses direct NavMesh shortest path
+- **When enabled**: backend calls `plan_route()` with the seat's section letter
+
+## Adding new waypoints
+
+1. Add `def Xform "nav_waypoint_XX"` in `nav_waypoints_layer.usda` (inside the `over "World"` block)
+2. Call `waypoint_router.invalidate()` if the ring was already cached (or restart the app)
+3. If the new waypoint is a section entrance for a new inner section, add the mapping to `SECTION_TO_ENTRANCE`
+
+## Adding waypoint routing to other navigation types
+
+Currently only seat navigation uses waypoints. To extend to exits/restrooms:
+
+1. In the relevant `_on_*_navigate` handler in `extension.py`, resolve the destination's section (if applicable)
+2. Call `waypoint_router.plan_route()` and pass the result as `via_points` to `set_route_for_id()`
+3. Add a `useWaypoints` toggle in the corresponding frontend widget if user control is desired
