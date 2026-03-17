@@ -24,6 +24,8 @@ class PhysxBootstrap:
         Called when user switches back to point-and-click.
     """
 
+    _FIRST_PERSON_SPAWNPOINT = "PlayerSpawnPoint_01"
+
     def __init__(self, host: Any):
         self._h = host
 
@@ -201,6 +203,13 @@ class PhysxBootstrap:
         player_path = getattr(h, "_player_character_path", None) or "/World/PlayerCharacter"
         print(f"[player_core] Activating PhysX CCT for WASD mode at {player_path}...")
 
+        h._camera_view_type = "firstPerson"
+        try:
+            import carb.settings as _carb_settings
+            _carb_settings.get_settings().set("/younite/camera/viewType", "firstPerson")
+        except Exception:
+            pass
+
         # Make capsule visible again for CCT (enable_first_person handles the camera)
         try:
             import omni.usd as _omni_usd
@@ -217,27 +226,109 @@ class PhysxBootstrap:
             print("⚠️ CCT activation failed")
             return False
 
+        # Teleport AFTER CCT is active so the CCT physics capsule moves too.
+        # USD-only transforms are overridden by the CCT's cached position.
+        self._teleport_to_first_person_spawn(player_path)
+
         h._physx_initialized = True
         h._nvidia_controls_active = True
 
         print("[player_core] PhysX CCT activated for WASD mode")
         return True
 
+    def _teleport_to_first_person_spawn(self, player_path: str):
+        """Move the player prim AND the CCT physics capsule to PlayerSpawnPoint_01."""
+        try:
+            import omni.usd as _omni_usd
+            from pxr import UsdGeom, Gf
+            from younite.usd_viewer_stage_core_extension.services.core_services.world_conventions import (
+                find_spawn_point_prim,
+            )
+
+            stage = _omni_usd.get_context().get_stage()
+            if not stage:
+                return
+
+            spawn_prim, _ = find_spawn_point_prim(stage, self._FIRST_PERSON_SPAWNPOINT)
+            if not spawn_prim or not spawn_prim.IsValid():
+                print(f"[player_core] Spawn point {self._FIRST_PERSON_SPAWNPOINT} not found")
+                return
+
+            sp_xf = UsdGeom.Xformable(spawn_prim)
+            sp_tr = sp_xf.GetTranslateOp()
+            if not sp_tr:
+                return
+            target_pos = sp_tr.Get()
+
+            sp_rot = Gf.Vec3d(0, 0, 0)
+            rot_type = "rotateXYZ"
+            rot_op = sp_xf.GetRotateXYZOp()
+            if rot_op:
+                sp_rot = rot_op.Get()
+            else:
+                rot_op = sp_xf.GetRotateYXZOp()
+                if rot_op:
+                    sp_rot = rot_op.Get()
+                    rot_type = "rotateYXZ"
+
+            player_prim = stage.GetPrimAtPath(player_path)
+            if not player_prim or not player_prim.IsValid():
+                return
+
+            # Set USD transform
+            px = UsdGeom.Xformable(player_prim)
+            t_op = px.GetTranslateOp() or px.AddTranslateOp()
+            t_op.Set(target_pos)
+
+            if rot_type == "rotateYXZ":
+                r_op = px.GetRotateYXZOp() or px.AddRotateYXZOp()
+            else:
+                r_op = px.GetRotateXYZOp() or px.AddRotateXYZOp()
+            r_op.Set(sp_rot)
+
+            s_op = px.GetScaleOp() or px.AddScaleOp()
+            s_op.Set(Gf.Vec3d(1, 1, 1))
+            px.SetXformOpOrder([t_op, r_op, s_op])
+
+            # Move the CCT physics capsule to match.
+            # set_position expects (str, carb.Double3), not three separate floats.
+            cct = getattr(self._h, "_nv_cct_interface", None)
+            if cct:
+                try:
+                    import carb
+                    pos = carb.Double3(target_pos[0], target_pos[1], target_pos[2])
+                    if hasattr(cct, "set_position"):
+                        cct.set_position(player_path, pos)
+                    elif hasattr(cct, "teleport"):
+                        cct.teleport(player_path, pos)
+                except Exception as e:
+                    print(f"[player_core] CCT teleport call failed: {e}")
+
+            cam_path = f"{player_path}/first_person_camera"
+            cam_prim = stage.GetPrimAtPath(cam_path)
+            if cam_prim and cam_prim.IsValid():
+                cam_xf = UsdGeom.Xformable(cam_prim)
+                cam_rot = cam_xf.GetRotateXYZOp() or cam_xf.AddRotateXYZOp()
+                cam_rot.Set(Gf.Vec3d(0, 0, 0))
+
+            mc = getattr(self._h, "_movement_controller", None)
+            if mc and hasattr(mc, "reset_rotation_state"):
+                mc.reset_rotation_state()
+
+            print(f"[player_core] Teleported to {self._FIRST_PERSON_SPAWNPOINT} "
+                  f"({target_pos[0]:.1f}, {target_pos[1]:.1f}, {target_pos[2]:.1f})")
+        except Exception as e:
+            print(f"[player_core] Teleport to spawn failed: {e}")
+
     def _try_setup_cct(self, cct_path: str) -> bool:
         """
-        Core CCT setup: enable extension, activate CCT, gravity, sync position,
+        Core CCT setup: activate CCT, gravity, sync position,
         and wire CharacterController input bindings.
         Camera is already bound by setup_player_character().
+        omni.physx.cct must be loaded at startup via the .kit file.
         """
         h = self._h
         try:
-            app = kit_app.get_app()
-            ext_mgr = app.get_extension_manager()
-            try:
-                ext_mgr.set_extension_enabled_immediate("omni.physx.cct", True)
-            except Exception as e:
-                print(f"[player_core] Could not enable omni.physx.cct: {e}")
-
             try:
                 from omni.physxcct.scripts import utils as nv_utils
             except ImportError as e:

@@ -77,6 +77,14 @@ class SetupExtension(omni.ext.IExt):
         except Exception:
             self._load_layout_task = None
 
+        # PhysX UI extensions are loaded at startup (required by CCT) but their
+        # windows are not wanted in the streaming viewer.  Hide everything
+        # except the Viewport after the layout settles.
+        try:
+            self._hide_non_viewport_task = asyncio.ensure_future(self._hide_non_viewport_windows())
+        except Exception:
+            self._hide_non_viewport_task = None
+
         # using imgui directly to adjust some color and Variable
         imgui = _imgui.acquire_imgui()
 
@@ -88,28 +96,36 @@ class SetupExtension(omni.ext.IExt):
         except Exception:
             self._imgui_style_pushed = False
 
+    async def _hide_non_viewport_windows(self):
+        """Hide all omni.ui windows except Viewport after extensions have settled."""
+        app = omni.kit.app.get_app()
+        for _ in range(8):
+            await app.next_update_async()
+        try:
+            import omni.ui as ui
+            for w in ui.Workspace.get_windows():
+                if w.title != "Viewport" and w.visible:
+                    try:
+                        w.visible = False
+                    except Exception:
+                        pass
+        except Exception:
+            pass
+
     def on_shutdown(self):
         """This is called every time the extension is deactivated."""
         # Cancel background tasks to avoid duplicates on reload
-        try:
-            if getattr(self, "_await_layout", None) is not None:
-                try:
-                    self._await_layout.cancel()
-                except Exception:
-                    pass
-        except Exception:
-            pass
-        self._await_layout = None
-
-        try:
-            if getattr(self, "_load_layout_task", None) is not None:
-                try:
-                    self._load_layout_task.cancel()
-                except Exception:
-                    pass
-        except Exception:
-            pass
-        self._load_layout_task = None
+        for attr in ("_await_layout", "_load_layout_task", "_hide_non_viewport_task"):
+            try:
+                task = getattr(self, attr, None)
+                if task is not None:
+                    try:
+                        task.cancel()
+                    except Exception:
+                        pass
+            except Exception:
+                pass
+            setattr(self, attr, None)
 
         # Undo ImGui style push (prevents style stack growth on reload)
         try:
