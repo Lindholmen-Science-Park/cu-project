@@ -252,16 +252,14 @@ def plan_route(
 
     start_wp_pos = ring[start_idx][1]
     via: List[Tuple[float, float, float]] = []
+    names: List[str] = []
     if _dist_xz(player_pos, start_wp_pos) >= SKIP_THRESHOLD_CM:
         via.append(start_wp_pos)
+        names.append(ring[start_idx][0])
 
     for idx in indices:
         via.append(ring[idx][1])
-
-    names = []
-    if _dist_xz(player_pos, start_wp_pos) >= SKIP_THRESHOLD_CM:
-        names.append(ring[start_idx][0])
-    for idx in indices:
         names.append(ring[idx][0])
+
     print(f"[waypoint_router] Planned route via {len(via)} waypoints: {names}")
     return via
