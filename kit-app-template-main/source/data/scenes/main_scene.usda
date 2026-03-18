@@ -7,8 +7,8 @@
                 double radius = 500
             }
             dictionary Perspective = {
-                double3 position = (-8965.21117557953, 4664.259037705205, -11963.869253163863)
-                double3 target = (-8262.998855322585, 4564.546423585806, -11062.579630248405)
+                double3 position = (-7005.428878552404, 6635.125378391665, -14839.106908525546)
+                double3 target = (-6920.7893957690585, 6577.7952271740005, -14663.429633525979)
             }
             dictionary Right = {
                 double3 position = (-50000, 0, 0)
@@ -37,12 +37,12 @@
         }
         dictionary navmeshSettings = {
             double agentMaxFloorSlope = 45
-            double agentMaxRadius = 50
-            double agentMaxStepHeight = 5
+            double agentMaxRadius = 15
+            double agentMaxStepHeight = 50
             double agentMinHeight = 150
-            double agentMinIslandRadius = 500
-            double agentMinRadius = 25
-            double agentSamplingDistance = 20
+            double agentMinIslandRadius = 200
+            double agentMinRadius = 12
+            double agentSamplingDistance = 25
             dictionary areas = {
                 dictionary "0" = {
                     string areaName = "Walkable"
@@ -603,6 +603,8 @@ def "Render" (
                 bool omni:rtx:indirectDiffuse:denoiser:enabled = 0
                 bool omni:rtx:post:registeredCompositing:invertColorCorrection = 1
                 bool omni:rtx:post:registeredCompositing:invertToneMap = 1
+                bool omni:rtx:pt:adaptiveSampling:filterError = 0
+                uint omni:rtx:pt:adaptiveSampling:fixedSppIterations = 2
                 float omni:rtx:pt:fireflyFilter:maxPerEmissiveUnexposedIntensity = 3199.9995
                 float omni:rtx:pt:fireflyFilter:maxUnexposedIntensityPerSample = 3199.9995
                 float omni:rtx:pt:fireflyFilter:maxUnexposedIntensityPerSampleDiffuse = 3199.9995
@@ -664,14 +666,15 @@ over "OmniverseKit_Persp" (
 )
 {
     float2 clippingRange = (1, 10000000)
+    float exposure:fStop = 5
     float exposure:responsivity = 1.1026709
     float exposure:time = 0.02
     float focalLength = 18.147562
     float focusDistance = 400
-    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -694652.7385725555)
-    float3 xformOp:rotateXYZ = (88.05361, 9.188627, 180)
+    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -203.2562255768475)
+    float3 xformOp:rotateXYZ = (163.6169, -25.724283, 180)
     float3 xformOp:scale = (1, 1, 1)
-    double3 xformOp:translate = (-37628.36223546971, 206753.37965086367, 6224.448367848202)
+    double3 xformOp:translate = (-7005.428878552404, 6635.125378391665, -14839.106908525546)
     uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 }
 

@@ -7,7 +7,7 @@ export function useNavigationHandlers(streamReady: boolean) {
     const [navmeshActive, setNavmeshActive] = useState(false);
     const [activeSpotRouteId, setActiveSpotRouteId] = useState<string | null>(null);
     const [movingToSpotId, setMovingToSpotId] = useState<string | null>(null);
-    const [navmeshMode, setNavmeshMode] = useState<'wheelchair' | 'walking'>('wheelchair');
+    const [navmeshMode, setNavmeshMode] = useState<'wheelchair' | 'walking'>('walking');
     const [navmeshBaking, setNavmeshBaking] = useState(false);
     const [activeSeatRouteId, setActiveSeatRouteId] = useState<string | null>(null);
     const [movingToSeatId, setMovingToSeatId] = useState<string | null>(null);
@@ -337,7 +337,7 @@ export function useNavigationHandlers(streamReady: boolean) {
         const seatKey = `${query.section}-${query.row}-${query.seat}`;
         if (activeSeatRouteId === seatKey) {
             if (movingToSeatId) {
-                try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
+                try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
                 setMovingToSeatId(null);
             }
             try { sendMessage('seatNavigate', { ...seatPayload, action: 'stop' }); } catch {}
@@ -347,7 +347,7 @@ export function useNavigationHandlers(streamReady: boolean) {
             return;
         }
         if (movingToSeatId) {
-            try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
+            try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
             setMovingToSeatId(null);
         }
         if (activeSeatRouteId && !activeSeatRouteId.startsWith('not_found:') && !activeSeatRouteId.startsWith('not_available:')) {
@@ -373,9 +373,7 @@ export function useNavigationHandlers(streamReady: boolean) {
     const handleSeatMoveStop = useCallback(() => {
         if (!movingToSeatId) return;
         const seatNum = movingToSeatId;
-        try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
-        try { sendMessage('seatNavigate', { seatNumber: seatNum }); } catch {}
-        try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player' }); } catch {}
+        try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
         setMovingToSeatId(null);
         console.log(`Seat auto-move stopped: seat ${seatNum}`);
     }, [movingToSeatId]);
@@ -383,7 +381,7 @@ export function useNavigationHandlers(streamReady: boolean) {
     const handleSeatTeleport = useCallback((query: SeatQuery) => {
         if (!query.section || !query.row || !query.seat) return;
         if (movingToSeatId) {
-            try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
+            try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
             setMovingToSeatId(null);
         }
         if (activeSeatRouteId && !activeSeatRouteId.includes(':')) {
@@ -397,7 +395,9 @@ export function useNavigationHandlers(streamReady: boolean) {
 
     const handleRefreshSeatRouteMeasure = useCallback(() => {
         if (!activeSeatRouteId || activeSeatRouteId.includes(':')) return;
-        try { sendMessage('seatNavigate', { seatNumber: activeSeatRouteId }); } catch {}
+        const parts = activeSeatRouteId.split('-');
+        if (parts.length < 3) return;
+        try { sendMessage('seatNavigate', { section: parts[0], row: parts[1], seat: parts.slice(2).join('-') }); } catch {}
     }, [activeSeatRouteId]);
 
     const handlePoiTeleport = useCallback((primPath: string) => {

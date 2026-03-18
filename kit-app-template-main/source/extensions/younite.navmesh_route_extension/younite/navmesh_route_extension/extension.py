@@ -29,7 +29,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
 
         self._orchestrator = NavMeshBakeOrchestrator(
             do_rebake=self._svc.rebake_navmesh,
-            do_step_height_rebake=self._svc.change_step_height_and_rebake,
+            do_settings_rebake=self._svc.change_agent_settings_and_rebake,
             recalc_routes=self._svc.recalc_all_routes,
         )
         self._orchestrator.register_provider(self._camera_provider)
@@ -167,24 +167,40 @@ class NavMeshRouteExtension(omni.ext.IExt):
 
             # ── Walking / Wheelchair mode ──
 
+            _NAVMESH_MODE_PRESETS = {
+                "wheelchair": {
+                    "agentMaxFloorSlope": 45.0,
+                    "agentMaxRadius": 50.0,
+                    "agentMaxStepHeight": 5.0,
+                    "agentMinHeight": 150.0,
+                    "agentMinIslandRadius": 500.0,
+                    "agentMinRadius": 20.0,
+                    "agentSamplingDistance": 20.0,
+                },
+                "walking": {
+                    "agentMaxFloorSlope": 45.0,
+                    "agentMaxRadius": 15.0,
+                    "agentMaxStepHeight": 50.0,
+                    "agentMinHeight": 150.0,
+                    "agentMinIslandRadius": 200.0,
+                    "agentMinRadius": 12.0,
+                    "agentSamplingDistance": 25.0,
+                },
+            }
+
             def _on_mode_set(evt):
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
                 mode = str(payload.get("mode") or "").strip().lower()
-                STEP_HEIGHTS = {"wheelchair": 5.0, "walking": 45.0}
-                step_height = STEP_HEIGHTS.get(mode)
-                if step_height is None:
-                    step_height = payload.get("stepHeight")
-                    if step_height is None:
-                        return
-                    step_height = float(step_height)
+                agent_settings = _NAVMESH_MODE_PRESETS.get(mode)
+                if agent_settings is None:
+                    return
 
                 async def _do():
                     from younite.messaging_core_extension.message_utils import dispatch_to_events2 as d2e
-                    d2e("navmeshModeStatus", {"mode": mode or "custom", "stepHeight": step_height, "status": "baking"})
-                    ok = await self._orchestrator.request_rebake(step_height=step_height)
+                    d2e("navmeshModeStatus", {"mode": mode, "status": "baking"})
+                    ok = await self._orchestrator.request_rebake(agent_settings=agent_settings)
                     d2e("navmeshModeStatus", {
-                        "mode": mode or "custom",
-                        "stepHeight": step_height,
+                        "mode": mode,
                         "status": "ready" if ok else "error",
                     })
 
