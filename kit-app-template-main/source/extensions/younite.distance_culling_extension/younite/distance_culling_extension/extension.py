@@ -25,7 +25,6 @@ class DistanceCullingExtension(omni.ext.IExt):
 
         self._subscribe_scene_loaded()
         self._subscribe_toggle()
-        print("[tile_mgr] extension started — waiting for scene.loaded")
 
     def _subscribe_scene_loaded(self) -> None:
         try:
@@ -36,8 +35,8 @@ class DistanceCullingExtension(omni.ext.IExt):
                 on_event=self._on_scene_loaded,
                 order=0,
             )
-        except Exception as e:
-            print(f"[tile_mgr] failed to subscribe scene.loaded: {e}")
+        except Exception:
+            pass
 
     def _subscribe_toggle(self) -> None:
         try:
@@ -58,7 +57,6 @@ class DistanceCullingExtension(omni.ext.IExt):
                 payload = normalize_event_payload(
                     getattr(evt, "payload", None) or {})
                 self._enabled = bool(payload.get("enabled", not self._enabled))
-                print(f"[tile_mgr] {'enabled' if self._enabled else 'disabled'}")
 
                 if self._manager:
                     if self._enabled:
@@ -75,8 +73,8 @@ class DistanceCullingExtension(omni.ext.IExt):
                     order=0,
                 )
             )
-        except Exception as e:
-            print(f"[tile_mgr] toggle subscribe failed: {e}")
+        except Exception:
+            pass
 
     def _on_scene_loaded(self, _event) -> None:
         if self._manager is not None:
@@ -90,10 +88,6 @@ class DistanceCullingExtension(omni.ext.IExt):
 
         if count > 0 and self._enabled:
             self._manager.start()
-        elif count == 0:
-            print("[tile_mgr] no tiles found — management inactive")
-        else:
-            print("[tile_mgr] disabled — management inactive")
 
         self._dispatch_status()
 
@@ -121,4 +115,3 @@ class DistanceCullingExtension(omni.ext.IExt):
             self._manager = None
         self._scene_loaded_sub = None
         self._subs.clear()
-        print("[tile_mgr] extension shut down")

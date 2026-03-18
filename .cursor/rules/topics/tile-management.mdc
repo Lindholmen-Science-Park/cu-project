@@ -1,5 +1,5 @@
 ---
-description: Tile management extension — hybrid distance/frustum culling, three-zone warmup model, Payload Orchestrator integration. Read when working on tile visibility, payload loading, city geometry performance, or distance culling.
+description: Tile management extension — distance-based culling in first-person, show-all in bird's-eye, three-zone warmup model, Payload Orchestrator integration. Read when working on tile visibility, payload loading, city geometry performance, or distance culling.
 globs:
   - "**/distance_culling_extension/**"
 alwaysApply: false
@@ -32,19 +32,13 @@ Uses player XZ position and squared distance to each tile centre. Chosen over fr
 |------|----------|-------|-----------------|
 | **Active** | 0–500 m | loaded + visible | `show(HIGH)` |
 | **Warmup** | 500–700 m | loaded + invisible | `load_prim(BACKGROUND)` + `hide(MEDIUM)` |
-| **Outer** | > 700 m | invisible; unloaded if has payload | `hide(LOW)` + `unload_prim(LOW)` |
+| **Outer** | > 700 m | invisible + unloaded | `hide(LOW)` + `unload_prim(LOW)` |
 
-### Bird's eye — frustum-based (`[F]`)
+### Bird's eye — show all (`[B]`)
 
-Projects each tile centre to NDC via the camera's view-projection matrix. The camera's vertical aperture is adjusted each tick to match the actual viewport aspect ratio (handles portrait/landscape dynamically).
+When switching to bird's-eye, all tiles are immediately restored to Active (loaded + visible) via `_show_all()`. No culling runs while in bird's-eye — the loop returns early each tick.
 
-| Zone | NDC extent | State |
-|------|-----------|-------|
-| **Active** | < 3.5 | loaded + visible |
-| **Warmup** | 3.5–5.0 | loaded + invisible |
-| **Outer** | > 5.0 or behind camera | invisible; unloaded if has payload |
-
-NDC 1.0 = screen edge, so margins provide generous off-screen buffer for smooth panning on mobile.
+This avoids the lag spikes caused by USD composition re-evaluation and BVH rebuilds during rapid camera panning. When the user switches back to first-person, distance-based culling resumes and gradually unloads distant tiles through the normal cooldown path.
 
 ### Hysteresis
 
@@ -54,12 +48,12 @@ Both modes use 15% hysteresis on zone boundaries to prevent flickering.
 
 Discovered at runtime after `scene.loaded`:
 
-- **CU_DT sub-tiles** — children of `/World/CU_DT_8km2_Project_Scene/Geometry/`. Sub-prims inside a single parent payload — **visibility only** (no individual unload).
-- **Legacy tiles** — children of `/World/legacy_buildings/`. Same — **visibility only**.
-- **Edited tiles** — `/World/edited_tile_*`. Each has its own payload arc — **can be fully loaded/unloaded**.
+- **CU_DT tiles** — children of `/World/CU_DT_8km2_Project_Scene/Geometry/`. Each tile has its own **payload arc** (restructured from stacked references via `convert_refs_to_payloads.py`) — **full load/unload supported**, freeing GPU memory.
+- **Legacy tiles** — children of `/World/legacy_buildings/`. No payload arcs — **visibility only**.
+- **Edited tiles** — `/World/edited_tile_*`. Each has its own payload arc — **full load/unload supported**.
 - **Never managed** — Skandinavium, Skandinavium_lights.
 
-Most tiles (~128 of ~137) are sub-prims without individual payloads: hiding them saves GPU render time but does not free VRAM. Only tiles with their own payload arcs (~4–9) benefit from full unload.
+Tiles with payload arcs (~132 of ~137) are fully unloaded from VRAM in the Outer zone. Tiles without payloads (legacy) are only hidden.
 
 ## Web UI toggle
 
@@ -74,7 +68,7 @@ Frontend files: `useControlHandlers.ts`, `useCustomEventHandler.ts`, `UIControls
 1. Extension starts disabled, subscribes to `scene.loaded` and `tileCullingToggle`.
 2. On `scene.loaded`: `TileManager.discover()` traverses known parent paths, computes bounding-box centres via `UsdGeom.BBoxCache`, records `HasPayload()`.
 3. User enables via web UI → `TileManager.start()` begins 1 Hz async loop.
-4. Each tick: read view type, compute per-tile zone (distance or frustum), issue orchestrator ops for transitions (capped at `MAX_OPS_PER_TICK`).
+4. Each tick: read view type; in first-person compute per-tile distance zone and issue orchestrator ops (capped at `MAX_OPS_PER_TICK`); in bird's-eye show all tiles and skip culling.
 5. User disables → `TileManager.stop()` → all tiles restored to active via `CRITICAL` priority.
 
 ## Tuning constants
@@ -84,13 +78,14 @@ At the top of `tile_manager.py`:
 | Constant | Default | Description |
 |----------|---------|-------------|
 | `VISIBLE_RADIUS` | 50000 | Active zone boundary (distance mode) |
-| `WARMUP_RADIUS` | 70000 | Warmup zone boundary (distance mode) |
+| `WARMUP_RADIUS` | 100000 | Warmup zone boundary (distance mode) |
 | `HYSTERESIS_FACTOR` | 1.15 | In/out threshold gap |
 | `UPDATE_INTERVAL` | 1.0 | Seconds between ticks |
 | `MAX_OPS_PER_TICK` | 5 | Cap on orchestrator requests per tick |
 | `FRUSTUM_ACTIVE_MARGIN` | 3.5 | NDC active boundary (frustum mode, 1.0 = screen edge) |
-| `FRUSTUM_WARMUP_MARGIN` | 5.0 | NDC warmup boundary (frustum mode) |
+| `FRUSTUM_WARMUP_MARGIN` | 7.0 | NDC warmup boundary (frustum mode) |
 | `FRUSTUM_HYSTERESIS` | 1.15 | Frustum mode hysteresis |
+| `UNLOAD_COOLDOWN` | 10.0 | Seconds tile must stay in OUTER before payload unload |
 | `TILE_PARENTS` | — | Parent prim paths to scan |
 | `EDITED_TILE_PREFIX` | — | Prefix for edited tile prims |
 | `NEVER_MANAGE` | — | Prim paths always kept active |

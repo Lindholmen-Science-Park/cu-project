@@ -1,18 +1,23 @@
 """
-Hybrid tile manager: distance-based (first person) + frustum-based (bird's eye).
+Hybrid tile manager: distance-based culling in first person, show-all in bird's eye.
 
 Discovers city tile prims at runtime, computes their bounding-box centres,
 then runs a 1 Hz async loop that moves each tile between three zones:
 
   Active  — loaded + visible
   Warmup  — loaded + invisible (preloaded for fast activation)
-  Outer   — invisible, unloaded if tile has its own payload arc
+  Outer   — invisible + payload unloaded (frees GPU memory)
 
 Culling strategy is chosen automatically via the /younite/camera/viewType
 carb setting written by player_core:
 
-  firstPerson → distance from player XZ position
-  birdEye     → NDC projection through the camera's view-projection matrix
+  firstPerson → distance from player XZ position; full payload load/unload
+  birdEye     → all tiles shown, no culling
+
+Bird's-eye shows everything to avoid lag spikes from USD composition
+re-evaluation and BVH rebuilds during rapid camera panning.  When the user
+switches back to first-person, distance-based culling resumes and gradually
+unloads distant tiles through the normal cooldown path.
 
 All mutations go through the Payload Orchestrator for frame-budgeted execution.
 """
@@ -20,21 +25,23 @@ All mutations go through the Payload Orchestrator for frame-budgeted execution.
 from __future__ import annotations
 
 import asyncio
+import time
 from dataclasses import dataclass
 from enum import Enum
 from typing import List, Optional
 
 # ── Distance-mode constants ───────────────────────────────────────────
 VISIBLE_RADIUS = 50000.0
-WARMUP_RADIUS = 70000.0
+WARMUP_RADIUS = 100000.0
 HYSTERESIS_FACTOR = 1.15
 UPDATE_INTERVAL = 1.0
 MAX_OPS_PER_TICK = 5
 
 # ── Frustum-mode constants (bird's eye) ───────────────────────────────
 FRUSTUM_ACTIVE_MARGIN = 3.5   # 1.0 = screen edge
-FRUSTUM_WARMUP_MARGIN = 5.0
+FRUSTUM_WARMUP_MARGIN = 7.0
 FRUSTUM_HYSTERESIS = 1.15
+UNLOAD_COOLDOWN = 10.0
 
 TILE_PARENTS = [
     "/World/CU_DT_8km2_Project_Scene/Geometry",
@@ -65,6 +72,7 @@ class TrackedTile:
     active_leave_sq: float = 0.0
     warmup_enter_sq: float = 0.0
     warmup_leave_sq: float = 0.0
+    outer_since: float = 0.0
 
 
 class TileManager:
@@ -75,6 +83,7 @@ class TileManager:
         self._task: Optional[asyncio.Task] = None
         self._running = False
         self._last_mode_tag: Optional[str] = None
+        self._birdeye = False
 
     # ── Discovery ─────────────────────────────────────────────────────
 
@@ -104,7 +113,6 @@ class TileManager:
                 if str(child.GetPath()).startswith(EDITED_TILE_PREFIX):
                     self._try_register(child, bbox_cache)
 
-        print(f"[tile_mgr] discovered {len(self._tiles)} manageable tiles")
         return len(self._tiles)
 
     def _try_register(self, prim, bbox_cache) -> None:
@@ -141,7 +149,6 @@ class TileManager:
             return
         self._running = True
         self._task = asyncio.ensure_future(self._run())
-        print("[tile_mgr] management loop started")
 
     def stop(self) -> None:
         self._running = False
@@ -154,11 +161,12 @@ class TileManager:
         try:
             while self._running:
                 self._update_zones()
+                self._process_deferred_unloads()
                 await asyncio.sleep(UPDATE_INTERVAL)
         except asyncio.CancelledError:
             pass
-        except Exception as e:
-            print(f"[tile_mgr] loop error: {e}")
+        except Exception:
+            pass
 
     # ── View-mode detection & frustum helpers ─────────────────────────
 
@@ -256,28 +264,27 @@ class TileManager:
         if pos is None:
             return
 
-        px, pz = float(pos[0]), float(pos[2])
         is_birdeye = self._is_birdeye()
-        vp_mat = self._get_vp_matrix() if is_birdeye else None
+        self._birdeye = is_birdeye
 
-        mode_tag = "F" if is_birdeye else "D"
+        mode_tag = "B" if is_birdeye else "D"
         if self._last_mode_tag != mode_tag:
-            print(f"[tile_mgr] culling mode: "
-                  f"{'frustum (bird-eye)' if is_birdeye else 'distance (first-person)'}")
             self._last_mode_tag = mode_tag
+            if is_birdeye:
+                self._show_all()
 
+        if is_birdeye:
+            return
+
+        px, pz = float(pos[0]), float(pos[2])
         ops = 0
         for tile in self._tiles:
             if ops >= MAX_OPS_PER_TICK:
                 break
 
-            if is_birdeye and vp_mat is not None:
-                desired = self._desired_zone_frustum(
-                    tile, self._ndc_extent(tile, vp_mat))
-            else:
-                dx, dz = tile.cx - px, tile.cz - pz
-                desired = self._desired_zone_distance(
-                    tile, dx * dx + dz * dz)
+            dx, dz = tile.cx - px, tile.cz - pz
+            desired = self._desired_zone_distance(
+                tile, dx * dx + dz * dz)
 
             if desired != tile.zone:
                 self._transition(tile, desired)
@@ -307,26 +314,65 @@ class TileManager:
 
     def _transition(self, tile: TrackedTile, target: TileZone) -> None:
         from younite.payload_orchestrator_core_extension import (
-            show, hide, load_prim, unload_prim, Priority,
+            show, hide, load_prim, Priority,
         )
 
         prev = tile.zone
         tile.zone = target
 
         if target == TileZone.ACTIVE:
+            tile.outer_since = 0.0
             if tile.has_payload and prev == TileZone.OUTER:
                 load_prim(tile.path, Priority.HIGH, source="tile_mgr")
             show(tile.path, Priority.HIGH, source="tile_mgr")
 
         elif target == TileZone.WARMUP:
+            tile.outer_since = 0.0
             if tile.has_payload and prev == TileZone.OUTER:
                 load_prim(tile.path, Priority.BACKGROUND, source="tile_mgr")
             hide(tile.path, Priority.MEDIUM, source="tile_mgr")
 
         elif target == TileZone.OUTER:
             hide(tile.path, Priority.LOW, source="tile_mgr")
-            if tile.has_payload:
+            tile.outer_since = time.monotonic()
+
+    # ── Bird's-eye show-all ─────────────────────────────────────────
+
+    def _show_all(self) -> None:
+        """Restore every non-active tile to ACTIVE (load if needed, show)."""
+        from younite.payload_orchestrator_core_extension import (
+            show, load_prim, Priority,
+        )
+
+        restored = 0
+        for tile in self._tiles:
+            if tile.zone == TileZone.ACTIVE:
+                continue
+            if tile.has_payload and tile.zone == TileZone.OUTER and tile.outer_since == 0.0:
+                load_prim(tile.path, Priority.HIGH, source="tile_mgr")
+            show(tile.path, Priority.HIGH, source="tile_mgr")
+            tile.zone = TileZone.ACTIVE
+            tile.outer_since = 0.0
+            restored += 1
+
+    # ── Deferred unloads ─────────────────────────────────────────────
+
+    def _process_deferred_unloads(self) -> None:
+        if self._birdeye:
+            return
+
+        from younite.payload_orchestrator_core_extension import (
+            unload_prim, Priority,
+        )
+
+        now = time.monotonic()
+        for tile in self._tiles:
+            if (tile.zone == TileZone.OUTER
+                    and tile.has_payload
+                    and tile.outer_since > 0
+                    and now - tile.outer_since >= UNLOAD_COOLDOWN):
                 unload_prim(tile.path, Priority.LOW, source="tile_mgr")
+                tile.outer_since = 0.0
 
     # ── Shutdown restore ──────────────────────────────────────────────
 
@@ -338,11 +384,10 @@ class TileManager:
         restored = 0
         for tile in self._tiles:
             if tile.zone != TileZone.ACTIVE:
-                if tile.has_payload and tile.zone == TileZone.OUTER:
+                if tile.has_payload and tile.zone == TileZone.OUTER and tile.outer_since == 0.0:
                     load_prim(tile.path, Priority.CRITICAL, source="tile_mgr")
                 show(tile.path, Priority.CRITICAL, source="tile_mgr")
                 tile.zone = TileZone.ACTIVE
+                tile.outer_since = 0.0
                 restored += 1
 
-        if restored:
-            print(f"[tile_mgr] restored {restored} tiles to active")
