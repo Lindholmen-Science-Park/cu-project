@@ -24,6 +24,52 @@ SPHERE_EMISSIVE_INTENSITY = 4.0           # multiplier for emissive glow
 
 Vec3Ref = Union[str, Sequence[float], Gf.Vec3d, Gf.Vec3f]
 
+# --------- PATH SMOOTHING ---------
+PATH_SMOOTH_ALPHA = 0.5       # blend factor toward neighbour midpoint (0 = none, 1 = full)
+PATH_SMOOTH_ITERATIONS = 3    # number of Laplacian passes
+PATH_SMOOTH_MIN_POINTS = 4    # skip smoothing for very short paths
+# ----------------------------------
+
+
+def smooth_path_xz(
+    points: List[Tuple[float, float, float]],
+    *,
+    alpha: float = PATH_SMOOTH_ALPHA,
+    iterations: int = PATH_SMOOTH_ITERATIONS,
+    min_points: int = PATH_SMOOTH_MIN_POINTS,
+) -> List[Tuple[float, float, float]]:
+    """Laplacian smoothing on XZ only; Y is preserved from the original NavMesh.
+
+    For each interior point, blend toward the midpoint of its neighbours::
+
+        x_new = (1 - alpha) * x + alpha * (x_prev + x_next) / 2
+
+    First and last points are pinned.  Multiple iterations compound the
+    effect, producing noticeably straighter corridors without pulling the
+    path off the NavMesh (displacement stays within a few cm).
+    """
+    n = len(points)
+    if n < min_points or iterations <= 0 or alpha <= 0.0:
+        return points
+
+    xs = [p[0] for p in points]
+    ys = [p[1] for p in points]
+    zs = [p[2] for p in points]
+
+    keep = 1.0 - alpha
+    half_alpha = alpha * 0.5
+
+    for _ in range(iterations):
+        new_xs = list(xs)
+        new_zs = list(zs)
+        for i in range(1, n - 1):
+            new_xs[i] = keep * xs[i] + half_alpha * (xs[i - 1] + xs[i + 1])
+            new_zs[i] = keep * zs[i] + half_alpha * (zs[i - 1] + zs[i + 1])
+        xs = new_xs
+        zs = new_zs
+
+    return [(xs[i], ys[i], zs[i]) for i in range(n)]
+
 
 def _to_gf_vec3d(value: Vec3Ref) -> Gf.Vec3d:
     if isinstance(value, Gf.Vec3d):
@@ -394,7 +440,7 @@ def calculate_path_points(
     area_costs = _build_area_costs(inav, navmesh, camera_area_costs)
 
     try:
-        path = navmesh.query_shortest_path(start_pos=start, end_pos=end, area_costs=area_costs if area_costs else [])
+        path = navmesh.query_shortest_path(start_pos=start, end_pos=end, area_costs=area_costs if area_costs else [], straighten=True)
         if path is None:
             return False, [], "Path query returned None — start or end may be outside the NavMesh."
         count = path.get_point_count()

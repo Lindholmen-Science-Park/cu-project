@@ -63,11 +63,11 @@ class NavMeshBakeOrchestrator:
     def __init__(
         self,
         do_rebake: Callable[[], Awaitable[bool]],
-        do_step_height_rebake: Callable[[float], Awaitable[bool]],
+        do_settings_rebake: Callable[[dict], Awaitable[bool]],
         recalc_routes: Callable[[], None],
     ):
         self._do_rebake = do_rebake
-        self._do_step_height_rebake = do_step_height_rebake
+        self._do_settings_rebake = do_settings_rebake
         self._recalc_routes = recalc_routes
         self._providers: Dict[str, NavMeshAreaProvider] = {}
         self._bake_lock = asyncio.Lock()
@@ -187,20 +187,19 @@ class NavMeshBakeOrchestrator:
 
     # -- Rebake entry-point -------------------------------------------------
 
-    async def request_rebake(self, *, step_height: Optional[float] = None) -> bool:
+    async def request_rebake(self, *, agent_settings: Optional[Dict[str, float]] = None) -> bool:
         """The single entry-point every caller should use.
 
+        ``agent_settings`` is an optional dict of navmesh agent config
+        overrides (e.g. ``{"agentMaxStepHeight": 50, "agentMaxRadius": 15}``).
+        When provided, all listed settings are applied before baking.
         Returns True when the bake succeeds.
         """
         async with self._bake_lock:
-            # 0. Ensure all area definitions exist in customLayerData
-            #    before the baker runs (base config + dynamic providers).
             self.ensure_areas_registered()
 
             active_names: List[str] = []
 
-            # 1. Pre-bake: ensure every active provider's prims are on the
-            #    nav layer so the baker picks them up.
             for provider in self._providers.values():
                 if provider.is_active():
                     active_names.append(provider.name)
@@ -209,12 +208,11 @@ class NavMeshBakeOrchestrator:
                     except Exception as exc:
                         print(f"[BAKE_ORCH] prepare_for_bake failed for '{provider.name}': {exc}")
 
-            print(f"[BAKE_ORCH] Rebaking (active providers: {active_names or 'none'}"
-                  f"{f', step_height={step_height}' if step_height is not None else ''})")
+            settings_summary = f", settings={agent_settings}" if agent_settings else ""
+            print(f"[BAKE_ORCH] Rebaking (active providers: {active_names or 'none'}{settings_summary})")
 
-            # 2. Actual bake.
-            if step_height is not None:
-                ok = await self._do_step_height_rebake(step_height)
+            if agent_settings:
+                ok = await self._do_settings_rebake(agent_settings)
             else:
                 ok = await self._do_rebake()
 

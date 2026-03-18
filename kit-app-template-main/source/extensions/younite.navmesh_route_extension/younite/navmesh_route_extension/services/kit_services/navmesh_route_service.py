@@ -366,6 +366,10 @@ class _RouteInstance:
         if not success:
             return False, [], error, (measure if do_measure else None)
 
+        if points:
+            from ...scripts.navmesh_shortest_path import smooth_path_xz
+            points = smooth_path_xz(points)
+
         if self._cfg.draw_path and points:
             from pxr import Gf
             pts_gf = [Gf.Vec3f(float(p[0]), float(p[1]), float(p[2])) for p in points]
@@ -576,10 +580,11 @@ class NavMeshRouteService:
 
     # --------- NavMesh agent settings + rebake ---------
 
-    async def change_step_height_and_rebake(self, step_height: float) -> bool:
+    async def change_agent_settings_and_rebake(self, agent_settings: dict) -> bool:
         """
-        Update agentMaxStepHeight via carb settings (which the baker reads)
+        Update navmesh agent settings via carb settings (which the baker reads)
         and in stage customLayerData (for persistence), then rebake.
+        ``agent_settings`` maps setting names (e.g. "agentMaxStepHeight") to values.
         Returns True on success.
         """
         try:
@@ -589,11 +594,12 @@ class NavMeshRouteService:
 
             settings = carb.settings.get_settings()
             _CFG = "/exts/omni.anim.navigation.core/navMesh/config"
-            old_val = settings.get(f"{_CFG}/agentMaxStepHeight")
 
-            settings.set(f"{_CFG}/agentMaxStepHeight", float(step_height))
-            settings.set(f"/persistent{_CFG}/agentMaxStepHeight", float(step_height))
-            print(f"[NAVMESH_ROUTE] agentMaxStepHeight: {old_val} -> {step_height} (carb settings)")
+            for key, value in agent_settings.items():
+                old_val = settings.get(f"{_CFG}/{key}")
+                settings.set(f"{_CFG}/{key}", float(value))
+                settings.set(f"/persistent{_CFG}/{key}", float(value))
+                print(f"[NAVMESH_ROUTE] {key}: {old_val} -> {value} (carb settings)")
 
             ctx = omni.usd.get_context()
             stage = ctx.get_stage() if ctx else None
@@ -602,7 +608,8 @@ class NavMeshRouteService:
                     root_layer = stage.GetRootLayer()
                     custom_data = dict(root_layer.customLayerData)
                     nav_settings = dict(custom_data.get("navmeshSettings", {}))
-                    nav_settings["agentMaxStepHeight"] = float(step_height)
+                    for key, value in agent_settings.items():
+                        nav_settings[key] = float(value)
                     custom_data["navmeshSettings"] = nav_settings
                     root_layer.customLayerData = custom_data
                 except Exception as e:
@@ -632,6 +639,7 @@ class NavMeshRouteService:
             for _ in range(10):
                 await kit_app.get_app().next_update_async()
 
+            step_height = agent_settings.get("agentMaxStepHeight")
             for frame in range(600):
                 await kit_app.get_app().next_update_async()
                 is_baking = hasattr(inav, "is_navmesh_baking") and inav.is_navmesh_baking()
@@ -639,7 +647,7 @@ class NavMeshRouteService:
                     nm = inav.get_navmesh()
                     if nm:
                         actual = nm.get_agent_max_step_height() if hasattr(nm, "get_agent_max_step_height") else "?"
-                        print(f"[NAVMESH_ROUTE] ✓ Rebake completed (requested={step_height}, baked={actual})")
+                        print(f"[NAVMESH_ROUTE] ✓ Rebake completed (stepHeight requested={step_height}, baked={actual})")
                         return True
                     if frame < 30:
                         continue
@@ -650,7 +658,7 @@ class NavMeshRouteService:
             print("[NAVMESH_ROUTE] ⚠️ Rebake timed out")
             return False
         except Exception as e:
-            print(f"[NAVMESH_ROUTE] ⚠️ change_step_height_and_rebake error: {e}")
+            print(f"[NAVMESH_ROUTE] ⚠️ change_agent_settings_and_rebake error: {e}")
             return False
 
     async def rebake_navmesh(self) -> bool:
