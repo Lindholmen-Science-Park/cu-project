@@ -9,7 +9,26 @@
  * without an express license agreement from NVIDIA CORPORATION or
  * its affiliates is strictly prohibited.
  */
+
+/* Figma 2026 APRIL DEMO – design tokens (sync with Figma) */
 :root {
+    /* Design tokens from Figma */
+    --Off-white: #F6F6F6;
+    --figma-purple: #351A84;
+    --figma-text: #1a1a1a;
+    --figma-text-muted: #666666;
+    --figma-shadow-sm: 0 1px 6px 0 rgba(0, 0, 0, 0.30);
+    --figma-radius-button: 80px;
+    --figma-radius-panel: 12px;
+    --figma-border: 1px solid rgba(33, 23, 64, 0.30);
+    --Dark-Purple: #351A84;
+
+    /* Small_round_outlined_CTA – Figma component */
+    --cta-small-round-outlined-border: 1px solid var(--Dark-Purple, #351A84);
+    --cta-small-round-outlined-radius: 80px;
+    --cta-small-round-outlined-bg: rgba(234, 231, 229, 0.70);
+    --cta-small-round-outlined-bg-pressed: var(--Dark-Purple, #351A84);
+
     font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
     line-height: 1.5;
     font-weight: 400;
