@@ -595,6 +595,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     nextClickPlacesMarker={ctrl.nextClickPlacesMarker}
                     nextClickPlacesIncident={ctrl.nextClickPlacesIncident}
                     osmNavigateActive={nav.osmNavigateOpen && !!nav.osmSelectedPoiId}
+                    isBirdEye={env.currentCamera === 'bird_eye'}
                     incidentSizePreset={ctrl.incidentSizePreset}
                     incidentShape={ctrl.incidentShape}
                     onMarkerClickConsumed={ctrl.handleMarkerClickConsumed}

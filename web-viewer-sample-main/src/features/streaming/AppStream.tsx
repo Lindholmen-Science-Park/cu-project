@@ -40,6 +40,7 @@ interface AppStreamProps {
     onIncidentClickConsumed?: () => void;
     pointClickEnabled?: boolean;
     osmNavigateActive?: boolean;
+    isBirdEye?: boolean;
     isViewer?: boolean;
     onLoadingStatus?: (text: string) => void;
 }
@@ -92,6 +93,7 @@ const AppStream: React.FC<AppStreamProps> = ({
     onIncidentClickConsumed,
     pointClickEnabled = false,
     osmNavigateActive = false,
+    isBirdEye = false,
     isViewer = false,
     onLoadingStatus,
 }) => {
@@ -497,7 +499,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                         ndcX,
                         ndcY,
                     });
-                } else {
+                } else if (!isBirdEye) {
                     sendCustomMessage("younite.pick.request", {
                         requestId: `pc_${base}`,
                         intent: "pointClick",
@@ -529,7 +531,7 @@ const AppStream: React.FC<AppStreamProps> = ({
             video.removeEventListener('pointerup', handlePointerUp);
             video.removeEventListener('pointercancel', handlePointerCancel);
         };
-    }, [streamReady, isViewer, nextClickPlacesMarker, nextClickPlacesIncident, incidentSizePreset, incidentShape, onMarkerClickConsumed, onIncidentClickConsumed, pointClickEnabled, osmNavigateActive]);
+    }, [streamReady, isViewer, nextClickPlacesMarker, nextClickPlacesIncident, incidentSizePreset, incidentShape, onMarkerClickConsumed, onIncidentClickConsumed, pointClickEnabled, osmNavigateActive, isBirdEye]);
 
     // Inform Kit that UI is ready when stream is ready (Events 2.0 in Omniverse 109.0.2)
     useEffect(() => {
