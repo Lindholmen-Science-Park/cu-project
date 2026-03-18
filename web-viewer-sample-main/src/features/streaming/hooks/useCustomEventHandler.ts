@@ -21,6 +21,7 @@ export interface EventStateSetters {
     setCameraDataStats: React.Dispatch<React.SetStateAction<CameraDataStats | null>>;
     setPeopleVisible: React.Dispatch<React.SetStateAction<boolean>>;
     setLightCullingEnabled: React.Dispatch<React.SetStateAction<boolean>>;
+    setTileCullingEnabled: React.Dispatch<React.SetStateAction<boolean>>;
     setActiveFixedCamera: React.Dispatch<React.SetStateAction<string | null>>;
     setUiInteractionBoxes: React.Dispatch<React.SetStateAction<UiInteractionBoxesUpdate | null>>;
     setInteractionPointDefs: React.Dispatch<React.SetStateAction<InteractionPointDef[]>>;
@@ -62,7 +63,7 @@ export function useCustomEventHandler(setters: EventStateSetters) {
         setActiveSeatRouteId, setMovingToSeatId, lastSeatPositionRef,
         setSeatingLayout, setAvailableSeatingLayouts,
         setCameraDataHeatmapActive, setCameraDataTrackerActive, setCameraDataStats,
-        setPeopleVisible, setLightCullingEnabled, setActiveFixedCamera,
+        setPeopleVisible, setLightCullingEnabled, setTileCullingEnabled, setActiveFixedCamera,
         setUiInteractionBoxes, setInteractionPointDefs,
         setNpcTestActive, setMaintenanceBotsActive,
         setCameraDepthStatus, setCameraDepthPointCount, setCameraDepthObstacleCount,
@@ -276,6 +277,11 @@ export function useCustomEventHandler(setters: EventStateSetters) {
         if (event.event_type === 'lightCullingToggleStatus') {
             setLightCullingEnabled(event.payload.enabled === true);
             console.log(`Light culling: enabled=${event.payload.enabled}`);
+        }
+
+        if (event.event_type === 'tileCullingToggleStatus') {
+            setTileCullingEnabled(event.payload.enabled === true);
+            console.log(`Tile culling: enabled=${event.payload.enabled}`);
         }
 
         if (event.event_type === 'fixedCameraStatus') {
@@ -592,7 +598,7 @@ export function useCustomEventHandler(setters: EventStateSetters) {
         setActiveSeatRouteId, setMovingToSeatId, lastSeatPositionRef,
         setSeatingLayout, setAvailableSeatingLayouts,
         setCameraDataHeatmapActive, setCameraDataTrackerActive, setCameraDataStats,
-        setPeopleVisible, setLightCullingEnabled, setActiveFixedCamera,
+        setPeopleVisible, setLightCullingEnabled, setTileCullingEnabled, setActiveFixedCamera,
         setUiInteractionBoxes, setInteractionPointDefs,
         setNpcTestActive, setMaintenanceBotsActive,
         setCameraDepthStatus, setCameraDepthPointCount, setCameraDepthObstacleCount,

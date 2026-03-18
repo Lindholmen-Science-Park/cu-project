@@ -154,6 +154,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         setCameraDataStats: env.setCameraDataStats,
         setPeopleVisible: ctrl.setPeopleVisible,
         setLightCullingEnabled: ctrl.setLightCullingEnabled,
+        setTileCullingEnabled: ctrl.setTileCullingEnabled,
         setActiveFixedCamera: env.setActiveFixedCamera,
         setUiInteractionBoxes: ctrl.setUiInteractionBoxes,
         setInteractionPointDefs: nav.setInteractionPointDefs,
@@ -501,6 +502,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                             onPeopleToggle={ctrl.handlePeopleToggle}
                             lightCullingEnabled={ctrl.lightCullingEnabled}
                             onLightCullingToggle={ctrl.handleLightCullingToggle}
+                            tileCullingEnabled={ctrl.tileCullingEnabled}
+                            onTileCullingToggle={ctrl.handleTileCullingToggle}
                             activeFixedCamera={env.activeFixedCamera}
                             onFixedCameraChange={handleFixedCameraChange}
                             cameraAreaCubesVisible={env.cameraAreaCubesVisible}
@@ -592,6 +595,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     nextClickPlacesMarker={ctrl.nextClickPlacesMarker}
                     nextClickPlacesIncident={ctrl.nextClickPlacesIncident}
                     osmNavigateActive={nav.osmNavigateOpen && !!nav.osmSelectedPoiId}
+                    isBirdEye={env.currentCamera === 'bird_eye'}
                     incidentSizePreset={ctrl.incidentSizePreset}
                     incidentShape={ctrl.incidentShape}
                     onMarkerClickConsumed={ctrl.handleMarkerClickConsumed}
