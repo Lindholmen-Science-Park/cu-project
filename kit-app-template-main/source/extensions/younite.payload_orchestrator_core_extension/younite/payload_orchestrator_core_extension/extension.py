@@ -15,6 +15,8 @@ class PayloadOrchestratorExtension(omni.ext.IExt):
         self._orchestrator = PayloadOrchestrator()
         PayloadOrchestrator._instance = self._orchestrator
 
+        self._orchestrator.start(lambda: omni.usd.get_context().get_stage())
+
         ed = carb.eventdispatcher.get_eventdispatcher()
         self._stage_event_sub = ed.observe_event(
             observer_name="younite.payload_orchestrator_core_extension/stage_events",
@@ -23,10 +25,7 @@ class PayloadOrchestratorExtension(omni.ext.IExt):
             order=0,
         )
 
-        if omni.usd.get_context().get_stage():
-            self._orchestrator.start(lambda: omni.usd.get_context().get_stage())
-
-        carb.log_info("[PayloadOrchestratorExtension] Started")
+        print("[PayloadOrchestrator] scheduler started")
 
     def on_shutdown(self) -> None:
         self._orchestrator.stop()

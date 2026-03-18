@@ -142,6 +142,9 @@ export interface UIControlsProps {
     // Light Culling
     lightCullingEnabled: boolean;
     onLightCullingToggle: () => void;
+    // Tile Culling
+    tileCullingEnabled: boolean;
+    onTileCullingToggle: () => void;
     // Fixed (scene) camera view — watch-only, no movement. null = off.
     activeFixedCamera: string | null;
     onFixedCameraChange: (cameraId: string | null) => void;
@@ -257,6 +260,8 @@ const UIControls: React.FC<UIControlsProps> = ({
     onPeopleToggle,
     lightCullingEnabled,
     onLightCullingToggle,
+    tileCullingEnabled,
+    onTileCullingToggle,
     activeFixedCamera,
     onFixedCameraChange,
     fixedCameras = [],
@@ -618,6 +623,9 @@ const UIControls: React.FC<UIControlsProps> = ({
                                 </button>
                                 <button className={`controls-menu-button ${lightCullingEnabled ? 'active' : ''}`} onClick={() => { onLightCullingToggle(); setIsMenuOpen(false); setActiveSubmenu(null); }}>
                                     <div className="controls-button-icon">{lightCullingEnabled ? '💡' : '🔦'}</div><span>{lightCullingEnabled ? 'Disable Light Culling' : 'Enable Light Culling'}</span>
+                                </button>
+                                <button className={`controls-menu-button ${tileCullingEnabled ? 'active' : ''}`} onClick={() => { onTileCullingToggle(); setIsMenuOpen(false); setActiveSubmenu(null); }}>
+                                    <div className="controls-button-icon">{tileCullingEnabled ? '🏙️' : '🏗️'}</div><span>{tileCullingEnabled ? 'Disable Tile Culling' : 'Enable Tile Culling'}</span>
                                 </button>
                                 <button className={`controls-menu-button ${npcTestActive ? 'active' : ''}`} onClick={() => { onNpcTestToggle(); setIsMenuOpen(false); setActiveSubmenu(null); }}>
                                     <div className="controls-button-icon">{npcTestActive ? '⏹️' : '🚶'}</div><span>{npcTestActive ? 'Stop NPC' : 'Start NPC Walk'}</span>

@@ -19,7 +19,6 @@ submit requests instead of calling `MakeVisible()` / `MakeInvisible()`
 
 - Prevents frame spikes: multiple extensions no longer race to mutate the stage in the same frame.
 - Single place to throttle, batch, and monitor all visibility/payload work.
-- Foundation for future warmup (load-invisible-settle-reveal) and distance-based tile management.
 
 ## Convenience helpers (preferred)
 
@@ -121,7 +120,12 @@ should use the orchestrator:
 3. Choose appropriate `Priority` (CRITICAL for player-facing, MEDIUM for normal, BACKGROUND for deferred).
 4. Use `batch_show_hide()` when toggling many prims at once.
 
-## Deprecated extensions (not connected)
+## Integrated tile management
 
-`distance_culling_extension` and `lod_management_extension` are deprecated.
-They are not integrated with the orchestrator and should not be used.
+`distance_culling_extension` (v2) routes all tile visibility and payload
+load/unload operations through the orchestrator using hybrid distance/frustum
+culling. See `.cursor/rules/topics/tile-management.mdc`.
+
+## Deprecated extensions
+
+`lod_management_extension` is deprecated and not integrated with the orchestrator.

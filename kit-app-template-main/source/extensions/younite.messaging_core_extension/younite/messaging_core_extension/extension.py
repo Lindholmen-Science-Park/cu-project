@@ -63,6 +63,8 @@ class MessagingCoreExtension(omni.ext.IExt):
             "peopleToggleStatus",
             # Light culling toggle
             "lightCullingToggleStatus",
+            # Tile management toggle
+            "tileCullingToggleStatus",
             # Unified interaction points
             "interactionPointsSync",
             "interactionPointTriggered",

@@ -18,6 +18,7 @@ export function useControlHandlers() {
     const [npcTestActive, setNpcTestActive] = useState(false);
     const [maintenanceBotsActive, setMaintenanceBotsActive] = useState(false);
     const [lightCullingEnabled, setLightCullingEnabled] = useState(false);
+    const [tileCullingEnabled, setTileCullingEnabled] = useState(false);
     const [uiInteractionBoxes, setUiInteractionBoxes] = useState<UiInteractionBoxesUpdate | null>(null);
     const [triggerZoneNotification, setTriggerZoneNotification] = useState<{ message: string; zoneType: string } | null>(null);
     const triggerZoneTimerRef = useRef<number | null>(null);
@@ -99,6 +100,12 @@ export function useControlHandlers() {
         sendMessage('lightCullingToggle', { enabled: newState });
     }, [lightCullingEnabled]);
 
+    const handleTileCullingToggle = useCallback(() => {
+        const newState = !tileCullingEnabled;
+        setTileCullingEnabled(newState);
+        sendMessage('tileCullingToggle', { enabled: newState });
+    }, [tileCullingEnabled]);
+
     const handleMaintenanceBotsToggle = useCallback(() => {
         if (maintenanceBotsActive) {
             setMaintenanceBotsActive(false);
@@ -146,6 +153,7 @@ export function useControlHandlers() {
         poiMarkersVisible, peopleVisible, setPeopleVisible,
         npcTestActive, setNpcTestActive,
         lightCullingEnabled, setLightCullingEnabled,
+        tileCullingEnabled, setTileCullingEnabled,
         maintenanceBotsActive, setMaintenanceBotsActive,
         uiInteractionBoxes, setUiInteractionBoxes,
         triggerZoneNotification, setTriggerZoneNotification,
@@ -162,6 +170,7 @@ export function useControlHandlers() {
         handleAddIncidentClick, handleIncidentClickConsumed,
         handlePoiMarkersToggle, handlePeopleToggle,
         handleLightCullingToggle,
+        handleTileCullingToggle,
         handleNpcTestToggle, handleMaintenanceBotsToggle,
         handlePlayVideo, handleVideoClose, handleVideoComplete,
         cleanupTimers,
