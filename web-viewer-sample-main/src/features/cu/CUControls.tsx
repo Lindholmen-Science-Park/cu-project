@@ -9,11 +9,13 @@ interface CUControlsProps {
 }
 
 type WeatherOption = 'sun' | 'rain' | 'fog';
+type TimeOfDayOption = 'morning' | 'day' | 'evening';
 
 const CUControls: React.FC<CUControlsProps> = ({ isVisible, isViewer }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isPeopleOpen, setIsPeopleOpen] = useState(false);
     const [selectedWeather, setSelectedWeather] = useState<WeatherOption>('sun');
+    const [timeOfDay, setTimeOfDay] = useState<TimeOfDayOption>('day');
     const { setMode } = useAppMode();
 
     if (!isVisible || isViewer) {
@@ -63,46 +65,98 @@ const CUControls: React.FC<CUControlsProps> = ({ isVisible, isViewer }) => {
             </button>
 
             {isPeopleOpen && (
-                <div className="cu-people-panel cu-people-card" role="region" aria-label="Weather">
-                    <button type="button" className="cu-people-close-btn" onClick={() => setIsPeopleOpen(false)} aria-label="Close">
-                        <span className="cu-people-close-x" aria-hidden>×</span>
-                    </button>
+                <div
+                    className="cu-people-panel cu-people-card"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="cu-weather-panel-title"
+                >
                     <div className="cu-weather-inner">
                         <div className="cu-weather-container">
-                            <div className="cu-weather-box">
-                                <span className="cu-weather-label">Weather</span>
+                            {/*
+                             * Figma 5721-7131: yksi header-rivi — Weather-laatikko (teksti + 3 ikonia) | sulku, 16px gap
+                             */}
+                            <div className="cu-weather-header-row">
+                                <div
+                                    className="cu-weather-box"
+                                    role="group"
+                                    aria-labelledby="cu-weather-panel-title"
+                                >
+                                    <span className="cu-weather-label" id="cu-weather-panel-title">
+                                        Weather
+                                    </span>
+                                    <button
+                                        type="button"
+                                        className={`cu-weather-btn ${selectedWeather === 'sun' ? 'active' : ''}`}
+                                        title="Sun"
+                                        aria-label="Weather: Sun"
+                                        aria-pressed={selectedWeather === 'sun'}
+                                        onClick={() => setSelectedWeather('sun')}
+                                    >
+                                        <CloudSunIcon />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className={`cu-weather-btn ${selectedWeather === 'rain' ? 'active' : ''}`}
+                                        title="Rain"
+                                        aria-label="Weather: Rain"
+                                        aria-pressed={selectedWeather === 'rain'}
+                                        onClick={() => setSelectedWeather('rain')}
+                                    >
+                                        <CloudRainIcon />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className={`cu-weather-btn ${selectedWeather === 'fog' ? 'active' : ''}`}
+                                        title="Fog"
+                                        aria-label="Weather: Fog"
+                                        aria-pressed={selectedWeather === 'fog'}
+                                        onClick={() => setSelectedWeather('fog')}
+                                    >
+                                        <CloudFogIcon />
+                                    </button>
+                                </div>
                                 <button
                                     type="button"
-                                    className={`cu-weather-btn ${selectedWeather === 'sun' ? 'active' : ''}`}
-                                    title="Sun"
-                                    aria-label="Weather: Sun"
-                                    aria-pressed={selectedWeather === 'sun'}
-                                    onClick={() => setSelectedWeather('sun')}
+                                    className="cu-people-close-btn"
+                                    onClick={() => setIsPeopleOpen(false)}
+                                    aria-label="Close panel"
                                 >
-                                    <CloudSunIcon />
-                                </button>
-                                <button
-                                    type="button"
-                                    className={`cu-weather-btn ${selectedWeather === 'rain' ? 'active' : ''}`}
-                                    title="Rain"
-                                    aria-label="Weather: Rain"
-                                    aria-pressed={selectedWeather === 'rain'}
-                                    onClick={() => setSelectedWeather('rain')}
-                                >
-                                    <CloudRainIcon />
-                                </button>
-                                <button
-                                    type="button"
-                                    className={`cu-weather-btn ${selectedWeather === 'fog' ? 'active' : ''}`}
-                                    title="Fog"
-                                    aria-label="Weather: Fog"
-                                    aria-pressed={selectedWeather === 'fog'}
-                                    onClick={() => setSelectedWeather('fog')}
-                                >
-                                    <CloudFogIcon />
+                                    <span className="cu-people-close-x" aria-hidden>
+                                        ×
+                                    </span>
                                 </button>
                             </div>
-                            <span className="cu-weather-sublabel">Time of the day</span>
+                            {/* Time of the day — segmented control (Figma) */}
+                            <div className="cu-weather-time-block">
+                                <span className="cu-weather-sublabel" id="cu-time-of-day-label">
+                                    Time of the day
+                                </span>
+                                <div
+                                    className="cu-time-pills"
+                                    role="radiogroup"
+                                    aria-labelledby="cu-time-of-day-label"
+                                >
+                                    {(
+                                        [
+                                            { id: 'morning' as const, label: 'Morning' },
+                                            { id: 'day' as const, label: 'Day' },
+                                            { id: 'evening' as const, label: 'Evening' },
+                                        ] as const
+                                    ).map(({ id, label }) => (
+                                        <button
+                                            key={id}
+                                            type="button"
+                                            role="radio"
+                                            className={`cu-time-pill ${timeOfDay === id ? 'active' : ''}`}
+                                            aria-checked={timeOfDay === id}
+                                            onClick={() => setTimeOfDay(id)}
+                                        >
+                                            {label}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>

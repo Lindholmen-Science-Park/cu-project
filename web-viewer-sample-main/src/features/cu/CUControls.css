@@ -1,15 +1,26 @@
-/* CU layer – above main UI & video (Figma 2026 April Demo, node 1505-6675) */
+/* CU layer – Figma frame: 390×column, padding 40 16 24 16, gap 16, align end (node 1505-6675) */
 .cu-controls {
     position: fixed;
     top: 0;
     right: 0;
     z-index: 10050;
     display: flex;
+    box-sizing: border-box;
     width: 390px;
+    max-width: 100%;
     padding: 40px 16px 24px 16px;
     flex-direction: column;
     align-items: flex-end;
     gap: 16px;
+}
+
+/*
+ * Nappien sisällä olevat SVG:t / spanit eivät ole erillisiä osumakohteita —
+ * klikki kohdistuu aina <button>iin (sama kuin onclick koko napille).
+ */
+.cu-controls button * {
+    pointer-events: none;
+    user-select: none;
 }
 
 /* CU mode menu button – pyöreä, off-white */
@@ -104,7 +115,10 @@
     box-shadow: 0 1px 6px 0 rgba(0, 0, 0, 0.35);
 }
 
-/* People / Groups panel – Figma 2026 April Demo (node 5721-7131) */
+/*
+ * People / environment panel — Figma 2026 APRIL DEMO (node 5721-7131)
+ * Structure: card 358, pad 16, gap 16 | rivi: [Weather + 3 ikonia laatikossa] + 16px + sulku | Time of the day + segmentit
+ */
 .cu-people-overlay {
     position: fixed;
     top: 0;
@@ -125,13 +139,16 @@
     to   { opacity: 1; }
 }
 
-/* People / Groups panel – vaakatasolla keskellä, alas (ei pystysuuntaan keskellä) */
+/*
+ * Paneeli keskellä vaakasuunnassa; --cu-panel-lift = kuinka paljon yläreunaa yli (64px)
+ */
 .cu-people-panel {
+    --cu-panel-lift: 64px;
     position: fixed;
-    left: calc(50% - 6px);
-    top: -64px;
+    left: 50%;
+    top: calc(0px - var(--cu-panel-lift));
     transform: translateX(-50%);
-    max-height: calc(100vh - 140px);
+    max-height: calc(100vh + var(--cu-panel-lift) - 48px);
     overflow-y: auto;
     animation: cu-slideInCenter 0.25s ease;
 }
@@ -139,11 +156,11 @@
 @keyframes cu-slideInCenter {
     from {
         opacity: 0;
-        transform: translate(-50%, 0) scale(0.96);
+        transform: translateX(-50%) scale(0.96);
     }
     to {
         opacity: 1;
-        transform: translate(-50%, 0) scale(1);
+        transform: translateX(-50%) scale(1);
     }
 }
 
@@ -157,16 +174,18 @@
     gap: 16px;
 }
 
-/* Panel + card styles – Figma 5721-7131 (panel) / 1505-6613 (card) */
+/* Panel + card – Figma: column, justify center, align end, gap 16, glass */
 .cu-people-panel.cu-people-card {
     position: relative;
     display: flex;
+    box-sizing: border-box;
     width: 358px;
+    max-width: calc(100vw - 32px);
     padding: 16px;
     flex-direction: column;
-    align-items: flex-start;
+    justify-content: center;
+    align-items: flex-end;
     gap: 16px;
-    max-width: calc(100vw - 32px);
     border-radius: 24px;
     border: 1px solid rgba(168, 190, 255, 0.20);
     background: rgba(234, 231, 229, 0.70);
@@ -174,76 +193,152 @@
     backdrop-filter: blur(10px);
 }
 
-/* Sisäinen container (kortin sisällä): kokoaa Weather + napit */
+/* Täysi leveys flex-end-kortissa (align-self: stretch Figma) */
 .cu-weather-inner {
     width: 100%;
+    align-self: stretch;
+    box-sizing: border-box;
 }
 
-/* Kaksi tasoa: 1) Weather + 3 nappia, 2) Time of the day */
-.cu-weather-container {
+/* Rivi: weather-laatikko (kasvaa) + sulku — hieman tiiviimpi väli = laatikko levittäytyy oikeaan vähän */
+.cu-weather-header-row {
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
     gap: 12px;
     width: 100%;
 }
 
-/* Weather + 3 nappia oma box – pienempi, sisältö vasemmalla */
+/* Kaksi tasoa: 1) header-rivi (Weather + X), 2) Time of the day – sama gap kuin kortissa */
+.cu-weather-container {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: 100%;
+}
+
+/*
+ * Weather-inner field (Figma): "Weather" + 3 pyöreää ikonia yhdellä rivillä, border-box napeissa
+ */
 .cu-weather-box {
     display: flex;
-    height: 48px;
-    padding: 6px 12px;
+    box-sizing: border-box;
+    min-height: 60px;
+    height: auto;
+    padding: 8px 16px 8px 14px;
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 100%;
+    width: auto;
     flex-direction: row;
+    flex-wrap: nowrap;
     justify-content: flex-start;
     align-items: center;
-    gap: 8px;
-    width: fit-content;
-    min-width: 0;
+    gap: 10px;
     border-radius: 12px;
-    border: 1px solid rgba(0, 0, 0, 0.18);
-    background: rgba(234, 231, 229, 0.70);
-    box-shadow: 0 3px 7px 0 rgba(0, 0, 0, 0.15);
-    backdrop-filter: blur(10px);
+    border: 1px solid rgba(33, 23, 64, 0.30);
+    background: var(--Off-white, #F6F6F6);
+    backdrop-filter: blur(6px);
 }
 
 .cu-weather-box .cu-weather-label {
     flex-shrink: 0;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    /* Weather vasemmalla, ikonit ryhmänä oikealle (tila levittäytyy oikeaan) */
+    margin-right: auto;
 }
 
 .cu-weather-box .cu-weather-btn {
     flex-shrink: 0;
 }
 
-/* Medium-Default/H4 - 17 */
+/* Medium-Default / H4 — sama kuin Figma-teksti laatikossa */
 .cu-weather-label {
     color: var(--Dark-Purple, #351A84);
     font-family: Lexend, sans-serif;
-    font-size: 17px;
+    font-size: 18px;
     font-style: normal;
     font-weight: 500;
-    line-height: 20px;
-    flex-shrink: 0;
+    line-height: 22px;
 }
 
-/* Time of the day – Medium-Default/H4 - 17 */
+/* Time of the day — otsikko */
 .cu-weather-sublabel {
+    display: block;
     color: var(--Dark-Purple, #351A84);
     font-family: Lexend, sans-serif;
-    font-size: 17px;
+    font-size: 18px;
     font-style: normal;
     font-weight: 500;
-    line-height: 20px;
-    margin-top: 0;
+    line-height: 22px;
+    margin: 0;
 }
 
-/* Small_round_outlined_CTA – weather option buttons (pyöreä) */
+/* Aika-osio: label + pillit — 16px gap kuten kortissa */
+.cu-weather-time-block {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+    width: 100%;
+}
+
+.cu-time-pills {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    gap: 8px;
+    width: 100%;
+}
+
+.cu-time-pill {
+    flex: 1 1 0;
+    min-width: 0;
+    box-sizing: border-box;
+    height: 40px;
+    padding: 0 10px;
+    border-radius: 80px;
+    border: 1px solid var(--Dark-Purple, #351A84);
+    background: rgba(234, 231, 229, 0.70);
+    color: var(--Dark-Purple, #351A84);
+    font-family: Lexend, sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.2;
+    cursor: pointer;
+    box-shadow: 0 3px 7px 0 rgba(0, 0, 0, 0.12);
+    backdrop-filter: blur(10px);
+    transition: background 0.2s, color 0.2s, transform 0.2s;
+}
+
+.cu-time-pill:hover {
+    background: #eeeeee;
+    transform: scale(1.02);
+}
+
+.cu-time-pill:active {
+    transform: scale(0.98);
+}
+
+.cu-time-pill.active {
+    background: var(--cta-small-round-outlined-bg-pressed, #351A84);
+    color: #fff;
+    border-color: var(--Dark-Purple, #351A84);
+}
+
+/* Small_round_outlined_CTA – weather option buttons (pyöreä, suurennettu) */
 .cu-weather-btn {
     display: flex;
+    box-sizing: border-box;
     align-items: center;
     justify-content: center;
-    width: 36px;
-    height: 36px;
-    min-width: 36px;
-    min-height: 36px;
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
     border-radius: 50%;
     overflow: hidden;
     border: 1px solid var(--Dark-Purple, #351A84);
@@ -258,8 +353,8 @@
 
 .cu-weather-btn .cu-weather-btn-icon {
     flex-shrink: 0;
-    width: 18px;
-    height: 18px;
+    width: 20px;
+    height: 20px;
 }
 
 .cu-weather-btn:hover {
@@ -269,7 +364,7 @@
 
 .cu-weather-btn:active,
 .cu-weather-btn.active {
-    background: var(--cta-small-round-outlined-bg-pressed);
+    background: var(--cta-small-round-outlined-bg-pressed, #351A84);
     color: #fff;
     border-color: var(--Dark-Purple, #351A84);
 }
@@ -283,14 +378,13 @@
     transform: scale(0.98);
 }
 
-/* Oikea ylänurkka: pyöreä valkoinen nappi, X keskellä, sulkee paneelin */
+/* Pyöreä valkoinen X-nappi (header-rivillä weather-boxin vieressä, gap 16px) */
 .cu-people-close-btn {
-    position: absolute;
-    top: 16px;
-    right: 16px;
+    position: static;
+    flex-shrink: 0;
     z-index: 10;
-    width: 44px;
-    height: 44px;
+    width: 48px;
+    height: 48px;
     border-radius: 80px;
     background: var(--Off-white, #F6F6F6);
     border: none;
@@ -313,11 +407,11 @@
 }
 
 .cu-people-close-x {
-    width: 24px;
-    height: 24px;
+    width: 26px;
+    height: 26px;
     flex-shrink: 0;
     aspect-ratio: 1 / 1;
-    font-size: 28px;
+    font-size: 30px;
     line-height: 1;
     color: #1a1a1a;
     font-weight: 300;
