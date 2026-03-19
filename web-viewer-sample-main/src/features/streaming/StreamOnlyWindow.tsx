@@ -504,6 +504,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                             onLightCullingToggle={ctrl.handleLightCullingToggle}
                             tileCullingEnabled={ctrl.tileCullingEnabled}
                             onTileCullingToggle={ctrl.handleTileCullingToggle}
+                            stadiumLodLight={ctrl.stadiumLodLight}
+                            onStadiumLodToggle={ctrl.handleStadiumLodToggle}
                             activeFixedCamera={env.activeFixedCamera}
                             onFixedCameraChange={handleFixedCameraChange}
                             cameraAreaCubesVisible={env.cameraAreaCubesVisible}

@@ -145,6 +145,9 @@ export interface UIControlsProps {
     // Tile Culling
     tileCullingEnabled: boolean;
     onTileCullingToggle: () => void;
+    // Stadium LOD
+    stadiumLodLight: boolean;
+    onStadiumLodToggle: () => void;
     // Fixed (scene) camera view — watch-only, no movement. null = off.
     activeFixedCamera: string | null;
     onFixedCameraChange: (cameraId: string | null) => void;
@@ -262,6 +265,8 @@ const UIControls: React.FC<UIControlsProps> = ({
     onLightCullingToggle,
     tileCullingEnabled,
     onTileCullingToggle,
+    stadiumLodLight,
+    onStadiumLodToggle,
     activeFixedCamera,
     onFixedCameraChange,
     fixedCameras = [],
@@ -626,6 +631,9 @@ const UIControls: React.FC<UIControlsProps> = ({
                                 </button>
                                 <button className={`controls-menu-button ${tileCullingEnabled ? 'active' : ''}`} onClick={() => { onTileCullingToggle(); setIsMenuOpen(false); setActiveSubmenu(null); }}>
                                     <div className="controls-button-icon">{tileCullingEnabled ? '🏙️' : '🏗️'}</div><span>{tileCullingEnabled ? 'Disable Tile Culling' : 'Enable Tile Culling'}</span>
+                                </button>
+                                <button className={`controls-menu-button ${stadiumLodLight ? 'active' : ''}`} onClick={() => { onStadiumLodToggle(); setIsMenuOpen(false); setActiveSubmenu(null); }}>
+                                    <div className="controls-button-icon">{stadiumLodLight ? '🏟️' : '🏠'}</div><span>{stadiumLodLight ? 'Stadium: Full Detail' : 'Stadium: Light LOD'}</span>
                                 </button>
                                 <button className={`controls-menu-button ${npcTestActive ? 'active' : ''}`} onClick={() => { onNpcTestToggle(); setIsMenuOpen(false); setActiveSubmenu(null); }}>
                                     <div className="controls-button-icon">{npcTestActive ? '⏹️' : '🚶'}</div><span>{npcTestActive ? 'Stop NPC' : 'Start NPC Walk'}</span>

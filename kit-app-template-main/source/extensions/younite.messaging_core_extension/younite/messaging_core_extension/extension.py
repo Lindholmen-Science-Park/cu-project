@@ -82,6 +82,8 @@ class MessagingCoreExtension(omni.ext.IExt):
             # Video playback
             "videoListSync",
             "videoOpen",
+            # Stadium LOD
+            "stadiumLodResponse",
         ]
         try:
             register_outbound_events(outbound_events)
