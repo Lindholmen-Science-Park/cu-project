@@ -1,0 +1,27 @@
+#usda 1.0
+(
+    defaultPrim = "Root"
+    metersPerUnit = 0.01
+    upAxis = "Y"
+)
+
+def Xform "Root" (
+    prepend references = [
+        @./scandinavium_project_overrides.usda@,
+        @./Skandinavium.usda@
+    ]
+    prepend variantSets = "lod"
+    variants = {
+        string lod = "full"
+    }
+)
+{
+    variantSet "lod" = {
+        "full" {
+        }
+        "light" (
+            prepend references = @./scandinavium_lod_light_overrides.usda@
+        ) {
+        }
+    }
+}

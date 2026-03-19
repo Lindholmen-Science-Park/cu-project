@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import { useAppMode } from '../../context/AppModeContext';
 import { CloudSunIcon, CloudRainIcon, CloudFogIcon } from './WeatherIcons';
+import trackSvg from './figma-export-icons/Track.svg';
+import sunHorizonSvg from './figma-export-icons/SunHorizon.svg';
+import moonStarsSvg from './figma-export-icons/MoonStars.svg';
 import './CUControls.css';
 
 interface CUControlsProps {
@@ -10,10 +13,25 @@ interface CUControlsProps {
 
 type WeatherOption = 'sun' | 'rain' | 'fog';
 
+const MINUTES_PER_DAY = 24 * 60;
+
+/** Default slider position: 12:00 (noon), minutes from midnight */
+const DEFAULT_TIME_OF_DAY_MINUTES = 12 * 60;
+
+/** 0 … 1439 → "HH:MM" (24 h) */
+function formatClockFromMinutes(totalMinutes: number): string {
+    const m = Math.max(0, Math.min(MINUTES_PER_DAY - 1, Math.round(totalMinutes)));
+    const h = Math.floor(m / 60);
+    const min = m % 60;
+    return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+}
+
 const CUControls: React.FC<CUControlsProps> = ({ isVisible, isViewer }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isPeopleOpen, setIsPeopleOpen] = useState(false);
     const [selectedWeather, setSelectedWeather] = useState<WeatherOption>('sun');
+    /** Minutes from midnight (0 = 00:00); default 12:00 */
+    const [timeOfDayMinutes, setTimeOfDayMinutes] = useState(DEFAULT_TIME_OF_DAY_MINUTES);
     const { setMode } = useAppMode();
 
     if (!isVisible || isViewer) {
@@ -63,46 +81,133 @@ const CUControls: React.FC<CUControlsProps> = ({ isVisible, isViewer }) => {
             </button>
 
             {isPeopleOpen && (
-                <div className="cu-people-panel cu-people-card" role="region" aria-label="Weather">
-                    <button type="button" className="cu-people-close-btn" onClick={() => setIsPeopleOpen(false)} aria-label="Close">
-                        <span className="cu-people-close-x" aria-hidden>×</span>
-                    </button>
+                <div
+                    className="cu-people-panel cu-people-card"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="cu-weather-panel-title"
+                >
                     <div className="cu-weather-inner">
                         <div className="cu-weather-container">
-                            <div className="cu-weather-box">
-                                <span className="cu-weather-label">Weather</span>
+                            <div className="cu-weather-header-row">
+                                <div
+                                    className="cu-weather-box"
+                                    role="group"
+                                    aria-labelledby="cu-weather-panel-title"
+                                >
+                                    <span className="cu-weather-label" id="cu-weather-panel-title">
+                                        Weather
+                                    </span>
+                                    <button
+                                        type="button"
+                                        className={`cu-weather-btn ${selectedWeather === 'sun' ? 'active' : ''}`}
+                                        title="Sun"
+                                        aria-label="Weather: Sun"
+                                        aria-pressed={selectedWeather === 'sun'}
+                                        onClick={() => setSelectedWeather('sun')}
+                                    >
+                                        <CloudSunIcon />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className={`cu-weather-btn ${selectedWeather === 'rain' ? 'active' : ''}`}
+                                        title="Rain"
+                                        aria-label="Weather: Rain"
+                                        aria-pressed={selectedWeather === 'rain'}
+                                        onClick={() => setSelectedWeather('rain')}
+                                    >
+                                        <CloudRainIcon />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className={`cu-weather-btn ${selectedWeather === 'fog' ? 'active' : ''}`}
+                                        title="Fog"
+                                        aria-label="Weather: Fog"
+                                        aria-pressed={selectedWeather === 'fog'}
+                                        onClick={() => setSelectedWeather('fog')}
+                                    >
+                                        <CloudFogIcon />
+                                    </button>
+                                </div>
                                 <button
                                     type="button"
-                                    className={`cu-weather-btn ${selectedWeather === 'sun' ? 'active' : ''}`}
-                                    title="Sun"
-                                    aria-label="Weather: Sun"
-                                    aria-pressed={selectedWeather === 'sun'}
-                                    onClick={() => setSelectedWeather('sun')}
+                                    className="cu-people-close-btn"
+                                    onClick={() => setIsPeopleOpen(false)}
+                                    aria-label="Close panel"
                                 >
-                                    <CloudSunIcon />
-                                </button>
-                                <button
-                                    type="button"
-                                    className={`cu-weather-btn ${selectedWeather === 'rain' ? 'active' : ''}`}
-                                    title="Rain"
-                                    aria-label="Weather: Rain"
-                                    aria-pressed={selectedWeather === 'rain'}
-                                    onClick={() => setSelectedWeather('rain')}
-                                >
-                                    <CloudRainIcon />
-                                </button>
-                                <button
-                                    type="button"
-                                    className={`cu-weather-btn ${selectedWeather === 'fog' ? 'active' : ''}`}
-                                    title="Fog"
-                                    aria-label="Weather: Fog"
-                                    aria-pressed={selectedWeather === 'fog'}
-                                    onClick={() => setSelectedWeather('fog')}
-                                >
-                                    <CloudFogIcon />
+                                    <span className="cu-people-close-x" aria-hidden>
+                                        ×
+                                    </span>
                                 </button>
                             </div>
-                            <span className="cu-weather-sublabel">Time of the day</span>
+                            <div className="cu-weather-time-block">
+                                <span className="cu-weather-sublabel" id="cu-time-of-day-label">
+                                    Time of the day
+                                </span>
+                                <div
+                                    className="cu-time-slider-block"
+                                    role="group"
+                                    aria-labelledby="cu-time-of-day-label"
+                                >
+                                    <div className="cu-time-slider-row">
+                                        <div className="cu-time-slider-rail">
+                                            <img
+                                                className="cu-time-slider-end-icon"
+                                                src={sunHorizonSvg}
+                                                alt=""
+                                                width={28}
+                                                height={28}
+                                                draggable={false}
+                                                aria-hidden
+                                            />
+                                            <div className="cu-time-slider-track-wrap">
+                                                <img
+                                                    className="cu-time-slider-track-img"
+                                                    src={trackSvg}
+                                                    alt=""
+                                                    draggable={false}
+                                                    aria-hidden
+                                                />
+                                                <input
+                                                    id="cu-time-of-day-slider"
+                                                    type="range"
+                                                    className="cu-time-slider"
+                                                    min={0}
+                                                    max={MINUTES_PER_DAY - 1}
+                                                    step={1}
+                                                    value={timeOfDayMinutes}
+                                                    onChange={(e) =>
+                                                        setTimeOfDayMinutes(Number(e.target.value))
+                                                    }
+                                                    aria-label="Time of day"
+                                                    aria-valuemin={0}
+                                                    aria-valuemax={MINUTES_PER_DAY - 1}
+                                                    aria-valuenow={timeOfDayMinutes}
+                                                    aria-valuetext={formatClockFromMinutes(
+                                                        timeOfDayMinutes
+                                                    )}
+                                                />
+                                            </div>
+                                            <img
+                                                className="cu-time-slider-end-icon"
+                                                src={moonStarsSvg}
+                                                alt=""
+                                                width={28}
+                                                height={28}
+                                                draggable={false}
+                                                aria-hidden
+                                            />
+                                        </div>
+                                    </div>
+                                    <div className="cu-time-slider-ticks" aria-hidden>
+                                        <span>00:00</span>
+                                        <span>06:00</span>
+                                        <span>12:00</span>
+                                        <span>18:00</span>
+                                        <span>23:59</span>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>

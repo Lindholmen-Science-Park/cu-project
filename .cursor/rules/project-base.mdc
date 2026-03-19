@@ -31,6 +31,7 @@ alwaysApply: true
 - **Corridor waypoint routing, ring graph, section-to-entrance mapping, useWaypoints toggle** → `.cursor/rules/topics/waypoint-routing.mdc` — `nav_waypoint_*` prims form a ring graph; `plan_route()` builds multi-segment corridor paths for seat navigation; section-letter mapping for inner sections; "Use corridor waypoints" checkbox.
 - **Viewport capture, snapshot vs rendered, HTTP sidecar server** → `.cursor/rules/topics/viewport-capture.mdc` — two-mode screenshot: instant web-side snapshot (stream frame) vs full GPU rendered capture from Kit served via HTTP on port 49300; PyCapsule buffer + PIL encode; Tools menu + camera bar popup.
 - **Camera placement, runtime camera creation, FPS free-look, lens control** → `.cursor/rules/topics/camera-placement.mdc` — lives in `younite.camera_placement_extension`; session-layer cameras with visual markers; hand-built GfMatrix4d rotation (no Euler ops); lens presets; input isolation while viewing.
+- **Stadium LOD management, variant-set structure, light/full switching, PointInstancer ghost issue** → `.cursor/rules/topics/lod-management.mdc` — lives in `younite.lod_management_extension`; USD variant set with light overrides; manual toggle + auto-camera switching (disabled by default); known Hydra PointInstancer ghost issue.
 
 ---
 

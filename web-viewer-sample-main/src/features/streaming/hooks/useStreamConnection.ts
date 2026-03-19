@@ -57,7 +57,6 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
         }
 
         try { sendMessage('ui.ready', {}); } catch {}
-        try { sendMessage('seatLayoutChange', { variant: '' }); } catch {}
 
         sendMessage('skyControlRequest', { cumulusEnabled: true, timeOfDay: 9, dayOfYear: 187 });
         console.log('Cumulus and default time/day sent on stream start');
