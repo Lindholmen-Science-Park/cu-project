@@ -1,4 +1,4 @@
-/* CU layer – Figma frame: 390×column, padding 40 16 24 16, gap 16, align end (node 1505-6675) */
+/* CU layer — top-right column, padding 40 16 24 16, gap 16 */
 .cu-controls {
     position: fixed;
     top: 0;
@@ -79,7 +79,7 @@
     transform: rotate(-45deg) translate(5px, -5px);
 }
 
-/* Second button – same style as menu button (Figma 2026 April Demo) */
+/* Second button — same style as menu button */
 .cu-icon-btn {
     width: 48px;
     height: 48px;
@@ -116,8 +116,7 @@
 }
 
 /*
- * People / environment panel — Figma 2026 APRIL DEMO (node 5721-7131)
- * Structure: card 358, pad 16, gap 16 | rivi: [Weather + 3 ikonia laatikossa] + 16px + sulku | Time of the day + segmentit
+ * People / environment panel — card 358px, weather row + close, time-of-day slider
  */
 .cu-people-overlay {
     position: fixed;
@@ -174,7 +173,7 @@
     gap: 16px;
 }
 
-/* Panel + card – Figma: column, justify center, align end, gap 16, glass */
+/* Panel + card — column, glass */
 .cu-people-panel.cu-people-card {
     position: relative;
     display: flex;
@@ -193,7 +192,7 @@
     backdrop-filter: blur(10px);
 }
 
-/* Täysi leveys flex-end-kortissa (align-self: stretch Figma) */
+/* Täysi leveys kortissa */
 .cu-weather-inner {
     width: 100%;
     align-self: stretch;
@@ -218,9 +217,7 @@
     width: 100%;
 }
 
-/*
- * Weather-inner field (Figma): "Weather" + 3 pyöreää ikonia yhdellä rivillä, border-box napeissa
- */
+/* Weather: label + 3 round icon buttons */
 .cu-weather-box {
     display: flex;
     box-sizing: border-box;
@@ -255,7 +252,7 @@
     flex-shrink: 0;
 }
 
-/* Medium-Default / H4 — sama kuin Figma-teksti laatikossa */
+/* Weather label — H4 style */
 .cu-weather-label {
     color: var(--Dark-Purple, #351A84);
     font-family: Lexend, sans-serif;
@@ -277,7 +274,7 @@
     margin: 0;
 }
 
-/* Aika-osio: label + kellonaika + aikajana (Figma 5721-7131) */
+/* Time of day block */
 .cu-weather-time-block {
     display: flex;
     flex-direction: column;
@@ -298,7 +295,7 @@
     width: 100%;
 }
 
-/* Figma 5721-7131: Sun (day) | Track.svg | Moon (night) */
+/* Sun | track | Moon */
 .cu-time-slider-rail {
     display: flex;
     flex-direction: row;
@@ -326,7 +323,6 @@
     align-items: center;
 }
 
-/* Track.svg — 254×6 #F6F6F6 rx3, stretched full width */
 .cu-time-slider-track-img {
     position: absolute;
     left: 0;
@@ -341,7 +337,6 @@
     border-radius: 3px;
 }
 
-/* Range: transparent track so Figma track shows; thumb on top */
 .cu-time-slider {
     -webkit-appearance: none;
     appearance: none;
@@ -364,7 +359,7 @@
     border-radius: 8px;
 }
 
-/* WebKit track — invisible; visual track is Track.svg */
+/* Native track transparent — visible bar is Track.svg */
 .cu-time-slider::-webkit-slider-runnable-track {
     height: 6px;
     border-radius: 3px;
@@ -394,7 +389,6 @@
     transform: scale(0.96);
 }
 
-/* Firefox */
 .cu-time-slider::-moz-range-track {
     height: 6px;
     border-radius: 3px;
@@ -417,7 +411,7 @@
     transform: scale(1.06);
 }
 
-/* Tick labels — Medium-Default / Text CTA Xsmall, linjassa Figma 256px-riman kanssa */
+/* Tick labels — Lexend semibold */
 .cu-time-slider-ticks {
     display: flex;
     flex-direction: row;
@@ -445,7 +439,7 @@
     text-align: center;
 }
 
-/* Small_round_outlined_CTA – weather option buttons (pyöreä, suurennettu) */
+/* Small_round_outlined_CTA – weather option buttons (pyöreä) */
 .cu-weather-btn {
     display: flex;
     box-sizing: border-box;

@@ -15,6 +15,9 @@ type WeatherOption = 'sun' | 'rain' | 'fog';
 
 const MINUTES_PER_DAY = 24 * 60;
 
+/** Default slider position: 12:00 (noon), minutes from midnight */
+const DEFAULT_TIME_OF_DAY_MINUTES = 12 * 60;
+
 /** 0 … 1439 → "HH:MM" (24 h) */
 function formatClockFromMinutes(totalMinutes: number): string {
     const m = Math.max(0, Math.min(MINUTES_PER_DAY - 1, Math.round(totalMinutes)));
@@ -27,8 +30,8 @@ const CUControls: React.FC<CUControlsProps> = ({ isVisible, isViewer }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isPeopleOpen, setIsPeopleOpen] = useState(false);
     const [selectedWeather, setSelectedWeather] = useState<WeatherOption>('sun');
-    /** Minutes from midnight (0 = 00:00, default noon — Figma time-of-day slider) */
-    const [timeOfDayMinutes, setTimeOfDayMinutes] = useState(12 * 60);
+    /** Minutes from midnight (0 = 00:00); default 12:00 */
+    const [timeOfDayMinutes, setTimeOfDayMinutes] = useState(DEFAULT_TIME_OF_DAY_MINUTES);
     const { setMode } = useAppMode();
 
     if (!isVisible || isViewer) {
@@ -86,9 +89,6 @@ const CUControls: React.FC<CUControlsProps> = ({ isVisible, isViewer }) => {
                 >
                     <div className="cu-weather-inner">
                         <div className="cu-weather-container">
-                            {/*
-                             * Figma 5721-7131: yksi header-rivi — Weather-laatikko (teksti + 3 ikonia) | sulku, 16px gap
-                             */}
                             <div className="cu-weather-header-row">
                                 <div
                                     className="cu-weather-box"
@@ -140,7 +140,6 @@ const CUControls: React.FC<CUControlsProps> = ({ isVisible, isViewer }) => {
                                     </span>
                                 </button>
                             </div>
-                            {/* Time of the day — timeline + thumb (Figma 5721-7131 style) */}
                             <div className="cu-weather-time-block">
                                 <span className="cu-weather-sublabel" id="cu-time-of-day-label">
                                     Time of the day
