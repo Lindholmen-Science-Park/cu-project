@@ -82,6 +82,8 @@ class MessagingCoreExtension(omni.ext.IExt):
             # Video playback
             "videoListSync",
             "videoOpen",
+            # Viewport capture
+            "viewportCaptureResult",
         ]
         try:
             register_outbound_events(outbound_events)

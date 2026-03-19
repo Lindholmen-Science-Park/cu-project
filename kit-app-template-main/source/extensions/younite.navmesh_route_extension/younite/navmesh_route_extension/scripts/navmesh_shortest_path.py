@@ -30,6 +30,13 @@ PATH_SMOOTH_ITERATIONS = 3    # number of Laplacian passes
 PATH_SMOOTH_MIN_POINTS = 4    # skip smoothing for very short paths
 # ----------------------------------
 
+# --------- NAVMESH-VALIDATED PATH STRAIGHTENING ---------
+STRAIGHTEN_LENGTH_RATIO = 1.10  # NavMesh sub-path may be at most 10% longer than straight-line
+                                 # distance.  Drift in open corridors adds ~1-3%; obstacles add
+                                 # 20%+.  A 10% threshold cleanly separates the two.
+# --------------------------------------------------------
+
+
 
 def smooth_path_xz(
     points: List[Tuple[float, float, float]],
@@ -368,6 +375,110 @@ def remove_path_curve(path_prim: str = PATH_PRIM) -> bool:
         return False
 
 
+def _is_segment_clear(
+    navmesh,
+    p_start: Gf.Vec3f,
+    p_end: Gf.Vec3f,
+    ratio_threshold: float = STRAIGHTEN_LENGTH_RATIO,
+) -> bool:
+    """Check if two waypoints have a clear (obstacle-free) path between them.
+
+    Queries the NavMesh for a shortest path from *p_start* to *p_end* and
+    compares the resulting path length to the straight-line distance.  If
+    the ratio is close to 1.0 (within *ratio_threshold*), there are no
+    obstacles and the segment can be safely straightened.
+    """
+    dx = float(p_end[0] - p_start[0])
+    dy = float(p_end[1] - p_start[1])
+    dz = float(p_end[2] - p_start[2])
+    straight_dist = math.sqrt(dx * dx + dy * dy + dz * dz)
+
+    if straight_dist < 1.0:
+        return True
+
+    try:
+        start = carb.Float3(float(p_start[0]), float(p_start[1]), float(p_start[2]))
+        end = carb.Float3(float(p_end[0]), float(p_end[1]), float(p_end[2]))
+        path = navmesh.query_shortest_path(start_pos=start, end_pos=end, straighten=True)
+        if path is None or path.get_point_count() <= 1:
+            return False
+        return (path.length() / straight_dist) <= ratio_threshold
+    except Exception:
+        return False
+
+
+def _straighten_path(
+    navmesh,
+    points_gf: List[Gf.Vec3f],
+) -> List[Gf.Vec3f]:
+    """Straighten a NavMesh path using the NavMesh's own pathfinding for validation.
+
+    For each anchor waypoint, scans forward (farthest-first) to find the
+    longest segment where the NavMesh confirms a near-straight path exists
+    (path length ≈ straight-line distance).  Intermediate waypoints are
+    reprojected onto the validated straight line in XZ while preserving
+    every original Y value and waypoint count.
+
+    This never shortcuts through obstacles because every proposed segment
+    is validated by re-querying the NavMesh's own pathfinder.
+    """
+    n = len(points_gf)
+    if n < 3:
+        return points_gf
+
+    # --- Phase 1: greedy reverse scan for key indices ---
+    keys: List[int] = [0]
+    anchor = 0
+
+    while anchor < n - 1:
+        best = anchor + 1
+        for candidate in range(n - 1, anchor + 1, -1):
+            if _is_segment_clear(navmesh, points_gf[anchor], points_gf[candidate]):
+                best = candidate
+                break
+        keys.append(best)
+        anchor = best
+
+    if keys[-1] != n - 1:
+        keys.append(n - 1)
+
+    # --- Phase 2: reproject XZ onto straight segments, preserve Y ---
+    result = list(points_gf)
+
+    for seg in range(len(keys) - 1):
+        i_start = keys[seg]
+        i_end = keys[seg + 1]
+        if i_end - i_start <= 1:
+            continue
+
+        sx = float(points_gf[i_start][0])
+        sz = float(points_gf[i_start][2])
+        ex = float(points_gf[i_end][0])
+        ez = float(points_gf[i_end][2])
+
+        seg_dx = ex - sx
+        seg_dz = ez - sz
+        seg_sq = seg_dx * seg_dx + seg_dz * seg_dz
+
+        if seg_sq < 1e-12:
+            continue
+
+        prev_t = 0.0
+        for i in range(i_start + 1, i_end):
+            px = float(points_gf[i][0])
+            pz = float(points_gf[i][2])
+            t = ((px - sx) * seg_dx + (pz - sz) * seg_dz) / seg_sq
+            t = max(prev_t, min(1.0, t))
+            prev_t = t
+            result[i] = Gf.Vec3f(
+                float(sx + seg_dx * t),
+                float(points_gf[i][1]),
+                float(sz + seg_dz * t),
+            )
+
+    return result
+
+
 def _build_area_costs(inav, navmesh, camera_area_costs: Optional[Dict[str, float]] = None) -> list:
     """
     Build area_costs array for query_shortest_path.
@@ -459,6 +570,13 @@ def calculate_path_points(
         return False, [], f"Path query failed: {e}"
 
     points_gf = [Gf.Vec3f(p.x, p.y, p.z) for p in pts]
+
+    if len(points_gf) >= 3:
+        try:
+            points_gf = _straighten_path(navmesh, points_gf)
+        except Exception:
+            pass
+
     return True, points_gf, None
 
 

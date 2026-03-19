@@ -34,15 +34,18 @@ interface AppStreamProps {
     handleCustomEvent: (event: any) => void;
     nextClickPlacesMarker?: boolean;
     nextClickPlacesIncident?: boolean;
+    nextClickPlacesCamera?: boolean;
     incidentSizePreset?: '1x1' | '2x2' | '2x1';
     incidentShape?: 'cube' | 'cone' | 'torus';
     onMarkerClickConsumed?: () => void;
     onIncidentClickConsumed?: () => void;
+    onCameraClickConsumed?: () => void;
     pointClickEnabled?: boolean;
     osmNavigateActive?: boolean;
     isBirdEye?: boolean;
     isViewer?: boolean;
     onLoadingStatus?: (text: string) => void;
+    activeFixedCamera?: string | null;
 }
 
 const getEffectiveServer = (configServer: string): string => {
@@ -87,15 +90,18 @@ const AppStream: React.FC<AppStreamProps> = ({
     handleCustomEvent,
     nextClickPlacesMarker = false,
     nextClickPlacesIncident = false,
+    nextClickPlacesCamera = false,
     incidentSizePreset = '1x1',
     incidentShape = 'cube',
     onMarkerClickConsumed,
     onIncidentClickConsumed,
+    onCameraClickConsumed,
     pointClickEnabled = false,
     osmNavigateActive = false,
     isBirdEye = false,
     isViewer = false,
     onLoadingStatus,
+    activeFixedCamera = null,
 }) => {
     const [streamReady, setStreamReady] = useState(false);
     const [desiredResolution, setDesiredResolution] = useState(() =>
@@ -434,6 +440,13 @@ const AppStream: React.FC<AppStreamProps> = ({
                 }
             }
 
+            if (activeFixedCamera && activeFixedCamera.startsWith('placed_cam_')) {
+                sendCustomMessage('placedCameraRotate', { cameraId: activeFixedCamera, deltaYaw: -dx * 0.15, deltaPitch: -dy * 0.15 });
+                return;
+            }
+
+            if (activeFixedCamera) return;
+
             sendCustomMessage('touchLookDelta', { dx, dy });
         };
 
@@ -471,9 +484,19 @@ const AppStream: React.FC<AppStreamProps> = ({
             const ndcX = (xInVideo / videoDisplayW) * 2 - 1;
             const ndcY = 1 - (yInVideo / videoDisplayH) * 2;
 
+            const isViewingPlacedCam = activeFixedCamera && activeFixedCamera.startsWith('placed_cam_');
+
             try {
                 const base = `${Date.now()}_${Math.random().toString(16).slice(2)}`;
-                if (nextClickPlacesMarker || nextClickPlacesIncident) {
+                if (nextClickPlacesCamera) {
+                    sendCustomMessage("younite.pick.request", {
+                        requestId: `cam_${base}`, intent: "cameraPlacement", ndcX, ndcY,
+                        cameraYaw: 0, cameraPitch: -15,
+                    });
+                    onCameraClickConsumed?.();
+                } else if (isViewingPlacedCam) {
+                    // No navigation/picking while viewing through a placed camera
+                } else if (nextClickPlacesMarker || nextClickPlacesIncident) {
                     if (nextClickPlacesMarker) {
                         sendCustomMessage("younite.pick.request", { requestId: `marker_${base}`, intent: "marker", ndcX, ndcY });
                         onMarkerClickConsumed?.();
@@ -531,7 +554,7 @@ const AppStream: React.FC<AppStreamProps> = ({
             video.removeEventListener('pointerup', handlePointerUp);
             video.removeEventListener('pointercancel', handlePointerCancel);
         };
-    }, [streamReady, isViewer, nextClickPlacesMarker, nextClickPlacesIncident, incidentSizePreset, incidentShape, onMarkerClickConsumed, onIncidentClickConsumed, pointClickEnabled, osmNavigateActive, isBirdEye]);
+    }, [streamReady, isViewer, nextClickPlacesMarker, nextClickPlacesIncident, nextClickPlacesCamera, incidentSizePreset, incidentShape, onMarkerClickConsumed, onIncidentClickConsumed, onCameraClickConsumed, pointClickEnabled, osmNavigateActive, isBirdEye, activeFixedCamera]);
 
     // Inform Kit that UI is ready when stream is ready (Events 2.0 in Omniverse 109.0.2)
     useEffect(() => {

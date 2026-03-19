@@ -27,6 +27,8 @@ export function useControlHandlers() {
     const [videoPlayerOpen, setVideoPlayerOpen] = useState(false);
     const [videoPlayerConfig, setVideoPlayerConfig] = useState<VideoConfig | null>(null);
     const [videoList, setVideoList] = useState<VideoConfig[]>([]);
+    const [cameraPlacementEnabled, setCameraPlacementEnabled] = useState(false);
+    const [nextClickPlacesCamera, setNextClickPlacesCamera] = useState(false);
 
     const handleControlModeChange = useCallback((mode: ControlMode) => {
         if (mode === controlMode) return;
@@ -116,6 +118,16 @@ export function useControlHandlers() {
         }
     }, [maintenanceBotsActive]);
 
+    const handleCameraPlacementToggle = useCallback(() => {
+        const newState = !cameraPlacementEnabled;
+        setCameraPlacementEnabled(newState);
+        if (!newState) setNextClickPlacesCamera(false);
+        sendMessage('cameraPlacementToggle', { enabled: newState });
+    }, [cameraPlacementEnabled]);
+
+    const handleAddCameraClick = useCallback(() => { setNextClickPlacesCamera(true); }, []);
+    const handleCameraClickConsumed = useCallback(() => { setNextClickPlacesCamera(false); }, []);
+
     const handlePlayVideo = useCallback((video?: VideoConfig) => {
         const target = video || videoList[0];
         if (!target) {
@@ -163,11 +175,14 @@ export function useControlHandlers() {
         videoPlayerOpen, setVideoPlayerOpen,
         videoPlayerConfig, setVideoPlayerConfig,
         videoList, setVideoList,
+        cameraPlacementEnabled, nextClickPlacesCamera,
         // Handlers
         handleControlModeChange,
         handleMarkerPlacementToggle, handleIncidentPlacementToggle,
+        handleCameraPlacementToggle,
         handleAddMarkerClick, handleMarkerClickConsumed,
         handleAddIncidentClick, handleIncidentClickConsumed,
+        handleAddCameraClick, handleCameraClickConsumed,
         handlePoiMarkersToggle, handlePeopleToggle,
         handleLightCullingToggle,
         handleTileCullingToggle,

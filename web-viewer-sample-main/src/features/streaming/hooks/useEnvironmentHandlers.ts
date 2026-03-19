@@ -15,6 +15,7 @@ export function useEnvironmentHandlers(streamReady: boolean) {
     const [cumulusEnabled, setCumulusEnabled] = useState(true);
     const [weatherPreset, setWeatherPreset] = useState<string>('partlyCloudy');
     const [activeFixedCamera, setActiveFixedCamera] = useState<string | null>(null);
+    const [placedCameras, setPlacedCameras] = useState<{ id: string; label: string; primPath?: string }[]>([]);
 
     // Camera data visualization
     const [cameraDataHeatmapActive, setCameraDataHeatmapActive] = useState(false);
@@ -68,10 +69,15 @@ export function useEnvironmentHandlers(streamReady: boolean) {
             const movementMode = controlMode === 'pointClick' ? 'pointClick' : controlMode === 'wasd' ? 'wasd' : 'mobileJoystick';
             sendMessage('navigationStateSet', { movementMode, navigationEnabled: true, drawPath: true, autoMove: true, routeId: 'player' });
         } else {
-            sendMessage('fixedCameraSwitchRequest', { cameraId });
+            const placed = placedCameras.find((c) => c.id === cameraId);
+            if (placed?.primPath) {
+                sendMessage('fixedCameraSwitchRequest', { cameraPrimPath: placed.primPath });
+            } else {
+                sendMessage('fixedCameraSwitchRequest', { cameraId });
+            }
             sendMessage('navigationStateSet', { movementMode: 'disabled', navigationEnabled: false, drawPath: false, autoMove: false, routeId: 'player' });
         }
-    }, []);
+    }, [placedCameras]);
 
     const handlePhysicsChange = useCallback(async (physicsState: PhysicsState) => {
         if (!streamReady) { console.warn('Stream not ready, cannot change physics'); return; }
@@ -227,6 +233,10 @@ export function useEnvironmentHandlers(streamReady: boolean) {
         sendMessage('showCameraDepthAreasRequest', { visible });
     }, []);
 
+    const handleRemovePlacedCamera = useCallback((cameraId: string) => {
+        sendMessage('placedCameraRemove', { cameraId });
+    }, []);
+
     /** Cleanup debounce timers — call on unmount */
     const cleanupDebounces = useCallback(() => {
         if (trafficDebounceRef.current) { clearTimeout(trafficDebounceRef.current); trafficDebounceRef.current = null; }
@@ -242,6 +252,7 @@ export function useEnvironmentHandlers(streamReady: boolean) {
         showWeather, showEnvironmentalLight,
         fogIntensity, timeOfDay, dayOfYear, cloudCoverage, cumulusEnabled, weatherPreset,
         activeFixedCamera, setActiveFixedCamera,
+        placedCameras, setPlacedCameras,
         cameraDataHeatmapActive, setCameraDataHeatmapActive,
         cameraDataTrackerActive, setCameraDataTrackerActive,
         cameraDataStats, setCameraDataStats,
@@ -270,6 +281,7 @@ export function useEnvironmentHandlers(streamReady: boolean) {
         handleTimeOfDayChange, handleDayOfYearChange, handleCloudCoverageChange, handleCumulusToggle, handleWeatherPresetChange,
         handleCctv1TrafficChange, handleCameraCostChange,
         handleCameraDataHeatmapToggle, handleCameraDataTrackerToggle,
+        handleRemovePlacedCamera,
         handleCameraAreaCubesToggle, handleCameraDataCalcToggle,
         handleSoundAreasToggle, handleSoundDataCalcToggle, handleSoundCostChange,
         handleCameraDepthCapture, handleCameraDepthDetectObstacles,
