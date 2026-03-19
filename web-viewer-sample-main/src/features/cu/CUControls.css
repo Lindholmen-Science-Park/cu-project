@@ -23,25 +23,35 @@
     user-select: none;
 }
 
-/* CU mode menu button – pyöreä, off-white */
-.cu-hamburger {
-    width: 48px;
-    height: 48px;
-    background: var(--Off-white, #F6F6F6);
+/*
+ * Pyöreät napit — neliö + 50% = täysi ympyrä (ei 24px suorakulma)
+ */
+.cu-hamburger,
+.cu-icon-btn,
+.cu-controls-menu-x,
+.cu-people-close-btn {
+    border-radius: 50%;
     border: none;
-    border-radius: var(--figma-radius-button, 80px);
+    background: var(--Off-white, #f6f6f6);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+    box-sizing: border-box;
+}
+
+/* CU mode menu button */
+.cu-hamburger {
+    width: 44px;
+    height: 44px;
     display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: center;
     cursor: pointer;
     transition: all 0.25s ease;
-    box-shadow: var(--figma-shadow-sm, 0 1px 6px 0 rgba(0, 0, 0, 0.30));
 }
 
 .cu-hamburger:hover {
     background: #eeeeee;
-    box-shadow: 0 1px 6px 0 rgba(0, 0, 0, 0.35);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
     transform: scale(1.03);
 }
 
@@ -50,17 +60,17 @@
 }
 
 .cu-hamburger span {
-    width: 18px;
-    height: 2px;
+    width: 20px;
+    height: 1.5px;
     background: #1a1a1a;
-    margin: 2.5px 0;
+    margin: 2px 0;
     transition: all 0.25s ease;
-    border-radius: 2px;
+    border-radius: 1px;
 }
 
 .cu-hamburger.open {
-    background: var(--Off-white, #F6F6F6);
-    box-shadow: 0 1px 6px 0 rgba(0, 0, 0, 0.30);
+    background: var(--Off-white, #f6f6f6);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 
 .cu-hamburger.open span {
@@ -68,7 +78,7 @@
 }
 
 .cu-hamburger.open span:nth-child(1) {
-    transform: rotate(45deg) translate(5px, 5px);
+    transform: rotate(45deg) translate(4px, 4px);
 }
 
 .cu-hamburger.open span:nth-child(2) {
@@ -76,28 +86,24 @@
 }
 
 .cu-hamburger.open span:nth-child(3) {
-    transform: rotate(-45deg) translate(5px, -5px);
+    transform: rotate(-45deg) translate(4px, -4px);
 }
 
-/* Second button — same style as menu button */
+/* Second button — sama ulkokuori kuin hamburger */
 .cu-icon-btn {
-    width: 48px;
-    height: 48px;
-    background: var(--Off-white, #F6F6F6);
-    border: none;
-    border-radius: var(--figma-radius-button, 80px);
+    width: 44px;
+    height: 44px;
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
     transition: all 0.25s ease;
-    box-shadow: var(--figma-shadow-sm, 0 1px 6px 0 rgba(0, 0, 0, 0.30));
     padding: 0;
 }
 
 .cu-icon-btn:hover {
     background: #eeeeee;
-    box-shadow: 0 1px 6px 0 rgba(0, 0, 0, 0.35);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
     transform: scale(1.03);
 }
 
@@ -108,11 +114,13 @@
 .cu-icon-btn-svg {
     display: block;
     flex-shrink: 0;
+    width: 23px;
+    height: 23px;
 }
 
 .cu-icon-btn.active {
     background: #eeeeee;
-    box-shadow: 0 1px 6px 0 rgba(0, 0, 0, 0.35);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
 }
 
 /*
@@ -190,6 +198,408 @@
     background: rgba(234, 231, 229, 0.70);
     box-shadow: 0 3px 7px 0 rgba(0, 0, 0, 0.15);
     backdrop-filter: blur(10px);
+}
+
+/*
+ * Controls menu (hamburger) — full-screen light frost, X top-right, round actions, search dock
+ */
+.cu-controls-menu-frost {
+    position: fixed;
+    inset: 0;
+    z-index: 10051;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+    background: rgba(252, 250, 247, 0.58);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    animation: cu-fadeIn 0.22s ease;
+}
+
+.cu-controls-menu-x {
+    position: fixed;
+    top: 40px;
+    right: 16px;
+    z-index: 10052;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
+}
+
+.cu-controls-menu-x:hover {
+    background: #f0f0f0;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+    transform: scale(1.05);
+}
+
+.cu-controls-menu-x:active {
+    transform: scale(0.98);
+}
+
+.cu-controls-menu-x-char {
+    font-size: 34px;
+    line-height: 1;
+    font-weight: 300;
+    color: #1a1a1a;
+    transform: translateY(-1px);
+}
+
+.cu-controls-menu-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 96px 16px 140px;
+    box-sizing: border-box;
+    width: 100%;
+}
+
+/* Controls menu — toimintokorttien leveys (Explore, Settings, Dev) */
+.cu-controls-menu-actions {
+    --cu-action-card-width: min(560px, calc(100vw - 24px));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    width: 100%;
+    max-width: var(--cu-action-card-width);
+    margin: 0 auto;
+    padding: 0 8px;
+    box-sizing: border-box;
+}
+
+.cu-figma-action-btn {
+    display: flex;
+    width: var(--cu-action-card-width);
+    max-width: 100%;
+    padding: 12px 20px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    border-radius: 24px;
+    border: 1px solid rgba(33, 23, 64, 0.3);
+    background: var(--Off-white, #f6f6f6);
+    box-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.2);
+    cursor: pointer;
+    font: inherit;
+    text-align: left;
+    color: var(--Dark-Purple, #351a84);
+    transform: translateY(0) scale(1);
+    transition:
+        background 0.22s ease,
+        box-shadow 0.22s ease,
+        transform 0.2s cubic-bezier(0.25, 0.8, 0.25, 1),
+        border-color 0.22s ease,
+        filter 0.2s ease;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* Explore & Settings — matalampi kortti (tiiviimpi pystysuunta) */
+.cu-figma-action-btn--featured {
+    padding: 6px 18px;
+    min-height: 0;
+    justify-content: center;
+}
+
+.cu-figma-action-btn--compact {
+    padding: 10px 18px;
+    min-height: 70px;
+    justify-content: center;
+}
+
+/* Dev Mode — sama laidasta laitaan kuin Explore/Settings, vain teksti (ei ikonia); harmahtava */
+.cu-figma-action-btn--dev-chip {
+    width: var(--cu-action-card-width);
+    max-width: 100%;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 20px;
+    min-height: 0;
+    text-align: center;
+    border-radius: 24px;
+    background: #e6e6ea;
+    border-color: rgba(33, 23, 64, 0.2);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.cu-figma-action-btn--dev-chip .cu-figma-action-btn-text-stack--dev-chip {
+    align-items: center;
+    gap: 3px;
+    padding-top: 0;
+    flex: 0 0 auto;
+    min-width: 0;
+    width: 100%;
+}
+
+.cu-figma-action-btn--dev-chip .cu-figma-action-btn-title {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    color: rgba(40, 38, 55, 0.92);
+}
+
+.cu-figma-action-btn--dev-chip .cu-figma-action-btn-sub {
+    font-size: 10px;
+    font-weight: 500;
+    line-height: 1.2;
+    color: rgba(55, 52, 70, 0.58);
+}
+
+/* Valittu / toggle-tila (Lemon) — kaikilla laitteilla */
+.cu-figma-action-btn--pressed {
+    background: var(--Lemon, #dcff7d);
+    border-color: rgba(33, 23, 64, 0.3);
+    box-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.2);
+}
+
+.cu-figma-action-btn--pressed .cu-figma-action-btn-sub {
+    color: rgba(33, 23, 64, 0.72);
+}
+
+/*
+ * Hover vain oikealle osoittimelle (ei kosketus “jumittunutta” hoveria).
+ * Nosto + varjo + kevyt reunan korostus.
+ */
+@media (hover: hover) and (pointer: fine) {
+    .cu-figma-action-btn:hover:not(:active):not(:disabled) {
+        background: #fffef8;
+        border-color: rgba(33, 23, 64, 0.4);
+        box-shadow:
+            0 6px 14px rgba(33, 23, 64, 0.08),
+            0 1px 4px rgba(0, 0, 0, 0.06);
+        transform: translateY(-2px) scale(1.004);
+    }
+
+    .cu-figma-action-btn--pressed:hover:not(:active):not(:disabled) {
+        background: #d4f56d;
+        border-color: rgba(33, 23, 64, 0.34);
+        box-shadow:
+            0 6px 14px rgba(33, 23, 64, 0.1),
+            0 1px 4px rgba(0, 0, 0, 0.06);
+        transform: translateY(-2px) scale(1.004);
+    }
+
+    .cu-figma-action-btn--dev-chip:hover:not(:active):not(:disabled) {
+        background: #dcdce2;
+        border-color: rgba(33, 23, 64, 0.28);
+        box-shadow:
+            0 6px 14px rgba(33, 23, 64, 0.06),
+            0 1px 4px rgba(0, 0, 0, 0.08);
+        transform: translateY(-2px) scale(1.004);
+    }
+}
+
+.cu-figma-action-btn:active:not(:disabled) {
+    background: var(--Lemon, #dcff7d);
+    box-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.2);
+    transform: translateY(0) scale(0.988);
+    border-color: rgba(33, 23, 64, 0.3);
+    transition-duration: 0.12s;
+}
+
+.cu-figma-action-btn--dev-chip:active:not(:disabled) {
+    background: #d0d1d8;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+    border-color: rgba(33, 23, 64, 0.26);
+}
+
+.cu-figma-action-btn--pressed:active:not(:disabled) {
+    background: var(--Lemon, #dcff7d);
+    transform: translateY(0) scale(0.988);
+}
+
+.cu-figma-action-btn:focus {
+    outline: none;
+}
+
+.cu-figma-action-btn:focus-visible {
+    outline: 2px solid var(--Dark-Purple, #351a84);
+    outline-offset: 3px;
+}
+
+.cu-figma-action-btn-row {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 16px;
+    width: 100%;
+}
+
+.cu-figma-action-btn--featured .cu-figma-action-btn-row {
+    gap: 12px;
+    align-items: center;
+}
+
+.cu-figma-action-btn-text-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 6px;
+    min-width: 0;
+    flex: 1 1 auto;
+    padding-top: 2px;
+}
+
+.cu-figma-action-btn--compact .cu-figma-action-btn-text-stack {
+    gap: 4px;
+    padding-top: 4px;
+}
+
+.cu-figma-action-btn-icon-wrap {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-figma-action-btn-icon-wrap--emoji {
+    font-size: 22px;
+    line-height: 1;
+    min-width: 24px;
+    min-height: 24px;
+}
+
+.cu-figma-action-btn-gif {
+    width: 28px;
+    height: 28px;
+    object-fit: contain;
+    display: block;
+    flex-shrink: 0;
+    pointer-events: none;
+    user-select: none;
+}
+
+.cu-figma-action-btn-gif--featured {
+    width: 96px;
+    height: 96px;
+}
+
+.cu-figma-action-btn-icon-wrap--featured {
+    align-self: center;
+}
+
+.cu-figma-action-btn-svg {
+    display: block;
+    flex-shrink: 0;
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-figma-action-btn-svg--compact {
+    width: 40px;
+    height: 40px;
+}
+
+.cu-figma-action-btn-title {
+    font-family: Lexend, sans-serif;
+    font-size: 17px;
+    font-weight: 500;
+    line-height: 1.25;
+}
+
+.cu-figma-action-btn--featured .cu-figma-action-btn-title {
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+}
+
+.cu-figma-action-btn-sub {
+    font-family: Lexend, sans-serif;
+    font-size: 12px;
+    font-weight: 400;
+    font-style: normal;
+    line-height: 1.35;
+    color: rgba(53, 26, 132, 0.62);
+    max-width: 100%;
+}
+
+.cu-figma-action-btn--featured .cu-figma-action-btn-sub {
+    font-size: 13px;
+    line-height: 1.28;
+    color: rgba(53, 26, 132, 0.58);
+}
+
+.cu-figma-action-btn--featured .cu-figma-action-btn-text-stack {
+    gap: 3px;
+    padding-top: 0;
+    justify-content: center;
+}
+
+.cu-controls-menu-search-dock {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10052;
+    padding: 16px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+    box-sizing: border-box;
+    background: linear-gradient(
+        180deg,
+        rgba(252, 250, 247, 0) 0%,
+        rgba(252, 250, 247, 0.75) 28%,
+        rgba(252, 250, 247, 0.92) 100%
+    );
+    pointer-events: none;
+}
+
+.cu-controls-menu-search-dock .cu-controls-menu-search-inner {
+    pointer-events: auto;
+    max-width: 560px;
+    margin: 0 auto;
+}
+
+.cu-controls-menu-search-inner {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    min-height: 52px;
+    padding: 0 18px 0 16px;
+    border-radius: 80px;
+    border: 1px solid rgba(33, 23, 64, 0.18);
+    background: rgba(255, 255, 255, 0.92);
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+}
+
+.cu-controls-menu-search-icon {
+    flex-shrink: 0;
+    display: flex;
+    color: rgba(53, 26, 132, 0.55);
+}
+
+.cu-controls-menu-search-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 52px;
+    border: none;
+    background: transparent;
+    font-family: Lexend, sans-serif;
+    font-size: 16px;
+    font-weight: 400;
+    color: var(--Dark-Purple, #351a84);
+    outline: none;
+}
+
+.cu-controls-menu-search-input::placeholder {
+    color: rgba(53, 26, 132, 0.42);
+}
+
+.cu-controls-menu-search-input::-webkit-search-cancel-button {
+    -webkit-appearance: none;
 }
 
 /* Täysi leveys kortissa */
@@ -445,20 +855,20 @@
     box-sizing: border-box;
     align-items: center;
     justify-content: center;
-    width: 40px;
-    height: 40px;
-    min-width: 40px;
-    min-height: 40px;
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
     border-radius: 50%;
     overflow: hidden;
-    border: 1px solid var(--Dark-Purple, #351A84);
-    background: rgba(234, 231, 229, 0.70);
+    border: 1px solid var(--Dark-Purple, #351a84);
+    background: rgba(234, 231, 229, 0.7);
     box-shadow: 0 3px 7px 0 rgba(0, 0, 0, 0.15);
     backdrop-filter: blur(10px);
     cursor: pointer;
     flex-shrink: 0;
     transition: background 0.2s, transform 0.2s;
-    color: var(--Dark-Purple, #351A84);
+    color: var(--Dark-Purple, #351a84);
 }
 
 .cu-weather-btn .cu-weather-btn-icon {
@@ -488,27 +898,24 @@
     transform: scale(0.98);
 }
 
-/* Pyöreä valkoinen X-nappi (header-rivillä weather-boxin vieressä, gap 16px) */
+/* X-nappi (header-rivillä weather-boxin vieressä) */
 .cu-people-close-btn {
     position: static;
     flex-shrink: 0;
     z-index: 10;
-    width: 48px;
-    height: 48px;
-    border-radius: 80px;
-    background: var(--Off-white, #F6F6F6);
-    border: none;
-    box-shadow: 0 1px 6px 0 rgba(0, 0, 0, 0.30);
+    width: 44px;
+    height: 44px;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
     padding: 0;
-    transition: background 0.2s, transform 0.2s;
+    transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .cu-people-close-btn:hover {
     background: #f0f0f0;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
     transform: scale(1.05);
 }
 
@@ -586,89 +993,249 @@
     color: var(--figma-text-muted, #666);
 }
 
-.cu-menu-overlay {
+/*
+ * Settings — täysi frost + kortit (Figma 2026 APRIL DEMO ref. node 4002-10775)
+ */
+.cu-settings-frost {
+    position: fixed;
+    inset: 0;
+    z-index: 10052;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+    background: rgba(252, 250, 247, 0.58);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    animation: cu-fadeIn 0.22s ease;
+}
+
+/* Figma 4002-10789 — otsikko ja X samalla rivillä (vasen / oikea) */
+.cu-settings-header-bar {
     position: fixed;
     top: 0;
     left: 0;
     right: 0;
-    bottom: 0;
-    background: rgba(0, 0, 0, 0.5);
-    z-index: 10051;
+    z-index: 10054;
+    padding: 40px 16px 12px;
+    box-sizing: border-box;
+    pointer-events: none;
+}
+
+.cu-settings-header-inner {
+    pointer-events: auto;
+    width: 100%;
+    max-width: min(560px, calc(100vw - 24px));
+    margin: 0 auto;
     display: flex;
-    justify-content: flex-end;
-    align-items: flex-start;
-    padding: 20px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    box-sizing: border-box;
 }
 
-.cu-menu {
-    margin-top: 54px;
-    background: rgba(15, 15, 15, 0.95);
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    border-radius: 12px;
-    padding: 24px;
-    min-width: 280px;
-    max-width: 360px;
-    max-height: calc(100vh - 100px);
+.cu-settings-header-bar .cu-settings-page-title {
+    margin: 0;
+    flex: 1 1 auto;
+    min-width: 0;
+    text-align: start;
+    font-family: Lexend, sans-serif;
+    font-size: 28px;
+    font-weight: 600;
+    /* sama korkeus kuin 44px sulku-nappi → optinen tasaus rivillä */
+    line-height: 44px;
+    letter-spacing: -0.03em;
+    color: var(--Dark-Purple, #351a84);
+}
+
+/* Sama nappi kuin päävalikon hamburger (ei .open → kolme viivaa) */
+.cu-settings-header-bar .cu-settings-header-hamburger {
+    position: relative;
+    top: auto;
+    right: auto;
+    flex-shrink: 0;
+}
+
+.cu-settings-frost-body {
+    flex: 1;
+    overflow-x: hidden;
     overflow-y: auto;
-    backdrop-filter: blur(20px);
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
-    color: #ffffff;
+    -webkit-overflow-scrolling: touch;
+    width: 100%;
+    max-width: min(560px, calc(100vw - 24px));
+    margin: 0 auto;
+    padding: 104px 16px 48px;
+    box-sizing: border-box;
 }
 
-.cu-menu-empty {
+.cu-settings-page-lead {
+    margin: 0 0 24px;
+    font-family: Lexend, sans-serif;
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.45;
+    color: rgba(53, 26, 132, 0.62);
+    text-align: start;
+    max-width: 40ch;
+}
+
+.cu-settings-stack {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 32px 16px;
-    text-align: center;
-    gap: 12px;
-}
-
-.cu-menu-empty-icon {
-    font-size: 32px;
-    opacity: 0.4;
-}
-
-.cu-menu-empty-title {
-    font-size: 16px;
-    font-weight: 600;
-    opacity: 0.7;
-}
-
-.cu-menu-empty-subtitle {
-    font-size: 13px;
-    opacity: 0.4;
-    line-height: 1.4;
-}
-
-.cu-menu-divider {
-    height: 1px;
-    background: rgba(255, 255, 255, 0.1);
-    margin: 16px 0;
-}
-
-.cu-mode-switch-btn {
+    gap: 16px;
     width: 100%;
+}
+
+/* Sama kuin cu-figma-action-btn — ryhmäkortit */
+.cu-settings-card {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 16px 18px 6px;
+    border-radius: 24px;
+    border: 1px solid rgba(33, 23, 64, 0.3);
+    background: var(--Off-white, #f6f6f6);
+    box-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.2);
+}
+
+.cu-settings-card-title {
+    margin: 0 0 4px;
+    font-family: Lexend, sans-serif;
+    font-size: 18px;
+    font-weight: 500;
+    line-height: 22px;
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-settings-card-rows {
+    display: flex;
+    flex-direction: column;
+}
+
+/*
+ * Rivi — Figma 4002-10789: teksti vasemmalle, painike oikealle (2 saraketta)
+ */
+.cu-settings-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 16px;
+    row-gap: 8px;
+    padding: 14px 0;
+    border-bottom: 1px solid rgba(33, 23, 64, 0.1);
+}
+
+.cu-settings-card-rows .cu-settings-item:last-child {
+    border-bottom: none;
+    padding-bottom: 10px;
+}
+
+.cu-settings-item-text {
+    min-width: 0;
+    justify-self: stretch;
+    text-align: start;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.cu-settings-item-trail {
+    justify-self: end;
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: flex-end;
+}
+
+.cu-settings-item-label {
+    font-family: Lexend, sans-serif;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.25;
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-settings-item-desc {
+    font-family: Lexend, sans-serif;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.35;
+    color: rgba(53, 26, 132, 0.55);
+}
+
+/* OFF / ON segmented toggle — Figma 5512-6057 */
+.cu-settings-switch {
+    position: relative;
+    display: flex;
+    flex-shrink: 0;
+    align-items: stretch;
+    width: 80px;
+    height: 32px;
+    margin: 0;
+    padding: 3px;
+    border: 1px solid rgba(33, 23, 64, 0.22);
+    border-radius: 999px;
+    background: rgba(53, 26, 132, 0.08);
+    cursor: pointer;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.cu-settings-switch:focus {
+    outline: none;
+}
+
+.cu-settings-switch:focus-visible {
+    outline: 2px solid var(--Dark-Purple, #351a84);
+    outline-offset: 3px;
+}
+
+.cu-settings-switch-highlight {
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    left: 3px;
+    width: 37px;
+    border-radius: 999px;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(33, 23, 64, 0.12);
+    transition:
+        left 0.22s cubic-bezier(0.25, 0.8, 0.25, 1),
+        background 0.2s ease,
+        box-shadow 0.2s ease;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.cu-settings-switch--on .cu-settings-switch-highlight {
+    left: 40px;
+    background: var(--Lemon, #dcff7d);
+    box-shadow: 0 1px 4px rgba(33, 23, 64, 0.14);
+}
+
+.cu-settings-switch-seg {
+    position: relative;
+    z-index: 1;
+    flex: 1 1 50%;
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 10px 12px;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 8px;
-    color: rgba(255, 255, 255, 0.6);
-    font-size: 13px;
-    cursor: pointer;
-    transition: all 0.2s ease;
+    justify-content: center;
+    min-width: 0;
+    font-family: Lexend, sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: rgba(53, 26, 132, 0.38);
+    transition: color 0.2s ease;
+    user-select: none;
 }
 
-.cu-mode-switch-btn:hover {
-    background: rgba(255, 255, 255, 0.1);
-    border-color: rgba(255, 255, 255, 0.2);
-    color: #ffffff;
+/* 2 = OFF, 3 = ON (1 = highlight span) */
+.cu-settings-switch:not(.cu-settings-switch--on) .cu-settings-switch-seg:nth-child(2) {
+    color: var(--Dark-Purple, #351a84);
 }
 
-.cu-mode-switch-icon {
-    font-size: 16px;
+.cu-settings-switch--on .cu-settings-switch-seg:nth-child(3) {
+    color: var(--Dark-Purple, #351a84);
 }
+

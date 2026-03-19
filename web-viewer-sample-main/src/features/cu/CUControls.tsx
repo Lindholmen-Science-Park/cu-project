@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAppMode } from '../../context/AppModeContext';
 import { CloudSunIcon, CloudRainIcon, CloudFogIcon } from './WeatherIcons';
 import trackSvg from './figma-export-icons/Track.svg';
 import sunHorizonSvg from './figma-export-icons/SunHorizon.svg';
 import moonStarsSvg from './figma-export-icons/MoonStars.svg';
+import overviewMapGif from './menu-icons/OverviewMap.gif';
+import settingsMenuGif from './menu-icons/Settings.gif';
 import './CUControls.css';
 
 interface CUControlsProps {
@@ -12,6 +14,8 @@ interface CUControlsProps {
 }
 
 type WeatherOption = 'sun' | 'rain' | 'fog';
+
+type ControlsMenuCardId = 'explore';
 
 const MINUTES_PER_DAY = 24 * 60;
 
@@ -26,13 +30,56 @@ function formatClockFromMinutes(totalMinutes: number): string {
     return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
 }
 
+type SettingsSwitchProps = {
+    id: string;
+    label: string;
+    checked: boolean;
+    onChange: (next: boolean) => void;
+};
+
+/** Figma — OFF/ON segmented toggle (node 5512-6057) */
+const SettingsSwitch: React.FC<SettingsSwitchProps> = ({ id, label, checked, onChange }) => (
+    <button
+        type="button"
+        id={id}
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        className={`cu-settings-switch ${checked ? 'cu-settings-switch--on' : ''}`}
+        onClick={() => onChange(!checked)}
+    >
+        <span className="cu-settings-switch-highlight" aria-hidden="true" />
+        <span className="cu-settings-switch-seg" aria-hidden="true">
+            OFF
+        </span>
+        <span className="cu-settings-switch-seg" aria-hidden="true">
+            ON
+        </span>
+    </button>
+);
+
 const CUControls: React.FC<CUControlsProps> = ({ isVisible, isViewer }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isPeopleOpen, setIsPeopleOpen] = useState(false);
     const [selectedWeather, setSelectedWeather] = useState<WeatherOption>('sun');
     /** Minutes from midnight (0 = 00:00); default 12:00 */
     const [timeOfDayMinutes, setTimeOfDayMinutes] = useState(DEFAULT_TIME_OF_DAY_MINUTES);
+    const [controlsMenuSearch, setControlsMenuSearch] = useState('');
+    const [controlsMenuPressedCard, setControlsMenuPressedCard] = useState<ControlsMenuCardId | null>(
+        null
+    );
+    const [isSettingsPanelOpen, setIsSettingsPanelOpen] = useState(false);
+    const [settingsHighPerformance, setSettingsHighPerformance] = useState(false);
     const { setMode } = useAppMode();
+
+    useEffect(() => {
+        if (!isSettingsPanelOpen) return;
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') setIsSettingsPanelOpen(false);
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [isSettingsPanelOpen]);
 
     if (!isVisible || isViewer) {
         return null;
@@ -41,16 +88,50 @@ const CUControls: React.FC<CUControlsProps> = ({ isVisible, isViewer }) => {
     const toggleMenu = () => {
         setIsMenuOpen((prev) => !prev);
         if (isPeopleOpen) setIsPeopleOpen(false);
+        setIsSettingsPanelOpen(false);
     };
 
     const togglePeople = () => {
         setIsPeopleOpen((prev) => !prev);
         if (isMenuOpen) setIsMenuOpen(false);
+        setIsSettingsPanelOpen(false);
     };
 
     const switchToDevMode = () => {
         setIsMenuOpen(false);
+        setIsPeopleOpen(false);
+        setIsSettingsPanelOpen(false);
         setMode('dev');
+    };
+
+    const closeControlsMenu = () => {
+        setIsMenuOpen(false);
+        setControlsMenuSearch('');
+        setControlsMenuPressedCard(null);
+    };
+
+    const toggleControlsMenuCard = (id: ControlsMenuCardId) => {
+        setControlsMenuPressedCard((prev) => (prev === id ? null : id));
+    };
+
+    const closeSettingsPanel = () => {
+        setIsSettingsPanelOpen(false);
+    };
+
+    /** Sulje Settings ja avaa controls-valikko (Explore / Settings / Dev) */
+    const closeSettingsAndOpenControlsMenu = () => {
+        setIsSettingsPanelOpen(false);
+        setIsPeopleOpen(false);
+        setIsMenuOpen(true);
+        setControlsMenuSearch('');
+        setControlsMenuPressedCard(null);
+    };
+
+    /** Avaa Settings-näkymän (Figma 2026 APRIL DEMO — node 4002-10775) */
+    const openSettingsPanel = () => {
+        setIsPeopleOpen(false);
+        setIsSettingsPanelOpen(true);
+        closeControlsMenu();
     };
 
     const PeopleIcon = () => (
@@ -64,7 +145,10 @@ const CUControls: React.FC<CUControlsProps> = ({ isVisible, isViewer }) => {
             <button
                 className={`cu-hamburger ${isMenuOpen ? 'open' : ''}`}
                 onClick={toggleMenu}
-                title="Open Menu"
+                title="Open controls"
+                type="button"
+                aria-expanded={isMenuOpen}
+                aria-controls="cu-controls-menu-dialog"
             >
                 <span></span>
                 <span></span>
@@ -72,10 +156,10 @@ const CUControls: React.FC<CUControlsProps> = ({ isVisible, isViewer }) => {
             </button>
 
             <button
+                type="button"
                 className={`cu-icon-btn ${isPeopleOpen ? 'active' : ''}`}
                 onClick={togglePeople}
                 title="People / Groups"
-                type="button"
             >
                 <PeopleIcon />
             </button>
@@ -214,22 +298,215 @@ const CUControls: React.FC<CUControlsProps> = ({ isVisible, isViewer }) => {
             )}
 
             {isMenuOpen && (
-                <div className="cu-menu-overlay" onClick={() => setIsMenuOpen(false)}>
-                    <div className="cu-menu" onClick={(e) => e.stopPropagation()}>
-                        <div className="cu-menu-empty">
-                            <div className="cu-menu-empty-icon">&#9881;</div>
-                            <div className="cu-menu-empty-title">Controls</div>
-                            <div className="cu-menu-empty-subtitle">
-                                Menu items will appear here as features are added.
-                            </div>
+                <div
+                    id="cu-controls-menu-dialog"
+                    className="cu-controls-menu-frost"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Controls"
+                    onClick={closeControlsMenu}
+                >
+                    <button
+                        type="button"
+                        className="cu-controls-menu-x"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            closeControlsMenu();
+                        }}
+                        aria-label="Close"
+                    >
+                        <span className="cu-controls-menu-x-char" aria-hidden>
+                            ×
+                        </span>
+                    </button>
+
+                    <div
+                        className="cu-controls-menu-body"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div
+                            className="cu-controls-menu-actions"
+                            role="group"
+                            aria-label="Quick actions"
+                        >
+                            <button
+                                type="button"
+                                className={`cu-figma-action-btn cu-figma-action-btn--featured ${
+                                    controlsMenuPressedCard === 'explore'
+                                        ? 'cu-figma-action-btn--pressed'
+                                        : ''
+                                }`}
+                                title="Explore"
+                                aria-label="Explore. Visit virtually."
+                                aria-pressed={controlsMenuPressedCard === 'explore'}
+                                onClick={() => toggleControlsMenuCard('explore')}
+                            >
+                                <div className="cu-figma-action-btn-row">
+                                    <span className="cu-figma-action-btn-icon-wrap cu-figma-action-btn-icon-wrap--featured">
+                                        <img
+                                            className="cu-figma-action-btn-gif cu-figma-action-btn-gif--featured"
+                                            src={overviewMapGif}
+                                            alt=""
+                                            width={96}
+                                            height={96}
+                                            draggable={false}
+                                        />
+                                    </span>
+                                    <span className="cu-figma-action-btn-text-stack">
+                                        <span className="cu-figma-action-btn-title">Explore</span>
+                                        <span className="cu-figma-action-btn-sub">Visit virtually</span>
+                                    </span>
+                                </div>
+                            </button>
+                            <button
+                                type="button"
+                                className="cu-figma-action-btn cu-figma-action-btn--featured"
+                                title="Settings"
+                                aria-label="Settings. Find the setup that works best for you."
+                                onClick={openSettingsPanel}
+                            >
+                                <div className="cu-figma-action-btn-row">
+                                    <span className="cu-figma-action-btn-icon-wrap cu-figma-action-btn-icon-wrap--featured">
+                                        <img
+                                            className="cu-figma-action-btn-gif cu-figma-action-btn-gif--featured"
+                                            src={settingsMenuGif}
+                                            alt=""
+                                            width={96}
+                                            height={96}
+                                            draggable={false}
+                                        />
+                                    </span>
+                                    <span className="cu-figma-action-btn-text-stack">
+                                        <span className="cu-figma-action-btn-title">Settings</span>
+                                        <span className="cu-figma-action-btn-sub">
+                                            Find the setup that works best for you.
+                                        </span>
+                                    </span>
+                                </div>
+                            </button>
+                            <button
+                                type="button"
+                                className="cu-figma-action-btn cu-figma-action-btn--dev-chip"
+                                title="Dev Mode"
+                                aria-label="Dev Mode. Tools and debug."
+                                onClick={switchToDevMode}
+                            >
+                                <span className="cu-figma-action-btn-text-stack cu-figma-action-btn-text-stack--dev-chip">
+                                    <span className="cu-figma-action-btn-title">Dev Mode</span>
+                                    <span className="cu-figma-action-btn-sub">Tools &amp; debug</span>
+                                </span>
+                            </button>
                         </div>
+                    </div>
 
-                        <div className="cu-menu-divider" />
+                    <div
+                        className="cu-controls-menu-search-dock"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="cu-controls-menu-search-inner">
+                            <span className="cu-controls-menu-search-icon" aria-hidden>
+                                <svg
+                                    xmlns="http://www.w3.org/2000/svg"
+                                    width="20"
+                                    height="20"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                >
+                                    <path
+                                        d="M11 19a8 8 0 100-16 8 8 0 000 16zm9 2l-4.35-4.35"
+                                        stroke="currentColor"
+                                        strokeWidth="2"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    />
+                                </svg>
+                            </span>
+                            <input
+                                id="cu-controls-menu-search"
+                                type="search"
+                                className="cu-controls-menu-search-input"
+                                placeholder="Search"
+                                value={controlsMenuSearch}
+                                onChange={(e) => setControlsMenuSearch(e.target.value)}
+                                autoComplete="off"
+                                aria-label="Search"
+                            />
+                        </div>
+                    </div>
+                </div>
+            )}
 
-                        <button className="cu-mode-switch-btn" onClick={switchToDevMode}>
-                            <span className="cu-mode-switch-icon">&#128736;</span>
-                            <span>Dev Mode</span>
-                        </button>
+            {isSettingsPanelOpen && (
+                <div
+                    id="cu-settings-dialog"
+                    className="cu-settings-frost"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="cu-settings-panel-title"
+                    aria-label="Settings"
+                    onClick={closeSettingsPanel}
+                >
+                    <header
+                        className="cu-settings-header-bar"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="cu-settings-header-inner">
+                            <h1 className="cu-settings-page-title" id="cu-settings-panel-title">
+                                Settings
+                            </h1>
+                            <button
+                                type="button"
+                                className="cu-hamburger cu-settings-header-hamburger"
+                                title="Back to quick actions"
+                                aria-label="Back to controls menu. Explore, Settings, and Dev Mode."
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    closeSettingsAndOpenControlsMenu();
+                                }}
+                            >
+                                <span></span>
+                                <span></span>
+                                <span></span>
+                            </button>
+                        </div>
+                    </header>
+
+                    <div
+                        className="cu-settings-frost-body"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <p className="cu-settings-page-lead">
+                            Find the setup that works best for you.
+                        </p>
+
+                        <div className="cu-settings-stack">
+                            <section
+                                className="cu-settings-card"
+                                aria-labelledby="cu-settings-grp-global"
+                            >
+                                <h2 className="cu-settings-card-title" id="cu-settings-grp-global">
+                                    Global
+                                </h2>
+                                <div className="cu-settings-card-rows">
+                                    <div className="cu-settings-item">
+                                        <div className="cu-settings-item-text">
+                                            <span className="cu-settings-item-label">High performance</span>
+                                            <span className="cu-settings-item-desc">
+                                                Sharper visuals, more GPU use
+                                            </span>
+                                        </div>
+                                        <div className="cu-settings-item-trail">
+                                            <SettingsSwitch
+                                                id="cu-settings-high-perf"
+                                                label="High performance graphics"
+                                                checked={settingsHighPerformance}
+                                                onChange={setSettingsHighPerformance}
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+                            </section>
+                        </div>
                     </div>
                 </div>
             )}
