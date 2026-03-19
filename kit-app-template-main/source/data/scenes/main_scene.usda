@@ -256,7 +256,7 @@ def Xform "World"
     }
 
     def "Skandinavium" (
-        prepend payload = @../Assets/Skandinavium/Skandinavium.usda@
+        prepend payload = @../Assets/Skandinavium/scandinavium_asset.usda@
     )
     {
         token visibility = "inherited"
@@ -264,58 +264,6 @@ def Xform "World"
         float3 xformOp:scale = (1, 1, 1)
         double3 xformOp:translate = (227.10403880764898, 711.8000106064842, 664.6782980643238)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-
-        over "SC_Landscape"
-        {
-            over "LANDSCAPE_NULL"
-            {
-                over "LS_Concrete_Plates_Light"
-                {
-                    matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (-3982.034424, 1521.398682, 435.086426, 1) )
-                }
-
-                over "LS_Concrete_Bricks_Light002"
-                {
-                    matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (-5641, 1588, 1233, 1) )
-                }
-
-                over "LS_Black_Bollards"
-                {
-                    matrix4d xformOp:transform = ( (-0.11039819271012075, 3.433767948928435e-17, -0.9938874378149365, 0), (-2.0069227184421392e-17, 1, 3.677809428791632e-17, 0), (0.9938874378149365, 2.4006787925958822e-17, -0.11039819271012075, 0), (-8626.178711, 1419.6976855720645, 5211.24169900001, 1) )
-                }
-            }
-        }
-
-        over "SC_Extension"
-        {
-            over "EXTENSION_NULL"
-            {
-                over "EXTFACADE_NULL"
-                {
-                    over "SC_Concrete_Extension_Stairs"
-                    {
-                        matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (-6296.406738, 2004.033813, 224.139648, 1) )
-                    }
-                }
-            }
-        }
-
-        over "SC_Context"
-        {
-            over "CONTEXT_NULL"
-            {
-                over "MT_PM_V56_Pinus_pinaster_01_003"
-                {
-                    uniform token subdivisionScheme = "none"
-                    token triangleSubdivisionRule = "catmullClark"
-                }
-            }
-        }
-
-        over "The_roof"
-        {
-            token visibility = "inherited"
-        }
     }
 
     def "Skandinavium_lights" (

@@ -137,6 +137,9 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         return () => { interactionActions.unregister('video.open'); };
     }, [interactionActions, ctrl.handlePlayVideo]);
 
+    // ── Viewport capture (rendered) state ──
+    const [viewportCaptureStatus, setViewportCaptureStatus] = useState<'idle' | 'capturing'>('idle');
+
     // ── Custom event handler (dispatches Kit events to all state setters) ──
     const events = useCustomEventHandler({
         setNavmeshActive: nav.setNavmeshActive,
@@ -156,6 +159,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         setLightCullingEnabled: ctrl.setLightCullingEnabled,
         setTileCullingEnabled: ctrl.setTileCullingEnabled,
         setActiveFixedCamera: env.setActiveFixedCamera,
+        setPlacedCameras: env.setPlacedCameras,
         setUiInteractionBoxes: ctrl.setUiInteractionBoxes,
         setInteractionPointDefs: nav.setInteractionPointDefs,
         setNpcTestActive: ctrl.setNpcTestActive,
@@ -187,6 +191,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         setVideoPlayerOpen: ctrl.setVideoPlayerOpen,
         setVideoPlayerConfig: ctrl.setVideoPlayerConfig,
         dispatchInteractionAction: interactionActions.dispatch,
+        setViewportCaptureStatus,
     });
 
     // Combined event handler (own + scene + child-registered handlers)
@@ -206,6 +211,12 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         ctrl.setUiInteractionBoxes(null);
         stream.handleSceneSwitch(sceneId);
     }, [ctrl, stream]);
+
+    // Merge static + placed cameras into a single list
+    const allFixedCameras = useMemo(
+        () => [...FIXED_CAMERAS, ...env.placedCameras],
+        [env.placedCameras],
+    );
 
     // Fixed camera needs controlMode
     const handleFixedCameraChange = useCallback(
@@ -290,6 +301,9 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onIncidentSizePresetChange={ctrl.setIncidentSizePreset}
                     incidentShape={ctrl.incidentShape}
                     onIncidentShapeChange={ctrl.setIncidentShape}
+                    cameraPlacementEnabled={ctrl.cameraPlacementEnabled}
+                    nextClickPlacesCamera={ctrl.nextClickPlacesCamera}
+                    onAddCameraClick={ctrl.handleAddCameraClick}
                 />
             )}
 
@@ -478,7 +492,13 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                             routeMeasureByRouteId={nav.routeMeasureByRouteId}
                             onRefreshRouteMeasure={nav.handleRefreshRouteMeasure}
                             onSceneSwitch={handleSceneSwitch}
-                            fixedCameras={FIXED_CAMERAS}
+                            fixedCameras={allFixedCameras}
+                            placedCameras={env.placedCameras}
+                            cameraPlacementEnabled={ctrl.cameraPlacementEnabled}
+                            onCameraPlacementToggle={ctrl.handleCameraPlacementToggle}
+                            onAddCameraClick={ctrl.handleAddCameraClick}
+                            nextClickPlacesCamera={ctrl.nextClickPlacesCamera}
+                            onRemovePlacedCamera={env.handleRemovePlacedCamera}
                             onOpenSeatWidget={() => nav.setSeatWidgetOpen(true)}
                             onOpenOsmNavigateWidget={() => nav.setOsmNavigateOpen(true)}
                             onOpenCameraPathfindingWidget={() => env.setCameraPathfindingWidgetOpen(true)}
@@ -504,6 +524,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                             onLightCullingToggle={ctrl.handleLightCullingToggle}
                             tileCullingEnabled={ctrl.tileCullingEnabled}
                             onTileCullingToggle={ctrl.handleTileCullingToggle}
+                            stadiumLodLight={ctrl.stadiumLodLight}
+                            onStadiumLodToggle={ctrl.handleStadiumLodToggle}
                             activeFixedCamera={env.activeFixedCamera}
                             onFixedCameraChange={handleFixedCameraChange}
                             cameraAreaCubesVisible={env.cameraAreaCubesVisible}
@@ -544,6 +566,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                             onSoundCostChange={env.handleSoundCostChange}
                             onOpenSoundCostWidget={() => env.setSoundCostWidgetOpen(true)}
                             onPlayVideo={ctrl.handlePlayVideo}
+                            viewportCaptureStatus={viewportCaptureStatus}
                         />
 
                         <JoystickWidget isVisible={stream.streamReady && ctrl.controlMode === 'joystick'} position="left" onJoystickChange={joystick.handleJoystickChange} />
@@ -594,13 +617,16 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onStreamFailed={stream.handleStreamFailed}
                     nextClickPlacesMarker={ctrl.nextClickPlacesMarker}
                     nextClickPlacesIncident={ctrl.nextClickPlacesIncident}
+                    nextClickPlacesCamera={ctrl.nextClickPlacesCamera}
                     osmNavigateActive={nav.osmNavigateOpen && !!nav.osmSelectedPoiId}
                     isBirdEye={env.currentCamera === 'bird_eye'}
                     incidentSizePreset={ctrl.incidentSizePreset}
                     incidentShape={ctrl.incidentShape}
                     onMarkerClickConsumed={ctrl.handleMarkerClickConsumed}
                     onIncidentClickConsumed={ctrl.handleIncidentClickConsumed}
+                    onCameraClickConsumed={ctrl.handleCameraClickConsumed}
                     pointClickEnabled={ctrl.controlMode === 'pointClick'}
+                    activeFixedCamera={env.activeFixedCamera}
                     onLoadingStatus={stream.setLoadingText}
                 />
             </div>

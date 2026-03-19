@@ -42,6 +42,7 @@ template_name = "omni.usd_viewer"
 "younite.usd_viewer_stage_core_extension" = { order = 950 }  # Depends on messaging_core
 "younite.payload_orchestrator_core_extension" = { order = 955 }  # Centralised payload/visibility queue
 "younite.usd_viewer_player_core_extension" = { order = 980 }  # Depends on stage_core
+"younite.lod_management_extension" = { order = 960 }  # Auto LOD variant switch based on camera view
 "younite.distance_culling_extension" = { order = 960 }  # Three-zone tile management via orchestrator
 "younite.usd_viewer_setup_extension" = { order = 1000 }  # Depends on all core extensions
 "younite.scene_switch_extension" = { order = 1100 }
@@ -62,6 +63,8 @@ template_name = "omni.usd_viewer"
 "younite.light_culling_extension" = { order = 1200 }
 "younite.osm_navigation_extension" = { order = 1210 }
 "younite.video_extension" = { order = 1200 }
+"younite.camera_placement_extension" = { order = 1200 }
+"younite.viewport_capture_extension" = { order = 1200 }
 "omni.kit.livestream.app" = {}  # Livestream extension
 "omni.kit.livestream.webrtc" = {}  # WebRTC streaming server
 "omni.kit.livestream.messaging" = {}  # Messaging bridge (used only to forward customEvent)

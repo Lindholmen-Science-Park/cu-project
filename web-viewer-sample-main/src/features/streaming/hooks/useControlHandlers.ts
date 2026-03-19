@@ -19,6 +19,7 @@ export function useControlHandlers() {
     const [maintenanceBotsActive, setMaintenanceBotsActive] = useState(false);
     const [lightCullingEnabled, setLightCullingEnabled] = useState(false);
     const [tileCullingEnabled, setTileCullingEnabled] = useState(false);
+    const [stadiumLodLight, setStadiumLodLight] = useState(false);
     const [uiInteractionBoxes, setUiInteractionBoxes] = useState<UiInteractionBoxesUpdate | null>(null);
     const [triggerZoneNotification, setTriggerZoneNotification] = useState<{ message: string; zoneType: string } | null>(null);
     const triggerZoneTimerRef = useRef<number | null>(null);
@@ -27,6 +28,8 @@ export function useControlHandlers() {
     const [videoPlayerOpen, setVideoPlayerOpen] = useState(false);
     const [videoPlayerConfig, setVideoPlayerConfig] = useState<VideoConfig | null>(null);
     const [videoList, setVideoList] = useState<VideoConfig[]>([]);
+    const [cameraPlacementEnabled, setCameraPlacementEnabled] = useState(false);
+    const [nextClickPlacesCamera, setNextClickPlacesCamera] = useState(false);
 
     const handleControlModeChange = useCallback((mode: ControlMode) => {
         if (mode === controlMode) return;
@@ -106,6 +109,12 @@ export function useControlHandlers() {
         sendMessage('tileCullingToggle', { enabled: newState });
     }, [tileCullingEnabled]);
 
+    const handleStadiumLodToggle = useCallback(() => {
+        const newLod = stadiumLodLight ? 'full' : 'light';
+        setStadiumLodLight(!stadiumLodLight);
+        sendMessage('stadiumLodToggle', { lod: newLod });
+    }, [stadiumLodLight]);
+
     const handleMaintenanceBotsToggle = useCallback(() => {
         if (maintenanceBotsActive) {
             setMaintenanceBotsActive(false);
@@ -115,6 +124,16 @@ export function useControlHandlers() {
             sendMessage('maintenanceBotSpawn', {});
         }
     }, [maintenanceBotsActive]);
+
+    const handleCameraPlacementToggle = useCallback(() => {
+        const newState = !cameraPlacementEnabled;
+        setCameraPlacementEnabled(newState);
+        if (!newState) setNextClickPlacesCamera(false);
+        sendMessage('cameraPlacementToggle', { enabled: newState });
+    }, [cameraPlacementEnabled]);
+
+    const handleAddCameraClick = useCallback(() => { setNextClickPlacesCamera(true); }, []);
+    const handleCameraClickConsumed = useCallback(() => { setNextClickPlacesCamera(false); }, []);
 
     const handlePlayVideo = useCallback((video?: VideoConfig) => {
         const target = video || videoList[0];
@@ -154,6 +173,7 @@ export function useControlHandlers() {
         npcTestActive, setNpcTestActive,
         lightCullingEnabled, setLightCullingEnabled,
         tileCullingEnabled, setTileCullingEnabled,
+        stadiumLodLight, setStadiumLodLight,
         maintenanceBotsActive, setMaintenanceBotsActive,
         uiInteractionBoxes, setUiInteractionBoxes,
         triggerZoneNotification, setTriggerZoneNotification,
@@ -163,14 +183,18 @@ export function useControlHandlers() {
         videoPlayerOpen, setVideoPlayerOpen,
         videoPlayerConfig, setVideoPlayerConfig,
         videoList, setVideoList,
+        cameraPlacementEnabled, nextClickPlacesCamera,
         // Handlers
         handleControlModeChange,
         handleMarkerPlacementToggle, handleIncidentPlacementToggle,
+        handleCameraPlacementToggle,
         handleAddMarkerClick, handleMarkerClickConsumed,
         handleAddIncidentClick, handleIncidentClickConsumed,
+        handleAddCameraClick, handleCameraClickConsumed,
         handlePoiMarkersToggle, handlePeopleToggle,
         handleLightCullingToggle,
         handleTileCullingToggle,
+        handleStadiumLodToggle,
         handleNpcTestToggle, handleMaintenanceBotsToggle,
         handlePlayVideo, handleVideoClose, handleVideoComplete,
         cleanupTimers,

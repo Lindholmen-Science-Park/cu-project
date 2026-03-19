@@ -10,9 +10,19 @@
  * its affiliates is strictly prohibited.
  */
 
-import React, { useState } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useAppMode } from '../../context/AppModeContext';
+import { sendMessage } from '../streaming/streamConstants';
 import './UIControls.css';
+
+const LENS_PRESETS = [
+    { label: 'Wide', focalLength: 8 },
+    { label: 'Normal', focalLength: 24 },
+    { label: 'Zoom', focalLength: 50 },
+    { label: 'Tele', focalLength: 100 },
+] as const;
+
+const ZOOM_STEP = 4;
 
 export type CameraType = 'first_person' | 'bird_eye';
 export type PhysicsState = 'disabled' | 'enabled';
@@ -145,6 +155,9 @@ export interface UIControlsProps {
     // Tile Culling
     tileCullingEnabled: boolean;
     onTileCullingToggle: () => void;
+    // Stadium LOD
+    stadiumLodLight: boolean;
+    onStadiumLodToggle: () => void;
     // Fixed (scene) camera view — watch-only, no movement. null = off.
     activeFixedCamera: string | null;
     onFixedCameraChange: (cameraId: string | null) => void;
@@ -198,6 +211,15 @@ export interface UIControlsProps {
     onCameraDepthClear?: () => void;
     onCameraDepthTogglePoints?: (visible: boolean) => void;
     onCameraDepthToggleAreas?: (visible: boolean) => void;
+    // Camera placement
+    placedCameras?: { id: string; label: string }[];
+    cameraPlacementEnabled?: boolean;
+    onCameraPlacementToggle?: () => void;
+    onAddCameraClick?: () => void;
+    nextClickPlacesCamera?: boolean;
+    onRemovePlacedCamera?: (cameraId: string) => void;
+    // Viewport capture
+    viewportCaptureStatus?: 'idle' | 'capturing';
 }
 
 const DEFAULT_SCENES: { id: string; label: string }[] = [
@@ -262,6 +284,8 @@ const UIControls: React.FC<UIControlsProps> = ({
     onLightCullingToggle,
     tileCullingEnabled,
     onTileCullingToggle,
+    stadiumLodLight,
+    onStadiumLodToggle,
     activeFixedCamera,
     onFixedCameraChange,
     fixedCameras = [],
@@ -298,13 +322,65 @@ const UIControls: React.FC<UIControlsProps> = ({
     onCameraDepthTogglePoints,
     onCameraDepthToggleAreas,
     onPlayVideo,
+    placedCameras = [],
+    cameraPlacementEnabled = false,
+    onCameraPlacementToggle,
+    onRemovePlacedCamera,
+    viewportCaptureStatus = 'idle',
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [activeSubmenu, setActiveSubmenu] = useState<string | null>(null);
     const [movementSpeed, setMovementSpeed] = useState(1.0);
     const [isChatOpen, setIsChatOpen] = useState(false);
+    const [capturePopupOpen, setCapturePopupOpen] = useState(false);
+    const [currentFocalLength, setCurrentFocalLength] = useState(12);
     const { setMode } = useAppMode();
     const scenes = availableScenes?.length ? availableScenes : DEFAULT_SCENES;
+
+    const isPlacedCamera = !!(activeFixedCamera && activeFixedCamera.startsWith('placed_cam_'));
+    const prevCameraRef = useRef(activeFixedCamera);
+    useEffect(() => {
+        if (activeFixedCamera !== prevCameraRef.current) {
+            prevCameraRef.current = activeFixedCamera;
+            if (activeFixedCamera && activeFixedCamera.startsWith('placed_cam_')) {
+                setCurrentFocalLength(12);
+            }
+        }
+    }, [activeFixedCamera]);
+
+    const handleLensChange = useCallback((focalLength: number) => {
+        const clamped = Math.max(4, Math.min(200, focalLength));
+        setCurrentFocalLength(clamped);
+        if (activeFixedCamera) {
+            sendMessage('placedCameraLens', { cameraId: activeFixedCamera, focalLength: clamped });
+        }
+    }, [activeFixedCamera]);
+
+    const doSnapshotCapture = useCallback((filePrefix = 'snapshot') => {
+        const video = document.getElementById('remote-video') as HTMLVideoElement | null;
+        if (!video || video.readyState < 2) return;
+        const canvas = document.createElement('canvas');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.drawImage(video, 0, 0);
+        const link = document.createElement('a');
+        link.download = `${filePrefix}_${new Date().toISOString().replace(/[:.]/g, '-')}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+    }, []);
+
+    const doRenderedCapture = useCallback(() => {
+        sendMessage('viewportCaptureRequest', { format: 'jpeg' });
+    }, []);
+
+    useEffect(() => {
+        if (!capturePopupOpen) return;
+        const close = () => setCapturePopupOpen(false);
+        const timer = setTimeout(() => document.addEventListener('pointerdown', close, { once: true }), 0);
+        return () => { clearTimeout(timer); document.removeEventListener('pointerdown', close); };
+    }, [capturePopupOpen]);
 
     const toggleMenu = () => {
         const next = !isMenuOpen;
@@ -406,6 +482,48 @@ const UIControls: React.FC<UIControlsProps> = ({
                                 <button className={`control-mode-btn ${activeFixedCamera === 'camera_main_entrance_entry' ? 'active' : ''}`} onClick={() => { onFixedCameraChange('camera_main_entrance_entry'); setIsMenuOpen(false); setActiveSubmenu(null); }}>Main Entry</button>
                             </div>
                             <p className="controls-menu-hint">Watch from a fixed camera. Use Prev / Next bar to cycle.</p>
+
+                            {/* Placed cameras */}
+                            {placedCameras.length > 0 && (<>
+                                <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Placed Cameras</h4>
+                                <div className="control-mode-toggle" style={{ flexDirection: 'column', gap: 4 }}>
+                                    {placedCameras.map((cam) => (
+                                        <div key={cam.id} style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                                            <button
+                                                className={`control-mode-btn ${activeFixedCamera === cam.id ? 'active' : ''}`}
+                                                style={{ flex: 1 }}
+                                                onClick={() => { onFixedCameraChange(activeFixedCamera === cam.id ? null : cam.id); setIsMenuOpen(false); setActiveSubmenu(null); }}
+                                            >
+                                                {cam.label}
+                                            </button>
+                                            {onRemovePlacedCamera && (
+                                                <button
+                                                    className="control-mode-btn"
+                                                    style={{ flex: 'none', padding: '4px 8px', fontSize: 12, color: '#ff5555' }}
+                                                    onClick={() => { onRemovePlacedCamera(cam.id); }}
+                                                    title="Remove camera"
+                                                >
+                                                    X
+                                                </button>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+                                <p className="controls-menu-hint">Drag to rotate when viewing a placed camera.</p>
+                            </>)}
+
+                            {/* Camera placement toggle */}
+                            {onCameraPlacementToggle && (
+                                <div style={{ marginTop: 10 }}>
+                                    <button
+                                        className={`controls-menu-button ${cameraPlacementEnabled ? 'active' : ''}`}
+                                        onClick={() => { onCameraPlacementToggle(); setIsMenuOpen(false); setActiveSubmenu(null); }}
+                                    >
+                                        <div className="controls-button-icon">{cameraPlacementEnabled ? '📹' : '📷'}</div>
+                                        <span>{cameraPlacementEnabled ? 'Disable Camera Placement' : 'Enable Camera Placement'}</span>
+                                    </button>
+                                </div>
+                            )}
 
                             <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Camera Data Visualization</h4>
                             <div className="control-mode-toggle">
@@ -627,6 +745,9 @@ const UIControls: React.FC<UIControlsProps> = ({
                                 <button className={`controls-menu-button ${tileCullingEnabled ? 'active' : ''}`} onClick={() => { onTileCullingToggle(); setIsMenuOpen(false); setActiveSubmenu(null); }}>
                                     <div className="controls-button-icon">{tileCullingEnabled ? '🏙️' : '🏗️'}</div><span>{tileCullingEnabled ? 'Disable Tile Culling' : 'Enable Tile Culling'}</span>
                                 </button>
+                                <button className={`controls-menu-button ${stadiumLodLight ? 'active' : ''}`} onClick={() => { onStadiumLodToggle(); setIsMenuOpen(false); setActiveSubmenu(null); }}>
+                                    <div className="controls-button-icon">{stadiumLodLight ? '🏟️' : '🏠'}</div><span>{stadiumLodLight ? 'Stadium: Full Detail' : 'Stadium: Light LOD'}</span>
+                                </button>
                                 <button className={`controls-menu-button ${npcTestActive ? 'active' : ''}`} onClick={() => { onNpcTestToggle(); setIsMenuOpen(false); setActiveSubmenu(null); }}>
                                     <div className="controls-button-icon">{npcTestActive ? '⏹️' : '🚶'}</div><span>{npcTestActive ? 'Stop NPC' : 'Start NPC Walk'}</span>
                                 </button>
@@ -661,6 +782,21 @@ const UIControls: React.FC<UIControlsProps> = ({
                                     <div className="controls-button-icon">💬</div><span>{isChatOpen ? 'Close AI Chat' : 'Open AI Chat'}</span>
                                 </button>
                             </div>
+                            <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Viewport Capture</h4>
+                            <div className="controls-menu-buttons">
+                                <button className="controls-menu-button" onClick={() => { doSnapshotCapture('snapshot'); setIsMenuOpen(false); setActiveSubmenu(null); }}>
+                                    <div className="controls-button-icon">📷</div><span>Snapshot</span>
+                                </button>
+                                <button
+                                    className={`controls-menu-button ${viewportCaptureStatus === 'capturing' ? 'active' : ''}`}
+                                    disabled={viewportCaptureStatus === 'capturing'}
+                                    onClick={() => { doRenderedCapture(); setIsMenuOpen(false); setActiveSubmenu(null); }}
+                                >
+                                    <div className="controls-button-icon">{viewportCaptureStatus === 'capturing' ? '⏳' : '🎨'}</div>
+                                    <span>{viewportCaptureStatus === 'capturing' ? 'Rendering...' : 'Rendered'}</span>
+                                </button>
+                            </div>
+                            <p className="controls-menu-hint">Snapshot: instant stream frame. Rendered: full GPU quality from Kit.</p>
 
                             {onCameraDepthCapture && (<>
                                 <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Camera Depth Capture</h4>
@@ -766,6 +902,102 @@ const UIControls: React.FC<UIControlsProps> = ({
                     >
                         Back to first person
                     </button>
+                </div>
+            )}
+
+            {/* Lens controls — shown below the camera bar when viewing a placed camera */}
+            {isPlacedCamera && (
+                <div className="fixed-camera-bar" style={{ top: 'auto', bottom: 60, gap: 6 }}>
+                    <button
+                        type="button"
+                        className="fixed-camera-bar-btn"
+                        onClick={() => handleLensChange(currentFocalLength - ZOOM_STEP)}
+                        title="Zoom out (wider)"
+                        style={{ fontWeight: 700, fontSize: 16, padding: '4px 12px' }}
+                    >
+                        &minus;
+                    </button>
+                    {LENS_PRESETS.map((p) => (
+                        <button
+                            key={p.label}
+                            type="button"
+                            className={`fixed-camera-bar-btn ${currentFocalLength === p.focalLength ? 'active' : ''}`}
+                            onClick={() => handleLensChange(p.focalLength)}
+                            title={`${p.focalLength}mm`}
+                        >
+                            {p.label}
+                        </button>
+                    ))}
+                    <button
+                        type="button"
+                        className="fixed-camera-bar-btn"
+                        onClick={() => handleLensChange(currentFocalLength + ZOOM_STEP)}
+                        title="Zoom in (tighter)"
+                        style={{ fontWeight: 700, fontSize: 16, padding: '4px 12px' }}
+                    >
+                        +
+                    </button>
+                    <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', minWidth: 44, textAlign: 'center' }}>
+                        {currentFocalLength}mm
+                    </span>
+                    <div style={{ width: 1, height: 20, background: 'rgba(255,255,255,0.2)', margin: '0 2px' }} />
+                    <div style={{ position: 'relative' }}>
+                        <button
+                            type="button"
+                            className={`fixed-camera-bar-btn ${capturePopupOpen ? 'active' : ''}`}
+                            onClick={() => setCapturePopupOpen(prev => !prev)}
+                            title="Capture viewport"
+                            style={{ padding: '4px 12px' }}
+                        >
+                            {viewportCaptureStatus === 'capturing' ? '⏳' : '📸'} Capture
+                        </button>
+                        {capturePopupOpen && (
+                            <div
+                                onPointerDown={(e) => e.stopPropagation()}
+                                style={{
+                                    position: 'absolute', bottom: '100%', left: '50%', transform: 'translateX(-50%)',
+                                    marginBottom: 8, display: 'flex', gap: 4, padding: 6,
+                                    background: 'rgba(0,0,0,0.9)', borderRadius: 10, border: '1px solid rgba(255,255,255,0.2)',
+                                    backdropFilter: 'blur(12px)', boxShadow: '0 8px 24px rgba(0,0,0,0.6)', whiteSpace: 'nowrap',
+                                }}
+                            >
+                                <button
+                                    type="button"
+                                    className="fixed-camera-bar-btn"
+                                    style={{ padding: '6px 14px', fontSize: 13 }}
+                                    onClick={() => {
+                                        const camLabel = placedCameras.find(c => c.id === activeFixedCamera)?.label ?? 'camera';
+                                        doSnapshotCapture(`${camLabel}_${currentFocalLength}mm`);
+                                        setCapturePopupOpen(false);
+                                    }}
+                                    title="Instant capture from stream"
+                                >
+                                    📷 Snapshot
+                                </button>
+                                <button
+                                    type="button"
+                                    className="fixed-camera-bar-btn"
+                                    style={{ padding: '6px 14px', fontSize: 13 }}
+                                    disabled={viewportCaptureStatus === 'capturing'}
+                                    onClick={() => { doRenderedCapture(); setCapturePopupOpen(false); }}
+                                    title="Full GPU quality from Kit"
+                                >
+                                    {viewportCaptureStatus === 'capturing' ? '⏳ Rendering...' : '🎨 Rendered'}
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                    {onRemovePlacedCamera && activeFixedCamera && (
+                        <button
+                            type="button"
+                            className="fixed-camera-bar-btn"
+                            onClick={() => { onRemovePlacedCamera(activeFixedCamera); onFixedCameraChange(null); }}
+                            title="Remove this camera"
+                            style={{ color: '#ff5555', fontWeight: 600, padding: '4px 12px' }}
+                        >
+                            Remove
+                        </button>
+                    )}
                 </div>
             )}
 

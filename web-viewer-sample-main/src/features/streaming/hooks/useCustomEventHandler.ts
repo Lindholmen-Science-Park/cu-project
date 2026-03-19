@@ -23,6 +23,7 @@ export interface EventStateSetters {
     setLightCullingEnabled: React.Dispatch<React.SetStateAction<boolean>>;
     setTileCullingEnabled: React.Dispatch<React.SetStateAction<boolean>>;
     setActiveFixedCamera: React.Dispatch<React.SetStateAction<string | null>>;
+    setPlacedCameras: React.Dispatch<React.SetStateAction<{ id: string; label: string; primPath?: string }[]>>;
     setUiInteractionBoxes: React.Dispatch<React.SetStateAction<UiInteractionBoxesUpdate | null>>;
     setInteractionPointDefs: React.Dispatch<React.SetStateAction<InteractionPointDef[]>>;
     setNpcTestActive: React.Dispatch<React.SetStateAction<boolean>>;
@@ -54,6 +55,7 @@ export interface EventStateSetters {
     setVideoPlayerOpen: React.Dispatch<React.SetStateAction<boolean>>;
     setVideoPlayerConfig: React.Dispatch<React.SetStateAction<VideoConfig | null>>;
     dispatchInteractionAction?: (interactableId: string, action: string, payload: any) => boolean;
+    setViewportCaptureStatus: React.Dispatch<React.SetStateAction<'idle' | 'capturing'>>;
 }
 
 export function useCustomEventHandler(setters: EventStateSetters) {
@@ -80,6 +82,8 @@ export function useCustomEventHandler(setters: EventStateSetters) {
         setVideoPlayerOpen,
         setVideoPlayerConfig,
         dispatchInteractionAction,
+        setPlacedCameras,
+        setViewportCaptureStatus,
     } = setters;
 
     const customEventHandlersRef = useRef<Array<(event: any) => void>>([]);
@@ -287,6 +291,14 @@ export function useCustomEventHandler(setters: EventStateSetters) {
         if (event.event_type === 'fixedCameraStatus') {
             const p = event.payload || {};
             setActiveFixedCamera(p.active === true && p.cameraId ? p.cameraId : null);
+        }
+
+        if (event.event_type === 'placedCamerasSync') {
+            const p = event.payload || {};
+            const cameras: { id: string; label: string; primPath?: string }[] = Array.isArray(p.cameras)
+                ? p.cameras.map((c: any) => ({ id: String(c.id || ''), label: String(c.label || c.id || ''), primPath: c.primPath ? String(c.primPath) : undefined }))
+                : [];
+            setPlacedCameras(cameras);
         }
 
         if (event.event_type === 'cameraDataVisualizationStats') {
@@ -555,6 +567,29 @@ export function useCustomEventHandler(setters: EventStateSetters) {
             } catch {}
         }
 
+        if (event.event_type === 'viewportCaptureResult') {
+            const p = event.payload || {};
+            const status = String(p.status || '');
+            if (status === 'capturing') {
+                setViewportCaptureStatus('capturing');
+            } else if (status === 'ready') {
+                const port = Number(p.port);
+                const captureId = String(p.captureId || '');
+                const filename = String(p.filename || 'capture.jpg');
+                const host = window.location.hostname || '127.0.0.1';
+                const url = `http://${host}:${port}/${captureId}`;
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = filename;
+                link.click();
+                setViewportCaptureStatus('idle');
+                console.log(`[viewport_capture] Downloading rendered capture ${p.width}x${p.height} from ${url}`);
+            } else if (status === 'error') {
+                console.error(`[viewport_capture] Error: ${p.error}`);
+                setViewportCaptureStatus('idle');
+            }
+        }
+
         // Spatial trigger fired (Kit -> web)
         if (event.event_type === 'interactionPointTriggered') {
             try {
@@ -611,7 +646,8 @@ export function useCustomEventHandler(setters: EventStateSetters) {
         setTriggerZoneNotification, triggerZoneTimerRef,
         sceneLoadingRef, navigationSpotsRef,
         setVideoList, setVideoPlayerOpen, setVideoPlayerConfig,
-        dispatchInteractionAction,
+        dispatchInteractionAction, setPlacedCameras,
+        setViewportCaptureStatus,
     ]);
 
     /** Register a child event handler (e.g. ChatWidget). Deduped by identity. */

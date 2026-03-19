@@ -11,6 +11,9 @@ interface PlacementButtonsProps {
     onIncidentSizePresetChange: (preset: '1x1' | '2x2' | '2x1') => void;
     incidentShape: 'cube' | 'cone' | 'torus';
     onIncidentShapeChange: (shape: 'cube' | 'cone' | 'torus') => void;
+    cameraPlacementEnabled?: boolean;
+    nextClickPlacesCamera?: boolean;
+    onAddCameraClick?: () => void;
 }
 
 const INCIDENT_SIZES = [['1x1', '1\u00D71m'], ['2x2', '2\u00D72m'], ['2x1', '2\u00D71m']] as const;
@@ -21,8 +24,9 @@ const PlacementButtons: React.FC<PlacementButtonsProps> = ({
     incidentPlacementEnabled, nextClickPlacesIncident, onAddIncidentClick,
     incidentSizePreset, onIncidentSizePresetChange,
     incidentShape, onIncidentShapeChange,
+    cameraPlacementEnabled = false, nextClickPlacesCamera = false, onAddCameraClick,
 }) => {
-    if (!markerPlacementEnabled && !incidentPlacementEnabled) return null;
+    if (!markerPlacementEnabled && !incidentPlacementEnabled && !cameraPlacementEnabled) return null;
 
     return (
         <div style={{
@@ -124,6 +128,27 @@ const PlacementButtons: React.FC<PlacementButtonsProps> = ({
                         ))}
                     </div>
                 </div>
+            )}
+            {cameraPlacementEnabled && onAddCameraClick && (
+                <button
+                    type="button"
+                    onClick={onAddCameraClick}
+                    style={{
+                        padding: '10px 18px',
+                        fontSize: 14,
+                        fontWeight: 600,
+                        color: '#fff',
+                        backgroundColor: nextClickPlacesCamera ? 'rgba(0, 120, 215, 0.85)' : 'rgba(0, 0, 0, 0.85)',
+                        border: nextClickPlacesCamera ? '2px solid #0078d7' : '1px solid rgba(100,180,255,0.5)',
+                        borderRadius: 10,
+                        cursor: 'pointer',
+                        backdropFilter: 'blur(12px)',
+                        boxShadow: nextClickPlacesCamera ? '0 0 16px rgba(0,120,215,0.5)' : '0 4px 16px rgba(0,0,0,0.4)',
+                        transition: 'all 0.2s ease',
+                    }}
+                >
+                    {nextClickPlacesCamera ? 'Click to place camera' : 'Add camera'}
+                </button>
             )}
         </div>
     );
