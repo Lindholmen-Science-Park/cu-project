@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import { useAppMode } from '../../context/AppModeContext';
 import { CloudSunIcon, CloudRainIcon, CloudFogIcon } from './WeatherIcons';
+import trackSvg from './figma-export-icons/Track.svg';
+import sunHorizonSvg from './figma-export-icons/SunHorizon.svg';
+import moonStarsSvg from './figma-export-icons/MoonStars.svg';
 import './CUControls.css';
 
 interface CUControlsProps {
@@ -9,13 +12,23 @@ interface CUControlsProps {
 }
 
 type WeatherOption = 'sun' | 'rain' | 'fog';
-type TimeOfDayOption = 'morning' | 'day' | 'evening';
+
+const MINUTES_PER_DAY = 24 * 60;
+
+/** 0 … 1439 → "HH:MM" (24 h) */
+function formatClockFromMinutes(totalMinutes: number): string {
+    const m = Math.max(0, Math.min(MINUTES_PER_DAY - 1, Math.round(totalMinutes)));
+    const h = Math.floor(m / 60);
+    const min = m % 60;
+    return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+}
 
 const CUControls: React.FC<CUControlsProps> = ({ isVisible, isViewer }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isPeopleOpen, setIsPeopleOpen] = useState(false);
     const [selectedWeather, setSelectedWeather] = useState<WeatherOption>('sun');
-    const [timeOfDay, setTimeOfDay] = useState<TimeOfDayOption>('day');
+    /** Minutes from midnight (0 = 00:00, default noon — Figma time-of-day slider) */
+    const [timeOfDayMinutes, setTimeOfDayMinutes] = useState(12 * 60);
     const { setMode } = useAppMode();
 
     if (!isVisible || isViewer) {
@@ -127,34 +140,73 @@ const CUControls: React.FC<CUControlsProps> = ({ isVisible, isViewer }) => {
                                     </span>
                                 </button>
                             </div>
-                            {/* Time of the day — segmented control (Figma) */}
+                            {/* Time of the day — timeline + thumb (Figma 5721-7131 style) */}
                             <div className="cu-weather-time-block">
                                 <span className="cu-weather-sublabel" id="cu-time-of-day-label">
                                     Time of the day
                                 </span>
                                 <div
-                                    className="cu-time-pills"
-                                    role="radiogroup"
+                                    className="cu-time-slider-block"
+                                    role="group"
                                     aria-labelledby="cu-time-of-day-label"
                                 >
-                                    {(
-                                        [
-                                            { id: 'morning' as const, label: 'Morning' },
-                                            { id: 'day' as const, label: 'Day' },
-                                            { id: 'evening' as const, label: 'Evening' },
-                                        ] as const
-                                    ).map(({ id, label }) => (
-                                        <button
-                                            key={id}
-                                            type="button"
-                                            role="radio"
-                                            className={`cu-time-pill ${timeOfDay === id ? 'active' : ''}`}
-                                            aria-checked={timeOfDay === id}
-                                            onClick={() => setTimeOfDay(id)}
-                                        >
-                                            {label}
-                                        </button>
-                                    ))}
+                                    <div className="cu-time-slider-row">
+                                        <div className="cu-time-slider-rail">
+                                            <img
+                                                className="cu-time-slider-end-icon"
+                                                src={sunHorizonSvg}
+                                                alt=""
+                                                width={28}
+                                                height={28}
+                                                draggable={false}
+                                                aria-hidden
+                                            />
+                                            <div className="cu-time-slider-track-wrap">
+                                                <img
+                                                    className="cu-time-slider-track-img"
+                                                    src={trackSvg}
+                                                    alt=""
+                                                    draggable={false}
+                                                    aria-hidden
+                                                />
+                                                <input
+                                                    id="cu-time-of-day-slider"
+                                                    type="range"
+                                                    className="cu-time-slider"
+                                                    min={0}
+                                                    max={MINUTES_PER_DAY - 1}
+                                                    step={1}
+                                                    value={timeOfDayMinutes}
+                                                    onChange={(e) =>
+                                                        setTimeOfDayMinutes(Number(e.target.value))
+                                                    }
+                                                    aria-label="Time of day"
+                                                    aria-valuemin={0}
+                                                    aria-valuemax={MINUTES_PER_DAY - 1}
+                                                    aria-valuenow={timeOfDayMinutes}
+                                                    aria-valuetext={formatClockFromMinutes(
+                                                        timeOfDayMinutes
+                                                    )}
+                                                />
+                                            </div>
+                                            <img
+                                                className="cu-time-slider-end-icon"
+                                                src={moonStarsSvg}
+                                                alt=""
+                                                width={28}
+                                                height={28}
+                                                draggable={false}
+                                                aria-hidden
+                                            />
+                                        </div>
+                                    </div>
+                                    <div className="cu-time-slider-ticks" aria-hidden>
+                                        <span>00:00</span>
+                                        <span>06:00</span>
+                                        <span>12:00</span>
+                                        <span>18:00</span>
+                                        <span>23:59</span>
+                                    </div>
                                 </div>
                             </div>
                         </div>

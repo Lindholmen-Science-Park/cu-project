@@ -277,56 +277,172 @@
     margin: 0;
 }
 
-/* Aika-osio: label + pillit — 16px gap kuten kortissa */
+/* Aika-osio: label + kellonaika + aikajana (Figma 5721-7131) */
 .cu-weather-time-block {
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 16px;
+    gap: 4px;
     width: 100%;
 }
 
-.cu-time-pills {
+.cu-time-slider-block {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    width: 100%;
+}
+
+.cu-time-slider-row {
+    padding: 0;
+    width: 100%;
+}
+
+/* Figma 5721-7131: Sun (day) | Track.svg | Moon (night) */
+.cu-time-slider-rail {
     display: flex;
     flex-direction: row;
-    flex-wrap: nowrap;
-    gap: 8px;
+    align-items: center;
+    gap: 6px;
     width: 100%;
 }
 
-.cu-time-pill {
+.cu-time-slider-end-icon {
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    display: block;
+    object-fit: contain;
+    pointer-events: none;
+    user-select: none;
+}
+
+.cu-time-slider-track-wrap {
+    position: relative;
     flex: 1 1 0;
     min-width: 0;
-    box-sizing: border-box;
     height: 40px;
-    padding: 0 10px;
-    border-radius: 80px;
-    border: 1px solid var(--Dark-Purple, #351A84);
-    background: rgba(234, 231, 229, 0.70);
-    color: var(--Dark-Purple, #351A84);
-    font-family: Lexend, sans-serif;
-    font-size: 13px;
-    font-weight: 500;
-    line-height: 1.2;
+    display: flex;
+    align-items: center;
+}
+
+/* Track.svg — 254×6 #F6F6F6 rx3, stretched full width */
+.cu-time-slider-track-img {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 100%;
+    height: 6px;
+    object-fit: fill;
+    pointer-events: none;
+    user-select: none;
+    border-radius: 3px;
+}
+
+/* Range: transparent track so Figma track shows; thumb on top */
+.cu-time-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: 40px;
+    margin: 0;
+    background: transparent;
     cursor: pointer;
-    box-shadow: 0 3px 7px 0 rgba(0, 0, 0, 0.12);
-    backdrop-filter: blur(10px);
-    transition: background 0.2s, color 0.2s, transform 0.2s;
 }
 
-.cu-time-pill:hover {
-    background: #eeeeee;
-    transform: scale(1.02);
+.cu-time-slider:focus {
+    outline: none;
 }
 
-.cu-time-pill:active {
-    transform: scale(0.98);
+.cu-time-slider:focus-visible {
+    outline: 2px solid var(--Medium-Purple, #5421cc);
+    outline-offset: 4px;
+    border-radius: 8px;
 }
 
-.cu-time-pill.active {
-    background: var(--cta-small-round-outlined-bg-pressed, #351A84);
-    color: #fff;
-    border-color: var(--Dark-Purple, #351A84);
+/* WebKit track — invisible; visual track is Track.svg */
+.cu-time-slider::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 3px;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+}
+
+.cu-time-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 26px;
+    height: 26px;
+    margin-top: -10px;
+    border: none;
+    border-radius: 40px;
+    background: var(--Medium-Purple, #5421cc);
+    box-shadow: 0 4px 4px 0 rgba(0, 0, 0, 0.25);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.cu-time-slider:hover::-webkit-slider-thumb {
+    transform: scale(1.06);
+}
+
+.cu-time-slider:active::-webkit-slider-thumb {
+    transform: scale(0.96);
+}
+
+/* Firefox */
+.cu-time-slider::-moz-range-track {
+    height: 6px;
+    border-radius: 3px;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+}
+
+.cu-time-slider::-moz-range-thumb {
+    width: 26px;
+    height: 26px;
+    border: none;
+    border-radius: 40px;
+    background: var(--Medium-Purple, #5421cc);
+    box-shadow: 0 4px 4px 0 rgba(0, 0, 0, 0.25);
+    transition: transform 0.15s ease;
+}
+
+.cu-time-slider:hover::-moz-range-thumb {
+    transform: scale(1.06);
+}
+
+/* Tick labels — Medium-Default / Text CTA Xsmall, linjassa Figma 256px-riman kanssa */
+.cu-time-slider-ticks {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    box-sizing: border-box;
+    width: 256px;
+    max-width: 100%;
+    margin-inline: auto;
+    padding: 0;
+    user-select: none;
+    pointer-events: none;
+    color: var(--Dark-Purple, #351a84);
+    text-align: center;
+    font-family: Lexend, sans-serif;
+    font-size: 14px;
+    font-style: normal;
+    font-weight: 600;
+    line-height: 110%;
+}
+
+.cu-time-slider-ticks span {
+    flex: 0 1 auto;
+    min-width: 0;
+    text-align: center;
 }
 
 /* Small_round_outlined_CTA – weather option buttons (pyöreä, suurennettu) */
