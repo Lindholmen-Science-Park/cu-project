@@ -90,11 +90,19 @@ The overlay shows a "Loading" label while the screen is solid black.
 
 Routes incoming web/chat events to `CameraService`. For view switches and FP entry, orchestrates async steps and dispatches `viewTransitionReady` when the scene is ready.
 
-**`_async_non_fp_view_switch`** — calls `switch_camera_view` (synchronous), awaits LOD predicate, yields one update tick for stream settling, then dispatches `viewTransitionReady`.
+**`_async_non_fp_view_switch`** — calls `switch_camera_view` (synchronous), awaits LOD predicate, waits `_STREAM_SETTLE_FRAMES` render frames, then dispatches `viewTransitionReady`.
 
-**`_async_first_person_enter`** — serialized via `asyncio.Lock`. Applies FP view type, awaits LOD predicate (`full` variant), awaits navmesh bake (first time only via `first_person_navmesh_bridge`), teleports, yields one update tick, then dispatches `viewTransitionReady`.
+**`_async_first_person_enter`** — serialized via `asyncio.Lock`. Applies FP view type, awaits LOD predicate (`full` variant), awaits navmesh bake (first time only via `first_person_navmesh_bridge`), teleports, waits `_STREAM_SETTLE_FRAMES` render frames, then dispatches `viewTransitionReady`.
 
 LOD predicate polling uses `view_transition_readiness.await_stadium_lod_for_view_type()` with a monotonic deadline as safety cap. Teleport correctness is not re-verified — `move_player_to_spawnpoint` is synchronous and its return value indicates success.
+
+### Stream settle timing
+
+All teleport operations (spawn point, seat, POI, view switch) are synchronous — the USD transform and camera are set immediately. However, `viewTransitionReady` must not fire until the NVST streaming pipeline has encoded and delivered at least one frame from the new viewpoint. Without this buffer, the web client fades in while still displaying the previous camera position.
+
+**`_STREAM_SETTLE_FRAMES = 4`** (on `FeatureCommandsService`) — the number of Kit `next_update_async()` ticks awaited after all operations complete before dispatching `viewTransitionReady`. At 30fps this is ~130ms of invisible delay while the screen is fully black. The same frame count is used in the navmesh route extension (`_dispatch_view_transition_ready_after_settle`) for seat and POI teleports. Error paths dispatch `viewTransitionReady` immediately (no settle) so the overlay never gets stuck.
+
+This is an architectural constant, not a workaround — it accounts for the inherent encode-decode latency of the NVST WebRTC streaming pipeline between Kit's renderer and the browser.
 
 | Event | Handler | Action |
 |---|---|---|
@@ -190,9 +198,10 @@ Each is a `def Xform` with `xformOp:translate`, rotation, and scale. Adding a ne
 |---|---|
 | `camera_service.py` | View switching, fixed cameras, `_apply_view_type` |
 | `teleport_service.py` | Spawn point resolution and player repositioning |
-| `feature_commands_service.py` | Event routing, async orchestration, `viewTransitionReady` dispatch |
+| `feature_commands_service.py` | Event routing, async orchestration, `viewTransitionReady` dispatch, `_STREAM_SETTLE_FRAMES` |
 | `view_transition_readiness.py` | LOD predicate polling (`await_stadium_lod_for_view_type`) |
 | `first_person_navmesh_bridge.py` | Decoupled navmesh bake awaiting for FP entry |
+| `navmesh_route_extension/extension.py` | Seat/POI teleport handlers, `_dispatch_view_transition_ready_after_settle` |
 | `world_conventions.py` | Path constants, `find_spawn_point_prim()` |
 | `settings_watchers.py` | Dual carb/event listener → `_camera_view_type` |
 | `player_spawnpoints_layer.usda` | Spawn point Xform definitions |
