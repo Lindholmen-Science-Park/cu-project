@@ -53,18 +53,20 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
 
     useEffect(() => {
         if (!dragging) return;
-        const onMove = (e: MouseEvent) => {
+        const onMove = (e: PointerEvent) => {
             const { mouseX, mouseY, posX, posY } = dragStartRef.current;
             setPos({ x: posX + (e.clientX - mouseX), y: posY + (e.clientY - mouseY) });
         };
         const onUp = () => setDragging(false);
-        window.addEventListener('mousemove', onMove);
-        window.addEventListener('mouseup', onUp);
-        return () => { window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
+        return () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp); };
     }, [dragging]);
 
-    const onHeaderMouseDown = (e: React.MouseEvent) => {
+    const onHeaderPointerDown = (e: React.PointerEvent) => {
         if ((e.target as HTMLElement).closest('button') || (e.target as HTMLElement).closest('input')) return;
+        (e.target as HTMLElement).setPointerCapture(e.pointerId);
         dragStartRef.current = { mouseX: e.clientX, mouseY: e.clientY, posX: pos.x, posY: pos.y };
         setDragging(true);
     };
@@ -96,7 +98,7 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
 
     return (
         <div style={{ position: 'absolute', left: pos.x, top: pos.y, zIndex: 1100, width: 320, background: 'rgba(0,0,0,0.75)', borderRadius: 10, color: '#fff', fontSize: 13, backdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.2)', boxShadow: '0 4px 20px rgba(0,0,0,0.4)', overflow: 'hidden' }}>
-            <div role="button" tabIndex={0} onMouseDown={onHeaderMouseDown} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.1)', cursor: dragging ? 'grabbing' : 'grab', userSelect: 'none' }} title="Drag to move">
+            <div role="button" tabIndex={0} onPointerDown={onHeaderPointerDown} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.1)', cursor: dragging ? 'grabbing' : 'grab', userSelect: 'none', touchAction: 'none' }} title="Drag to move">
                 <strong>Find my seat</strong>
                 <button type="button" onClick={onClose} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.7)', cursor: 'pointer', fontSize: 18, padding: '0 4px' }}>{'\u00D7'}</button>
             </div>
