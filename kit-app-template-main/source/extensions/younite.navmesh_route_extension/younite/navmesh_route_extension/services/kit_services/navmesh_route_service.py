@@ -511,36 +511,40 @@ class NavMeshRouteService:
                 except Exception:
                     pass
 
-    async def ensure_navmesh_ready(self, max_wait_frames: int = 300) -> bool:
+    _NAVMESH_BAKE_TIMEOUT_SEC = 30.0
+
+    async def ensure_navmesh_ready(self) -> bool:
         """
-        Proactively check/bake the navmesh so it's ready before the first click.
-        Called when player is ready and point-and-click is the default mode.
-        Reuses the same logic as _RouteInstance._wait_for_navmesh_ready().
+        Ensure a baked NavMesh is available, triggering a bake if needed.
+        All waits are predicate-driven with a wall-clock deadline — no fixed frame counts.
         """
+        import time
+
         try:
             import omni.anim.navigation.core as nav_module
             inav = nav_module.acquire_interface()
             if not inav:
-                print("[NAVMESH_ROUTE] ⚠️ No navigation interface for pre-bake")
+                print("[NAVMESH_ROUTE] No navigation interface for pre-bake")
                 return True
 
+            deadline = time.monotonic() + self._NAVMESH_BAKE_TIMEOUT_SEC
+
             if hasattr(inav, "is_navmesh_baking") and inav.is_navmesh_baking():
-                print("[NAVMESH_ROUTE] ⏳ NavMesh bake already in progress, waiting...")
-                for frame in range(max_wait_frames):
+                print("[NAVMESH_ROUTE] NavMesh bake already in progress, waiting...")
+                while time.monotonic() < deadline:
                     await kit_app.get_app().next_update_async()
                     if not inav.is_navmesh_baking():
-                        print("[NAVMESH_ROUTE] ✓ NavMesh bake completed (pre-bake wait)")
+                        print("[NAVMESH_ROUTE] NavMesh bake completed (pre-bake wait)")
                         return True
-                    if frame % 60 == 0 and frame > 0:
-                        print(f"[NAVMESH_ROUTE] ⏳ Waiting for navmesh bake... ({frame / 60:.1f}s)")
+                print("[NAVMESH_ROUTE] NavMesh bake timed out (already-in-progress)")
                 return False
 
             navmesh = inav.get_navmesh()
             if navmesh:
-                print("[NAVMESH_ROUTE] ✓ NavMesh already available (pre-bake check)")
+                print("[NAVMESH_ROUTE] NavMesh already available (pre-bake check)")
                 return True
 
-            print("[NAVMESH_ROUTE] 🔧 No baked NavMesh found — triggering pre-bake for point-and-click...")
+            print("[NAVMESH_ROUTE] No baked NavMesh found — triggering pre-bake...")
             try:
                 if hasattr(inav, "start_navmesh_baking"):
                     inav.start_navmesh_baking()
@@ -549,33 +553,25 @@ class NavMeshRouteService:
                 elif hasattr(inav, "bake_navmesh"):
                     inav.bake_navmesh()
                 else:
-                    print("[NAVMESH_ROUTE] ⚠️ No bake API found on navigation interface")
+                    print("[NAVMESH_ROUTE] No bake API found on navigation interface")
                     return True
             except Exception as e:
-                print(f"[NAVMESH_ROUTE] ⚠️ Pre-bake trigger failed: {e}")
+                print(f"[NAVMESH_ROUTE] Pre-bake trigger failed: {e}")
                 return True
 
-            for _ in range(10):
-                await kit_app.get_app().next_update_async()
-
-            for frame in range(max_wait_frames):
+            while time.monotonic() < deadline:
                 await kit_app.get_app().next_update_async()
                 is_baking = hasattr(inav, "is_navmesh_baking") and inav.is_navmesh_baking()
                 if not is_baking:
                     nm = inav.get_navmesh()
                     if nm:
-                        print("[NAVMESH_ROUTE] ✓ NavMesh pre-bake completed successfully")
+                        print("[NAVMESH_ROUTE] NavMesh pre-bake completed successfully")
                         return True
-                    if frame < 30:
-                        continue
-                    print("[NAVMESH_ROUTE] ⚠️ Pre-bake finished but no navmesh available")
-                    return False
-                if frame % 60 == 0 and frame > 0:
-                    print(f"[NAVMESH_ROUTE] ⏳ Pre-bake in progress... ({frame / 60:.1f}s)")
-            print("[NAVMESH_ROUTE] ⚠️ Pre-bake timed out")
+                    # Baking API returned but navmesh still None — keep polling until deadline.
+            print("[NAVMESH_ROUTE] Pre-bake timed out")
             return False
         except Exception as e:
-            print(f"[NAVMESH_ROUTE] ⚠️ ensure_navmesh_ready exception: {e}")
+            print(f"[NAVMESH_ROUTE] ensure_navmesh_ready exception: {e}")
             return True
 
     # --------- NavMesh agent settings + rebake ---------
