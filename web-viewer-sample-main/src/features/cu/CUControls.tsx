@@ -16,9 +16,14 @@ import searchBarMicSvg from './search-bar-icons/Microphone.svg';
 import searchBarSearchSvg from './search-bar-icons/Search.svg';
 import './CUControls.css';
 
+/** Hakuchipin tarkoitus — StreamOnlyWindow kytkee oikean widgetin / navmesh-asetuksen */
+export type CUControlsSearchChipIntent = 'seat' | 'restroom' | 'quiet';
+
 interface CUControlsProps {
     isVisible: boolean;
     isViewer: boolean;
+    /** Kun annettu, chip sulkee valikon ja kutsuu intentin mukaan (istuin / WC / hiljaisempi reitti) */
+    onSearchChipNavigate?: (intent: CUControlsSearchChipIntent) => void;
 }
 
 type WeatherOption = 'sun' | 'rain' | 'fog';
@@ -41,7 +46,7 @@ function formatClockFromMinutes(totalMinutes: number): string {
 /** Figma 5743-5909 — search assistant copy */
 const SEARCH_ASSISTANT_MESSAGE = 'Let me know if you have a question';
 
-/** Hakuehdotusnapit — klikkaus täyttää hakukentän */
+/** Hakuehdotusnapit — täyttävät hakukentän ja voivat avata navigoinnin (onSearchChipNavigate) */
 const SEARCH_CHIP_FIND_SEAT = 'Find my seat';
 const SEARCH_CHIP_FIND_TOILET = 'Find closest toilet';
 const SEARCH_CHIP_FIND_QUIET = 'Find nearest quiet area';
@@ -100,7 +105,7 @@ const SettingsSwitch: React.FC<SettingsSwitchProps> = ({ id, label, checked, onC
     </button>
 );
 
-const CUControls: React.FC<CUControlsProps> = ({ isVisible, isViewer }) => {
+const CUControls: React.FC<CUControlsProps> = ({ isVisible, isViewer, onSearchChipNavigate }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isPeopleOpen, setIsPeopleOpen] = useState(false);
     const [selectedWeather, setSelectedWeather] = useState<WeatherOption>('sun');
@@ -219,6 +224,16 @@ const CUControls: React.FC<CUControlsProps> = ({ isVisible, isViewer }) => {
         setControlsMenuSearch('');
         setIsControlsSearchOverlayOpen(false);
         setControlsMenuPressedCard(null);
+    };
+
+    /** Hakuchippi: täytä kenttä; jos parent antaa callbackin, sulje overlay + valikko ja avaa widget / asetus */
+    const handleSearchChipClick = (chipLabel: string, intent: CUControlsSearchChipIntent) => {
+        setControlsMenuSearch(chipLabel);
+        if (!onSearchChipNavigate) return;
+        setIsControlsSearchOverlayOpen(false);
+        setIsMenuOpen(false);
+        setControlsMenuPressedCard(null);
+        onSearchChipNavigate(intent);
     };
 
     const toggleControlsMenuCard = (id: ControlsMenuCardId) => {
@@ -751,7 +766,7 @@ const CUControls: React.FC<CUControlsProps> = ({ isVisible, isViewer }) => {
                                         <button
                                             type="button"
                                             className="cu-controls-search-chip"
-                                            onClick={() => setControlsMenuSearch(SEARCH_CHIP_FIND_SEAT)}
+                                            onClick={() => handleSearchChipClick(SEARCH_CHIP_FIND_SEAT, 'seat')}
                                         >
                                             <span className="cu-controls-search-chip-label">
                                                 {SEARCH_CHIP_FIND_SEAT}
@@ -767,7 +782,7 @@ const CUControls: React.FC<CUControlsProps> = ({ isVisible, isViewer }) => {
                                         <button
                                             type="button"
                                             className="cu-controls-search-chip"
-                                            onClick={() => setControlsMenuSearch(SEARCH_CHIP_FIND_TOILET)}
+                                            onClick={() => handleSearchChipClick(SEARCH_CHIP_FIND_TOILET, 'restroom')}
                                         >
                                             <span className="cu-controls-search-chip-label">
                                                 {SEARCH_CHIP_FIND_TOILET}
@@ -783,7 +798,7 @@ const CUControls: React.FC<CUControlsProps> = ({ isVisible, isViewer }) => {
                                         <button
                                             type="button"
                                             className="cu-controls-search-chip"
-                                            onClick={() => setControlsMenuSearch(SEARCH_CHIP_FIND_QUIET)}
+                                            onClick={() => handleSearchChipClick(SEARCH_CHIP_FIND_QUIET, 'quiet')}
                                         >
                                             <span className="cu-controls-search-chip-label">
                                                 {SEARCH_CHIP_FIND_QUIET}
