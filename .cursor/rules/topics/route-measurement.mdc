@@ -10,6 +10,9 @@ Distance and estimated time for navmesh paths: base (no crowd costs) and actual 
 **Module**: `younite.navmesh_route_extension/.../services/kit_services/route_measure_service.py`
 
 **Does not use other extensions.** It only uses the same extension's `scripts/navmesh_shortest_path` (`calculate_path_points`, `path_length_cm`, `estimate_walk_time_seconds`).  
+`calculate_path_points` applies the **NavMesh query + validated XZ straightening** documented in `.cursor/rules/topics/navmesh-path-refinement.mdc`.  
+When results flow through **`NavMeshRouteService._compute_and_optionally_draw`** (drawn routes, including “move to x” with path), the tuple list also gets **`smooth_path_xz`**. `compute_route_measure` itself only calls `calculate_path_points`; any extra smoothing depends on whether the caller merges that path through the route service (same as other active routes).
+
 The **navmesh_route_extension** that hosts it uses **younite.messaging_core_extension** to send measure events to the web (`navmeshRouteMeasure`, `navmeshRoutesToExitsResult`).
 
 ## Exit points
@@ -100,5 +103,7 @@ When a non-player route (e.g. `exit_nav`, `seat_nav`, `restroom_nav`) is first c
 ## Related
 
 - NavMesh pathfinding and areas: `.cursor/rules/topics/navmesh-areas.mdc`
+- **Path refinement** (native straighten, validated XZ straightening, `smooth_path_xz`): `.cursor/rules/topics/navmesh-path-refinement.mdc`
+- **Corridor `nav_waypoint_*` multi-segment routes**: `.cursor/rules/topics/waypoint-routing.mdc`
 - Route lifecycle (start/stop, draw, waypoints): `navmesh_route_service.py` in the same extension
 - Seat navigation (same pattern): `.cursor/rules/topics/seat-navigation.mdc`

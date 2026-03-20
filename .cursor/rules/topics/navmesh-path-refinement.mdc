@@ -1,0 +1,61 @@
+---
+description: NavMesh path refinement — native straighten, validated XZ straightening, Laplacian smoothing; point-and-click vs shared pipeline; auto-mover constraints
+---
+
+# NavMesh path refinement (shortest-path post-processing)
+
+All runtime NavMesh polylines used for **walking** (point-and-click, seat/exit/NPC routes with `navmeshRouteWaypoints`, multi-segment via corridor waypoints) are produced from **`omni.anim.navigation.core`** and then refined in **`younite.navmesh_route_extension`**.  
+**Module**: `younite/navmesh_route_extension/scripts/navmesh_shortest_path.py`  
+**Route assembly & dispatch**: `services/kit_services/navmesh_route_service.py` (`_RouteInstance._compute_and_optionally_draw`)
+
+## Pipeline overview
+
+| Stage | Where | What |
+|-------|--------|------|
+| 1. Query | `calculate_path_points()` | `navmesh.query_shortest_path(..., straighten=True)` — Omniverse’s built-in string-pull / funnel straightening on the polygon corridor. |
+| 2. Validated straighten | `calculate_path_points()` | `_straighten_path(navmesh, points)` — reduces unnecessary zig-zag / edge-hugging in open space **without** removing waypoints. |
+| 3. Laplacian smooth | `navmesh_route_service.py` | `smooth_path_xz(points)` on the final list of `(x,y,z)` tuples **for every active route** after a successful compute (including player point-and-click, multi-segment, and measured paths that yield a single polyline). |
+
+There is **no separate “point-and-click only” refinement flag**: both `calculate_path_points` and `smooth_path_xz` apply to any caller that goes through `NavMeshRouteService` (and anything else that imports `calculate_path_points` directly gets stage 1–2 only until it chooses to call `smooth_path_xz`).
+
+`route_measure_service.compute_route_measure` uses `calculate_path_points` internally, so measures are based on the same refined geometry as routes (plus cost-variant paths for breakdown).
+
+## Why waypoint count must stay fixed (stages 2–3)
+
+`PointClickAutoMover` in `younite.usd_viewer_player_core_extension` interpolates **Y** along the polyline and maintains a **height offset** from the first waypoint. **Pruning** waypoints (removing intermediate points) caused visible **floating** and odd speed in the past.  
+
+**`_straighten_path` only reprojects XZ** onto validated straight segments and **preserves every waypoint’s Y** and **the number of points**. `smooth_path_xz` also keeps the same count (in-place blend of interior X/Z only).
+
+## Stage 1 — Native `straighten=True`
+
+Documented on `INavMesh.query_shortest_path`: `straighten (bool)` enables optional straightening of the A* result. It does **not** guarantee visually straight corridors: the shortest path inside the baked polygon mesh can still hug asymmetric edges. Project-specific refinement is stages 2–3.
+
+## Stage 2 — NavMesh-validated straightening (`_straighten_path`)
+
+**Constants** (in `navmesh_shortest_path.py`):
+
+- `STRAIGHTEN_LENGTH_RATIO` (default `1.10`) — a candidate shortcut from waypoint **A** to **B** is accepted only if a **fresh** `query_shortest_path` from A→B has `path.length() <= STRAIGHTEN_LENGTH_RATIO × straight_line_distance`. Open-corridor drift is typically a few percent; real detours around obstacles are much larger, so the ratio separates the two cases.
+
+**Algorithm:**
+
+1. **Anchor scan (farthest-first)** — From each anchor index, try the farthest later waypoint such that `_is_segment_clear(navmesh, anchor, candidate)` is true; that defines a **key segment**.
+2. **XZ reprojection** — For interior indices between two keys, project their **XZ** onto the chord from key start to key end, with **monotonic** parameter `t` along the segment so ordering is preserved. **Y unchanged.**
+
+**`_is_segment_clear`** uses `query_shortest_path` with `straighten=True` and **does not pass `area_costs`**. Validation therefore uses the NavMesh’s **default** area costs. The main route uses `camera_area_costs` / merged costs when configured; if cost overlays strongly change topology vs defaults, straightening conservatism could theoretically diverge — prefer tuning `STRAIGHTEN_LENGTH_RATIO` or extending `_is_segment_clear` to pass the same `area_costs` if needed.
+
+## Stage 3 — Laplacian smoothing (`smooth_path_xz`)
+
+**Constants**: `PATH_SMOOTH_ALPHA` (0.5), `PATH_SMOOTH_ITERATIONS` (3), `PATH_SMOOTH_MIN_POINTS` (4).
+
+Interior points blend their **X/Z** toward the midpoint of neighbors; endpoints pinned. **Y** taken from the pre-smooth polyline per index. Applied in `navmesh_route_service.py` to the tuple list after `calculate_path_points` / multi-segment merge / measure path extraction.
+
+## Corridor waypoint routes (multi-segment)
+
+See `.cursor/rules/topics/waypoint-routing.mdc`. Each leg is still `calculate_path_points(start, end, …)`; legs are concatenated, then **one** `smooth_path_xz` pass runs over the full polyline. Native + validated straightening apply **per leg** inside `calculate_path_points`.
+
+## Related
+
+- **Corridor `nav_waypoint_*` graph & `plan_route()`**: `.cursor/rules/topics/waypoint-routing.mdc`
+- **Route distance/time & exits widget**: `.cursor/rules/topics/route-measurement.mdc`
+- **Seat flows**: `.cursor/rules/topics/seat-navigation.mdc`
+- **Area costs & `query_shortest_path(area_costs=…)`**: `.cursor/rules/topics/navmesh-areas.mdc`

@@ -1,10 +1,24 @@
 ---
-description: Corridor waypoint routing — three-tier entrance+ring+branch graph, entrance-aware start selection, staircase access for upper sections, via-point multi-segment paths, dynamic pruning, useWaypoints toggle
+description: Corridor waypoint routing — nav_waypoint_* graph (entrance + ring + branches), plan_route(), multi-segment NavMesh legs, via-point pruning, useWaypoints toggle; distinct from path XZ straightening/smoothing
 ---
 
 # Corridor Waypoint Routing
 
-Waypoint-guided routing keeps the player in the centre of arena corridors instead of "hugging walls". `nav_waypoint_*` Xform prims form a three-tier graph: **entrance** waypoints outside the building, a **ring** of main-corridor waypoints, and **branches** to upper-level sections via staircase access points.
+**Corridor waypoints** (`nav_waypoint_*` Xform prims) are **authoring-time graph nodes** used to steer **seat navigation** through a predictable corridor ring (and upper-level branches). They are **not** the same thing as the **NavMesh polyline waypoints** sent to the web / auto-mover; those are produced by `calculate_path_points` per leg and post-processed (see `.cursor/rules/topics/navmesh-path-refinement.mdc`).
+
+The graph reduces “wall hugging” and wrong-side-of-building starts by **forcing intermediate via-points** (ring + staircase chain). It does **not** replace NavMesh pathfinding — each leg is still a **shortest path on the baked mesh**.
+
+## Relationship to NavMesh path refinement
+
+| Concern | Where it lives |
+|--------|----------------|
+| **Which corridors to visit** (ring order, entrance vs inside) | `waypoint_router.plan_route()` → `via_points` |
+| **Walkable polyline along the mesh** | `NavMeshRouteService._compute_multi_segment()` → `calculate_path_points` per leg |
+| **Straighter polylines in open areas + light smoothing** | `navmesh_shortest_path.py` + `smooth_path_xz` in `navmesh_route_service.py` (see path-refinement topic) |
+
+Multi-segment routes concatenate leg polylines, then apply **one** global `smooth_path_xz` on the combined list.
+
+`nav_waypoint_*` Xform prims form a three-tier graph: **entrance** waypoints outside the building, a **ring** of main-corridor waypoints, and **branches** to upper-level sections via staircase access points.
 
 ## USD layer
 
@@ -144,8 +158,14 @@ Defined in `UPPER_SECTION_BRANCH` dict and `_BRANCH_OFF_RING` set in `waypoint_r
 
 ## Adding waypoint routing to other navigation types
 
-Currently only seat navigation uses waypoints. To extend to exits/restrooms:
+Currently only seat navigation uses corridor waypoints. To extend to exits/restrooms:
 
 1. In the relevant `_on_*_navigate` handler in `extension.py`, resolve the destination's section (if applicable)
 2. Call `waypoint_router.plan_route()` and pass the result as `via_points` to `set_route_for_id()`
 3. Add a `useWaypoints` toggle in the corresponding frontend widget if user control is desired
+
+## Related
+
+- **NavMesh straightening / smoothing pipeline** (applies to each leg and to point-and-click): `.cursor/rules/topics/navmesh-path-refinement.mdc`
+- **Route measurement & exits**: `.cursor/rules/topics/route-measurement.mdc`
+- **Seat navigation UI & flow**: `.cursor/rules/topics/seat-navigation.mdc`

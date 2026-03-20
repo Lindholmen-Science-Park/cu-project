@@ -328,6 +328,8 @@ The seat widget includes **"Avoid crowds"** and **"Avoid noise"** toggle buttons
 
 ## Related
 
+- **Corridor waypoint graph** (`nav_waypoint_*`, `plan_route`, `useWaypoints`): `.cursor/rules/topics/waypoint-routing.mdc`
+- **NavMesh path straightening / smoothing** (shared with point-and-click): `.cursor/rules/topics/navmesh-path-refinement.mdc`
 - **Instant seat/POI teleport** ("Teleport me there" button, `seatTeleport` / `poiTeleport` events): `.cursor/rules/topics/poi-teleport.mdc`
 - **Route measurement** (distance/time for walk paths): `.cursor/rules/topics/route-measurement.mdc`
 - **Camera view switching and spawnpoint teleport**: `.cursor/rules/topics/camera-teleport.mdc`
