@@ -426,6 +426,7 @@ export function useNavigationHandlers(streamReady: boolean) {
 
     const handleNavmeshModeChange = useCallback((mode: 'wheelchair' | 'walking') => {
         if (navmeshBaking) return;
+        setNavmeshMode(mode);
         try { sendMessage('navmeshModeSet', { mode }); } catch {}
     }, [navmeshBaking]);
 
@@ -440,6 +441,19 @@ export function useNavigationHandlers(streamReady: boolean) {
         setAvoidNoise(next);
         sendMessage('navmeshCostCategoryToggle', { category: 'sound', active: next });
     }, [avoidNoise]);
+
+    /** CU search chip — prefer quieter routes (sound cost on); idempotent if already on */
+    const handlePreferQuietAreas = useCallback(() => {
+        setAvoidNoise((prev) => {
+            if (prev) return prev;
+            try {
+                sendMessage('navmeshCostCategoryToggle', { category: 'sound', active: true });
+            } catch {
+                /* ignore */
+            }
+            return true;
+        });
+    }, []);
 
     const handlePointClickCostsToggle = useCallback(() => {
         const next = !pointClickCostsActive;
@@ -519,7 +533,7 @@ export function useNavigationHandlers(streamReady: boolean) {
         handleSeatNavigate, handleSeatMoveStart, handleSeatMoveStop, handleSeatTeleport,
         handleRefreshSeatRouteMeasure, handleSeatingLayoutChange, handlePoiTeleport,
         handleNavmeshModeChange,
-        handleAvoidCrowdsToggle, handleAvoidNoiseToggle, handlePointClickCostsToggle,
+        handleAvoidCrowdsToggle, handleAvoidNoiseToggle, handlePreferQuietAreas, handlePointClickCostsToggle,
         // OSM city navigation
         osmNavigateOpen, setOsmNavigateOpen,
         osmSelectedPoiId, setOsmSelectedPoiId,

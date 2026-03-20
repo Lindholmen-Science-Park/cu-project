@@ -84,8 +84,87 @@
 .welcome-avatar-bubble-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   flex-shrink: 0;
+}
+
+/* Sama kuin CU search assistant ääninappi (Figma SpeakerSimpleHigh + pyöreä kehys) */
+.welcome-avatar-bubble-voice {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid rgba(53, 26, 132, 0.42);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--Dark-Purple, #351a84);
+  box-shadow: 0 1px 2px rgba(33, 23, 64, 0.06);
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.15s ease,
+    box-shadow 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.welcome-avatar-bubble-voice:hover:not(:disabled) {
+  background: rgba(53, 26, 132, 0.06);
+  border-color: rgba(53, 26, 132, 0.58);
+  box-shadow: 0 2px 6px rgba(33, 23, 64, 0.08);
+}
+
+.welcome-avatar-bubble-voice:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.welcome-avatar-bubble-voice--playing {
+  background: var(--Lemon, #dcff7d);
+  border-color: rgba(53, 26, 132, 0.45);
+}
+
+.welcome-avatar-bubble-voice:disabled {
+  cursor: not-allowed;
+}
+
+.welcome-avatar-bubble-voice:disabled:hover,
+.welcome-avatar-bubble-voice:disabled:active {
+  transform: none;
+  box-shadow: 0 1px 2px rgba(33, 23, 64, 0.06);
+}
+
+.welcome-avatar-bubble-voice--playing:disabled:hover,
+.welcome-avatar-bubble-voice--playing:disabled:active {
+  background: var(--Lemon, #dcff7d);
+  border-color: rgba(53, 26, 132, 0.45);
+}
+
+.welcome-avatar-bubble-voice-img {
+  display: block;
+  width: 17px;
+  height: 17px;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
+
+.welcome-avatar-bubble-voice:focus {
+  outline: none;
+}
+
+.welcome-avatar-bubble-voice:focus-visible {
+  outline: 2px solid var(--Dark-Purple, #351a84);
+  outline-offset: 2px;
+}
+
+.welcome-avatar-bubble-voice-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .welcome-avatar-bubble-btn {
