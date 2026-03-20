@@ -178,6 +178,11 @@ class _RouteInstance:
     def _is_prim_path(ref: Any) -> bool:
         return isinstance(ref, str)
 
+    def _wants_point_click_straighten(self) -> bool:
+        """XZ reprojection straightening is only for ground point-and-click (player/default)."""
+        rid = str(self._cfg.route_id or "").strip().lower()
+        return rid in ("player", "default")
+
     def _cache_positions(self) -> None:
         try:
             ctx = omni.usd.get_context()
@@ -277,12 +282,13 @@ class _RouteInstance:
             vps = list(self._cfg.via_points)
 
         if not vps:
-            # All via-points passed; fall back to direct routing
+            # All via-points passed; fall back to direct routing (never seat_nav-style straighten)
             ok, pts_gf, err = calculate_path_points(
                 self._cfg.start_ref,
                 self._cfg.end_ref,
                 start_use_ground=self._cfg.start_use_ground,
                 camera_area_costs=all_costs if all_costs else None,
+                apply_navmesh_validated_straighten=False,
             )
             if not ok:
                 return False, [], err
@@ -302,6 +308,7 @@ class _RouteInstance:
                 seg_end,
                 start_use_ground=use_ground,
                 camera_area_costs=all_costs if all_costs else None,
+                apply_navmesh_validated_straighten=False,
             )
             if not ok:
                 return False, [], f"Segment {seg_idx} failed: {err}"
@@ -359,6 +366,7 @@ class _RouteInstance:
                 self._cfg.end_ref,
                 start_use_ground=self._cfg.start_use_ground,
                 camera_area_costs=all_costs if all_costs else None,
+                apply_navmesh_validated_straighten=self._wants_point_click_straighten(),
             )
             points = [(float(p[0]), float(p[1]), float(p[2])) for p in points_gf] if success and points_gf else []
             measure = None
