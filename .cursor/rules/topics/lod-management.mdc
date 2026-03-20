@@ -1,95 +1,95 @@
 ---
-description: Stadium LOD management — variant-set structure, light/full switching, extension architecture, known PointInstancer ghost issue. Read when working on LOD, stadium detail levels, or variant switching.
+description: Stadium LOD management — variant-set switching between full/light, async Unload/frame-gap/Load cycle to clear Hydra cache, extension architecture, known PointInstancer ghost issue. Read when working on LOD, stadium detail levels, or variant switching.
 ---
 
 # Stadium LOD Management
 
-The stadium (Skandinavium) has two LOD levels implemented via a USD variant set. A lighter version with deactivated interiors is used for bird's-eye view; the full-detail version is used for first-person view.
+The stadium (Skandinavium) has two LOD levels managed via a USD variant set. A lighter version with deactivated interiors is used for bird's-eye view; the full-detail version is used for first-person view.
 
 ## USD file structure
 
-The asset entry point is `source/data/Assets/Skandinavium/scandinavium_asset.usda`:
+`scandinavium_asset.usda` is the entry point, composing the base model with project overrides and exposing a `"lod"` variant set:
 
 ```
 scandinavium_asset.usda
-├── references (always loaded):
+├── references:
 │   ├── scandinavium_project_overrides.usda  (transform overrides, seats_instanced def)
-│   └── Skandinavium.usda                    (base stadium model, no seats)
-└── variantSet "lod":
-    ├── "full"  → empty body (base refs are sufficient)
-    └── "light" → prepend references scandinavium_lod_light_overrides.usda
+│   └── Skandinavium.usda                    (base stadium model)
+├── variantSet "lod":
+│   ├── "full"  → (no additional references)
+│   └── "light" → prepend references = scandinavium_lod_light_overrides.usda
 ```
 
-- **`scandinavium_project_overrides.usda`** — project-specific transform overrides and the `seats_instanced` prim (PointInstancer payload from `../Seats/seats_instanced.usda`). Always loaded regardless of variant.
-- **`Skandinavium.usda`** — the base stadium model (85K lines). Contains no seats; seats are only in project overrides.
-- **`scandinavium_lod_light_overrides.usda`** — ~9800 lines of `over` blocks with `active = false` on interior prims (extension interiors, arena bleachers, corridors, etc.). Only composed when the `"light"` variant is selected.
+- **`Skandinavium.usda`** — the base stadium model (~85K lines). Contains no seats.
+- **`scandinavium_project_overrides.usda`** — project-specific transform overrides and the `seats_instanced` prim (PointInstancer payload from `../Seats/seats_instanced.usda`).
+- **`scandinavium_lod_light_overrides.usda`** — ~9800 lines of `over` blocks with `active = false` on interior prims, corridor geometry, arena bleachers, and `seats_instanced`.
 
 ### Scene integration
 
-`main_scene.usda` loads the asset via payload:
+`main_scene.usda` loads `scandinavium_asset.usda` (which defaults to the `light` variant):
 ```usda
 def "Skandinavium" (
     prepend payload = @../Assets/Skandinavium/scandinavium_asset.usda@
 ) { ... }
 ```
 
-`main_scene_light.usda` is a separate custom light scene that deactivates city tiles and other heavy prims — it does **not** override the stadium LOD variant. Stadium LOD is controlled exclusively by the `lod_management_extension` at runtime.
+All sublayer overrides (colliders, navigation, deactivation, materials) use `over "Skandinavium"` and compose correctly because the prim path is unchanged regardless of which variant is active.
 
 ## Extension: `younite.lod_management_extension`
 
 **Location**: `source/extensions/younite.lod_management_extension/`
 **Entry point**: `LodManagementExtension` in `extension.py`
 
-### How it works
+### How it works — variant switch + async Unload/Load with frame gap
 
-The extension calls `prim.GetVariantSet("lod").SetVariantSelection(target)` on `/World/Skandinavium`. This switches which overrides layer is composed — the `"light"` variant adds the light overrides (deactivating interiors via `active = false`), the `"full"` variant removes them.
+1. `SetVariantSelection(target)` on the `"lod"` variant set
+2. `stage.Unload(path)` — tells Hydra to discard all geometry for the prim
+3. **Await 2 render frames** — gives Hydra time to process the unload and clear cached state
+4. `stage.Load(path)` — Hydra loads the new variant content from scratch
+
+The frame gap between Unload and Load is critical: without it, Hydra's incremental renderer can retain cached PointInstancer instances from the previous variant, causing "ghost" seats to remain visible. This is a known Hydra behaviour with PointInstancers — standard `SetVariantSelection` alone does not clear them.
+
+The current LOD is published to carb setting `/younite/stadium/currentLod` so `view_transition_readiness.py` can poll it without depending on the LOD extension directly.
+
+### PointInstancer ghosting — diagnosis and mitigation
+
+When switching from `full` to `light` LOD, PointInstancer geometry (e.g. instanced stadium seats) can remain visible as "ghost" draw calls even though the underlying prims are deactivated (`active = false`) in the light variant. This is a Hydra rendering cache issue, not a USD composition problem — the composed stage is correct, but Hydra's incremental renderer does not fully invalidate cached PointInstancer instances on recomposition.
+
+**What was tried (in order):**
+
+1. **Variant switch only** (`SetVariantSelection`) — ghosts persist. Hydra treats the recomposition as incremental and keeps old instance draw calls.
+2. **Session-layer `visibility = "invisible"`** on individual PointInstancer prims — works visually but the full geometry stays in GPU memory, defeating the purpose of a lighter LOD.
+3. **`active = false` via override layer** — USD prunes the prim from composition, but Hydra does not always remove the corresponding cached instances.
+4. **Synchronous `Unload()` + `Load()` after variant switch** — still too fast for Hydra to clear its cache between operations.
+5. **Payload swap** (replacing the payload reference to a different USD file instead of using variants) — same ghosting result; the issue is in Hydra's cache, not in how USD composes the data.
+6. **Async `Unload()` → 2-frame gap → `Load()`** (current approach) — gives Hydra render frames to process the unload and discard cached state before loading new content. This mitigates the issue but may not eliminate it in all cases on all Kit versions.
+
+**Takeaway:** When Hydra retains stale geometry after USD composition changes, inserting render frames between `Unload` and `Load` is the most effective runtime workaround. A full stage reload is the only guaranteed fix but is too expensive for interactive use. If a similar caching issue appears with other instanced or batched geometry types, the async frame-gap pattern is a good first approach to try.
 
 ### Event wiring
 
 | Event | Direction | Purpose |
 |-------|-----------|---------|
-| `stadiumLodToggle` | web -> Kit | Manual toggle from UI button. Payload: `{ lod: "full" \| "light" }` (empty = toggle) |
-| `stadiumLodResponse` | Kit -> web | Response with `{ result, lod }`. Registered in messaging_core outbound events. |
-| `younite.camera.viewTypeChanged` | Kit internal | Automatic switching (enabled) |
+| `stadiumLodToggle` | web → Kit | Manual toggle from UI button. Payload: `{ lod: "full" \| "light" }` (empty = toggle) |
+| `stadiumLodResponse` | Kit → web | Response with `{ result, lod }` |
+| `younite.camera.viewTypeChanged` | Kit internal | Automatic switching (enabled by `_AUTO_LOD_ENABLED = True`) |
 
 ### Automatic camera-based switching
 
-`_AUTO_LOD_ENABLED = True`. The extension listens to `younite.camera.viewTypeChanged` and maps `birdEye` -> `"light"`, `firstPerson` -> `"full"`. On stage `OPENED` (and if a stage is already loaded), it polls until the `/World/Skandinavium` prim exists then syncs LOD from carb `/younite/camera/viewType`.
-
-The USD default variant on `scandinavium_asset.usda` is **`light`** so bird's-eye sessions do not load full stadium geometry at startup.
+The extension listens to `younite.camera.viewTypeChanged` and maps `birdEye` → light, `firstPerson` → full. On stage `OPENED` (and if a stage is already loaded), it polls until `/World/Skandinavium` exists then syncs from carb `/younite/camera/viewType`.
 
 ## Editing the light LOD overrides
 
-To change what is hidden in the light variant:
-
-1. Open `scandinavium_asset.usda` in Composer
-2. Select the `"light"` variant in the variant selector
-3. Set the authoring target to `scandinavium_lod_light_overrides.usda`
-4. Select prims and set `active = false` in the property panel
-5. Save — changes are written to the overrides file
-
-## Known issue: PointInstancer ghost geometry
-
-**Problem**: When switching from `"full"` to `"light"` at runtime, PointInstancer prims (like `seats_instanced`) are correctly deactivated at the USD composition level (the prim is pruned from the stage — code queries confirm it's not found). However, Hydra's incremental renderer does not always clean up the **rendered instances** from already-loaded PointInstancers. The instances persist as ghost geometry: visible in the viewport but absent from the stage hierarchy, not selectable, not hidable.
-
-**Scope**: This only affects PointInstancers. Regular mesh prims deactivated through the variant switch disappear correctly.
-
-**Root cause**: The deactivation arrives through a reference inside a variant body. Hydra processes this as a recomposition event but does not fully invalidate the PointInstancer's procedurally-generated instances.
-
-**Workarounds tried**:
-- Session-layer mirroring (writing explicit `active = false` via Sdf API after variant switch) — works but adds complexity and is slow when applied broadly.
-- Moving instancers into the variant body (so they don't exist in `"light"`) — didn't resolve the issue; instances still lingered.
-
-**Status**: Accepted for now. The ghost seats remain visible after switching to light LOD. This needs further investigation — potentially a Hydra resync API, explicit PointInstancer invalidation, or a different composition approach.
+To change what is hidden in the light variant, edit `scandinavium_lod_light_overrides.usda` directly — add `over "PrimName" (active = false) { }` blocks for prims that should be pruned in bird's-eye mode. Kit must be restarted for USD file changes to take effect (layer caching).
 
 ## File reference
 
 | File | Role |
 |------|------|
-| `Assets/Skandinavium/scandinavium_asset.usda` | Asset entry point with variant set |
+| `Assets/Skandinavium/scandinavium_asset.usda` | Variant-set entry point (`"lod"` → `"full"` / `"light"`) |
+| `Assets/Skandinavium/scandinavium_lod_light_overrides.usda` | Light LOD deactivations (`active = false`) |
 | `Assets/Skandinavium/scandinavium_project_overrides.usda` | Project overrides + seats_instanced definition |
 | `Assets/Skandinavium/Skandinavium.usda` | Base stadium model (no seats) |
-| `Assets/Skandinavium/scandinavium_lod_light_overrides.usda` | Light LOD deactivations (`active = false`) |
-| `scenes/main_scene.usda` | Loads asset via payload (asset default variant: light) |
-| `scenes/main_scene_light.usda` | Sublayer forcing light variant |
+| `scenes/main_scene.usda` | Loads `scandinavium_asset.usda` via payload |
 | `extensions/younite.lod_management_extension/` | Runtime variant switching extension |
+| `view_transition_readiness.py` | Polls `/younite/stadium/currentLod` for transition orchestration |
