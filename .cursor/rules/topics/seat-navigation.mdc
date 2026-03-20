@@ -289,8 +289,9 @@ The seat widget includes **"Avoid crowds"** and **"Avoid noise"** toggle buttons
 |---|---|---|---|
 | `seatNavigate` | Web → Kit | `{ section, row, seat, action? }` | Navigate to seat / stop |
 | `seatNavigateResult` | Kit → Web | `{ seatNumber, success, position?, error? }` | Seat found/not-found result |
-| `seatTeleport` | Web → Kit | `{ section, row, seat }` | Instant teleport to seat |
-| `seatTeleportResult` | Kit → Web | `{ seatNumber, success, position?, error? }` | Teleport result |
+| `seatTeleport` | Web → Kit | `{ section, row, seat }` | Instant teleport to seat (sent via `onFadeOutComplete`) |
+| `seatTeleportResult` | Kit → Web | `{ seatNumber, success, position?, error? }` | Teleport result payload |
+| `viewTransitionReady` | Kit → Web | `{ result }` | Unified fade-in trigger (dispatched after `seatTeleportResult`) |
 | `seatLayoutChange` | Web → Kit | `{ variant }` | Switch seating variant |
 | `seatLayoutChanged` | Kit → Web | `{ variant, success, variants[] }` | Variant switch result |
 | `navmeshRouteError` | Kit → Web | `{ routeId, error }` | Route calculation failure (generic, any route) |
@@ -324,7 +325,7 @@ The seat widget includes **"Avoid crowds"** and **"Avoid noise"** toggle buttons
 | `StreamOnlyWindow.tsx` | State, handlers, event routing for seat nav + auto-move + variant query |
 | `UIControls.tsx` | Floating move button, layout variant selector, route measure display |
 | `useNavigationHandlers.ts` | `handleSeatNavigate(SeatQuery)`, `handleSeatTeleport(SeatQuery)`, `handleSeatMoveStart/Stop` |
-| `useCustomEventHandler.ts` | `seatNavigateResult`, `seatTeleportResult`, `navmeshRouteError` handlers |
+| `useCustomEventHandler.ts` | `seatNavigateResult`, `seatTeleportResult`, `viewTransitionReady`, `navmeshRouteError` handlers |
 
 ## Related
 

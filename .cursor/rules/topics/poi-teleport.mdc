@@ -28,33 +28,39 @@ Both ultimately call `TeleportService.teleport_to_coordinates(x, y, z)`.
 
 ```
 Seat path:
-[SeatNavigateWidget]  ──onSeatTeleport(seatNumber)──▸  handleSeatTeleport
-                                                            │
-                                                    sendMessage('seatTeleport')
-                                                            │
-                                            [Kit: _on_seat_teleport]
-                                              seat_lookup → position
-                                              TeleportService.teleport_to_coordinates()
-                                                            │
-                                              dispatch('seatTeleportResult')
-                                                            │
-[useCustomEventHandler]  ◂───────────────────────────────────┘
-  clear route state, arrival sound, toast
+[SeatNavigateWidget]  ──onSeatTeleport──▸  handleSeatTeleport
+                                                 │
+                                       beginViewTransition({
+                                         onFadeOutComplete: () => sendMessage('seatTeleport')
+                                       })
+                                                 │ (after fade-out)
+                                       [Kit: _on_seat_teleport]
+                                         seat_lookup → position
+                                         TeleportService.teleport_to_coordinates()
+                                                 │
+                                         dispatch('seatTeleportResult')
+                                         dispatch('viewTransitionReady')
+                                                 │
+[useCustomEventHandler]  ◂───────────────────────┘
+  viewTransitionReady → fade-in overlay
 
 POI path (generic — exits, restrooms, future types):
-[PoiRoutesWidget]  ──onTeleport(primPath)──▸  handlePoiTeleport
-                                                   │
-                                           sendMessage('poiTeleport')
-                                                   │
-                                       [Kit: _on_poi_teleport]
-                                         stage.GetPrimAtPath()
-                                         ComputeLocalToWorldTransform()
-                                         TeleportService.teleport_to_coordinates()
-                                                   │
-                                         dispatch('poiTeleportResult')
-                                                   │
-[useCustomEventHandler]  ◂──────────────────────────┘
-  arrival sound, toast "Teleported to {name}"
+[PoiRoutesWidget]  ──onTeleport──▸  handlePoiTeleport
+                                          │
+                                beginViewTransition({
+                                  onFadeOutComplete: () => sendMessage('poiTeleport')
+                                })
+                                          │ (after fade-out)
+                                [Kit: _on_poi_teleport]
+                                  stage.GetPrimAtPath()
+                                  ComputeLocalToWorldTransform()
+                                  TeleportService.teleport_to_coordinates()
+                                          │
+                                  dispatch('poiTeleportResult')
+                                  dispatch('viewTransitionReady')
+                                          │
+[useCustomEventHandler]  ◂────────────────┘
+  viewTransitionReady → fade-in overlay
 ```
 
 ## TeleportService.teleport_to_coordinates
@@ -76,7 +82,7 @@ Flow:
 2. Checks availability via `is_seat_available(seatNumber)`
 3. Calls `TeleportService.teleport_to_coordinates(x, y, z)`
 4. On success: stops active `seat_nav` route, unhighlights seat
-5. Dispatches `seatTeleportResult`
+5. Dispatches `seatTeleportResult` + `viewTransitionReady`
 
 Seats use a separate event because their positions come from a lookup JSON (`seats_lookup.json`), not from a scene prim.
 
@@ -90,7 +96,7 @@ Flow:
 1. Reads prim at `primPath` from the USD stage
 2. Computes world-space position via `UsdGeom.Xformable.ComputeLocalToWorldTransform(0)`
 3. Calls `TeleportService.teleport_to_coordinates(x, y, z)`
-4. Dispatches `poiTeleportResult`
+4. Dispatches `poiTeleportResult` + `viewTransitionReady`
 
 This handler is type-agnostic — works for any Xform prim (exits, restrooms, kiosks, etc.).
 
@@ -124,12 +130,13 @@ Widgets that use `PoiRoutesWidget` and inherit teleport:
 | `handleSeatTeleport(seatNumber)` | `seatTeleport` | Seat-specific (lookup-based) |
 | `handlePoiTeleport(primPath)` | `poiTeleport` | Generic (prim-path-based) |
 
-Both stop any active auto-move and clean up route state before sending the teleport message.
+Both wrap the Kit command in `beginViewTransition({ onFadeOutComplete })` — the message is only sent once the overlay is fully black. The fade-in is triggered by `viewTransitionReady`.
 
 ### useCustomEventHandler
 
 | Event | Action |
 |---|---|
+| `viewTransitionReady` | Triggers overlay fade-in (unified signal for all teleport/view-switch paths) |
 | `seatTeleportResult` (success) | Clear seat route state, play arrival sound, show "Teleported to seat X" toast |
 | `seatTeleportResult` (failure) | Show error state (not_found / not_available) for 3 seconds |
 | `poiTeleportResult` (success) | Play arrival sound, show "Teleported to {name}" toast |
@@ -149,9 +156,10 @@ For a non-prim-based POI (like seats, which use a lookup JSON), add a dedicated 
 | Event | Direction | Payload | Purpose |
 |---|---|---|---|
 | `seatTeleport` | Web → Kit | `{ seatNumber }` | Teleport to seat (lookup-based) |
-| `seatTeleportResult` | Kit → Web | `{ seatNumber, success, position?, error? }` | Result |
+| `seatTeleportResult` | Kit → Web | `{ seatNumber, success, position?, error? }` | Result payload |
 | `poiTeleport` | Web → Kit | `{ primPath }` | Teleport to any Xform prim |
-| `poiTeleportResult` | Kit → Web | `{ primPath, success, error? }` | Result |
+| `poiTeleportResult` | Kit → Web | `{ primPath, success, error? }` | Result payload |
+| `viewTransitionReady` | Kit → Web | `{ result }` | Unified fade-in trigger (dispatched after result events) |
 
 ## Key files
 
@@ -165,7 +173,7 @@ For a non-prim-based POI (like seats, which use a lookup JSON), add a dedicated 
 | `ExitsWidget.tsx` | Passes `onTeleport` through to `PoiRoutesWidget` |
 | `RestroomWidget.tsx` | Passes `onTeleport` through to `PoiRoutesWidget` |
 | `useNavigationHandlers.ts` | `handleSeatTeleport`, `handlePoiTeleport` |
-| `useCustomEventHandler.ts` | `seatTeleportResult`, `poiTeleportResult` handlers |
+| `useCustomEventHandler.ts` | `viewTransitionReady`, `seatTeleportResult`, `poiTeleportResult` handlers |
 
 ## Related
 

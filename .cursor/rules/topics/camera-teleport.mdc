@@ -1,11 +1,13 @@
 ---
-description: Camera view switching, spawnpoint teleport, view-type propagation, fixed scene cameras, TeleportService
+description: Camera view switching, spawnpoint teleport, view-type propagation, fixed scene cameras, TeleportService, view transition overlay
 globs:
   - "**/camera_service*"
   - "**/teleport_service*"
   - "**/feature_commands_service*"
   - "**/settings_watchers*"
   - "**/player_spawnpoints_layer*"
+  - "**/viewTransition*"
+  - "**/view_transition*"
 alwaysApply: false
 ---
 
@@ -16,28 +18,52 @@ Two view modes: **firstPerson** (ground level, mouse look) and **birdEye** (over
 ## Architecture overview
 
 ```
-Web UI event ─► FeatureCommandsService ─► CameraService
-                                              │
-                              ┌───────────────┼────────────────┐
-                              ▼               ▼                ▼
-                     TeleportService    _apply_view_type   Fixed cameras
-                     (position)        (state + events)    (watch-only)
-                                              │
-                              ┌───────────────┼────────────────┐
-                              ▼               ▼                ▼
-                        carb setting    eventdispatcher    viewport rebind
-                    /younite/camera/   viewTypeChanged
-                       viewType
-                              │               │
-                              ▼               ▼
-                     SettingsWatchers (player_core)
-                     → h._camera_view_type
-                              │
-                    ┌─────────┼──────────┐
-                    ▼                    ▼
-          PlayerInputController   ManualMovementRouter
-          _is_bird_eye()          bird-eye vs CCT mover
+Web UI button click
+       │
+       ▼
+beginViewTransition({ onFadeOutComplete: () => sendMessage(...) })
+       │
+       ├─ CSS fade-out (1s) ──► screen fully black
+       │                              │
+       │                    onFadeOutComplete fires
+       │                              │
+       │                    Kit command sent via streaming channel
+       │                              │
+       ▼                              ▼
+ViewTransitionOverlay          FeatureCommandsService
+(state machine:                       │
+ idle→fadeOut→solid→fadeIn→idle) ┌─────┼──────────┐
+       ▲                        ▼     ▼          ▼
+       │               CameraService  LOD    NavMesh (FP)
+       │                     │
+       │              TeleportService
+       │                     │
+       │              viewTransitionReady ──► notifyViewTransitionKitReady()
+       │                                              │
+       └──────────── fade-in (1s) ◄───────────────────┘
 ```
+
+## View transition overlay (web)
+
+**Package**: `web-viewer-sample-main/src/features/streaming/viewTransition/`
+
+All teleport and view-switch actions go through a full-screen fade overlay. The flow is consistent for every entry point (camera buttons, map markers, chat, seat teleport, POI teleport):
+
+1. Caller invokes `beginViewTransition({ onFadeOutComplete: () => { ... } })`
+2. Overlay fades to black (1s CSS transition)
+3. Phase reaches `solid` — `onFadeOutComplete` fires, sending the Kit command
+4. Kit processes (LOD switch, navmesh bake if first FP entry, teleport)
+5. Kit dispatches `viewTransitionReady`
+6. Web receives the event, overlay fades in (1s)
+
+The overlay shows a "Loading" label while the screen is solid black.
+
+### Key types
+
+- `BeginViewTransitionOptions.onFadeOutComplete` — callback fired when screen is fully opaque; send Kit commands here
+- `ViewTransitionPhase` — `'idle' | 'fadeOut' | 'solid' | 'fadeIn'`
+- `beginViewTransition()` — imperative API callable from any component
+- `useViewTransitionController()` — React hook managing the state machine
 
 ## CameraService
 
@@ -49,21 +75,42 @@ Web UI event ─► FeatureCommandsService ─► CameraService
 **`_apply_view_type(view_type)`** — single source of truth for all view-type transitions. Does NOT teleport.
 1. Sets `_current_view_type`
 2. Writes carb setting `/younite/camera/viewType`
-3. Dispatches `younite.camera.viewTypeChanged` via eventdispatcher
+3. Dispatches `younite.camera.viewTypeChanged` via eventdispatcher (LOD extension reacts synchronously)
 4. Rebinds viewport to player camera via `viewport.set_active_camera()`
 
 **`switch_camera_view(view_type, *, spawn_point="")`** — full view switch with teleport.
+- Calls `_apply_view_type` **first** (LOD / listeners see the new mode before the move)
 - Teleports to `spawn_point` or the default for the view type (`PlayerSpawnPoint_01` for firstPerson, `PlayerSpawnPoint_02` for birdEye)
-- Calls `_apply_view_type`
-- Dispatches `cameraViewSwitchResponse`
-
-**`set_view_type(view_type)`** — delegates to `_apply_view_type`. Used when only the mode needs to change without teleport.
 
 **`move_player_to_spawnpoint(name, apply_gravity=None)`** — teleport only, no view-type change.
 
+## FeatureCommandsService (event routing + async orchestration)
+
+**File**: `stage_core_extension/services/core_services/feature_commands_service.py`
+
+Routes incoming web/chat events to `CameraService`. For view switches and FP entry, orchestrates async steps and dispatches `viewTransitionReady` when the scene is ready.
+
+**`_async_non_fp_view_switch`** — calls `switch_camera_view` (synchronous), awaits LOD predicate, yields one update tick for stream settling, then dispatches `viewTransitionReady`.
+
+**`_async_first_person_enter`** — serialized via `asyncio.Lock`. Applies FP view type, awaits LOD predicate (`full` variant), awaits navmesh bake (first time only via `first_person_navmesh_bridge`), teleports, yields one update tick, then dispatches `viewTransitionReady`.
+
+LOD predicate polling uses `view_transition_readiness.await_stadium_lod_for_view_type()` with a monotonic deadline as safety cap. Teleport correctness is not re-verified — `move_player_to_spawnpoint` is synchronous and its return value indicates success.
+
+| Event | Handler | Action |
+|---|---|---|
+| `cameraViewSwitchRequest` | `_on_camera_view_switch` | FP or non-FP async path |
+| `teleportToSpawnpoint` | `_on_spawnpoint_teleport` | Same, with named spawnpoint |
+| `chat.moveToSpawnpoint` | `_on_spawnpoint_teleport` | Same |
+| `chat.moveAccepted` | `_on_spawnpoint_teleport` | Same |
+| `fixedCameraSwitchRequest` | `_on_fixed_camera_switch` | `switch_to_fixed_camera(path)` |
+| `fixedCameraExitRequest` | `_on_fixed_camera_exit` | `exit_fixed_camera()` |
+| `resetStage` | `_on_reset_stage` | `reset_camera()` |
+
+`_on_spawnpoint_teleport` defaults `viewType` to `"firstPerson"` when not provided.
+
 ### Fixed scene cameras
 
-**`switch_to_fixed_camera(prim_path)`** — switches viewport to a scene `UsdGeom.Camera`, saves the player camera path, sets `_fixed_camera_active = True` and carb setting `/younite/camera/fixedCameraActive`. Movement is suppressed while active.
+**`switch_to_fixed_camera(prim_path)`** — switches viewport to a scene `UsdGeom.Camera`, saves the player camera path, sets `_fixed_camera_active = True`. Movement is suppressed while active.
 
 **`exit_fixed_camera()`** — restores viewport to saved player camera, clears fixed state.
 
@@ -82,25 +129,7 @@ Handles the physical repositioning of `/World/PlayerCharacter`.
 4. Resets camera rotation to `(0, 0, 0)`
 5. Calls movement controller reset callback
 
-**`teleport_to_coordinates(x, y, z)`** — direct CCT teleport without spawn point lookup.
-
-## FeatureCommandsService (event routing)
-
-**File**: `stage_core_extension/services/core_services/feature_commands_service.py`
-
-Routes incoming web/chat events to `CameraService`:
-
-| Event | Handler | Action |
-|---|---|---|
-| `cameraViewSwitchRequest` | `_on_camera_view_switch` | `switch_camera_view(viewType)` — default spawnpoints |
-| `teleportToSpawnpoint` | `_on_spawnpoint_teleport` | `switch_camera_view(viewType, spawn_point=name)` — named spawnpoint |
-| `chat.moveToSpawnpoint` | `_on_spawnpoint_teleport` | Same as above |
-| `chat.moveAccepted` | `_on_spawnpoint_teleport` | Same as above |
-| `fixedCameraSwitchRequest` | `_on_fixed_camera_switch` | `switch_to_fixed_camera(path)` |
-| `fixedCameraExitRequest` | `_on_fixed_camera_exit` | `exit_fixed_camera()` |
-| `resetStage` | `_on_reset_stage` | `reset_camera()` |
-
-`_on_spawnpoint_teleport` defaults `viewType` to `"firstPerson"` when not provided in the payload.
+**`teleport_to_coordinates(x, y, z)`** — direct CCT teleport without spawn point lookup. Used by seat and POI teleports.
 
 ## View-type propagation to player core
 
@@ -144,9 +173,13 @@ Each is a `def Xform` with `xformOp:translate`, rotation, and scale. Adding a ne
 | Event | Direction | Purpose |
 |---|---|---|
 | `cameraViewSwitchRequest` | Web → Kit | Switch first-person / bird's-eye (camera buttons) |
-| `cameraViewSwitchResponse` | Kit → Web | Success/error result |
+| `viewTransitionReady` | Kit → Web | Unified "done" signal; triggers overlay fade-in for all teleport/view-switch paths |
 | `teleportToSpawnpoint` | Web → Kit | Teleport to named spawnpoint + set view type |
-| `younite.camera.viewTypeChanged` | Kit internal | Notifies player core, Cesium orchestrator |
+| `seatTeleport` | Web → Kit | Teleport to seat coordinates |
+| `seatTeleportResult` | Kit → Web | Seat teleport result (payload only; fade-in via `viewTransitionReady`) |
+| `poiTeleport` | Web → Kit | Teleport to POI prim position |
+| `poiTeleportResult` | Kit → Web | POI teleport result (payload only; fade-in via `viewTransitionReady`) |
+| `younite.camera.viewTypeChanged` | Kit internal | Notifies player core, LOD extension, Cesium orchestrator |
 | `fixedCameraSwitchRequest` | Web → Kit | Switch to scene camera |
 | `fixedCameraExitRequest` | Web → Kit | Return to player camera |
 | `fixedCameraStatus` | Kit → Web | Fixed camera active/inactive + camera ID |
@@ -157,10 +190,13 @@ Each is a `def Xform` with `xformOp:translate`, rotation, and scale. Adding a ne
 |---|---|
 | `camera_service.py` | View switching, fixed cameras, `_apply_view_type` |
 | `teleport_service.py` | Spawn point resolution and player repositioning |
-| `feature_commands_service.py` | Event routing from web/chat to CameraService |
+| `feature_commands_service.py` | Event routing, async orchestration, `viewTransitionReady` dispatch |
+| `view_transition_readiness.py` | LOD predicate polling (`await_stadium_lod_for_view_type`) |
+| `first_person_navmesh_bridge.py` | Decoupled navmesh bake awaiting for FP entry |
 | `world_conventions.py` | Path constants, `find_spawn_point_prim()` |
 | `settings_watchers.py` | Dual carb/event listener → `_camera_view_type` |
 | `player_spawnpoints_layer.usda` | Spawn point Xform definitions |
+| `viewTransition/` (web) | Fade overlay: types, controller hook, API, CSS, channel |
 
 ## Related
 
@@ -169,3 +205,4 @@ Each is a `def Xform` with `xformOp:translate`, rotation, and scale. Adding a ne
 - Stage init / loading phases: `.cursor/rules/topics/stage-init.mdc`
 - Seat auto-move (uses teleport): `.cursor/rules/topics/seat-navigation.mdc`
 - PhysX CCT movement (WASD/joystick, on-demand CCT, jump): `.cursor/rules/topics/cct-movement.mdc`
+- LOD management (variant switching): `.cursor/rules/topics/lod-management.mdc`

@@ -1,5 +1,6 @@
 import { useCallback, useRef } from 'react';
 import { shouldLogEvent, sendMessage, RouteMeasure, ExitResult, PoiResult, CameraDataStats, CameraDepthStatus, OsmRouteInfo } from '../streamConstants';
+import { notifyViewTransitionKitReady } from '../viewTransition';
 import { InteractionPointDef, InteractionBehavior, NavigationSpot } from '../../ui/UIControls';
 import { UiInteractionBoxesUpdate } from '../../ui/interactionBoxes/InteractionBoxesOverlay';
 import { playTriggerSound } from '../../ui/triggerSounds';
@@ -56,6 +57,7 @@ export interface EventStateSetters {
     setVideoPlayerConfig: React.Dispatch<React.SetStateAction<VideoConfig | null>>;
     dispatchInteractionAction?: (interactableId: string, action: string, payload: any) => boolean;
     setViewportCaptureStatus: React.Dispatch<React.SetStateAction<'idle' | 'capturing'>>;
+    setStadiumLodLight: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
 export function useCustomEventHandler(setters: EventStateSetters) {
@@ -84,6 +86,7 @@ export function useCustomEventHandler(setters: EventStateSetters) {
         dispatchInteractionAction,
         setPlacedCameras,
         setViewportCaptureStatus,
+        setStadiumLodLight,
     } = setters;
 
     const customEventHandlersRef = useRef<Array<(event: any) => void>>([]);
@@ -97,11 +100,14 @@ export function useCustomEventHandler(setters: EventStateSetters) {
             console.log('Custom Event:', event);
         }
 
-        if (event.event_type === 'cameraViewSwitchResponse') {
-            if (event.payload.result === 'success') {
-                console.log(`Camera switch successful: ${event.payload.error || 'No error message'}`);
-            } else {
-                console.error(`Camera switch failed: ${event.payload.error}`);
+        if (event.event_type === 'viewTransitionReady') {
+            notifyViewTransitionKitReady();
+        }
+
+        if (event.event_type === 'stadiumLodResponse') {
+            const p = event.payload || {};
+            if (p.result === 'success' && p.lod) {
+                setStadiumLodLight(p.lod === 'full');
             }
         }
 
@@ -648,6 +654,7 @@ export function useCustomEventHandler(setters: EventStateSetters) {
         setVideoList, setVideoPlayerOpen, setVideoPlayerConfig,
         dispatchInteractionAction, setPlacedCameras,
         setViewportCaptureStatus,
+        setStadiumLodLight,
     ]);
 
     /** Register a child event handler (e.g. ChatWidget). Deduped by identity. */

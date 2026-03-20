@@ -5,6 +5,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import './ChatWidget.css';
+import { beginViewTransition } from '../streaming/viewTransition';
 
 interface ChatMessage {
 	role: 'user' | 'assistant' | 'system';
@@ -206,18 +207,23 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive, onCustomEvent }) => {
 			const fallbackSpawn = m.spawnpointName || (m.poiId ? `spawnpoint_${m.poiId}` : undefined);
 			console.log('[Chat] YES clicked → sending acceptance + teleport', { poiId: m.poiId, spawnpointName: m.spawnpointName, fallbackSpawn });
 			if ((window as any).sendCustomMessage) {
-				((window as any).sendCustomMessage as any)('chat.moveAccepted', {
-					poiId: m.poiId,
-					spawnpointName: fallbackSpawn,
-				});
-				((window as any).sendCustomMessage as any)('chat.moveToSpawnpoint', {
-					spawnpointName: fallbackSpawn,
-					poiId: m.poiId,
-				});
-				// Extra compatibility event (same as AI immediate-move path)
-				((window as any).sendCustomMessage as any)('teleportToSpawnpoint', {
-					spawnpointName: fallbackSpawn,
-					poiId: m.poiId,
+				beginViewTransition({
+					target: 'firstPerson',
+					message: 'Teleporting\u2026',
+					onFadeOutComplete: () => {
+						((window as any).sendCustomMessage as any)('chat.moveAccepted', {
+							poiId: m.poiId,
+							spawnpointName: fallbackSpawn,
+						});
+						((window as any).sendCustomMessage as any)('chat.moveToSpawnpoint', {
+							spawnpointName: fallbackSpawn,
+							poiId: m.poiId,
+						});
+						((window as any).sendCustomMessage as any)('teleportToSpawnpoint', {
+							spawnpointName: fallbackSpawn,
+							poiId: m.poiId,
+						});
+					},
 				});
 			}
 		} catch (e) {
