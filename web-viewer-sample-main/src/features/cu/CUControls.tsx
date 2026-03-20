@@ -1,11 +1,19 @@
-import React, { useEffect, useState } from 'react';
+import React, { startTransition, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useAppMode } from '../../context/AppModeContext';
 import { CloudSunIcon, CloudRainIcon, CloudFogIcon } from './WeatherIcons';
 import trackSvg from './figma-export-icons/Track.svg';
 import sunHorizonSvg from './figma-export-icons/SunHorizon.svg';
 import moonStarsSvg from './figma-export-icons/MoonStars.svg';
+import speakerSimpleHighSvg from './figma-export-icons/SpeakerSimpleHigh.svg';
 import overviewMapGif from './menu-icons/OverviewMap.gif';
 import settingsMenuGif from './menu-icons/Settings.gif';
+import searchAssistantAvatarUrl from './search-assistant-avatar.svg';
+import searchChipSeatPng from './search-suggestion-icons/search-chip-seat.png';
+import searchChipToiletPng from './search-suggestion-icons/search-chip-toilet.png';
+import searchChipQuietPng from './search-suggestion-icons/search-chip-quiet.png';
+import searchBarMicSvg from './search-bar-icons/Microphone.svg';
+import searchBarSearchSvg from './search-bar-icons/Search.svg';
 import './CUControls.css';
 
 interface CUControlsProps {
@@ -28,6 +36,40 @@ function formatClockFromMinutes(totalMinutes: number): string {
     const h = Math.floor(m / 60);
     const min = m % 60;
     return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+}
+
+/** Figma 5743-5909 — search assistant copy */
+const SEARCH_ASSISTANT_MESSAGE = 'Let me know if you have a question';
+
+/** Hakuehdotusnapit — klikkaus täyttää hakukentän */
+const SEARCH_CHIP_FIND_SEAT = 'Find my seat';
+const SEARCH_CHIP_FIND_TOILET = 'Find closest toilet';
+const SEARCH_CHIP_FIND_QUIET = 'Find nearest quiet area';
+
+/** Prefer a female-presenting system voice for TTS (browser-dependent). */
+function pickFemaleSpeechVoice(): SpeechSynthesisVoice | null {
+    if (typeof window === 'undefined' || !window.speechSynthesis) return null;
+    const voices = window.speechSynthesis.getVoices();
+    if (!voices.length) return null;
+
+    const nameHints =
+        /female|woman|zira|samantha|karen|moira|fiona|serena|martha|victoria|amy|joanna|ivy|kimberly|linda|susan|hazel|sonia|mathilde|ines|celine/i;
+
+    const byName = voices.find((v) => nameHints.test(v.name));
+    if (byName) return byName;
+
+    const enFemale = voices.find(
+        (v) =>
+            v.lang.toLowerCase().startsWith('en') &&
+            (/female/i.test(v.name) || /woman/i.test(v.name))
+    );
+    if (enFemale) return enFemale;
+
+    return (
+        voices.find((v) => v.lang.toLowerCase().startsWith('en')) ??
+        voices.find((v) => v.default) ??
+        voices[0]
+    );
 }
 
 type SettingsSwitchProps = {
@@ -65,11 +107,21 @@ const CUControls: React.FC<CUControlsProps> = ({ isVisible, isViewer }) => {
     /** Minutes from midnight (0 = 00:00); default 12:00 */
     const [timeOfDayMinutes, setTimeOfDayMinutes] = useState(DEFAULT_TIME_OF_DAY_MINUTES);
     const [controlsMenuSearch, setControlsMenuSearch] = useState('');
+    /** Figma 5743-5909 — full search surface when user taps the dock search control */
+    const [isControlsSearchOverlayOpen, setIsControlsSearchOverlayOpen] = useState(false);
+    const controlsSearchExpandedInputRef = useRef<HTMLInputElement>(null);
     const [controlsMenuPressedCard, setControlsMenuPressedCard] = useState<ControlsMenuCardId | null>(
         null
     );
     const [isSettingsPanelOpen, setIsSettingsPanelOpen] = useState(false);
     const [settingsHighPerformance, setSettingsHighPerformance] = useState(false);
+    const [isSearchAssistantSpeaking, setIsSearchAssistantSpeaking] = useState(false);
+    /** Estää tuplaklikin ennen kuin React ehtii asettaa disabled-tilan */
+    const searchAssistantTtsBusyRef = useRef(false);
+    /** Valittu TTS-ääni välimuistissa — getVoices + pick ei joka klikillä */
+    const searchAssistantVoiceRef = useRef<SpeechSynthesisVoice | null>(null);
+    /** Hakudockin Web Speech API -tunnistus (mikrofoni) */
+    const dockSpeechRecognitionRef = useRef<{ stop: () => void } | null>(null);
     const { setMode } = useAppMode();
 
     useEffect(() => {
@@ -80,6 +132,64 @@ const CUControls: React.FC<CUControlsProps> = ({ isVisible, isViewer }) => {
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
     }, [isSettingsPanelOpen]);
+
+    useEffect(() => {
+        if (!isMenuOpen) setIsControlsSearchOverlayOpen(false);
+    }, [isMenuOpen]);
+
+    useEffect(() => {
+        if (!isMenuOpen || !isControlsSearchOverlayOpen) return;
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                e.stopPropagation();
+                setIsControlsSearchOverlayOpen(false);
+            }
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [isMenuOpen, isControlsSearchOverlayOpen]);
+
+    useEffect(() => {
+        if (typeof window === 'undefined' || !window.speechSynthesis) return;
+        const synth = window.speechSynthesis;
+        const warm = () => {
+            const list = synth.getVoices();
+            if (list.length) {
+                searchAssistantVoiceRef.current = pickFemaleSpeechVoice();
+            }
+        };
+        warm();
+        synth.addEventListener('voiceschanged', warm);
+        return () => synth.removeEventListener('voiceschanged', warm);
+    }, []);
+
+    /** Herätä TTS ja päivitä ääni kun haku avautuu → ensimmäinen klikki nopeampi */
+    useEffect(() => {
+        if (!isControlsSearchOverlayOpen || typeof window === 'undefined' || !window.speechSynthesis) {
+            return;
+        }
+        const synth = window.speechSynthesis;
+        synth.resume();
+        const list = synth.getVoices();
+        if (list.length) {
+            searchAssistantVoiceRef.current = pickFemaleSpeechVoice();
+        }
+    }, [isControlsSearchOverlayOpen]);
+
+    useEffect(() => {
+        if (!isControlsSearchOverlayOpen && typeof window !== 'undefined' && window.speechSynthesis) {
+            try {
+                dockSpeechRecognitionRef.current?.stop();
+            } catch {
+                /* ignore */
+            }
+            dockSpeechRecognitionRef.current = null;
+            window.speechSynthesis.cancel();
+            searchAssistantTtsBusyRef.current = false;
+            searchAssistantVoiceRef.current = null;
+            setIsSearchAssistantSpeaking(false);
+        }
+    }, [isControlsSearchOverlayOpen]);
 
     if (!isVisible || isViewer) {
         return null;
@@ -107,6 +217,7 @@ const CUControls: React.FC<CUControlsProps> = ({ isVisible, isViewer }) => {
     const closeControlsMenu = () => {
         setIsMenuOpen(false);
         setControlsMenuSearch('');
+        setIsControlsSearchOverlayOpen(false);
         setControlsMenuPressedCard(null);
     };
 
@@ -124,6 +235,7 @@ const CUControls: React.FC<CUControlsProps> = ({ isVisible, isViewer }) => {
         setIsPeopleOpen(false);
         setIsMenuOpen(true);
         setControlsMenuSearch('');
+        setIsControlsSearchOverlayOpen(false);
         setControlsMenuPressedCard(null);
     };
 
@@ -132,6 +244,144 @@ const CUControls: React.FC<CUControlsProps> = ({ isVisible, isViewer }) => {
         setIsPeopleOpen(false);
         setIsSettingsPanelOpen(true);
         closeControlsMenu();
+    };
+
+    const playSearchAssistantMessage = () => {
+        if (typeof window === 'undefined' || !window.speechSynthesis) return;
+        const synth = window.speechSynthesis;
+        /* Ei uutta painallusta toiston aikana (myös ennen onstart-kutsua) */
+        if (
+            searchAssistantTtsBusyRef.current ||
+            synth.speaking ||
+            synth.pending ||
+            isSearchAssistantSpeaking
+        ) {
+            return;
+        }
+
+        searchAssistantTtsBusyRef.current = true;
+        /*
+         * Chrome: resume + getVoices() täytyy tapahtua samassa käyttäjäklikissä kuin speak(),
+         * jotta moottori ei odota ja ääni lähtee heti.
+         */
+        synth.resume();
+        const voices = synth.getVoices();
+        const cachedVoice = searchAssistantVoiceRef.current;
+        const voiceStillValid =
+            cachedVoice !== null &&
+            voices.some((v) => v.voiceURI === cachedVoice.voiceURI);
+        let voice: SpeechSynthesisVoice | null = voiceStillValid ? cachedVoice : null;
+        if (!voiceStillValid) {
+            voice = pickFemaleSpeechVoice();
+            searchAssistantVoiceRef.current = voice;
+        }
+
+        const utter = new SpeechSynthesisUtterance(SEARCH_ASSISTANT_MESSAGE);
+        utter.rate = 0.92;
+        utter.pitch = 1.06;
+        if (voice) utter.voice = voice;
+
+        utter.onend = () => {
+            searchAssistantTtsBusyRef.current = false;
+            setIsSearchAssistantSpeaking(false);
+        };
+        utter.onerror = () => {
+            searchAssistantTtsBusyRef.current = false;
+            setIsSearchAssistantSpeaking(false);
+        };
+
+        try {
+            /* speak ensin — Reactin tilapäivitys ei saa mennä äänen edelle */
+            synth.speak(utter);
+        } catch {
+            searchAssistantTtsBusyRef.current = false;
+            setIsSearchAssistantSpeaking(false);
+            return;
+        }
+        startTransition(() => setIsSearchAssistantSpeaking(true));
+    };
+
+    /** Figma search bar — mikrofoni (äänihaku), jos selain tukee SpeechRecognition */
+    const startDockVoiceSearch = () => {
+        if (typeof window === 'undefined') return;
+        type RecInstance = {
+            lang: string;
+            interimResults: boolean;
+            maxAlternatives: number;
+            onresult: ((ev: { results: ArrayLike<{ 0: { transcript: string } }> }) => void) | null;
+            onerror: (() => void) | null;
+            onend: (() => void) | null;
+            start: () => void;
+            stop: () => void;
+        };
+        type RecCtor = new () => RecInstance;
+        const w = window as typeof window & {
+            SpeechRecognition?: RecCtor;
+            webkitSpeechRecognition?: RecCtor;
+        };
+        const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+        if (!Ctor) return;
+        try {
+            dockSpeechRecognitionRef.current?.stop();
+        } catch {
+            /* ignore */
+        }
+        try {
+            const rec = new Ctor();
+            rec.lang = /^fi/i.test(navigator.language || '') ? 'fi-FI' : 'en-US';
+            rec.interimResults = false;
+            rec.maxAlternatives = 1;
+            rec.onresult = (event: { results: ArrayLike<{ 0: { transcript: string } }> }) => {
+                const text = event.results[0]?.[0]?.transcript?.trim() ?? '';
+                if (text) setControlsMenuSearch(text);
+            };
+            rec.onerror = () => {
+                dockSpeechRecognitionRef.current = null;
+            };
+            rec.onend = () => {
+                dockSpeechRecognitionRef.current = null;
+            };
+            dockSpeechRecognitionRef.current = rec;
+            rec.start();
+        } catch {
+            dockSpeechRecognitionRef.current = null;
+        }
+    };
+
+    /**
+     * Mobiili: näppäimistö aukeaa vain jos focus() tulee samassa käyttäjäeleessä kuin klikki.
+     * flushSync varmistaa että <input> on DOMissa ennen focus()a (ei rAF/useEffect).
+     */
+    const openSearchOverlayAndFocusInput = (e?: React.MouseEvent) => {
+        e?.stopPropagation();
+        if (!isMenuOpen) return;
+        flushSync(() => setIsControlsSearchOverlayOpen(true));
+        const el = controlsSearchExpandedInputRef.current;
+        if (el) {
+            el.focus({ preventScroll: true });
+        } else {
+            /* Harvinainen: ref ei vielä kiinni — microtask säilyttää usein mobiili-näppäimistön */
+            queueMicrotask(() => controlsSearchExpandedInputRef.current?.focus({ preventScroll: true }));
+        }
+    };
+
+    const handleDockMicButtonClick = (e: React.MouseEvent) => {
+        e.stopPropagation();
+        if (!isControlsSearchOverlayOpen) {
+            flushSync(() => setIsControlsSearchOverlayOpen(true));
+            queueMicrotask(() => startDockVoiceSearch());
+        } else {
+            startDockVoiceSearch();
+        }
+    };
+
+    const handleDockSearchButtonClick = (e: React.MouseEvent) => {
+        e.stopPropagation();
+        if (!isControlsSearchOverlayOpen) {
+            openSearchOverlayAndFocusInput();
+            return;
+        }
+        controlsSearchExpandedInputRef.current?.focus({ preventScroll: true });
     };
 
     const PeopleIcon = () => (
@@ -303,26 +553,44 @@ const CUControls: React.FC<CUControlsProps> = ({ isVisible, isViewer }) => {
                     className="cu-controls-menu-frost"
                     role="dialog"
                     aria-modal="true"
-                    aria-label="Controls"
+                    aria-label={isControlsSearchOverlayOpen ? 'Search' : 'Controls'}
                     onClick={closeControlsMenu}
                 >
-                    <button
-                        type="button"
-                        className="cu-controls-menu-x"
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            closeControlsMenu();
-                        }}
-                        aria-label="Close"
-                    >
-                        <span className="cu-controls-menu-x-char" aria-hidden>
-                            ×
-                        </span>
-                    </button>
+                    {isControlsSearchOverlayOpen ? (
+                        <button
+                            type="button"
+                            className="cu-hamburger cu-controls-menu-frost-hamburger"
+                            title="Back to quick actions"
+                            aria-label="Back to quick actions. Close search."
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                setIsControlsSearchOverlayOpen(false);
+                            }}
+                        >
+                            <span></span>
+                            <span></span>
+                            <span></span>
+                        </button>
+                    ) : (
+                        <button
+                            type="button"
+                            className="cu-controls-menu-x"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                closeControlsMenu();
+                            }}
+                            aria-label="Close"
+                        >
+                            <span className="cu-controls-menu-x-char" aria-hidden>
+                                ×
+                            </span>
+                        </button>
+                    )}
 
                     <div
-                        className="cu-controls-menu-body"
+                        className={`cu-controls-menu-body${isControlsSearchOverlayOpen ? ' cu-controls-menu-body--search-open' : ''}`}
                         onClick={(e) => e.stopPropagation()}
+                        hidden={isControlsSearchOverlayOpen}
                     >
                         <div
                             className="cu-controls-menu-actions"
@@ -399,39 +667,265 @@ const CUControls: React.FC<CUControlsProps> = ({ isVisible, isViewer }) => {
                         </div>
                     </div>
 
+                    {isControlsSearchOverlayOpen && (
+                        <div
+                            className="cu-controls-search-panel"
+                            role="region"
+                            aria-labelledby="cu-controls-search-panel-heading"
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <div className="cu-controls-search-panel-inner">
+                                <h2
+                                    className="cu-controls-search-panel-title"
+                                    id="cu-controls-search-panel-heading"
+                                >
+                                    Search
+                                </h2>
+                            </div>
+
+                            {/* Täysi leveys paneelin paddingin sisällä → kupla oikeaan reunaan */}
+                            <div className="cu-controls-search-assistant-strip">
+                                <div className="cu-controls-search-assistant" aria-label="Assistant">
+                                    <div className="cu-controls-search-assistant-avatar" aria-hidden="true">
+                                        <img
+                                            src={searchAssistantAvatarUrl}
+                                            alt=""
+                                            width={32}
+                                            height={32}
+                                            decoding="async"
+                                            draggable={false}
+                                            className="cu-controls-search-assistant-avatar-img"
+                                        />
+                                    </div>
+                                    <div className="cu-controls-search-assistant-row">
+                                        <blockquote className="cu-controls-search-assistant-bubble">
+                                            <p className="cu-controls-search-assistant-bubble-text">
+                                                {SEARCH_ASSISTANT_MESSAGE}
+                                            </p>
+                                            <button
+                                                type="button"
+                                                className={`cu-controls-search-assistant-voice${
+                                                    isSearchAssistantSpeaking
+                                                        ? ' cu-controls-search-assistant-voice--playing'
+                                                        : ''
+                                                }`}
+                                                title={
+                                                    isSearchAssistantSpeaking
+                                                        ? 'Playing message'
+                                                        : 'Play message'
+                                                }
+                                                aria-label={
+                                                    isSearchAssistantSpeaking
+                                                        ? 'Message is playing'
+                                                        : `Play message: ${SEARCH_ASSISTANT_MESSAGE}`
+                                                }
+                                                aria-busy={isSearchAssistantSpeaking}
+                                                disabled={isSearchAssistantSpeaking}
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    playSearchAssistantMessage();
+                                                }}
+                                            >
+                                                <span className="cu-controls-search-assistant-voice-icon" aria-hidden>
+                                                    <img
+                                                        src={speakerSimpleHighSvg}
+                                                        alt=""
+                                                        width={17}
+                                                        height={17}
+                                                        draggable={false}
+                                                        className="cu-controls-search-assistant-voice-img"
+                                                    />
+                                                </span>
+                                            </button>
+                                        </blockquote>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="cu-controls-search-panel-inner">
+                                <section
+                                    className="cu-controls-search-section"
+                                    aria-label="Search suggestions"
+                                >
+                                    <div className="cu-controls-search-chips" role="group">
+                                        <button
+                                            type="button"
+                                            className="cu-controls-search-chip"
+                                            onClick={() => setControlsMenuSearch(SEARCH_CHIP_FIND_SEAT)}
+                                        >
+                                            <span className="cu-controls-search-chip-label">
+                                                {SEARCH_CHIP_FIND_SEAT}
+                                            </span>
+                                            <span
+                                                className="cu-controls-search-chip-icon"
+                                                style={{
+                                                    backgroundImage: `url(${searchChipSeatPng})`,
+                                                }}
+                                                aria-hidden
+                                            />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="cu-controls-search-chip"
+                                            onClick={() => setControlsMenuSearch(SEARCH_CHIP_FIND_TOILET)}
+                                        >
+                                            <span className="cu-controls-search-chip-label">
+                                                {SEARCH_CHIP_FIND_TOILET}
+                                            </span>
+                                            <span
+                                                className="cu-controls-search-chip-icon"
+                                                style={{
+                                                    backgroundImage: `url(${searchChipToiletPng})`,
+                                                }}
+                                                aria-hidden
+                                            />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="cu-controls-search-chip"
+                                            onClick={() => setControlsMenuSearch(SEARCH_CHIP_FIND_QUIET)}
+                                        >
+                                            <span className="cu-controls-search-chip-label">
+                                                {SEARCH_CHIP_FIND_QUIET}
+                                            </span>
+                                            <span
+                                                className="cu-controls-search-chip-icon"
+                                                style={{
+                                                    backgroundImage: `url(${searchChipQuietPng})`,
+                                                }}
+                                                aria-hidden
+                                            />
+                                        </button>
+                                    </div>
+                                </section>
+                            </div>
+                        </div>
+                    )}
+
                     <div
                         className="cu-controls-menu-search-dock"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <div className="cu-controls-menu-search-inner">
-                            <span className="cu-controls-menu-search-icon" aria-hidden>
-                                <svg
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    width="20"
-                                    height="20"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
+                        {!isControlsSearchOverlayOpen ? (
+                            <div className="cu-controls-menu-search-inner cu-controls-menu-search-inner--collapsed">
+                                <button
+                                    type="button"
+                                    className="cu-controls-menu-search-edge-btn"
+                                    title="Voice search"
+                                    aria-label="Voice search"
+                                    onClick={handleDockMicButtonClick}
                                 >
-                                    <path
-                                        d="M11 19a8 8 0 100-16 8 8 0 000 16zm9 2l-4.35-4.35"
-                                        stroke="currentColor"
-                                        strokeWidth="2"
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
+                                    <img
+                                        src={searchBarMicSvg}
+                                        alt=""
+                                        width={20}
+                                        height={20}
+                                        draggable={false}
+                                        className="cu-controls-menu-search-edge-img"
                                     />
-                                </svg>
-                            </span>
-                            <input
-                                id="cu-controls-menu-search"
-                                type="search"
-                                className="cu-controls-menu-search-input"
-                                placeholder="Search"
-                                value={controlsMenuSearch}
-                                onChange={(e) => setControlsMenuSearch(e.target.value)}
-                                autoComplete="off"
-                                aria-label="Search"
-                            />
-                        </div>
+                                </button>
+                                <button
+                                    type="button"
+                                    className="cu-controls-menu-search-open"
+                                    aria-label="Open search"
+                                    aria-expanded={false}
+                                    onClick={openSearchOverlayAndFocusInput}
+                                >
+                                    <span className="cu-controls-menu-search-placeholder">Search</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    className="cu-controls-menu-search-edge-btn"
+                                    title="Search"
+                                    aria-label="Open search"
+                                    onClick={handleDockSearchButtonClick}
+                                >
+                                    <img
+                                        src={searchBarSearchSvg}
+                                        alt=""
+                                        width={20}
+                                        height={20}
+                                        draggable={false}
+                                        className="cu-controls-menu-search-edge-img"
+                                    />
+                                </button>
+                            </div>
+                        ) : (
+                            <div className="cu-controls-menu-search-inner cu-controls-menu-search-inner--expanded">
+                                <button
+                                    type="button"
+                                    className="cu-controls-search-back"
+                                    title="Back"
+                                    aria-label="Close search"
+                                    onClick={() => setIsControlsSearchOverlayOpen(false)}
+                                >
+                                    <svg
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        width="22"
+                                        height="22"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        aria-hidden
+                                    >
+                                        <path
+                                            d="M15 18l-6-6 6-6"
+                                            stroke="currentColor"
+                                            strokeWidth="2"
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                        />
+                                    </svg>
+                                </button>
+                                <button
+                                    type="button"
+                                    className="cu-controls-menu-search-edge-btn"
+                                    title="Voice search"
+                                    aria-label="Voice search"
+                                    onClick={handleDockMicButtonClick}
+                                >
+                                    <img
+                                        src={searchBarMicSvg}
+                                        alt=""
+                                        width={20}
+                                        height={20}
+                                        draggable={false}
+                                        className="cu-controls-menu-search-edge-img"
+                                    />
+                                </button>
+                                <input
+                                    ref={controlsSearchExpandedInputRef}
+                                    id="cu-controls-menu-search"
+                                    type="search"
+                                    className="cu-controls-menu-search-input"
+                                    placeholder="Search"
+                                    value={controlsMenuSearch}
+                                    onChange={(e) => setControlsMenuSearch(e.target.value)}
+                                    autoComplete="off"
+                                    autoCorrect="off"
+                                    autoCapitalize="none"
+                                    spellCheck={false}
+                                    inputMode="search"
+                                    enterKeyHint="search"
+                                    aria-label="Search query"
+                                />
+                                <button
+                                    type="button"
+                                    className="cu-controls-menu-search-edge-btn"
+                                    title="Search"
+                                    aria-label="Focus search field"
+                                    onClick={handleDockSearchButtonClick}
+                                >
+                                    <img
+                                        src={searchBarSearchSvg}
+                                        alt=""
+                                        width={20}
+                                        height={20}
+                                        draggable={false}
+                                        className="cu-controls-menu-search-edge-img"
+                                    />
+                                </button>
+                            </div>
+                        )}
                     </div>
                 </div>
             )}
