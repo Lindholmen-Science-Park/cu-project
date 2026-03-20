@@ -73,6 +73,8 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     )
                 )
 
+            _STREAM_SETTLE_FRAMES = 4
+
             def _dispatch_view_transition_ready(success: bool) -> None:
                 try:
                     ed.dispatch_event("viewTransitionReady", {
@@ -80,6 +82,15 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     })
                 except Exception:
                     pass
+
+            async def _dispatch_view_transition_ready_after_settle(success: bool) -> None:
+                try:
+                    import omni.kit.app as kit_app
+                    for _ in range(_STREAM_SETTLE_FRAMES):
+                        await kit_app.get_app().next_update_async()
+                except Exception:
+                    pass
+                _dispatch_view_transition_ready(success)
 
             # ── Player ready: pre-bake only when not in bird's-eye (navmesh unused there) ──
 
@@ -553,7 +564,11 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     dispatch_to_events2("seatTeleportResult", {"seatNumber": seat_number, "success": teleported, "position": list(pos)})
                 except Exception:
                     pass
-                _dispatch_view_transition_ready(teleported)
+                if teleported:
+                    import asyncio
+                    asyncio.ensure_future(_dispatch_view_transition_ready_after_settle(True))
+                else:
+                    _dispatch_view_transition_ready(False)
 
             _observe("seatTeleport", _on_seat_teleport)
 
@@ -786,7 +801,8 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     print(f"[navmesh_route] POI teleport to {prim_path} at ({pos[0]:.1f}, {pos[1]:.1f}, {pos[2]:.1f})")
                     from younite.messaging_core_extension.message_utils import dispatch_to_events2
                     dispatch_to_events2("poiTeleportResult", {"primPath": prim_path, "success": True})
-                    _dispatch_view_transition_ready(True)
+                    import asyncio
+                    asyncio.ensure_future(_dispatch_view_transition_ready_after_settle(True))
                 except Exception as e:
                     print(f"[navmesh_route] POI teleport failed: {e}")
                     try:

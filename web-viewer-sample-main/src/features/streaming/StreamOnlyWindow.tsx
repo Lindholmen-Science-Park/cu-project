@@ -366,6 +366,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 {/* Seat navigate widget */}
                 {nav.seatWidgetOpen && (
                     <SeatNavigateWidget
+                        variant={appMode === 'cu' ? 'cu' : 'default'}
                         onClose={() => nav.setSeatWidgetOpen(false)}
                         onSeatNavigate={nav.handleSeatNavigate}
                         activeSeatRouteId={nav.activeSeatRouteId}
@@ -381,6 +382,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                         avoidNoise={nav.avoidNoise}
                         onAvoidCrowdsToggle={nav.handleAvoidCrowdsToggle}
                         onAvoidNoiseToggle={nav.handleAvoidNoiseToggle}
+                        onNavmeshModeChange={appMode === 'cu' ? nav.handleNavmeshModeChange : undefined}
+                        navmeshBaking={nav.navmeshBaking}
                     />
                 )}
 
@@ -616,6 +619,15 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     <CUControls
                         isVisible={stream.streamReady}
                         isViewer={isViewer}
+                        onSearchChipNavigate={(intent) => {
+                            if (intent === 'seat') {
+                                nav.setSeatWidgetOpen(true);
+                            } else if (intent === 'restroom') {
+                                nav.handleOpenRestroomWidget();
+                            } else if (intent === 'quiet') {
+                                nav.handlePreferQuietAreas();
+                            }
+                        }}
                     />
                 )}
 

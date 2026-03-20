@@ -5,11 +5,6 @@
 
 def Xform "Root"
 {
-    over "The_roof"
-    {
-        token visibility = "inherited"
-    }
-
     over "SC_Extension"
     {
         over "EXTENSION_NULL"
@@ -9817,6 +9812,23 @@ def Xform "Root"
         active = false
     )
     {
+    }
+
+    over "seats_instanced" (
+        active = false
+    )
+    {
+        over "SeatInstancer" (
+            active = false
+        )
+        {
+        }
+
+        over "WheelchairSpots" (
+            active = false
+        )
+        {
+        }
     }
 }
 

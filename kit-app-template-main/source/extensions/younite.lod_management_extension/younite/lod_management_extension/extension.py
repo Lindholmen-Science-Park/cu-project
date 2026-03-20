@@ -2,6 +2,10 @@
 LOD Management Extension — switches the Skandinavium LOD variant from
 camera view (bird's-eye → light, first-person → full) and from manual
 web UI toggle (stadiumLodToggle).
+
+After the variant switch, an async Unload → frame gap → Load cycle forces
+Hydra to fully discard cached PointInstancer instances before loading the
+new variant's content.
 """
 
 import omni.ext
@@ -11,9 +15,9 @@ _PRIM_PATH = "/World/Skandinavium"
 _VARIANT_SET = "lod"
 _LOD_FULL = "full"
 _LOD_LIGHT = "light"
+_LOD_SETTING = "/younite/stadium/currentLod"
 
 _AUTO_LOD_ENABLED = True
-
 _VIEW_TYPE_SETTING = "/younite/camera/viewType"
 
 _VIEW_TO_LOD = {
@@ -72,7 +76,7 @@ class LodManagementExtension(omni.ext.IExt):
             print(f"[lod_mgmt] failed to start observers: {e}")
 
     def _start_stage_sync(self):
-        """Match stadium LOD to the current camera view when the stage opens (and on startup if already open)."""
+        """Match stadium LOD to the current camera view when the stage opens."""
         try:
             import asyncio
             import omni.usd
@@ -89,7 +93,6 @@ class LodManagementExtension(omni.ext.IExt):
                     print(f"[lod_mgmt] settings sync error: {e}")
 
             async def _sync_when_prim_ready():
-                """Poll until the Skandinavium prim exists, then apply LOD from settings."""
                 import time
                 import omni.kit.app as kit_app
 
@@ -129,7 +132,6 @@ class LodManagementExtension(omni.ext.IExt):
     # ------------------------------------------------------------------
 
     def _on_view_type_changed(self, event):
-        """Auto-switch LOD when the camera view mode changes."""
         if not _AUTO_LOD_ENABLED:
             return
         try:
@@ -143,7 +145,6 @@ class LodManagementExtension(omni.ext.IExt):
             print(f"[lod_mgmt] view-type handler error: {e}")
 
     def _on_manual_toggle(self, event):
-        """Manual override from the web UI button."""
         try:
             from younite.messaging_core_extension.message_utils import (
                 normalize_event_payload,
@@ -161,12 +162,18 @@ class LodManagementExtension(omni.ext.IExt):
             self._dispatch_response(error=str(e))
 
     # ------------------------------------------------------------------
-    # Core LOD switch
+    # Core LOD switch — variant set + async Unload/frame/Load
     # ------------------------------------------------------------------
 
     def _apply_lod(self, target: str):
+        import asyncio
+        asyncio.ensure_future(self._apply_lod_async(target))
+
+    async def _apply_lod_async(self, target: str):
         try:
             import omni.usd
+            import omni.kit.app as kit_app
+            from pxr import Sdf
 
             stage = omni.usd.get_context().get_stage()
             if not stage:
@@ -186,11 +193,23 @@ class LodManagementExtension(omni.ext.IExt):
             if current == target:
                 if self._current_lod != target:
                     self._current_lod = target
+                    self._publish_current_lod(target)
                     self._dispatch_response(lod=target)
                 return
 
             vset.SetVariantSelection(target)
+
+            sdf_path = Sdf.Path(_PRIM_PATH)
+            stage.Unload(sdf_path)
+
+            app = kit_app.get_app()
+            await app.next_update_async()
+            await app.next_update_async()
+
+            stage.Load(sdf_path)
+
             self._current_lod = target
+            self._publish_current_lod(target)
             self._dispatch_response(lod=target)
             print(f"[lod_mgmt] variant switched: {current} -> {target}")
         except Exception as e:
@@ -198,8 +217,15 @@ class LodManagementExtension(omni.ext.IExt):
             self._dispatch_response(error=str(e))
 
     # ------------------------------------------------------------------
-    # Response dispatch
+    # State publication
     # ------------------------------------------------------------------
+
+    def _publish_current_lod(self, lod: str):
+        try:
+            import carb
+            carb.settings.get_settings().set(_LOD_SETTING, str(lod))
+        except Exception:
+            pass
 
     def _dispatch_response(self, lod: str | None = None, error: str | None = None):
         try:

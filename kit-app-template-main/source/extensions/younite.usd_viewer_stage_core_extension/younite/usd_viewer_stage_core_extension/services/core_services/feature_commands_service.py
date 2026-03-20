@@ -6,6 +6,7 @@ class FeatureCommandsService:
     """Stage-owned feature command handlers (fog/camera/reset/teleport/speed/physics)."""
 
     _VIEW_TRANSITION_GEOMETRY_DEADLINE_SEC = 15.0
+    _STREAM_SETTLE_FRAMES = 4
 
     def __init__(self, *, settings, fog, camera, stage_manager):
         self._settings = settings
@@ -180,7 +181,8 @@ class FeatureCommandsService:
         await await_view_transition_scene_ready(view_type, deadline=deadline)
 
         import omni.kit.app as kit_app
-        await kit_app.get_app().next_update_async()
+        for _ in range(self._STREAM_SETTLE_FRAMES):
+            await kit_app.get_app().next_update_async()
 
         self._dispatch_view_transition_ready(
             view_type,
@@ -211,7 +213,8 @@ class FeatureCommandsService:
                 cam.move_player_to_spawnpoint(target, apply_gravity=None)
 
                 import omni.kit.app as kit_app
-                await kit_app.get_app().next_update_async()
+                for _ in range(self._STREAM_SETTLE_FRAMES):
+                    await kit_app.get_app().next_update_async()
 
                 self._dispatch_view_transition_ready(
                     "firstPerson", True, "", spawn_point=target
