@@ -93,15 +93,15 @@ titleVersion = "0.1.0"
 auto_load_usd = "./source/data/scenes/main_scene.usda"  # Load main_scene.usda directly
 content.emptyStageOnStart = false  # Don't create empty stage, we'll load our USD file
 fastShutdown = true  # Skip long full shutdown and exit quickly
-livestream.allowResize = 1
+livestream.allowResize = 1  # Let the livestream app's resizeAppWindow match the renderer to the client's connect resolution
 livestream.skipCapture = 1  # livestream skipCapture ON for local streaming
 name = "Younite USD Viewer Streaming"
-renderer.resolution.width = 1280
-renderer.resolution.height = 720
+renderer.resolution.width = 640  # Small default — resizeAppWindow overrides to the client's connect resolution; must be ≤ any possible aligned resolution so first frames don't exceed encoder max
+renderer.resolution.height = 360
 useFabricSceneDelegate = true  # Turn on the Fabric scene delegate by default
 enableDeveloperWarnings = true  # Enable developer warnings for better debugging
-window.height = 720
-window.width = 1280
+window.height = 360
+window.width = 640
 
 [settings.log]
 level = "info"  # Enable info level logging
@@ -126,7 +126,7 @@ mergeInstances = false
 mergeMaterials = false
 
 [settings.app.viewport.defaults]
-fillViewport = true
+fillViewport = true  # Viewport fills the window; the livestream app's resizeAppWindow controls the window size to match the client's connect resolution
 guide.grid.visible = false
 guide.axis.visible = false
 hud.visible = false
@@ -153,8 +153,8 @@ name = "default"
 
 [settings.app.window]
 title = "Younite USD Viewer Streaming"
-width = 1280
-height = 720
+width = 640
+height = 360
 x = -1
 y = -1
 
@@ -385,7 +385,7 @@ suppressArchitectureWarnings = true
 
 [settings.exts."omni.kit.livestream.app"]
 primaryStream.enableEventTracing = true
-primaryStream.allowDynamicResize = false
+primaryStream.allowDynamicResize = true
 # Spectator stream MUST be disabled for the primary stream's NVST encoder to
 # support static/dynamic resize.  The plugin blocks ALL resize operations when
 # any spectatorStream entry is present, regardless of whether a viewer is

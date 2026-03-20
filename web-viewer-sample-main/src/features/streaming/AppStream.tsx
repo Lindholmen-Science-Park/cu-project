@@ -104,6 +104,7 @@ const AppStream: React.FC<AppStreamProps> = ({
     activeFixedCamera = null,
 }) => {
     const [streamReady, setStreamReady] = useState(false);
+    const [resolutionSynced, setResolutionSynced] = useState(false);
     const [desiredResolution, setDesiredResolution] = useState(() =>
         getAlignedResolution(
             typeof window !== 'undefined' ? window.innerWidth : 1280,
@@ -114,32 +115,25 @@ const AppStream: React.FC<AppStreamProps> = ({
     const connectionIdRef = useRef<string>(`conn_${Date.now()}_${Math.random()}`);
     const connectTimeoutRef = useRef<number | null>(null);
     const connectRetryRef = useRef<number>(0);
-    // Two-phase connection: phase 1 pushes the desired resolution to Kit, phase 2 starts a clean stream.
-    const resolutionSyncedRef = useRef(false);
+    const startedRef = useRef(false);
 
     useEffect(() => {
-        // Generate a new unique connection ID for this attempt
         const currentConnectionId = `conn_${Date.now()}_${Math.random()}`;
         connectionIdRef.current = currentConnectionId;
         connectRetryRef.current = 0;
-        
-        // Reset stream ready state when connection parameters change
+
         setStreamReady(false);
-        
-        // Terminate any existing connection first (safe when no controller yet)
+        setResolutionSynced(false);
+        startedRef.current = false;
+
         safeTerminateStream();
-        
-        // Wait a bit for termination to complete with exponential backoff
+
         const connectWithDelay = async (retryCount = 0) => {
-            const delay = Math.min(1000 * Math.pow(2, retryCount), 5000); // Exponential backoff, max 5s
+            const delay = Math.min(1000 * Math.pow(2, retryCount), 5000);
             await new Promise(resolve => setTimeout(resolve, delay));
-            
-            // Check if this is still the current connection attempt
-            if (connectionIdRef.current !== currentConnectionId) {
-                return;
-            }
-            
-            // Always attempt connection on effect run
+
+            if (connectionIdRef.current !== currentConnectionId) return;
+
             let streamProps: StreamProps;
             let streamConfig: DirectConfig | GFNConfig;
             let streamSource: StreamType.DIRECT | StreamType.GFN;
@@ -211,23 +205,20 @@ const AppStream: React.FC<AppStreamProps> = ({
                     videoElementId: 'remote-video',
                     audioElementId: 'remote-audio',
                     authenticate: false,
-                    maxReconnects: 0, // Disabled - we use our own retry logic to avoid zombie connections from library's internal retries
+                    maxReconnects: 0,
                     nativeTouchEvents: true,
                     width: desiredResolution.width,
                     height: desiredResolution.height,
-                    fps: 60, // Increased FPS for better game-like experience
-                    // Input capture handled via click handler (pointer/keyboard lock)
+                    fps: 60,
                     onUpdate: (message: StreamEvent) => onUpdate(message),
                     onStart: (message: StreamEvent) => onStart(message),
                     onCustomEvent: (message: any) => onCustomEvent(message),
                     onStop: (message: StreamEvent) => { 
-                        // Only log important stop events
                         if ((message as any).type === 'error' || (message as any).action === 'stop') {
                             console.log('Stream stopped:', message);
                         }
                     },
                     onTerminate: (message: StreamEvent) => { 
-                        // Only log important terminate events
                         if ((message as any).type === 'error' || (message as any).action === 'terminate') {
                             console.log('Stream terminated:', message);
                         }
@@ -244,13 +235,11 @@ const AppStream: React.FC<AppStreamProps> = ({
                 streamProps = {streamConfig, streamSource}
                 AppStreamer.connect(streamProps)
                 .then((result: StreamEvent) => {
-                    // Only process if this is still the current connection
                     if (connectionIdRef.current === currentConnectionId) {
                         console.info('Connection successful:', result);
                     }
                 })
                 .catch((error: StreamEvent) => {
-                    // Only process if this is still the current connection
                     if (connectionIdRef.current === currentConnectionId) {
                         console.error('Connection failed:', error);
                     }
@@ -275,13 +264,10 @@ const AppStream: React.FC<AppStreamProps> = ({
             }, CONNECT_TIMEOUT_MS);
         };
 
-        // Start the delayed connection
         connectWithDelay();
         startConnectTimeout();
 
-        // Cleanup function to disconnect when component unmounts or dependencies change
         return () => {
-            // Mark this connection as cancelled
             if (connectionIdRef.current === currentConnectionId) {
                 connectionIdRef.current = `cancelled_${currentConnectionId}`;
             }
@@ -333,13 +319,10 @@ const AppStream: React.FC<AppStreamProps> = ({
     // No pointer/keyboard lock; inputs remain free for desktop/mobile
 
     const onStart = (message: any) => {
-        if (message.action === 'start' && message.status === 'success' && !streamReady) {
-            console.info(`streamReady (synced=${resolutionSyncedRef.current})`);
+        if (message.action === 'start' && message.status === 'success') {
+            console.info('streamReady');
             setStreamReady(true);
             (window as any).AppStreamer = AppStreamer;
-            if (resolutionSyncedRef.current) {
-                onStarted();
-            }
         }
 
         if (message.status === "error" && StreamConfig.source === "stream")
@@ -566,52 +549,47 @@ const AppStream: React.FC<AppStreamProps> = ({
         return () => { try { window.clearTimeout(t); } catch {} };
     }, [streamReady]);
 
-    // Two-phase resolution sync.
-    // Phase 1: push desired resolution to Kit via a throwaway connection, then reconnect.
-    // Phase 2: Kit renderer is already at the right resolution — stream starts cleanly.
-    // Viewers skip this entirely — they observe the host's framebuffer as-is.
+    // Resolution sync: push the browser's aligned resolution to Kit once connected.
+    // The livestream app's resizeAppWindow handles the actual renderer resize; the
+    // changeResolutionRequest is belt-and-suspenders confirmation via our ResolutionService.
+    // Viewers skip — they observe the host's framebuffer as-is.
     useEffect(() => {
         if (!streamReady) return;
 
         if (isViewer) {
-            resolutionSyncedRef.current = true;
+            setResolutionSynced(true);
+            startedRef.current = true;
             onStarted();
             return;
         }
 
-        if (!resolutionSyncedRef.current) {
-            onLoadingStatus?.(`Syncing resolution to ${desiredResolution.width}×${desiredResolution.height}…`);
-            const t1 = window.setTimeout(() => {
-                console.log(`[resolution] phase 1: pushing ${desiredResolution.width}x${desiredResolution.height} to Kit`);
-                sendCustomMessage('changeResolutionRequest', {
-                    width: desiredResolution.width,
-                    height: desiredResolution.height,
-                });
-            }, 100);
-            const t2 = window.setTimeout(() => {
-                console.log('[resolution] phase 1 complete, reconnecting for clean stream');
-                onLoadingStatus?.(`Reconnecting at ${desiredResolution.width}×${desiredResolution.height}…`);
-                resolutionSyncedRef.current = true;
-                setStreamReady(false);
-                safeTerminateStream();
-                setReconnectNonce((v) => v + 1);
-            }, 800);
-            return () => { window.clearTimeout(t1); window.clearTimeout(t2); };
-        }
+        onLoadingStatus?.(`Syncing resolution to ${desiredResolution.width}×${desiredResolution.height}…`);
 
-        const t = window.setTimeout(() => {
-            console.log(`[resolution] phase 2: confirmed ${desiredResolution.width}x${desiredResolution.height}`);
+        const t1 = window.setTimeout(() => {
+            console.log(`[resolution] pushing ${desiredResolution.width}x${desiredResolution.height} to Kit`);
             sendCustomMessage('changeResolutionRequest', {
                 width: desiredResolution.width,
                 height: desiredResolution.height,
             });
-            onStarted();
-        }, 300);
-        return () => window.clearTimeout(t);
-    }, [streamReady]);
+        }, 50);
 
-    // Reconnect when the aligned resolution changes (orientation flip, significant resize).
-    // Viewers skip this — they receive the host's framebuffer and don't control resolution.
+        // First sync: wait for Kit renderer to apply before showing stream
+        if (!startedRef.current) {
+            const t2 = window.setTimeout(() => {
+                console.log(`[resolution] synced ${desiredResolution.width}x${desiredResolution.height}`);
+                startedRef.current = true;
+                setResolutionSynced(true);
+                onStarted();
+            }, 400);
+            return () => { window.clearTimeout(t1); window.clearTimeout(t2); };
+        }
+
+        return () => window.clearTimeout(t1);
+    }, [streamReady, desiredResolution]);
+
+    // Reconnect at the new aligned resolution when the browser viewport changes.
+    // The NVST encoder max is set at connect time — resize requires a fresh connection
+    // so the livestream app's resizeAppWindow sets the Kit renderer to the new size.
     useEffect(() => {
         if (isViewer) return;
 
@@ -623,10 +601,8 @@ const AppStream: React.FC<AppStreamProps> = ({
                 const next = getAlignedResolution(window.innerWidth, window.innerHeight);
                 setDesiredResolution((prev) => {
                     if (prev.width === next.width && prev.height === next.height) return prev;
-                    console.log(`[resolution] change: ${prev.width}x${prev.height} -> ${next.width}x${next.height}`);
+                    console.log(`[resolution] viewport changed: ${prev.width}x${prev.height} -> ${next.width}x${next.height}`);
                     onLoadingStatus?.(`Resolution changed to ${next.width}×${next.height}, reconnecting…`);
-                    resolutionSyncedRef.current = false;
-                    setStreamReady(false);
                     return next;
                 });
             }, ORIENTATION_DEBOUNCE_MS);
@@ -659,7 +635,7 @@ const AppStream: React.FC<AppStreamProps> = ({
             />
         );
     } else if (source === 'local' || source === 'stream') {
-        const showStream = streamReady && resolutionSyncedRef.current;
+        const showStream = streamReady && resolutionSynced;
         return (
             <div
                 key={'stream-canvas'}
