@@ -506,9 +506,16 @@ def calculate_path_points(
     *,
     start_use_ground: bool = True,
     camera_area_costs: Optional[Dict[str, float]] = None,
+    apply_navmesh_validated_straighten: bool = False,
 ) -> Tuple[bool, list[Gf.Vec3f], Optional[str]]:
     """
     Compute shortest-path polyline points (no drawing).
+
+    Args:
+        apply_navmesh_validated_straighten: If True, run `_straighten_path` after the NavMesh
+            query (point-and-click only in production). Seat/exit/restroom/NPC routes must keep
+            this False — extra sub-queries can shortcut when costs/topology differ and cause
+            heavy lag on long paths.
 
     Returns:
         (success, points_gf, error_message)
@@ -571,7 +578,7 @@ def calculate_path_points(
 
     points_gf = [Gf.Vec3f(p.x, p.y, p.z) for p in pts]
 
-    if len(points_gf) >= 3:
+    if apply_navmesh_validated_straighten and len(points_gf) >= 3:
         try:
             points_gf = _straighten_path(navmesh, points_gf)
         except Exception:

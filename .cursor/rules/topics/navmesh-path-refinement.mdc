@@ -12,13 +12,13 @@ All runtime NavMesh polylines used for **walking** (point-and-click, seat/exit/N
 
 | Stage | Where | What |
 |-------|--------|------|
-| 1. Query | `calculate_path_points()` | `navmesh.query_shortest_path(..., straighten=True)` — Omniverse’s built-in string-pull / funnel straightening on the polygon corridor. |
-| 2. Validated straighten | `calculate_path_points()` | `_straighten_path(navmesh, points)` — reduces unnecessary zig-zag / edge-hugging in open space **without** removing waypoints. |
-| 3. Laplacian smooth | `navmesh_route_service.py` | `smooth_path_xz(points)` on the final list of `(x,y,z)` tuples **for every active route** after a successful compute (including player point-and-click, multi-segment, and measured paths that yield a single polyline). |
+| 1. Query | `calculate_path_points()` | `navmesh.query_shortest_path(..., straighten=True)` — Omniverse’s built-in string-pull / funnel straightening on the polygon corridor. **Always on** for all routes. |
+| 2. Validated straighten | `calculate_path_points(..., apply_navmesh_validated_straighten=True)` | `_straighten_path(navmesh, points)` — XZ reprojection after extra NavMesh sub-queries. **`True` only for `route_id` `player` / `default`** (ground point-and-click) via `NavMeshRouteService._wants_point_click_straighten()`. **Off** for seat, exit, restroom, NPC, and **all** multi-segment corridor waypoint legs (avoids shortcuts through walls when validation uses default costs + removes O(n²) lag). |
+| 3. Laplacian smooth | `navmesh_route_service.py` | `smooth_path_xz(points)` on the final tuple list **for every active route** after a successful compute. |
 
-There is **no separate “point-and-click only” refinement flag**: both `calculate_path_points` and `smooth_path_xz` apply to any caller that goes through `NavMeshRouteService` (and anything else that imports `calculate_path_points` directly gets stage 1–2 only until it chooses to call `smooth_path_xz`).
+Other callers (`route_measure_service`, `waypoint_router._navmesh_distance`, standalone `calculate_path`) use `calculate_path_points` with **default** `apply_navmesh_validated_straighten=False` (stage 1 only from this module).
 
-`route_measure_service.compute_route_measure` uses `calculate_path_points` internally, so measures are based on the same refined geometry as routes (plus cost-variant paths for breakdown).
+`route_measure_service.compute_route_measure` does **not** use stage 2 unless a future caller opts in.
 
 ## Why waypoint count must stay fixed (stages 2–3)
 
