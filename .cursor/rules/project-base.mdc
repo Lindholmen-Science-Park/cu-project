@@ -33,6 +33,7 @@ alwaysApply: true
 - **Viewport capture, snapshot vs rendered, HTTP sidecar server** → `.cursor/rules/topics/viewport-capture.mdc` — two-mode screenshot: instant web-side snapshot (stream frame) vs full GPU rendered capture from Kit served via HTTP on port 49300; PyCapsule buffer + PIL encode; Tools menu + camera bar popup.
 - **Camera placement, runtime camera creation, FPS free-look, lens control** → `.cursor/rules/topics/camera-placement.mdc` — lives in `younite.camera_placement_extension`; session-layer cameras with visual markers; hand-built GfMatrix4d rotation (no Euler ops); lens presets; input isolation while viewing.
 - **Stadium LOD management, variant-set structure, light/full switching, PointInstancer ghost issue** → `.cursor/rules/topics/lod-management.mdc` — lives in `younite.lod_management_extension`; USD variant set with light overrides; manual toggle + auto-camera switching (disabled by default); known Hydra PointInstancer ghost issue.
+- **Streaming Kit profiles, dev vs prod extension separation, adding new extensions** → `.cursor/rules/topics/streaming-profiles.mdc` — base (= production) + dev thin layer; new extensions default to dev; promotion to production requires user confirmation.
 
 ---
 
@@ -58,6 +59,8 @@ Wire new features to these; never reimplement them.
 
 Run `startstream.bat [scene]` or `startcomposer.bat [scene]` from project root. Defaults to `main_scene`. Build is automatic — never suggest separate build steps.
 
+**Streaming Kit profiles** (`kit-app-template-main/source/apps/`): `younite.usd_viewer_streaming_base.kit` holds **all** shared settings and the **production** extension set — launch it directly for production. `younite.usd_viewer_streaming.kit` is a **thin layer** that depends on the base via `[dependencies] "younite.usd_viewer_streaming_base" = {}` and adds dev/CU-only extensions. Edit shared settings/deps **only in base**. Default `startstream.bat` launches dev; `startstream_prod.bat` launches base directly.
+
 ## New Extension Checklist
 
 All five required (missing any = extension silently won't load):
@@ -76,11 +79,11 @@ All five required (missing any = extension silently won't load):
    from .extension import MyExtension
    ```
 4. **`config/extension.toml`**: `[package]`, `[dependencies]`, `[[python.module]]`, `[build]`
-5. **`.kit` app file** (`source/apps/younite.usd_viewer_streaming.kit`): add to `[dependencies]` with `order` (core ≤ 1000, feature = 1200)
+5. **`.kit` app file** — **always** add the new extension to the **dev** kit (`younite.usd_viewer_streaming.kit`) in `[dependencies]` with `order` (core ≤ 1000, feature = 1200). After confirming it works, **ask the user** whether the extension should also be added to **production** (`younite.usd_viewer_streaming_base.kit`). Never add directly to base/prod without asking.
 
 ## Streaming (frontend ↔ backend)
 
-- **Backend**: `younite.usd_viewer_streaming.kit` loads `omni.kit.livestream.app` (capture), `omni.kit.livestream.webrtc` (WebRTC), `omni.kit.livestream.messaging` (data channel). Ports in `[settings.app.livestream]` (e.g. 49100, 49101).
+- **Backend**: Streaming apps inherit the livestream stack from **`younite.usd_viewer_streaming_base.kit`** (`omni.kit.livestream.app`, WebRTC, messaging data channel). Ports in `[settings.app.livestream]` (e.g. 49100, 49101). Day-to-day dev uses **`younite.usd_viewer_streaming.kit`** (full features); production launches **`younite.usd_viewer_streaming_base.kit`** directly.
 - **Messaging**: `younite.messaging_core_extension` — outbound: `register_outbound_events()`; inbound: `IncomingMessageBridge` (wrapper event → Events 2.0).
 - **Frontend**: `AppStreamer.connect()` in `web-viewer-sample-main/src/features/streaming/AppStream.tsx`; host/port in `web-viewer-sample-main/src/config/stream.config.json` (local: 127.0.0.1:49100).
 

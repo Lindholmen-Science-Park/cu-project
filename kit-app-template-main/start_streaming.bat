@@ -58,16 +58,16 @@ call repo.bat launch younite.usd_viewer_streaming.kit -- ^
  --/UJITSO/enabled=false ^
  --/persistent/UJITSO/geometry=false
 
-set LAUNCH_EXIT_CODE=%ERRORLEVEL%
+set "LAUNCH_EXIT_CODE=!ERRORLEVEL!"
 
-if %LAUNCH_EXIT_CODE% equ 0 (
+if !LAUNCH_EXIT_CODE! equ 0 (
     echo USD Viewer Streaming launched successfully!
-    echo WebRTC Server: 127.0.0.1:49100 (signaling), 49101 (media)
+    echo WebRTC Server: 127.0.0.1:49100 ^(signaling^), 49101 ^(media^)
     echo Press Ctrl+C to stop when done.
     pause
     exit /b 0
 ) else (
-    echo Launch failed with exit code: %LAUNCH_EXIT_CODE%
+    echo Launch failed with exit code: !LAUNCH_EXIT_CODE!
     echo Try:
     echo   1) Restart PC
     echo   2) Ensure >= 8GB free RAM
@@ -75,5 +75,5 @@ if %LAUNCH_EXIT_CODE% equ 0 (
     echo   4) Update NVIDIA drivers
     echo   5) Run as admin
     pause
-    exit /b %LAUNCH_EXIT_CODE%
+    exit /b !LAUNCH_EXIT_CODE!
 )

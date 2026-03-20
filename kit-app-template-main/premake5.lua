@@ -17,4 +17,7 @@ repo_build.prebuild_copy {
 -- Apps: for each app generate batch files and a project based on kit files (e.g. my_name.my_app.kit)
 
 define_app("younite.usd_composer.kit")
+-- Streaming base: shared settings + production deps. Launch directly for production.
+-- Dev (younite.usd_viewer_streaming.kit) is a thin layer on top with extra extensions.
+define_app("younite.usd_viewer_streaming_base.kit")
 define_app("younite.usd_viewer_streaming.kit")
