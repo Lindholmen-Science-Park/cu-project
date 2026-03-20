@@ -112,6 +112,8 @@ class PointClickAutoMover:
             if rid != str(self._route_id):
                 return
             if not bool(payload.get("success", False)):
+                # Clear stale waypoints so a failed/timed-out click does not block the next good hit.
+                self.stop(_reason="route_failed")
                 return
             pts = payload.get("points")
             if not isinstance(pts, list) or len(pts) < 2:

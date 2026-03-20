@@ -4,11 +4,12 @@ Creates floating glowing spheres showing the shortest path between two points us
 Supports dynamic camera area costs (traffic/crowdness) to affect path scoring.
 """
 import math
+import time
 import carb
 import omni.usd
 import omni.anim.navigation.core as nav
 from pxr import UsdGeom, UsdShade, Gf, Vt, Sdf, Usd
-from typing import Optional, Dict, List, Sequence, Tuple, Union
+from typing import Callable, Optional, Dict, List, Sequence, Tuple, Union
 
 # --------- CONFIG ---------
 PATH_PRIM = "/World/ShortestPathCurve"
@@ -34,6 +35,28 @@ PATH_SMOOTH_MIN_POINTS = 4    # skip smoothing for very short paths
 STRAIGHTEN_LENGTH_RATIO = 1.10  # NavMesh sub-path may be at most 10% longer than straight-line
                                  # distance.  Drift in open corridors adds ~1-3%; obstacles add
                                  # 20%+.  A 10% threshold cleanly separates the two.
+# Wall-time cap for phase-1 validation only (no waypoint cap). Bad pockets near gaps can make
+# many _is_segment_clear → query_shortest_path calls; abort and keep raw NavMesh polyline.
+STRAIGHTEN_TIME_BUDGET_SEC = 0.15
+
+# Reject before query_shortest_path if start/end are this far (XZ cm) from nearest NavMesh point.
+# Clicks off walkable areas then fail fast (~2× closest_point) instead of holding the NavMesh
+# lock in a long A* — keeps the next click responsive.
+PATHFIND_FAST_REJECT_XZ_CM = 400.0
+
+# After XZ reprojection, each intermediate point is snapped back to NavMesh via
+# query_closest_point. If the snap moves it more than this (cm), the reprojection
+# crossed a gap/wall — keep the original NavMesh point instead.
+STRAIGHTEN_SNAP_TOLERANCE_CM = 50.0
+
+# --------- STRAIGHT-LINE POINT-AND-CLICK ---------
+# For player point-and-click: walk in a straight line toward the click, sampling
+# points along the ray.  Stop as soon as the NavMesh ends (wall / gap).
+STRAIGHT_LINE_STEP_CM = 50.0       # sampling interval along the ray
+STRAIGHT_LINE_MAX_DRIFT_CM = 25.0  # if closest NavMesh point is further (XZ) than this, we've left the mesh
+STRAIGHT_LINE_JUMP_FACTOR = 1.6    # if consecutive snapped-points are > step * this apart, gap detected
+STRAIGHT_LINE_WP_SPACING_CM = 200.0  # output waypoint spacing (thin the dense scan)
+STRAIGHT_LINE_MIN_ADVANCE_CM = 80.0  # must advance at least this far or report "blocked"
 # --------------------------------------------------------
 
 
@@ -426,13 +449,19 @@ def _straighten_path(
     if n < 3:
         return points_gf
 
+    deadline = time.monotonic() + STRAIGHTEN_TIME_BUDGET_SEC
+
     # --- Phase 1: greedy reverse scan for key indices ---
     keys: List[int] = [0]
     anchor = 0
 
     while anchor < n - 1:
+        if time.monotonic() > deadline:
+            return list(points_gf)
         best = anchor + 1
         for candidate in range(n - 1, anchor + 1, -1):
+            if time.monotonic() > deadline:
+                return list(points_gf)
             if _is_segment_clear(navmesh, points_gf[anchor], points_gf[candidate]):
                 best = candidate
                 break
@@ -443,7 +472,11 @@ def _straighten_path(
         keys.append(n - 1)
 
     # --- Phase 2: reproject XZ onto straight segments, preserve Y ---
+    # Each reprojected point is validated against the NavMesh: if the nearest
+    # NavMesh point is too far from the reprojected position, the straight line
+    # crossed a gap or wall and the original point is kept instead.
     result = list(points_gf)
+    tol_sq = STRAIGHTEN_SNAP_TOLERANCE_CM * STRAIGHTEN_SNAP_TOLERANCE_CM
 
     for seg in range(len(keys) - 1):
         i_start = keys[seg]
@@ -470,11 +503,24 @@ def _straighten_path(
             t = ((px - sx) * seg_dx + (pz - sz) * seg_dz) / seg_sq
             t = max(prev_t, min(1.0, t))
             prev_t = t
-            result[i] = Gf.Vec3f(
-                float(sx + seg_dx * t),
-                float(points_gf[i][1]),
-                float(sz + seg_dz * t),
-            )
+            new_x = float(sx + seg_dx * t)
+            new_z = float(sz + seg_dz * t)
+            orig_y = float(points_gf[i][1])
+
+            # Validate: is the reprojected point actually on the NavMesh?
+            try:
+                probe = carb.Float3(new_x, orig_y, new_z)
+                snap = navmesh.query_closest_point(target=probe)
+                if snap is not None:
+                    cp, _ = snap
+                    dx2 = float(cp.x) - new_x
+                    dz2 = float(cp.z) - new_z
+                    if dx2 * dx2 + dz2 * dz2 > tol_sq:
+                        continue
+            except Exception:
+                continue
+
+            result[i] = Gf.Vec3f(new_x, orig_y, new_z)
 
     return result
 
@@ -500,6 +546,153 @@ def _build_area_costs(inav, navmesh, camera_area_costs: Optional[Dict[str, float
     return area_costs
 
 
+def _endpoint_snap_errors_navmesh(
+    navmesh,
+    start: carb.Float3,
+    end: carb.Float3,
+) -> Optional[str]:
+    """If either endpoint is too far from the NavMesh in XZ, return error; else None."""
+    tol_sq = PATHFIND_FAST_REJECT_XZ_CM * PATHFIND_FAST_REJECT_XZ_CM
+    try:
+        r_end = navmesh.query_closest_point(target=end)
+        if r_end is None:
+            return "No NavMesh near target — click closer to walkable ground."
+        ce, _ = r_end
+        dx = float(ce.x) - float(end.x)
+        dz = float(ce.z) - float(end.z)
+        if dx * dx + dz * dz > tol_sq:
+            return "Target is too far from walkable NavMesh."
+        r_start = navmesh.query_closest_point(target=start)
+        if r_start is None:
+            return "No NavMesh near start position."
+        cs, _ = r_start
+        dx = float(cs.x) - float(start.x)
+        dz = float(cs.z) - float(start.z)
+        if dx * dx + dz * dz > tol_sq:
+            return "Start is too far from walkable NavMesh."
+    except Exception:
+        return None
+    return None
+
+
+def calculate_straight_line_points(
+    start_ref: Vec3Ref,
+    end_ref: Vec3Ref,
+    *,
+    start_use_ground: bool = True,
+) -> Tuple[bool, List[Gf.Vec3f], Optional[str]]:
+    """Walk in a straight line toward *end_ref*, stopping at the first NavMesh gap.
+
+    Instead of full A* pathfinding, this samples points along the straight line
+    from start to end and validates each against the NavMesh via
+    ``query_closest_point``.  As soon as the NavMesh disappears (wall, gap, edge
+    of world), the walk stops at the last valid position.
+
+    Returns ``(success, waypoints, error_message)``.
+    """
+    ctx = omni.usd.get_context()
+    stage = ctx.get_stage()
+    if stage is None:
+        return False, [], "No USD stage loaded."
+
+    try:
+        start_pos = resolve_position(stage, start_ref, use_ground=start_use_ground)
+    except Exception as e:
+        return False, [], f"Failed to resolve start: {e}"
+    try:
+        end_pos = resolve_position(stage, end_ref, use_ground=False)
+    except Exception as e:
+        return False, [], f"Failed to resolve end: {e}"
+
+    try:
+        inav = nav.acquire_interface()
+        if not inav:
+            return False, [], "Failed to acquire navigation interface"
+        navmesh = inav.get_navmesh()
+        if not navmesh:
+            return False, [], "No baked NavMesh available."
+    except Exception as e:
+        return False, [], f"NavMesh error: {e}"
+
+    sx, sy, sz = float(start_pos[0]), float(start_pos[1]), float(start_pos[2])
+    ex, ez = float(end_pos[0]), float(end_pos[2])
+
+    dx = ex - sx
+    dz = ez - sz
+    dist_xz = math.sqrt(dx * dx + dz * dz)
+
+    if dist_xz < STRAIGHT_LINE_STEP_CM:
+        snap = navmesh.query_closest_point(target=carb.Float3(ex, sy, ez))
+        if snap is not None:
+            cp, _ = snap
+            ddx = float(cp.x) - ex
+            ddz = float(cp.z) - ez
+            if ddx * ddx + ddz * ddz <= STRAIGHT_LINE_MAX_DRIFT_CM ** 2:
+                return True, [Gf.Vec3f(sx, sy, sz), Gf.Vec3f(cp.x, cp.y, cp.z)], None
+        return False, [], "Target too close or not on NavMesh."
+
+    step = STRAIGHT_LINE_STEP_CM
+    drift_sq = STRAIGHT_LINE_MAX_DRIFT_CM * STRAIGHT_LINE_MAX_DRIFT_CM
+    max_jump = step * STRAIGHT_LINE_JUMP_FACTOR
+    max_jump_sq = max_jump * max_jump
+
+    n_steps = int(dist_xz / step) + 1
+
+    validated: List[Gf.Vec3f] = []
+    prev_cx: Optional[float] = None
+    prev_cz: Optional[float] = None
+
+    for i in range(n_steps + 1):
+        t = min(i * step / dist_xz, 1.0)
+        probe_x = sx + dx * t
+        probe_z = sz + dz * t
+
+        try:
+            snap = navmesh.query_closest_point(target=carb.Float3(probe_x, sy, probe_z))
+        except Exception:
+            break
+        if snap is None:
+            break
+
+        cp, _ = snap
+        cx, cy, cz = float(cp.x), float(cp.y), float(cp.z)
+
+        ddx = cx - probe_x
+        ddz = cz - probe_z
+        if ddx * ddx + ddz * ddz > drift_sq:
+            break
+
+        if prev_cx is not None:
+            jx = cx - prev_cx
+            jz = cz - prev_cz
+            if jx * jx + jz * jz > max_jump_sq:
+                break
+
+        validated.append(Gf.Vec3f(cx, cy, cz))
+        prev_cx, prev_cz = cx, cz
+
+    if len(validated) < 2:
+        return False, [], "Cannot walk in that direction — obstacle is too close."
+
+    total_dx = float(validated[-1][0] - validated[0][0])
+    total_dz = float(validated[-1][2] - validated[0][2])
+    advance = math.sqrt(total_dx * total_dx + total_dz * total_dz)
+    if advance < STRAIGHT_LINE_MIN_ADVANCE_CM:
+        return False, [], "Path too short — obstacle is blocking the way."
+
+    result: List[Gf.Vec3f] = [validated[0]]
+    accum = 0.0
+    for i in range(1, len(validated)):
+        seg_dx = float(validated[i][0] - validated[i - 1][0])
+        seg_dz = float(validated[i][2] - validated[i - 1][2])
+        accum += math.sqrt(seg_dx * seg_dx + seg_dz * seg_dz)
+        if accum >= STRAIGHT_LINE_WP_SPACING_CM or i == len(validated) - 1:
+            result.append(validated[i])
+            accum = 0.0
+
+    return True, result, None
+
+
 def calculate_path_points(
     start_ref: Vec3Ref,
     end_ref: Vec3Ref,
@@ -507,6 +700,7 @@ def calculate_path_points(
     start_use_ground: bool = True,
     camera_area_costs: Optional[Dict[str, float]] = None,
     apply_navmesh_validated_straighten: bool = False,
+    is_stale: Optional[Callable[[], bool]] = None,
 ) -> Tuple[bool, list[Gf.Vec3f], Optional[str]]:
     """
     Compute shortest-path polyline points (no drawing).
@@ -516,6 +710,9 @@ def calculate_path_points(
             query (point-and-click only in production). Seat/exit/restroom/NPC routes must keep
             this False — extra sub-queries can shortcut when costs/topology differ and cause
             heavy lag on long paths.
+        is_stale: If provided, called before the expensive ``query_shortest_path``; if it
+            returns True the function bails early with a "superseded" error so stale clicks
+            never enter the heavy native call.
 
     Returns:
         (success, points_gf, error_message)
@@ -555,7 +752,14 @@ def calculate_path_points(
     start = carb.Float3(float(start_pos[0]), float(start_pos[1]), float(start_pos[2]))
     end = carb.Float3(float(end_pos[0]), float(end_pos[1]), float(end_pos[2]))
 
+    snap_err = _endpoint_snap_errors_navmesh(navmesh, start, end)
+    if snap_err:
+        return False, [], snap_err
+
     area_costs = _build_area_costs(inav, navmesh, camera_area_costs)
+
+    if is_stale and is_stale():
+        return False, [], "superseded"
 
     try:
         path = navmesh.query_shortest_path(start_pos=start, end_pos=end, area_costs=area_costs if area_costs else [], straighten=True)
@@ -578,6 +782,7 @@ def calculate_path_points(
 
     points_gf = [Gf.Vec3f(p.x, p.y, p.z) for p in pts]
 
+    # Failed main query returns above; no straightening or smoothing runs on failure.
     if apply_navmesh_validated_straighten and len(points_gf) >= 3:
         try:
             points_gf = _straighten_path(navmesh, points_gf)

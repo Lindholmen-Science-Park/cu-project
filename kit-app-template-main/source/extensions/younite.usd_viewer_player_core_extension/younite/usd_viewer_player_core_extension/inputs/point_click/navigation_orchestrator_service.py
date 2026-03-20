@@ -12,7 +12,8 @@ class NavigationState:
 
     # Navigation/path planning
     navigation_enabled: bool = True
-    draw_path: bool = True
+    # Path spheres are disabled for routeId "player" in Kit (_on_calc). Kept False so state matches.
+    draw_path: bool = False
 
     # Auto-move (player): follow navmesh shortest route waypoints when available.
     # Default True for point-and-click mode.
@@ -302,9 +303,11 @@ class NavigationOrchestratorService:
             if isinstance(end_ref, tuple):
                 enable_periodic_recalc = False
 
+            # Kit forces drawPath off for routeId "player" anyway; omit misleading true from web merges.
+            draw_payload = bool(self._state.draw_path) if rid != "player" else False
             payload: Dict[str, Any] = {
                 "routeId": rid,
-                "drawPath": bool(self._state.draw_path),
+                "drawPath": draw_payload,
                 "enablePeriodicRecalc": bool(enable_periodic_recalc),
                 "startUseGround": True,
             }

@@ -152,6 +152,9 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     draw_path = payload.get("showPath")
                 if draw_path is None:
                     draw_path = (route_id == "default")
+                # Point-and-click uses routeId "player" — no path spheres (toilet/seat/exit keep drawPath).
+                if route_id == "player":
+                    draw_path = False
                 enable_periodic_recalc = payload.get("enablePeriodicRecalc")
                 if enable_periodic_recalc is None:
                     enable_periodic_recalc = True
