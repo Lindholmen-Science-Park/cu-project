@@ -158,6 +158,9 @@ class CameraService:
 
         Teleports to the default spawnpoint for the view type unless
         ``spawn_point`` overrides it (e.g. "PlayerSpawnPoint_Arena").
+
+        View type is applied before teleport so LOD and other view-type listeners
+        see the correct mode before the player is moved.
         """
         try:
             if view_type == "firstPerson":
@@ -168,22 +171,11 @@ class CameraService:
                 print(f"Unknown view type: {view_type}")
                 return False
 
-            self.move_player_to_spawnpoint(target, apply_gravity=None)
             self._apply_view_type(view_type)
-
-            try:
-                ed = carb.eventdispatcher.get_eventdispatcher()
-                ed.dispatch_event("cameraViewSwitchResponse", {"result": "success", "error": ""})
-            except Exception:
-                pass
-
+            self.move_player_to_spawnpoint(target, apply_gravity=None)
             return True
         except Exception as e:
-            try:
-                ed = carb.eventdispatcher.get_eventdispatcher()
-                ed.dispatch_event("cameraViewSwitchResponse", {"result": "error", "error": str(e)})
-            except Exception:
-                pass
+            print(f"[camera] switch_camera_view failed: {e}")
             return False
 
     def is_fixed_camera_active(self) -> bool:

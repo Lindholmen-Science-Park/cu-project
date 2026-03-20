@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import './InteractionBoxesOverlay.css';
 import { sendMessage } from '../../streaming/streamConstants';
+import { beginViewTransition } from '../../streaming/viewTransition';
 
 type ScreenPt = { x: number; y: number };
 type ViewportSize = { width: number; height: number };
@@ -110,9 +111,15 @@ const STYLE_RENDERERS: Record<string, (c: CardData) => JSX.Element> = {
         style={{ left: c.x, top: c.y }}
         onClick={() => {
           if (spawnPoint) {
-            sendMessage('teleportToSpawnpoint', {
-              spawnpointName: spawnPoint,
-              viewType: 'firstPerson',
+            beginViewTransition({
+              target: 'firstPerson',
+              message: `Teleporting to ${c.title}\u2026`,
+              onFadeOutComplete: () => {
+                sendMessage('teleportToSpawnpoint', {
+                  spawnpointName: spawnPoint,
+                  viewType: 'firstPerson',
+                });
+              },
             });
             c.onTeleport?.();
           }

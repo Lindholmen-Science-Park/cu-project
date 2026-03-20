@@ -1,0 +1,62 @@
+.view-transition-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 10020;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.98);
+    opacity: 0;
+    pointer-events: none;
+    transition: none;
+}
+
+.view-transition-layer__label {
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.92);
+    opacity: 0;
+    transition: opacity 0.25s ease;
+    pointer-events: none;
+    user-select: none;
+}
+
+.view-transition-layer--fadeOut {
+    opacity: 1;
+    pointer-events: auto;
+    transition: opacity var(--vt-fade-out, 1s) ease;
+}
+
+.view-transition-layer--solid {
+    opacity: 1;
+    pointer-events: auto;
+    transition: none;
+}
+
+.view-transition-layer--solid .view-transition-layer__label {
+    opacity: 1;
+}
+
+.view-transition-layer--fadeIn {
+    opacity: 0;
+    pointer-events: auto;
+    transition: opacity var(--vt-fade-in, 1s) ease;
+}
+
+.view-transition-layer--fadeIn .view-transition-layer__label {
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+
+.view-transition-layer--idle {
+    opacity: 0;
+    pointer-events: none;
+    transition: none;
+}
+
+.view-transition-layer--idle .view-transition-layer__label {
+    opacity: 0;
+}

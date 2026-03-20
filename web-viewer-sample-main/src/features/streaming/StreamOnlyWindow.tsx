@@ -14,13 +14,14 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import AppStream from './AppStream';
 import { AppProps } from './Window';
 import StreamConfig from '../../config/stream.config.json';
-import UIControls from '../ui/UIControls';
+import UIControls, { CameraType } from '../ui/UIControls';
 import JoystickWidget from '../ui/JoystickWidget';
 import WeatherWidget from '../environment/WeatherWidget';
 import EnvironmentalLightWidget from '../environment/EnvironmentalLightWidget';
 import { InteractionBoxesOverlay } from '../ui/interactionBoxes/InteractionBoxesOverlay';
 
 import { FIXED_CAMERAS, sendMessage } from './streamConstants';
+import { registerViewTransitionBegin, useViewTransitionController, beginViewTransition } from './viewTransition';
 import ExitsWidget from './widgets/ExitsWidget';
 import RestroomWidget from './widgets/RestroomWidget';
 import SeatNavigateWidget from './widgets/SeatNavigateWidget';
@@ -140,6 +141,24 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     // ── Viewport capture (rendered) state ──
     const [viewportCaptureStatus, setViewportCaptureStatus] = useState<'idle' | 'capturing'>('idle');
 
+    const viewTransitionCtrl = useViewTransitionController();
+
+    useEffect(() => {
+        registerViewTransitionBegin(viewTransitionCtrl.begin);
+        return () => registerViewTransitionBegin(null);
+    }, [viewTransitionCtrl.begin]);
+
+    const handleCameraChangeForUi = useCallback(
+        (cameraType: CameraType) => {
+            beginViewTransition({
+                target: cameraType === 'first_person' ? 'firstPerson' : 'birdEye',
+                message: cameraType === 'first_person' ? 'Entering first person\u2026' : 'Switching to overview\u2026',
+                onFadeOutComplete: () => env.handleCameraChange(cameraType),
+            });
+        },
+        [env],
+    );
+
     // ── Custom event handler (dispatches Kit events to all state setters) ──
     const events = useCustomEventHandler({
         setNavmeshActive: nav.setNavmeshActive,
@@ -192,6 +211,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         setVideoPlayerConfig: ctrl.setVideoPlayerConfig,
         dispatchInteractionAction: interactionActions.dispatch,
         setViewportCaptureStatus,
+        setStadiumLodLight: ctrl.setStadiumLodLight,
     });
 
     // Combined event handler (own + scene + child-registered handlers)
@@ -464,7 +484,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                         <UIControls
                             isViewer={isViewer}
                             currentCamera={env.currentCamera}
-                            onCameraChange={env.handleCameraChange}
+                            onCameraChange={handleCameraChangeForUi}
                             currentPhysics={env.currentPhysics}
                             onPhysicsChange={env.handlePhysicsChange}
                             isVisible={stream.streamReady}
@@ -629,6 +649,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     activeFixedCamera={env.activeFixedCamera}
                     onLoadingStatus={stream.setLoadingText}
                 />
+
+                {stream.streamReady ? viewTransitionCtrl.overlay : null}
             </div>
 
             {isViewer && stream.streamReady && (

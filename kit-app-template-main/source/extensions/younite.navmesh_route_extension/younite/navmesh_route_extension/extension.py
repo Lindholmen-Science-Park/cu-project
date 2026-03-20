@@ -38,6 +38,15 @@ class NavMeshRouteExtension(omni.ext.IExt):
         self._orchestrator.register_provider(self._camera_depth_provider)
 
         try:
+            from younite.usd_viewer_stage_core_extension.first_person_navmesh_bridge import (
+                set_first_person_navmesh_prepare,
+            )
+
+            set_first_person_navmesh_prepare(lambda: self._svc.ensure_navmesh_ready())
+        except Exception as e:
+            print(f"[navmesh_route] first-person navmesh bridge registration failed: {e}")
+
+        try:
             import carb.eventdispatcher
             import omni.kit.app as kit_app
             import carb
@@ -64,14 +73,37 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     )
                 )
 
-            # ── Player ready: pre-bake ──
+            def _dispatch_view_transition_ready(success: bool) -> None:
+                try:
+                    ed.dispatch_event("viewTransitionReady", {
+                        "result": "success" if success else "error",
+                    })
+                except Exception:
+                    pass
+
+            # ── Player ready: pre-bake only when not in bird's-eye (navmesh unused there) ──
+
+            def _camera_view_type_is_bird_eye() -> bool:
+                try:
+                    s = carb.settings.get_settings()
+                    vt = str(s.get("/younite/camera/viewType") or "birdEye")
+                    return vt == "birdEye"
+                except Exception:
+                    return True
 
             def _on_player_ready(evt):
                 try:
                     payload = normalize_event_payload(getattr(evt, "payload", None) or {})
-                    if bool(payload.get("success", True)):
-                        print("[navmesh_route] Player ready -> ensuring navmesh baked...")
-                        asyncio.ensure_future(self._svc.ensure_navmesh_ready())
+                    if not bool(payload.get("success", True)):
+                        return
+                    if _camera_view_type_is_bird_eye():
+                        print(
+                            "[navmesh_route] Player ready -> skip navmesh pre-bake (bird's-eye); "
+                            "first FP spawn will bake via stage_core"
+                        )
+                        return
+                    print("[navmesh_route] Player ready -> ensuring navmesh baked...")
+                    asyncio.ensure_future(self._svc.ensure_navmesh_ready())
                 except Exception as e:
                     print(f"[navmesh_route] Pre-bake trigger failed: {e}")
 
@@ -480,6 +512,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
                         dispatch_to_events2("seatTeleportResult", {"seatNumber": seat_number, "success": False, "error": "not_found"})
                     except Exception:
                         pass
+                    _dispatch_view_transition_ready(False)
                     return
 
                 if is_seat_available(seat_number) is False:
@@ -489,6 +522,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
                         dispatch_to_events2("seatTeleportResult", {"seatNumber": seat_number, "success": False, "error": "not_available"})
                     except Exception:
                         pass
+                    _dispatch_view_transition_ready(False)
                     return
 
                 teleported = False
@@ -516,6 +550,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     dispatch_to_events2("seatTeleportResult", {"seatNumber": seat_number, "success": teleported, "position": list(pos)})
                 except Exception:
                     pass
+                _dispatch_view_transition_ready(teleported)
 
             _observe("seatTeleport", _on_seat_teleport)
 
@@ -748,6 +783,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     print(f"[navmesh_route] POI teleport to {prim_path} at ({pos[0]:.1f}, {pos[1]:.1f}, {pos[2]:.1f})")
                     from younite.messaging_core_extension.message_utils import dispatch_to_events2
                     dispatch_to_events2("poiTeleportResult", {"primPath": prim_path, "success": True})
+                    _dispatch_view_transition_ready(True)
                 except Exception as e:
                     print(f"[navmesh_route] POI teleport failed: {e}")
                     try:
@@ -755,6 +791,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
                         dispatch_to_events2("poiTeleportResult", {"primPath": prim_path, "success": False, "error": str(e)})
                     except Exception:
                         pass
+                    _dispatch_view_transition_ready(False)
 
             _observe("poiTeleport", _on_poi_teleport)
 
@@ -762,6 +799,14 @@ class NavMeshRouteExtension(omni.ext.IExt):
             print(f"[navmesh_route] subscribe failed: {e}")
 
     def on_shutdown(self):
+        try:
+            from younite.usd_viewer_stage_core_extension.first_person_navmesh_bridge import (
+                set_first_person_navmesh_prepare,
+            )
+
+            set_first_person_navmesh_prepare(None)
+        except Exception:
+            pass
         try:
             from .services.kit_services.seat_lookup import reload as reload_seats
             reload_seats()

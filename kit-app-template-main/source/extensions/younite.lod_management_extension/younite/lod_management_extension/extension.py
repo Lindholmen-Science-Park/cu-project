@@ -1,7 +1,7 @@
 """
-LOD Management Extension — switches the Skandinavium LOD variant
-via manual web UI toggle. Automatic camera-based switching is wired
-but disabled by default (set _AUTO_LOD_ENABLED = True to activate).
+LOD Management Extension — switches the Skandinavium LOD variant from
+camera view (bird's-eye → light, first-person → full) and from manual
+web UI toggle (stadiumLodToggle).
 """
 
 import omni.ext
@@ -12,7 +12,9 @@ _VARIANT_SET = "lod"
 _LOD_FULL = "full"
 _LOD_LIGHT = "light"
 
-_AUTO_LOD_ENABLED = False
+_AUTO_LOD_ENABLED = True
+
+_VIEW_TYPE_SETTING = "/younite/camera/viewType"
 
 _VIEW_TO_LOD = {
     "birdEye": _LOD_LIGHT,
@@ -26,10 +28,13 @@ class LodManagementExtension(omni.ext.IExt):
         self._ext_id = ext_id
         self._subs = []
         self._current_lod = None
+        self._stage_sub = None
         self._start_observers()
+        self._start_stage_sync()
 
     def on_shutdown(self):
         self._subs.clear()
+        self._stage_sub = None
 
     # ------------------------------------------------------------------
     # Event wiring
@@ -66,13 +71,65 @@ class LodManagementExtension(omni.ext.IExt):
         except Exception as e:
             print(f"[lod_mgmt] failed to start observers: {e}")
 
+    def _start_stage_sync(self):
+        """Match stadium LOD to the current camera view when the stage opens (and on startup if already open)."""
+        try:
+            import asyncio
+            import omni.usd
+
+            def _sync_from_settings():
+                try:
+                    import carb
+
+                    vt = str(carb.settings.get_settings().get(_VIEW_TYPE_SETTING) or "birdEye").strip()
+                    target = _VIEW_TO_LOD.get(vt)
+                    if target:
+                        self._apply_lod(target)
+                except Exception as e:
+                    print(f"[lod_mgmt] settings sync error: {e}")
+
+            async def _sync_when_prim_ready():
+                """Poll until the Skandinavium prim exists, then apply LOD from settings."""
+                import time
+                import omni.kit.app as kit_app
+
+                deadline = time.monotonic() + 30.0
+                try:
+                    while time.monotonic() < deadline:
+                        stage = omni.usd.get_context().get_stage()
+                        if stage:
+                            prim = stage.GetPrimAtPath(_PRIM_PATH)
+                            if prim and prim.IsValid():
+                                _sync_from_settings()
+                                return
+                        await kit_app.get_app().next_update_async()
+                    _sync_from_settings()
+                except Exception as e:
+                    print(f"[lod_mgmt] prim-ready sync error: {e}")
+
+            def _on_stage_event(event):
+                try:
+                    event_type = event.type if hasattr(event, "type") else None
+                    if event_type == int(omni.usd.StageEventType.OPENED):
+                        asyncio.ensure_future(_sync_when_prim_ready())
+                except Exception:
+                    pass
+
+            usd_context = omni.usd.get_context()
+            self._stage_sub = usd_context.get_stage_event_stream().create_subscription_to_pop(
+                _on_stage_event, name="LOD Management Stage Sync"
+            )
+            if usd_context.get_stage():
+                asyncio.ensure_future(_sync_when_prim_ready())
+        except Exception as e:
+            print(f"[lod_mgmt] stage sync start failed: {e}")
+
     # ------------------------------------------------------------------
     # Handlers
     # ------------------------------------------------------------------
 
     def _on_view_type_changed(self, event):
-        """Auto-switch LOD when the camera view mode changes.
-        Disabled by default; set _AUTO_LOD_ENABLED = True to activate."""
+        """Auto-switch LOD when the camera view mode changes."""
         if not _AUTO_LOD_ENABLED:
             return
         try:

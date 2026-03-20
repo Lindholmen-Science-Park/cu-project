@@ -2,6 +2,7 @@ import { useState, useCallback, useRef, useMemo, useEffect } from 'react';
 import { sendMessage, RouteMeasure, ExitResult, PoiResult, OsmRouteInfo } from '../streamConstants';
 import { NavigationSpot, InteractionPointDef } from '../../ui/UIControls';
 import { SeatQuery } from '../widgets/SeatNavigateWidget';
+import { beginViewTransition } from '../viewTransition';
 
 export function useNavigationHandlers(streamReady: boolean) {
     const [navmeshActive, setNavmeshActive] = useState(false);
@@ -389,8 +390,14 @@ export function useNavigationHandlers(streamReady: boolean) {
             setActiveSeatRouteId(null);
             lastSeatPositionRef.current = null;
         }
-        try { sendMessage('seatTeleport', { section: query.section, row: query.row, seat: query.seat }); } catch {}
-        console.log(`Seat teleport request sent: ${query.section}-${query.row}-${query.seat}`);
+        beginViewTransition({
+            target: 'firstPerson',
+            message: `Teleporting to seat ${query.section}-${query.row}-${query.seat}\u2026`,
+            onFadeOutComplete: () => {
+                try { sendMessage('seatTeleport', { section: query.section, row: query.row, seat: query.seat }); } catch {}
+                console.log(`Seat teleport request sent: ${query.section}-${query.row}-${query.seat}`);
+            },
+        });
     }, [activeSeatRouteId, movingToSeatId]);
 
     const handleRefreshSeatRouteMeasure = useCallback(() => {
@@ -402,8 +409,14 @@ export function useNavigationHandlers(streamReady: boolean) {
 
     const handlePoiTeleport = useCallback((primPath: string) => {
         if (!primPath) return;
-        try { sendMessage('poiTeleport', { primPath }); } catch {}
-        console.log(`POI teleport request sent: ${primPath}`);
+        beginViewTransition({
+            target: 'firstPerson',
+            message: 'Teleporting\u2026',
+            onFadeOutComplete: () => {
+                try { sendMessage('poiTeleport', { primPath }); } catch {}
+                console.log(`POI teleport request sent: ${primPath}`);
+            },
+        });
     }, []);
 
     const handleSeatingLayoutChange = useCallback((variant: string) => {

@@ -50,11 +50,13 @@ The extension calls `prim.GetVariantSet("lod").SetVariantSelection(target)` on `
 |-------|-----------|---------|
 | `stadiumLodToggle` | web -> Kit | Manual toggle from UI button. Payload: `{ lod: "full" \| "light" }` (empty = toggle) |
 | `stadiumLodResponse` | Kit -> web | Response with `{ result, lod }`. Registered in messaging_core outbound events. |
-| `younite.camera.viewTypeChanged` | Kit internal | Automatic switching (disabled by default, see below) |
+| `younite.camera.viewTypeChanged` | Kit internal | Automatic switching (enabled) |
 
-### Automatic camera-based switching (disabled)
+### Automatic camera-based switching
 
-The extension listens to `younite.camera.viewTypeChanged` and maps `birdEye` -> `"light"`, `firstPerson` -> `"full"`. This is wired but disabled via `_AUTO_LOD_ENABLED = False`. Set to `True` to enable automatic LOD based on camera view mode.
+`_AUTO_LOD_ENABLED = True`. The extension listens to `younite.camera.viewTypeChanged` and maps `birdEye` -> `"light"`, `firstPerson` -> `"full"`. On stage `OPENED` (and if a stage is already loaded), it polls until the `/World/Skandinavium` prim exists then syncs LOD from carb `/younite/camera/viewType`.
+
+The USD default variant on `scandinavium_asset.usda` is **`light`** so bird's-eye sessions do not load full stadium geometry at startup.
 
 ## Editing the light LOD overrides
 
@@ -88,6 +90,6 @@ To change what is hidden in the light variant:
 | `Assets/Skandinavium/scandinavium_project_overrides.usda` | Project overrides + seats_instanced definition |
 | `Assets/Skandinavium/Skandinavium.usda` | Base stadium model (no seats) |
 | `Assets/Skandinavium/scandinavium_lod_light_overrides.usda` | Light LOD deactivations (`active = false`) |
-| `scenes/main_scene.usda` | Loads asset via payload (default: full variant) |
+| `scenes/main_scene.usda` | Loads asset via payload (asset default variant: light) |
 | `scenes/main_scene_light.usda` | Sublayer forcing light variant |
 | `extensions/younite.lod_management_extension/` | Runtime variant switching extension |
