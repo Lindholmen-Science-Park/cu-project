@@ -100,20 +100,7 @@ export function useCustomEventHandler(setters: EventStateSetters) {
             console.log('Custom Event:', event);
         }
 
-        if (event.event_type === 'cameraViewSwitchResponse') {
-            if (event.payload.result === 'success') {
-                console.log(`Camera switch successful: ${event.payload.error || 'No error message'}`);
-            } else {
-                console.error(`Camera switch failed: ${event.payload.error}`);
-                notifyViewTransitionKitReady();
-            }
-        }
-
         if (event.event_type === 'viewTransitionReady') {
-            notifyViewTransitionKitReady();
-        }
-
-        if (event.event_type === 'seatTeleportResult' || event.event_type === 'poiTeleportResult') {
             notifyViewTransitionKitReady();
         }
 

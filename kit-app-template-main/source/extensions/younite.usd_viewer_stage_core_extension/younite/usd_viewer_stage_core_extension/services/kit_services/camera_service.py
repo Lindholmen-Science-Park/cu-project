@@ -173,20 +173,9 @@ class CameraService:
 
             self._apply_view_type(view_type)
             self.move_player_to_spawnpoint(target, apply_gravity=None)
-
-            try:
-                ed = carb.eventdispatcher.get_eventdispatcher()
-                ed.dispatch_event("cameraViewSwitchResponse", {"result": "success", "error": ""})
-            except Exception:
-                pass
-
             return True
         except Exception as e:
-            try:
-                ed = carb.eventdispatcher.get_eventdispatcher()
-                ed.dispatch_event("cameraViewSwitchResponse", {"result": "error", "error": str(e)})
-            except Exception:
-                pass
+            print(f"[camera] switch_camera_view failed: {e}")
             return False
 
     def is_fixed_camera_active(self) -> bool:

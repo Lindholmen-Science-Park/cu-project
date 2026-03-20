@@ -73,6 +73,14 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     )
                 )
 
+            def _dispatch_view_transition_ready(success: bool) -> None:
+                try:
+                    ed.dispatch_event("viewTransitionReady", {
+                        "result": "success" if success else "error",
+                    })
+                except Exception:
+                    pass
+
             # ── Player ready: pre-bake only when not in bird's-eye (navmesh unused there) ──
 
             def _camera_view_type_is_bird_eye() -> bool:
@@ -504,6 +512,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
                         dispatch_to_events2("seatTeleportResult", {"seatNumber": seat_number, "success": False, "error": "not_found"})
                     except Exception:
                         pass
+                    _dispatch_view_transition_ready(False)
                     return
 
                 if is_seat_available(seat_number) is False:
@@ -513,6 +522,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
                         dispatch_to_events2("seatTeleportResult", {"seatNumber": seat_number, "success": False, "error": "not_available"})
                     except Exception:
                         pass
+                    _dispatch_view_transition_ready(False)
                     return
 
                 teleported = False
@@ -540,6 +550,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     dispatch_to_events2("seatTeleportResult", {"seatNumber": seat_number, "success": teleported, "position": list(pos)})
                 except Exception:
                     pass
+                _dispatch_view_transition_ready(teleported)
 
             _observe("seatTeleport", _on_seat_teleport)
 
@@ -772,6 +783,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     print(f"[navmesh_route] POI teleport to {prim_path} at ({pos[0]:.1f}, {pos[1]:.1f}, {pos[2]:.1f})")
                     from younite.messaging_core_extension.message_utils import dispatch_to_events2
                     dispatch_to_events2("poiTeleportResult", {"primPath": prim_path, "success": True})
+                    _dispatch_view_transition_ready(True)
                 except Exception as e:
                     print(f"[navmesh_route] POI teleport failed: {e}")
                     try:
@@ -779,6 +791,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
                         dispatch_to_events2("poiTeleportResult", {"primPath": prim_path, "success": False, "error": str(e)})
                     except Exception:
                         pass
+                    _dispatch_view_transition_ready(False)
 
             _observe("poiTeleport", _on_poi_teleport)
 

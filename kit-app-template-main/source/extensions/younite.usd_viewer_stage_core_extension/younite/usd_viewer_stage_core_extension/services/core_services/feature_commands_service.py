@@ -5,7 +5,7 @@ import time
 class FeatureCommandsService:
     """Stage-owned feature command handlers (fog/camera/reset/teleport/speed/physics)."""
 
-    _VIEW_TRANSITION_GEOMETRY_DEADLINE_SEC = 90.0
+    _VIEW_TRANSITION_GEOMETRY_DEADLINE_SEC = 15.0
 
     def __init__(self, *, settings, fog, camera, stage_manager):
         self._settings = settings
@@ -191,13 +191,10 @@ class FeatureCommandsService:
 
     async def _async_first_person_enter(self, spawn_point: str) -> None:
         """Apply FP view + LOD, wait for navmesh (first time), then teleport. Serialized for chat triple-events."""
-        import carb.eventdispatcher as _ed
-
         from ...first_person_navmesh_bridge import await_first_person_navmesh_prepare
         from .view_transition_readiness import await_stadium_lod_for_view_type
 
         cam = self._camera
-        ed = _ed.get_eventdispatcher()
         async with self._fp_enter_lock:
             try:
                 lod_deadline = time.monotonic() + self._VIEW_TRANSITION_GEOMETRY_DEADLINE_SEC
@@ -216,15 +213,12 @@ class FeatureCommandsService:
                 import omni.kit.app as kit_app
                 await kit_app.get_app().next_update_async()
 
-                ed.dispatch_event("cameraViewSwitchResponse", {"result": "success", "error": ""})
                 self._dispatch_view_transition_ready(
                     "firstPerson", True, "", spawn_point=target
                 )
             except Exception as e:
-                err = str(e)
-                ed.dispatch_event("cameraViewSwitchResponse", {"result": "error", "error": err})
                 self._dispatch_view_transition_ready(
-                    "firstPerson", False, err, spawn_point=spawn_point or ""
+                    "firstPerson", False, str(e), spawn_point=spawn_point or ""
                 )
 
     def _on_movement_speed_change(self, event):

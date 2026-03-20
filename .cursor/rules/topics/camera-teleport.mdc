@@ -53,7 +53,7 @@ All teleport and view-switch actions go through a full-screen fade overlay. The 
 2. Overlay fades to black (1s CSS transition)
 3. Phase reaches `solid` — `onFadeOutComplete` fires, sending the Kit command
 4. Kit processes (LOD switch, navmesh bake if first FP entry, teleport)
-5. Kit dispatches `viewTransitionReady` (or `seatTeleportResult` / `poiTeleportResult`)
+5. Kit dispatches `viewTransitionReady`
 6. Web receives the event, overlay fades in (1s)
 
 The overlay shows a "Loading" label while the screen is solid black.
@@ -81,7 +81,6 @@ The overlay shows a "Loading" label while the screen is solid black.
 **`switch_camera_view(view_type, *, spawn_point="")`** — full view switch with teleport.
 - Calls `_apply_view_type` **first** (LOD / listeners see the new mode before the move)
 - Teleports to `spawn_point` or the default for the view type (`PlayerSpawnPoint_01` for firstPerson, `PlayerSpawnPoint_02` for birdEye)
-- Dispatches `cameraViewSwitchResponse`
 
 **`move_player_to_spawnpoint(name, apply_gravity=None)`** — teleport only, no view-type change.
 
@@ -174,13 +173,12 @@ Each is a `def Xform` with `xformOp:translate`, rotation, and scale. Adding a ne
 | Event | Direction | Purpose |
 |---|---|---|
 | `cameraViewSwitchRequest` | Web → Kit | Switch first-person / bird's-eye (camera buttons) |
-| `cameraViewSwitchResponse` | Kit → Web | Success/error result |
-| `viewTransitionReady` | Kit → Web | Scene ready after LOD + teleport; triggers overlay fade-in |
+| `viewTransitionReady` | Kit → Web | Unified "done" signal; triggers overlay fade-in for all teleport/view-switch paths |
 | `teleportToSpawnpoint` | Web → Kit | Teleport to named spawnpoint + set view type |
 | `seatTeleport` | Web → Kit | Teleport to seat coordinates |
-| `seatTeleportResult` | Kit → Web | Seat teleport result; also triggers overlay fade-in |
+| `seatTeleportResult` | Kit → Web | Seat teleport result (payload only; fade-in via `viewTransitionReady`) |
 | `poiTeleport` | Web → Kit | Teleport to POI prim position |
-| `poiTeleportResult` | Kit → Web | POI teleport result; also triggers overlay fade-in |
+| `poiTeleportResult` | Kit → Web | POI teleport result (payload only; fade-in via `viewTransitionReady`) |
 | `younite.camera.viewTypeChanged` | Kit internal | Notifies player core, LOD extension, Cesium orchestrator |
 | `fixedCameraSwitchRequest` | Web → Kit | Switch to scene camera |
 | `fixedCameraExitRequest` | Web → Kit | Return to player camera |
