@@ -15,16 +15,31 @@
   z-index: 2001;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
+  justify-content: flex-end;
   pointer-events: none;
 }
 
-.avatar-chat-panel {
-  width: 100%;
-  max-width: 420px;
+/* Koko chat-lehti: klikit eivät sulje taustaa; dock täysleveä */
+.avatar-chat-sheet {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  max-width: 100%;
   pointer-events: auto;
+  box-sizing: border-box;
+}
+
+.avatar-chat-panel {
+  align-self: center;
+  width: 100%;
+  max-width: min(560px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex-shrink: 1;
+  box-sizing: border-box;
 }
 
 /* ── Chat messages area ── */
@@ -35,6 +50,8 @@
   gap: 8px;
   padding: 12px 16px;
   max-height: 50vh;
+  min-height: 0;
+  flex: 1 1 auto;
   overflow-y: auto;
   scrollbar-width: thin;
 }
@@ -150,38 +167,182 @@
   color: #fff;
 }
 
-/* ── Input bar ── */
+/* ── Askbox (chat input dock) ── */
+
+.avatar-chat-input-dock {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  align-self: stretch;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 16px max(16px, env(safe-area-inset-left, 0px))
+    calc(40px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-right, 0px));
+  border-radius: 16px 16px 0 0;
+  background: rgba(234, 231, 229, 0.9);
+  box-shadow:
+    0 -2px 8px rgba(33, 23, 64, 0.1),
+    0 -1px 3px rgba(0, 0, 0, 0.07);
+  flex-shrink: 0;
+  overflow: hidden;
+}
 
 .avatar-chat-input-bar {
   display: flex;
+  flex-direction: row;
+  flex: 1 1 auto;
+  min-width: 0;
   align-items: center;
-  gap: 8px;
-  padding: 12px 16px;
-  background: #1e1b4b;
+  gap: 10px;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  box-sizing: border-box;
 }
 
+/* Ask question — tekstikentän pill (mic + input) */
 .avatar-chat-input-wrapper {
-  flex: 1;
+  display: flex;
+  flex-direction: row;
+  flex: 1 0 0;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(33, 23, 64, 0.22);
+  background: var(--Off-white, #f6f6f6);
+  box-shadow: 0 4px 2px 0 rgba(0, 0, 0, 0.2) inset;
+  box-sizing: border-box;
+}
+
+/* Mikki / record — pieni ympyrä, ikoni napin sisällä (flex + ei erillistä osumaa) */
+.avatar-chat-input-wrapper .avatar-chat-mic-btn--in-field {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  margin-left: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  border: 1px solid var(--Dark-Purple, #351a84);
+  color: var(--Dark-Purple, #351a84);
+  box-sizing: border-box;
+  line-height: 0;
   display: flex;
   align-items: center;
-  background: #f5f0eb;
-  border-radius: 24px;
-  padding: 0 12px;
-  min-height: 44px;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.avatar-chat-input-wrapper .avatar-chat-mic-btn--in-field .avatar-chat-mic-icon {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+}
+
+.avatar-chat-input-wrapper .avatar-chat-mic-btn--in-field:hover {
+  background: rgba(53, 26, 132, 0.08);
+  box-shadow: none;
+  transform: none;
+}
+
+.avatar-chat-input-wrapper .avatar-chat-mic-btn--in-field:active {
+  background: rgba(53, 26, 132, 0.12);
+  transform: scale(0.96);
+}
+
+.avatar-chat-input-wrapper .avatar-chat-mic-btn--in-field:focus-visible {
+  outline-offset: 1px;
 }
 
 .avatar-chat-input {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 0;
   border: none;
   outline: none;
   background: transparent;
-  color: #1e1b4b;
+  font-family: Lexend, sans-serif;
   font-size: 14px;
-  padding: 8px 4px;
+  font-weight: 400;
+  line-height: 1.3;
+  color: var(--Dark-Purple, #351a84);
+  padding: 0;
 }
 
 .avatar-chat-input::placeholder {
-  color: #9ca3af;
+  color: rgba(53, 26, 132, 0.45);
+}
+
+/* Send — kentän vieressä (ei wrapperin sisällä), näkyy kun kentässä on teksti */
+@keyframes avatar-chat-send-in {
+  from {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.avatar-chat-send-btn {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--Dark-Purple, #351a84);
+  color: #dcff7d;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  line-height: 0;
+  box-sizing: border-box;
+  animation: avatar-chat-send-in 0.2s ease;
+  box-shadow: 0 1px 4px rgba(33, 23, 64, 0.28);
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 0.15s ease,
+    background 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.avatar-chat-send-btn:hover {
+  background: color-mix(in srgb, var(--Dark-Purple, #351a84) 90%, #ffffff);
+  box-shadow: 0 2px 8px rgba(33, 23, 64, 0.22);
+  transform: scale(1.05);
+}
+
+.avatar-chat-send-btn:active {
+  transform: scale(0.96);
+}
+
+.avatar-chat-send-btn:focus-visible {
+  outline: 2px solid var(--Dark-Purple, #351a84);
+  outline-offset: 2px;
+}
+
+.avatar-chat-send-icon {
+  width: 17px;
+  height: 17px;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .avatar-chat-send-btn {
+    animation: none;
+  }
 }
 
 .avatar-chat-mic-btn {
@@ -189,38 +350,33 @@
   height: 36px;
   border-radius: 50%;
   border: none;
-  background: #312e81;
-  color: #fff;
+  background: var(--Off-white, #f6f6f6);
+  color: var(--Dark-Purple, #351a84);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  font-size: 16px;
   flex-shrink: 0;
-  transition: background 0.15s ease;
+  box-sizing: border-box;
+  transition:
+    background 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .avatar-chat-mic-btn:hover {
-  background: #3b38a0;
+  background: #eeeeee;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+  transform: scale(1.03);
 }
 
-.avatar-chat-close-btn {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  border: none;
-  background: #312e81;
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  font-size: 18px;
-  font-weight: 700;
-  flex-shrink: 0;
-  transition: background 0.15s ease;
+.avatar-chat-mic-btn:active {
+  transform: scale(0.98);
 }
 
-.avatar-chat-close-btn:hover {
-  background: #1e1b4b;
+.avatar-chat-mic-btn:focus-visible {
+  outline: 2px solid var(--Dark-Purple, #351a84);
+  outline-offset: 2px;
 }
