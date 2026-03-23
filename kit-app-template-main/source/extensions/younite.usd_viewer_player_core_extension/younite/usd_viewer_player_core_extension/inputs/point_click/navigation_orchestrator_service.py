@@ -43,6 +43,8 @@ class NavigationOrchestratorService:
     """
 
     FACE_LOOK_AHEAD_DIST: float = 800.0
+    FACE_TURN_RATE: float = 200.0      # deg/s — smooth rotation when facing a new route
+    FACE_TURN_DONE_THRESHOLD: float = 0.5  # snap to exact target within this angle (degrees)
 
     def __init__(
         self,
@@ -61,6 +63,8 @@ class NavigationOrchestratorService:
         self._subs = []
         self._player_ready = False
         self._state = NavigationState()
+        self._face_turn_target: Optional[float] = None
+        self._face_turn_sub: Optional[Any] = None
 
     def get_manual_input_enabled(self) -> bool:
         """Whether input processing should be enabled.
@@ -190,6 +194,7 @@ class NavigationOrchestratorService:
             print(f"[player_core] navigation orchestrator start failed: {e}")
 
     def stop(self) -> None:
+        self._stop_face_turn()
         self._subs.clear()
 
     def _merge_state_from_payload(self, payload: Dict[str, Any]) -> None:
@@ -355,7 +360,7 @@ class NavigationOrchestratorService:
         return (target[0], target[1], target[2])
 
     def _face_route_direction(self, payload: Dict[str, Any]) -> None:
-        """Instantly rotate the camera to face the direction of a newly calculated route."""
+        """Smoothly rotate the camera to face the direction of a newly calculated route."""
         points = payload.get("points")
         if not isinstance(points, list) or len(points) < 2:
             return
@@ -374,7 +379,7 @@ class NavigationOrchestratorService:
 
         try:
             import omni.usd
-            from pxr import UsdGeom, Gf
+            from pxr import UsdGeom
 
             stage = omni.usd.get_context().get_stage()
             if not stage:
@@ -385,7 +390,6 @@ class NavigationOrchestratorService:
             if not (player_prim and player_prim.IsValid()):
                 return
 
-            # Resolve parent (player capsule) yaw for camera-local conversion
             parent_yaw = 0.0
             p_xf = UsdGeom.Xformable(player_prim)
             rot_op = p_xf.GetRotateXYZOp()
@@ -397,24 +401,123 @@ class NavigationOrchestratorService:
                     parent_yaw = float(rot_op.Get()[0])
 
             target_yaw = world_yaw - parent_yaw
+            self._start_face_turn(target_yaw)
+        except Exception:
+            pass
 
-            # Write to camera prim for immediate visual effect
+    # ------------------------------------------------------------------
+    # Smooth face-turn helpers
+    # ------------------------------------------------------------------
+
+    def _start_face_turn(self, target_yaw: float) -> None:
+        """Begin (or retarget) a smooth camera rotation toward *target_yaw*."""
+        self._face_turn_target = target_yaw
+        if self._face_turn_sub is not None:
+            return
+        try:
+            import carb.eventdispatcher
+            import omni.kit.app
+
+            self._face_turn_sub = carb.eventdispatcher.get_eventdispatcher().observe_event(
+                observer_name="younite.usd_viewer_player_core_extension/face_turn",
+                event_name=omni.kit.app.GLOBAL_EVENT_UPDATE,
+                on_event=self._on_face_turn_update,
+                order=0,
+            )
+        except Exception:
+            self._apply_yaw_instant(target_yaw)
+            self._face_turn_target = None
+
+    def _stop_face_turn(self) -> None:
+        self._face_turn_target = None
+        self._face_turn_sub = None
+
+    def _apply_yaw_instant(self, yaw: float) -> None:
+        """Fallback: set camera yaw and sync movement controller in one shot."""
+        try:
+            import omni.usd
+            from pxr import UsdGeom, Gf
+
+            stage = omni.usd.get_context().get_stage()
+            if not stage:
+                return
             cam_path = self._get_camera_path()
             cam_prim = stage.GetPrimAtPath(str(cam_path))
             if cam_prim and cam_prim.IsValid():
                 cam_xf = UsdGeom.Xformable(cam_prim)
                 cam_rot = cam_xf.GetRotateXYZOp() or cam_xf.AddRotateXYZOp()
                 cur_rot = cam_rot.Get() or Gf.Vec3d(0.0, 0.0, 0.0)
-                cam_rot.Set(Gf.Vec3d(float(cur_rot[0]), float(target_yaw), 0.0))
-
-            # Sync the input controller's internal yaw so it doesn't snap back
+                cam_rot.Set(Gf.Vec3d(float(cur_rot[0]), float(yaw), 0.0))
             if self._movement_controller and hasattr(self._movement_controller, "set_view_angles"):
                 cur_pitch = 0.0
                 try:
                     _, cur_pitch = self._movement_controller.get_view_angles()
                 except Exception:
                     pass
-                self._movement_controller.set_view_angles(float(target_yaw), cur_pitch)
+                self._movement_controller.set_view_angles(float(yaw), cur_pitch)
+        except Exception:
+            pass
+
+    def _on_face_turn_update(self, event) -> None:
+        """Per-frame callback: rate-limited rotation toward *_face_turn_target*."""
+        target = self._face_turn_target
+        if target is None:
+            self._stop_face_turn()
+            return
+        try:
+            dt = float(getattr(event, "dt", 0.0))
+            if dt <= 0.0:
+                dt = 1.0 / 60.0
+
+            import omni.usd
+            from pxr import UsdGeom, Gf
+
+            stage = omni.usd.get_context().get_stage()
+            if not stage:
+                self._stop_face_turn()
+                return
+
+            cam_path = self._get_camera_path()
+            cam_prim = stage.GetPrimAtPath(str(cam_path))
+            if not (cam_prim and cam_prim.IsValid()):
+                self._stop_face_turn()
+                return
+
+            cam_xf = UsdGeom.Xformable(cam_prim)
+            cam_rot = cam_xf.GetRotateXYZOp() or cam_xf.AddRotateXYZOp()
+            cur_rot = cam_rot.Get() or Gf.Vec3d(0.0, 0.0, 0.0)
+            cur_yaw = float(cur_rot[1])
+
+            delta = (target - cur_yaw + 180.0) % 360.0 - 180.0
+
+            if abs(delta) <= self.FACE_TURN_DONE_THRESHOLD:
+                cam_rot.Set(Gf.Vec3d(float(cur_rot[0]), float(target), 0.0))
+                self._sync_controller_yaw(target)
+                self._stop_face_turn()
+                return
+
+            max_step = self.FACE_TURN_RATE * dt
+            if abs(delta) > max_step:
+                delta = max_step if delta > 0.0 else -max_step
+            new_yaw = cur_yaw + delta
+
+            cam_rot.Set(Gf.Vec3d(float(cur_rot[0]), float(new_yaw), 0.0))
+            self._sync_controller_yaw(new_yaw)
+        except Exception:
+            if target is not None:
+                self._apply_yaw_instant(target)
+            self._stop_face_turn()
+
+    def _sync_controller_yaw(self, yaw: float) -> None:
+        """Keep the movement controller's internal yaw in sync so it doesn't snap back."""
+        try:
+            if self._movement_controller and hasattr(self._movement_controller, "set_view_angles"):
+                cur_pitch = 0.0
+                try:
+                    _, cur_pitch = self._movement_controller.get_view_angles()
+                except Exception:
+                    pass
+                self._movement_controller.set_view_angles(float(yaw), cur_pitch)
         except Exception:
             pass
 
