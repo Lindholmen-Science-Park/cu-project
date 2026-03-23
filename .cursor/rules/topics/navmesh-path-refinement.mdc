@@ -1,5 +1,5 @@
 ---
-description: NavMesh path refinement — native straighten, validated XZ straightening, Laplacian smoothing; point-and-click vs shared pipeline; auto-mover constraints
+description: NavMesh path refinement — native straighten, validated XZ straightening, Laplacian smoothing; threaded player pipeline; auto-mover ground snap
 ---
 
 # NavMesh path refinement (shortest-path post-processing)
@@ -8,24 +8,28 @@ All runtime NavMesh polylines used for **walking** (point-and-click, seat/exit/N
 **Module**: `younite/navmesh_route_extension/scripts/navmesh_shortest_path.py`  
 **Route assembly & dispatch**: `services/kit_services/navmesh_route_service.py` (`_RouteInstance._compute_and_optionally_draw`)
 
-**`routeId` `player` (point-and-click only)** — runs **synchronously on the main thread** (no background thread), because `query_shortest_path` holds the **Python GIL** during its native C++ execution. Background threads would freeze the entire Kit UI while the GIL is held. Instead, each `recalc_now`:
-1. **Immediately dispatches** `success: false` with `"recalculating"` — the auto-mover's `on_route_waypoints` calls `stop()` so stale movement halts instantly and the user sees their click registered.
-2. Bumps **`_player_calc_gen`** and schedules **`_do_player_compute_for_gen(g)`**.
-3. **Yields one frame** (`next_update_async()`) so pending input (e.g. the **next** click) is processed.
-4. **Re-checks gen**: if a newer click arrived during the yield, the stale query is **skipped entirely**.
-5. Runs `_player_compute_sync` which also checks `is_stale` before `query_shortest_path`.
+## Player point-and-click pipeline (`routeId` `player`)
 
-**Rapid click override**: click unreachable → immediate stop + gen bump + yield → click reachable → immediate stop + gen bump → first task resumes, sees gen mismatch, **skips** the expensive query → second task yields + runs. The user never waits for the unreachable query. Other route IDs keep the original synchronous compute on the event loop.
+Runs **`query_shortest_path` on a background thread** via `run_in_executor` to avoid blocking the Python GIL and freezing the Kit UI. Key mechanisms:
 
-**Path sphere visualization** (`draw_path` → `draw_path_curve`): **Off** for `routeId` **`player`** (ground point-and-click), forced in `navmesh_route_extension/extension.py` `_on_calc` so requests cannot re-enable it. **On** for `restroom_nav`, `exit_nav`, `seat_nav`, spot ids, `default` (legacy dev route), etc., when the client sends `drawPath: true` or defaults apply.
+1. **Generation counter** (`_player_calc_gen`): each click bumps the counter. Before and after the expensive native call, the worker checks `my_gen != self._player_calc_gen` — if a newer click arrived, the stale result is discarded.
+2. **`is_stale` callback**: passed into `calculate_path_points` so the function can bail before `query_shortest_path` if a newer click is already queued.
+3. **1-second timeout** (`PLAYER_PATH_CALC_TIMEOUT_SEC`): `asyncio.wait_for` caps the wait. If the native query takes longer (e.g. unreachable destination), the result is abandoned and an error is dispatched so the next click is immediately responsive.
+4. **Yields one frame** (`next_update_async()`) before running the thread so pending input (e.g. the next click) is processed first.
+
+**Rapid click override**: click unreachable → gen bump + yield → click reachable → gen bump → first task's thread result is discarded on gen mismatch → second task runs. The user never waits for the unreachable query.
+
+**Path sphere visualization** (`draw_path` → `draw_path_curve`): **On by default** for `routeId` `player` — the web client sends `drawPath: true` in `navigationStateSet`, and `navmesh_route_extension/extension.py` defaults `draw_path = True` for `player`/`default` routes when not explicitly provided. Spheres are visible for debugging path behavior.
+
+**Ground snap on arrival**: when the auto-mover reports `arrived`, `_snap_player_to_ground_after_arrival()` in `player_core extension.py` runs `_gentle_ground_snap()` — a NavMesh-based Y correction that fixes any accumulated height drift (no max correction cap). Skips corrections smaller than 2 cm.
 
 ## Pipeline overview
 
 | Stage | Where | What |
 |-------|--------|------|
 | 0. Fast reject | `calculate_path_points()` | `_endpoint_snap_errors_navmesh()` — two `query_closest_point` calls vs start/end; if snapped point is farther than `PATHFIND_FAST_REJECT_XZ_CM` (default **400** cm) in **XZ**, return error **before** `query_shortest_path`. (No vertical rejection — stairs / multi-level must remain valid.) |
-| 1. Query | `calculate_path_points()` | `navmesh.query_shortest_path(..., straighten=True)` — Omniverse’s built-in string-pull / funnel straightening on the polygon corridor. **Always on** for all routes. |
-| 2. Validated straighten | `calculate_path_points(..., apply_navmesh_validated_straighten=True)` | `_straighten_path(navmesh, points)` — XZ reprojection after extra NavMesh sub-queries. **`True` only for `route_id` `player` / `default`** (ground point-and-click) via `NavMeshRouteService._wants_point_click_straighten()`. **Off** for seat, exit, restroom, NPC, and **all** multi-segment corridor waypoint legs (avoids shortcuts through walls when validation uses default costs + removes O(n²) lag). |
+| 1. Query | `calculate_path_points()` | `navmesh.query_shortest_path(..., straighten=True)` — Omniverse's built-in string-pull / funnel straightening on the polygon corridor. **Always on** for all routes. |
+| 2. Validated straighten | `calculate_path_points(..., apply_navmesh_validated_straighten=True)` | `_straighten_path(navmesh, points)` — XZ reprojection after extra NavMesh sub-queries. **`True` for all single-segment walking routes** (player via `_player_compute_in_thread`, seat/exit/restroom/NPC via `_wants_validated_straighten()` in `_compute_and_optionally_draw`). **Off** for multi-segment corridor waypoint legs only (avoids O(n²) sub-query lag on short per-leg segments). |
 | 3. Laplacian smooth | `navmesh_route_service.py` | `smooth_path_xz(points)` on the final tuple list **for every active route** after a successful compute. |
 
 Other callers (`route_measure_service`, `waypoint_router._navmesh_distance`, standalone `calculate_path`) use `calculate_path_points` with **default** `apply_navmesh_validated_straighten=False` (stage 1 only from this module).
@@ -34,9 +38,9 @@ Other callers (`route_measure_service`, `waypoint_router._navmesh_distance`, sta
 
 ## Why waypoint count must stay fixed (stages 2–3)
 
-`PointClickAutoMover` in `younite.usd_viewer_player_core_extension` interpolates **Y** along the polyline and maintains a **height offset** from the first waypoint. **Pruning** waypoints (removing intermediate points) caused visible **floating** and odd speed in the past.  
+`PointClickAutoMover` in `younite.usd_viewer_player_core_extension` interpolates **Y** along the polyline using the target waypoint's Y directly. **Pruning** waypoints (removing intermediate points) caused visible **floating** and odd speed in the past.  
 
-**`_straighten_path` only reprojects XZ** onto validated straight segments and **preserves every waypoint’s Y** and **the number of points**. `smooth_path_xz` also keeps the same count (in-place blend of interior X/Z only).
+**`_straighten_path` only reprojects XZ** onto validated straight segments and **preserves every waypoint's Y** and **the number of points**. `smooth_path_xz` also keeps the same count (in-place blend of interior X/Z only).
 
 ## Stage 1 — Native `straighten=True`
 
@@ -48,8 +52,11 @@ Documented on `INavMesh.query_shortest_path`: `straighten (bool)` enables option
 
 - `STRAIGHTEN_LENGTH_RATIO` (default `1.10`) — a candidate shortcut from waypoint **A** to **B** is accepted only if a **fresh** `query_shortest_path` from A→B has `path.length() <= STRAIGHTEN_LENGTH_RATIO × straight_line_distance`. Open-corridor drift is typically a few percent; real detours around obstacles are much larger, so the ratio separates the two cases.
 - `STRAIGHTEN_TIME_BUDGET_SEC` (default `0.15`) — **wall-time** cap on phase‑1 straightening only. If exceeded, the function returns the **original** NavMesh polyline (same point count). Avoids UI freezes when many `_is_segment_clear` sub-queries pile up near awkward topology; **no cap on main path length**.
+- `STRAIGHTEN_SNAP_TOLERANCE_CM` (default `50.0`) — after XZ reprojection, each intermediate point is snapped back to NavMesh via `query_closest_point`. If the snap moves it more than this (cm), the reprojection crossed a gap/wall — keep the original NavMesh point instead.
 
-**When the main path “fails”:** `calculate_path_points` returns immediately after stage‑0 snap rejection, or after `query_shortest_path` yields `None` or ≤1 point — **no** `_straighten_path`, no extra NavMesh work. Perceived “freeze on bad click” can still happen if (1) start/end are **within** the snap tolerance but **no corridor** exists (full A* still runs), or (2) Kit **serializes** NavMesh so the previous thread’s native query must finish first — stage‑0 only helps when the click is clearly off the mesh in XZ.
+**NavMesh agent radius matters**: straightening relies on the NavMesh properly excluding walls. With `agentMinRadius = 35.0` / `agentMaxRadius = 35.0` (set in `main_scene.usda`), the NavMesh has ~70 cm gaps at walls, so `_is_segment_clear` reliably rejects segments that cross walls (the NavMesh path through a doorway will be much longer than straight-line distance).
+
+**When the main path "fails":** `calculate_path_points` returns immediately after stage‑0 snap rejection, or after `query_shortest_path` yields `None` or ≤1 point — **no** `_straighten_path`, no extra NavMesh work.
 
 **Web / player UX:** `PointClickAutoMover.on_route_waypoints` calls `stop(_reason="route_failed")` when `success` is false so timed‑out or failed routes do not leave stale waypoints blocking the next interaction.
 
@@ -60,13 +67,17 @@ Documented on `INavMesh.query_shortest_path`: `straighten (bool)` enables option
 1. **Anchor scan (farthest-first)** — From each anchor index, try the farthest later waypoint such that `_is_segment_clear(navmesh, anchor, candidate)` is true; that defines a **key segment**.
 2. **XZ reprojection** — For interior indices between two keys, project their **XZ** onto the chord from key start to key end, with **monotonic** parameter `t` along the segment so ordering is preserved. **Y unchanged.**
 
-**`_is_segment_clear`** uses `query_shortest_path` with `straighten=True` and **does not pass `area_costs`**. Validation therefore uses the NavMesh’s **default** area costs. The main route uses `camera_area_costs` / merged costs when configured; if cost overlays strongly change topology vs defaults, straightening conservatism could theoretically diverge — prefer tuning `STRAIGHTEN_LENGTH_RATIO` or extending `_is_segment_clear` to pass the same `area_costs` if needed.
+**`_is_segment_clear`** uses `query_shortest_path` with `straighten=True` and **does not pass `area_costs`**. Validation therefore uses the NavMesh's **default** area costs. The main route uses `camera_area_costs` / merged costs when configured; if cost overlays strongly change topology vs defaults, straightening conservatism could theoretically diverge — prefer tuning `STRAIGHTEN_LENGTH_RATIO` or extending `_is_segment_clear` to pass the same `area_costs` if needed.
 
 ## Stage 3 — Laplacian smoothing (`smooth_path_xz`)
 
 **Constants**: `PATH_SMOOTH_ALPHA` (0.5), `PATH_SMOOTH_ITERATIONS` (3), `PATH_SMOOTH_MIN_POINTS` (4).
 
 Interior points blend their **X/Z** toward the midpoint of neighbors; endpoints pinned. **Y** taken from the pre-smooth polyline per index. Applied in `navmesh_route_service.py` to the tuple list after `calculate_path_points` / multi-segment merge / measure path extraction.
+
+## Auto-mover height handling
+
+`PointClickAutoMover` uses the target waypoint's Y directly (`new_y = float(tgt[1])`). There is no height offset — each waypoint's Y comes from the NavMesh query, ensuring the player follows terrain height (stairs, ramps) accurately. Ground snap on arrival (`_gentle_ground_snap`) corrects any residual drift.
 
 ## Corridor waypoint routes (multi-segment)
 

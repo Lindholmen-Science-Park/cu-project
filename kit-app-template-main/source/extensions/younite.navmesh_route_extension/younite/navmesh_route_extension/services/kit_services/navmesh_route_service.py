@@ -1,5 +1,4 @@
 import asyncio
-import concurrent.futures
 import functools
 import re
 from dataclasses import dataclass
@@ -187,10 +186,9 @@ class _RouteInstance:
     def _is_prim_path(ref: Any) -> bool:
         return isinstance(ref, str)
 
-    def _wants_point_click_straighten(self) -> bool:
-        """XZ reprojection straightening is only for ground point-and-click (player/default)."""
-        rid = str(self._cfg.route_id or "").strip().lower()
-        return rid in ("player", "default")
+    def _wants_validated_straighten(self) -> bool:
+        """Validated XZ straightening for walking routes (player, seat, exit, restroom, etc.)."""
+        return True
 
     def _next_player_calc_gen(self) -> int:
         self._player_calc_gen += 1
@@ -213,7 +211,7 @@ class _RouteInstance:
                 end_ref,
                 start_use_ground=start_use_ground,
                 camera_area_costs=all_costs if all_costs else None,
-                apply_navmesh_validated_straighten=False,
+                apply_navmesh_validated_straighten=True,
                 is_stale=lambda: my_gen != self._player_calc_gen,
             )
             if my_gen != self._player_calc_gen:
@@ -488,7 +486,7 @@ class _RouteInstance:
                 self._cfg.end_ref,
                 start_use_ground=self._cfg.start_use_ground,
                 camera_area_costs=all_costs if all_costs else None,
-                apply_navmesh_validated_straighten=self._wants_point_click_straighten(),
+                apply_navmesh_validated_straighten=self._wants_validated_straighten(),
             )
             points = [(float(p[0]), float(p[1]), float(p[2])) for p in points_gf] if success and points_gf else []
             measure = None

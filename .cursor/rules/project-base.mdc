@@ -15,7 +15,7 @@ alwaysApply: true
 - **Stage initialization flow, loading.phase, readyForPlayer, scene.loaded** → `.cursor/rules/topics/stage-init.mdc`
 - **Lighting initialization, MDL race condition, session-layer visibility, MakeVisible pattern** → `.cursor/rules/topics/lighting-init.mdc`
 - **Route measurement (distance/time, move-to-x, routes to exits)** → `.cursor/rules/topics/route-measurement.mdc` — lives in `younite.navmesh_route_extension`; uses only same extension’s navmesh scripts; extension uses `younite.messaging_core_extension` for outbound events.
-- **NavMesh path refinement (point-and-click & shared routes)** → `.cursor/rules/topics/navmesh-path-refinement.mdc` — `query_shortest_path(straighten=True)`, validated XZ straightening (`STRAIGHTEN_LENGTH_RATIO`), `smooth_path_xz` in `navmesh_route_service`; auto-mover / waypoint-count constraints.
+- **NavMesh path refinement (point-and-click & shared routes)** → `.cursor/rules/topics/navmesh-path-refinement.mdc` — `query_shortest_path(straighten=True)`, validated XZ straightening (`STRAIGHTEN_LENGTH_RATIO`), `smooth_path_xz` in `navmesh_route_service`; threaded player pipeline with 1s timeout; ground snap on arrival; auto-mover height handling.
 - **Seat data pipeline, seat navigation, auto-move, highlighting, route measurement, seating layout variants** → `.cursor/rules/topics/seat-navigation.mdc`
 - **Maintenance bots, incident orchestrator, NavMesh travel time dispatch, deferred rebake** → `.cursor/rules/topics/maintenance-bots.mdc`
 - **Payload Orchestrator, centralised visibility/payload queue, frame-budgeted execution** → `.cursor/rules/topics/payload-orchestrator.mdc`

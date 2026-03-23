@@ -48,16 +48,7 @@ PATHFIND_FAST_REJECT_XZ_CM = 400.0
 # query_closest_point. If the snap moves it more than this (cm), the reprojection
 # crossed a gap/wall — keep the original NavMesh point instead.
 STRAIGHTEN_SNAP_TOLERANCE_CM = 50.0
-
-# --------- STRAIGHT-LINE POINT-AND-CLICK ---------
-# For player point-and-click: walk in a straight line toward the click, sampling
-# points along the ray.  Stop as soon as the NavMesh ends (wall / gap).
-STRAIGHT_LINE_STEP_CM = 50.0       # sampling interval along the ray
-STRAIGHT_LINE_MAX_DRIFT_CM = 25.0  # if closest NavMesh point is further (XZ) than this, we've left the mesh
-STRAIGHT_LINE_JUMP_FACTOR = 1.6    # if consecutive snapped-points are > step * this apart, gap detected
-STRAIGHT_LINE_MIN_ADVANCE_CM = 10.0  # must advance at least this far or report "blocked"
 # --------------------------------------------------------
-
 
 
 def smooth_path_xz(
@@ -574,117 +565,6 @@ def _endpoint_snap_errors_navmesh(
     return None
 
 
-def calculate_straight_line_points(
-    start_ref: Vec3Ref,
-    end_ref: Vec3Ref,
-    *,
-    start_use_ground: bool = True,
-) -> Tuple[bool, List[Gf.Vec3f], Optional[str]]:
-    """Walk in a straight line toward *end_ref*, stopping at the first NavMesh gap.
-
-    Instead of full A* pathfinding, this samples points along the straight line
-    from start to end and validates each against the NavMesh via
-    ``query_closest_point``.  As soon as the NavMesh disappears (wall, gap, edge
-    of world), the walk stops at the last valid position.
-
-    Returns ``(success, waypoints, error_message)``.
-    """
-    ctx = omni.usd.get_context()
-    stage = ctx.get_stage()
-    if stage is None:
-        return False, [], "No USD stage loaded."
-
-    try:
-        start_pos = resolve_position(stage, start_ref, use_ground=start_use_ground)
-    except Exception as e:
-        return False, [], f"Failed to resolve start: {e}"
-    try:
-        end_pos = resolve_position(stage, end_ref, use_ground=False)
-    except Exception as e:
-        return False, [], f"Failed to resolve end: {e}"
-
-    try:
-        inav = nav.acquire_interface()
-        if not inav:
-            return False, [], "Failed to acquire navigation interface"
-        navmesh = inav.get_navmesh()
-        if not navmesh:
-            return False, [], "No baked NavMesh available."
-    except Exception as e:
-        return False, [], f"NavMesh error: {e}"
-
-    sx, sy, sz = float(start_pos[0]), float(start_pos[1]), float(start_pos[2])
-    ex, ez = float(end_pos[0]), float(end_pos[2])
-
-    dx = ex - sx
-    dz = ez - sz
-    dist_xz = math.sqrt(dx * dx + dz * dz)
-
-    if dist_xz < STRAIGHT_LINE_STEP_CM:
-        snap = navmesh.query_closest_point(target=carb.Float3(ex, sy, ez))
-        if snap is not None:
-            cp, _ = snap
-            ddx = float(cp.x) - ex
-            ddz = float(cp.z) - ez
-            if ddx * ddx + ddz * ddz <= STRAIGHT_LINE_MAX_DRIFT_CM ** 2:
-                return True, [Gf.Vec3f(sx, sy, sz), Gf.Vec3f(cp.x, cp.y, cp.z)], None
-        return False, [], "Target too close or not on NavMesh."
-
-    step = STRAIGHT_LINE_STEP_CM
-    drift_sq = STRAIGHT_LINE_MAX_DRIFT_CM * STRAIGHT_LINE_MAX_DRIFT_CM
-    max_jump = step * STRAIGHT_LINE_JUMP_FACTOR
-    max_jump_sq = max_jump * max_jump
-
-    n_steps = int(dist_xz / step) + 1
-
-    validated: List[Gf.Vec3f] = []
-    prev_cx: Optional[float] = None
-    prev_cz: Optional[float] = None
-    probe_y = sy  # follows terrain via last validated NavMesh Y
-
-    for i in range(n_steps + 1):
-        t = min(i * step / dist_xz, 1.0)
-        probe_x = sx + dx * t
-        probe_z = sz + dz * t
-
-        try:
-            snap = navmesh.query_closest_point(target=carb.Float3(probe_x, probe_y, probe_z))
-        except Exception:
-            break
-        if snap is None:
-            break
-
-        cp, _ = snap
-        cx, cy, cz = float(cp.x), float(cp.y), float(cp.z)
-
-        ddx = cx - probe_x
-        ddz = cz - probe_z
-        if ddx * ddx + ddz * ddz > drift_sq:
-            break
-
-        if prev_cx is not None:
-            jx = cx - prev_cx
-            jz = cz - prev_cz
-            if jx * jx + jz * jz > max_jump_sq:
-                break
-
-        probe_y = cy  # next probe uses this point's height (stairs, ramps)
-
-        validated.append(Gf.Vec3f(cx, cy, cz))
-        prev_cx, prev_cz = cx, cz
-
-    if len(validated) < 2:
-        return False, [], "Cannot walk in that direction — obstacle is too close."
-
-    total_dx = float(validated[-1][0] - validated[0][0])
-    total_dz = float(validated[-1][2] - validated[0][2])
-    advance = math.sqrt(total_dx * total_dx + total_dz * total_dz)
-    if advance < STRAIGHT_LINE_MIN_ADVANCE_CM:
-        return False, [], "Path too short — obstacle is blocking the way."
-
-    return True, validated, None
-
-
 def calculate_path_points(
     start_ref: Vec3Ref,
     end_ref: Vec3Ref,
@@ -699,9 +579,8 @@ def calculate_path_points(
 
     Args:
         apply_navmesh_validated_straighten: If True, run `_straighten_path` after the NavMesh
-            query (point-and-click only in production). Seat/exit/restroom/NPC routes must keep
-            this False — extra sub-queries can shortcut when costs/topology differ and cause
-            heavy lag on long paths.
+            query. Used for single-segment walking routes (player, seat, exit, restroom, NPC).
+            Multi-segment corridor waypoint legs keep this False to avoid O(n²) sub-query lag.
         is_stale: If provided, called before the expensive ``query_shortest_path``; if it
             returns True the function bails early with a "superseded" error so stale clicks
             never enter the heavy native call.

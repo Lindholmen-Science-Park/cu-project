@@ -252,7 +252,7 @@ class PlayerCoreExtension(omni.ext.IExt):
             print(f"[player_core] snap after arrival failed: {e}")
 
     async def _gentle_ground_snap(self):
-        """NavMesh-only ground snap with a small max correction to avoid falling through floors."""
+        """NavMesh-based ground snap — corrects any accumulated Y drift after arrival."""
         try:
             import omni.usd as _omni_usd
             from pxr import UsdGeom, Gf
