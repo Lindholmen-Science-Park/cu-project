@@ -53,7 +53,6 @@ class PointClickAutoMover:
         self._waypoints: List[Tuple[float, float, float]] = []
         self._wp_idx = 0
         self._last_updated_ms = int(time.time() * 1000)
-        self._height_offset: float | None = None
         self._smoothed_yaw: float | None = None
         self._user_looking: bool = False  # True while user is swiping the camera
 
@@ -67,7 +66,6 @@ class PointClickAutoMover:
         self._active = False
         self._waypoints = []
         self._wp_idx = 0
-        self._height_offset = None
         self._smoothed_yaw = None
         # Do NOT force-enable manual input here; that is controlled by navigation state / UI.
         if was_active and self._on_complete:
@@ -127,7 +125,6 @@ class PointClickAutoMover:
 
             self._waypoints = waypoints
             self._wp_idx = 0
-            self._height_offset = None
             self._smoothed_yaw = None  # reset smoothing for new path
             if self._enabled and self._auto_move:
                 self._active = True
@@ -220,8 +217,6 @@ class PointClickAutoMover:
             m = xf.ComputeLocalToWorldTransform(Usd.TimeCode.Default())
             pos = m.ExtractTranslation() if hasattr(m, "ExtractTranslation") else Gf.Vec3d(m[3][0], m[3][1], m[3][2])
             cur = (float(pos[0]), float(pos[1]), float(pos[2]))
-            if self._height_offset is None:
-                self._height_offset = 0.0
 
             # --- Consume movement budget across multiple waypoints ---
             # NavMesh paths can have many closely-spaced points.  Instead of
@@ -246,7 +241,6 @@ class PointClickAutoMover:
 
             move_speed = 300.0 * float(self._get_speed_multiplier() or 1.0)
             budget = float(move_speed) * float(dt)
-            height_offset = float(self._height_offset or 0.0)
 
             # Walk along the polyline, consuming budget segment by segment
             while budget > 1e-6 and idx < len(self._waypoints):
@@ -284,7 +278,7 @@ class PointClickAutoMover:
             # Determine the current target waypoint for height and camera
             cam_target_idx = min(idx, len(self._waypoints) - 1)
             tgt = self._waypoints[cam_target_idx]
-            new_y = float(tgt[1]) + height_offset
+            new_y = float(tgt[1])
 
             # --- Camera yaw: look-ahead + exponential smoothing ---
             # If the user is swiping (hold+drag), let them control the camera
