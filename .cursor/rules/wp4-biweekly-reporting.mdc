@@ -1,0 +1,17 @@
+---
+description: WP4 EU bi-weekly Citiverse report — use WP4_BIWEEKLY_REPORTING.md, git tag wp4-report-*, archive, standing positions
+alwaysApply: false
+---
+
+# WP4 bi-weekly EU reporting (agent)
+
+When the user asks for a **WP4 bi-weekly report**, **EU Citiverse report**, or similar:
+
+1. Read **`WP4_BIWEEKLY_REPORTING.md`** — headlines, human workflow (tag + archive), and **Agent workflow** section.
+2. Find the latest **`wp4-report-*` git tag** (`git tag -l 'wp4-report-*' | sort | tail -1`). If none exists, use `git log` with the date range the user gives, and say so in the draft.
+3. Run **`git log <latest-tag>..HEAD --oneline`** and optionally **`git diff <latest-tag>..HEAD --stat`** (and short path-focused diffs if needed) to infer what changed since the last report.
+4. Read the **newest file** in **`Goteverse Docs/wp4_reports_archive/`** — avoid repeating the same bullets verbatim; emphasise **delta** or one honest “no change / ongoing as previously reported” line per headline.
+5. Read **`Goteverse Docs/wp4_standing_positions.md`** for slow-changing LDT/SIMPL/EDIC context when git/commits do not spell it out.
+6. Output **only** the four EU headlines with **1–3 bullets each**; “no activity this period” is valid. Do not invent LDT/SIMPL/EDIC/integration claims not supported by git + standing + archive.
+
+**User shortcut prompt:** e.g. *“Generate the WP4 bi-weekly draft using `WP4_BIWEEKLY_REPORTING.md` and the repo since the last `wp4-report-*` tag.”*
