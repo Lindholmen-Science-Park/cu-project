@@ -9,11 +9,11 @@
 ## LDT Toolbox
 
 - Contribution **channel** (where to submit, who curates) still to be confirmed with the programme.
-- **Candidate artefacts** we can offer: see `Goteverse Docs/LDT_toolbox_contribution_note.md` (OSM pipeline, AI training patterns, extension/orchestrator/messaging patterns, `interactions.json` / POI conventions, topic docs).
+- **Candidate artefacts** we can offer: see `LDT_toolbox_contribution_note.md` (OSM pipeline, AI training patterns, extension/orchestrator/messaging patterns, `interactions.json` / POI conventions, topic docs).
 
 ## SIMPL
 
-- **Strategic fit:** City pilots align with Smart Communities Data Space / Simpl-Labs; see `Goteverse Docs/SIMPL_alignment_note.md`.
+- **Strategic fit:** City pilots align with Smart Communities Data Space / Simpl-Labs; see `SIMPL_alignment_note.md`.
 - **Technical:** No SIMPL connector in-repo until explicitly scoped; default reporting stance = alignment documented / under assessment unless integration work lands.
 
 ## EDIC

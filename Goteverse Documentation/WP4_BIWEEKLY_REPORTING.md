@@ -11,14 +11,14 @@
 ## Workflow: tag + archive (after each submission)
 
 1. **Finalise** the four sections (Laura/Vivian review if needed).
-2. **Archive** — Save the **exact sent text** to `Goteverse Docs/wp4_reports_archive/YYYY-MM-DD.md` (create a new file per report date). The first baseline is [wp4_reports_archive/2026-03-24.md](Goteverse%20Docs/wp4_reports_archive/2026-03-24.md).
+2. **Archive** — Save the **exact sent text** to `Goteverse Documentation/wp4_reports_archive/YYYY-MM-DD.md` (create a new file per report date). The first baseline is [wp4_reports_archive/2026-03-24.md](./wp4_reports_archive/2026-03-24.md).
 3. **Commit** the repo state you want as the baseline (at least the archive update and any doc changes).
 4. **Tag** that commit:
    ```bash
    git tag wp4-report-YYYY-MM-DD
    ```
    Example: `git tag wp4-report-2026-03-24`
-5. **Slow-changing context** — If LDT/SIMPL/EDIC *programme* position changes, update [wp4_standing_positions.md](Goteverse%20Docs/wp4_standing_positions.md) (not every fortnight).
+5. **Slow-changing context** — If LDT/SIMPL/EDIC *programme* position changes, update [wp4_standing_positions.md](./wp4_standing_positions.md) (not every fortnight).
 
 *Next report:* an agent (or you) runs `git log wp4-report-<previous>..HEAD` and reads the **latest** archive file to avoid copy-paste repetition.
 
@@ -28,9 +28,9 @@
 
 1. Resolve **latest** tag: `git tag -l 'wp4-report-*' | sort | tail -1`
 2. **Delta:** `git log <that-tag>..HEAD --oneline` and optionally `git diff <that-tag>..HEAD --stat`
-3. Read **newest** `Goteverse Docs/wp4_reports_archive/*.md` — do **not** repeat unchanged bullets; stress what is **new** or say honestly that a headline has no new activity.
-4. Read **`Goteverse Docs/wp4_standing_positions.md`** for LDT/SIMPL/EDIC when commits do not cover it.
-5. Deep detail only if needed: [LDT_toolbox_contribution_note.md](Goteverse%20Docs/LDT_toolbox_contribution_note.md), [SIMPL_alignment_note.md](Goteverse%20Docs/SIMPL_alignment_note.md)
+3. Read **newest** `Goteverse Documentation/wp4_reports_archive/*.md` — do **not** repeat unchanged bullets; stress what is **new** or say honestly that a headline has no new activity.
+4. Read **`Goteverse Documentation/wp4_standing_positions.md`** for LDT/SIMPL/EDIC when commits do not cover it.
+5. Deep detail only if needed: [LDT_toolbox_contribution_note.md](./LDT_toolbox_contribution_note.md), [SIMPL_alignment_note.md](./SIMPL_alignment_note.md)
 6. Output **only** the four EU headlines below, 1–3 bullets each.
 
 ---
@@ -49,9 +49,9 @@
 
 ## Draft — **24 March 2026** (paste into Johan’s template)
 
-*Canonical archived copy: [Goteverse Docs/wp4_reports_archive/2026-03-24.md](Goteverse%20Docs/wp4_reports_archive/2026-03-24.md). After send: commit + `git tag wp4-report-2026-03-24`.*
+*Canonical archived copy: [wp4_reports_archive/2026-03-24.md](./wp4_reports_archive/2026-03-24.md). After send: commit + `git tag wp4-report-2026-03-24`.*
 
-*Source alignment: [THREAD.md](./THREAD.md) (Johan’s four headlines); [Goteverse Docs/LDT_toolbox_contribution_note.md](Goteverse%20Docs/LDT_toolbox_contribution_note.md); [Goteverse Docs/SIMPL_alignment_note.md](Goteverse%20Docs/SIMPL_alignment_note.md). Vivian/Aki: align with Laura before sending if anything is sensitive.*
+*Source alignment: [THREAD.md](./THREAD.md) (Johan’s four headlines); [LDT_toolbox_contribution_note.md](./LDT_toolbox_contribution_note.md); [SIMPL_alignment_note.md](./SIMPL_alignment_note.md). Vivian/Aki: align with Laura before sending if anything is sensitive.*
 
 ### 1. Contribution to the technological stack of the LDT Toolbox through open-source tools/ AI models/ technologies:
 
