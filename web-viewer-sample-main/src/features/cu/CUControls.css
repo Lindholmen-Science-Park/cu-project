@@ -1572,6 +1572,9 @@
 
 .cu-settings-frost-body {
     flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
     overflow-x: hidden;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
@@ -1582,33 +1585,15 @@
     box-sizing: border-box;
 }
 
-.cu-settings-page-lead {
-    margin: 0 0 24px;
-    font-family: Lexend, sans-serif;
-    font-size: 15px;
-    font-weight: 400;
-    line-height: 1.45;
-    color: rgba(53, 26, 132, 0.62);
-    text-align: start;
-    max-width: 40ch;
-}
-
 .cu-settings-stack {
     display: flex;
     flex-direction: column;
+    align-items: flex-start;
     gap: 16px;
     width: 100%;
-}
-
-/* Sama kuin cu-figma-action-btn — ryhmäkortit */
-.cu-settings-card {
+    flex: 1 1 auto;
+    min-height: 0;
     box-sizing: border-box;
-    width: 100%;
-    padding: 16px 18px 6px;
-    border-radius: 24px;
-    border: 1px solid rgba(33, 23, 64, 0.3);
-    background: var(--Off-white, #f6f6f6);
-    box-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.2);
 }
 
 .cu-settings-card-title {
@@ -1620,13 +1605,8 @@
     color: var(--Dark-Purple, #351a84);
 }
 
-.cu-settings-card-rows {
-    display: flex;
-    flex-direction: column;
-}
-
 /*
- * Rivi — Figma 4002-10789: teksti vasemmalle, painike oikealle (2 saraketta)
+ * Rivi — kontti: Medium Purple (token #5421cc) vaaleana täyttönä, tekstit Dark Purple
  */
 .cu-settings-item {
     display: grid;
@@ -1634,13 +1614,505 @@
     align-items: center;
     column-gap: 16px;
     row-gap: 8px;
-    padding: 14px 0;
-    border-bottom: 1px solid rgba(33, 23, 64, 0.1);
+    padding: 16px 18px;
+    border-radius: 18px;
+    box-sizing: border-box;
+    /* Fallback ilman color-mix */
+    background: #ebe7f6;
+    background: color-mix(in srgb, var(--Medium-Purple, #5421cc) 14%, #ffffff);
+    border: 1px solid color-mix(in srgb, var(--Medium-Purple, #5421cc) 32%, #ffffff);
+    box-shadow: 0 1px 3px rgba(53, 26, 132, 0.07);
 }
 
-.cu-settings-card-rows .cu-settings-item:last-child {
-    border-bottom: none;
-    padding-bottom: 10px;
+/* Asetusryhmä — kontaineri vasemmassa yläkulmassa */
+.cu-settings-section {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    width: 100%;
+    flex: 0 0 auto;
+    box-sizing: border-box;
+}
+
+/* Otsikko + kytkin saman pyöristetyn hostin sisällä */
+.cu-settings-switch-host-title {
+    margin: 0;
+    width: 100%;
+    text-align: start;
+    flex-shrink: 0;
+}
+
+/* Global-kortti — Off-white, kiinteä leveys */
+.cu-settings-switch-host {
+    display: flex;
+    width: 358px;
+    max-width: 100%;
+    padding: 24px 16px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    flex: 0 0 auto;
+    align-self: flex-start;
+    box-sizing: border-box;
+    border-radius: 24px;
+    border: 1px solid rgba(33, 23, 64, 0.3);
+    background: var(--Off-white, #f6f6f6);
+}
+
+/* Kytkin täyttää kortin leveyden */
+.cu-settings-switch-host .cu-settings-switch {
+    align-self: stretch;
+    width: 100%;
+    min-width: 0;
+    height: 52px;
+    padding: 6px;
+    background: #ebe7f6;
+    background: color-mix(in srgb, var(--Medium-Purple, #5421cc) 20%, #ffffff);
+    border-color: rgba(33, 23, 64, 0.22);
+}
+
+.cu-settings-switch-host .cu-settings-switch-highlight {
+    top: 6px;
+    bottom: 6px;
+    left: 6px;
+    width: calc(50% - 6px);
+}
+
+.cu-settings-switch-host .cu-settings-switch--on .cu-settings-switch-highlight {
+    left: calc(50%);
+}
+
+/* Valitsematon segmentti */
+.cu-settings-switch-host .cu-settings-switch-seg {
+    font-size: 15px;
+    letter-spacing: 0.05em;
+    color: rgba(53, 26, 132, 0.55);
+}
+
+.cu-settings-switch-host .cu-settings-switch-seg-icon {
+    width: 20px;
+    height: 20px;
+}
+
+/* Valittu puoli (highlight): Dark Purple, teksti Off White */
+.cu-settings-switch-host .cu-settings-switch-highlight,
+.cu-settings-switch-host .cu-settings-switch--on .cu-settings-switch-highlight {
+    background: var(--Dark-Purple, #351a84);
+    box-shadow: 0 1px 4px rgba(33, 23, 64, 0.25);
+}
+
+.cu-settings-switch-host .cu-settings-switch:not(.cu-settings-switch--on) .cu-settings-switch-seg:nth-child(2) {
+    color: var(--Off-white, #f6f6f6);
+}
+
+.cu-settings-switch-host .cu-settings-switch--on .cu-settings-switch-seg:nth-child(3) {
+    color: var(--Off-white, #f6f6f6);
+}
+
+.cu-settings-switch-seg--rich {
+    flex-direction: row;
+    gap: 6px;
+    letter-spacing: 0.02em;
+}
+
+.cu-settings-switch-seg-icon {
+    flex-shrink: 0;
+    display: block;
+}
+
+.cu-settings-switch-seg-text {
+    white-space: nowrap;
+}
+
+/* Figma Dropdown_Language_LIGHT (5706-7163) — sama kortti kuin Global */
+.Dropdown_Language_LIGHT {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.cu-lang-dropdown-anchor {
+    position: relative;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+/* Auki: trigger + listbox yksi yhtenäinen laatikko (ei irtonainen lista) */
+.cu-lang-dropdown-anchor--open {
+    z-index: 10060;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    border: 1px solid rgba(33, 23, 64, 0.22);
+    border-radius: 18px;
+    background: #ebe7f6;
+    background: color-mix(in srgb, var(--Medium-Purple, #5421cc) 20%, #ffffff);
+    box-shadow: 0 8px 24px rgba(33, 23, 64, 0.12);
+    overflow: hidden;
+}
+
+.cu-lang-dropdown-anchor--open .cu-lang-dropdown-trigger {
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.cu-lang-dropdown-anchor--open .cu-lang-dropdown-trigger:hover {
+    background: color-mix(in srgb, var(--Medium-Purple, #5421cc) 12%, #ffffff);
+}
+
+.cu-lang-dropdown-anchor--open .cu-lang-dropdown-trigger:focus-visible {
+    outline-offset: -2px;
+}
+
+.cu-lang-dropdown-trigger {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    width: 100%;
+    min-height: 52px;
+    margin: 0;
+    padding: 14px 16px;
+    box-sizing: border-box;
+    border-radius: 18px;
+    border: 1px solid rgba(33, 23, 64, 0.22);
+    background: #ebe7f6;
+    background: color-mix(in srgb, var(--Medium-Purple, #5421cc) 20%, #ffffff);
+    font-family: Lexend, sans-serif;
+    font-size: 17px;
+    font-weight: 500;
+    line-height: 1.25;
+    color: var(--Dark-Purple, #351a84);
+    text-align: left;
+    cursor: pointer;
+    transition:
+        border-color 0.15s ease,
+        box-shadow 0.15s ease,
+        background 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.Dropdown_Language_LIGHT .cu-lang-dropdown-globe {
+    width: 26px;
+    height: 26px;
+}
+
+.Dropdown_Language_LIGHT .cu-lang-dropdown-caret {
+    width: 26px;
+    height: auto;
+}
+
+.cu-lang-dropdown-trigger:hover {
+    border-color: rgba(33, 23, 64, 0.35);
+    background: color-mix(in srgb, var(--Medium-Purple, #5421cc) 26%, #ffffff);
+}
+
+.cu-lang-dropdown-trigger:focus {
+    outline: none;
+}
+
+.cu-lang-dropdown-trigger:focus-visible {
+    outline: 2px solid var(--Dark-Purple, #351a84);
+    outline-offset: 2px;
+}
+
+.cu-lang-dropdown-trigger-main {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.cu-lang-dropdown-globe {
+    flex-shrink: 0;
+    display: block;
+    color: var(--Dark-Purple, #351a84);
+}
+
+/* Kielinimi + lyhenne vierekkäin (ei venytä nimeä täyteen leveyteen) */
+.cu-lang-dropdown-value-row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 4px;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.cu-lang-dropdown-value {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/*
+ * Kielikoodilaatikko (EN, FR, …):
+ * unpressed = Medium Purple tausta + Off White teksti;
+ * pressed / valittu = Lighter Purple tausta + Medium Purple teksti.
+ */
+.cu-lang-dropdown-code {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    min-height: 26px;
+    padding: 7px 9px;
+    box-sizing: border-box;
+    font-family: Lexend, sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    border-radius: 9px;
+    border: 1px solid rgba(33, 23, 64, 0.22);
+    background: var(--Medium-Purple, #5421cc);
+    color: var(--Off-white, #f6f6f6);
+}
+
+/* Triggerin lyhennelaatikko = sama unpressed-tyyli kuin listassa */
+
+/* Kiinni: CaretUp ylösalaisin (180°). Auki: alkuperäinen CaretUp.svg. */
+.cu-lang-dropdown-caret {
+    flex-shrink: 0;
+    display: block;
+    color: var(--Dark-Purple, #351a84);
+    opacity: 0.9;
+    transform: rotate(180deg);
+    transition: transform 0.2s ease;
+}
+
+.cu-lang-dropdown-caret--open {
+    transform: rotate(0deg);
+}
+
+/* Lista: kiinni ei renderöidy. Auki: kiinni triggereihin (anchor--open), ei erillistä korttia */
+.cu-lang-dropdown-list {
+    position: absolute;
+    z-index: 10060;
+    top: calc(100% + 8px);
+    left: 0;
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: min(300px, 50vh);
+    overflow-y: auto;
+    padding: 8px;
+    margin: 0;
+    box-sizing: border-box;
+    list-style: none;
+    border-radius: 18px;
+    border: 1px solid rgba(33, 23, 64, 0.22);
+    background: #ebe7f6;
+    background: color-mix(in srgb, var(--Medium-Purple, #5421cc) 20%, #ffffff);
+    box-shadow: 0 8px 24px rgba(33, 23, 64, 0.12);
+    -webkit-overflow-scrolling: touch;
+}
+
+.cu-lang-dropdown-anchor--open .cu-lang-dropdown-list {
+    position: static;
+    z-index: auto;
+    top: auto;
+    left: auto;
+    right: auto;
+    flex: 0 1 auto;
+    min-height: 0;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+    padding: 6px 8px 8px;
+    gap: 10px;
+}
+
+.cu-lang-dropdown-option-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: left;
+}
+
+.cu-lang-dropdown-option {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    align-self: stretch;
+    width: 100%;
+    margin: 0;
+    padding: 14px 18px;
+    box-sizing: border-box;
+    border: 1px solid var(--Dark-Purple, #351a84);
+    border-radius: 15px;
+    background: transparent;
+    font-family: Lexend, sans-serif;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.3;
+    color: rgba(53, 26, 132, 0.55);
+    text-align: left;
+    cursor: pointer;
+    transition:
+        background 0.15s ease,
+        color 0.15s ease,
+        box-shadow 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.cu-lang-dropdown-option:hover:not(.cu-lang-dropdown-option--selected) {
+    background: color-mix(in srgb, var(--Medium-Purple, #5421cc) 12%, #ffffff);
+}
+
+.cu-lang-dropdown-option:focus {
+    outline: none;
+}
+
+.cu-lang-dropdown-option:focus-visible:not(.cu-lang-dropdown-option--selected) {
+    background: color-mix(in srgb, var(--Medium-Purple, #5421cc) 12%, #ffffff);
+    box-shadow: inset 0 0 0 2px var(--Dark-Purple, #351a84);
+}
+
+.cu-lang-dropdown-option--selected {
+    background: var(--Dark-Purple, #351a84);
+    border-color: rgba(246, 246, 246, 0.55);
+    color: var(--Off-white, #f6f6f6);
+    font-weight: 600;
+    box-shadow: 0 1px 4px rgba(33, 23, 64, 0.25);
+}
+
+.cu-lang-dropdown-option--selected:hover {
+    background: color-mix(in srgb, var(--Dark-Purple, #351a84) 90%, #ffffff);
+    color: var(--Off-white, #f6f6f6);
+}
+
+.cu-lang-dropdown-option--selected .cu-lang-dropdown-code {
+    background: #ebe7f6;
+    background: color-mix(in srgb, var(--Medium-Purple, #5421cc) 20%, #ffffff);
+    color: var(--Medium-Purple, #5421cc);
+    border-color: rgba(84, 33, 204, 0.35);
+}
+
+.cu-lang-dropdown-option--selected:focus-visible {
+    box-shadow:
+        0 1px 4px rgba(33, 23, 64, 0.25),
+        inset 0 0 0 2px var(--Off-white, #f6f6f6);
+}
+
+/* Settings Dark mode variant (same structure as light card) */
+.cu-settings-frost--dark {
+    background: rgba(24, 17, 48, 0.62);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+}
+
+.cu-settings-frost--dark .cu-settings-page-title,
+.cu-settings-frost--dark .cu-settings-card-title {
+    color: var(--Off-white, #f6f6f6);
+}
+
+.cu-settings-frost--dark .cu-settings-switch-host {
+    border-color: rgba(236, 228, 255, 0.28);
+    background: linear-gradient(180deg, rgba(65, 36, 148, 0.9) 0%, rgba(45, 24, 107, 0.92) 100%);
+    box-shadow: 0 10px 30px rgba(8, 5, 18, 0.35);
+}
+
+.cu-settings-frost--dark .cu-settings-switch-host .cu-settings-switch {
+    border-color: rgba(236, 228, 255, 0.28);
+    background: color-mix(in srgb, var(--Dark-Purple, #351a84) 72%, #ffffff);
+}
+
+.cu-settings-frost--dark .cu-settings-switch-host .cu-settings-switch-seg {
+    color: rgba(246, 246, 246, 0.68);
+}
+
+.cu-settings-frost--dark .cu-settings-switch-host .cu-settings-switch-highlight,
+.cu-settings-frost--dark .cu-settings-switch-host .cu-settings-switch--on .cu-settings-switch-highlight {
+    background: var(--Off-white, #f6f6f6);
+    box-shadow: 0 1px 5px rgba(9, 6, 20, 0.24);
+}
+
+.cu-settings-frost--dark .cu-settings-switch-host .cu-settings-switch:not(.cu-settings-switch--on) .cu-settings-switch-seg:nth-child(2),
+.cu-settings-frost--dark .cu-settings-switch-host .cu-settings-switch--on .cu-settings-switch-seg:nth-child(3) {
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-settings-frost--dark .cu-lang-dropdown-anchor--open {
+    border-color: rgba(236, 228, 255, 0.26);
+    background: color-mix(in srgb, var(--Dark-Purple, #351a84) 70%, #ffffff);
+}
+
+.cu-settings-frost--dark .cu-lang-dropdown-trigger {
+    border-color: rgba(236, 228, 255, 0.26);
+    background: color-mix(in srgb, var(--Dark-Purple, #351a84) 70%, #ffffff);
+    color: var(--Off-white, #f6f6f6);
+}
+
+.cu-settings-frost--dark .cu-lang-dropdown-trigger:hover,
+.cu-settings-frost--dark .cu-lang-dropdown-anchor--open .cu-lang-dropdown-trigger:hover {
+    background: color-mix(in srgb, var(--Dark-Purple, #351a84) 78%, #ffffff);
+}
+
+.cu-settings-frost--dark .cu-lang-dropdown-trigger:focus-visible {
+    outline-color: var(--Off-white, #f6f6f6);
+}
+
+.cu-settings-frost--dark .cu-lang-dropdown-globe,
+.cu-settings-frost--dark .cu-lang-dropdown-caret {
+    color: var(--Off-white, #f6f6f6);
+}
+
+.cu-settings-frost--dark .cu-lang-dropdown-code {
+    border-color: rgba(236, 228, 255, 0.24);
+    background: color-mix(in srgb, var(--Medium-Purple, #5421cc) 86%, #ffffff);
+    color: var(--Off-white, #f6f6f6);
+}
+
+.cu-settings-frost--dark .cu-lang-dropdown-list {
+    border-color: rgba(236, 228, 255, 0.26);
+    background: color-mix(in srgb, var(--Dark-Purple, #351a84) 70%, #ffffff);
+}
+
+.cu-settings-frost--dark .cu-lang-dropdown-option {
+    border-color: rgba(236, 228, 255, 0.45);
+    color: rgba(246, 246, 246, 0.86);
+}
+
+.cu-settings-frost--dark .cu-lang-dropdown-option:hover:not(.cu-lang-dropdown-option--selected),
+.cu-settings-frost--dark .cu-lang-dropdown-option:focus-visible:not(.cu-lang-dropdown-option--selected) {
+    background: color-mix(in srgb, var(--Medium-Purple, #5421cc) 24%, #ffffff);
+    color: var(--Off-white, #f6f6f6);
+}
+
+.cu-settings-frost--dark .cu-lang-dropdown-option--selected {
+    background: var(--Off-white, #f6f6f6);
+    border-color: rgba(84, 33, 204, 0.45);
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-settings-frost--dark .cu-lang-dropdown-option--selected:hover {
+    background: color-mix(in srgb, var(--Off-white, #f6f6f6) 92%, #5421cc);
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-settings-frost--dark .cu-lang-dropdown-option--selected .cu-lang-dropdown-code {
+    background: var(--Medium-Purple, #5421cc);
+    color: var(--Off-white, #f6f6f6);
+    border-color: rgba(84, 33, 204, 0.5);
 }
 
 .cu-settings-item-text {
@@ -1673,7 +2145,8 @@
     font-size: 13px;
     font-weight: 400;
     line-height: 1.35;
-    color: rgba(53, 26, 132, 0.55);
+    /* Dark Purple (#351a84), toissijainen rivi */
+    color: rgba(53, 26, 132, 0.82);
 }
 
 /* OFF / ON segmented toggle — Figma 5512-6057 */
