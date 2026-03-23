@@ -15,7 +15,7 @@ globs:
 Two `.kit` files in `kit-app-template-main/source/apps/`:
 
 - **`younite.usd_viewer_streaming_base.kit`** — single source of truth for all shared `[settings]` and the **production** `[dependencies]` (core stack, navigation, interactions, sky, video, livestream, etc.). This is also the production entry point — launch it directly for production. Edit shared settings and production extensions **only here**.
-- **`younite.usd_viewer_streaming.kit`** (dev) — thin layer: depends on `younite.usd_viewer_streaming_base` and adds **dev/CU-only** extensions (ai_chat, camera_data_visualization, camera_depth, camera_placement, geo_poi, incident, maintenance_bot, osm_navigation, sound_area, viewport_capture, Cesium when ready).
+- **`younite.usd_viewer_streaming_dev.kit`** (dev) — thin layer: depends on `younite.usd_viewer_streaming_base` and adds **dev/CU-only** extensions (ai_chat, camera_data_visualization, camera_depth, camera_placement, geo_poi, incident, maintenance_bot, osm_navigation, sound_area, viewport_capture, Cesium when ready).
 
 The dev kit carries a `[settings.app.exts] folders.'++' = [...]` block with extension search paths so Kit can discover the base `.kit` in `${app}/../apps` before resolving dependencies. This block is required — without it Kit cannot find the base.
 
@@ -23,16 +23,16 @@ The dev kit carries a `[settings.app.exts] folders.'++' = [...]` block with exte
 
 | Script (repo root)      | Kit app launched                                  |
 |--------------------------|---------------------------------------------------|
-| `startstream.bat`        | `younite.usd_viewer_streaming.kit` (dev)          |
+| `startstream.bat`        | `younite.usd_viewer_streaming_dev.kit` (dev)          |
 | `startstream_prod.bat`   | `younite.usd_viewer_streaming_base.kit` (production) |
 
 Both build Kit automatically via `repo.bat build` inside `start_streaming.bat` / `start_streaming_prod.bat`.
 
 ## Adding a New Extension
 
-**Default: dev only.** Every new extension is added to `younite.usd_viewer_streaming.kit` first.
+**Default: dev only.** Every new extension is added to `younite.usd_viewer_streaming_dev.kit` first.
 
-1. Add `"younite.<name>" = { order = 1200 }` to `[dependencies]` in **`younite.usd_viewer_streaming.kit`** (the dev thin layer).
+1. Add `"younite.<name>" = { order = 1200 }` to `[dependencies]` in **`younite.usd_viewer_streaming_dev.kit`** (the dev thin layer).
 2. Do **not** add to `younite.usd_viewer_streaming_base.kit` at this point.
 3. After the extension is confirmed working, **ask the user** whether to promote it to production. Only then add it to `younite.usd_viewer_streaming_base.kit` `[dependencies]` (and remove it from the dev kit, since it is now inherited from base).
 
@@ -40,8 +40,8 @@ Both build Kit automatically via `repo.bat build` inside `start_streaming.bat` /
 
 ## Promoting an Extension to Production
 
-1. Move the `"younite.<name>" = { order = ... }` line from `younite.usd_viewer_streaming.kit` to `younite.usd_viewer_streaming_base.kit` `[dependencies]`.
-2. Remove the line from `younite.usd_viewer_streaming.kit` (it is now inherited via the base dependency).
+1. Move the `"younite.<name>" = { order = ... }` line from `younite.usd_viewer_streaming_dev.kit` to `younite.usd_viewer_streaming_base.kit` `[dependencies]`.
+2. Remove the line from `younite.usd_viewer_streaming_dev.kit` (it is now inherited via the base dependency).
 3. Rebuild (`repo.bat build`).
 
 ## Editing Shared Settings

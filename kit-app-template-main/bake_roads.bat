@@ -38,7 +38,7 @@ REM Launch Kit headlessly with the bake script
 echo Launching Kit for terrain bake (headless) ...
 echo.
 
-call repo.bat launch younite.usd_viewer_streaming.kit -- ^
+call repo.bat launch younite.usd_viewer_streaming_dev.kit -- ^
  --no-window ^
  --/app/auto_load_usd="" ^
  --/app/renderer/resolution/width=2 ^

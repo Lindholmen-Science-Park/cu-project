@@ -84,7 +84,7 @@ publish_pip_cache = false
 apps = [
     "${root}/source/apps/younite.usd_composer.kit",
     "${root}/source/apps/younite.usd_viewer_streaming_base.kit",
-    "${root}/source/apps/younite.usd_viewer_streaming.kit",
+    "${root}/source/apps/younite.usd_viewer_streaming_dev.kit",
 ]
 
 registries = [

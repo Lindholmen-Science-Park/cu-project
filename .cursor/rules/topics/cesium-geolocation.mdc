@@ -85,7 +85,7 @@ Controls `cesium:suspendUpdate` on all `CesiumTilesetPrim` prims based on the ac
 
 ### UI settings
 
-In `younite.usd_viewer_streaming.kit` under `[settings.exts."cesium.omniverse"]`:
+In `younite.usd_viewer_streaming_dev.kit` under `[settings.exts."cesium.omniverse"]`:
 
 | Setting | Value | Effect |
 |---|---|---|
@@ -106,7 +106,7 @@ If only coordinate conversion is needed (no visual background), `cesium.omnivers
 |---|---|
 | `geo_coordinate_service.py` | WGS84 ↔ USD conversion service |
 | `cesium_tile_orchestrator.py` | View-mode-aware tile suspend/unsuspend |
-| `younite.usd_viewer_streaming.kit` | Streaming UI overrides |
+| `younite.usd_viewer_streaming_dev.kit` | Streaming UI overrides |
 | `geo_poi_extension/geo_data_service.py` | POI marker creation |
 | `example_geo_data.json` | POI lat/lon data |
 | `navigation_layer.usda` | NavMesh exclusion for Cesium |
