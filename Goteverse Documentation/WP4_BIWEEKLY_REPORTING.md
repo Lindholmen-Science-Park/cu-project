@@ -2,13 +2,21 @@
 
 **Context:** Email thread in [THREAD.md](./THREAD.md). Johan needs a few short bullets per headline for the EU-aligned report (same structure across Citiverse projects). *“No activity” is valid information.*
 
-**Recipients:** Paste into the Word template (e.g. *Bi-weekly progress report March 24 2026.docx*) or send as reply to Johan.
+**Recipients:** Every two weeks, send Johan a **manual email** (same thread as [THREAD.md](./THREAD.md)) with the four programme headlines as short bullets — there is **no separate Word template**, only email text.
 
-**Agent rule (Cursor):** [@wp4-biweekly-reporting](.cursor/rules/wp4-biweekly-reporting.mdc) — or prompt: *“Generate WP4 bi-weekly draft using this file and the repo since the last `wp4-report-*` tag.”*
+**Agent rule (Cursor):** [@wp4-biweekly-reporting](.cursor/rules/wp4-biweekly-reporting.mdc).
+
+**One prompt (default — full automation):** *“Generate the WP4 bi-weekly draft using this file and the repo since the last `wp4-report-*` tag.”* The agent outputs the four headlines **and** writes `wp4_reports_archive/YYYY-MM-DD.md`, **`git commit`**, and **`git tag wp4-report-YYYY-MM-DD`** (report date = today unless you state another `YYYY-MM-DD` in the message). **Opt out of git:** add *draft only* / *no git* / *bullets only* if you only want the text.
+
+**Your remaining step toward Johan:** paste the bullets into the email — unless you edit them afterward, the archived copy matches what you send.
 
 ---
 
 ## Workflow: tag + archive (after each submission)
+
+A **baseline** (`wp4-report-*` tag + archive file) is required for a clean next delta. **Normally the agent does steps 2–4** in the same turn as the draft (see Cursor rule). Manual steps below apply if you work without the agent or need to fix history.
+
+**Draft vs archive:** Programme wording prefers the **exact sent** text. If you change bullets after the agent run, ask the agent to update the archive (or edit the file) so the repo stays aligned with what Johan received.
 
 1. **Finalise** the four sections (Laura/Vivian review if needed).
 2. **Archive** — Save the **exact sent text** to `Goteverse Documentation/wp4_reports_archive/YYYY-MM-DD.md` (create a new file per report date). The first baseline is [wp4_reports_archive/2026-03-24.md](./wp4_reports_archive/2026-03-24.md).
@@ -32,10 +40,11 @@
 4. Read **`Goteverse Documentation/wp4_standing_positions.md`** for LDT/SIMPL/EDIC when commits do not cover it.
 5. Deep detail only if needed: [LDT_toolbox_contribution_note.md](./LDT_toolbox_contribution_note.md), [SIMPL_alignment_note.md](./SIMPL_alignment_note.md)
 6. Output **only** the four EU headlines below, 1–3 bullets each.
+7. **Persist baseline (default):** write those same four sections to `wp4_reports_archive/YYYY-MM-DD.md`, then `git add`, `git commit`, `git tag wp4-report-YYYY-MM-DD` — unless the user asked **draft only** / **no git** (see Cursor rule).
 
 ---
 
-## Headlines (copy these into the document)
+## Headlines (use these titles in the email to Johan)
 
 ### 1. Contribution to the technological stack of the LDT Toolbox through open-source tools/ AI models/ technologies:
 
@@ -47,7 +56,7 @@
 
 ---
 
-## Draft — **24 March 2026** (paste into Johan’s template)
+## Draft — **24 March 2026** (paste into email to Johan)
 
 *Canonical archived copy: [wp4_reports_archive/2026-03-24.md](./wp4_reports_archive/2026-03-24.md). After send: commit + `git tag wp4-report-2026-03-24`.*
 
@@ -75,9 +84,9 @@
 
 ---
 
-### Optional short email body for Johan (all four topics in one block)
+### Optional compact email block (all four topics in one paragraph)
 
-You can paste this under Johan’s mail if he only needs text, not the Word file.
+You can use this shorter form in the same email if you prefer one continuous block instead of four titled sections.
 
 > **1. LDT technological stack** — WP4 builds on OpenUSD, Omniverse Kit, modular extensions, and a web streaming client. We have documented candidate contributions for the LDT toolbox (OSM/scene pipeline, AI training patterns, orchestration and messaging patterns, interaction/POI schemas); actual submission awaits the programme’s toolbox location and contribution process.  
 > **2. Reuse/testing LDT solutions** — No use of the EU building dataset this period. Reuse of other LDT outputs is pending clarification of toolbox access and testing expectations.  
@@ -86,7 +95,7 @@ You can paste this under Johan’s mail if he only needs text, not the Word file
 
 ---
 
-## Template for **future** fortnights
+## Pattern for **future** fortnights
 
 Reuse the four headings above. Under each, 1–3 bullets max. Prefer facts (what changed, what was tested, what was delivered) over generic claims.
 

@@ -1,7 +1,7 @@
 # Goteverse documentation
 
 TL;DR:
-Use this prompt:
+Use this prompt (agent delivers the four headline bullets **and** writes the archive file, **`git commit`**, and **`git tag wp4-report-*`** — run it on the day you want as the report date, or include an explicit `YYYY-MM-DD` in the message). Reporting to Johan is **email only** (no Word template); paste the bullets into the fortnightly mail.
 "Generate the WP4 bi-weekly draft using Goteverse Documentation/WP4_BIWEEKLY_REPORTING.md and the repo since the latest wp4-report-* git tag."
 
 Project notes and **WP4 EU bi-weekly (Citiverse)** reporting material. This folder sits next to the main codebase; use it for programme-facing text, archives, and stable references.
@@ -18,4 +18,4 @@ Project notes and **WP4 EU bi-weekly (Citiverse)** reporting material. This fold
 
 ## Quick hint for drafting the next WP4 report
 
-Use the four section titles in `WP4_BIWEEKLY_REPORTING.md`. For a new draft: take the **delta since the latest `wp4-report-*` git tag** (`git log` / `git diff`), read the **newest** file in `wp4_reports_archive/` so you do not repeat unchanged wording, and use `wp4_standing_positions.md` when commits do not cover programme position. The Cursor rule `.cursor/rules/wp4-biweekly-reporting.mdc` mirrors this workflow.
+Use the four section titles in `WP4_BIWEEKLY_REPORTING.md`. For a new draft: take the **delta since the latest `wp4-report-*` git tag** (`git log` / `git diff`), read the **newest** file in `wp4_reports_archive/` so you do not repeat unchanged wording, and use `wp4_standing_positions.md` when commits do not cover programme position. The Cursor rule `.cursor/rules/wp4-biweekly-reporting.mdc` does this **and** by default archives, commits, and tags after generating the bullets.
