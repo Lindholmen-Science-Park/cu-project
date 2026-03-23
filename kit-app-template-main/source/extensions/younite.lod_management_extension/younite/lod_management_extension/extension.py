@@ -85,7 +85,7 @@ class LodManagementExtension(omni.ext.IExt):
                 try:
                     import carb
 
-                    vt = str(carb.settings.get_settings().get(_VIEW_TYPE_SETTING) or "birdEye").strip()
+                    vt = str(carb.settings.get_settings().get(_VIEW_TYPE_SETTING) or "firstPerson").strip()
                     target = _VIEW_TO_LOD.get(vt)
                     if target:
                         self._apply_lod(target)

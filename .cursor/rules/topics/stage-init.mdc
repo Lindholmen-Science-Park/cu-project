@@ -1,10 +1,20 @@
 ---
-description: Stage initialization flow, loading phases, readyForPlayer, scene.loaded — read when working on stage load or UI loading states
+description: Stage initialization flow, loading phases, readyForPlayer, scene.loaded, default view type — read when working on stage load or UI loading states
 ---
 
 # Stage initialization flow
 
 Single source of truth for how the stage becomes "ready". Coordinator: **StageWatcher** (`stage_watcher.py`). All steps notify the client via **loading.phase** so the UI can show "Opening scene...", "Loading assets...", etc.
+
+## Default view type
+
+The initial camera mode is configured via carb setting `/younite/camera/defaultViewType` (set in the `.kit` app config). Supported values: `"firstPerson"` or `"birdEye"`. This setting drives:
+- Which spawnpoint the player is placed at during startup (`PlayerSpawnPoint_01` for first-person, `PlayerSpawnPoint_02` for bird's-eye)
+- Which LOD variant the stadium loads with (the LOD extension reads `/younite/camera/viewType` which player_core writes from this default)
+- Whether NavMesh is pre-baked on player ready (skipped for bird's-eye, baked for first-person)
+- The `viewType` field in the `scene.loaded` event sent to the web client
+
+The helper `get_default_view_type()` in `world_conventions.py` reads this setting with a `"firstPerson"` fallback.
 
 ## Event-driven steps (SDK signals)
 
@@ -16,9 +26,9 @@ Single source of truth for how the stage becomes "ready". Coordinator: **StageWa
 | 4 | — | Simulation on, terrain load, wait for instanced geometry | `initializing` "Initializing simulation (30/120)" … |
 | 5 | — | Timeline play, one frame | — |
 | 6 | — | Set readyForPlayer | `ready_for_player` "Preparing player..." |
-| 7 | **PlayerCore** | Sets /younite/player/ready when character ready | — |
+| 7 | **PlayerCore** | Reads defaultViewType, writes to viewType, places player at matching spawnpoint, sets /younite/player/ready | — |
 | 8 | **PlayerReadyService** | sky control, schedule _finalize_scene_load | `preparing_lights` "Preparing lights..." |
-| 9 | **_finalize_scene_load** | Wait 3 s for MDL, cycle lights off→on, mark_initialized, scene.loaded | `ready` "Ready" |
+| 9 | **_finalize_scene_load** | Wait 3 s for MDL, cycle lights off→on, mark_initialized, scene.loaded (includes viewType) | `ready` "Ready" |
 
 ## Bounded waits (no "ready" API)
 

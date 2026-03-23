@@ -24,8 +24,11 @@ def reset_runtime_state(host: Any) -> None:
         host._nvidia_controls_active = False
         host._nvidia_input_bound = False
 
-        # Movement
-        host._camera_view_type = "birdEye"
+        try:
+            from younite.usd_viewer_stage_core_extension.services.core_services.world_conventions import get_default_view_type
+            host._camera_view_type = get_default_view_type()
+        except Exception:
+            host._camera_view_type = "firstPerson"
         try:
             mm = getattr(host, "_manual_movement", None)
             if mm and hasattr(mm, "reset"):

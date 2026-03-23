@@ -78,6 +78,8 @@ When switching from `full` to `light` LOD, PointInstancer geometry (e.g. instanc
 
 The extension listens to `younite.camera.viewTypeChanged` and maps `birdEye` → light, `firstPerson` → full. On stage `OPENED` (and if a stage is already loaded), it polls until `/World/Skandinavium` exists then syncs from carb `/younite/camera/viewType`.
 
+The default startup view type is configured via `/younite/camera/defaultViewType` in the `.kit` app config. If starting in first-person, `scandinavium_asset.usda` should default to the `"full"` variant so no LOD switch is needed during the loading phase.
+
 ## Editing the light LOD overrides
 
 To change what is hidden in the light variant, edit `scandinavium_lod_light_overrides.usda` directly — add `over "PrimName" (active = false) { }` blocks for prims that should be pruned in bird's-eye mode. Kit must be restarted for USD file changes to take effect (layer caching).

@@ -49,7 +49,7 @@ class PlayerCoreExtension(omni.ext.IExt):
         self._nvidia_controls_active = False
         self._nvidia_input_bound = False
         self._movement_speed_multiplier = 1.0
-        self._camera_view_type = "birdEye"
+        self._camera_view_type = "firstPerson"
 
         self._manual_input_enabled = True
 
@@ -180,13 +180,17 @@ class PlayerCoreExtension(omni.ext.IExt):
                     _ed.get_eventdispatcher().dispatch_event("younite.player.ready", {"success": True})
                 except Exception:
                     pass
-                # Set initial camera view type (bird's eye overview)
+                try:
+                    from younite.usd_viewer_stage_core_extension.services.core_services.world_conventions import get_default_view_type
+                    default_vt = get_default_view_type()
+                except Exception:
+                    default_vt = "firstPerson"
                 try:
                     if self._settings:
-                        self._settings.set(self.CAMERA_VIEW_TYPE_SETTING, "birdEye")
+                        self._settings.set(self.CAMERA_VIEW_TYPE_SETTING, default_vt)
                 except Exception:
                     pass
-                # Set default navigation state to point-and-click
+                self._camera_view_type = default_vt
                 try:
                     from younite.messaging_core_extension.message_utils import dispatch_to_events2
                     dispatch_to_events2("navigationStateSet", {
@@ -196,10 +200,9 @@ class PlayerCoreExtension(omni.ext.IExt):
                         "autoMove": True,
                         "routeId": "player",
                     })
-                    print("[player_core] ✓ Default mode set to point-and-click")
-                except Exception as e:
-                    print(f"[player_core] Could not dispatch default navigation state: {e}")
-                print("[player_core] ✓ playerReady (bird-eye default, no CCT)")
+                except Exception:
+                    pass
+                print(f"[player_core] ✓ playerReady (default={default_vt}, no CCT)")
         except Exception as e:
             print(f"[player_core] player init failed: {e}")
 

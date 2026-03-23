@@ -14,6 +14,28 @@ PLAYER_FIRST_PERSON_CAMERA_PATH = f"{PLAYER_CHARACTER_PATH}/{PLAYER_FIRST_PERSON
 
 DEFAULT_PLAYER_SPAWNPOINT_NAME = "PlayerSpawnPoint_02"
 
+_DEFAULT_VIEW_TYPE_SETTING = "/younite/camera/defaultViewType"
+_SPAWNPOINTS_FOR_VIEW = {
+    "firstPerson": "PlayerSpawnPoint_01",
+    "birdEye": "PlayerSpawnPoint_02",
+}
+
+
+def get_default_view_type() -> str:
+    """Read the configured default view type from carb settings, falling back to 'firstPerson'."""
+    try:
+        import carb
+        val = carb.settings.get_settings().get(_DEFAULT_VIEW_TYPE_SETTING)
+        if val and str(val).strip() in ("firstPerson", "birdEye"):
+            return str(val).strip()
+    except Exception:
+        pass
+    return "firstPerson"
+
+
+def default_spawnpoint_for_view(view_type: str) -> str:
+    return _SPAWNPOINTS_FOR_VIEW.get(view_type, DEFAULT_PLAYER_SPAWNPOINT_NAME)
+
 
 def spawn_point_path(spawn_point_name: str) -> str:
     return f"{WORLD_ROOT_PATH}/{str(spawn_point_name).strip('/')}"

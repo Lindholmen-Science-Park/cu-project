@@ -282,6 +282,7 @@ class StageCoreExtension(omni.ext.IExt):
 
             stage_loading_phase.set_phase(PHASE_READY, "Ready")
 
+            import carb
             import carb.eventdispatcher as _ed
             ed = _ed.get_eventdispatcher()
             scene_path = ""
@@ -289,8 +290,11 @@ class StageCoreExtension(omni.ext.IExt):
                 root = stage.GetRootLayer()
                 scene_path = getattr(root, "identifier", "") or ""
 
-            ed.dispatch_event("scene.loaded", {"scene": scene_path, "success": True})
-            print("[stage_core] scene.loaded dispatched (lights ready)")
+            current_vt = str(carb.settings.get_settings().get("/younite/camera/viewType") or "firstPerson")
+            scene_loaded_payload = {"scene": scene_path, "success": True, "viewType": current_vt}
+
+            ed.dispatch_event("scene.loaded", scene_loaded_payload)
+            print(f"[stage_core] scene.loaded dispatched (lights ready, viewType={current_vt})")
 
             try:
                 if self._settings:
@@ -300,7 +304,7 @@ class StageCoreExtension(omni.ext.IExt):
 
             # Retry for late-connecting clients
             await asyncio.sleep(1.5)
-            ed.dispatch_event("scene.loaded", {"scene": scene_path, "success": True})
+            ed.dispatch_event("scene.loaded", scene_loaded_payload)
             stage_loading_phase.set_phase(PHASE_READY, "Ready")
             print("[stage_core] scene.loaded re-dispatched (retry)")
 
@@ -310,9 +314,11 @@ class StageCoreExtension(omni.ext.IExt):
             print(f"[stage_core] finalize_scene_load failed: {e}")
             try:
                 stage_loading_phase.set_phase(PHASE_READY, "Ready")
+                import carb
                 import carb.eventdispatcher as _ed
                 ed = _ed.get_eventdispatcher()
-                ed.dispatch_event("scene.loaded", {"scene": "", "success": True})
+                fallback_vt = str(carb.settings.get_settings().get("/younite/camera/viewType") or "firstPerson")
+                ed.dispatch_event("scene.loaded", {"scene": "", "success": True, "viewType": fallback_vt})
             except Exception:
                 pass
 
