@@ -15,6 +15,8 @@ alwaysApply: false
 
 Two view modes: **firstPerson** (ground level, mouse look) and **birdEye** (overhead, mouse pan). Both use the same camera prim (`/World/PlayerCharacter/first_person_camera`) — the difference is spawnpoint height and how input is interpreted.
 
+The default startup view is configured via `/younite/camera/defaultViewType` in the `.kit` app config (see `stage-init.mdc`). All modules read this through `get_default_view_type()` in `world_conventions.py`.
+
 ## Architecture overview
 
 ```

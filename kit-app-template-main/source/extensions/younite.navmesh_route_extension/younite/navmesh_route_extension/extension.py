@@ -97,10 +97,10 @@ class NavMeshRouteExtension(omni.ext.IExt):
             def _camera_view_type_is_bird_eye() -> bool:
                 try:
                     s = carb.settings.get_settings()
-                    vt = str(s.get("/younite/camera/viewType") or "birdEye")
+                    vt = str(s.get("/younite/camera/viewType") or "firstPerson")
                     return vt == "birdEye"
                 except Exception:
-                    return True
+                    return False
 
             def _on_player_ready(evt):
                 try:
@@ -162,7 +162,8 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 if draw_path is None:
                     draw_path = payload.get("showPath")
                 if draw_path is None:
-                    draw_path = (route_id == "default")
+                    draw_path = (route_id in ("default", "player"))
+
                 enable_periodic_recalc = payload.get("enablePeriodicRecalc")
                 if enable_periodic_recalc is None:
                     enable_periodic_recalc = True

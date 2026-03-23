@@ -190,7 +190,7 @@ Per-frame, reads `h._camera_view_type`:
 | `extension.py` (player_core) | `_on_movement_mode_changed`, `jump()`, creates all input controllers |
 | `setup.py` (setup_extension) | Hides non-Viewport windows after startup |
 | `StreamOnlyWindow.tsx` | Video focus management for WASD mode |
-| `younite.usd_viewer_streaming.kit` | PhysX CCT deps, UI suppression settings, WebRTC input forwarding settings |
+| `younite.usd_viewer_streaming_dev.kit` | PhysX CCT deps, UI suppression settings, WebRTC input forwarding settings |
 
 ## Troubleshooting WASD not working
 

@@ -23,8 +23,12 @@ class CameraService:
         self._player_character_path = PLAYER_CHARACTER_PATH
         self._movement_controller_reset_callback = movement_controller_reset_callback
         self._teleport_service = teleport_service
-        self._current_view_type = "birdEye"
         self._VIEW_TYPE_SETTING = "/younite/camera/viewType"
+        try:
+            from ..core_services.world_conventions import get_default_view_type
+            self._current_view_type = get_default_view_type()
+        except Exception:
+            self._current_view_type = "firstPerson"
         self._fixed_camera_active = False
         self._saved_player_camera_path = None
 

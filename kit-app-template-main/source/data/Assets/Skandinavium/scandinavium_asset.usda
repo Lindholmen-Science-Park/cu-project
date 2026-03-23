@@ -12,7 +12,7 @@ def Xform "Root" (
     ]
     prepend variantSets = "lod"
     variants = {
-        string lod = "light"
+        string lod = "full"
     }
 )
 {

@@ -41,13 +41,15 @@ class PhysxBootstrap:
         h = self._h
         try:
             from younite.usd_viewer_stage_core_extension.services.core_services.world_conventions import (
-                DEFAULT_PLAYER_SPAWNPOINT_NAME,
                 PLAYER_CHARACTER_PATH,
                 find_spawn_point_prim,
                 get_valid_prim,
+                get_default_view_type,
+                default_spawnpoint_for_view,
             )
 
             player_path = PLAYER_CHARACTER_PATH
+            initial_spawnpoint = default_spawnpoint_for_view(get_default_view_type())
 
             import omni.usd as _omni_usd
 
@@ -63,9 +65,7 @@ class PhysxBootstrap:
             except Exception:
                 pass
 
-            # Always look up the spawn point so we can apply its rotation
-            # even when the player character already exists in the scene.
-            spawn_point_prim, spawn_point_path = find_spawn_point_prim(stage, DEFAULT_PLAYER_SPAWNPOINT_NAME)
+            spawn_point_prim, spawn_point_path = find_spawn_point_prim(stage, initial_spawnpoint)
 
             existing_player = get_valid_prim(stage, player_path)
 

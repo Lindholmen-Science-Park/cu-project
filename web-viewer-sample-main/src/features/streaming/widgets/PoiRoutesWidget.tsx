@@ -37,21 +37,24 @@ const PoiRoutesWidget: React.FC<PoiRoutesWidgetProps> = ({
 
     useEffect(() => {
         if (!dragging) return;
-        const onMove = (e: MouseEvent) => {
+        const onMove = (e: PointerEvent) => {
             const { mouseX, mouseY, posX, posY } = dragStartRef.current;
             setPos({ x: posX + (e.clientX - mouseX), y: posY + (e.clientY - mouseY) });
         };
         const onUp = () => setDragging(false);
-        window.addEventListener('mousemove', onMove);
-        window.addEventListener('mouseup', onUp);
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
         return () => {
-            window.removeEventListener('mousemove', onMove);
-            window.removeEventListener('mouseup', onUp);
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+            window.removeEventListener('pointercancel', onUp);
         };
     }, [dragging]);
 
-    const onHeaderMouseDown = (e: React.MouseEvent) => {
+    const onHeaderPointerDown = (e: React.PointerEvent) => {
         if ((e.target as HTMLElement).closest('button')) return;
+        (e.target as HTMLElement).setPointerCapture(e.pointerId);
         dragStartRef.current = { mouseX: e.clientX, mouseY: e.clientY, posX: pos.x, posY: pos.y };
         setDragging(true);
     };
@@ -82,7 +85,7 @@ const PoiRoutesWidget: React.FC<PoiRoutesWidgetProps> = ({
             <div
                 role="button"
                 tabIndex={0}
-                onMouseDown={onHeaderMouseDown}
+                onPointerDown={onHeaderPointerDown}
                 style={{
                     display: 'flex',
                     justifyContent: 'space-between',
@@ -91,6 +94,7 @@ const PoiRoutesWidget: React.FC<PoiRoutesWidgetProps> = ({
                     borderBottom: '1px solid rgba(255,255,255,0.1)',
                     cursor: dragging ? 'grabbing' : 'grab',
                     userSelect: 'none',
+                    touchAction: 'none',
                 }}
                 title="Drag to move"
             >

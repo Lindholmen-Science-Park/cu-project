@@ -262,7 +262,7 @@ The available seating layouts are queried from Kit at two points:
 1. User fills in Section, Row (unless wheelchair), and Seat → clicks "Get directions".
 2. `handleSeatNavigate(query)` sends `seatNavigate` with `{ section, row, seat }` to Kit.
 3. Kit resolves the seat ID, highlights the seat, computes route (`face_direction=True`), and responds with `seatNavigateResult` → position saved to `lastSeatPositionRef`.
-4. On the first successful waypoint dispatch, the player's camera instantly turns to face the route direction (look-ahead 800 units along the path). Periodic recalculations do not trigger this — only the initial calculation after clicking the button.
+4. On the first successful waypoint dispatch, the player's camera **smoothly rotates** to face the route direction (rate-limited at 200 deg/s, look-ahead 800 units along the path). Periodic recalculations do not trigger this — only the initial calculation after clicking the button.
 5. Route is drawn on screen. Floating "Move to seat X" button appears (reuses `spot-move-fab` CSS class).
 6. Route measure (distance + time) is displayed in the widget and below the floating move button.
 7. If the NavMesh path query fails, `navmeshRouteError` is received → `activeSeatRouteId` set to `unreachable:X`.
@@ -319,7 +319,7 @@ The seat widget includes **"Avoid crowds"** and **"Avoid noise"** toggle buttons
 | `navmesh_route_extension/services/kit_services/seat_highlight.py` | Session-layer prototype swap for per-seat highlighting |
 | `navmesh_route_extension/services/kit_services/route_measure_service.py` | Distance + estimated time calculation (shared with spot routes) |
 | **Player extension** | |
-| `navigation_orchestrator_service.py` | `_face_route_direction()` — turns camera toward route on initial calculation |
+| `navigation_orchestrator_service.py` | `_face_route_direction()` — smooth camera turn toward route on initial calculation (`_start_face_turn` / `_on_face_turn_update`, rate-limited at `FACE_TURN_RATE` deg/s) |
 | **Web frontend** | |
 | `SeatNavigateWidget.tsx` | Section/Row/Seat inputs, Get directions + Teleport me there buttons, wheelchair mode, error display |
 | `StreamOnlyWindow.tsx` | State, handlers, event routing for seat nav + auto-move + variant query |

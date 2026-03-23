@@ -36,13 +36,13 @@
             int version = 1
         }
         dictionary navmeshSettings = {
-            double agentMaxFloorSlope = 45
-            double agentMaxRadius = 15
-            double agentMaxStepHeight = 50
+            double agentMaxFloorSlope = 45.000000670552254
+            double agentMaxRadius = 35.00000052154064
+            double agentMaxStepHeight = 50.00000074505806
             double agentMinHeight = 150
             double agentMinIslandRadius = 200
-            double agentMinRadius = 12
-            double agentSamplingDistance = 25
+            double agentMinRadius = 35.00000052154064
+            double agentSamplingDistance = 25.00000037252903
             dictionary areas = {
                 dictionary "0" = {
                     string areaName = "Walkable"
@@ -264,6 +264,14 @@ def Xform "World"
         float3 xformOp:scale = (1, 1, 1)
         double3 xformOp:translate = (227.10403880764898, 711.8000106064842, 664.6782980643238)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+
+        over "seats_instanced" (
+            delete apiSchemas = ["NavMeshExcludeAPI"]
+            prepend apiSchemas = ["NavMeshExcludeAPI"]
+        )
+        {
+            token visibility = "inherited"
+        }
     }
 
     def "Skandinavium_lights" (

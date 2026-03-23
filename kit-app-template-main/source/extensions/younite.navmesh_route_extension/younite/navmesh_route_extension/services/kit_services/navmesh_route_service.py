@@ -1,4 +1,6 @@
 import asyncio
+import concurrent.futures
+import functools
 import re
 from dataclasses import dataclass
 from typing import Optional, Tuple, Dict, Sequence, Union, Any, List, Callable
@@ -23,6 +25,10 @@ DEFAULT_CAMERA_AREA_COSTS = {"cctv1_navmesh_area": 1.0}
 
 # Via-point within this distance (cm) is considered "reached" during pruning.
 VIA_POINT_REACHED_CM = 300.0
+
+# Safety cap: abandon wait for player pathfind after this many seconds.
+# The native query keeps running on its thread but we stop caring about it.
+PLAYER_PATH_CALC_TIMEOUT_SEC = 1.0
 
 Vec3Ref = Union[str, Sequence[float]]
 
@@ -79,6 +85,9 @@ class _RouteInstance:
         self._last_end_pos: Optional[Tuple[float, float, float]] = None
         self._initial_task = None
         self._recalculation_task = None
+        # Point-and-click: monotonic gen per click. After a frame yield the gen is re-checked;
+        # if a newer click arrived during the yield the old one is skipped.
+        self._player_calc_gen: int = 0
 
     @property
     def route_id(self) -> str:
@@ -182,6 +191,119 @@ class _RouteInstance:
         """XZ reprojection straightening is only for ground point-and-click (player/default)."""
         rid = str(self._cfg.route_id or "").strip().lower()
         return rid in ("player", "default")
+
+    def _next_player_calc_gen(self) -> int:
+        self._player_calc_gen += 1
+        return self._player_calc_gen
+
+    def _player_compute_in_thread(
+        self,
+        my_gen: int,
+        start_ref: Vec3Ref,
+        end_ref: Vec3Ref,
+        start_use_ground: bool,
+        all_costs: Dict[str, float],
+    ) -> Tuple[bool, List[Tuple[float, float, float]], Optional[str], Optional[RouteMeasure]]:
+        """Run on a worker thread. Checks gen before the expensive native call."""
+        try:
+            if my_gen != self._player_calc_gen:
+                return False, [], "superseded", None
+            success, points_gf, error = calculate_path_points(
+                start_ref,
+                end_ref,
+                start_use_ground=start_use_ground,
+                camera_area_costs=all_costs if all_costs else None,
+                apply_navmesh_validated_straighten=False,
+                is_stale=lambda: my_gen != self._player_calc_gen,
+            )
+            if my_gen != self._player_calc_gen:
+                return False, [], "superseded", None
+            points = [(float(p[0]), float(p[1]), float(p[2])) for p in points_gf] if success and points_gf else []
+            if not success:
+                return False, [], error, None
+            if points:
+                from ...scripts.navmesh_shortest_path import smooth_path_xz
+                points = smooth_path_xz(points)
+            return True, points, None, None
+        except Exception as e:
+            return False, [], str(e), None
+
+    def _apply_player_compute_result(
+        self,
+        ok: bool,
+        points: List[Tuple[float, float, float]],
+        err: Optional[str],
+        measure: Optional[RouteMeasure],
+    ) -> None:
+        if not self._is_active:
+            return
+        if not ok:
+            self._dirty = False
+            self._dispatch_waypoints(self._cfg.route_id, False, [], err or "Path calculation failed", measure)
+            print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] ❌ Initial calc failed: {err}")
+            return
+        if self._cfg.draw_path and points:
+            from pxr import Gf
+            pts_gf = [Gf.Vec3f(float(p[0]), float(p[1]), float(p[2])) for p in points]
+            d_ok, draw_err = draw_path_curve(pts_gf, path_prim=self._cfg.path_prim, curve_width=self._cfg.curve_width)
+            if not d_ok:
+                print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] ⚠️ Draw failed: {draw_err}")
+        self._last_path_points = points
+        self._cache_positions()
+        self._dirty = False
+        self._dispatch_waypoints(self._cfg.route_id, True, points, None, measure)
+        print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] ✅ Path calculated: {len(points)} waypoints (draw={self._cfg.draw_path})")
+
+    async def _do_player_compute_for_gen(self, my_gen: int) -> None:
+        """Run pathfind in a thread with a 1s timeout safety cap."""
+        if not self._is_active or str(self._cfg.route_id) != "player":
+            return
+        await kit_app.get_app().next_update_async()
+        if not self._is_active or my_gen != self._player_calc_gen:
+            return
+        merged: Dict[str, float] = {}
+        cc = self._get_camera_area_costs() or {}
+        sc = self._get_sound_area_costs() or {}
+        if cc:
+            merged.update(cc)
+        if sc:
+            merged.update(sc)
+        loop = asyncio.get_running_loop()
+        thread_call = functools.partial(
+            self._player_compute_in_thread,
+            my_gen,
+            self._cfg.start_ref,
+            self._cfg.end_ref,
+            bool(self._cfg.start_use_ground),
+            merged,
+        )
+        try:
+            result = await asyncio.wait_for(
+                loop.run_in_executor(None, thread_call),
+                PLAYER_PATH_CALC_TIMEOUT_SEC,
+            )
+        except asyncio.TimeoutError:
+            if not self._is_active or my_gen != self._player_calc_gen:
+                return
+            self._apply_player_compute_result(
+                False, [],
+                f"Path calculation timed out ({PLAYER_PATH_CALC_TIMEOUT_SEC}s). Try a nearby walkable spot.",
+                None,
+            )
+            return
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            if not self._is_active or my_gen != self._player_calc_gen:
+                return
+            self._apply_player_compute_result(False, [], str(e), None)
+            return
+        if not self._is_active or my_gen != self._player_calc_gen:
+            return
+        ok, points, err, measure = result
+        if err == "superseded":
+            return
+        self._apply_player_compute_result(ok, points, err, measure)
 
     def _cache_positions(self) -> None:
         try:
@@ -393,6 +515,13 @@ class _RouteInstance:
     def recalc_now(self) -> None:
         if not self._is_active:
             return
+        if self._cfg.route_id == "player":
+            # Immediately stop any in-progress auto-move so the user sees their
+            # click registered — the auto-mover clears on success=false.
+            self._dispatch_waypoints(self._cfg.route_id, False, [], "recalculating", None)
+            g = self._next_player_calc_gen()
+            asyncio.ensure_future(self._do_player_compute_for_gen(g))
+            return
         ok, points, err, measure = self._compute_and_optionally_draw()
         self._dispatch_waypoints(self._cfg.route_id, ok, points, err, measure)
 
@@ -400,12 +529,18 @@ class _RouteInstance:
         try:
             if not await self._wait_for_navmesh_ready():
                 print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] ⚠️ Timeout waiting for navmesh bake; attempting anyway...")
+            if self._cfg.route_id == "player":
+                g = self._next_player_calc_gen()
+                await self._do_player_compute_for_gen(g)
+                return
             ok, points, err, measure = self._compute_and_optionally_draw()
             self._dispatch_waypoints(self._cfg.route_id, ok, points, err, measure)
             if ok:
                 print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] ✅ Path calculated: {len(points)} waypoints (draw={self._cfg.draw_path})")
             else:
                 print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] ❌ Initial calc failed: {err}")
+        except asyncio.CancelledError:
+            raise
         except Exception as e:
             self._dispatch_waypoints(self._cfg.route_id, False, [], str(e), None)
 
@@ -418,8 +553,12 @@ class _RouteInstance:
                 should = bool(self._dirty or self._should_recalculate_positions())
                 if not should:
                     continue
-                ok, points, err, measure = self._compute_and_optionally_draw()
-                self._dispatch_waypoints(self._cfg.route_id, ok, points, err, measure)
+                if self._cfg.route_id == "player":
+                    g = self._next_player_calc_gen()
+                    await self._do_player_compute_for_gen(g)
+                else:
+                    ok, points, err, measure = self._compute_and_optionally_draw()
+                    self._dispatch_waypoints(self._cfg.route_id, ok, points, err, measure)
         except Exception:
             pass
 
@@ -445,6 +584,11 @@ class _RouteInstance:
         except Exception:
             pass
         self._initial_task = None
+        try:
+            if str(self._cfg.route_id) == "player":
+                self._next_player_calc_gen()
+        except Exception:
+            pass
         try:
             if self._recalculation_task and not self._recalculation_task.done():
                 self._recalculation_task.cancel()

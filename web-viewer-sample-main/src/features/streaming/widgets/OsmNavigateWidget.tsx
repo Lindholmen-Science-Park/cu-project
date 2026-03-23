@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 
 const POIS = [
     { id: 'skandinavium', label: 'Skandinavium' },
@@ -43,11 +43,38 @@ const OsmNavigateWidget: React.FC<OsmNavigateWidgetProps> = ({
     onClose,
     onToggleMap,
 }) => {
+    const [pos, setPos] = useState({ x: -1, y: 80 });
+    const [dragging, setDragging] = useState(false);
+    const dragStartRef = useRef({ mouseX: 0, mouseY: 0, posX: 0, posY: 0 });
+
+    useEffect(() => {
+        if (!dragging) return;
+        const onMove = (e: PointerEvent) => {
+            const { mouseX, mouseY, posX, posY } = dragStartRef.current;
+            setPos({ x: posX + (e.clientX - mouseX), y: posY + (e.clientY - mouseY) });
+        };
+        const onUp = () => setDragging(false);
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
+        return () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp); };
+    }, [dragging]);
+
+    const onHeaderPointerDown = (e: React.PointerEvent) => {
+        if ((e.target as HTMLElement).closest('button') || (e.target as HTMLElement).closest('select')) return;
+        (e.target as HTMLElement).setPointerCapture(e.pointerId);
+        dragStartRef.current = { mouseX: e.clientX, mouseY: e.clientY, posX: pos.x, posY: pos.y };
+        setDragging(true);
+    };
+
+    const posStyle = pos.x < 0
+        ? { top: pos.y, right: 16 }
+        : { top: pos.y, left: pos.x };
+
     return (
         <div style={{
             position: 'absolute',
-            top: 80,
-            right: 16,
+            ...posStyle,
             width: 280,
             background: 'rgba(30, 30, 38, 0.92)',
             borderRadius: 10,
@@ -59,7 +86,7 @@ const OsmNavigateWidget: React.FC<OsmNavigateWidgetProps> = ({
             zIndex: 1100,
         }}>
             {/* Header */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+            <div role="button" tabIndex={0} onPointerDown={onHeaderPointerDown} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, cursor: dragging ? 'grabbing' : 'grab', userSelect: 'none', touchAction: 'none' }} title="Drag to move">
                 <span style={{ fontWeight: 600, fontSize: 15 }}>City Navigate</span>
                 <button
                     onClick={onClose}

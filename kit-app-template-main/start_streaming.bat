@@ -48,7 +48,7 @@ if "%MODEL%"=="" set MODEL=llama3.1-younite
 echo Using AI model: %MODEL%
 echo.
 
-call repo.bat launch younite.usd_viewer_streaming.kit -- ^
+call repo.bat launch younite.usd_viewer_streaming_dev.kit -- ^
  !AUTO_LOAD_ARG! ^
  --no-window ^
  --enable-crash-reporter ^

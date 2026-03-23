@@ -49,7 +49,7 @@ class PlayerCoreExtension(omni.ext.IExt):
         self._nvidia_controls_active = False
         self._nvidia_input_bound = False
         self._movement_speed_multiplier = 1.0
-        self._camera_view_type = "birdEye"
+        self._camera_view_type = "firstPerson"
 
         self._manual_input_enabled = True
 
@@ -180,13 +180,17 @@ class PlayerCoreExtension(omni.ext.IExt):
                     _ed.get_eventdispatcher().dispatch_event("younite.player.ready", {"success": True})
                 except Exception:
                     pass
-                # Set initial camera view type (bird's eye overview)
+                try:
+                    from younite.usd_viewer_stage_core_extension.services.core_services.world_conventions import get_default_view_type
+                    default_vt = get_default_view_type()
+                except Exception:
+                    default_vt = "firstPerson"
                 try:
                     if self._settings:
-                        self._settings.set(self.CAMERA_VIEW_TYPE_SETTING, "birdEye")
+                        self._settings.set(self.CAMERA_VIEW_TYPE_SETTING, default_vt)
                 except Exception:
                     pass
-                # Set default navigation state to point-and-click
+                self._camera_view_type = default_vt
                 try:
                     from younite.messaging_core_extension.message_utils import dispatch_to_events2
                     dispatch_to_events2("navigationStateSet", {
@@ -196,10 +200,9 @@ class PlayerCoreExtension(omni.ext.IExt):
                         "autoMove": True,
                         "routeId": "player",
                     })
-                    print("[player_core] ✓ Default mode set to point-and-click")
-                except Exception as e:
-                    print(f"[player_core] Could not dispatch default navigation state: {e}")
-                print("[player_core] ✓ playerReady (bird-eye default, no CCT)")
+                except Exception:
+                    pass
+                print(f"[player_core] ✓ playerReady (default={default_vt}, no CCT)")
         except Exception as e:
             print(f"[player_core] player init failed: {e}")
 
@@ -236,6 +239,54 @@ class PlayerCoreExtension(omni.ext.IExt):
                 dispatch_to_events2("navmeshRouteStop", {"routeId": route_id})
         except Exception as e:
             print(f"[player_core] autoMoveStatus dispatch failed: {e}")
+
+        if reason == "arrived":
+            self._snap_player_to_ground_after_arrival()
+
+    def _snap_player_to_ground_after_arrival(self):
+        """After point-and-click arrival, correct small Y drift without falling through floors."""
+        try:
+            import asyncio
+            asyncio.ensure_future(self._gentle_ground_snap())
+        except Exception as e:
+            print(f"[player_core] snap after arrival failed: {e}")
+
+    async def _gentle_ground_snap(self):
+        """NavMesh-only ground snap with a small max correction to avoid falling through floors."""
+        try:
+            import omni.usd as _omni_usd
+            from pxr import UsdGeom, Gf
+            import omni.kit.app as _app
+
+            await _app.get_app().next_update_async()
+
+            stage = _omni_usd.get_context().get_stage()
+            if not stage:
+                return
+            player_path = getattr(self, "_player_character_path", None) or "/World/PlayerCharacter"
+            player_prim = stage.GetPrimAtPath(player_path)
+            if not player_prim or not player_prim.IsValid():
+                return
+            xform = UsdGeom.Xformable(player_prim)
+            tr_op = xform.GetTranslateOp()
+            if not tr_op:
+                return
+            cur = tr_op.Get()
+            if not cur:
+                return
+
+            from younite.usd_viewer_player_core_extension.player_core.physx_bootstrap import PhysxBootstrap
+            ground_y = PhysxBootstrap._navmesh_ground_y(float(cur[0]), float(cur[1]), float(cur[2]))
+            if ground_y is None:
+                return
+
+            delta = float(cur[1]) - float(ground_y)
+            if abs(delta) < 2.0:
+                return
+
+            tr_op.Set(Gf.Vec3d(float(cur[0]), float(ground_y), float(cur[2])))
+        except Exception as e:
+            print(f"[player_core] gentle_ground_snap failed: {e}")
 
     def _on_movement_update(self, dt: float, movement_state: dict):
         """Handle WASD/joystick movement updates via ManualMovementRouter.

@@ -58,6 +58,7 @@ export interface EventStateSetters {
     dispatchInteractionAction?: (interactableId: string, action: string, payload: any) => boolean;
     setViewportCaptureStatus: React.Dispatch<React.SetStateAction<'idle' | 'capturing'>>;
     setStadiumLodLight: React.Dispatch<React.SetStateAction<boolean>>;
+    setCurrentCamera: React.Dispatch<React.SetStateAction<import('../../ui/UIControls').CameraType>>;
 }
 
 export function useCustomEventHandler(setters: EventStateSetters) {
@@ -87,6 +88,7 @@ export function useCustomEventHandler(setters: EventStateSetters) {
         setPlacedCameras,
         setViewportCaptureStatus,
         setStadiumLodLight,
+        setCurrentCamera,
     } = setters;
 
     const customEventHandlersRef = useRef<Array<(event: any) => void>>([]);
@@ -102,6 +104,12 @@ export function useCustomEventHandler(setters: EventStateSetters) {
 
         if (event.event_type === 'viewTransitionReady') {
             notifyViewTransitionKitReady();
+        }
+
+        if (event.event_type === 'scene.loaded') {
+            const vt = String((event.payload || {}).viewType || '');
+            if (vt === 'firstPerson') setCurrentCamera('first_person');
+            else if (vt === 'birdEye') setCurrentCamera('bird_eye');
         }
 
         if (event.event_type === 'stadiumLodResponse') {
@@ -655,6 +663,7 @@ export function useCustomEventHandler(setters: EventStateSetters) {
         dispatchInteractionAction, setPlacedCameras,
         setViewportCaptureStatus,
         setStadiumLodLight,
+        setCurrentCamera,
     ]);
 
     /** Register a child event handler (e.g. ChatWidget). Deduped by identity. */
