@@ -45,11 +45,11 @@ export function useControlHandlers() {
         }
 
         if (mode === 'pointClick') {
-            try { sendMessage('navigationStateSet', { movementMode: 'pointClick', navigationEnabled: true, drawPath: false, autoMove: true, routeId: 'player' }); } catch {}
+            try { sendMessage('navigationStateSet', { movementMode: 'pointClick', navigationEnabled: true, drawPath: true, autoMove: true, routeId: 'player' }); } catch {}
         } else if (mode === 'wasd') {
-            try { sendMessage('navigationStateSet', { movementMode: 'wasd', navigationEnabled: true, drawPath: false, autoMove: false, routeId: 'player' }); } catch {}
+            try { sendMessage('navigationStateSet', { movementMode: 'wasd', navigationEnabled: true, drawPath: true, autoMove: false, routeId: 'player' }); } catch {}
         } else if (mode === 'joystick') {
-            try { sendMessage('navigationStateSet', { movementMode: 'mobileJoystick', navigationEnabled: true, drawPath: false, autoMove: false, routeId: 'player' }); } catch {}
+            try { sendMessage('navigationStateSet', { movementMode: 'mobileJoystick', navigationEnabled: true, drawPath: true, autoMove: false, routeId: 'player' }); } catch {}
         }
         console.log(`Control mode: ${prevMode} -> ${mode}`);
     }, [controlMode]);

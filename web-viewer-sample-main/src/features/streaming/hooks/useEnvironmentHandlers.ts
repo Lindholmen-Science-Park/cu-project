@@ -67,7 +67,7 @@ export function useEnvironmentHandlers(streamReady: boolean) {
         if (!cameraId || cameraId === '') {
             sendMessage('fixedCameraExitRequest', {});
             const movementMode = controlMode === 'pointClick' ? 'pointClick' : controlMode === 'wasd' ? 'wasd' : 'mobileJoystick';
-            sendMessage('navigationStateSet', { movementMode, navigationEnabled: true, drawPath: false, autoMove: true, routeId: 'player' });
+            sendMessage('navigationStateSet', { movementMode, navigationEnabled: true, drawPath: true, autoMove: true, routeId: 'player' });
         } else {
             const placed = placedCameras.find((c) => c.id === cameraId);
             if (placed?.primPath) {

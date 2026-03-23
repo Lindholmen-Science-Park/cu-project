@@ -8,7 +8,6 @@ import omni.kit.app as kit_app
 import omni.usd
 from ...scripts.navmesh_shortest_path import (
     calculate_path_points,
-    calculate_straight_line_points,
     draw_path_curve,
     resolve_position,
     remove_path_curve,
@@ -203,21 +202,28 @@ class _RouteInstance:
         start_ref: Vec3Ref,
         end_ref: Vec3Ref,
         start_use_ground: bool,
+        all_costs: Dict[str, float],
     ) -> Tuple[bool, List[Tuple[float, float, float]], Optional[str], Optional[RouteMeasure]]:
-        """Straight-line walk toward click — runs on a worker thread."""
+        """Run on a worker thread. Checks gen before the expensive native call."""
         try:
             if my_gen != self._player_calc_gen:
                 return False, [], "superseded", None
-            success, points_gf, error = calculate_straight_line_points(
+            success, points_gf, error = calculate_path_points(
                 start_ref,
                 end_ref,
                 start_use_ground=start_use_ground,
+                camera_area_costs=all_costs if all_costs else None,
+                apply_navmesh_validated_straighten=False,
+                is_stale=lambda: my_gen != self._player_calc_gen,
             )
             if my_gen != self._player_calc_gen:
                 return False, [], "superseded", None
             points = [(float(p[0]), float(p[1]), float(p[2])) for p in points_gf] if success and points_gf else []
             if not success:
                 return False, [], error, None
+            if points:
+                from ...scripts.navmesh_shortest_path import smooth_path_xz
+                points = smooth_path_xz(points)
             return True, points, None, None
         except Exception as e:
             return False, [], str(e), None
@@ -238,7 +244,6 @@ class _RouteInstance:
             return
         if self._cfg.draw_path and points:
             from pxr import Gf
-
             pts_gf = [Gf.Vec3f(float(p[0]), float(p[1]), float(p[2])) for p in points]
             d_ok, draw_err = draw_path_curve(pts_gf, path_prim=self._cfg.path_prim, curve_width=self._cfg.curve_width)
             if not d_ok:
@@ -256,6 +261,13 @@ class _RouteInstance:
         await kit_app.get_app().next_update_async()
         if not self._is_active or my_gen != self._player_calc_gen:
             return
+        merged: Dict[str, float] = {}
+        cc = self._get_camera_area_costs() or {}
+        sc = self._get_sound_area_costs() or {}
+        if cc:
+            merged.update(cc)
+        if sc:
+            merged.update(sc)
         loop = asyncio.get_running_loop()
         thread_call = functools.partial(
             self._player_compute_in_thread,
@@ -263,6 +275,7 @@ class _RouteInstance:
             self._cfg.start_ref,
             self._cfg.end_ref,
             bool(self._cfg.start_use_ground),
+            merged,
         )
         try:
             result = await asyncio.wait_for(

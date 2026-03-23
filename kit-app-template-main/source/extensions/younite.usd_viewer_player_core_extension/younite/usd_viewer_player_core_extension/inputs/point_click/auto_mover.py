@@ -220,8 +220,8 @@ class PointClickAutoMover:
             m = xf.ComputeLocalToWorldTransform(Usd.TimeCode.Default())
             pos = m.ExtractTranslation() if hasattr(m, "ExtractTranslation") else Gf.Vec3d(m[3][0], m[3][1], m[3][2])
             cur = (float(pos[0]), float(pos[1]), float(pos[2]))
-            if self._height_offset is None and self._waypoints:
-                self._height_offset = float(cur[1]) - float(self._waypoints[0][1])
+            if self._height_offset is None:
+                self._height_offset = 0.0
 
             # --- Consume movement budget across multiple waypoints ---
             # NavMesh paths can have many closely-spaced points.  Instead of

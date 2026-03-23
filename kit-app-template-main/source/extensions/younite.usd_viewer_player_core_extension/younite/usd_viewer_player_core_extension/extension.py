@@ -192,7 +192,7 @@ class PlayerCoreExtension(omni.ext.IExt):
                     dispatch_to_events2("navigationStateSet", {
                         "movementMode": "pointClick",
                         "navigationEnabled": True,
-                        "drawPath": False,
+                        "drawPath": True,
                         "autoMove": True,
                         "routeId": "player",
                     })
@@ -278,8 +278,7 @@ class PlayerCoreExtension(omni.ext.IExt):
                 return
 
             delta = float(cur[1]) - float(ground_y)
-            max_correction = 80.0
-            if abs(delta) < 2.0 or abs(delta) > max_correction:
+            if abs(delta) < 2.0:
                 return
 
             tr_op.Set(Gf.Vec3d(float(cur[0]), float(ground_y), float(cur[2])))

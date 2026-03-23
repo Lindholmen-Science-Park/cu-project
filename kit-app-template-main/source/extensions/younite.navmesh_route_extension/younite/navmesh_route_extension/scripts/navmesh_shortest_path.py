@@ -55,8 +55,7 @@ STRAIGHTEN_SNAP_TOLERANCE_CM = 50.0
 STRAIGHT_LINE_STEP_CM = 50.0       # sampling interval along the ray
 STRAIGHT_LINE_MAX_DRIFT_CM = 25.0  # if closest NavMesh point is further (XZ) than this, we've left the mesh
 STRAIGHT_LINE_JUMP_FACTOR = 1.6    # if consecutive snapped-points are > step * this apart, gap detected
-STRAIGHT_LINE_WP_SPACING_CM = 200.0  # output waypoint spacing (thin the dense scan)
-STRAIGHT_LINE_MIN_ADVANCE_CM = 80.0  # must advance at least this far or report "blocked"
+STRAIGHT_LINE_MIN_ADVANCE_CM = 10.0  # must advance at least this far or report "blocked"
 # --------------------------------------------------------
 
 
@@ -641,6 +640,7 @@ def calculate_straight_line_points(
     validated: List[Gf.Vec3f] = []
     prev_cx: Optional[float] = None
     prev_cz: Optional[float] = None
+    probe_y = sy  # follows terrain via last validated NavMesh Y
 
     for i in range(n_steps + 1):
         t = min(i * step / dist_xz, 1.0)
@@ -648,7 +648,7 @@ def calculate_straight_line_points(
         probe_z = sz + dz * t
 
         try:
-            snap = navmesh.query_closest_point(target=carb.Float3(probe_x, sy, probe_z))
+            snap = navmesh.query_closest_point(target=carb.Float3(probe_x, probe_y, probe_z))
         except Exception:
             break
         if snap is None:
@@ -668,6 +668,8 @@ def calculate_straight_line_points(
             if jx * jx + jz * jz > max_jump_sq:
                 break
 
+        probe_y = cy  # next probe uses this point's height (stairs, ramps)
+
         validated.append(Gf.Vec3f(cx, cy, cz))
         prev_cx, prev_cz = cx, cz
 
@@ -680,17 +682,7 @@ def calculate_straight_line_points(
     if advance < STRAIGHT_LINE_MIN_ADVANCE_CM:
         return False, [], "Path too short — obstacle is blocking the way."
 
-    result: List[Gf.Vec3f] = [validated[0]]
-    accum = 0.0
-    for i in range(1, len(validated)):
-        seg_dx = float(validated[i][0] - validated[i - 1][0])
-        seg_dz = float(validated[i][2] - validated[i - 1][2])
-        accum += math.sqrt(seg_dx * seg_dx + seg_dz * seg_dz)
-        if accum >= STRAIGHT_LINE_WP_SPACING_CM or i == len(validated) - 1:
-            result.append(validated[i])
-            accum = 0.0
-
-    return True, result, None
+    return True, validated, None
 
 
 def calculate_path_points(
