@@ -212,6 +212,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         dispatchInteractionAction: interactionActions.dispatch,
         setViewportCaptureStatus,
         setStadiumLodLight: ctrl.setStadiumLodLight,
+        setCurrentCamera: env.setCurrentCamera,
     });
 
     // Combined event handler (own + scene + child-registered handlers)

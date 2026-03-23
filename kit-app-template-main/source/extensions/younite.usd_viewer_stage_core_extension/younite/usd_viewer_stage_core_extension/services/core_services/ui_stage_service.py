@@ -64,13 +64,15 @@ class UiStageService:
             if not self._stage_readiness.is_initialized():
                 return
             import omni.usd as _omni_usd
+            import carb as _carb
 
             stage = _omni_usd.get_context().get_stage()
             scene_path = ""
             if stage:
                 root = stage.GetRootLayer()
                 scene_path = getattr(root, "identifier", "") or ""
-            ed.dispatch_event("scene.loaded", {"scene": scene_path, "success": True})
+            current_vt = str(_carb.settings.get_settings().get("/younite/camera/viewType") or "firstPerson")
+            ed.dispatch_event("scene.loaded", {"scene": scene_path, "success": True, "viewType": current_vt})
         except Exception:
             pass
 

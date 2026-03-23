@@ -91,12 +91,16 @@ Three independent toggles control whether cost categories affect pathfinding. Al
 
 ## Face route direction on initial calculation
 
-When a non-player route (e.g. `exit_nav`, `seat_nav`, `restroom_nav`) is first calculated, the player's camera instantly turns to face the route direction. This makes it easy to spot the path spheres without manually turning around.
+When a non-player route (e.g. `exit_nav`, `seat_nav`, `restroom_nav`) is first calculated, the player's camera **smoothly rotates** to face the route direction. This makes it easy to spot the path spheres without manually turning around, and the gradual turn avoids disorienting the user.
 
 **Mechanism**: `NavMeshRouteService.set_route_for_id(..., face_direction=True)` adds the route ID to `_face_pending_routes`. On the first successful `_dispatch_waypoints` for that route, `faceDirection: true` is included in the `navmeshRouteWaypoints` payload and the pending entry is cleared. The `NavigationOrchestratorService._face_route_direction()` method receives this flag and:
 1. Walks 800 stage-units along the route polyline (look-ahead)
 2. Computes world-space yaw, converts to camera-local by subtracting the player capsule's parent yaw
-3. Writes the yaw to the camera prim's `RotateXYZOp` and syncs `PlayerInputController._yaw` via `set_view_angles()`
+3. Starts a **per-frame smooth rotation** (`_start_face_turn`) toward the target yaw
+
+**Smooth face-turn** (`_start_face_turn` / `_on_face_turn_update` in `navigation_orchestrator_service.py`): Subscribes to `GLOBAL_EVENT_UPDATE` and each frame applies a rate-limited rotation step toward the target. Constants: `FACE_TURN_RATE` (200 deg/s) and `FACE_TURN_DONE_THRESHOLD` (0.5 deg). When the camera is within the threshold, it snaps to the exact target and unsubscribes. Falls back to instant snap (`_apply_yaw_instant`) if the per-frame subscription fails. The movement controller's internal yaw is synced every frame via `_sync_controller_yaw` to prevent snap-back. This mirrors the `PointClickAutoMover`'s rate-limited turning (in `auto_mover.py`, same `point_click` folder) but with a fixed target (no exponential smoothing needed since the target doesn't move).
+
+**Key file**: `younite.usd_viewer_player_core_extension/.../inputs/point_click/navigation_orchestrator_service.py` — methods: `_face_route_direction`, `_start_face_turn`, `_on_face_turn_update`, `_stop_face_turn`, `_apply_yaw_instant`, `_sync_controller_yaw`. For comparison, the point-and-click walking turn is in `auto_mover.py` (`PointClickAutoMover.update`) — same folder — which uses look-ahead + exponential smoothing (`YAW_SMOOTH_FACTOR`) + rate limiting (`turn_rate_deg_per_s`).
 
 **Not triggered by**: periodic recalculations, cost/area updates, point-and-click player routes.
 
