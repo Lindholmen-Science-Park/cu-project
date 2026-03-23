@@ -301,10 +301,9 @@ class NavigationOrchestratorService:
             if end_ref is None:
                 return
 
+            is_player_route = rid in ("player", "default")
             enable_periodic_recalc = True
-            if self._state.movement_mode == "pointClick":
-                enable_periodic_recalc = False
-            if isinstance(end_ref, tuple):
+            if is_player_route and (self._state.movement_mode == "pointClick" or isinstance(end_ref, tuple)):
                 enable_periodic_recalc = False
 
             draw_payload = bool(self._state.draw_path)
@@ -313,6 +312,7 @@ class NavigationOrchestratorService:
                 "drawPath": draw_payload,
                 "enablePeriodicRecalc": bool(enable_periodic_recalc),
                 "startUseGround": True,
+                "autoMove": bool(self._state.auto_move),
             }
             if isinstance(start_ref, tuple):
                 payload["startPos"] = [start_ref[0], start_ref[1], start_ref[2]]
