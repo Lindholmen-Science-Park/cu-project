@@ -131,6 +131,12 @@ def compute_route_measure(
             measure.distance_meters_base = measure.distance_meters_actual
             measure.estimated_time_seconds_base = measure.estimated_time_seconds_actual or 0.0
 
+    # When no costs are active, force actual = base to avoid false "crowd" display
+    # from NavMesh query nondeterminism producing tiny distance differences.
+    if not has_crowd and not has_sound and measure is not None:
+        measure.distance_meters_actual = measure.distance_meters_base
+        measure.estimated_time_seconds_actual = measure.estimated_time_seconds_base
+
     # Derive per-source deltas
     if include_base and measure is not None:
         base_d = measure.distance_meters_base

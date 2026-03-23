@@ -203,7 +203,11 @@ When any route calculation fails (the async NavMesh path query returns no result
 - `reload()` — called on shutdown to reset state.
 
 ### Route measurement integration
-The `seat_nav` route goes through `set_route_for_id()` which creates a `_RouteInstance`. Since `routeId != "player"`, the `route_measure_service` computes distance and estimated time (base + crowd-adjusted) automatically. The measure is dispatched as `navmeshRouteMeasure` with `routeId: "seat_nav"` and updates on every periodic recalc.
+The `seat_nav` route goes through `set_route_for_id()` which creates a `_RouteInstance`. Since `routeId != "player"`, the `route_measure_service` computes distance and estimated time (base + crowd-adjusted) automatically. The measure is dispatched as `navmeshRouteMeasure` with `routeId: "seat_nav"`.
+
+**Update cadence**: Between full recalcs, lightweight remaining-distance updates are emitted every **1.5 s** by projecting the player onto the stored polyline (no NavMesh re-query). During auto-move, full recalcs are suppressed entirely — only lightweight measures fire. When auto-move stops, a full recalc triggers immediately. See `.cursor/rules/topics/route-measurement.mdc` for details.
+
+**Manual arrival detection**: If the remaining polyline distance drops below **1 m** (`ROUTE_ARRIVAL_THRESHOLD_CM`), the route dispatches `navmeshRouteArrival` and stops. The web handler clears state, plays the arrival sound, and shows a toast — same UX as auto-move arrival, but for manual (point-and-click) navigation.
 
 ## Web frontend (SeatNavigateWidget + StreamOnlyWindow.tsx + UIControls.tsx)
 
@@ -268,10 +272,11 @@ The available seating layouts are queried from Kit at two points:
 7. If the NavMesh path query fails, `navmeshRouteError` is received → `activeSeatRouteId` set to `unreachable:X`.
 
 ### Auto-move flow (mirrors spot auto-move)
-1. **Start**: User clicks "Move to seat X" → `handleSeatMoveStart()` sends `navigationStateSet` with `{ autoMove: true, routeId: 'seat_nav', endPos: [x,y,z] }`. The orchestrator triggers `navmeshRouteCalculate` → waypoints → `PointClickAutoMover` moves the player.
-2. **Arrival**: Kit sends `autoMoveStatus { routeId: 'seat_nav', reason: 'arrived' }` → web sends `seatNavigate` stop (which unhighlights the seat and clears the route), resets `activeSeatRouteId` and `movingToSeatId`.
-3. **Cancelled**: Kit sends `autoMoveStatus { routeId: 'seat_nav', reason: 'cancelled' }` → web re-requests the seat route to resume periodic recalc (highlight stays active).
-4. **Manual stop**: User clicks "Stop moving" → `handleSeatMoveStop()` disables auto-move, re-requests seat route, restores orchestrator to default `routeId: 'player'`.
+1. **Start**: User clicks "Move to seat X" → `handleSeatMoveStart()` sends `navigationStateSet` with `{ autoMove: true, routeId: 'seat_nav', endPos: [x,y,z] }`. The orchestrator triggers `navmeshRouteCalculate` (with `autoMove: true`) → waypoints → `PointClickAutoMover` moves the player. During auto-move, `_auto_move_active` is `true` on the route instance, suppressing full NavMesh re-queries. Only lightweight remaining-distance updates fire every 1.5 s.
+2. **Arrival (auto-move)**: Kit sends `autoMoveStatus { routeId: 'seat_nav', reason: 'arrived' }` → route extension clears `_auto_move_active` → web sends `seatNavigate` stop (unhighlights seat, clears route), resets `activeSeatRouteId` and `movingToSeatId`.
+3. **Arrival (manual)**: If the user stops auto-move and walks to the seat manually, `navmeshRouteArrival` fires when the remaining polyline distance drops below 1 m → web clears state, plays arrival sound, shows toast.
+4. **Cancelled**: Kit sends `autoMoveStatus { routeId: 'seat_nav', reason: 'cancelled' }` → route extension clears `_auto_move_active` and triggers immediate recalc → web re-requests the seat route (highlight stays active). The route now recalculates every 5 s as the user moves freely.
+5. **Manual stop**: User clicks "Stop moving" → `handleSeatMoveStop()` disables auto-move, re-requests seat route, restores orchestrator to default `routeId: 'player'`.
 
 ### Cost category toggles (Avoid crowds / Avoid noise / Areas affect player movement)
 
@@ -294,6 +299,7 @@ The seat widget includes **"Avoid crowds"** and **"Avoid noise"** toggle buttons
 | `viewTransitionReady` | Kit → Web | `{ result }` | Unified fade-in trigger (dispatched after `seatTeleportResult`) |
 | `seatLayoutChange` | Web → Kit | `{ variant }` | Switch seating variant |
 | `seatLayoutChanged` | Kit → Web | `{ variant, success, variants[] }` | Variant switch result |
+| `navmeshRouteArrival` | Kit → Web | `{ routeId }` | Manual arrival — remaining polyline distance < 1 m |
 | `navmeshRouteError` | Kit → Web | `{ routeId, error }` | Route calculation failure (generic, any route) |
 
 ## Key files
@@ -325,7 +331,7 @@ The seat widget includes **"Avoid crowds"** and **"Avoid noise"** toggle buttons
 | `StreamOnlyWindow.tsx` | State, handlers, event routing for seat nav + auto-move + variant query |
 | `UIControls.tsx` | Floating move button, layout variant selector, route measure display |
 | `useNavigationHandlers.ts` | `handleSeatNavigate(SeatQuery)`, `handleSeatTeleport(SeatQuery)`, `handleSeatMoveStart/Stop` |
-| `useCustomEventHandler.ts` | `seatNavigateResult`, `seatTeleportResult`, `viewTransitionReady`, `navmeshRouteError` handlers |
+| `useCustomEventHandler.ts` | `seatNavigateResult`, `seatTeleportResult`, `viewTransitionReady`, `navmeshRouteError`, `navmeshRouteMeasure`, `navmeshRouteArrival` handlers |
 
 ## Related
 

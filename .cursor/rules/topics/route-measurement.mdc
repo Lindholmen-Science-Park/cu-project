@@ -58,6 +58,24 @@ Deltas: `crowd_delta = camera_only - base`, `sound_delta = actual - camera_only`
 
 When only one source is active, that source gets the full delta and the other is 0.
 
+## Lightweight remaining-distance updates
+
+Between full recalculations the periodic loop emits cheap updates every **1.5 s** (`LIGHTWEIGHT_MEASURE_INTERVAL_SEC`). `_emit_lightweight_measure()` resolves the player's position once, projects it onto the stored polyline via `_remaining_distance_along_path()`, and dispatches `navmeshRouteMeasure` with the remaining distance/time. No NavMesh re-query is performed.
+
+If the remaining distance drops below **1 m** (`ROUTE_ARRIVAL_THRESHOLD_CM = 100`), the route fires `navmeshRouteArrival` and stops — this handles manual (non-auto-move) arrival.
+
+### Auto-move suppresses full recalcs
+
+When auto-move is active (`_auto_move_active` flag on `_RouteInstance`), the periodic loop emits lightweight measures only — full NavMesh re-queries are skipped entirely. This prevents waypoint routing from mis-routing back through entrance corridors while the player follows the stored path. The flag is set via the `autoMove` field in `navmeshRouteCalculate` and cleared when `autoMoveStatus` fires (auto-move finished or cancelled), at which point an immediate full recalc is triggered.
+
+### Events flow
+
+| Event | Direction | When |
+|---|---|---|
+| `navmeshRouteMeasure` | Kit → Web | Every 1.5 s (lightweight) or on full recalc |
+| `navmeshRouteArrival` | Kit → Web | Remaining polyline distance < 1 m (manual arrival) |
+| `autoMoveStatus` | Kit → Web | Auto-move completed/cancelled (clears `_auto_move_active`, triggers recalc) |
+
 ## Who uses it
 
 - **NavMeshRouteService** (same extension): calls `compute_route_measure` for "move to x" when route measure is enabled and route_id ≠ `"player"`; calls `compute_routes_to_exits` for the exits widget. Dispatches `navmeshRouteMeasure` and `navmeshRoutesToExitsResult` via messaging. `_RouteInstance` receives separate camera/sound cost callbacks to pass them independently to the measure service.
@@ -84,10 +102,11 @@ Three independent toggles control whether cost categories affect pathfinding. Al
 ## Events
 
 - **`navmeshRoutesToExitsRequest`** (inbound) — Web sends `{}` (empty payload = auto-discover exits) or `{ exitRefs: [...] }` for explicit list.
-- **`navmeshRouteMeasure`** (outbound) — Payload: `routeId`, `success`, `distanceMetersBase`, `estimatedTimeSecondsBase`, optional `distanceMetersActual`, `estimatedTimeSecondsActual`, optional `distanceMetersCrowdDelta`, `estimatedTimeSecondsCrowdDelta`, `distanceMetersSoundDelta`, `estimatedTimeSecondsSoundDelta`, `error`.
+- **`navmeshRouteMeasure`** (outbound) — Payload: `routeId`, `success`, `distanceMetersBase`, `estimatedTimeSecondsBase`, optional `distanceMetersActual`, `estimatedTimeSecondsActual`, optional `distanceMetersCrowdDelta`, `estimatedTimeSecondsCrowdDelta`, `distanceMetersSoundDelta`, `estimatedTimeSecondsSoundDelta`, `error`. Emitted every 1.5 s (lightweight) and on each full recalculation.
+- **`navmeshRouteArrival`** (outbound) — Payload: `routeId`. Fired when the player's remaining polyline distance drops below `ROUTE_ARRIVAL_THRESHOLD_CM` (1 m). Web handler clears route state, plays arrival sound, and shows toast. Handles manual (non-auto-move) arrival for `seat_nav`, `exit_nav`, `restroom_nav`.
 - **`navmeshRoutesToExitsResult`** (outbound) — Payload: `results` (list of exit measure dicts, max 5, sorted by quickest).
-- **`navmeshRouteCalculate`** (inbound) — Used with `routeId: 'exit_nav'` for individual exit route with drawn path.
-- **`autoMoveStatus`** (outbound) — `routeId: 'exit_nav'`, `reason: 'arrived'|'cancelled'`.
+- **`navmeshRouteCalculate`** (inbound) — Used with `routeId: 'exit_nav'` for individual exit route with drawn path. Includes `autoMove: bool` to signal whether auto-move is active (suppresses full recalcs during auto-move).
+- **`autoMoveStatus`** (outbound) — `routeId`, `active: false`, `reason: 'arrived'|'cancelled'`. Route extension listens for this to clear `_auto_move_active` and trigger an immediate full recalc.
 
 ## Face route direction on initial calculation
 

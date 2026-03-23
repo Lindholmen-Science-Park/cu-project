@@ -155,21 +155,24 @@ export function useCustomEventHandler(setters: EventStateSetters) {
         if (event.event_type === 'navmeshRouteMeasure') {
             const p = event.payload || {};
             const rid = String(p.routeId || 'default');
-            setRouteMeasureByRouteId((prev) => ({
-                ...prev,
-                [rid]: {
-                    success: p.success === true,
-                    error: p.error,
-                    distanceMetersBase: Number(p.distanceMetersBase) || 0,
-                    estimatedTimeSecondsBase: Number(p.estimatedTimeSecondsBase) || 0,
-                    distanceMetersActual: p.distanceMetersActual != null ? Number(p.distanceMetersActual) : undefined,
-                    estimatedTimeSecondsActual: p.estimatedTimeSecondsActual != null ? Number(p.estimatedTimeSecondsActual) : undefined,
-                    distanceMetersCrowdDelta: p.distanceMetersCrowdDelta != null ? Number(p.distanceMetersCrowdDelta) : undefined,
-                    estimatedTimeSecondsCrowdDelta: p.estimatedTimeSecondsCrowdDelta != null ? Number(p.estimatedTimeSecondsCrowdDelta) : undefined,
-                    distanceMetersSoundDelta: p.distanceMetersSoundDelta != null ? Number(p.distanceMetersSoundDelta) : undefined,
-                    estimatedTimeSecondsSoundDelta: p.estimatedTimeSecondsSoundDelta != null ? Number(p.estimatedTimeSecondsSoundDelta) : undefined,
-                },
-            }));
+            setRouteMeasureByRouteId((prev) => {
+                const existing = prev[rid];
+                return {
+                    ...prev,
+                    [rid]: {
+                        success: p.success === true,
+                        error: p.error,
+                        distanceMetersBase: Number(p.distanceMetersBase) || 0,
+                        estimatedTimeSecondsBase: Number(p.estimatedTimeSecondsBase) || 0,
+                        distanceMetersActual: p.distanceMetersActual != null ? Number(p.distanceMetersActual) : existing?.distanceMetersActual,
+                        estimatedTimeSecondsActual: p.estimatedTimeSecondsActual != null ? Number(p.estimatedTimeSecondsActual) : existing?.estimatedTimeSecondsActual,
+                        distanceMetersCrowdDelta: p.distanceMetersCrowdDelta != null ? Number(p.distanceMetersCrowdDelta) : existing?.distanceMetersCrowdDelta,
+                        estimatedTimeSecondsCrowdDelta: p.estimatedTimeSecondsCrowdDelta != null ? Number(p.estimatedTimeSecondsCrowdDelta) : existing?.estimatedTimeSecondsCrowdDelta,
+                        distanceMetersSoundDelta: p.distanceMetersSoundDelta != null ? Number(p.distanceMetersSoundDelta) : existing?.distanceMetersSoundDelta,
+                        estimatedTimeSecondsSoundDelta: p.estimatedTimeSecondsSoundDelta != null ? Number(p.estimatedTimeSecondsSoundDelta) : existing?.estimatedTimeSecondsSoundDelta,
+                    },
+                };
+            });
         }
 
         if (event.event_type === 'navmeshRoutesToExitsResult') {
@@ -459,6 +462,54 @@ export function useCustomEventHandler(setters: EventStateSetters) {
                     try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player' }); } catch {}
                     return null;
                 });
+            }
+        }
+
+        if (event.event_type === 'navmeshRouteArrival') {
+            const rid = String((event.payload || {}).routeId || '');
+            console.log(`[navmeshRouteArrival] Route "${rid}" — player reached destination`);
+
+            if (rid === 'seat_nav') {
+                setActiveSeatRouteId((prev) => {
+                    if (!prev || prev.includes(':')) return prev;
+                    try { sendMessage('seatNavigate', { seatNumber: prev, action: 'stop' }); } catch {}
+                    playTriggerSound('arrival');
+                    if (triggerZoneTimerRef.current) window.clearTimeout(triggerZoneTimerRef.current);
+                    setTriggerZoneNotification({ message: `You have arrived at seat ${prev}`, zoneType: 'navigation_arrival' });
+                    triggerZoneTimerRef.current = window.setTimeout(() => {
+                        setTriggerZoneNotification(null);
+                        triggerZoneTimerRef.current = null;
+                    }, 5000);
+                    return null;
+                });
+                setMovingToSeatId(null);
+                lastSeatPositionRef.current = null;
+                setRouteMeasureByRouteId((prev) => { const next = { ...prev }; delete next['seat_nav']; return next; });
+            }
+
+            if (rid === 'exit_nav') {
+                setActiveExitRouteId(null);
+                setMovingToExitId(null);
+                lastExitPrimPathRef.current = null;
+                setRouteMeasureByRouteId((prev) => { const next = { ...prev }; delete next['exit_nav']; return next; });
+            }
+
+            if (rid === 'restroom_nav') {
+                const arrivedPath = lastRestroomPrimPathRef.current;
+                setActiveRestroomRouteId(null);
+                setMovingToRestroomId(null);
+                lastRestroomPrimPathRef.current = null;
+                playTriggerSound('arrival');
+                const restroomName = arrivedPath
+                    ? arrivedPath.replace(/^.*\/toilet_/, '').replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase())
+                    : 'restroom';
+                if (triggerZoneTimerRef.current) window.clearTimeout(triggerZoneTimerRef.current);
+                setTriggerZoneNotification({ message: `You have arrived at ${restroomName}`, zoneType: 'navigation_arrival' });
+                triggerZoneTimerRef.current = window.setTimeout(() => {
+                    setTriggerZoneNotification(null);
+                    triggerZoneTimerRef.current = null;
+                }, 5000);
+                setRouteMeasureByRouteId((prev) => { const next = { ...prev }; delete next['restroom_nav']; return next; });
             }
         }
 

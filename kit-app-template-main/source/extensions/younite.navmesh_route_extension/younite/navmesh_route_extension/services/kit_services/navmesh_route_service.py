@@ -29,6 +29,14 @@ VIA_POINT_REACHED_CM = 300.0
 # The native query keeps running on its thread but we stop caring about it.
 PLAYER_PATH_CALC_TIMEOUT_SEC = 1.0
 
+# Between full recalcs, emit lightweight remaining-distance updates at this interval.
+# Only active for non-player routes with route measure enabled.
+LIGHTWEIGHT_MEASURE_INTERVAL_SEC = 1.5
+
+# XZ distance (cm) to the endpoint at which the route declares manual arrival.
+# Only checked for non-player routes during the periodic loop.
+ROUTE_ARRIVAL_THRESHOLD_CM = 100.0
+
 Vec3Ref = Union[str, Sequence[float]]
 
 
@@ -79,6 +87,7 @@ class _RouteInstance:
 
         self._is_active = False
         self._dirty = True
+        self._auto_move_active = False
         self._last_path_points: List[Tuple[float, float, float]] = []
         self._last_start_pos: Optional[Tuple[float, float, float]] = None
         self._last_end_pos: Optional[Tuple[float, float, float]] = None
@@ -510,6 +519,96 @@ class _RouteInstance:
         self._dirty = False
         return True, points, None, measure
 
+    @staticmethod
+    def _remaining_distance_along_path(
+        player_pos: Tuple[float, float, float],
+        path_points: List[Tuple[float, float, float]],
+    ) -> float:
+        """Compute remaining distance (cm) from the player's projection on the polyline to the end.
+
+        Uses XZ projection to find the nearest segment (robust against slight Y drift),
+        then sums 3D segment lengths for the remaining path.
+        """
+        if len(path_points) < 2:
+            return 0.0
+
+        px, pz = player_pos[0], player_pos[2]
+        best_seg = 0
+        best_dist_sq = float("inf")
+        best_t = 0.0
+
+        for i in range(len(path_points) - 1):
+            ax, az = path_points[i][0], path_points[i][2]
+            bx, bz = path_points[i + 1][0], path_points[i + 1][2]
+            dx, dz = bx - ax, bz - az
+            seg_len_sq = dx * dx + dz * dz
+            if seg_len_sq < 1e-12:
+                t = 0.0
+            else:
+                t = max(0.0, min(1.0, ((px - ax) * dx + (pz - az) * dz) / seg_len_sq))
+            proj_x = ax + t * dx
+            proj_z = az + t * dz
+            d_sq = (px - proj_x) ** 2 + (pz - proj_z) ** 2
+            if d_sq < best_dist_sq:
+                best_dist_sq = d_sq
+                best_seg = i
+                best_t = t
+
+        remaining = 0.0
+        a = path_points[best_seg]
+        b = path_points[best_seg + 1]
+        seg_len = ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 + (b[2] - a[2]) ** 2) ** 0.5
+        remaining += seg_len * (1.0 - best_t)
+
+        for i in range(best_seg + 1, len(path_points) - 1):
+            a = path_points[i]
+            b = path_points[i + 1]
+            remaining += ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 + (b[2] - a[2]) ** 2) ** 0.5
+
+        return remaining
+
+    def _emit_lightweight_measure(self) -> bool:
+        """Emit a remaining-distance update using the stored path polyline (no NavMesh re-query).
+
+        Returns True if the player has arrived at the destination (route stopped).
+        """
+        if self._cfg.route_id in ("player", "default"):
+            return False
+        if not self._get_route_measure_enabled():
+            return False
+        if not self._last_path_points or len(self._last_path_points) < 2:
+            return False
+        try:
+            ctx = omni.usd.get_context()
+            stage = ctx.get_stage()
+            if not stage:
+                return False
+            start_pos = resolve_position(stage, self._cfg.start_ref, use_ground=self._cfg.start_use_ground)
+            player_pos = (float(start_pos[0]), float(start_pos[1]), float(start_pos[2]))
+
+            remaining_cm = self._remaining_distance_along_path(player_pos, self._last_path_points)
+
+            if remaining_cm < ROUTE_ARRIVAL_THRESHOLD_CM:
+                print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] ✅ Arrival detected ({remaining_cm:.0f} cm remaining < {ROUTE_ARRIVAL_THRESHOLD_CM:.0f})")
+                dispatch_to_events2("navmeshRouteArrival", {"routeId": self._cfg.route_id})
+                self.stop()
+                return True
+
+            remaining_m = remaining_cm / 100.0
+            remaining_s = remaining_m / DEFAULT_WALK_SPEED_M_PER_S if DEFAULT_WALK_SPEED_M_PER_S > 0 else 0.0
+
+            dispatch_to_events2("navmeshRouteMeasure", {
+                "routeId": self._cfg.route_id,
+                "success": True,
+                "distanceMetersBase": remaining_m,
+                "estimatedTimeSecondsBase": remaining_s,
+                "distanceMetersActual": remaining_m,
+                "estimatedTimeSecondsActual": remaining_s,
+            })
+        except Exception:
+            pass
+        return False
+
     def recalc_now(self) -> None:
         if not self._is_active:
             return
@@ -542,21 +641,45 @@ class _RouteInstance:
         except Exception as e:
             self._dispatch_waypoints(self._cfg.route_id, False, [], str(e), None)
 
+    def _needs_full_recalc(self) -> bool:
+        """Full recalc is needed when the route is dirty, or the player moved
+        significantly while NOT in auto-move.  During auto-move the player
+        follows the stored polyline, so lightweight remaining-distance updates
+        suffice and expensive NavMesh re-queries are skipped."""
+        if self._dirty:
+            return True
+        if self._auto_move_active:
+            return False
+        if self._should_recalculate_positions():
+            return True
+        return False
+
     async def _periodic_loop(self) -> None:
+        full_recalc_elapsed = 0.0
         try:
             while self._is_active and self._cfg.enable_periodic_recalc:
-                await asyncio.sleep(self._cfg.recalc_interval)
+                await asyncio.sleep(LIGHTWEIGHT_MEASURE_INTERVAL_SEC)
                 if not self._is_active or not self._cfg.enable_periodic_recalc:
                     break
-                should = bool(self._dirty or self._should_recalculate_positions())
-                if not should:
+
+                full_recalc_elapsed += LIGHTWEIGHT_MEASURE_INTERVAL_SEC
+
+                if full_recalc_elapsed >= self._cfg.recalc_interval:
+                    full_recalc_elapsed = 0.0
+                    if not self._needs_full_recalc():
+                        if self._emit_lightweight_measure():
+                            break
+                        continue
+                    if self._cfg.route_id == "player":
+                        g = self._next_player_calc_gen()
+                        await self._do_player_compute_for_gen(g)
+                    else:
+                        ok, points, err, measure = self._compute_and_optionally_draw()
+                        self._dispatch_waypoints(self._cfg.route_id, ok, points, err, measure)
                     continue
-                if self._cfg.route_id == "player":
-                    g = self._next_player_calc_gen()
-                    await self._do_player_compute_for_gen(g)
-                else:
-                    ok, points, err, measure = self._compute_and_optionally_draw()
-                    self._dispatch_waypoints(self._cfg.route_id, ok, points, err, measure)
+
+                if self._emit_lightweight_measure():
+                    break
         except Exception:
             pass
 
@@ -923,6 +1046,12 @@ class NavMeshRouteService:
 
     # --------- Multi-route API ---------
 
+    def set_auto_move(self, route_id: str, active: bool) -> None:
+        """Toggle the auto-move flag on a route instance."""
+        route = self._routes.get(route_id)
+        if route is not None:
+            route._auto_move_active = active
+
     def set_route_for_id(
         self,
         route_id: str,
@@ -939,6 +1068,7 @@ class NavMeshRouteService:
         position_recalc_threshold: Optional[float] = None,
         face_direction: bool = False,
         via_points: Optional[List[Tuple[float, float, float]]] = None,
+        auto_move: bool = False,
     ) -> bool:
         """
         Create/update a route identified by route_id.
@@ -997,12 +1127,14 @@ class NavMeshRouteService:
                     get_route_measure_enabled=lambda: self._route_measure_enabled,
                     dispatch_waypoints=self._dispatch_waypoints,
                 )
+                route._auto_move_active = auto_move
                 self._routes[rid] = route
                 route.start()
                 dispatch_to_events2("navmeshRouteStatus", {"routeId": rid, "active": True})
                 return True
 
             # Update existing route
+            route._auto_move_active = auto_move
             route.update_config(cfg=cfg)
             if recalc_now_if_active:
                 route.recalc_now()

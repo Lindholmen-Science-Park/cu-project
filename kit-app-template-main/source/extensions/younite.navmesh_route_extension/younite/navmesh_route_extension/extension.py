@@ -174,6 +174,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 if isinstance(camera_area_costs, dict):
                     self._svc.update_camera_area_costs_batch(camera_area_costs)
                 is_user_route = route_id not in ("player", "default")
+                auto_move = bool(payload.get("autoMove", False))
                 self._svc.set_route_for_id(
                     route_id,
                     start,
@@ -185,6 +186,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     draw_path=bool(draw_path),
                     recalc_now_if_active=True,
                     face_direction=is_user_route,
+                    auto_move=auto_move,
                 )
 
             def _on_camera_area_cost(evt):
@@ -205,9 +207,21 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 else:
                     self._svc.stop_route_calculation()
 
+            def _on_auto_move_status(evt):
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                route_id = str(payload.get("routeId") or "")
+                active = bool(payload.get("active", False))
+                if route_id:
+                    self._svc.set_auto_move(route_id, active)
+                    if not active:
+                        route = self._svc._routes.get(route_id)
+                        if route is not None:
+                            route.recalc_now()
+
             _observe("navmeshRouteCalculate", _on_calc)
             _observe("navmeshRouteStop", _on_stop)
             _observe("navmeshCameraAreaCostUpdate", _on_camera_area_cost)
+            _observe("autoMoveStatus", _on_auto_move_status)
 
             # ── Walking / Wheelchair mode ──
 

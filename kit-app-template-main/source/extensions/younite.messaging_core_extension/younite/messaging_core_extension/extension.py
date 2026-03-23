@@ -45,6 +45,8 @@ class MessagingCoreExtension(omni.ext.IExt):
             "navmeshRouteStatus",
             # NavMesh route measure (distance / estimated time for web UI)
             "navmeshRouteMeasure",
+            # NavMesh route arrival (player walked to destination without auto-move)
+            "navmeshRouteArrival",
             # Routes from player to exits (for exit widget)
             "navmeshRoutesToExitsResult",
             # Routes from player to generic POIs (restrooms, etc.)
