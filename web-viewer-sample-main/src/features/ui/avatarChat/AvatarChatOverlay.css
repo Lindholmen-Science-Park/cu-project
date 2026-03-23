@@ -72,6 +72,11 @@
   flex-direction: row-reverse;
 }
 
+.avatar-chat-msg.assistant .avatar-chat-msg-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 /* ── Avatar portrait ── */
 
 .avatar-chat-portrait {
@@ -99,12 +104,56 @@
   max-width: 280px;
   font-size: 14px;
   line-height: 1.4;
+  box-sizing: border-box;
+}
+
+/* Assistant-viestin <p> — Dark Purple; p.-etuliite voittaa Bootstrapin p-tyylit */
+/* Älä käytä flex-grow + flex-basis:0 kuplassa: sisältö voi saada 0 korkeuden → teksti “katoaa” */
+p.avatar-chat-bubble-text {
+  margin: 0;
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: min-content;
+  padding: 2px 0 0;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  color: #351a84;
+  color: var(--Dark-Purple, #351a84);
+  position: relative;
+  z-index: 0;
+  overflow: visible;
+}
+
+/* Teksti ei mene kaiuttimen alle (oikea yläkulma); Medium-Default / Body small 14 */
+.avatar-chat-msg.assistant .avatar-chat-bubble p.avatar-chat-bubble-text {
+  flex: 0 1 auto;
+  margin: 0;
+  padding-right: 38px;
+  padding-top: 0;
+  width: 100%;
+  box-sizing: border-box;
+  font-family: Lexend, sans-serif;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 500;
+  line-height: 130%;
+  white-space: pre-line;
 }
 
 .avatar-chat-msg.assistant .avatar-chat-bubble {
-  background: #ffffff;
-  color: #1e1b4b;
-  border-bottom-left-radius: 4px;
+  display: flex;
+  padding: 10px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  flex: 1 0 0;
+  border-radius: 12px;
+  border: 1px solid rgba(33, 23, 64, 0.3);
+  background: var(--Off-white, #f6f6f6);
+  color: var(--Dark-Purple, #351a84);
+  width: 100%;
+  max-width: min(340px, calc(100vw - 96px));
 }
 
 .avatar-chat-msg.user .avatar-chat-bubble {
@@ -116,26 +165,54 @@
 /* ── Speaker icon ── */
 
 .avatar-chat-speaker {
-  position: absolute;
-  top: 8px;
-  right: 8px;
+  display: flex;
   width: 28px;
   height: 28px;
-  border-radius: 50%;
-  border: 1.5px solid #312e81;
-  background: transparent;
-  color: #312e81;
-  display: flex;
-  align-items: center;
+  flex-direction: column;
   justify-content: center;
-  cursor: pointer;
-  font-size: 14px;
+  align-items: center;
+  gap: 10px;
+  aspect-ratio: 1 / 1;
+  flex-shrink: 0;
+  margin: 0;
   padding: 0;
+  border-radius: 80px;
+  border: 1px solid var(--Dark-Purple, #351a84);
+  background: transparent;
+  color: var(--Dark-Purple, #351a84);
+  cursor: pointer;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.avatar-chat-speaker-icon {
+  width: 14px;
+  height: 14px;
+  display: block;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+/* Kuplan oikea yläkulma (assistant-kortti, padding 10px) */
+.avatar-chat-msg.assistant .avatar-chat-bubble .avatar-chat-speaker {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1;
 }
 
 .avatar-chat-speaker:hover {
-  border-color: #1e1b4b;
-  color: #1e1b4b;
+  border-color: color-mix(in srgb, var(--Dark-Purple, #351a84) 82%, #000);
+  color: color-mix(in srgb, var(--Dark-Purple, #351a84) 82%, #000);
+}
+
+.avatar-chat-speaker:focus-visible {
+  outline: 2px solid var(--Dark-Purple, #351a84);
+  outline-offset: 2px;
+}
+
+.avatar-chat-speaker:active {
+  transform: scale(0.96);
 }
 
 /* ── Quick action buttons ── */
@@ -145,6 +222,14 @@
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 8px;
+}
+
+/* Inside speech bubble: actions stack under greeting (parent gap handles spacing) */
+.avatar-chat-actions.avatar-chat-actions--in-bubble {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .avatar-chat-action-btn {

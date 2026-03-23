@@ -53,6 +53,18 @@ declare global {
     }
 }
 
+/** Sama sisältö kuin Kit `interactions.json` avatar_red_chat → avatarChat.open */
+const WELCOME_AVATAR_CHAT_CONFIG: AvatarChatConfig = {
+    avatarId: 'red',
+    avatarName: 'Red',
+    avatarImage: 'red_image.png',
+    greeting: 'Welcome to Scandinavium\nHow can I help!',
+    quickActions: [
+        { id: 'navigate_help', label: 'How do I navigate' },
+        { id: 'horseshow_info', label: 'Tell me about Gothenburg Horseshow' },
+    ],
+};
+
 const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const isViewer = props.isViewer ?? false;
     const [viewerJoined, setViewerJoined] = useState(false);
@@ -158,6 +170,11 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         },
         [env],
     );
+
+    const handleWelcomeAvatarPress = useCallback(() => {
+        ctrl.setAvatarChatConfig(WELCOME_AVATAR_CHAT_CONFIG);
+        ctrl.setAvatarChatOpen(true);
+    }, [ctrl.setAvatarChatConfig, ctrl.setAvatarChatOpen]);
 
     // ── Custom event handler (dispatches Kit events to all state setters) ──
     const events = useCustomEventHandler({
@@ -438,7 +455,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
 
                 {/* Welcome avatar overlay — shown only in bird's eye view */}
                 {env.currentCamera === 'bird_eye' && !stream.sceneLoading && (
-                    <WelcomeAvatarOverlay />
+                    <WelcomeAvatarOverlay onAvatarPress={handleWelcomeAvatarPress} />
                 )}
 
                 {/* Avatar chat overlay */}

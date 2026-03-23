@@ -1,10 +1,5 @@
 /* ── WelcomeAvatarOverlay ──
-   Layout strategy:
-   - Root is a fixed-height clip container at the viewport bottom.
-     overflow:hidden crops the avatar's lower body automatically.
-   - Wrapper sets the image width and positions it right-of-center.
-   - Bubble is absolutely positioned within the wrapper so it always
-     sits at chest level regardless of viewport size. */
+   Vain avatar (ei puhekuplaa). Root kiinnitetty näytön alareunaan, overflow piilottaa alaosan. */
 
 .welcome-avatar-root {
   position: fixed;
@@ -12,7 +7,7 @@
   left: 0;
   right: 0;
   height: min(50vh, 500px);
-  z-index: 950; /* above video & interaction boxes (900), below UI controls (1000) */
+  z-index: 950;
   pointer-events: none;
   overflow: hidden;
 }
@@ -21,7 +16,6 @@
   position: relative;
   width: min(180vw, 80vh, 700px);
   margin: 0 auto;
-
 }
 
 @media (min-width: 768px) {
@@ -31,8 +25,6 @@
   }
 }
 
-/* ── Avatar image ── */
-
 .welcome-avatar-image {
   display: block;
   width: 100%;
@@ -40,157 +32,30 @@
   pointer-events: none;
 }
 
-/* ── Chat bubble ── */
-
-.welcome-avatar-bubble {
-  position: absolute;
-  top: 28%;
-  left: 50%;
-  transform: translateX(-95%);
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 18px;
-  border-radius: 22px;
-  background: #F6F6F6;
-  box-shadow:
-    0 4px 16px rgba(0, 0, 0, 0.12),
-    0 1px 4px rgba(0, 0, 0, 0.08);
-  pointer-events: auto;
-  z-index: 2;
-  white-space: nowrap;
-}
-
-.welcome-avatar-bubble::after {
-  content: "";
-  position: absolute;
-  right: -6px;
-  top: 50%;
-  width: 12px;
-  height: 12px;
-  transform: translateY(-50%) rotate(45deg);
-  background: #F6F6F6;
-}
-
-.welcome-avatar-bubble-text {
-  margin: 0;
-  font-family: 'Lexend', sans-serif;
-  font-weight: 600;
-  font-size: 15px;
-  line-height: 110%;
-  color: #1e1b4b;
-}
-
-.welcome-avatar-bubble-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-/* Sama kuin CU search assistant ääninappi (Figma SpeakerSimpleHigh + pyöreä kehys) */
-.welcome-avatar-bubble-voice {
-  flex-shrink: 0;
-  width: 34px;
-  height: 34px;
+.welcome-avatar-image-btn {
+  display: block;
+  width: 100%;
   margin: 0;
   padding: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1.5px solid rgba(53, 26, 132, 0.42);
-  border-radius: 50%;
-  background: #fff;
-  color: var(--Dark-Purple, #351a84);
-  box-shadow: 0 1px 2px rgba(33, 23, 64, 0.06);
+  border: none;
+  background: transparent;
   cursor: pointer;
-  transition:
-    background 0.2s ease,
-    border-color 0.2s ease,
-    transform 0.15s ease,
-    box-shadow 0.2s ease;
+  pointer-events: auto;
+  border-radius: 0;
   -webkit-tap-highlight-color: transparent;
 }
 
-.welcome-avatar-bubble-voice:hover:not(:disabled) {
-  background: rgba(53, 26, 132, 0.06);
-  border-color: rgba(53, 26, 132, 0.58);
-  box-shadow: 0 2px 6px rgba(33, 23, 64, 0.08);
-}
-
-.welcome-avatar-bubble-voice:active:not(:disabled) {
-  transform: scale(0.96);
-}
-
-.welcome-avatar-bubble-voice--playing {
-  background: var(--Lemon, #dcff7d);
-  border-color: rgba(53, 26, 132, 0.45);
-}
-
-.welcome-avatar-bubble-voice:disabled {
-  cursor: not-allowed;
-}
-
-.welcome-avatar-bubble-voice:disabled:hover,
-.welcome-avatar-bubble-voice:disabled:active {
-  transform: none;
-  box-shadow: 0 1px 2px rgba(33, 23, 64, 0.06);
-}
-
-.welcome-avatar-bubble-voice--playing:disabled:hover,
-.welcome-avatar-bubble-voice--playing:disabled:active {
-  background: var(--Lemon, #dcff7d);
-  border-color: rgba(53, 26, 132, 0.45);
-}
-
-.welcome-avatar-bubble-voice-img {
-  display: block;
-  width: 17px;
-  height: 17px;
-  object-fit: contain;
-  pointer-events: none;
-  user-select: none;
-}
-
-.welcome-avatar-bubble-voice:focus {
+.welcome-avatar-image-btn:focus {
   outline: none;
 }
 
-.welcome-avatar-bubble-voice:focus-visible {
+.welcome-avatar-image-btn:focus-visible {
   outline: 2px solid var(--Dark-Purple, #351a84);
-  outline-offset: 2px;
+  outline-offset: 4px;
+  border-radius: 8px;
 }
 
-.welcome-avatar-bubble-voice-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.welcome-avatar-bubble-btn {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  border: 1.5px solid #312e81;
-  background: transparent;
-  color: #312e81;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  font-size: 14px;
-  padding: 0;
-  pointer-events: auto;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-
-.welcome-avatar-bubble-btn:hover {
-  background: #312e81;
-  color: #fff;
-}
-
-.welcome-avatar-bubble-btn.close {
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1;
+.welcome-avatar-image-btn:active .welcome-avatar-image {
+  transform: scale(0.99);
+  transform-origin: center bottom;
 }
