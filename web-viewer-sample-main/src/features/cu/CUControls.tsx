@@ -14,6 +14,7 @@ import searchChipToiletPng from './search-suggestion-icons/search-chip-toilet.pn
 import searchChipQuietPng from './search-suggestion-icons/search-chip-quiet.png';
 import searchBarMicSvg from './search-bar-icons/Microphone.svg';
 import searchBarSearchSvg from './search-bar-icons/Search.svg';
+import listSvg from './List.svg';
 import { ThemeCloudSunIcon, ThemeMoonIcon } from './ThemeAppearanceIcons';
 import './CUControls.css';
 
@@ -25,6 +26,8 @@ interface CUControlsProps {
     isViewer: boolean;
     /** Kun annettu, chip sulkee valikon ja kutsuu intentin mukaan (istuin / WC / hiljaisempi reitti) */
     onSearchChipNavigate?: (intent: CUControlsSearchChipIntent) => void;
+    /** Explore quick action: parent can jump camera/player to default explore point */
+    onExploreClick?: () => void;
 }
 
 type WeatherOption = 'sun' | 'rain' | 'fog';
@@ -266,7 +269,12 @@ const SettingsLanguageDropdownLight: React.FC<{
     );
 };
 
-const CUControls: React.FC<CUControlsProps> = ({ isVisible, isViewer, onSearchChipNavigate }) => {
+const CUControls: React.FC<CUControlsProps> = ({
+    isVisible,
+    isViewer,
+    onSearchChipNavigate,
+    onExploreClick,
+}) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isPeopleOpen, setIsPeopleOpen] = useState(false);
     const [selectedWeather, setSelectedWeather] = useState<WeatherOption>('sun');
@@ -401,6 +409,17 @@ const CUControls: React.FC<CUControlsProps> = ({ isVisible, isViewer, onSearchCh
 
     const toggleControlsMenuCard = (id: ControlsMenuCardId) => {
         setControlsMenuPressedCard((prev) => (prev === id ? null : id));
+    };
+
+    const handleExploreClick = () => {
+        if (!onExploreClick) {
+            toggleControlsMenuCard('explore');
+            return;
+        }
+        setControlsMenuPressedCard('explore');
+        setIsControlsSearchOverlayOpen(false);
+        setIsMenuOpen(false);
+        onExploreClick();
     };
 
     const closeSettingsPanel = () => {
@@ -578,9 +597,7 @@ const CUControls: React.FC<CUControlsProps> = ({ isVisible, isViewer, onSearchCh
                 aria-expanded={isMenuOpen}
                 aria-controls="cu-controls-menu-dialog"
             >
-                <span></span>
-                <span></span>
-                <span></span>
+                <img src={listSvg} alt="" className="cu-hamburger-icon" />
             </button>
 
             <button
@@ -745,9 +762,7 @@ const CUControls: React.FC<CUControlsProps> = ({ isVisible, isViewer, onSearchCh
                                 setIsControlsSearchOverlayOpen(false);
                             }}
                         >
-                            <span></span>
-                            <span></span>
-                            <span></span>
+                            <img src={listSvg} alt="" className="cu-hamburger-icon" />
                         </button>
                     ) : (
                         <button
@@ -785,7 +800,7 @@ const CUControls: React.FC<CUControlsProps> = ({ isVisible, isViewer, onSearchCh
                                 title="Explore"
                                 aria-label="Explore. Visit virtually."
                                 aria-pressed={controlsMenuPressedCard === 'explore'}
-                                onClick={() => toggleControlsMenuCard('explore')}
+                                onClick={handleExploreClick}
                             >
                                 <div className="cu-figma-action-btn-row">
                                     <span className="cu-figma-action-btn-icon-wrap cu-figma-action-btn-icon-wrap--featured">
@@ -1136,9 +1151,7 @@ const CUControls: React.FC<CUControlsProps> = ({ isVisible, isViewer, onSearchCh
                                     closeSettingsAndOpenControlsMenu();
                                 }}
                             >
-                                <span></span>
-                                <span></span>
-                                <span></span>
+                                <img src={listSvg} alt="" className="cu-hamburger-icon" />
                             </button>
                         </div>
                     </header>

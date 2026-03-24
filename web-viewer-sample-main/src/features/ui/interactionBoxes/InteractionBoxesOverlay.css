@@ -98,6 +98,106 @@
   white-space: nowrap;
 }
 
+.ibox-speech-bubble--clickable {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.ibox-speech-bottom-wrap {
+  position: fixed;
+  left: 50%;
+  bottom: max(76px, env(safe-area-inset-bottom, 0px) + 56px);
+  transform: translateX(-50%);
+  z-index: 905;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ibox-speech-bottom-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center top;
+  flex-shrink: 0;
+  border: 3px solid #dcff7d;
+  background: #dcff7d;
+  box-shadow: 0 0 0 3px #dcff7d;
+}
+
+.ibox-speech-bottom-avatar--placeholder {
+  background: linear-gradient(145deg, #f0eef5, #e2deed);
+  border: 3px solid #dcff7d;
+  box-shadow: 0 0 0 3px #dcff7d;
+}
+
+.ibox-speech-bubble--bottom {
+  position: relative;
+  left: auto;
+  bottom: auto;
+  transform: none;
+  z-index: auto;
+  display: flex;
+  width: min(360px, calc(100vw - 92px));
+  padding: 10px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(33, 23, 64, 0.30);
+  background: var(--Off-white, #F6F6F6);
+  box-sizing: border-box;
+}
+
+.ibox-speech-bubble--bottom::after {
+  display: none;
+}
+
+.ibox-speech-bottom-speaker {
+  display: flex;
+  width: 28px;
+  height: 28px;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  aspect-ratio: 1 / 1;
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0;
+  border-radius: 80px;
+  border: 1px solid var(--Dark-Purple, #351a84);
+  background: transparent;
+  color: var(--Dark-Purple, #351a84);
+  cursor: pointer;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ibox-speech-bottom-speaker:hover {
+  border-color: color-mix(in srgb, var(--Dark-Purple, #351a84) 82%, #000);
+  color: color-mix(in srgb, var(--Dark-Purple, #351a84) 82%, #000);
+}
+
+.ibox-speech-bottom-speaker:focus-visible {
+  outline: 2px solid var(--Dark-Purple, #351a84);
+  outline-offset: 2px;
+}
+
+.ibox-speech-bottom-speaker:active {
+  transform: scale(0.96);
+}
+
+.ibox-speech-bottom-speaker-icon {
+  width: 14px;
+  height: 14px;
+  display: block;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
 .ibox-speech-bubble::after {
   content: "";
   position: absolute;
@@ -110,10 +210,37 @@
 }
 
 .ibox-speech-text {
+  flex: 1 1 auto;
   margin: 0;
+  color: var(--Dark-Purple, #351A84);
+  font-family: Lexend, sans-serif;
   font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0.3px;
+  font-style: normal;
+  font-weight: 500;
+  line-height: 130%;
+  white-space: pre-line;
+  letter-spacing: 0;
+}
+
+/* ── interactivePointer style (replaces speech bubble) ── */
+
+.ibox-interactive-pointer-wrap {
+  position: absolute;
+  /* Keep centered over projected interaction point */
+  transform: translate(-50%, calc(-100% - 16px));
+  width: 46.634px;
+  height: 46.634px;
+  pointer-events: none;
+}
+
+.ibox-interactive-pointer-icon {
+  display: block;
+  width: 46.634px;
+  height: 46.634px;
+  aspect-ratio: 1 / 1;
+  filter: drop-shadow(1px 1px 15px #FFF);
+  transform-origin: 50% 50%;
+  user-select: none;
 }
 
 /* ── mapMarker style ── */

@@ -16,6 +16,32 @@ function resolveAvatarImage(filename: string | undefined): string | undefined {
     return avatarModules[filename];
 }
 
+/** Same female-preference TTS voice selection as `CUControls` search assistant */
+function pickFemaleSpeechVoice(): SpeechSynthesisVoice | null {
+    if (typeof window === 'undefined' || !window.speechSynthesis) return null;
+    const voices = window.speechSynthesis.getVoices();
+    if (!voices.length) return null;
+
+    const nameHints =
+        /female|woman|zira|samantha|karen|moira|fiona|serena|martha|victoria|amy|joanna|ivy|kimberly|linda|susan|hazel|sonia|mathilde|ines|celine/i;
+
+    const byName = voices.find((v) => nameHints.test(v.name));
+    if (byName) return byName;
+
+    const enFemale = voices.find(
+        (v) =>
+            v.lang.toLowerCase().startsWith('en') &&
+            (/female/i.test(v.name) || /woman/i.test(v.name))
+    );
+    if (enFemale) return enFemale;
+
+    return (
+        voices.find((v) => v.lang.toLowerCase().startsWith('en')) ??
+        voices.find((v) => v.default) ??
+        voices[0]
+    );
+}
+
 /** SpeakerSimpleHigh — matches `SpeakerSimpleHigh.svg` (currentColor for button state) */
 function AvatarChatSpeakerIcon() {
     return (
@@ -74,23 +100,44 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
     const sheetRef = useRef<HTMLDivElement>(null);
+    const avatarFocusRef = useRef<HTMLImageElement>(null);
+    const avatarChatVoiceRef = useRef<SpeechSynthesisVoice | null>(null);
+    const [ttsPlayingMessageIndex, setTtsPlayingMessageIndex] = useState<number | null>(null);
 
     const avatarImgUrl = resolveAvatarImage(config.avatarImage);
+    const normalizedGreeting = (() => {
+        const text = String(config.greeting || '').trim();
+        if (!text) return 'Welcome to Scandinavium\nHow can I help?';
+        if (/welcome to scandinavium/i.test(text)) return text;
+        if (/how can i help\??/i.test(text)) return `Welcome to Scandinavium\n${text}`;
+        return text;
+    })();
 
     useEffect(() => {
         setMessages([{
             role: 'assistant',
-            text: config.greeting,
+            text: normalizedGreeting,
             quickActions: config.quickActions,
         }]);
-    }, [config.greeting, config.quickActions]);
+    }, [normalizedGreeting, config.quickActions]);
 
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }, [messages]);
 
     useEffect(() => {
-        inputRef.current?.focus();
+        // Opening focus: avatar first (requested UX), then sheet/input fallback.
+        requestAnimationFrame(() => {
+            if (avatarFocusRef.current) {
+                avatarFocusRef.current.focus();
+                return;
+            }
+            if (sheetRef.current) {
+                sheetRef.current.focus();
+                return;
+            }
+            inputRef.current?.focus();
+        });
         if ((window as any).sendCustomMessage) {
             (window as any).sendCustomMessage('movementInputControl', { enabled: false });
         }
@@ -108,6 +155,27 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
     }, [onClose]);
+
+    useEffect(() => {
+        if (typeof window === 'undefined' || !window.speechSynthesis) return;
+        const synth = window.speechSynthesis;
+        const warm = () => {
+            const list = synth.getVoices();
+            if (list.length) {
+                avatarChatVoiceRef.current = pickFemaleSpeechVoice();
+            }
+        };
+        warm();
+        synth.addEventListener('voiceschanged', warm);
+        return () => {
+            synth.removeEventListener('voiceschanged', warm);
+            try {
+                synth.cancel();
+            } catch {
+                /* ignore */
+            }
+        };
+    }, []);
 
     const handleSend = () => {
         const text = input.trim();
@@ -137,6 +205,48 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
         return !next || next.role !== 'assistant';
     };
 
+    const handleListenClick = (text: string, messageIndex: number) => {
+        if (typeof window === 'undefined' || !window.speechSynthesis) return;
+        const synth = window.speechSynthesis;
+        if (ttsPlayingMessageIndex === messageIndex && (synth.speaking || synth.pending)) {
+            try {
+                synth.cancel();
+            } catch {
+                /* ignore */
+            }
+            setTtsPlayingMessageIndex(null);
+            return;
+        }
+        try {
+            synth.cancel();
+        } catch {
+            /* ignore */
+        }
+        synth.resume();
+        const voices = synth.getVoices();
+        let voice = avatarChatVoiceRef.current;
+        const voiceStillValid =
+            voice !== null && voices.some((v) => v.voiceURI === voice!.voiceURI);
+        if (!voiceStillValid) {
+            voice = pickFemaleSpeechVoice();
+            avatarChatVoiceRef.current = voice;
+        }
+        const plain = text.replace(/\s*\n+\s*/g, ' ').trim();
+        if (!plain) return;
+        const utter = new SpeechSynthesisUtterance(plain);
+        utter.rate = 0.92;
+        utter.pitch = 1.06;
+        if (voice) utter.voice = voice;
+        utter.onend = () => setTtsPlayingMessageIndex(null);
+        utter.onerror = () => setTtsPlayingMessageIndex(null);
+        try {
+            synth.speak(utter);
+            setTtsPlayingMessageIndex(messageIndex);
+        } catch {
+            setTtsPlayingMessageIndex(null);
+        }
+    };
+
     return (
         <>
             <div className="avatar-chat-backdrop" onClick={handleBackdropClick} />
@@ -144,6 +254,7 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
                 <div
                     ref={sheetRef}
                     className="avatar-chat-sheet"
+                    tabIndex={-1}
                     onClick={e => e.stopPropagation()}
                     onKeyDown={e => e.stopPropagation()}
                     onKeyUp={e => e.stopPropagation()}
@@ -153,7 +264,13 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
                             {messages.map((m, i) => (
                                 <div key={i} className={`avatar-chat-msg ${m.role}`}>
                                     {m.role === 'assistant' && showPortrait(i) && avatarImgUrl ? (
-                                        <img src={avatarImgUrl} alt={config.avatarName} className="avatar-chat-portrait" />
+                                        <img
+                                            ref={i === 0 ? avatarFocusRef : undefined}
+                                            src={avatarImgUrl}
+                                            alt={config.avatarName}
+                                            className="avatar-chat-portrait"
+                                            tabIndex={-1}
+                                        />
                                     ) : m.role === 'assistant' ? (
                                         <div className="avatar-chat-portrait-spacer" />
                                     ) : null}
@@ -161,22 +278,34 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
                                         <div className="avatar-chat-bubble">
                                             {m.role === 'assistant' ? (
                                                 <>
-                                                    <button
-                                                        type="button"
-                                                        className="avatar-chat-speaker"
-                                                        title="Listen"
-                                                        aria-label="Listen"
-                                                    >
-                                                        <AvatarChatSpeakerIcon />
-                                                    </button>
-                                                    <p className="avatar-chat-bubble-text">{m.text}</p>
+                                                    <div className="avatar-chat-bubble-head">
+                                                        <p className="avatar-chat-bubble-text">{m.text}</p>
+                                                        <button
+                                                            type="button"
+                                                            className={`avatar-chat-speaker ${
+                                                                ttsPlayingMessageIndex === i
+                                                                    ? 'avatar-chat-speaker--playing'
+                                                                    : ''
+                                                            }`}
+                                                            title="Listen"
+                                                            aria-label="Listen"
+                                                            aria-pressed={ttsPlayingMessageIndex === i}
+                                                            onClick={() => handleListenClick(m.text, i)}
+                                                        >
+                                                            <AvatarChatSpeakerIcon />
+                                                        </button>
+                                                    </div>
                                                     {m.quickActions && m.quickActions.length > 0 ? (
                                                         <div className="avatar-chat-actions avatar-chat-actions--in-bubble">
                                                             {m.quickActions.map(qa => (
                                                                 <button
                                                                     key={qa.id}
                                                                     type="button"
-                                                                    className="avatar-chat-action-btn"
+                                                                    className={`avatar-chat-action-btn ${
+                                                                        qa.label.length > 22
+                                                                            ? 'avatar-chat-action-btn--long'
+                                                                            : ''
+                                                                    }`}
                                                                     onClick={() => handleQuickAction(qa.id, qa.label)}
                                                                 >
                                                                     {qa.label}

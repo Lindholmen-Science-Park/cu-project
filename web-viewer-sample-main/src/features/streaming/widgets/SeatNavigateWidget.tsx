@@ -2,6 +2,9 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { PRESET_COST_VALUE, RouteMeasure } from '../streamConstants';
 import './SeatNavigateWidget.css';
 
+/** CU Find my seat: lyhyt yhteinen jäähdytys (välilehtien / navmesh-vaihdon tuntuinen) — estää tuplaklikit */
+const CU_SEAT_ACTION_COOLDOWN_MS = 700;
+
 /** Figma 5706-9118 — Signpost (Get directions); asset: figma-export-icons/Signpost.svg */
 function CuSeatSignpostIcon() {
     return (
@@ -65,9 +68,40 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
     const isCu = variant === 'cu';
     /** CU-välilehdet: yksi valittu kerrallaan, päivittyy heti klikistä */
     const [cuTabMode, setCuTabMode] = useState<'walking' | 'wheelchair'>(accessibilityMode);
+    /** CU: lukitse paneelin sisältö heti moden vaihdosta kunnes navmesh-paistin valmis (tai timeout) */
+    const [cuModeSwitchBusy, setCuModeSwitchBusy] = useState(false);
+    const cuModeSwitchSawBakingRef = useRef(false);
     useEffect(() => {
         setCuTabMode(accessibilityMode);
     }, [accessibilityMode]);
+
+    useEffect(() => {
+        if (!isCu) return;
+        if (!cuModeSwitchBusy) return;
+        if (navmeshBaking) cuModeSwitchSawBakingRef.current = true;
+        if (cuModeSwitchSawBakingRef.current && !navmeshBaking) {
+            setCuModeSwitchBusy(false);
+            cuModeSwitchSawBakingRef.current = false;
+        }
+    }, [isCu, navmeshBaking, cuModeSwitchBusy]);
+
+    useEffect(() => {
+        if (!cuModeSwitchBusy) return;
+        const id = window.setTimeout(() => {
+            setCuModeSwitchBusy(false);
+            cuModeSwitchSawBakingRef.current = false;
+        }, 12000);
+        return () => window.clearTimeout(id);
+    }, [cuModeSwitchBusy]);
+
+    const [cuSeatBtnCooldown, setCuSeatBtnCooldown] = useState(false);
+    const cuSeatBtnCooldownTimerRef = useRef<number | null>(null);
+    useEffect(() => () => {
+        if (cuSeatBtnCooldownTimerRef.current != null) {
+            window.clearTimeout(cuSeatBtnCooldownTimerRef.current);
+        }
+    }, []);
+
     const [pos, setPos] = useState({ x: 80, y: 180 });
     const [dragging, setDragging] = useState(false);
     const [section, setSection] = useState('');
@@ -147,11 +181,29 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
     const isWheelchair = meshModeForForm === 'wheelchair';
 
     const selectCuNavmeshTab = (mode: 'walking' | 'wheelchair') => {
-        if (!onNavmeshModeChange || navmeshBaking) return;
+        if (!onNavmeshModeChange || navmeshBaking || cuModeSwitchBusy) return;
         if (cuTabMode === mode) return;
         setCuTabMode(mode);
+        cuModeSwitchSawBakingRef.current = false;
+        setCuModeSwitchBusy(true);
         onNavmeshModeChange(mode);
     };
+
+    const cuInteractLocked = isCu && !!onNavmeshModeChange && (navmeshBaking || cuModeSwitchBusy);
+
+    const armCuSeatBtnCooldown = useCallback(() => {
+        if (!isCu) return;
+        if (cuSeatBtnCooldownTimerRef.current != null) {
+            window.clearTimeout(cuSeatBtnCooldownTimerRef.current);
+        }
+        setCuSeatBtnCooldown(true);
+        cuSeatBtnCooldownTimerRef.current = window.setTimeout(() => {
+            setCuSeatBtnCooldown(false);
+            cuSeatBtnCooldownTimerRef.current = null;
+        }, CU_SEAT_ACTION_COOLDOWN_MS);
+    }, [isCu]);
+
+    const cuSeatActionsBusy = isCu && cuSeatBtnCooldown;
     const effectiveRow = isWheelchair ? 'WC' : row.trim();
     const isComplete = section.trim() !== '' && effectiveRow !== '' && seat.trim() !== '';
 
@@ -161,6 +213,14 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
         seat: seat.trim(),
         useWaypoints,
     });
+
+    /** Section: vain kirjaimet (Unicode); Row / Seat: vain numerot */
+    const onSectionChange = (raw: string) => {
+        setSection(raw.replace(/[^\p{L}]/gu, ''));
+    };
+    const onDigitsOnlyChange = (raw: string, setter: (v: string) => void) => {
+        setter(raw.replace(/\D/g, ''));
+    };
 
     useEffect(() => {
         if (!dragging) return;
@@ -339,7 +399,9 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
     };
 
     const handleGo = () => {
-        if (isComplete) onSeatNavigate(buildQuery());
+        if (!isComplete) return;
+        if (isCu) armCuSeatBtnCooldown();
+        onSeatNavigate(buildQuery());
     };
 
     const fmt = (n: number) => (n < 10 ? n.toFixed(1) : Math.round(n).toString());
@@ -381,12 +443,15 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                             </div>
                             <input
                                 type="text"
+                                inputMode="text"
+                                autoCapitalize="characters"
                                 placeholder="ex: L"
                                 value={section}
-                                onChange={(e) => setSection(e.target.value)}
+                                onChange={(e) => onSectionChange(e.target.value)}
                                 onKeyDown={(e) => {
                                     if (e.key === 'Enter') handleGo();
                                 }}
+                                disabled={!!cuInteractLocked}
                                 className={isCu ? 'cu-seat-panel__input' : undefined}
                                 style={isCu ? undefined : inputStyle}
                             />
@@ -398,12 +463,15 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                                 </div>
                                 <input
                                     type="text"
+                                    inputMode="numeric"
+                                    pattern="[0-9]*"
                                     placeholder="ex: 8"
                                     value={row}
-                                    onChange={(e) => setRow(e.target.value)}
+                                    onChange={(e) => onDigitsOnlyChange(e.target.value, setRow)}
                                     onKeyDown={(e) => {
                                         if (e.key === 'Enter') handleGo();
                                     }}
+                                    disabled={!!cuInteractLocked}
                                     className={isCu ? 'cu-seat-panel__input' : undefined}
                                     style={isCu ? undefined : inputStyle}
                                 />
@@ -415,12 +483,15 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                             </div>
                             <input
                                 type="text"
+                                inputMode="numeric"
+                                pattern="[0-9]*"
                                 placeholder="ex: 14"
                                 value={seat}
-                                onChange={(e) => setSeat(e.target.value)}
+                                onChange={(e) => onDigitsOnlyChange(e.target.value, setSeat)}
                                 onKeyDown={(e) => {
                                     if (e.key === 'Enter') handleGo();
                                 }}
+                                disabled={!!cuInteractLocked}
                                 className={isCu ? 'cu-seat-panel__input' : undefined}
                                 style={isCu ? undefined : inputStyle}
                             />
@@ -429,8 +500,15 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                     <div className={isCu ? 'cu-seat-panel__btn-row' : undefined} style={isCu ? undefined : { display: 'flex', gap: 8, marginBottom: 8 }}>
                         <button
                             type="button"
-                            onClick={() => (hasValidRoute ? onSeatNavigate(buildQuery()) : handleGo())}
-                            disabled={!hasValidRoute && !isComplete}
+                            onClick={() => {
+                                if (hasValidRoute) {
+                                    if (isCu) armCuSeatBtnCooldown();
+                                    onSeatNavigate(buildQuery());
+                                } else {
+                                    handleGo();
+                                }
+                            }}
+                            disabled={(!hasValidRoute && !isComplete) || cuSeatActionsBusy || !!cuInteractLocked}
                             className={
                                 isCu
                                     ? `cu-seat-panel__btn ${hasValidRoute ? 'cu-seat-panel__btn--stop' : 'cu-seat-panel__btn--primary'}`
@@ -465,9 +543,11 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                             <button
                                 type="button"
                                 onClick={() => {
-                                    if (isComplete) onSeatTeleport(buildQuery());
+                                    if (!isComplete) return;
+                                    if (isCu) armCuSeatBtnCooldown();
+                                    onSeatTeleport(buildQuery());
                                 }}
-                                disabled={!isComplete}
+                                disabled={!isComplete || cuSeatActionsBusy || !!cuInteractLocked}
                                 className={isCu ? 'cu-seat-panel__btn cu-seat-panel__btn--teleport' : undefined}
                                 style={
                                     isCu
@@ -536,7 +616,11 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                                 {onRefreshRouteMeasure && (
                                     <button
                                         type="button"
-                                        onClick={onRefreshRouteMeasure}
+                                        onClick={() => {
+                                            if (isCu) armCuSeatBtnCooldown();
+                                            onRefreshRouteMeasure();
+                                        }}
+                                        disabled={cuSeatActionsBusy || !!cuInteractLocked}
                                         className={isCu ? 'cu-seat-panel__icon-btn' : undefined}
                                         style={
                                             isCu
@@ -659,7 +743,12 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                     {hasValidRoute && (
                         <button
                             type="button"
-                            onClick={() => (isMoving ? onSeatMoveStop() : onSeatMoveStart())}
+                            onClick={() => {
+                                if (isCu) armCuSeatBtnCooldown();
+                                if (isMoving) onSeatMoveStop();
+                                else onSeatMoveStart();
+                            }}
+                            disabled={cuSeatActionsBusy || !!cuInteractLocked}
                             className={
                                 isCu
                                     ? `cu-seat-panel__move-btn ${isMoving ? 'cu-seat-panel__move-btn--stop' : 'cu-seat-panel__move-btn--go'}`
@@ -754,14 +843,15 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                                 className="cu-seat-panel__mode-tabs"
                                 role="tablist"
                                 aria-label="Navigation view mode"
+                                aria-busy={navmeshBaking || cuModeSwitchBusy}
                             >
                                 <button
                                     type="button"
                                     role="tab"
                                     id="cu-seat-mode-standard"
                                     aria-selected={cuTabMode === 'walking'}
-                                    disabled={navmeshBaking}
-                                    aria-disabled={navmeshBaking}
+                                    disabled={navmeshBaking || cuModeSwitchBusy}
+                                    aria-disabled={navmeshBaking || cuModeSwitchBusy}
                                     className={`cu-seat-panel__mode-tab${cuTabMode === 'walking' ? ' cu-seat-panel__mode-tab--active' : ''}`}
                                     onClick={(e) => {
                                         e.preventDefault();
@@ -776,8 +866,8 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                                     role="tab"
                                     id="cu-seat-mode-wheelchair"
                                     aria-selected={cuTabMode === 'wheelchair'}
-                                    disabled={navmeshBaking}
-                                    aria-disabled={navmeshBaking}
+                                    disabled={navmeshBaking || cuModeSwitchBusy}
+                                    aria-disabled={navmeshBaking || cuModeSwitchBusy}
                                     className={`cu-seat-panel__mode-tab${cuTabMode === 'wheelchair' ? ' cu-seat-panel__mode-tab--active' : ''}`}
                                     onClick={(e) => {
                                         e.preventDefault();
@@ -789,7 +879,12 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                                 </button>
                             </div>
                         )}
-                        {bodyContent}
+                        <div
+                            className={`cu-seat-panel__body-wrap${cuInteractLocked ? ' cu-seat-panel__body-wrap--locked' : ''}`}
+                            aria-disabled={cuInteractLocked ? true : undefined}
+                        >
+                            {bodyContent}
+                        </div>
                     </div>
                 </div>
             </div>
