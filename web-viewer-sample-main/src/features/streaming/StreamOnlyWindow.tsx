@@ -725,7 +725,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                             }
                         }}
                         hasActiveConversation={conversation.hasConversation(WELCOME_AVATAR_CHAT_CONFIG.avatarId)}
-                        onOpenChat={() => {
+                        onOpenAssistantChat={() => {
                             ctrl.setAvatarChatConfig(WELCOME_AVATAR_CHAT_CONFIG);
                             ctrl.setAvatarChatOpen(true);
                             setChatOpenSource('search');
@@ -747,7 +747,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                         style={{
                             position: 'fixed',
                             top: 40,
-                            right: 16,
+                            right: 28,
                             zIndex: 2010,
                         }}
                     >

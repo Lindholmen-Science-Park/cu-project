@@ -1,4 +1,4 @@
-/* CU layer — top-right column, padding 40 16 24 16, gap 16 */
+/* CU layer — top-right column; oikea padding irti näytön reunasta (+ safe area) */
 .cu-controls {
     position: fixed;
     top: 0;
@@ -8,7 +8,7 @@
     box-sizing: border-box;
     width: 390px;
     max-width: 100%;
-    padding: 40px 16px 24px 16px;
+    padding: 40px max(28px, env(safe-area-inset-right, 0px)) 24px 16px;
     flex-direction: column;
     align-items: flex-end;
     gap: 16px;
@@ -150,7 +150,7 @@
     display: flex;
     justify-content: flex-end;
     align-items: flex-start;
-    padding: 40px 16px 24px 16px;
+    padding: 40px max(28px, env(safe-area-inset-right, 0px)) 24px 16px;
     animation: cu-fadeIn 0.2s ease;
 }
 
@@ -233,7 +233,7 @@
 .cu-controls-menu-x {
     position: fixed;
     top: 40px;
-    right: 16px;
+    right: max(28px, env(safe-area-inset-right, 0px));
     z-index: 10052;
     flex-shrink: 0;
     cursor: pointer;
@@ -244,7 +244,7 @@
 .cu-hamburger.cu-controls-menu-frost-hamburger {
     position: fixed;
     top: 40px;
-    right: 16px;
+    right: max(28px, env(safe-area-inset-right, 0px));
     z-index: 10052;
 }
 
@@ -277,7 +277,7 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 96px 16px 140px;
+    padding: 96px max(28px, env(safe-area-inset-right, 0px)) 140px 16px;
     box-sizing: border-box;
     width: 100%;
 }
@@ -566,8 +566,9 @@
     right: 0;
     bottom: 0;
     z-index: 10052;
-    padding: 16px max(20px, env(safe-area-inset-left, 0px)) calc(20px + env(safe-area-inset-bottom, 0px))
-        max(20px, env(safe-area-inset-right, 0px));
+    /* top | right | bottom | left */
+    padding: 16px max(28px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px))
+        max(28px, env(safe-area-inset-left, 0px));
     box-sizing: border-box;
     background: linear-gradient(
         180deg,
@@ -638,8 +639,8 @@
     min-height: 0;
     overflow: auto;
     width: 100%;
-    padding: 48px max(12px, env(safe-area-inset-right, 0px)) calc(100px + env(safe-area-inset-bottom, 0px))
-        max(12px, env(safe-area-inset-left, 0px));
+    padding: 48px max(28px, env(safe-area-inset-right, 0px)) calc(100px + env(safe-area-inset-bottom, 0px))
+        max(16px, env(safe-area-inset-left, 0px));
     box-sizing: border-box;
     -webkit-overflow-scrolling: touch;
     display: flex;
@@ -648,9 +649,15 @@
     gap: 28px;
 }
 
-/* Avatar + kupla: täysi leveys (ei 560px-sarakkeen rajaa) → kupla venyy oikeaan padding-reunaan */
+/*
+ * Avatar + kupla — sama max-leveys kuin .cu-controls-search-panel-inner (otsikko + chipit),
+ * jotta uusi oikea padding (28px + safe area) ei näytä kuplaa “roikkuvan” laajempana.
+ */
 .cu-controls-search-assistant-strip {
     width: 100%;
+    max-width: 560px;
+    margin-right: auto;
+    margin-left: 0;
     min-width: 0;
     box-sizing: border-box;
 }
@@ -678,26 +685,28 @@
     text-align: left;
 }
 
-/* Figma 5743-5909 — avatar + speech bubble + voice */
+/* Figma 6102-8501 — assistant card (avatar inside bubble + Open Chat) */
 .cu-controls-search-assistant {
-    display: flex;
-    flex-direction: row;
-    align-items: flex-end;
-    gap: 10px;
     width: 100%;
     max-width: 100%;
 }
 
-/* Figma Ellipse 98 — kompaktimpi profiilikuva */
 .cu-controls-search-assistant-avatar {
     flex-shrink: 0;
-    width: 32px;
-    height: 32px;
+    pointer-events: none;
+    user-select: none;
+}
+
+/* Ellipse 98 — 56px ympyrä, Lemon-tausta (Figma) */
+.cu-controls-search-assistant-avatar--in-bubble {
+    width: 56px;
+    height: 56px;
     aspect-ratio: 1 / 1;
-    border-radius: 50%;
+    border-radius: 56px;
     overflow: hidden;
+    box-sizing: border-box;
+    background-color: var(--Lemon, #dcff7d);
     box-shadow: 0 1px 6px rgba(53, 26, 132, 0.18);
-    background-color: #dcff7d;
 }
 
 .cu-controls-search-assistant-avatar-img {
@@ -706,176 +715,122 @@
     height: 100%;
     object-fit: contain;
     object-position: center center;
-    vertical-align: top;
     pointer-events: none;
     user-select: none;
 }
 
-.cu-controls-search-assistant-row {
-    flex: 1 1 auto;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 6px;
-}
-
-/* Kupla venyy avatarista oikeaan reunaan (panel inner max-width) */
 .cu-controls-search-assistant-bubble {
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
     align-items: flex-start;
-    gap: 6px;
-    flex: 1 1 auto;
+    gap: 12px;
     width: 100%;
     min-width: 0;
-    max-width: none;
+    max-width: 100%;
     margin: 0;
-    padding: 7px 10px;
-    border-radius: 16px 16px 16px 5px;
-    background: rgba(255, 255, 255, 0.95);
-    border: 1px solid rgba(33, 23, 64, 0.14);
-    box-shadow: 0 1px 8px rgba(0, 0, 0, 0.05);
+    padding: 12px 14px 14px;
+    border-radius: 16px;
+    background: var(--Off-white, #f6f6f6);
+    border: 1px solid rgba(33, 23, 64, 0.18);
+    box-shadow: 0 2px 12px rgba(33, 23, 64, 0.06);
     box-sizing: border-box;
 }
 
-.cu-controls-search-assistant-bubble-head {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-}
-
-/* Medium-Default / Body text — small — 14 (Figma) */
-.cu-controls-search-assistant-bubble-text {
+.cu-controls-search-assistant-bubble-main {
     flex: 1 1 auto;
     min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+/* Medium-Default / Body — Figma search assistant */
+.cu-controls-search-assistant-bubble-text {
     margin: 0;
     font-family: Lexend, sans-serif;
-    font-size: 13px;
+    font-size: 14px;
     font-style: normal;
     font-weight: 500;
     line-height: 130%;
+    letter-spacing: -0.01em;
     color: var(--Dark-Purple, #351a84);
-    white-space: nowrap;
+    white-space: normal;
+    overflow-wrap: break-word;
 }
 
-/* Figma 5908-7412 — kehystetty pyöreä ääninappi (skaalattu kuplan mukaan) */
-.cu-controls-search-assistant-voice {
-    flex-shrink: 0;
-    align-self: center;
-    width: 34px;
-    height: 34px;
+/* Open Chat — Figma 6102-8501 (dev): Dark Purple -nappi, Lemon ikoni + teksti */
+.cu-controls-search-assistant-open-chat {
+    display: inline-flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     margin: 0;
-    padding: 0;
+    padding: 8px 12px;
+    border: none;
+    border-radius: 32px;
+    background: var(--Dark-Purple, #351a84);
+    box-shadow: 0 2px 3px 0 rgba(0, 0, 0, 0.25);
+    font-family: Lexend, sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    color: var(--Lemon, #dcff7d);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+        background 0.2s ease,
+        box-shadow 0.2s ease,
+        transform 0.15s ease;
+}
+
+.cu-controls-search-assistant-open-chat:hover {
+    background: color-mix(in srgb, var(--Dark-Purple, #351a84) 88%, #ffffff);
+    box-shadow: 0 3px 5px 0 rgba(0, 0, 0, 0.28);
+}
+
+.cu-controls-search-assistant-open-chat:active {
+    transform: scale(0.98);
+    background: color-mix(in srgb, var(--Dark-Purple, #351a84) 82%, #000000);
+    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.22);
+}
+
+.cu-controls-search-assistant-open-chat:focus {
+    outline: none;
+}
+
+.cu-controls-search-assistant-open-chat:focus-visible {
+    outline: 2px solid var(--Lemon, #dcff7d);
+    outline-offset: 3px;
+    border-radius: 32px;
+}
+
+.cu-controls-search-assistant-open-chat-icon {
     display: flex;
     align-items: center;
     justify-content: center;
-    border: 1.5px solid rgba(53, 26, 132, 0.42);
-    border-radius: 50%;
-    background: #fff;
-    color: var(--Dark-Purple, #351a84);
-    box-shadow: 0 1px 2px rgba(33, 23, 64, 0.06);
-    cursor: pointer;
-    transition:
-        background 0.2s ease,
-        border-color 0.2s ease,
-        transform 0.15s ease,
-        box-shadow 0.2s ease;
-    -webkit-tap-highlight-color: transparent;
+    flex-shrink: 0;
 }
 
-.cu-controls-search-assistant-voice:hover {
-    background: rgba(53, 26, 132, 0.06);
-    border-color: rgba(53, 26, 132, 0.58);
-    box-shadow: 0 2px 6px rgba(33, 23, 64, 0.08);
-}
-
-.cu-controls-search-assistant-voice:active {
-    transform: scale(0.96);
-}
-
-.cu-controls-search-assistant-voice--playing {
-    background: var(--Lemon, #dcff7d);
-    border-color: rgba(53, 26, 132, 0.45);
-    color: var(--Dark-Purple, #351a84);
-}
-
-/* "Open chat" pill button below the assistant bubble */
-.cu-controls-search-open-chat-btn {
-    display: inline-flex;
-    align-items: center;
-    align-self: flex-start;
-    gap: 6px;
-    padding: 6px 14px;
-    border-radius: 20px;
-    border: 1.5px solid var(--Dark-Purple, #351a84);
-    background: var(--Dark-Purple, #351a84);
-    color: #fff;
-    font-family: Lexend, sans-serif;
-    font-size: 12px;
-    font-weight: 600;
-    line-height: 1.3;
-    cursor: pointer;
-    transition: background 0.15s ease, transform 0.1s ease;
-    -webkit-tap-highlight-color: transparent;
-    white-space: nowrap;
-}
-
-.cu-controls-search-open-chat-btn:hover {
-    background: #4a2da8;
-    border-color: #4a2da8;
-}
-
-.cu-controls-search-open-chat-btn:active {
-    transform: scale(0.96);
-}
-
-/* Toiston aikana disabled — ei hover/active -efektiä */
-.cu-controls-search-assistant-voice:disabled {
-    cursor: not-allowed;
-}
-
-.cu-controls-search-assistant-voice:disabled:hover,
-.cu-controls-search-assistant-voice:disabled:active {
-    transform: none;
-    box-shadow: 0 1px 2px rgba(33, 23, 64, 0.06);
-}
-
-.cu-controls-search-assistant-voice--playing:disabled:hover,
-.cu-controls-search-assistant-voice--playing:disabled:active {
-    background: var(--Lemon, #dcff7d);
-    border-color: rgba(53, 26, 132, 0.45);
-}
-
-.cu-controls-search-assistant-voice-img {
+.cu-controls-search-assistant-open-chat-img {
     display: block;
-    width: 17px;
-    height: 17px;
+    width: 16px;
+    height: 16px;
     object-fit: contain;
     pointer-events: none;
     user-select: none;
 }
 
-.cu-controls-search-assistant-voice:focus {
-    outline: none;
-}
-
-.cu-controls-search-assistant-voice:focus-visible {
-    outline: 2px solid var(--Dark-Purple, #351a84);
-    outline-offset: 2px;
-}
-
-.cu-controls-search-assistant-voice-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
+.cu-controls-search-assistant-open-chat-label {
+    white-space: nowrap;
+    color: var(--Lemon, #dcff7d);
 }
 
 /*
- * Kapea overlay (~390px): iso padding-inline syö nappien leveyden → flex jakaa vain ~95px/nappi.
- * Pienempi padding = selvästi leveämmät chipit (max-width poisto ei auttanut, pullonkaula oli tila).
+ * Ei padding-inline — chip-rivin ulkoreunat = sama 560px-sarake kuin assistant blockquote.
+ * space-between: vasen chip kuplan vasempaan reunaan, oikea chip kuplan oikeaan reunaan.
  */
 .cu-controls-search-section {
     display: flex;
@@ -885,39 +840,32 @@
     width: 100%;
     max-width: 100%;
     box-sizing: border-box;
-    padding-inline: 10px;
+    padding-inline: 0;
 }
 
 .cu-controls-search-chips {
     display: flex;
     flex-direction: row;
     flex-wrap: nowrap;
-    align-items: stretch;
-    justify-content: center;
+    align-items: center;
     gap: 16px;
     align-self: stretch;
     width: 100%;
     max-width: 100%;
     box-sizing: border-box;
-    overflow-x: visible;
-    overflow-y: visible;
 }
 
-/* Figma 2026 APRIL DEMO — hakuehdotuskortti */
+/* Figma 2026 APRIL DEMO — hakuehdotuskortti (mitat dev) */
 .cu-controls-search-chip {
     display: flex;
     box-sizing: border-box;
-    flex: 0 0 108.667px;
     width: 108.667px;
-    min-width: 0;
-    /* Hieman matalampi kuin Figma 128.749 — teksti + ikoni mahtuu yhä */
-    min-height: 118px;
-    height: auto;
-    padding: 10px;
+    height: 128.749px;
+    padding: 12px;
     flex-direction: column;
     align-items: flex-start;
     justify-content: flex-start;
-    gap: 12px;
+    gap: 16px;
     border-radius: 16px;
     border: 1px solid rgba(33, 23, 64, 0.3);
     background: var(--Secondary-colours-Light-blue, #9ecdff);
@@ -953,10 +901,10 @@
  */
 .cu-controls-search-chip-icon {
     display: block;
-    flex-shrink: 0;
+    flex: 1 1 0;
+    min-height: 0;
     align-self: stretch;
     width: 100%;
-    height: 62px;
     aspect-ratio: 73 / 61;
     box-sizing: border-box;
     background-color: transparent;
@@ -969,6 +917,7 @@
 
 .cu-controls-search-chip-label {
     display: block;
+    flex-shrink: 0;
     width: 100%;
     min-width: 0;
 }
@@ -1575,7 +1524,7 @@
     left: 0;
     right: 0;
     z-index: 10054;
-    padding: 40px 16px 12px;
+    padding: 40px max(28px, env(safe-area-inset-right, 0px)) 12px 16px;
     box-sizing: border-box;
     pointer-events: none;
 }
@@ -1626,7 +1575,7 @@
     width: 100%;
     max-width: min(560px, calc(100vw - 24px));
     margin: 0 auto;
-    padding: 104px 16px 48px;
+    padding: 104px max(28px, env(safe-area-inset-right, 0px)) 48px 16px;
     box-sizing: border-box;
 }
 

@@ -84,8 +84,8 @@
 
 .avatar-chat-close-btn {
   position: absolute;
-  top: 8px;
-  right: 8px;
+  top: 10px;
+  right: max(16px, env(safe-area-inset-right, 0px));
   width: 28px;
   height: 28px;
   border: none;
@@ -378,8 +378,9 @@ p.avatar-chat-bubble-text {
   width: 100%;
   max-width: 100%;
   box-sizing: border-box;
-  padding: 16px max(16px, env(safe-area-inset-left, 0px))
-    calc(40px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-right, 0px));
+  /* top | right | bottom | left */
+  padding: 16px max(28px, env(safe-area-inset-right, 0px))
+    calc(40px + env(safe-area-inset-bottom, 0px)) max(28px, env(safe-area-inset-left, 0px));
   border-radius: 16px 16px 0 0;
   background: rgba(234, 231, 229, 0.9);
   box-shadow:
