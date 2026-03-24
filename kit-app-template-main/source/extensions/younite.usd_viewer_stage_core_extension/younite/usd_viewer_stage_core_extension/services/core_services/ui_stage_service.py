@@ -48,23 +48,34 @@ class UiStageService:
         try:
             import carb.eventdispatcher as _ed
             import omni.kit.app as kit_app
+            import carb as _carb
 
             ed = _ed.get_eventdispatcher()
+
+            # Mark client as connected so high-frequency outbound events are gated
+            try:
+                _carb.settings.get_settings().set("/younite/client/connected", True)
+            except Exception:
+                pass
+
             # Always send current loading phase so client shows correct step (e.g. connected during setup)
             try:
                 from younite.usd_viewer_stage_core_extension.stage_loading_phase import stage_loading_phase
-                payload = {"phase": stage_loading_phase.get_phase(), "message": stage_loading_phase.get_message()}
+                phase = stage_loading_phase.get_phase()
+                message = stage_loading_phase.get_message()
+                payload = {"phase": phase, "message": message}
                 kit_app.register_event_alias(
                     __import__("carb").events.type_from_string("loading.phase"), "loading.phase"
                 )
                 ed.dispatch_event("loading.phase", payload)
+                print(f"[ui_stage] ui.ready received — dispatched loading.phase: {phase}")
             except Exception:
                 pass
             # If already initialized, send scene.loaded so client can leave loading overlay
             if not self._stage_readiness.is_initialized():
+                print("[ui_stage] ui.ready received — stage not yet initialized, skipping scene.loaded")
                 return
             import omni.usd as _omni_usd
-            import carb as _carb
 
             stage = _omni_usd.get_context().get_stage()
             scene_path = ""
@@ -73,6 +84,7 @@ class UiStageService:
                 scene_path = getattr(root, "identifier", "") or ""
             current_vt = str(_carb.settings.get_settings().get("/younite/camera/viewType") or "firstPerson")
             ed.dispatch_event("scene.loaded", {"scene": scene_path, "success": True, "viewType": current_vt})
+            print(f"[ui_stage] ui.ready received — dispatched scene.loaded (viewType={current_vt})")
         except Exception:
             pass
 

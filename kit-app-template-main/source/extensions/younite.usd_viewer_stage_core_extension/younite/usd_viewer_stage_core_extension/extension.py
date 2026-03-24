@@ -118,6 +118,7 @@ class StageCoreExtension(omni.ext.IExt):
                 s.set(self.PLAYER_READY_SETTING, False)
                 s.set(self.READY_FOR_PLAYER_SETTING, False)
                 s.set(self.APP_READY_SETTING, False)
+                s.set("/younite/client/connected", False)
         except Exception:
             pass
 

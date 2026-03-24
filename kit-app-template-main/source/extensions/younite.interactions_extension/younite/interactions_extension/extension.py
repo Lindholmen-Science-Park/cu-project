@@ -883,9 +883,16 @@ class InteractionsExtension(omni.ext.IExt):
         except Exception:
             pass
 
-        # Projectable overlays: throttled
+        # Projectable overlays: throttled; skip when no web client is connected
+        # to avoid flooding the NVST data channel with failed sends.
         if not getattr(self, "_enabled_range", True):
             return
+        try:
+            import carb.settings
+            if not carb.settings.get_settings().get("/younite/client/connected"):
+                return
+        except Exception:
+            pass
 
         now_ms = int(self._now_ms())
         try:

@@ -56,7 +56,7 @@ const getEffectiveServer = (configServer: string): string => {
 };
 
 const CONNECT_TIMEOUT_MS = 15000;
-const MAX_CONNECT_RETRIES = 1;
+const MAX_CONNECT_RETRIES = 3;
 const ORIENTATION_DEBOUNCE_MS = 500;
 
 // Compute an encoder-safe resolution that preserves the viewport's aspect ratio.
