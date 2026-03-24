@@ -178,6 +178,20 @@
     pointer-events: none;
 }
 
+/* Moden vaihto / navmesh-paistin: kääre (ei fieldset — välttää WebKit/layout-ongelmia) */
+.cu-seat-panel__body-wrap {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+    border: none;
+}
+
+.cu-seat-panel__body-wrap--locked {
+    pointer-events: none;
+}
+
 .cu-seat-panel__mode-tab:hover {
     color: rgba(53, 26, 132, 0.68);
 }
@@ -360,6 +374,13 @@
     box-shadow: 0 0 0 3px rgba(53, 26, 132, 0.12);
 }
 
+.cu-seat-panel__input:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+    background: rgba(255, 255, 255, 0.88);
+    color: rgba(53, 26, 132, 0.45);
+}
+
 .cu-seat-panel__btn-row {
     display: flex;
     gap: 10px;
@@ -456,6 +477,12 @@
     background: rgba(244, 67, 54, 0.28);
 }
 
+.cu-seat-panel__btn--stop:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
 .cu-seat-panel__btn--teleport {
     background: #fff;
     color: var(--Dark-Purple, #351a84);
@@ -521,6 +548,12 @@
 
 .cu-seat-panel__icon-btn:hover {
     background: rgba(53, 26, 132, 0.14);
+}
+
+.cu-seat-panel__icon-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    pointer-events: none;
 }
 
 .cu-seat-panel__checkbox-label {
@@ -618,6 +651,13 @@
 
 .cu-seat-panel__move-btn:active {
     transform: scale(0.99);
+}
+
+.cu-seat-panel__move-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    pointer-events: none;
+    filter: none;
 }
 
 @media (hover: hover) and (pointer: fine) {
