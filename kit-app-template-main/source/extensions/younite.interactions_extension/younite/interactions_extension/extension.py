@@ -215,6 +215,7 @@ class InteractionsExtension(omni.ext.IExt):
         from .projection_service import ProjectionService
         from .action_handler_service import ActionHandlerService
         from .spatial_trigger_service import SpatialTriggerService
+        from .approach_service import ApproachService
         from younite.messaging_core_extension.message_utils import register_outbound_events
 
         self._projection = ProjectionService()
@@ -278,6 +279,19 @@ class InteractionsExtension(omni.ext.IExt):
                 print(f"[interactions] trigger dispatch failed: {e}")
 
         self._spatial_service.on_enter(_on_trigger_entered)
+
+        def _safe_mpu():
+            try:
+                import omni.usd
+                stage = omni.usd.get_context().get_stage()
+                return self._get_stage_meters_per_unit(stage) if stage else 0.01
+            except Exception:
+                return 0.01
+
+        self._approach_service = ApproachService(
+            get_player_pos=self._get_player_world_pos,
+            get_meters_per_unit=_safe_mpu,
+        )
 
         self._subscribe_events()
         self._start_update_loop()
@@ -664,6 +678,12 @@ class InteractionsExtension(omni.ext.IExt):
                     return
 
                 try:
+                    if self._approach_service:
+                        self._approach_service.cancel()
+                except Exception:
+                    pass
+
+                try:
                     import omni.usd
                     stage = omni.usd.get_context().get_stage()
                 except Exception:
@@ -713,11 +733,37 @@ class InteractionsExtension(omni.ext.IExt):
                     except Exception:
                         actions = []
 
-                    if str(clickable.get("interactionType") or "") == "npc":
-                        click_prim = _resolve_prim_path_from_config(clickable.get("position") or {})
-                        player_pos = self._get_player_world_pos()
-                        if click_prim and player_pos:
-                            _start_rotation_toward(click_prim, player_pos)
+                    is_npc = str(clickable.get("interactionType") or "") == "npc"
+                    click_prim = _resolve_prim_path_from_config(clickable.get("position") or {})
+                    player_pos = self._get_player_world_pos()
+
+                    if is_npc and click_prim and player_pos:
+                        _start_rotation_toward(click_prim, player_pos)
+
+                    approach_cfg = clickable.get("approach")
+                    if isinstance(approach_cfg, dict) and click_prim:
+                        distance_m = float(approach_cfg.get("distanceMeters", 3.0) or 3.0)
+                        target_world = _resolve_prim_position(click_prim)
+                        if target_world and self._approach_service:
+                            _iid = interactable_id
+                            _acts = list(actions)
+                            _prim = click_prim if is_npc else None
+
+                            def _on_arrival(iid=_iid, acts=_acts, npc_prim=_prim):
+                                if npc_prim:
+                                    pp = self._get_player_world_pos()
+                                    if pp:
+                                        _start_rotation_toward(npc_prim, pp)
+                                self._action_handler.execute_onclick(
+                                    interactable_id=iid, actions=acts,
+                                )
+
+                            if self._approach_service.request(
+                                target_pos=target_world,
+                                distance_meters=distance_m,
+                                on_arrival=_on_arrival,
+                            ):
+                                return
 
                     self._action_handler.execute_onclick(interactable_id=interactable_id, actions=actions)
                     return
@@ -875,6 +921,12 @@ class InteractionsExtension(omni.ext.IExt):
     def _on_update(self, _e=None):
         _tick_rotations()
 
+        try:
+            if self._approach_service:
+                self._approach_service.update()
+        except Exception:
+            pass
+
         # Spatial triggers: every frame, no throttle
         try:
             svc = getattr(self, "_spatial_service", None)
@@ -1030,6 +1082,13 @@ class InteractionsExtension(omni.ext.IExt):
         self._stage_sub = None
         self._subs.clear()
         self._update_sub = None
+
+        try:
+            if getattr(self, "_approach_service", None):
+                self._approach_service.shutdown()
+        except Exception:
+            pass
+        self._approach_service = None
 
         try:
             if getattr(self, "_spatial_service", None):
