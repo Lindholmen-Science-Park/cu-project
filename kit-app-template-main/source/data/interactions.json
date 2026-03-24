@@ -164,12 +164,57 @@
       "interactionType": "npc",
       "category": "interactive",
       "scene": ["main_scene", "main_scene_light"],
-      "position": { "type": "xform", "primName": "Red" },
+      "position": { "type": "xform", "primName": "Red", "positionOffset": [0, 170, 0] },
       "trigger": { "type": "proximity", "radiusMeters": 10, "activation": "always" },
       "behaviors": [
         {
           "type": "projectable",
-          "ui": { "title": "Welcome to Scandinavium!", "style": "speechBubble" }
+          "ui": {
+            "title": "Welcome to Scandinavium!",
+            "style": "interactivePointer",
+            "avatarImage": "red_image.png",
+            "action": "avatarChat.open",
+            "actionPayload": {
+              "avatarId": "red",
+              "avatarName": "Red",
+              "avatarImage": "red_image.png",
+              "greeting": "Welcome to Scandinavium\nHow can I help?",
+              "quickActions": [
+                { "id": "navigate_help", "label": "How do I navigate" },
+                { "id": "horseshow_info", "label": "Tell me about Gothenburg Horseshow" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "avatar_red_welcome_bubble",
+      "label": "Red Welcome Bubble",
+      "interactionType": "npc",
+      "category": "interactive",
+      "scene": ["main_scene", "main_scene_light"],
+      "position": { "type": "xform", "primName": "Red", "positionOffset": [0, 170, 0] },
+      "trigger": { "type": "proximity", "radiusMeters": 10, "activation": "always" },
+      "behaviors": [
+        {
+          "type": "projectable",
+          "ui": {
+            "title": "Welcome to Scandinavium\nHow can I help?",
+            "style": "speechBubbleBottom",
+            "avatarImage": "red_image.png",
+            "action": "avatarChat.open",
+            "actionPayload": {
+              "avatarId": "red",
+              "avatarName": "Red",
+              "avatarImage": "red_image.png",
+              "greeting": "Welcome to Scandinavium\nHow can I help?",
+              "quickActions": [
+                { "id": "navigate_help", "label": "How do I navigate" },
+                { "id": "horseshow_info", "label": "Tell me about Gothenburg Horseshow" }
+              ]
+            }
+          }
         }
       ]
     },
@@ -194,7 +239,7 @@
                   "avatarId": "red",
                   "avatarName": "Red",
                   "avatarImage": "red_image.png",
-                  "greeting": "How can I help?",
+                  "greeting": "Welcome to Scandinavium\nHow can I help?",
                   "quickActions": [
                     { "id": "navigate_help", "label": "How do I navigate" },
                     { "id": "horseshow_info", "label": "Tell me about Gothenburg Horseshow" }

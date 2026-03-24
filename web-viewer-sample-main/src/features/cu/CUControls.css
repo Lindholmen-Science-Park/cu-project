@@ -30,18 +30,24 @@
 .cu-icon-btn,
 .cu-controls-menu-x,
 .cu-people-close-btn {
-    border-radius: 50%;
+    display: flex;
+    width: 48px;
+    height: 48px;
+    padding: 10px;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    aspect-ratio: 1 / 1;
+    border-radius: 80px;
     border: none;
     background: var(--Off-white, #f6f6f6);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+    box-shadow: 0 1px 6px 0 rgba(0, 0, 0, 0.30);
     box-sizing: border-box;
 }
 
 /* CU mode menu button */
 .cu-hamburger {
-    width: 44px;
-    height: 44px;
-    display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: center;
@@ -73,6 +79,16 @@
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 
+.cu-hamburger-icon {
+    display: block;
+    flex-shrink: 0;
+    width: 23px;
+    height: 23px;
+    object-fit: contain;
+    pointer-events: none;
+    user-select: none;
+}
+
 .cu-hamburger.open span {
     background: #1a1a1a;
 }
@@ -91,9 +107,6 @@
 
 /* Second button — sama ulkokuori kuin hamburger */
 .cu-icon-btn {
-    width: 44px;
-    height: 44px;
-    display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
@@ -222,14 +235,8 @@
     top: 40px;
     right: 16px;
     z-index: 10052;
-    width: 44px;
-    height: 44px;
     flex-shrink: 0;
     cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
     transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
@@ -252,11 +259,16 @@
 }
 
 .cu-controls-menu-x-char {
-    font-size: 34px;
+    font-size: 38px;
     line-height: 1;
     font-weight: 300;
     color: #1a1a1a;
-    transform: translateY(-1px);
+    transform: translateY(-3px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    user-select: none;
 }
 
 .cu-controls-menu-body {
@@ -1416,13 +1428,7 @@
     position: static;
     flex-shrink: 0;
     z-index: 10;
-    width: 44px;
-    height: 44px;
     cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
     transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 

@@ -366,30 +366,56 @@ class _RouteInstance:
         self,
         player_pos: Tuple[float, float, float],
         via_points: List[Tuple[float, float, float]],
+        end_pos: Optional[Tuple[float, float, float]] = None,
     ) -> List[Tuple[float, float, float]]:
         """
         Remove via_points the player has already passed so recalculation
-        doesn't route backwards.  Finds the nearest via_point and keeps it
-        plus all subsequent ones.  If the player is very close to the nearest,
-        it is also dropped (already reached).
+        doesn't route backwards.
+
+        Iterates from the front of the list and checks each waypoint with
+        a **dot-product direction test**: if the player is "ahead" of
+        ``wp[i]`` along the route direction (``wp[i] → successor``), the
+        waypoint is behind the player and is pruned.  Stops at the first
+        waypoint the player has not yet passed.
+
+        For the **last** via_point, ``end_pos`` (the final destination,
+        e.g. the seat) is used as the successor so that even the last
+        waypoint can be pruned when the player is already past it.
+
+        If the player is within ``VIA_POINT_REACHED_CM`` of the current
+        head waypoint after directional pruning, that waypoint is also
+        dropped (already reached).
         """
         if not via_points:
             return []
 
-        best_i = 0
-        best_d = self._dist_xz(player_pos, via_points[0])
-        for i in range(1, len(via_points)):
-            d = self._dist_xz(player_pos, via_points[i])
-            if d < best_d:
-                best_d = d
-                best_i = i
+        n = len(via_points)
+        prune_to = 0
 
-        if best_d < VIA_POINT_REACHED_CM and best_i < len(via_points) - 1:
-            best_i += 1
+        successors = list(via_points[1:])
+        if end_pos is not None:
+            successors.append(end_pos)
 
-        pruned = via_points[best_i:]
-        if len(pruned) < len(via_points):
-            print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] Pruned {len(via_points) - len(pruned)} passed via-points, {len(pruned)} remaining")
+        for i in range(len(successors)):
+            wp_curr = via_points[i]
+            wp_next = successors[i]
+            rdx = wp_next[0] - wp_curr[0]
+            rdz = wp_next[2] - wp_curr[2]
+            pdx = player_pos[0] - wp_curr[0]
+            pdz = player_pos[2] - wp_curr[2]
+            dot = rdx * pdx + rdz * pdz
+            if dot > 0:
+                prune_to = i + 1
+            else:
+                break
+
+        if prune_to < n:
+            if self._dist_xz(player_pos, via_points[prune_to]) < VIA_POINT_REACHED_CM:
+                prune_to += 1
+
+        pruned = via_points[prune_to:]
+        if prune_to > 0:
+            print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] Pruned {prune_to} passed via-points, {len(pruned)} remaining")
         return pruned
 
     def _compute_multi_segment(
@@ -397,14 +423,16 @@ class _RouteInstance:
         all_costs: Dict[str, float],
     ) -> Tuple[bool, List[Tuple[float, float, float]], Optional[str]]:
         """Compute a multi-segment path through via_points and concatenate."""
-        # Resolve current player position for pruning
+        # Resolve current player and end positions for pruning
         try:
             ctx = omni.usd.get_context()
             stage = ctx.get_stage()
             if stage:
                 start_pos = resolve_position(stage, self._cfg.start_ref, use_ground=self._cfg.start_use_ground)
                 player_pos = (float(start_pos[0]), float(start_pos[1]), float(start_pos[2]))
-                vps = self._prune_passed_via_points(player_pos, self._cfg.via_points)
+                end_gf = resolve_position(stage, self._cfg.end_ref, use_ground=False)
+                end_pos = (float(end_gf[0]), float(end_gf[1]), float(end_gf[2]))
+                vps = self._prune_passed_via_points(player_pos, self._cfg.via_points, end_pos)
             else:
                 vps = list(self._cfg.via_points)
         except Exception:
@@ -1271,6 +1299,7 @@ class NavMeshRouteService:
         self,
         exit_refs: List[Union[str, Tuple[float, float, float]]],
         player_ref: Any = "/World/PlayerCharacter",
+        use_waypoints: bool = False,
     ) -> List[Dict[str, Any]]:
         """Delegate to route measure service; one-shot player→exits for exit widget."""
         return compute_routes_to_exits_impl(
@@ -1279,5 +1308,6 @@ class NavMeshRouteService:
             camera_area_costs=dict(self._camera_area_costs) if self._crowd_costs_active else {},
             sound_area_costs=dict(self._sound_area_costs) if self._sound_costs_active else {},
             speed_m_per_s=DEFAULT_WALK_SPEED_M_PER_S,
+            use_waypoints=use_waypoints,
         )
 

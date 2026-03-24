@@ -143,6 +143,29 @@ class NavMeshRouteExtension(omni.ext.IExt):
                                 continue
                 return None
 
+            def _compute_poi_waypoints(start_ref, end_ref):
+                """Compute corridor waypoints for a POI route. Returns list or None."""
+                try:
+                    import omni.usd
+                    from .services.kit_services import waypoint_router
+                    from .scripts.navmesh_shortest_path import resolve_position
+                    ctx = omni.usd.get_context()
+                    stage = ctx.get_stage() if ctx else None
+                    if not stage:
+                        return []
+                    ref = start_ref if isinstance(start_ref, str) else "/World/PlayerCharacter"
+                    player_gf = resolve_position(stage, ref, use_ground=True)
+                    player_t = (float(player_gf[0]), float(player_gf[1]), float(player_gf[2]))
+                    if isinstance(end_ref, str):
+                        end_gf = resolve_position(stage, end_ref, use_ground=False)
+                        target_t = (float(end_gf[0]), float(end_gf[1]), float(end_gf[2]))
+                    else:
+                        target_t = (float(end_ref[0]), float(end_ref[1]), float(end_ref[2]))
+                    return waypoint_router.plan_route_to_position(player_t, target_t)
+                except Exception as e:
+                    print(f"[navmesh_route] POI waypoint routing failed, using direct path: {e}")
+                    return []
+
             def _on_calc(evt):
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
                 route_id = str(payload.get("routeId") or payload.get("route_id") or "default")
@@ -175,6 +198,11 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     self._svc.update_camera_area_costs_batch(camera_area_costs)
                 is_user_route = route_id not in ("player", "default")
                 auto_move = bool(payload.get("autoMove", False))
+
+                via_points = None
+                if route_id in _waypoint_route_ids:
+                    via_points = _compute_poi_waypoints(start, end)
+
                 self._svc.set_route_for_id(
                     route_id,
                     start,
@@ -187,6 +215,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     recalc_now_if_active=True,
                     face_direction=is_user_route,
                     auto_move=auto_move,
+                    via_points=via_points if via_points else None,
                 )
 
             def _on_camera_area_cost(evt):
@@ -674,11 +703,14 @@ class NavMeshRouteExtension(omni.ext.IExt):
             POI_CONFIGS = {
                 "exit": {
                     "prefix": "exit_point_",
+                    "route_id": "exit_nav",
                     "max_results": 5,
                 },
                 "restroom": {
                     "prefix": "toilet_",
+                    "route_id": "restroom_nav",
                     "max_results": 10,
+                    "use_waypoints": True,
                     "filter_prefixes": {
                         "accessible": "toilet_accessible_",
                         "men": "toilet_men_",
@@ -687,6 +719,11 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     },
                 },
             }
+
+            _waypoint_route_ids = frozenset(
+                cfg["route_id"] for cfg in POI_CONFIGS.values()
+                if cfg.get("use_waypoints") and "route_id" in cfg
+            )
 
             def _discover_pois(prefix, filter_prefixes=None, active_filters=None):
                 """Discover /World prims by name prefix, optionally filtered by sub-prefixes."""
@@ -727,7 +764,8 @@ class NavMeshRouteExtension(omni.ext.IExt):
                         cfg = POI_CONFIGS["exit"]
                         exit_refs = _discover_pois(cfg["prefix"])
                     from younite.messaging_core_extension.message_utils import dispatch_to_events2
-                    results = self._svc.compute_routes_to_exits(list(exit_refs))
+                    use_wp = POI_CONFIGS["exit"].get("use_waypoints", False)
+                    results = self._svc.compute_routes_to_exits(list(exit_refs), use_waypoints=use_wp)
                     dispatch_to_events2("navmeshRoutesToExitsResult", {"results": results[:POI_CONFIGS["exit"]["max_results"]]})
                 except Exception as e:
                     print(f"[navmesh_route] navmeshRoutesToExitsRequest failed: {e}")
@@ -758,7 +796,8 @@ class NavMeshRouteExtension(omni.ext.IExt):
                         active_filters=filters if filters else None,
                     )
                     from younite.messaging_core_extension.message_utils import dispatch_to_events2
-                    results = self._svc.compute_routes_to_exits(list(refs))
+                    use_wp = cfg.get("use_waypoints", False)
+                    results = self._svc.compute_routes_to_exits(list(refs), use_waypoints=use_wp)
                     max_results = cfg.get("max_results", 10)
                     dispatch_to_events2("navmeshRoutesToPoisResult", {
                         "poiType": poi_type, "results": results[:max_results]
