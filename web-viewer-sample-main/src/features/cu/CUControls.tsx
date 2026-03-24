@@ -28,6 +28,10 @@ interface CUControlsProps {
     onSearchChipNavigate?: (intent: CUControlsSearchChipIntent) => void;
     /** Explore quick action: parent can jump camera/player to default explore point */
     onExploreClick?: () => void;
+    /** True when the user has an ongoing AI conversation for the search avatar */
+    hasActiveConversation?: boolean;
+    /** Opens the full AI chat overlay */
+    onOpenChat?: () => void;
 }
 
 type WeatherOption = 'sun' | 'rain' | 'fog';
@@ -274,6 +278,8 @@ const CUControls: React.FC<CUControlsProps> = ({
     isViewer,
     onSearchChipNavigate,
     onExploreClick,
+    hasActiveConversation = false,
+    onOpenChat,
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isPeopleOpen, setIsPeopleOpen] = useState(false);
@@ -892,44 +898,63 @@ const CUControls: React.FC<CUControlsProps> = ({
                                     </div>
                                     <div className="cu-controls-search-assistant-row">
                                         <blockquote className="cu-controls-search-assistant-bubble">
-                                            <p className="cu-controls-search-assistant-bubble-text">
-                                                {SEARCH_ASSISTANT_MESSAGE}
-                                            </p>
-                                            <button
-                                                type="button"
-                                                className={`cu-controls-search-assistant-voice${
-                                                    isSearchAssistantSpeaking
-                                                        ? ' cu-controls-search-assistant-voice--playing'
-                                                        : ''
-                                                }`}
-                                                title={
-                                                    isSearchAssistantSpeaking
-                                                        ? 'Playing message'
-                                                        : 'Play message'
-                                                }
-                                                aria-label={
-                                                    isSearchAssistantSpeaking
-                                                        ? 'Message is playing'
-                                                        : `Play message: ${SEARCH_ASSISTANT_MESSAGE}`
-                                                }
-                                                aria-busy={isSearchAssistantSpeaking}
-                                                disabled={isSearchAssistantSpeaking}
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    playSearchAssistantMessage();
-                                                }}
-                                            >
-                                                <span className="cu-controls-search-assistant-voice-icon" aria-hidden>
-                                                    <img
-                                                        src={speakerSimpleHighSvg}
-                                                        alt=""
-                                                        width={17}
-                                                        height={17}
-                                                        draggable={false}
-                                                        className="cu-controls-search-assistant-voice-img"
-                                                    />
-                                                </span>
-                                            </button>
+                                            <div className="cu-controls-search-assistant-bubble-head">
+                                                <p className="cu-controls-search-assistant-bubble-text">
+                                                    {hasActiveConversation
+                                                        ? 'Should we continue our conversation?'
+                                                        : SEARCH_ASSISTANT_MESSAGE}
+                                                </p>
+                                                <button
+                                                    type="button"
+                                                    className={`cu-controls-search-assistant-voice${
+                                                        isSearchAssistantSpeaking
+                                                            ? ' cu-controls-search-assistant-voice--playing'
+                                                            : ''
+                                                    }`}
+                                                    title={
+                                                        isSearchAssistantSpeaking
+                                                            ? 'Playing message'
+                                                            : 'Play message'
+                                                    }
+                                                    aria-label={
+                                                        isSearchAssistantSpeaking
+                                                            ? 'Message is playing'
+                                                            : `Play message: ${SEARCH_ASSISTANT_MESSAGE}`
+                                                    }
+                                                    aria-busy={isSearchAssistantSpeaking}
+                                                    disabled={isSearchAssistantSpeaking}
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        playSearchAssistantMessage();
+                                                    }}
+                                                >
+                                                    <span className="cu-controls-search-assistant-voice-icon" aria-hidden>
+                                                        <img
+                                                            src={speakerSimpleHighSvg}
+                                                            alt=""
+                                                            width={17}
+                                                            height={17}
+                                                            draggable={false}
+                                                            className="cu-controls-search-assistant-voice-img"
+                                                        />
+                                                    </span>
+                                                </button>
+                                            </div>
+                                            {onOpenChat && (
+                                                <button
+                                                    type="button"
+                                                    className="cu-controls-search-open-chat-btn"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        onOpenChat();
+                                                    }}
+                                                >
+                                                    <svg width={14} height={14} viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
+                                                        <path d="M12.25 7.4375C12.2515 8.19498 12.0614 8.94075 11.6969 9.60625C11.2629 10.4009 10.6136 11.0583 9.82426 11.5022C9.03491 11.946 8.13671 12.1585 7.23125 12.1156C6.44386 12.0804 5.67505 11.8598 4.98438 11.4709L1.75 12.25L2.52906 9.01562C2.14025 8.32495 1.91961 7.55614 1.88438 6.76875C1.84147 5.86329 2.054 4.96509 2.49783 4.17574C2.94165 3.3864 3.59906 2.73709 4.39375 2.30312C5.05925 1.93862 5.80502 1.74845 6.5625 1.75H6.82812C7.99896 1.81428 9.10613 2.2981 9.941 3.109C10.7759 3.91994 11.2857 5.01354 11.375 6.17188V6.4375C11.3773 6.77032 11.3389 7.10222 11.2609 7.42563" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" />
+                                                    </svg>
+                                                    Open chat
+                                                </button>
+                                            )}
                                         </blockquote>
                                     </div>
                                 </div>

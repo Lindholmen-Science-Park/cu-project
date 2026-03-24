@@ -304,7 +304,7 @@ export const InteractionBoxesOverlay: React.FC<{
         const severity = (ui.severity || 'info') as string;
         const style = (ui.style || 'infoCard') as string;
         return {
-          key: it.path || it.id,
+          key: it.id,
           x,
           y,
           id: it.id,

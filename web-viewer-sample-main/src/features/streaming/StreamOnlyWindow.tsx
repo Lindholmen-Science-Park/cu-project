@@ -40,8 +40,9 @@ import { useEnvironmentHandlers } from './hooks/useEnvironmentHandlers';
 import { useControlHandlers } from './hooks/useControlHandlers';
 import { useJoystickHandlers } from './hooks/useJoystickHandlers';
 import { useInteractionActions } from './hooks/useInteractionActions';
+import { useConversationStore } from './hooks/useConversationStore';
 import AvatarChatOverlay from '../ui/avatarChat/AvatarChatOverlay';
-import type { AvatarChatConfig, AvatarChatMessage } from '../ui/avatarChat/AvatarChatOverlay';
+import type { AvatarChatConfig } from '../ui/avatarChat/AvatarChatOverlay';
 import VideoPlayerOverlay from '../ui/videoPlayer/VideoPlayerOverlay';
 import WelcomeAvatarOverlay from '../ui/welcomeAvatar/WelcomeAvatarOverlay';
 import CUControls from '../cu/CUControls';
@@ -125,14 +126,16 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             };
             ctrl.setAvatarChatConfig(config);
             ctrl.setAvatarChatOpen(true);
+            setChatOpenSource('npc');
         });
         return () => { interactionActions.unregister('avatarChat.open'); };
     }, [interactionActions, ctrl.setAvatarChatConfig, ctrl.setAvatarChatOpen]);
 
-    // ── Avatar agent chat state (messages from Kit AI agent) ──
-    const [avatarAgentMessages, setAvatarAgentMessages] = useState<AvatarChatMessage[]>([]);
+    // ── Avatar agent chat — per-avatar conversation store ──
+    const conversation = useConversationStore();
     const [avatarAgentTyping, setAvatarAgentTyping] = useState(false);
     const avatarAgentHandlerRegistered = useRef(false);
+    const [chatOpenSource, setChatOpenSource] = useState<'npc' | 'search' | null>(null);
 
     // Request video catalog from Kit once the scene is loaded
     useEffect(() => {
@@ -179,6 +182,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const handleWelcomeAvatarPress = useCallback(() => {
         ctrl.setAvatarChatConfig(WELCOME_AVATAR_CHAT_CONFIG);
         ctrl.setAvatarChatOpen(true);
+        setChatOpenSource('npc');
     }, [ctrl.setAvatarChatConfig, ctrl.setAvatarChatOpen]);
 
     // ── Custom event handler (dispatches Kit events to all state setters) ──
@@ -251,6 +255,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         const handler = (evt: any) => {
             if (!evt?.event_type) return;
             const p = evt.payload || evt;
+            const avatarId = p.avatarId ?? p.avatar_id ?? 'default';
 
             if (evt.event_type === 'ai.agent.typing') {
                 setAvatarAgentTyping(true);
@@ -260,24 +265,16 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 setAvatarAgentTyping(false);
                 const text = p.text ?? '';
                 if (text) {
-                    setAvatarAgentMessages(prev => [...prev, { role: 'assistant', text }]);
+                    conversation.addMessage(avatarId, { role: 'assistant', text });
                 }
             } else if (evt.event_type === 'ai.agent.error') {
                 setAvatarAgentTyping(false);
                 const text = p.text ?? 'Something went wrong. Please try again.';
-                setAvatarAgentMessages(prev => [...prev, { role: 'assistant', text, isError: true }]);
+                conversation.addMessage(avatarId, { role: 'assistant', text, isError: true });
             }
         };
         combinedHandleCustomEvent(handler);
-    }, [combinedHandleCustomEvent]);
-
-    // Clear agent messages when avatar chat closes or avatar changes
-    useEffect(() => {
-        if (!ctrl.avatarChatOpen) {
-            setAvatarAgentMessages([]);
-            setAvatarAgentTyping(false);
-        }
-    }, [ctrl.avatarChatOpen, ctrl.avatarChatConfig?.avatarId]);
+    }, [combinedHandleCustomEvent, conversation]);
 
     // Clear child event handlers on retry (remount)
     const retryConnection = useCallback(() => {
@@ -506,7 +503,14 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 {ctrl.avatarChatOpen && ctrl.avatarChatConfig && (
                     <AvatarChatOverlay
                         config={ctrl.avatarChatConfig}
-                        onClose={() => ctrl.setAvatarChatOpen(false)}
+                        onClose={() => {
+                            ctrl.setAvatarChatOpen(false);
+                            setChatOpenSource(null);
+                        }}
+                        onBack={chatOpenSource === 'search' ? () => {
+                            ctrl.setAvatarChatOpen(false);
+                            setChatOpenSource(null);
+                        } : undefined}
                         onSend={(text) => {
                             if ((window as any).sendCustomMessage) {
                                 (window as any).sendCustomMessage('ai.agent.request', {
@@ -525,8 +529,10 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                                 });
                             }
                         }}
-                        externalMessages={avatarAgentMessages}
+                        messages={conversation.getMessages(ctrl.avatarChatConfig.avatarId)}
+                        onUserMessage={(msg) => conversation.addMessage(ctrl.avatarChatConfig!.avatarId, msg)}
                         typing={avatarAgentTyping}
+                        hideBackdrop={chatOpenSource === 'search'}
                     />
                 )}
 
@@ -690,8 +696,10 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     </>
                 )}
 
-                {/* CU-mode: design-oriented hamburger (top-right) */}
-                {appMode === 'cu' && !ctrl.avatarChatOpen && (
+                {/* CU-mode: design-oriented hamburger (top-right).
+                   Stay mounted when chat is opened from search so the search view
+                   remains visible behind the chat overlay (no blink on back). */}
+                {appMode === 'cu' && (!ctrl.avatarChatOpen || chatOpenSource === 'search') && (
                     <CUControls
                         isVisible={stream.streamReady}
                         isViewer={isViewer}
@@ -716,22 +724,31 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                                 nav.handlePreferQuietAreas();
                             }
                         }}
+                        hasActiveConversation={conversation.hasConversation(WELCOME_AVATAR_CHAT_CONFIG.avatarId)}
+                        onOpenChat={() => {
+                            ctrl.setAvatarChatConfig(WELCOME_AVATAR_CHAT_CONFIG);
+                            ctrl.setAvatarChatOpen(true);
+                            setChatOpenSource('search');
+                        }}
                     />
                 )}
 
-                {/* Avatar chat open: replace menu controls with single close button */}
-                {ctrl.avatarChatOpen && stream.streamReady && (
+                {/* Avatar chat open: replace menu controls with single close button (hidden when opened from search — back arrow handles that) */}
+                {ctrl.avatarChatOpen && stream.streamReady && chatOpenSource !== 'search' && (
                     <button
                         type="button"
                         className="cu-controls-menu-x"
-                        onClick={() => ctrl.setAvatarChatOpen(false)}
+                        onClick={() => {
+                            ctrl.setAvatarChatOpen(false);
+                            setChatOpenSource(null);
+                        }}
                         aria-label="Close chat"
                         title="Close chat"
                         style={{
                             position: 'fixed',
                             top: 40,
                             right: 16,
-                            zIndex: 10052,
+                            zIndex: 2010,
                         }}
                     >
                         <span className="cu-controls-menu-x-char" aria-hidden="true">×</span>

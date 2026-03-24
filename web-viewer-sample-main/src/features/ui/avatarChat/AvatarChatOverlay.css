@@ -23,6 +23,41 @@
   pointer-events: none;
 }
 
+/* ── Back button (search → chat navigation) ── */
+
+/* When layered above CUControls (search → chat), raise the container */
+.avatar-chat-container--above-controls {
+  z-index: 10060;
+}
+
+.avatar-chat-back-btn {
+  position: fixed;
+  top: 40px;
+  left: 16px;
+  z-index: 10062;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: none;
+  background: #DCFF7D;
+  color: #1e1b4b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  transition: background 0.15s ease, transform 0.1s ease;
+  padding: 0;
+}
+
+.avatar-chat-back-btn:hover {
+  background: #d0f060;
+}
+
+.avatar-chat-back-btn:active {
+  transform: scale(0.93);
+}
+
 /* Koko chat-lehti: klikit eivät sulje taustaa; dock täysleveä */
 .avatar-chat-sheet {
   display: flex;

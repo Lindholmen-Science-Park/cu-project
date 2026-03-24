@@ -86,26 +86,34 @@ export interface AvatarChatConfig {
 interface AvatarChatOverlayProps {
     config: AvatarChatConfig;
     onClose: () => void;
+    onBack?: () => void;
     onSend?: (text: string) => void;
     onQuickAction?: (actionId: string) => void;
-    externalMessages?: AvatarChatMessage[];
+    /** Full message list managed by the parent conversation store. */
+    messages?: AvatarChatMessage[];
+    /** Called when the user adds a message (typed or quick action). */
+    onUserMessage?: (msg: AvatarChatMessage) => void;
     typing?: boolean;
+    /** When true, the frosted backdrop is not rendered (parent already provides one). */
+    hideBackdrop?: boolean;
 }
 
 const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
     config,
     onClose,
+    onBack,
     onSend,
     onQuickAction,
-    externalMessages,
+    messages: externalMessages,
+    onUserMessage,
+    hideBackdrop = false,
     typing = false,
 }) => {
-    const [messages, setMessages] = useState<AvatarChatMessage[]>([]);
     const [input, setInput] = useState('');
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
     const sheetRef = useRef<HTMLDivElement>(null);
-    const prevExternalLenRef = useRef(0);
+    const greetingSeeded = useRef(false);
     const avatarFocusRef = useRef<HTMLImageElement>(null);
     const avatarChatVoiceRef = useRef<SpeechSynthesisVoice | null>(null);
     const [ttsPlayingMessageIndex, setTtsPlayingMessageIndex] = useState<number | null>(null);
@@ -119,26 +127,20 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
         return text;
     })();
 
+    // Seed the greeting into the store if this avatar has no messages yet.
     useEffect(() => {
-        setMessages([{
-            role: 'assistant',
-            text: normalizedGreeting,
-            quickActions: config.quickActions,
-        }]);
-        prevExternalLenRef.current = 0;
-    }, [normalizedGreeting, config.quickActions]);
-
-    // Append new external messages (AI responses/errors) into the
-    // single chronological list so they appear right after the user's question.
-    useEffect(() => {
-        const ext = externalMessages || [];
-        const prevLen = prevExternalLenRef.current;
-        if (ext.length > prevLen) {
-            const newEntries = ext.slice(prevLen);
-            setMessages(prev => [...prev, ...newEntries]);
-            prevExternalLenRef.current = ext.length;
+        if (greetingSeeded.current) return;
+        if (!externalMessages || externalMessages.length === 0) {
+            greetingSeeded.current = true;
+            onUserMessage?.({
+                role: 'assistant',
+                text: normalizedGreeting,
+                quickActions: config.quickActions,
+            });
         }
-    }, [externalMessages]);
+    }, [externalMessages, normalizedGreeting, config.quickActions, onUserMessage]);
+
+    const messages = externalMessages ?? [];
 
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -167,13 +169,15 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
         };
     }, []);
 
+    const handleDismiss = onBack ?? onClose;
+
     useEffect(() => {
         const onKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose();
+            if (e.key === 'Escape') handleDismiss();
         };
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
-    }, [onClose]);
+    }, [handleDismiss]);
 
     useEffect(() => {
         if (typeof window === 'undefined' || !window.speechSynthesis) return;
@@ -199,7 +203,7 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
     const handleSend = () => {
         const text = input.trim();
         if (!text) return;
-        setMessages(prev => [...prev, { role: 'user', text }]);
+        onUserMessage?.({ role: 'user', text });
         setInput('');
         onSend?.(text);
         inputRef.current?.focus();
@@ -208,7 +212,7 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
     const canSend = input.trim().length > 0;
 
     const handleQuickAction = (actionId: string, label: string) => {
-        setMessages(prev => [...prev, { role: 'user', text: label }]);
+        onUserMessage?.({ role: 'user', text: label });
         onQuickAction?.(actionId);
     };
 
@@ -268,8 +272,21 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
 
     return (
         <>
-            <div className="avatar-chat-backdrop" onClick={handleBackdropClick} />
-            <div className="avatar-chat-container" onClick={handleBackdropClick}>
+            {!hideBackdrop && <div className="avatar-chat-backdrop" onClick={handleBackdropClick} />}
+            {onBack && (
+                <button
+                    type="button"
+                    className="avatar-chat-back-btn"
+                    onClick={onBack}
+                    aria-label="Back to search"
+                    title="Back"
+                >
+                    <svg width={18} height={18} viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
+                        <path d="M11.25 4.5L6.75 9L11.25 13.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                </button>
+            )}
+            <div className={`avatar-chat-container${hideBackdrop ? ' avatar-chat-container--above-controls' : ''}`} onClick={handleBackdropClick}>
                 <div
                     ref={sheetRef}
                     className="avatar-chat-sheet"
