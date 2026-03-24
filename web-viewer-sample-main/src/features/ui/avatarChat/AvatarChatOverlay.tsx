@@ -72,6 +72,7 @@ export interface AvatarChatMessage {
     role: 'user' | 'assistant';
     text: string;
     quickActions?: QuickAction[];
+    isError?: boolean;
 }
 
 export interface AvatarChatConfig {
@@ -87,6 +88,8 @@ interface AvatarChatOverlayProps {
     onClose: () => void;
     onSend?: (text: string) => void;
     onQuickAction?: (actionId: string) => void;
+    externalMessages?: AvatarChatMessage[];
+    typing?: boolean;
 }
 
 const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
@@ -94,12 +97,15 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
     onClose,
     onSend,
     onQuickAction,
+    externalMessages,
+    typing = false,
 }) => {
     const [messages, setMessages] = useState<AvatarChatMessage[]>([]);
     const [input, setInput] = useState('');
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
     const sheetRef = useRef<HTMLDivElement>(null);
+    const prevExternalLenRef = useRef(0);
     const avatarFocusRef = useRef<HTMLImageElement>(null);
     const avatarChatVoiceRef = useRef<SpeechSynthesisVoice | null>(null);
     const [ttsPlayingMessageIndex, setTtsPlayingMessageIndex] = useState<number | null>(null);
@@ -119,11 +125,24 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
             text: normalizedGreeting,
             quickActions: config.quickActions,
         }]);
+        prevExternalLenRef.current = 0;
     }, [normalizedGreeting, config.quickActions]);
+
+    // Append new external messages (AI responses/errors) into the
+    // single chronological list so they appear right after the user's question.
+    useEffect(() => {
+        const ext = externalMessages || [];
+        const prevLen = prevExternalLenRef.current;
+        if (ext.length > prevLen) {
+            const newEntries = ext.slice(prevLen);
+            setMessages(prev => [...prev, ...newEntries]);
+            prevExternalLenRef.current = ext.length;
+        }
+    }, [externalMessages]);
 
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }, [messages]);
+    }, [messages, typing]);
 
     useEffect(() => {
         // Opening focus: avatar first (requested UX), then sheet/input fallback.
@@ -275,25 +294,27 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
                                         <div className="avatar-chat-portrait-spacer" />
                                     ) : null}
                                     <div className="avatar-chat-msg-body">
-                                        <div className="avatar-chat-bubble">
+                                        <div className={`avatar-chat-bubble${m.isError ? ' avatar-chat-bubble--error' : ''}`}>
                                             {m.role === 'assistant' ? (
                                                 <>
                                                     <div className="avatar-chat-bubble-head">
                                                         <p className="avatar-chat-bubble-text">{m.text}</p>
-                                                        <button
-                                                            type="button"
-                                                            className={`avatar-chat-speaker ${
-                                                                ttsPlayingMessageIndex === i
-                                                                    ? 'avatar-chat-speaker--playing'
-                                                                    : ''
-                                                            }`}
-                                                            title="Listen"
-                                                            aria-label="Listen"
-                                                            aria-pressed={ttsPlayingMessageIndex === i}
-                                                            onClick={() => handleListenClick(m.text, i)}
-                                                        >
-                                                            <AvatarChatSpeakerIcon />
-                                                        </button>
+                                                        {!m.isError && (
+                                                            <button
+                                                                type="button"
+                                                                className={`avatar-chat-speaker ${
+                                                                    ttsPlayingMessageIndex === i
+                                                                        ? 'avatar-chat-speaker--playing'
+                                                                        : ''
+                                                                }`}
+                                                                title="Listen"
+                                                                aria-label="Listen"
+                                                                aria-pressed={ttsPlayingMessageIndex === i}
+                                                                onClick={() => handleListenClick(m.text, i)}
+                                                            >
+                                                                <AvatarChatSpeakerIcon />
+                                                            </button>
+                                                        )}
                                                     </div>
                                                     {m.quickActions && m.quickActions.length > 0 ? (
                                                         <div className="avatar-chat-actions avatar-chat-actions--in-bubble">
@@ -321,6 +342,22 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
                                     </div>
                                 </div>
                             ))}
+                            {typing && (
+                                <div className="avatar-chat-msg assistant">
+                                    {avatarImgUrl ? (
+                                        <img src={avatarImgUrl} alt={config.avatarName} className="avatar-chat-portrait" />
+                                    ) : (
+                                        <div className="avatar-chat-portrait-spacer" />
+                                    )}
+                                    <div className="avatar-chat-msg-body">
+                                        <div className="avatar-chat-bubble avatar-chat-bubble--typing">
+                                            <span className="avatar-chat-typing-dot" />
+                                            <span className="avatar-chat-typing-dot" />
+                                            <span className="avatar-chat-typing-dot" />
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
                             <div ref={messagesEndRef} />
                         </div>
                     </div>

@@ -9,7 +9,7 @@
  * without an express license agreement from NVIDIA CORPORATION or
  * its affiliates is strictly prohibited.
  */
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 
 import AppStream from './AppStream';
 import { AppProps } from './Window';
@@ -41,7 +41,7 @@ import { useControlHandlers } from './hooks/useControlHandlers';
 import { useJoystickHandlers } from './hooks/useJoystickHandlers';
 import { useInteractionActions } from './hooks/useInteractionActions';
 import AvatarChatOverlay from '../ui/avatarChat/AvatarChatOverlay';
-import type { AvatarChatConfig } from '../ui/avatarChat/AvatarChatOverlay';
+import type { AvatarChatConfig, AvatarChatMessage } from '../ui/avatarChat/AvatarChatOverlay';
 import VideoPlayerOverlay from '../ui/videoPlayer/VideoPlayerOverlay';
 import WelcomeAvatarOverlay from '../ui/welcomeAvatar/WelcomeAvatarOverlay';
 import CUControls from '../cu/CUControls';
@@ -128,6 +128,11 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         });
         return () => { interactionActions.unregister('avatarChat.open'); };
     }, [interactionActions, ctrl.setAvatarChatConfig, ctrl.setAvatarChatOpen]);
+
+    // ── Avatar agent chat state (messages from Kit AI agent) ──
+    const [avatarAgentMessages, setAvatarAgentMessages] = useState<AvatarChatMessage[]>([]);
+    const [avatarAgentTyping, setAvatarAgentTyping] = useState(false);
+    const avatarAgentHandlerRegistered = useRef(false);
 
     // Request video catalog from Kit once the scene is loaded
     useEffect(() => {
@@ -237,6 +242,42 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         () => events.createCombinedHandler(stream.processSceneEvent),
         [events, stream.processSceneEvent],
     );
+
+    // Register a child event handler for ai.agent.* events
+    useEffect(() => {
+        if (avatarAgentHandlerRegistered.current) return;
+        avatarAgentHandlerRegistered.current = true;
+
+        const handler = (evt: any) => {
+            if (!evt?.event_type) return;
+            const p = evt.payload || evt;
+
+            if (evt.event_type === 'ai.agent.typing') {
+                setAvatarAgentTyping(true);
+            } else if (evt.event_type === 'ai.agent.done') {
+                setAvatarAgentTyping(false);
+            } else if (evt.event_type === 'ai.agent.response') {
+                setAvatarAgentTyping(false);
+                const text = p.text ?? '';
+                if (text) {
+                    setAvatarAgentMessages(prev => [...prev, { role: 'assistant', text }]);
+                }
+            } else if (evt.event_type === 'ai.agent.error') {
+                setAvatarAgentTyping(false);
+                const text = p.text ?? 'Something went wrong. Please try again.';
+                setAvatarAgentMessages(prev => [...prev, { role: 'assistant', text, isError: true }]);
+            }
+        };
+        combinedHandleCustomEvent(handler);
+    }, [combinedHandleCustomEvent]);
+
+    // Clear agent messages when avatar chat closes or avatar changes
+    useEffect(() => {
+        if (!ctrl.avatarChatOpen) {
+            setAvatarAgentMessages([]);
+            setAvatarAgentTyping(false);
+        }
+    }, [ctrl.avatarChatOpen, ctrl.avatarChatConfig?.avatarId]);
 
     // Clear child event handlers on retry (remount)
     const retryConnection = useCallback(() => {
@@ -467,11 +508,25 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                         config={ctrl.avatarChatConfig}
                         onClose={() => ctrl.setAvatarChatOpen(false)}
                         onSend={(text) => {
-                            console.log(`[AvatarChat] User sent: ${text}`);
+                            if ((window as any).sendCustomMessage) {
+                                (window as any).sendCustomMessage('ai.agent.request', {
+                                    text,
+                                    avatarId: ctrl.avatarChatConfig!.avatarId,
+                                });
+                            }
                         }}
                         onQuickAction={(actionId) => {
-                            console.log(`[AvatarChat] Quick action: ${actionId}`);
+                            const action = ctrl.avatarChatConfig!.quickActions?.find(a => a.id === actionId);
+                            if ((window as any).sendCustomMessage) {
+                                (window as any).sendCustomMessage('ai.agent.request', {
+                                    text: action?.label ?? actionId,
+                                    avatarId: ctrl.avatarChatConfig!.avatarId,
+                                    quickActionId: actionId,
+                                });
+                            }
                         }}
+                        externalMessages={avatarAgentMessages}
+                        typing={avatarAgentTyping}
                     />
                 )}
 

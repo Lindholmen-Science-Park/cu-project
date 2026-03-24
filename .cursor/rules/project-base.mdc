@@ -34,6 +34,7 @@ alwaysApply: true
 - **Camera placement, runtime camera creation, FPS free-look, lens control** → `.cursor/rules/topics/camera-placement.mdc` — lives in `younite.camera_placement_extension`; session-layer cameras with visual markers; hand-built GfMatrix4d rotation (no Euler ops); lens presets; input isolation while viewing.
 - **Stadium LOD management, variant-set structure, light/full switching, PointInstancer ghost issue** → `.cursor/rules/topics/lod-management.mdc` — lives in `younite.lod_management_extension`; USD variant set with light overrides; manual toggle + auto-camera switching (disabled by default); known Hydra PointInstancer ghost issue.
 - **Streaming Kit profiles, dev vs prod extension separation, adding new extensions** → `.cursor/rules/topics/streaming-profiles.mdc` — base (= production) + dev thin layer; new extensions default to dev; promotion to production requires user confirmation.
+- **AI Agent extension, external API chat, per-avatar sessions, credentials, error handling** → `.cursor/rules/topics/ai-agent.mdc` — lives in `younite.ai_agent_extension`; HTTP Basic Auth to Citiverse API; per-avatar `SessionManager`; `.env` credentials; `AvatarChatOverlay` frontend; separate from Ollama-based `younite.ai_chat_extension`.
 
 ---
 

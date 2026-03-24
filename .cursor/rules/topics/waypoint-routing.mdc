@@ -4,7 +4,7 @@ description: Corridor waypoint routing — nav_waypoint_* graph (entrance + ring
 
 # Corridor Waypoint Routing
 
-**Corridor waypoints** (`nav_waypoint_*` Xform prims) are **authoring-time graph nodes** used to steer **seat navigation** through a predictable corridor ring (and upper-level branches). They are **not** the same thing as the **NavMesh polyline waypoints** sent to the web / auto-mover; those are produced by `calculate_path_points` per leg and post-processed (see `.cursor/rules/topics/navmesh-path-refinement.mdc`).
+**Corridor waypoints** (`nav_waypoint_*` Xform prims) are **authoring-time graph nodes** used to steer **seat and restroom navigation** through a predictable corridor ring (and upper-level branches). They are **not** the same thing as the **NavMesh polyline waypoints** sent to the web / auto-mover; those are produced by `calculate_path_points` per leg and post-processed (see `.cursor/rules/topics/navmesh-path-refinement.mdc`).
 
 The graph reduces “wall hugging” and wrong-side-of-building starts by **forcing intermediate via-points** (ring + staircase chain). It does **not** replace NavMesh pathfinding — each leg is still a **shortest path on the baked mesh**.
 
@@ -86,36 +86,46 @@ Defined in `UPPER_SECTION_BRANCH` dict and `_BRANCH_OFF_RING` set in `waypoint_r
 ## Architecture
 
 ```
-[SeatNavigateWidget]
-  useWaypoints checkbox (default: checked)
-        │
-  buildQuery() → SeatQuery { section, row, seat, useWaypoints }
-        │
-  handleSeatNavigate → sendMessage('seatNavigate', { section, row, seat, useWaypoints? })
-        │
-[Kit: extension.py _on_seat_navigate]
-  ├─ if useWaypoints && section:
-  │    waypoint_router.plan_route(player_pos, seat_pos, section) → via_points[]
-  └─ set_route_for_id(..., via_points=...)
-        │
-[navmesh_route_service.py]
-  RouteConfig.via_points stores the waypoint list
-  ├─ _compute_multi_segment(): builds legs [start→wp1, wp1→wp2, …, wpN→seat],
-  │   calls calculate_path_points per leg, concatenates
-  ├─ _prune_passed_via_points(end_pos): during periodic recalc, drops
-  │   waypoints the player has already passed (dot-product direction test;
-  │   end_pos used as successor for the last waypoint so it can be pruned)
-  └─ set_route_for_id(): via_points=None inherits from existing route
-     (preserves waypoints when auto-move recalculates)
+[SeatNavigateWidget]                         [Any POI widget]
+  useWaypoints checkbox                        (waypoints via POI_CONFIGS)
+        │                                            │
+  handleSeatNavigate                          handlePoiClick
+  → sendMessage('seatNavigate', ...)          → sendMessage('navmeshRouteCalculate',
+        │                                       { routeId: '<poiType>_nav', ... })
+        │                                            │
+[Kit: _on_seat_navigate]                     [Kit: _on_calc]
+  ├─ plan_route(section) → via_points[]        ├─ if routeId in _waypoint_route_ids:
+  └─ set_route_for_id(via_points=...)          │    _compute_poi_waypoints() → via_points[]
+                                               └─ set_route_for_id(via_points=...)
+        │                                            │
+        └─────────── both flow into ────────────────┘
+                          │
+                [navmesh_route_service.py]
+                  RouteConfig.via_points stores the waypoint list
+                  ├─ _compute_multi_segment(): builds legs, concatenates
+                  ├─ _prune_passed_via_points(end_pos): drops passed waypoints
+                  └─ set_route_for_id(): via_points=None inherits
+
+[POI distance estimation]
+  _on_routes_to_pois_request → compute_routes_to_exits(use_waypoints=cfg flag)
+    → plan_route_to_position per target → _measure_multi_segment per route
+
+  _waypoint_route_ids is derived from POI_CONFIGS at startup:
+    any config with "use_waypoints": True and a "route_id" gets its
+    route_id added to the set.
 ```
 
 ## Key files
 
 | File | Role |
 |---|---|
-| `waypoint_router.py` | Three-tier graph (entrance + ring + branches), `plan_route()` |
+| `waypoint_router.py` | Three-tier graph (entrance + ring + branches), `plan_route()`, `plan_route_to_position()` |
+| `route_measure_service.py` | `_measure_multi_segment()` for waypoint-based distance estimation |
 | `navmesh_route_service.py` | Multi-segment execution, via-point pruning, via-point inheritance |
 | `extension.py` (`_on_seat_navigate`) | Reads `useWaypoints` + `section`, calls `plan_route`, passes `via_points` to route service |
+| `extension.py` (`_on_calc`) | For any route_id in `_waypoint_route_ids`, calls `_compute_poi_waypoints` to compute waypoints |
+| `extension.py` (`POI_CONFIGS`) | Data-driven config per POI type: `"use_waypoints"`, `"route_id"`, `"prefix"`, `"max_results"` |
+| `extension.py` (`_compute_poi_waypoints`) | Shared helper: resolves positions and calls `plan_route_to_position` |
 | `SeatNavigateWidget.tsx` | "Use corridor waypoints" checkbox, `SeatQuery.useWaypoints` |
 | `useNavigationHandlers.ts` | Passes `useWaypoints: false` in `seatNavigate` payload when unchecked |
 | `nav_waypoints_layer.usda` | USD sublayer with all `nav_waypoint_*` prims |
@@ -130,7 +140,8 @@ Defined in `UPPER_SECTION_BRANCH` dict and `_BRANCH_OFF_RING` set in `waypoint_r
 - **`_ring_travel_distance(ring, from_idx, to_idx)`** — sum of XZ distances between consecutive waypoints along the shorter ring traversal.
 - **`_exit_index_for_section(ring, section, all_wps)`** — for upper sections, finds the nearest ring waypoint to the staircase access point (dynamically by position); for ring sections, returns the index of `nav_waypoint_{section}`.
 - **`_ring_path(ring_len, from_idx, to_idx)`** — returns the shorter traversal (CW or CCW) around the ring.
-- **`plan_route(player_pos, seat_pos, section)`** — main entry point; calls `_pick_start_point`, builds ring path, optimises exit ±1 for upper sections, appends branch chain. Before returning, applies the **ring-entry shortcut**: if the seat is XZ-closer than the first via-point, returns `[]` (direct NavMesh routing). Returns ordered via-point positions.
+- **`plan_route_to_position(player_pos, target_pos)`** — generic entry point for non-seat POIs (restrooms, exits). Ring exit is the nearest ring waypoint to `target_pos`. No section letter or branch chains. Applies the same ring-entry shortcut check. Used by `_on_calc` for `restroom_nav` and by `compute_routes_to_exits` for waypoint-based distance estimation.
+- **`plan_route(player_pos, seat_pos, section)`** — seat-specific entry point; calls `_pick_start_point`, builds ring path, optimises exit ±1 for upper sections, appends branch chain. Before returning, applies the **ring-entry shortcut**: if the seat is XZ-closer than the first via-point, returns `[]` (direct NavMesh routing). Returns ordered via-point positions.
 
 ## navmesh_route_service.py via-point handling
 
@@ -155,7 +166,7 @@ Defined in `UPPER_SECTION_BRANCH` dict and `_BRANCH_OFF_RING` set in `waypoint_r
 ## "Use waypoints" toggle
 
 - **Default**: enabled (checked)
-- **Scope**: seat navigation only (does not affect point-and-click, exit routes, restroom routes, or spot navigation)
+- **Scope**: seat navigation has an explicit toggle. Restroom navigation always uses waypoints (configured via `POI_CONFIGS["restroom"]["use_waypoints"]`). Exit routes, point-and-click, and spot navigation do not use waypoints.
 - **When disabled**: `useWaypoints: false` is sent in the `seatNavigate` payload; backend skips `plan_route()` entirely and uses direct NavMesh shortest path
 - **When enabled**: backend calls `plan_route()` with the seat's section letter
 
@@ -169,11 +180,11 @@ Defined in `UPPER_SECTION_BRANCH` dict and `_BRANCH_OFF_RING` set in `waypoint_r
 
 ## Adding waypoint routing to other navigation types
 
-Currently only seat navigation uses corridor waypoints. To extend to exits/restrooms:
+Seat and restroom navigation use corridor waypoints. To extend to other POI types, only `POI_CONFIGS` needs a change — no code modifications required:
 
-1. In the relevant `_on_*_navigate` handler in `extension.py`, resolve the destination's section (if applicable)
-2. Call `waypoint_router.plan_route()` and pass the result as `via_points` to `set_route_for_id()`
-3. Add a `useWaypoints` toggle in the corresponding frontend widget if user control is desired
+1. Add `"use_waypoints": True` and `"route_id": "<poiType>_nav"` to the POI's entry in `POI_CONFIGS` (in `extension.py`).
+2. That is all. `_waypoint_route_ids` is derived from `POI_CONFIGS` at startup, so `_on_calc` will automatically compute corridor waypoints for routes with that `route_id`. Distance estimation via `compute_routes_to_exits` also reads the `"use_waypoints"` flag from the config.
+3. Optionally add a `useWaypoints` toggle in the corresponding frontend widget if user control is desired.
 
 ## Related
 

@@ -16,10 +16,20 @@ IF NOT "%~1"=="" (
 )
 echo.
 
+REM Load credentials from .env (kept out of version control)
+if exist "%~dp0.env" (
+    for /f "usebackq tokens=1,* delims==" %%A in ("%~dp0.env") do (
+        set "%%A=%%B"
+    )
+) else (
+    echo WARNING: .env file not found — AI Agent credentials are not set.
+    echo          Copy .env.example to .env and fill in the values.
+)
+
 REM Step 1: USD viewer streaming — prod kit (builds inside start_streaming_prod.bat)
 echo Step 1: Starting USD Viewer Streaming (production extension set)...
 cd kit-app-template-main
-start "USD Viewer Streaming (Prod)" cmd /k "start_streaming_prod.bat"
+start "USD Viewer Streaming (Prod)" cmd /k "set AI_AGENT_USERNAME=%AI_AGENT_USERNAME%&& set AI_AGENT_PASSWORD=%AI_AGENT_PASSWORD%&& start_streaming_prod.bat"
 cd ..
 echo.
 
