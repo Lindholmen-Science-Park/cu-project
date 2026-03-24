@@ -1,11 +1,11 @@
-import React, { startTransition, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useAppMode } from '../../context/AppModeContext';
 import { CloudSunIcon, CloudRainIcon, CloudFogIcon } from './WeatherIcons';
 import trackSvg from './figma-export-icons/Track.svg';
 import sunHorizonSvg from './figma-export-icons/SunHorizon.svg';
 import moonStarsSvg from './figma-export-icons/MoonStars.svg';
-import speakerSimpleHighSvg from './figma-export-icons/SpeakerSimpleHigh.svg';
+import chatsSvg from './figma-export-icons/Chats.svg';
 import overviewMapGif from './menu-icons/OverviewMap.gif';
 import settingsMenuGif from './menu-icons/Settings.gif';
 import searchAssistantAvatarUrl from './search-assistant-avatar.svg';
@@ -28,6 +28,8 @@ interface CUControlsProps {
     onSearchChipNavigate?: (intent: CUControlsSearchChipIntent) => void;
     /** Explore quick action: parent can jump camera/player to default explore point */
     onExploreClick?: () => void;
+    /** Figma 6102-8501 — “Open Chat” in search assistant bubble → avatar chat (e.g. welcome Red) */
+    onOpenAssistantChat?: () => void;
 }
 
 type WeatherOption = 'sun' | 'rain' | 'fog';
@@ -47,39 +49,13 @@ function formatClockFromMinutes(totalMinutes: number): string {
     return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
 }
 
-/** Figma 5743-5909 — search assistant copy */
+/** Figma 5743-5909 / 6102-8501 — search assistant copy */
 const SEARCH_ASSISTANT_MESSAGE = 'Let me know if you have a question';
 
 /** Hakuehdotusnapit — täyttävät hakukentän ja voivat avata navigoinnin (onSearchChipNavigate) */
 const SEARCH_CHIP_FIND_SEAT = 'Find my seat';
 const SEARCH_CHIP_FIND_TOILET = 'Find closest toilet';
 const SEARCH_CHIP_FIND_QUIET = 'Find nearest quiet area';
-
-/** Prefer a female-presenting system voice for TTS (browser-dependent). */
-function pickFemaleSpeechVoice(): SpeechSynthesisVoice | null {
-    if (typeof window === 'undefined' || !window.speechSynthesis) return null;
-    const voices = window.speechSynthesis.getVoices();
-    if (!voices.length) return null;
-
-    const nameHints =
-        /female|woman|zira|samantha|karen|moira|fiona|serena|martha|victoria|amy|joanna|ivy|kimberly|linda|susan|hazel|sonia|mathilde|ines|celine/i;
-
-    const byName = voices.find((v) => nameHints.test(v.name));
-    if (byName) return byName;
-
-    const enFemale = voices.find(
-        (v) =>
-            v.lang.toLowerCase().startsWith('en') &&
-            (/female/i.test(v.name) || /woman/i.test(v.name))
-    );
-    if (enFemale) return enFemale;
-
-    return (
-        voices.find((v) => v.lang.toLowerCase().startsWith('en')) ??
-        voices.find((v) => v.default) ??
-        voices[0]
-    );
-}
 
 type SettingsSwitchProps = {
     id: string;
@@ -274,6 +250,7 @@ const CUControls: React.FC<CUControlsProps> = ({
     isViewer,
     onSearchChipNavigate,
     onExploreClick,
+    onOpenAssistantChat,
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isPeopleOpen, setIsPeopleOpen] = useState(false);
@@ -291,11 +268,6 @@ const CUControls: React.FC<CUControlsProps> = ({
     const [settingsReduceMotion, setSettingsReduceMotion] = useState(false);
     const isSettingsLightMode = settingsReduceMotion;
     const [settingsLanguage, setSettingsLanguage] = useState<SettingsLanguageId>('english');
-    const [isSearchAssistantSpeaking, setIsSearchAssistantSpeaking] = useState(false);
-    /** Estää tuplaklikin ennen kuin React ehtii asettaa disabled-tilan */
-    const searchAssistantTtsBusyRef = useRef(false);
-    /** Valittu TTS-ääni välimuistissa — getVoices + pick ei joka klikillä */
-    const searchAssistantVoiceRef = useRef<SpeechSynthesisVoice | null>(null);
     /** Hakudockin Web Speech API -tunnistus (mikrofoni) */
     const dockSpeechRecognitionRef = useRef<{ stop: () => void } | null>(null);
     const { setMode } = useAppMode();
@@ -326,45 +298,13 @@ const CUControls: React.FC<CUControlsProps> = ({
     }, [isMenuOpen, isControlsSearchOverlayOpen]);
 
     useEffect(() => {
-        if (typeof window === 'undefined' || !window.speechSynthesis) return;
-        const synth = window.speechSynthesis;
-        const warm = () => {
-            const list = synth.getVoices();
-            if (list.length) {
-                searchAssistantVoiceRef.current = pickFemaleSpeechVoice();
-            }
-        };
-        warm();
-        synth.addEventListener('voiceschanged', warm);
-        return () => synth.removeEventListener('voiceschanged', warm);
-    }, []);
-
-    /** Herätä TTS ja päivitä ääni kun haku avautuu → ensimmäinen klikki nopeampi */
-    useEffect(() => {
-        if (!isControlsSearchOverlayOpen || typeof window === 'undefined' || !window.speechSynthesis) {
-            return;
+        if (isControlsSearchOverlayOpen) return;
+        try {
+            dockSpeechRecognitionRef.current?.stop();
+        } catch {
+            /* ignore */
         }
-        const synth = window.speechSynthesis;
-        synth.resume();
-        const list = synth.getVoices();
-        if (list.length) {
-            searchAssistantVoiceRef.current = pickFemaleSpeechVoice();
-        }
-    }, [isControlsSearchOverlayOpen]);
-
-    useEffect(() => {
-        if (!isControlsSearchOverlayOpen && typeof window !== 'undefined' && window.speechSynthesis) {
-            try {
-                dockSpeechRecognitionRef.current?.stop();
-            } catch {
-                /* ignore */
-            }
-            dockSpeechRecognitionRef.current = null;
-            window.speechSynthesis.cancel();
-            searchAssistantTtsBusyRef.current = false;
-            searchAssistantVoiceRef.current = null;
-            setIsSearchAssistantSpeaking(false);
-        }
+        dockSpeechRecognitionRef.current = null;
     }, [isControlsSearchOverlayOpen]);
 
     if (!isVisible || isViewer) {
@@ -441,61 +381,6 @@ const CUControls: React.FC<CUControlsProps> = ({
         setIsPeopleOpen(false);
         setIsSettingsPanelOpen(true);
         closeControlsMenu();
-    };
-
-    const playSearchAssistantMessage = () => {
-        if (typeof window === 'undefined' || !window.speechSynthesis) return;
-        const synth = window.speechSynthesis;
-        /* Ei uutta painallusta toiston aikana (myös ennen onstart-kutsua) */
-        if (
-            searchAssistantTtsBusyRef.current ||
-            synth.speaking ||
-            synth.pending ||
-            isSearchAssistantSpeaking
-        ) {
-            return;
-        }
-
-        searchAssistantTtsBusyRef.current = true;
-        /*
-         * Chrome: resume + getVoices() täytyy tapahtua samassa käyttäjäklikissä kuin speak(),
-         * jotta moottori ei odota ja ääni lähtee heti.
-         */
-        synth.resume();
-        const voices = synth.getVoices();
-        const cachedVoice = searchAssistantVoiceRef.current;
-        const voiceStillValid =
-            cachedVoice !== null &&
-            voices.some((v) => v.voiceURI === cachedVoice.voiceURI);
-        let voice: SpeechSynthesisVoice | null = voiceStillValid ? cachedVoice : null;
-        if (!voiceStillValid) {
-            voice = pickFemaleSpeechVoice();
-            searchAssistantVoiceRef.current = voice;
-        }
-
-        const utter = new SpeechSynthesisUtterance(SEARCH_ASSISTANT_MESSAGE);
-        utter.rate = 0.92;
-        utter.pitch = 1.06;
-        if (voice) utter.voice = voice;
-
-        utter.onend = () => {
-            searchAssistantTtsBusyRef.current = false;
-            setIsSearchAssistantSpeaking(false);
-        };
-        utter.onerror = () => {
-            searchAssistantTtsBusyRef.current = false;
-            setIsSearchAssistantSpeaking(false);
-        };
-
-        try {
-            /* speak ensin — Reactin tilapäivitys ei saa mennä äänen edelle */
-            synth.speak(utter);
-        } catch {
-            searchAssistantTtsBusyRef.current = false;
-            setIsSearchAssistantSpeaking(false);
-            return;
-        }
-        startTransition(() => setIsSearchAssistantSpeaking(true));
     };
 
     /** Figma search bar — mikrofoni (äänihaku), jos selain tukee SpeechRecognition */
@@ -876,62 +761,61 @@ const CUControls: React.FC<CUControlsProps> = ({
                                 </h2>
                             </div>
 
-                            {/* Täysi leveys paneelin paddingin sisällä → kupla oikeaan reunaan */}
+                            {/* Figma 6102-8501 — assistant card: avatar in bubble + copy + Open Chat */}
                             <div className="cu-controls-search-assistant-strip">
                                 <div className="cu-controls-search-assistant" aria-label="Assistant">
-                                    <div className="cu-controls-search-assistant-avatar" aria-hidden="true">
-                                        <img
-                                            src={searchAssistantAvatarUrl}
-                                            alt=""
-                                            width={32}
-                                            height={32}
-                                            decoding="async"
-                                            draggable={false}
-                                            className="cu-controls-search-assistant-avatar-img"
-                                        />
-                                    </div>
-                                    <div className="cu-controls-search-assistant-row">
-                                        <blockquote className="cu-controls-search-assistant-bubble">
+                                    <blockquote className="cu-controls-search-assistant-bubble">
+                                        <div
+                                            className="cu-controls-search-assistant-avatar cu-controls-search-assistant-avatar--in-bubble"
+                                            aria-hidden="true"
+                                        >
+                                            <img
+                                                src={searchAssistantAvatarUrl}
+                                                alt=""
+                                                width={56}
+                                                height={56}
+                                                decoding="async"
+                                                draggable={false}
+                                                className="cu-controls-search-assistant-avatar-img"
+                                            />
+                                        </div>
+                                        <div className="cu-controls-search-assistant-bubble-main">
                                             <p className="cu-controls-search-assistant-bubble-text">
                                                 {SEARCH_ASSISTANT_MESSAGE}
                                             </p>
-                                            <button
-                                                type="button"
-                                                className={`cu-controls-search-assistant-voice${
-                                                    isSearchAssistantSpeaking
-                                                        ? ' cu-controls-search-assistant-voice--playing'
-                                                        : ''
-                                                }`}
-                                                title={
-                                                    isSearchAssistantSpeaking
-                                                        ? 'Playing message'
-                                                        : 'Play message'
-                                                }
-                                                aria-label={
-                                                    isSearchAssistantSpeaking
-                                                        ? 'Message is playing'
-                                                        : `Play message: ${SEARCH_ASSISTANT_MESSAGE}`
-                                                }
-                                                aria-busy={isSearchAssistantSpeaking}
-                                                disabled={isSearchAssistantSpeaking}
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    playSearchAssistantMessage();
-                                                }}
-                                            >
-                                                <span className="cu-controls-search-assistant-voice-icon" aria-hidden>
-                                                    <img
-                                                        src={speakerSimpleHighSvg}
-                                                        alt=""
-                                                        width={17}
-                                                        height={17}
-                                                        draggable={false}
-                                                        className="cu-controls-search-assistant-voice-img"
-                                                    />
-                                                </span>
-                                            </button>
-                                        </blockquote>
-                                    </div>
+                                            {onOpenAssistantChat ? (
+                                                <button
+                                                    type="button"
+                                                    className="cu-controls-search-assistant-open-chat"
+                                                    title="Open chat with assistant"
+                                                    aria-label="Open chat"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        setIsControlsSearchOverlayOpen(false);
+                                                        setIsMenuOpen(false);
+                                                        onOpenAssistantChat();
+                                                    }}
+                                                >
+                                                    <span
+                                                        className="cu-controls-search-assistant-open-chat-icon"
+                                                        aria-hidden="true"
+                                                    >
+                                                        <img
+                                                            src={chatsSvg}
+                                                            alt=""
+                                                            width={16}
+                                                            height={16}
+                                                            draggable={false}
+                                                            className="cu-controls-search-assistant-open-chat-img"
+                                                        />
+                                                    </span>
+                                                    <span className="cu-controls-search-assistant-open-chat-label">
+                                                        Open Chat
+                                                    </span>
+                                                </button>
+                                            ) : null}
+                                        </div>
+                                    </blockquote>
                                 </div>
                             </div>
 

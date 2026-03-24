@@ -661,6 +661,10 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                                 nav.handlePreferQuietAreas();
                             }
                         }}
+                        onOpenAssistantChat={() => {
+                            ctrl.setAvatarChatConfig(WELCOME_AVATAR_CHAT_CONFIG);
+                            ctrl.setAvatarChatOpen(true);
+                        }}
                     />
                 )}
 
@@ -675,7 +679,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                         style={{
                             position: 'fixed',
                             top: 40,
-                            right: 16,
+                            right: 28,
                             zIndex: 10052,
                         }}
                     >
