@@ -41,6 +41,18 @@ Constants and progress interval are in `stage_watcher.py`. Replace with event-dr
 
 - **ui.ready**: Backend always sends current **loading.phase** (phase + message), then **scene.loaded** if already initialized. Client sees the correct step and can leave loading when ready.
 - **scene.loaded** is re-dispatched once after ~1.5 s when the player becomes ready, so a missed first delivery can be caught.
+- **Periodic web-side retry**: `useStreamConnection` retries `ui.ready` every 3 s while `sceneLoading` is true (up to 20 retries = 60 s). This handles the case where the initial `ui.ready` is silently dropped because the WebRTC data channel isn't bidirectional yet (the video stream starts before the data channel is fully ready).
+- The retry interval self-clears the moment `scene.loaded` or `loading.phase: ready` arrives.
+
+## Client connectivity gate (`/younite/client/connected`)
+
+`UiStageService._on_ui_ready` sets carb setting `/younite/client/connected = true` when the first `ui.ready` message arrives from the web client. The setting is initialized to `false` in `StageCoreExtension.on_startup`.
+
+**Purpose**: High-frequency outbound events (e.g. `uiInteractionBoxesUpdate` from the interactions extension) check this flag and skip dispatching when no client is connected. This prevents flooding the NVST WebRTC data channel with failed sends (`NVST_R_INVALID_STATE` errors) during the window between Kit readiness and client connection. The flood can degrade the WebRTC plugin state and make late-connect / reconnection unreliable.
+
+**Rules**:
+- New per-frame or high-frequency outbound dispatchers should check `/younite/client/connected` before sending.
+- The flag is **not** cleared on disconnect (Kit restarts per session anyway). It is refreshed on each new `ui.ready`.
 
 ## Key modules (younite.usd_viewer_stage_core_extension)
 
@@ -49,4 +61,4 @@ Constants and progress interval are in `stage_watcher.py`. Replace with event-dr
 - **stage_readiness.py** — opened / assetsLoaded / timelineStarted / initialized (consumed by SkyControlService, etc.).
 - **services/core_services/initial_stage_open_service.py** — Opens initial stage, sets phase "Opening scene...".
 - **services/core_services/player_ready_service.py** — Watches /younite/player/ready, marks initialized, dispatches scene.loaded.
-- **services/core_services/ui_stage_service.py** — On ui.ready, sends current phase + scene.loaded if ready.
+- **services/core_services/ui_stage_service.py** — On ui.ready, sets `/younite/client/connected`, sends current phase + scene.loaded if ready. Logs receipt with `[ui_stage]` tag.
