@@ -37,10 +37,15 @@ class MessagingCoreExtension(omni.ext.IExt):
             "physicsControlResponse",
             "movementSpeedChangeResponse",
             "changeResolutionConfirmation",
-            # AI chat
+            # AI chat (Ollama / dev)
             "ai.chat.response",
             "ai.chat.typing",
             "ai.chat.done",
+            # AI agent (avatar chat -> external API)
+            "ai.agent.response",
+            "ai.agent.typing",
+            "ai.agent.done",
+            "ai.agent.error",
             # NavMesh route status
             "navmeshRouteStatus",
             # NavMesh route measure (distance / estimated time for web UI)

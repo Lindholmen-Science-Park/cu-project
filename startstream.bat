@@ -33,10 +33,20 @@ if %ERRORLEVEL% neq 0 (
 )
 echo.
 
+REM Load credentials from .env (kept out of version control)
+if exist "%~dp0.env" (
+    for /f "usebackq tokens=1,* delims==" %%A in ("%~dp0.env") do (
+        set "%%A=%%B"
+    )
+) else (
+    echo WARNING: .env file not found — AI Agent credentials are not set.
+    echo          Copy .env.example to .env and fill in the values.
+)
+
 REM Step 1: Start USD viewer streaming (builds and launches)
 echo Step 1: Starting USD Viewer Streaming with Geometry Streaming...
 cd kit-app-template-main
-start "USD Viewer Streaming" cmd /k "start_streaming.bat"
+start "USD Viewer Streaming" cmd /k "set AI_AGENT_USERNAME=%AI_AGENT_USERNAME%&& set AI_AGENT_PASSWORD=%AI_AGENT_PASSWORD%&& start_streaming.bat"
 cd ..
 echo SUCCESS: USD Viewer Streaming with Geometry Streaming starting...
 echo.

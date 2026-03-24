@@ -46,6 +46,7 @@ export interface AvatarChatMessage {
     role: 'user' | 'assistant';
     text: string;
     quickActions?: QuickAction[];
+    isError?: boolean;
 }
 
 export interface AvatarChatConfig {
@@ -61,6 +62,8 @@ interface AvatarChatOverlayProps {
     onClose: () => void;
     onSend?: (text: string) => void;
     onQuickAction?: (actionId: string) => void;
+    externalMessages?: AvatarChatMessage[];
+    typing?: boolean;
 }
 
 const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
@@ -68,12 +71,15 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
     onClose,
     onSend,
     onQuickAction,
+    externalMessages,
+    typing = false,
 }) => {
     const [messages, setMessages] = useState<AvatarChatMessage[]>([]);
     const [input, setInput] = useState('');
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
     const sheetRef = useRef<HTMLDivElement>(null);
+    const prevExternalLenRef = useRef(0);
 
     const avatarImgUrl = resolveAvatarImage(config.avatarImage);
 
@@ -83,11 +89,24 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
             text: config.greeting,
             quickActions: config.quickActions,
         }]);
+        prevExternalLenRef.current = 0;
     }, [config.greeting, config.quickActions]);
+
+    // Append new external messages (AI responses/errors) into the
+    // single chronological list so they appear right after the user's question.
+    useEffect(() => {
+        const ext = externalMessages || [];
+        const prevLen = prevExternalLenRef.current;
+        if (ext.length > prevLen) {
+            const newEntries = ext.slice(prevLen);
+            setMessages(prev => [...prev, ...newEntries]);
+            prevExternalLenRef.current = ext.length;
+        }
+    }, [externalMessages]);
 
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }, [messages]);
+    }, [messages, typing]);
 
     useEffect(() => {
         inputRef.current?.focus();
@@ -158,17 +177,19 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
                                         <div className="avatar-chat-portrait-spacer" />
                                     ) : null}
                                     <div className="avatar-chat-msg-body">
-                                        <div className="avatar-chat-bubble">
+                                        <div className={`avatar-chat-bubble${m.isError ? ' avatar-chat-bubble--error' : ''}`}>
                                             {m.role === 'assistant' ? (
                                                 <>
-                                                    <button
-                                                        type="button"
-                                                        className="avatar-chat-speaker"
-                                                        title="Listen"
-                                                        aria-label="Listen"
-                                                    >
-                                                        <AvatarChatSpeakerIcon />
-                                                    </button>
+                                                    {!m.isError && (
+                                                        <button
+                                                            type="button"
+                                                            className="avatar-chat-speaker"
+                                                            title="Listen"
+                                                            aria-label="Listen"
+                                                        >
+                                                            <AvatarChatSpeakerIcon />
+                                                        </button>
+                                                    )}
                                                     <p className="avatar-chat-bubble-text">{m.text}</p>
                                                     {m.quickActions && m.quickActions.length > 0 ? (
                                                         <div className="avatar-chat-actions avatar-chat-actions--in-bubble">
@@ -192,6 +213,22 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
                                     </div>
                                 </div>
                             ))}
+                            {typing && (
+                                <div className="avatar-chat-msg assistant">
+                                    {avatarImgUrl ? (
+                                        <img src={avatarImgUrl} alt={config.avatarName} className="avatar-chat-portrait" />
+                                    ) : (
+                                        <div className="avatar-chat-portrait-spacer" />
+                                    )}
+                                    <div className="avatar-chat-msg-body">
+                                        <div className="avatar-chat-bubble avatar-chat-bubble--typing">
+                                            <span className="avatar-chat-typing-dot" />
+                                            <span className="avatar-chat-typing-dot" />
+                                            <span className="avatar-chat-typing-dot" />
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
                             <div ref={messagesEndRef} />
                         </div>
                     </div>
