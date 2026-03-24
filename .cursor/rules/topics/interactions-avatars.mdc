@@ -15,6 +15,7 @@ NPC-specific features built on the interactions extension. Covers avatar chat, f
 Setting `"interactionType": "npc"` in `interactions.json` enables NPC-specific behavior:
 
 - **Face-player on click**: when clicked, the prim smoothly rotates to face the player
+- **Approach before action**: when `"approach"` is set, the player walks to the NPC first; the NPC re-rotates on arrival, then actions fire (see general topic § Approach before action)
 - **speechBubble anchoring**: uses the Collider child's top for overlay positioning (see general topic)
 - Future: animation triggers, dialogue state, etc.
 
@@ -87,6 +88,7 @@ Fully data-driven — no code changes needed:
 3. **interactions.json**: add two entries:
    - **Proximity** trigger with `"style": "speechBubble"` for the greeting message
    - **Click** trigger with `"type": "action"` dispatching `"avatarChat.open"` with chat config payload
+   - Optionally add `"approach": { "distanceMeters": 3.0 }` to the click entry so the player walks to the NPC before chat opens
 4. **Portrait image**: place in `source/data/Assets/Avatars/` — frontend discovers it automatically via glob
 
 ### Example interactions.json entries for an NPC
@@ -107,6 +109,7 @@ Fully data-driven — no code changes needed:
   "interactionType": "npc",
   "position": { "type": "xform", "primName": "Blue" },
   "trigger": { "type": "click" },
+  "approach": { "distanceMeters": 3.0 },
   "behaviors": [{
     "type": "action",
     "action": "avatarChat.open",
@@ -122,6 +125,18 @@ Fully data-driven — no code changes needed:
   }]
 }
 ```
+
+### NPC approach behavior in detail
+
+When a click entry has `"approach"`, the full NPC click sequence becomes:
+
+1. Player clicks NPC from a distance
+2. NPC immediately rotates to face the player (visual feedback)
+3. Player auto-walks along the navmesh to a position `distanceMeters` from the NPC
+4. On arrival: NPC **re-rotates** to face the player's new (closer) position, then actions fire (e.g. chat overlay opens)
+5. If the player is already close enough, the walk is skipped and actions fire immediately
+
+This is handled by `ApproachService` in the interactions extension — see `.cursor/rules/topics/interactions.mdc` § Approach before action.
 
 ## Key files (NPC-specific)
 
