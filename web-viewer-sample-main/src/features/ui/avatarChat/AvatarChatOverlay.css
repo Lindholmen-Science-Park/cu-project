@@ -3,8 +3,11 @@
 .avatar-chat-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 2000;
-  background: transparent;
+  z-index: 1990;
+  pointer-events: auto;
+  background: rgba(255, 255, 255, 0.24);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
 .avatar-chat-container {
@@ -33,13 +36,47 @@
 
 .avatar-chat-panel {
   align-self: center;
+  position: relative;
   width: 100%;
   max-width: min(560px, calc(100vw - 32px));
   display: flex;
   flex-direction: column;
+  max-height: 50vh;
   min-height: 0;
   flex-shrink: 1;
   box-sizing: border-box;
+}
+
+.avatar-chat-close-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 999px;
+  background: rgba(246, 246, 246, 0.92);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 3;
+}
+
+.avatar-chat-close-btn:hover {
+  background: rgba(246, 246, 246, 1);
+}
+
+.avatar-chat-close-btn:focus-visible {
+  outline: 2px solid var(--Dark-Purple, #351a84);
+  outline-offset: 2px;
+}
+
+.avatar-chat-close-icon {
+  width: 18px;
+  height: 18px;
+  display: block;
+  pointer-events: none;
 }
 
 /* ── Chat messages area ── */
@@ -47,13 +84,17 @@
 .avatar-chat-messages {
   display: flex;
   flex-direction: column;
+  justify-content: flex-end;
   gap: 8px;
   padding: 12px 16px;
   max-height: 50vh;
   min-height: 0;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   overflow-y: auto;
   scrollbar-width: thin;
+  /* Soften top cut-off: messages fade out instead of hard clipping */
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 24px, #000 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 24px, #000 100%);
 }
 
 /* ── Message rows ── */
@@ -69,12 +110,19 @@
 }
 
 .avatar-chat-msg.user {
-  flex-direction: row-reverse;
+  flex-direction: row;
+  justify-content: flex-start;
 }
 
 .avatar-chat-msg.assistant .avatar-chat-msg-body {
   flex: 1 1 auto;
   min-width: 0;
+}
+
+.avatar-chat-msg.user .avatar-chat-msg-body {
+  width: 100%;
+  display: flex;
+  justify-content: flex-start;
 }
 
 /* ── Avatar portrait ── */
@@ -129,7 +177,7 @@ p.avatar-chat-bubble-text {
 .avatar-chat-msg.assistant .avatar-chat-bubble p.avatar-chat-bubble-text {
   flex: 0 1 auto;
   margin: 0;
-  padding-right: 38px;
+  padding-right: 0;
   padding-top: 0;
   width: 100%;
   box-sizing: border-box;
@@ -139,6 +187,14 @@ p.avatar-chat-bubble-text {
   font-weight: 500;
   line-height: 130%;
   white-space: pre-line;
+}
+
+.avatar-chat-bubble-head {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .avatar-chat-msg.assistant .avatar-chat-bubble {
@@ -157,9 +213,17 @@ p.avatar-chat-bubble-text {
 }
 
 .avatar-chat-msg.user .avatar-chat-bubble {
-  background: #DCFF7D;
+  display: flex;
+  width: 265px;
+  max-width: min(265px, calc(100vw - 96px));
+  padding: 8px 12px;
+  justify-content: space-between;
+  align-items: center;
+  border-radius: 8px;
+  background: var(--Lighter-Purple, #D8CFFF);
   color: #1e1b4b;
-  border-bottom-right-radius: 4px;
+  margin-left: 0;
+  margin-right: auto;
 }
 
 /* ── Speaker icon ── */
@@ -193,12 +257,10 @@ p.avatar-chat-bubble-text {
   pointer-events: none;
 }
 
-/* Kuplan oikea yläkulma (assistant-kortti, padding 10px) */
+/* Assistant bubble: speaker button on right side inside bubble */
 .avatar-chat-msg.assistant .avatar-chat-bubble .avatar-chat-speaker {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  z-index: 1;
+  position: static;
+  z-index: auto;
 }
 
 .avatar-chat-speaker:hover {
@@ -213,6 +275,12 @@ p.avatar-chat-bubble-text {
 
 .avatar-chat-speaker:active {
   transform: scale(0.96);
+}
+
+.avatar-chat-speaker--playing {
+  background: var(--Lemon, #dcff7d);
+  border-color: rgba(53, 26, 132, 0.45);
+  color: var(--Dark-Purple, #351a84);
 }
 
 /* ── Quick action buttons ── */
@@ -230,6 +298,10 @@ p.avatar-chat-bubble-text {
   padding: 0;
   width: 100%;
   box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 8px;
 }
 
 .avatar-chat-action-btn {
@@ -243,6 +315,15 @@ p.avatar-chat-bubble-text {
   cursor: pointer;
   transition: all 0.15s ease;
   white-space: nowrap;
+  width: auto;
+  max-width: 100%;
+}
+
+.avatar-chat-action-btn--long {
+  width: 100%;
+  white-space: normal;
+  text-align: left;
+  line-height: 1.3;
 }
 
 .avatar-chat-action-btn:hover,
@@ -271,6 +352,7 @@ p.avatar-chat-bubble-text {
     0 -1px 3px rgba(0, 0, 0, 0.07);
   flex-shrink: 0;
   overflow: hidden;
+  transform: translateY(6px);
 }
 
 .avatar-chat-input-bar {

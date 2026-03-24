@@ -58,7 +58,7 @@ const WELCOME_AVATAR_CHAT_CONFIG: AvatarChatConfig = {
     avatarId: 'red',
     avatarName: 'Red',
     avatarImage: 'red_image.png',
-    greeting: 'Welcome to Scandinavium\nHow can I help!',
+    greeting: 'Welcome to Scandinavium\nHow can I help?',
     quickActions: [
         { id: 'navigate_help', label: 'How do I navigate' },
         { id: 'horseshow_info', label: 'Tell me about Gothenburg Horseshow' },
@@ -448,7 +448,10 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 <InteractionBoxesOverlay
                     update={stream.sceneLoading ? null : ctrl.uiInteractionBoxes}
                     videoElementId="remote-video"
-                    hiddenStyles={env.currentCamera !== 'bird_eye' ? ['mapMarker'] : undefined}
+                    hiddenStyles={[
+                        ...(env.currentCamera !== 'bird_eye' ? ['mapMarker'] : []),
+                        ...(ctrl.avatarChatOpen ? ['speechBubbleBottom'] : []),
+                    ]}
                     onMapMarkerTeleport={() => env.setCurrentCamera('first_person')}
                     onAction={(action, payload) => interactionActions.dispatch('overlay', action, payload)}
                 />
@@ -500,7 +503,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 )}
 
                 {/* Dev-mode: full controls hamburger (top-left) + dev widgets */}
-                {appMode === 'dev' && (
+                {appMode === 'dev' && !ctrl.avatarChatOpen && (
                     <>
                         <UIControls
                             isViewer={isViewer}
@@ -633,10 +636,22 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 )}
 
                 {/* CU-mode: design-oriented hamburger (top-right) */}
-                {appMode === 'cu' && (
+                {appMode === 'cu' && !ctrl.avatarChatOpen && (
                     <CUControls
                         isVisible={stream.streamReady}
                         isViewer={isViewer}
+                        onExploreClick={() => {
+                            beginViewTransition({
+                                target: 'firstPerson',
+                                message: 'Going to stadium entrance…',
+                                onFadeOutComplete: () => {
+                                    sendMessage('teleportToSpawnpoint', {
+                                        spawnpointName: 'PlayerSpawnPoint_01',
+                                        viewType: 'firstPerson',
+                                    });
+                                },
+                            });
+                        }}
                         onSearchChipNavigate={(intent) => {
                             if (intent === 'seat') {
                                 nav.setSeatWidgetOpen(true);
@@ -647,6 +662,25 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                             }
                         }}
                     />
+                )}
+
+                {/* Avatar chat open: replace menu controls with single close button */}
+                {ctrl.avatarChatOpen && stream.streamReady && (
+                    <button
+                        type="button"
+                        className="cu-controls-menu-x"
+                        onClick={() => ctrl.setAvatarChatOpen(false)}
+                        aria-label="Close chat"
+                        title="Close chat"
+                        style={{
+                            position: 'fixed',
+                            top: 40,
+                            right: 16,
+                            zIndex: 10052,
+                        }}
+                    >
+                        <span className="cu-controls-menu-x-char" aria-hidden="true">×</span>
+                    </button>
                 )}
 
                 {/* Stream renderer */}

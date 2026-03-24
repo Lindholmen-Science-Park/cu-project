@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import './InteractionBoxesOverlay.css';
 import { sendMessage } from '../../streaming/streamConstants';
 import { beginViewTransition } from '../../streaming/viewTransition';
+import interactivePointerSvg from './interactive-pointer.svg';
 
 type ScreenPt = { x: number; y: number };
 type ViewportSize = { width: number; height: number };
@@ -68,6 +69,16 @@ for (const [path, url] of Object.entries(markerImgModules)) {
   if (filename) markerImages[filename] = url;
 }
 
+const avatarImgModules = import.meta.glob(
+  '@kit-avatars/*.{png,jpg,webp}',
+  { eager: true, import: 'default' },
+) as Record<string, string>;
+const avatarImages: Record<string, string> = {};
+for (const [path, url] of Object.entries(avatarImgModules)) {
+  const filename = path.split('/').pop();
+  if (filename) avatarImages[filename] = url;
+}
+
 type CardData = {
   key: string;
   x: number;
@@ -83,6 +94,17 @@ type CardData = {
   onAction?: (action: string, payload: Record<string, any>) => void;
 };
 
+function InteractionBubbleSpeakerIcon() {
+  return (
+    <svg className="ibox-speech-bottom-speaker-icon" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
+      <path
+        d="M9.1875 1.74992V12.2499C9.18744 12.3318 9.16441 12.412 9.12103 12.4814C9.07765 12.5508 9.01567 12.6067 8.94212 12.6426C8.86857 12.6786 8.78641 12.6932 8.70498 12.6848C8.62355 12.6763 8.54612 12.6452 8.48148 12.595L4.66211 9.62492H2.1875C1.95544 9.62492 1.73288 9.53273 1.56878 9.36863C1.40469 9.20454 1.3125 8.98198 1.3125 8.74992V5.24992C1.3125 5.01785 1.40469 4.79529 1.56878 4.6312C1.73288 4.4671 1.95544 4.37492 2.1875 4.37492H4.66211L8.48148 1.40484C8.54612 1.35459 8.62355 1.32349 8.70498 1.31507C8.78641 1.30664 8.86857 1.32123 8.94212 1.35718C9.01567 1.39313 9.07765 1.44899 9.12103 1.51842C9.16441 1.58785 9.18744 1.66805 9.1875 1.74992ZM10.9375 5.24992C10.8215 5.24992 10.7102 5.29601 10.6281 5.37806C10.5461 5.4601 10.5 5.57138 10.5 5.68742V8.31242C10.5 8.42845 10.5461 8.53973 10.6281 8.62178C10.7102 8.70382 10.8215 8.74992 10.9375 8.74992C11.0535 8.74992 11.1648 8.70382 11.2469 8.62178C11.3289 8.53973 11.375 8.42845 11.375 8.31242V5.68742C11.375 5.57138 11.3289 5.4601 11.2469 5.37806C11.1648 5.29601 11.0535 5.24992 10.9375 5.24992ZM12.6875 4.37492C12.5715 4.37492 12.4602 4.42101 12.3781 4.50306C12.2961 4.5851 12.25 4.69638 12.25 4.81242V9.18742C12.25 9.30345 12.2961 9.41473 12.3781 9.49678C12.4602 9.57882 12.5715 9.62492 12.6875 9.62492C12.8035 9.62492 12.9148 9.57882 12.9969 9.49678C13.0789 9.41473 13.125 9.30345 13.125 9.18742V4.81242C13.125 4.69638 13.0789 4.5851 12.9969 4.50306C12.9148 4.42101 12.8035 4.37492 12.6875 4.37492Z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
+
 const STYLE_RENDERERS: Record<string, (c: CardData) => JSX.Element> = {
   infoCard: (c) => (
     <div key={c.key} className="ibox-card" style={{ left: c.x, top: c.y }}>
@@ -97,8 +119,60 @@ const STYLE_RENDERERS: Record<string, (c: CardData) => JSX.Element> = {
     </div>
   ),
   speechBubble: (c) => (
-    <div key={c.key} className="ibox-speech-bubble" style={{ left: c.x, top: c.y }}>
+    <div
+      key={c.key}
+      className={`ibox-speech-bubble ${c.ui?.action ? 'ibox-speech-bubble--clickable' : ''}`}
+      style={{ left: c.x, top: c.y }}
+      onClick={() => {
+        if (c.ui?.action) {
+          c.onAction?.(String(c.ui.action), (c.ui.actionPayload || {}) as Record<string, any>);
+        }
+      }}
+    >
       <p className="ibox-speech-text">{c.title}</p>
+    </div>
+  ),
+  speechBubbleBottom: (c) => (
+    <div
+      key={c.key}
+      className={`ibox-speech-bottom-wrap ${c.ui?.action ? 'ibox-speech-bubble--clickable' : ''}`}
+      onClick={() => {
+        if (c.ui?.action) {
+          c.onAction?.(String(c.ui.action), (c.ui.actionPayload || {}) as Record<string, any>);
+        }
+      }}
+    >
+      {(() => {
+        const avatarFilename = String(c.ui?.avatarImage || c.ui?.actionPayload?.avatarImage || '');
+        const avatarSrc = avatarImages[avatarFilename] || '';
+        return avatarSrc ? (
+          <img className="ibox-speech-bottom-avatar" src={avatarSrc} alt="" draggable={false} />
+        ) : (
+          <div className="ibox-speech-bottom-avatar ibox-speech-bottom-avatar--placeholder" aria-hidden />
+        );
+      })()}
+      <div className="ibox-speech-bubble ibox-speech-bubble--bottom">
+        <p className="ibox-speech-text">{c.title}</p>
+        <button
+          type="button"
+          className="ibox-speech-bottom-speaker"
+          title="Listen"
+          aria-label="Listen"
+          onClick={(e) => {
+            e.stopPropagation();
+            if (c.ui?.action) {
+              c.onAction?.(String(c.ui.action), (c.ui.actionPayload || {}) as Record<string, any>);
+            }
+          }}
+        >
+          <InteractionBubbleSpeakerIcon />
+        </button>
+      </div>
+    </div>
+  ),
+  interactivePointer: (c) => (
+    <div key={c.key} className="ibox-interactive-pointer-wrap" style={{ left: c.x, top: c.y }}>
+      <img className="ibox-interactive-pointer-icon" src={interactivePointerSvg} alt="" draggable={false} />
     </div>
   ),
   mapMarker: (c) => {

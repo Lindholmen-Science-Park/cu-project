@@ -1,5 +1,6 @@
 import React from 'react';
 import './WelcomeAvatarOverlay.css';
+import interactivePointerSvg from './interactive-pointer.svg';
 
 const avatarModules: Record<string, string> = {};
 const rawModules = import.meta.glob(
@@ -43,6 +44,13 @@ const WelcomeAvatarOverlay: React.FC<WelcomeAvatarOverlayProps> = ({
                             aria-label="Open chat with guide"
                             onClick={handleAvatarPress}
                         >
+                            <img
+                                className="welcome-avatar-interactive-pointer"
+                                src={interactivePointerSvg}
+                                alt=""
+                                aria-hidden="true"
+                                draggable={false}
+                            />
                             <img
                                 className="welcome-avatar-image"
                                 src={imgUrl}
