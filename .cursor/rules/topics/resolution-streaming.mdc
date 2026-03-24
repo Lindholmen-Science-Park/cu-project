@@ -117,17 +117,20 @@ Both the NDC click handler (`AppStream.tsx`) and the overlay positioning (`Inter
 
 ## Initialization scenarios
 
-1. **Browser before Kit:** Connect fails → timeout → retry button → Kit starts → connects
-2. **Kit first, then user:** Connect succeeds → resizeAppWindow → loading → ready
-3. **User resizes:** Debounced resize → new `desiredResolution` → terminate → reconnect at new resolution
-4. **User refreshes:** Kit detects CLIENT_DISCONNECTED → new page load → same as scenario 2
+1. **Browser before Kit:** Connect fails → timeout → retry (up to `MAX_CONNECT_RETRIES` = 3) → Kit starts → connects
+2. **Kit first, then user (immediate):** Connect succeeds → resizeAppWindow → `ui.ready` → Kit responds with `scene.loaded` → ready
+3. **Kit first, then user (late):** Same as 2, but the initial `ui.ready` may be silently dropped because the WebRTC data channel isn't fully bidirectional yet. The periodic retry in `useStreamConnection` (every 3 s) resends `ui.ready` until the response arrives. See `stage-init.mdc` → "Late-connecting or re-requesting client".
+4. **User resizes:** Debounced resize → new `desiredResolution` → terminate → reconnect at new resolution
+5. **User refreshes:** Kit detects CLIENT_DISCONNECTED → new page load → same as scenario 2/3
 
 ## Gotchas
 
 - React StrictMode double-invokes effects in dev — `connectionIdRef` guards against stale callbacks
 - The `connectWithDelay` uses exponential backoff (1s, 2s, 4s, max 5s) to give Kit time to accept the new connection
 - `maxReconnects: 0` in DirectConfig — we manage retries ourselves to avoid zombie connections from the library's internal retry queue
+- `MAX_CONNECT_RETRIES = 3` — three WebRTC connection attempts before giving up (previously 1; increased for reconnection resilience after browser refresh)
 - The static `AppStream.stop()` method uses `safeTerminateStream()` for backward compatibility
 - Viewers skip resolution sync entirely — they observe the host's framebuffer as-is
 - Never set `livestream.allowResize = 0` — it prevents `resizeAppWindow` from matching the renderer to the client, leaving the renderer stuck at the Kit default
 - Never set the Kit default resolution higher than the minimum aligned resolution (640×360) — larger defaults would exceed the encoder max during startup transition
+- High-frequency outbound events (e.g. `uiInteractionBoxesUpdate`) must check `/younite/client/connected` before dispatching — see `stage-init.mdc` → "Client connectivity gate"

@@ -226,6 +226,7 @@
       "scene": ["main_scene", "main_scene_light"],
       "position": { "type": "xform", "primName": "Red" },
       "trigger": { "type": "click", "activation": "always" },
+      "approach": { "distanceMeters": 3.0 },
       "behaviors": [
         {
           "type": "action",

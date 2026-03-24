@@ -17,7 +17,7 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
     const [loadingPhase, setLoadingPhase] = useState<LoadingPhase>({ phase: 'idle', message: '' });
 
     const timeoutRef = useRef<number | null>(null);
-    const sceneLoadedTimeoutRef = useRef<number | null>(null);
+    const uiReadyRetryRef = useRef<number | null>(null);
     const sceneLoadedOnceRef = useRef(false);
     const sceneLoadingRef = useRef(false);
     sceneLoadingRef.current = sceneLoading;
@@ -43,17 +43,6 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
         if (!sceneLoadedOnceRef.current) {
             setSceneLoading(true);
             setLoadingPhase({ phase: 'connecting', message: 'Stream connected, waiting for scene...' });
-            if (sceneLoadedTimeoutRef.current) window.clearTimeout(sceneLoadedTimeoutRef.current);
-            const SCENE_LOADED_TIMEOUT_MS = 90000;
-            sceneLoadedTimeoutRef.current = window.setTimeout(() => {
-                sceneLoadedTimeoutRef.current = null;
-                setSceneLoading((prev) => {
-                    if (!prev) return prev;
-                    setLoadingPhase((p) => ({ ...p, message: 'Loading is taking longer than expected. Try "Re-request scene status" or refresh the page.' }));
-                    return true;
-                });
-                try { sendMessage('ui.ready', {}); } catch {}
-            }, SCENE_LOADED_TIMEOUT_MS);
         }
 
         try { sendMessage('ui.ready', {}); } catch {}
@@ -66,7 +55,7 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
         console.log('Stream connection failed');
 
         if (timeoutRef.current) { clearTimeout(timeoutRef.current); timeoutRef.current = null; }
-        if (sceneLoadedTimeoutRef.current) { window.clearTimeout(sceneLoadedTimeoutRef.current); sceneLoadedTimeoutRef.current = null; }
+        if (uiReadyRetryRef.current) { window.clearInterval(uiReadyRetryRef.current); uiReadyRetryRef.current = null; }
 
         setStreamReady(false);
         setSceneLoading(false);
@@ -84,6 +73,7 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
     const retryConnection = useCallback(() => {
         console.log('Manual retry connection');
         if (timeoutRef.current) { clearTimeout(timeoutRef.current); timeoutRef.current = null; }
+        if (uiReadyRetryRef.current) { window.clearInterval(uiReadyRetryRef.current); uiReadyRetryRef.current = null; }
 
         setStreamReady(false);
         setLoadingText(StreamConfig.source === 'local' ? 'Retrying connection to local stream...' : `User ${userId} retrying connection to stream...`);
@@ -115,7 +105,6 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
                 return true;
             }
             if (event.event_type === 'scene.loaded') {
-                if (sceneLoadedTimeoutRef.current) { window.clearTimeout(sceneLoadedTimeoutRef.current); sceneLoadedTimeoutRef.current = null; }
                 sceneLoadedOnceRef.current = true;
                 setSceneLoading(false);
                 setLoadingPhase({ phase: 'ready', message: 'Ready' });
@@ -131,7 +120,6 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
                 setLoadingPhase({ phase, message });
                 if (phase === 'ready') {
                     sceneLoadedOnceRef.current = true;
-                    if (sceneLoadedTimeoutRef.current) { window.clearTimeout(sceneLoadedTimeoutRef.current); sceneLoadedTimeoutRef.current = null; }
                     setSceneLoading(false);
                 }
                 return true;
@@ -139,6 +127,34 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
         } catch {}
         return false;
     }, []);
+
+    // Periodic ui.ready retry — handles late-connect scenarios where the
+    // WebRTC data channel isn't ready for custom messages when the initial
+    // ui.ready is sent (video stream starts before data channel is bidirectional).
+    const UI_READY_RETRY_MS = 3000;
+    const UI_READY_MAX_RETRIES = 20;
+    const uiReadyRetryCountRef = useRef(0);
+
+    useEffect(() => {
+        if (!streamReady || !sceneLoading || isViewer) return;
+
+        uiReadyRetryCountRef.current = 0;
+
+        uiReadyRetryRef.current = window.setInterval(() => {
+            uiReadyRetryCountRef.current += 1;
+            if (uiReadyRetryCountRef.current > UI_READY_MAX_RETRIES) {
+                if (uiReadyRetryRef.current) { window.clearInterval(uiReadyRetryRef.current); uiReadyRetryRef.current = null; }
+                setLoadingPhase((p) => ({ ...p, message: 'Loading is taking longer than expected. Try "Re-request scene status" or refresh the page.' }));
+                return;
+            }
+            console.log(`[useStreamConnection] ui.ready retry ${uiReadyRetryCountRef.current}/${UI_READY_MAX_RETRIES}`);
+            try { sendMessage('ui.ready', {}); } catch {}
+        }, UI_READY_RETRY_MS);
+
+        return () => {
+            if (uiReadyRetryRef.current) { window.clearInterval(uiReadyRetryRef.current); uiReadyRetryRef.current = null; }
+        };
+    }, [streamReady, sceneLoading, isViewer]);
 
     // Timeout on mount + cleanup
     useEffect(() => {
@@ -150,7 +166,7 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
 
         return () => {
             if (timeoutRef.current) { clearTimeout(timeoutRef.current); timeoutRef.current = null; }
-            if (sceneLoadedTimeoutRef.current) { window.clearTimeout(sceneLoadedTimeoutRef.current); sceneLoadedTimeoutRef.current = null; }
+            if (uiReadyRetryRef.current) { window.clearInterval(uiReadyRetryRef.current); uiReadyRetryRef.current = null; }
         };
     }, [streamReady, userId]);
 
