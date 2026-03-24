@@ -1299,6 +1299,7 @@ class NavMeshRouteService:
         self,
         exit_refs: List[Union[str, Tuple[float, float, float]]],
         player_ref: Any = "/World/PlayerCharacter",
+        use_waypoints: bool = False,
     ) -> List[Dict[str, Any]]:
         """Delegate to route measure service; one-shot player→exits for exit widget."""
         return compute_routes_to_exits_impl(
@@ -1307,5 +1308,6 @@ class NavMeshRouteService:
             camera_area_costs=dict(self._camera_area_costs) if self._crowd_costs_active else {},
             sound_area_costs=dict(self._sound_area_costs) if self._sound_costs_active else {},
             speed_m_per_s=DEFAULT_WALK_SPEED_M_PER_S,
+            use_waypoints=use_waypoints,
         )
 

@@ -163,6 +163,42 @@ def compute_route_measure(
     return True, points, measure, None
 
 
+def _measure_multi_segment(
+    start_ref: Vec3Ref,
+    end_ref: Vec3Ref,
+    via_points: List[Tuple[float, float, float]],
+    *,
+    start_use_ground: bool = True,
+    camera_area_costs: Optional[Dict[str, float]] = None,
+    speed_m_per_s: float = DEFAULT_WALK_SPEED_M_PER_S,
+) -> Tuple[bool, Optional[RouteMeasure], Optional[str]]:
+    """Compute distance/time for a multi-segment route through via_points."""
+    legs: List[Tuple[Vec3Ref, Vec3Ref, bool]] = []
+    legs.append((start_ref, via_points[0], True))
+    for i in range(len(via_points) - 1):
+        legs.append((via_points[i], via_points[i + 1], False))
+    legs.append((via_points[-1], end_ref, False))
+
+    total_cm = 0.0
+    for seg_start, seg_end, use_ground in legs:
+        ok, pts, _ = calculate_path_points(
+            seg_start, seg_end,
+            start_use_ground=use_ground,
+            camera_area_costs=camera_area_costs,
+        )
+        if not ok or not pts or len(pts) < 2:
+            return False, None, "Segment failed in multi-segment measure"
+        total_cm += path_length_cm(pts)
+
+    measure = RouteMeasure(
+        distance_meters_base=total_cm / 100.0,
+        estimated_time_seconds_base=estimate_walk_time_seconds(total_cm, speed_m_per_s),
+        distance_meters_actual=total_cm / 100.0,
+        estimated_time_seconds_actual=estimate_walk_time_seconds(total_cm, speed_m_per_s),
+    )
+    return True, measure, None
+
+
 def compute_routes_to_exits(
     player_ref: Vec3Ref,
     exit_refs: List[Union[str, Tuple[float, float, float]]],
@@ -170,14 +206,33 @@ def compute_routes_to_exits(
     camera_area_costs: Optional[Dict[str, float]] = None,
     sound_area_costs: Optional[Dict[str, float]] = None,
     speed_m_per_s: float = DEFAULT_WALK_SPEED_M_PER_S,
+    use_waypoints: bool = False,
 ) -> List[Dict[str, Any]]:
     """
     One-shot: compute path from player to each exit; return list of measure results sorted by best time.
     Does not create or draw routes.
+
+    When ``use_waypoints`` is True, each target is routed through corridor
+    waypoints (via ``plan_route_to_position``).
     """
     results: List[Dict[str, Any]] = []
     cam_costs = dict(camera_area_costs or {})
     snd_costs = dict(sound_area_costs or {})
+
+    stage = None
+    player_pos_t: Optional[Tuple[float, float, float]] = None
+    if use_waypoints:
+        try:
+            import omni.usd
+            from ...scripts.navmesh_shortest_path import resolve_position
+            ctx = omni.usd.get_context()
+            stage = ctx.get_stage() if ctx else None
+            if stage:
+                ref = player_ref if isinstance(player_ref, str) else "/World/PlayerCharacter"
+                gf = resolve_position(stage, ref, use_ground=True)
+                player_pos_t = (float(gf[0]), float(gf[1]), float(gf[2]))
+        except Exception:
+            player_pos_t = None
 
     for i, end_ref in enumerate(exit_refs):
         exit_id = str(end_ref) if isinstance(end_ref, str) else f"exit_{i}"
@@ -191,15 +246,35 @@ def compute_routes_to_exits(
             "estimatedTimeSecondsActual": 0.0,
         }
         try:
-            success, _, measure, err = compute_route_measure(
-                player_ref,
-                end_ref,
-                start_use_ground=True,
-                camera_area_costs=cam_costs if cam_costs else None,
-                sound_area_costs=snd_costs if snd_costs else None,
-                include_base=True,
-                speed_m_per_s=speed_m_per_s,
-            )
+            via_points: List[Tuple[float, float, float]] = []
+            if use_waypoints and player_pos_t is not None and stage:
+                try:
+                    from .waypoint_router import plan_route_to_position
+                    from ...scripts.navmesh_shortest_path import resolve_position
+                    if isinstance(end_ref, str):
+                        end_gf = resolve_position(stage, end_ref, use_ground=False)
+                        target_t = (float(end_gf[0]), float(end_gf[1]), float(end_gf[2]))
+                        via_points = plan_route_to_position(player_pos_t, target_t)
+                except Exception:
+                    via_points = []
+
+            if via_points:
+                success, measure, err = _measure_multi_segment(
+                    player_ref, end_ref, via_points,
+                    start_use_ground=True,
+                    camera_area_costs=cam_costs if cam_costs else None,
+                    speed_m_per_s=speed_m_per_s,
+                )
+            else:
+                success, _, measure, err = compute_route_measure(
+                    player_ref,
+                    end_ref,
+                    start_use_ground=True,
+                    camera_area_costs=cam_costs if cam_costs else None,
+                    sound_area_costs=snd_costs if snd_costs else None,
+                    include_base=True,
+                    speed_m_per_s=speed_m_per_s,
+                )
             if success and measure is not None:
                 entry["success"] = True
                 entry["distanceMetersBase"] = measure.distance_meters_base

@@ -360,13 +360,82 @@ def _pick_start_point(
     return ring_start, None
 
 
+def plan_route_to_position(
+    player_pos: Tuple[float, float, float],
+    target_pos: Tuple[float, float, float],
+) -> List[Tuple[float, float, float]]:
+    """Return via-points for corridor-guided routing to an arbitrary position.
+
+    Unlike ``plan_route`` this does **not** use a section letter or branch
+    chains.  The ring exit is simply the nearest ring waypoint to
+    ``target_pos``.  Used for restrooms, exits, or any non-seat POI that
+    sits on the main corridor level.
+
+    Returns an empty list when waypoints are unavailable or the target is
+    closer than the ring entry point.
+    """
+    ctx = omni.usd.get_context()
+    stage = ctx.get_stage() if ctx else None
+    if not stage:
+        return []
+
+    _build_caches(stage)
+    ring = _ring
+    entrances = _entrances or []
+    if not ring or len(ring) < 2:
+        return []
+
+    end_idx = _nearest_index(ring, target_pos)
+    print(
+        f"[waypoint_router] POI target -> nearest ring "
+        f"'{ring[end_idx][0]}' (index {end_idx})"
+    )
+
+    start_idx, entrance_pos = _pick_start_point(
+        ring, entrances, player_pos, end_idx,
+    )
+
+    via: List[Tuple[float, float, float]] = []
+
+    if entrance_pos is not None:
+        via.append(entrance_pos)
+
+    if start_idx == end_idx:
+        wp_pos = ring[start_idx][1]
+        if _dist_xz(player_pos, wp_pos) >= SKIP_THRESHOLD_CM:
+            via.append(wp_pos)
+    else:
+        indices = _ring_path(len(ring), start_idx, end_idx)
+        start_wp_pos = ring[start_idx][1]
+        if _dist_xz(player_pos, start_wp_pos) >= SKIP_THRESHOLD_CM:
+            via.append(start_wp_pos)
+        for idx in indices:
+            via.append(ring[idx][1])
+
+    if via and entrance_pos is None:
+        dist_to_target = _dist_xz(player_pos, target_pos)
+        dist_to_ring_entry = _dist_xz(player_pos, via[0])
+        if dist_to_target < dist_to_ring_entry:
+            print(
+                f"[waypoint_router] Target ({dist_to_target:.0f} cm) closer than "
+                f"ring entry ({dist_to_ring_entry:.0f} cm), skipping waypoints"
+            )
+            return []
+
+    if via:
+        names = [_resolve_name(v) for v in via]
+        print(f"[waypoint_router] Planned POI route via {len(via)} waypoints: {names}")
+
+    return via
+
+
 def plan_route(
     player_pos: Tuple[float, float, float],
     seat_pos: Tuple[float, float, float],
     section: str,
 ) -> List[Tuple[float, float, float]]:
     """
-    Return ordered via-point positions for corridor-guided routing.
+    Return ordered via-point positions for corridor-guided routing to a seat.
 
     ``section`` is the seat's section letter (e.g. ``"N"``).  For upper-level
     sections the route goes along the corridor ring to the nearest ring
