@@ -129,6 +129,56 @@ The event contract and response model are designed to support:
 2. **Suggestions** — API returns interactive options (e.g. "Would you like to go there?"). Frontend renders confirmation buttons; user choice dispatched back to Kit.
 3. **Result cards** — `results[]` in the response can carry structured data (links, images, locations) for richer UI rendering.
 
+## Kit-side viewport blur (backup — not active)
+
+`blur_service.py` provides a standalone `BlurService` that toggles RTX Depth of Field on the streamed viewport, so frames arrive pre-blurred when the avatar chat is open. This is a **backup** approach for cases where the frontend CSS `backdrop-filter: blur()` has issues (e.g. GPU compositing bugs in software-rendered browsers). It is **not wired in by default**.
+
+### How it works
+
+- Sets USD attributes on the **session layer** (no scene file changes):
+  - `omni:rtx:post:dof:enabled` on the RenderProduct (`OmniRtxPostDofAPI_1`)
+  - `fStop` and `focusDistance` on the active camera
+- Saves and restores original values on disable / shutdown
+- Responds to `chatBlur.enable` / `chatBlur.disable` events from the web frontend
+
+### How to activate
+
+**Kit side** — in `extension.py` `on_startup`, add:
+```python
+from .blur_service import BlurService
+self._blur = BlurService()
+self._blur.register_events()
+```
+And in `on_shutdown`:
+```python
+if getattr(self, "_blur", None):
+    self._blur.shutdown()
+```
+
+**Web side** — in `StreamOnlyWindow.tsx`, add a `useEffect`:
+```typescript
+useEffect(() => {
+    if (!stream.streamReady || !ctrl.avatarChatOpen) return;
+    const fn = (window as any).sendCustomMessage;
+    if (!fn) return;
+    fn('chatBlur.enable', {});
+    return () => { fn('chatBlur.disable', {}); };
+}, [ctrl.avatarChatOpen, stream.streamReady]);
+```
+
+**CSS** — in `AvatarChatOverlay.css`, remove `backdrop-filter: blur(8px)` from `.avatar-chat-backdrop` and keep a light transparent tint (`rgba(255, 255, 255, 0.15)`) since the blur comes from the stream.
+
+### Tuning
+
+The DOF parameters in `_apply_dof_blur()` control blur intensity:
+- `fStop` (default `0.02`) — lower = wider aperture = more blur
+- `focusDistance` (default `0.1`) — distance to focus plane in scene units; very small = nothing in focus
+
+### Known limitations
+
+- **1–3 frame latency** (~50–150 ms) before the blur appears in the stream; the CSS tint overlay masks the gap
+- DOF blurs based on depth — objects at the focus distance stay sharp; the extreme `focusDistance=0.1` with `fStop=0.02` should blur everything but may need per-scene tuning
+
 ## Key files
 
 | File | Purpose |
@@ -138,6 +188,7 @@ The event contract and response model are designed to support:
 | `younite.ai_agent_extension/api_client.py` | HTTP client, auth, error handling |
 | `younite.ai_agent_extension/session_manager.py` | avatarId ↔ sessionId mapping |
 | `younite.ai_agent_extension/models.py` | Response dataclasses |
+| `younite.ai_agent_extension/blur_service.py` | Kit-side DOF blur (backup, not active) |
 | `messaging_core_extension/extension.py` | Outbound event registration |
 | `StreamOnlyWindow.tsx` | Frontend event handler + state |
 | `AvatarChatOverlay.tsx` + `.css` | Chat UI, typing indicator, error styling |
