@@ -59,6 +59,8 @@ export interface EventStateSetters {
     setViewportCaptureStatus: React.Dispatch<React.SetStateAction<'idle' | 'capturing'>>;
     setStadiumLodLight: React.Dispatch<React.SetStateAction<boolean>>;
     setCurrentCamera: React.Dispatch<React.SetStateAction<import('../../ui/UIControls').CameraType>>;
+    setSeatArrivalCelebrationVisible: React.Dispatch<React.SetStateAction<boolean>>;
+    seatArrivalCelebrationTimerRef: React.MutableRefObject<number | null>;
 }
 
 export function useCustomEventHandler(setters: EventStateSetters) {
@@ -89,6 +91,8 @@ export function useCustomEventHandler(setters: EventStateSetters) {
         setViewportCaptureStatus,
         setStadiumLodLight,
         setCurrentCamera,
+        setSeatArrivalCelebrationVisible,
+        seatArrivalCelebrationTimerRef,
     } = setters;
 
     const customEventHandlersRef = useRef<Array<(event: any) => void>>([]);
@@ -98,6 +102,15 @@ export function useCustomEventHandler(setters: EventStateSetters) {
     }, []);
 
     const handleCustomEvent = useCallback((event: any) => {
+        const scheduleSeatArrivalCelebration = () => {
+            if (seatArrivalCelebrationTimerRef.current) window.clearTimeout(seatArrivalCelebrationTimerRef.current);
+            setSeatArrivalCelebrationVisible(true);
+            seatArrivalCelebrationTimerRef.current = window.setTimeout(() => {
+                setSeatArrivalCelebrationVisible(false);
+                seatArrivalCelebrationTimerRef.current = null;
+            }, 5000);
+        };
+
         if (shouldLogEvent(event)) {
             console.log('Custom Event:', event);
         }
@@ -246,6 +259,7 @@ export function useCustomEventHandler(setters: EventStateSetters) {
                     setTriggerZoneNotification(null);
                     triggerZoneTimerRef.current = null;
                 }, 5000);
+                scheduleSeatArrivalCelebration();
             } else if (event.payload?.success === false) {
                 const errorType = event.payload?.error === 'not_available' ? 'not_available' : 'not_found';
                 setActiveSeatRouteId(`${errorType}:${seatNum}`);
@@ -386,6 +400,7 @@ export function useCustomEventHandler(setters: EventStateSetters) {
                             setTriggerZoneNotification(null);
                             triggerZoneTimerRef.current = null;
                         }, 5000);
+                        scheduleSeatArrivalCelebration();
                     } else {
                         const pos = lastSeatPositionRef.current;
                         if (pos && pos.length >= 3) {
@@ -480,6 +495,7 @@ export function useCustomEventHandler(setters: EventStateSetters) {
                         setTriggerZoneNotification(null);
                         triggerZoneTimerRef.current = null;
                     }, 5000);
+                    scheduleSeatArrivalCelebration();
                     return null;
                 });
                 setMovingToSeatId(null);
@@ -715,6 +731,8 @@ export function useCustomEventHandler(setters: EventStateSetters) {
         setViewportCaptureStatus,
         setStadiumLodLight,
         setCurrentCamera,
+        setSeatArrivalCelebrationVisible,
+        seatArrivalCelebrationTimerRef,
     ]);
 
     /** Register a child event handler (e.g. ChatWidget). Deduped by identity. */

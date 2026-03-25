@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { PRESET_COST_VALUE, RouteMeasure } from '../streamConstants';
 import './SeatNavigateWidget.css';
+import cuSeatPanelCloseSvg from './cu-seat-panel-close.svg';
 
 /** CU Find my seat: lyhyt yhteinen jäähdytys (välilehtien / navmesh-vaihdon tuntuinen) — estää tuplaklikit */
 const CU_SEAT_ACTION_COOLDOWN_MS = 700;
@@ -35,6 +36,8 @@ export interface SeatQuery {
 interface SeatNavigateWidgetProps {
     onClose: () => void;
     onSeatNavigate: (query: SeatQuery) => void;
+    /** Kun lomake ei vastaa reittiä tai kentät tyhjennetään — pysäytä reitti (videon overlay pois) */
+    onSeatRouteDismiss?: () => void;
     activeSeatRouteId: string | null;
     movingToSeatId: string | null;
     onSeatMoveStart: () => void;
@@ -54,16 +57,24 @@ interface SeatNavigateWidgetProps {
     onNavmeshModeChange?: (mode: 'walking' | 'wheelchair') => void;
     /** Navmesh uudelleenlaskenta — välilehdet pois päältä */
     navmeshBaking?: boolean;
+    /** Kun streamin Play-overlay näkyy — piilota mittarivi + ↻ paneelissa (tiedot ylhäällä videossa) */
+    hideRouteMeasureInPanel?: boolean;
+    /** CU: hakuchipistä avaus → pienennä kahvaan (peek) kun sheet-animaatio valmis */
+    cuPeekFromSearchChip?: boolean;
+    onCuPeekFromSearchChipConsumed?: () => void;
 }
 
 const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
-    onClose, onSeatNavigate, activeSeatRouteId, movingToSeatId,
+    onClose, onSeatNavigate, onSeatRouteDismiss, activeSeatRouteId, movingToSeatId,
     onSeatMoveStart, onSeatMoveStop, onSeatTeleport, accessibilityMode,
     routeMeasure, routeMeasureEnabled,
     onRefreshRouteMeasure, avoidCrowds, avoidNoise, onAvoidCrowdsToggle, onAvoidNoiseToggle,
     variant = 'default',
     onNavmeshModeChange,
     navmeshBaking = false,
+    hideRouteMeasureInPanel = false,
+    cuPeekFromSearchChip = false,
+    onCuPeekFromSearchChipConsumed,
 }) => {
     const isCu = variant === 'cu';
     /** CU-välilehdet: yksi valittu kerrallaan, päivittyy heti klikistä */
@@ -207,6 +218,23 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
     const effectiveRow = isWheelchair ? 'WC' : row.trim();
     const isComplete = section.trim() !== '' && effectiveRow !== '' && seat.trim() !== '';
 
+    /** Tyhjä lomake / reitti ei vastaa kenttiä → pysäytä reitti (videon reititin) */
+    useEffect(() => {
+        if (!activeSeatRouteId || !onSeatRouteDismiss) return;
+        const formKey = `${section.trim()}-${effectiveRow}-${seat.trim()}`;
+        if (!activeSeatRouteId.includes(':')) {
+            if (!isComplete || formKey !== activeSeatRouteId) {
+                onSeatRouteDismiss();
+            }
+            return;
+        }
+        const colonIdx = activeSeatRouteId.indexOf(':');
+        const errSeat = colonIdx >= 0 ? activeSeatRouteId.slice(colonIdx + 1) : '';
+        if (!isComplete || formKey !== errSeat) {
+            onSeatRouteDismiss();
+        }
+    }, [section, row, seat, effectiveRow, isComplete, activeSeatRouteId, onSeatRouteDismiss]);
+
     const buildQuery = (): SeatQuery => ({
         section: section.trim(),
         row: effectiveRow,
@@ -277,6 +305,13 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
         }, 520);
         return () => window.clearTimeout(t);
     }, [isCu]);
+
+    /** Hakuchip (Find my seat): älä jätä paneelia täyteen korkeuteen — peek heti kun sheet käyttövalmis */
+    useEffect(() => {
+        if (!isCu || !cuPeekFromSearchChip || !sheetEnterDone || sheetExiting) return;
+        collapseCuSheetToPeek();
+        onCuPeekFromSearchChipConsumed?.();
+    }, [isCu, cuPeekFromSearchChip, sheetEnterDone, sheetExiting, collapseCuSheetToPeek, onCuPeekFromSearchChipConsumed]);
 
     const onSheetShellAnimationEnd = (e: React.AnimationEvent<HTMLDivElement>) => {
         if (e.target !== e.currentTarget) return;
@@ -402,6 +437,10 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
         if (!isComplete) return;
         if (isCu) armCuSeatBtnCooldown();
         onSeatNavigate(buildQuery());
+        if (isCu) {
+            // Collapse to peek after routing so the stream play button stays visible.
+            collapseCuSheetToPeek();
+        }
     };
 
     const fmt = (n: number) => (n < 10 ? n.toFixed(1) : Math.round(n).toString());
@@ -444,7 +483,11 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                             <input
                                 type="text"
                                 inputMode="text"
-                                autoCapitalize="characters"
+                                autoCapitalize="none"
+                                autoCorrect="off"
+                                spellCheck={false}
+                                autoComplete="off"
+                                name="cu-seat-section"
                                 placeholder="ex: L"
                                 value={section}
                                 onChange={(e) => onSectionChange(e.target.value)}
@@ -504,6 +547,9 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                                 if (hasValidRoute) {
                                     if (isCu) armCuSeatBtnCooldown();
                                     onSeatNavigate(buildQuery());
+                                    setSection('');
+                                    setRow('');
+                                    setSeat('');
                                 } else {
                                     handleGo();
                                 }
@@ -574,7 +620,7 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                             </button>
                         )}
                     </div>
-                    {activeSeatRouteId && (
+                    {activeSeatRouteId && !isCu && (
                         <div
                             className={
                                 isCu
@@ -600,7 +646,7 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                                     : `Route to seat ${activeSeatRouteId}`}
                         </div>
                     )}
-                    {hasMeasure && (
+                    {hasMeasure && !hideRouteMeasureInPanel && (
                         <div
                             className={isCu ? 'cu-seat-panel__measure' : undefined}
                             style={
@@ -740,7 +786,7 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                             </div>
                         </>
                     )}
-                    {hasValidRoute && (
+                    {hasValidRoute && !isCu && (
                         <button
                             type="button"
                             onClick={() => {
@@ -833,9 +879,14 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                                 className="cu-seat-panel__close"
                                 aria-label="Close"
                             >
-                                <span className="cu-seat-panel__close-char" aria-hidden="true">
-                                    {'\u00D7'}
-                                </span>
+                                <img
+                                    src={cuSeatPanelCloseSvg}
+                                    alt=""
+                                    className="cu-seat-panel__close-icon"
+                                    width={23}
+                                    height={23}
+                                    draggable={false}
+                                />
                             </button>
                         </div>
                         {onNavmeshModeChange && (
