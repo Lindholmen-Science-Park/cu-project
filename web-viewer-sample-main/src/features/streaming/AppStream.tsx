@@ -298,6 +298,9 @@ const AppStream: React.FC<AppStreamProps> = ({
         if (video) {
             try { (video as any).tabIndex = 0; } catch {}
             try { video.focus(); } catch {}
+            try {
+                video.play().catch((e) => console.warn('[stream] video.play() after start:', e));
+            } catch {}
         }
 
         // Log remote video stream dimensions (videoWidth / videoHeight = actual decoded stream size)
@@ -315,6 +318,25 @@ const AppStream: React.FC<AppStreamProps> = ({
             window.clearTimeout(t2);
         };
     }, [streamReady]);
+
+    // After resolution sync the <video> becomes visible; some browsers need an explicit play()
+    // when tracks attach or when the element was hidden (avoids a stuck black frame).
+    useEffect(() => {
+        if (StreamConfig.source === 'gfn') return;
+        if (!streamReady || !resolutionSynced) return;
+        const video = document.getElementById('remote-video') as HTMLVideoElement | null;
+        if (!video) return;
+        const tryPlay = () => {
+            void video.play().catch((e) => console.warn('[stream] video.play() after sync:', e));
+        };
+        tryPlay();
+        video.addEventListener('loadeddata', tryPlay);
+        video.addEventListener('canplay', tryPlay);
+        return () => {
+            video.removeEventListener('loadeddata', tryPlay);
+            video.removeEventListener('canplay', tryPlay);
+        };
+    }, [streamReady, resolutionSynced]);
 
     // No pointer/keyboard lock; inputs remain free for desktop/mobile
 

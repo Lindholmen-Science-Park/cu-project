@@ -320,6 +320,12 @@ const CUControls: React.FC<CUControlsProps> = ({
         dockSpeechRecognitionRef.current = null;
     }, [isControlsSearchOverlayOpen]);
 
+    const filteredSearchSuggestionChips = useMemo(() => {
+        const q = controlsMenuSearch.trim().toLowerCase();
+        if (!q) return SEARCH_SUGGESTION_CHIPS;
+        return SEARCH_SUGGESTION_CHIPS.filter((c) => c.label.toLowerCase().includes(q));
+    }, [controlsMenuSearch]);
+
     if (!isVisible || isViewer) {
         return null;
     }
@@ -458,12 +464,6 @@ const CUControls: React.FC<CUControlsProps> = ({
         flushSync(() => setIsControlsSearchOverlayOpen(true));
         queueMicrotask(() => controlsSearchExpandedInputRef.current?.focus({ preventScroll: true }));
     };
-
-    const filteredSearchSuggestionChips = useMemo(() => {
-        const q = controlsMenuSearch.trim().toLowerCase();
-        if (!q) return SEARCH_SUGGESTION_CHIPS;
-        return SEARCH_SUGGESTION_CHIPS.filter((c) => c.label.toLowerCase().includes(q));
-    }, [controlsMenuSearch]);
 
     const submitDockSearch = () => {
         const q = controlsMenuSearch.trim();
