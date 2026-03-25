@@ -89,6 +89,7 @@ class AgentResponse:
     response_text: str
     results: List[ResultItem] = field(default_factory=list)
     meta: Optional[ResponseMeta] = None
+    session_id: Optional[str] = None
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "AgentResponse":
@@ -97,6 +98,7 @@ class AgentResponse:
             response_text=str(data.get("response_text", "")),
             results=[ResultItem.from_dict(r) for r in results_raw if isinstance(r, dict)],
             meta=ResponseMeta.from_dict(data.get("meta") or {}),
+            session_id=data.get("session_id"),
         )
 
     @classmethod
