@@ -4,10 +4,10 @@ Waypoint-guided corridor routing for arena navigation.
 Three-tier graph:
 
 * **Entrances** — auto-detected ``nav_waypoint_entrance_*`` prims outside
-  the building.  Inside/outside detection uses the NavMesh-to-XZ ratio
-  on the chosen ring waypoint: a high ratio means the walkable path
-  crosses walls (player is outside).  When outside, the nearest entrance
-  is used if it is NavMesh-closer than the ring start.
+  the building.  Entrance vs ring decision uses pure NavMesh walking
+  distance: whichever is closer wins.  When the entrance wins, the ring
+  join point is the ring waypoint with shortest NavMesh walk from the
+  entrance (``_nearest_ring_by_navmesh``).
 * **Ring** — angular-sorted main-corridor waypoints.
 * **Branches** — upper-level section chains via staircases (off-ring).
 """
@@ -19,7 +19,7 @@ from typing import Dict, List, Optional, Set, Tuple
 import omni.usd
 from pxr import UsdGeom
 
-from ...scripts.navmesh_shortest_path import calculate_path_points, path_length_cm
+from ...scripts.navmesh_shortest_path import navmesh_path_length_cm
 
 # Waypoints closer than this to the player are skipped (stage units = cm).
 SKIP_THRESHOLD_CM = 200.0
@@ -195,12 +195,44 @@ def _ring_travel_distance(
     return total
 
 
+def _nearest_ring_by_navmesh(
+    ring: List[Tuple[str, Tuple[float, float, float]]],
+    pos: Tuple[float, float, float],
+) -> Tuple[int, float]:
+    """Find the ring waypoint with shortest **NavMesh** walk from ``pos``.
+
+    Evaluates the ``_START_CANDIDATES`` nearest candidates by XZ, then
+    picks the one with the lowest actual walkable distance.  Used to
+    determine where to *join* the ring from an off-ring position
+    (entrance waypoint) without destination bias.
+
+    Returns ``(ring_index, navmesh_distance_cm)``.
+    """
+    n = len(ring)
+    scored = sorted(range(n), key=lambda i: _dist_xz(pos, ring[i][1]))
+    candidates = scored[: min(_START_CANDIDATES, n)]
+
+    best_idx = candidates[0]
+    best_nm = float("inf")
+    for idx in candidates[: _MAX_VALIDATION_QUERIES]:
+        nm = _navmesh_distance(pos, ring[idx][1])
+        if nm < best_nm:
+            best_nm = nm
+            best_idx = idx
+    if best_nm < float("inf"):
+        print(
+            f"[waypoint_router] Ring join from pos: "
+            f"'{ring[best_idx][0]}' (NavMesh {best_nm:.0f} cm)"
+        )
+    return best_idx, best_nm
+
+
 def _best_start_index(
     ring: List[Tuple[str, Tuple[float, float, float]]],
     player_pos: Tuple[float, float, float],
     end_idx: int,
 ) -> Tuple[int, float]:
-    """Pick the ring start that minimises total estimated travel.
+    """Pick the cost-optimised ring start for an inside-the-building player.
 
     Scores by ``XZ(player → candidate) + ring_travel(candidate → exit)``,
     then validates the top candidates with a NavMesh ratio check: if the
@@ -208,9 +240,10 @@ def _best_start_index(
     (``> _WALL_CHECK_RATIO``), the path likely crosses a wall and the
     candidate is skipped.
 
-    Returns ``(ring_index, navmesh_approach_distance)``.  The NavMesh
-    distance is reused by ``_pick_start_point`` for inside/outside
-    detection without an extra query.
+    Called by ``_pick_start_point`` only when the player is already
+    inside (ring is closer than entrance).
+
+    Returns ``(ring_index, navmesh_approach_distance)``.
     """
     n = len(ring)
     scored = sorted(range(n), key=lambda i: _dist_xz(player_pos, ring[i][1]))
@@ -290,12 +323,11 @@ def _navmesh_distance(
 ) -> float:
     """Actual NavMesh path distance between two world positions (cm).
 
-    Returns ``float('inf')`` when the NavMesh query fails.
+    Uses ``navmesh_path_length_cm`` (lightweight query, no full
+    ``calculate_path_points`` pipeline).  Returns ``float('inf')``
+    on failure.
     """
-    ok, pts, _ = calculate_path_points(a, b, start_use_ground=False)
-    if ok and len(pts) >= 2:
-        return path_length_cm(pts)
-    return float("inf")
+    return navmesh_path_length_cm(a, b)
 
 
 def _pick_start_point(
@@ -304,59 +336,60 @@ def _pick_start_point(
     player_pos: Tuple[float, float, float],
     end_idx: int,
 ) -> Tuple[int, Optional[Tuple[float, float, float]]]:
-    """Decide whether to start from an entrance or from the ring.
+    """Decide whether to start from an entrance or directly on the ring.
 
     Returns ``(ring_start_idx, entrance_pos_or_None)``.  When
-    ``entrance_pos`` is not ``None`` the caller should prepend it to the
+    ``entrance_pos`` is not ``None`` the caller prepends it to the
     via-point list before the ring waypoints.
 
-    Inside/outside detection: if the NavMesh approach to the chosen ring
-    waypoint has a high NavMesh-to-XZ ratio (``> _WALL_CHECK_RATIO``),
-    the player is likely outside the building (walkable path crosses
-    walls).  In that case the nearest entrance is compared by NavMesh
-    distance and used if shorter.  When inside, entrances are never
-    considered — the ring path is always used.
+    Decision model (all by NavMesh walking distance):
+
+    1. What is the nearest ring waypoint I can walk to?
+    2. What is the nearest entrance waypoint I can walk to?
+    3. If the entrance is closer → go via entrance, then join the ring
+       from the entrance (``_nearest_ring_by_navmesh``).
+    4. If the ring is closer → I'm already inside (or past the
+       entrance), use cost-optimised ring start directly.
     """
-    ring_start, nm_ring = _best_start_index(ring, player_pos, end_idx)
-
     if not entrances:
+        ring_start, _ = _best_start_index(ring, player_pos, end_idx)
         return ring_start, None
 
-    # Detect inside/outside from ring approach ratio.
-    xz_ring = _dist_xz(player_pos, ring[ring_start][1])
-    player_outside = (
-        xz_ring > 100
-        and (nm_ring == float("inf") or nm_ring / xz_ring > _WALL_CHECK_RATIO)
-    )
+    # Nearest ring waypoint by NavMesh walk (no destination bias).
+    ring_join_idx, nm_ring = _nearest_ring_by_navmesh(ring, player_pos)
 
-    if not player_outside:
-        return ring_start, None
-
-    # Player is outside — compare nearest entrance vs ring by NavMesh.
+    # Nearest entrance by NavMesh walk.
     best_ent_i = 0
-    best_ent_d = float("inf")
+    best_ent_nm = float("inf")
     for i, (_, epos) in enumerate(entrances):
-        d = _dist_xz(player_pos, epos)
-        if d < best_ent_d:
-            best_ent_d = d
+        nm = _navmesh_distance(player_pos, epos)
+        if nm < best_ent_nm:
+            best_ent_nm = nm
             best_ent_i = i
     ent_name, ent_pos = entrances[best_ent_i]
 
-    nm_ent = _navmesh_distance(player_pos, ent_pos)
     print(
-        f"[waypoint_router] Player outside — NavMesh: ring "
-        f"'{ring[ring_start][0]}': {nm_ring:.0f} cm, entrance "
-        f"'{ent_name}': {nm_ent:.0f} cm"
+        f"[waypoint_router] NavMesh walk — nearest ring "
+        f"'{ring[ring_join_idx][0]}': {nm_ring:.0f} cm, "
+        f"entrance '{ent_name}': {best_ent_nm:.0f} cm"
     )
 
-    if nm_ent < nm_ring:
-        ring_from_ent = _nearest_index(ring, ent_pos)
+    # Entrance closer → go via entrance, join ring from there.
+    if best_ent_nm < nm_ring:
+        ring_from_ent, _ = _nearest_ring_by_navmesh(ring, ent_pos)
         print(
             f"[waypoint_router] Using entrance '{ent_name}', "
-            f"ring entry '{ring[ring_from_ent][0]}'"
+            f"ring join '{ring[ring_from_ent][0]}'"
         )
         return ring_from_ent, ent_pos
 
+    # Ring closer → already inside / past entrance.
+    # Use cost-optimised ring start (considers destination).
+    ring_start, _ = _best_start_index(ring, player_pos, end_idx)
+    print(
+        f"[waypoint_router] Ring closer — using cost-optimised "
+        f"start '{ring[ring_start][0]}'"
+    )
     return ring_start, None
 
 

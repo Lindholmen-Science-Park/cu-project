@@ -17,7 +17,9 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 from ...scripts.navmesh_shortest_path import (
     calculate_path_points,
     estimate_walk_time_seconds,
+    navmesh_path_length_cm,
     path_length_cm,
+    resolve_position,
 )
 
 # Default walk speed (m/s) for estimated time. Evacuation/exit can override per call.
@@ -172,23 +174,41 @@ def _measure_multi_segment(
     camera_area_costs: Optional[Dict[str, float]] = None,
     speed_m_per_s: float = DEFAULT_WALK_SPEED_M_PER_S,
 ) -> Tuple[bool, Optional[RouteMeasure], Optional[str]]:
-    """Compute distance/time for a multi-segment route through via_points."""
-    legs: List[Tuple[Vec3Ref, Vec3Ref, bool]] = []
-    legs.append((start_ref, via_points[0], True))
+    """Compute distance/time for a multi-segment route through via_points.
+
+    Uses ``INavMeshPath.length()`` per leg — no point extraction or
+    Python-side distance accumulation needed for measurement.
+    """
+    import omni.usd
+    ctx = omni.usd.get_context()
+    stage = ctx.get_stage() if ctx else None
+    if not stage:
+        return False, None, "No USD stage"
+
+    try:
+        start_gf = resolve_position(stage, start_ref, use_ground=start_use_ground)
+        start_t = (float(start_gf[0]), float(start_gf[1]), float(start_gf[2]))
+    except Exception as e:
+        return False, None, f"Cannot resolve start: {e}"
+
+    try:
+        end_gf = resolve_position(stage, end_ref, use_ground=False)
+        end_t = (float(end_gf[0]), float(end_gf[1]), float(end_gf[2]))
+    except Exception as e:
+        return False, None, f"Cannot resolve end: {e}"
+
+    legs: List[Tuple[Tuple[float, float, float], Tuple[float, float, float]]] = []
+    legs.append((start_t, via_points[0]))
     for i in range(len(via_points) - 1):
-        legs.append((via_points[i], via_points[i + 1], False))
-    legs.append((via_points[-1], end_ref, False))
+        legs.append((via_points[i], via_points[i + 1]))
+    legs.append((via_points[-1], end_t))
 
     total_cm = 0.0
-    for seg_start, seg_end, use_ground in legs:
-        ok, pts, _ = calculate_path_points(
-            seg_start, seg_end,
-            start_use_ground=use_ground,
-            camera_area_costs=camera_area_costs,
-        )
-        if not ok or not pts or len(pts) < 2:
+    for seg_start, seg_end in legs:
+        d = navmesh_path_length_cm(seg_start, seg_end, camera_area_costs=camera_area_costs)
+        if d == float("inf"):
             return False, None, "Segment failed in multi-segment measure"
-        total_cm += path_length_cm(pts)
+        total_cm += d
 
     measure = RouteMeasure(
         distance_meters_base=total_cm / 100.0,
@@ -224,7 +244,6 @@ def compute_routes_to_exits(
     if use_waypoints:
         try:
             import omni.usd
-            from ...scripts.navmesh_shortest_path import resolve_position
             ctx = omni.usd.get_context()
             stage = ctx.get_stage() if ctx else None
             if stage:
@@ -250,7 +269,6 @@ def compute_routes_to_exits(
             if use_waypoints and player_pos_t is not None and stage:
                 try:
                     from .waypoint_router import plan_route_to_position
-                    from ...scripts.navmesh_shortest_path import resolve_position
                     if isinstance(end_ref, str):
                         end_gf = resolve_position(stage, end_ref, use_ground=False)
                         target_t = (float(end_gf[0]), float(end_gf[1]), float(end_gf[2]))

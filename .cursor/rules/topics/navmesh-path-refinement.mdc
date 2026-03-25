@@ -32,7 +32,7 @@ Runs **`query_shortest_path` on a background thread** via `run_in_executor` to a
 | 2. Validated straighten | `calculate_path_points(..., apply_navmesh_validated_straighten=True)` | `_straighten_path(navmesh, points)` — XZ reprojection after extra NavMesh sub-queries. **`True` for all single-segment walking routes** (player via `_player_compute_in_thread`, seat/exit/restroom/NPC via `_wants_validated_straighten()` in `_compute_and_optionally_draw`). **Off** for multi-segment corridor waypoint legs only (avoids O(n²) sub-query lag on short per-leg segments). |
 | 3. Laplacian smooth | `navmesh_route_service.py` | `smooth_path_xz(points)` on the final tuple list **for every active route** after a successful compute. |
 
-Other callers (`route_measure_service`, `waypoint_router._navmesh_distance`, standalone `calculate_path`) use `calculate_path_points` with **default** `apply_navmesh_validated_straighten=False` (stage 1 only from this module).
+Distance-only callers (`waypoint_router._navmesh_distance`, `route_measure_service._measure_multi_segment`) use `navmesh_path_length_cm()` — a lightweight wrapper around `query_shortest_path` + `path_length_cm(get_points())` that skips the full `calculate_path_points` pipeline (position resolution, stage access, `Gf` conversion). The full pipeline is only used when the polyline itself is needed (route drawing, straightening).
 
 `route_measure_service.compute_route_measure` does **not** use stage 2 unless a future caller opts in.
 
@@ -89,3 +89,4 @@ See `.cursor/rules/topics/waypoint-routing.mdc`. Each leg is still `calculate_pa
 - **Route distance/time & exits widget**: `.cursor/rules/topics/route-measurement.mdc`
 - **Seat flows**: `.cursor/rules/topics/seat-navigation.mdc`
 - **Area costs & `query_shortest_path(area_costs=…)`**: `.cursor/rules/topics/navmesh-areas.mdc`
+- **Omniverse NavMesh API reference** (INavMeshPath, query_shortest_path, etc.): [API Commands](https://docs.omniverse.nvidia.com/extensions/latest/ext_navigation-mesh/api.html)

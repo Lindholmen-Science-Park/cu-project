@@ -47,6 +47,10 @@ def _safe_prim_name(value: str) -> str:
     return s or "route"
 
 
+DEFAULT_AGENT_RADIUS = 35.0
+SEAT_AGENT_RADIUS = 5.0
+
+
 @dataclass
 class RouteConfig:
     route_id: str
@@ -60,6 +64,8 @@ class RouteConfig:
     recalc_interval: float = 5.0
     position_recalc_threshold: float = 10.0
     via_points: List[Tuple[float, float, float]] = None  # type: ignore[assignment]
+    agent_radius: Optional[float] = None
+    last_leg_agent_radius: Optional[float] = None
 
     def __post_init__(self):
         if self.via_points is None:
@@ -210,6 +216,7 @@ class _RouteInstance:
         end_ref: Vec3Ref,
         start_use_ground: bool,
         all_costs: Dict[str, float],
+        agent_radius: Optional[float] = None,
     ) -> Tuple[bool, List[Tuple[float, float, float]], Optional[str], Optional[RouteMeasure]]:
         """Run on a worker thread. Checks gen before the expensive native call."""
         try:
@@ -222,6 +229,7 @@ class _RouteInstance:
                 camera_area_costs=all_costs if all_costs else None,
                 apply_navmesh_validated_straighten=True,
                 is_stale=lambda: my_gen != self._player_calc_gen,
+                agent_radius=agent_radius,
             )
             if my_gen != self._player_calc_gen:
                 return False, [], "superseded", None
@@ -283,6 +291,7 @@ class _RouteInstance:
             self._cfg.end_ref,
             bool(self._cfg.start_use_ground),
             merged,
+            self._cfg.agent_radius,
         )
         try:
             result = await asyncio.wait_for(
@@ -422,7 +431,13 @@ class _RouteInstance:
         self,
         all_costs: Dict[str, float],
     ) -> Tuple[bool, List[Tuple[float, float, float]], Optional[str]]:
-        """Compute a multi-segment path through via_points and concatenate."""
+        """Compute a multi-segment path through via_points and concatenate.
+
+        When ``last_leg_agent_radius`` is set on the config, the final leg
+        (last via-point → destination) uses a smaller NavAgentDesc radius so
+        the query can traverse tighter spaces (e.g. seat rows).  All other
+        legs use ``agent_radius`` (defaults to ``DEFAULT_AGENT_RADIUS``).
+        """
         # Resolve current player and end positions for pruning
         try:
             ctx = omni.usd.get_context()
@@ -438,14 +453,17 @@ class _RouteInstance:
         except Exception:
             vps = list(self._cfg.via_points)
 
+        main_radius = self._cfg.agent_radius
+        last_radius = self._cfg.last_leg_agent_radius
+
         if not vps:
-            # All via-points passed; fall back to direct routing (never seat_nav-style straighten)
             ok, pts_gf, err = calculate_path_points(
                 self._cfg.start_ref,
                 self._cfg.end_ref,
                 start_use_ground=self._cfg.start_use_ground,
                 camera_area_costs=all_costs if all_costs else None,
                 apply_navmesh_validated_straighten=False,
+                agent_radius=last_radius or main_radius,
             )
             if not ok:
                 return False, [], err
@@ -458,14 +476,18 @@ class _RouteInstance:
         legs.append((vps[-1], self._cfg.end_ref, False))
 
         all_points: List[Tuple[float, float, float]] = []
+        last_leg_idx = len(legs) - 1
 
         for seg_idx, (seg_start, seg_end, use_ground) in enumerate(legs):
+            is_last_leg = seg_idx == last_leg_idx
+            radius = last_radius if (is_last_leg and last_radius is not None) else main_radius
             ok, pts_gf, err = calculate_path_points(
                 seg_start,
                 seg_end,
                 start_use_ground=use_ground,
                 camera_area_costs=all_costs if all_costs else None,
                 apply_navmesh_validated_straighten=False,
+                agent_radius=radius,
             )
             if not ok:
                 return False, [], f"Segment {seg_idx} failed: {err}"
@@ -495,10 +517,8 @@ class _RouteInstance:
             success, points, error = self._compute_multi_segment(all_costs)
             measure = None
             if success and do_measure and points:
-                from pxr import Gf as _Gf
                 from ...scripts.navmesh_shortest_path import path_length_cm, estimate_walk_time_seconds
-                pts_gf = [_Gf.Vec3f(float(p[0]), float(p[1]), float(p[2])) for p in points]
-                len_cm = path_length_cm(pts_gf)
+                len_cm = path_length_cm(points)
                 dist_m = len_cm / 100.0
                 time_s = estimate_walk_time_seconds(len_cm, DEFAULT_WALK_SPEED_M_PER_S)
                 measure = RouteMeasure(
@@ -524,6 +544,7 @@ class _RouteInstance:
                 start_use_ground=self._cfg.start_use_ground,
                 camera_area_costs=all_costs if all_costs else None,
                 apply_navmesh_validated_straighten=self._wants_validated_straighten(),
+                agent_radius=self._cfg.agent_radius,
             )
             points = [(float(p[0]), float(p[1]), float(p[2])) for p in points_gf] if success and points_gf else []
             measure = None
@@ -1097,6 +1118,8 @@ class NavMeshRouteService:
         face_direction: bool = False,
         via_points: Optional[List[Tuple[float, float, float]]] = None,
         auto_move: bool = False,
+        agent_radius: Optional[float] = None,
+        last_leg_agent_radius: Optional[float] = None,
     ) -> bool:
         """
         Create/update a route identified by route_id.
@@ -1143,6 +1166,8 @@ class NavMeshRouteService:
                 recalc_interval=float(recalc_interval) if recalc_interval is not None else 5.0,
                 position_recalc_threshold=float(position_recalc_threshold) if position_recalc_threshold is not None else 10.0,
                 via_points=resolved_via,
+                agent_radius=agent_radius,
+                last_leg_agent_radius=last_leg_agent_radius,
             )
 
             route = existing_route
