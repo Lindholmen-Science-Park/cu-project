@@ -130,3 +130,4 @@ When a non-player route (e.g. `exit_nav`, `seat_nav`, `restroom_nav`) is first c
 - **Corridor `nav_waypoint_*` multi-segment routes**: `.cursor/rules/topics/waypoint-routing.mdc`
 - Route lifecycle (start/stop, draw, waypoints): `navmesh_route_service.py` in the same extension
 - Seat navigation (same pattern): `.cursor/rules/topics/seat-navigation.mdc`
+- **Omniverse NavMesh API reference**: [API Commands](https://docs.omniverse.nvidia.com/extensions/latest/ext_navigation-mesh/api.html)

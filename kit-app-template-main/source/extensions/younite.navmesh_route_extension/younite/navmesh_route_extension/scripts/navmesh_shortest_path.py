@@ -179,10 +179,15 @@ def get_ground_position(stage, prim_path: str) -> Gf.Vec3d:
     return world_pos
 
 
-def path_length_cm(points: List[Gf.Vec3f]) -> float:
+def path_length_cm(points: Union[List[Gf.Vec3f], List[Tuple[float, float, float]]]) -> float:
     """
-    Compute total path length in stage units (centimeters).
-    Returns 0.0 if fewer than 2 points.
+    Compute total path length in stage units (centimeters) from a point
+    list.  Accepts ``Gf.Vec3f``, ``carb.Float3``, tuples, or any
+    ``[0]/[1]/[2]``-indexable type.  Returns 0.0 if fewer than 2 points.
+
+    For distance-only queries where the polyline itself is not needed,
+    prefer ``navmesh_path_length_cm`` which skips the heavy
+    ``calculate_path_points`` pipeline.
     """
     if len(points) < 2:
         return 0.0
@@ -194,6 +199,51 @@ def path_length_cm(points: List[Gf.Vec3f]) -> float:
         dz = p1[2] - p0[2]
         total += math.sqrt(dx * dx + dy * dy + dz * dz)
     return total
+
+
+def navmesh_path_length_cm(
+    start: Tuple[float, float, float],
+    end: Tuple[float, float, float],
+    *,
+    camera_area_costs: Optional[Dict[str, float]] = None,
+) -> float:
+    """Lightweight NavMesh distance query.
+
+    Skips the heavy ``calculate_path_points`` pipeline (position
+    resolution, stage access, ``Gf`` conversion) but performs the same
+    endpoint snap validation and distance calculation (extracted polyline
+    + ``path_length_cm``).
+
+    Returns the path length in stage units (cm), or ``float('inf')`` on
+    failure.
+    """
+    try:
+        inav = nav.acquire_interface()
+        if not inav:
+            return float("inf")
+        navmesh = inav.get_navmesh()
+        if not navmesh:
+            return float("inf")
+
+        s = carb.Float3(float(start[0]), float(start[1]), float(start[2]))
+        e = carb.Float3(float(end[0]), float(end[1]), float(end[2]))
+
+        if _endpoint_snap_errors_navmesh(navmesh, s, e):
+            return float("inf")
+
+        area_costs = _build_area_costs(inav, navmesh, camera_area_costs)
+
+        path = navmesh.query_shortest_path(
+            start_pos=s,
+            end_pos=e,
+            area_costs=area_costs if area_costs else [],
+            straighten=True,
+        )
+        if path is None or path.get_point_count() <= 1:
+            return float("inf")
+        return path_length_cm(path.get_points())
+    except Exception:
+        return float("inf")
 
 
 def estimate_walk_time_seconds(length_cm: float, speed_m_per_s: float = 1.4) -> float:
@@ -536,15 +586,35 @@ def _build_area_costs(inav, navmesh, camera_area_costs: Optional[Dict[str, float
     return area_costs
 
 
+def _make_agent_desc(radius: float):
+    """Create a NavAgentDesc with the given radius for query-time agent filtering.
+
+    Returns None if NavAgentDesc is not available in this Kit version.
+    """
+    try:
+        desc = nav.NavAgentDesc()
+        desc.radius = float(radius)
+        return desc
+    except (AttributeError, TypeError) as e:
+        print(f"[NAVMESH_ROUTE] NavAgentDesc not available (radius={radius}): {e}")
+        return None
+
+
 def _endpoint_snap_errors_navmesh(
     navmesh,
     start: carb.Float3,
     end: carb.Float3,
+    agent_radius: Optional[float] = None,
 ) -> Optional[str]:
     """If either endpoint is too far from the NavMesh in XZ, return error; else None."""
     tol_sq = PATHFIND_FAST_REJECT_XZ_CM * PATHFIND_FAST_REJECT_XZ_CM
+    snap_kwargs: dict = {}
+    if agent_radius is not None:
+        desc = _make_agent_desc(agent_radius)
+        if desc is not None:
+            snap_kwargs["agent"] = desc
     try:
-        r_end = navmesh.query_closest_point(target=end)
+        r_end = navmesh.query_closest_point(target=end, **snap_kwargs)
         if r_end is None:
             return "No NavMesh near target — click closer to walkable ground."
         ce, _ = r_end
@@ -552,7 +622,7 @@ def _endpoint_snap_errors_navmesh(
         dz = float(ce.z) - float(end.z)
         if dx * dx + dz * dz > tol_sq:
             return "Target is too far from walkable NavMesh."
-        r_start = navmesh.query_closest_point(target=start)
+        r_start = navmesh.query_closest_point(target=start, **snap_kwargs)
         if r_start is None:
             return "No NavMesh near start position."
         cs, _ = r_start
@@ -573,6 +643,7 @@ def calculate_path_points(
     camera_area_costs: Optional[Dict[str, float]] = None,
     apply_navmesh_validated_straighten: bool = False,
     is_stale: Optional[Callable[[], bool]] = None,
+    agent_radius: Optional[float] = None,
 ) -> Tuple[bool, list[Gf.Vec3f], Optional[str]]:
     """
     Compute shortest-path polyline points (no drawing).
@@ -584,6 +655,8 @@ def calculate_path_points(
         is_stale: If provided, called before the expensive ``query_shortest_path``; if it
             returns True the function bails early with a "superseded" error so stale clicks
             never enter the heavy native call.
+        agent_radius: If provided, override the baked agent radius for this query via
+            NavAgentDesc. Smaller values allow paths through tighter spaces (e.g. seat rows).
 
     Returns:
         (success, points_gf, error_message)
@@ -623,7 +696,7 @@ def calculate_path_points(
     start = carb.Float3(float(start_pos[0]), float(start_pos[1]), float(start_pos[2]))
     end = carb.Float3(float(end_pos[0]), float(end_pos[1]), float(end_pos[2]))
 
-    snap_err = _endpoint_snap_errors_navmesh(navmesh, start, end)
+    snap_err = _endpoint_snap_errors_navmesh(navmesh, start, end, agent_radius=agent_radius)
     if snap_err:
         return False, [], snap_err
 
@@ -633,7 +706,17 @@ def calculate_path_points(
         return False, [], "superseded"
 
     try:
-        path = navmesh.query_shortest_path(start_pos=start, end_pos=end, area_costs=area_costs if area_costs else [], straighten=True)
+        query_kwargs = dict(
+            start_pos=start,
+            end_pos=end,
+            area_costs=area_costs if area_costs else [],
+            straighten=True,
+        )
+        if agent_radius is not None:
+            desc = _make_agent_desc(agent_radius)
+            if desc is not None:
+                query_kwargs["agent"] = desc
+        path = navmesh.query_shortest_path(**query_kwargs)
         if path is None:
             return False, [], "Path query returned None — start or end may be outside the NavMesh."
         count = path.get_point_count()

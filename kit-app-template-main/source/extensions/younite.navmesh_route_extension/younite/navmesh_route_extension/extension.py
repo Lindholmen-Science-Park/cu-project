@@ -51,6 +51,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
             import omni.kit.app as kit_app
             import carb
             from younite.messaging_core_extension.message_utils import normalize_event_payload, register_outbound_events
+            from .services.kit_services.navmesh_route_service import DEFAULT_AGENT_RADIUS, SEAT_AGENT_RADIUS
 
             register_outbound_events(["seatNavigateResult", "seatTeleportResult", "seatLayoutChanged", "poiTeleportResult", "navmeshRouteError"])
 
