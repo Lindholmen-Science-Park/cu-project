@@ -307,13 +307,12 @@
     outline-offset: 2px;
 }
 
-.cu-seat-panel__close-char {
+.cu-seat-panel__close-icon {
     display: block;
-    font-size: 34px;
-    line-height: 1;
-    font-weight: 300;
-    color: #1a1a1a;
-    transform: translateY(-1px);
+    flex-shrink: 0;
+    width: 23px;
+    height: 23px;
+    object-fit: contain;
     pointer-events: none;
     user-select: none;
 }
@@ -322,6 +321,7 @@
     /* Safe area vain sisällä → kortin alareuna kiinni ruutuun, painikkeet eivät jää home-indikaattorin alle */
     padding: 16px 18px max(18px, env(safe-area-inset-bottom, 0px));
     box-sizing: border-box;
+    text-transform: none;
 }
 
 .cu-seat-panel__row {
@@ -334,6 +334,8 @@
 .cu-seat-panel__field {
     flex: 1;
     min-width: 0;
+    /* Ei periytä ison kirjaimen muotoa kenttään (label on erillinen, mutta varmistus yläpuolelta) */
+    text-transform: none;
 }
 
 .cu-seat-panel__field-label {
@@ -358,6 +360,10 @@
     font-family: Lexend, system-ui, sans-serif;
     font-size: 14px;
     font-weight: 500;
+    font-variant: normal;
+    font-feature-settings: normal;
+    /* Näytä kirjaimet sellaisina kuin state (pieni/iso); ei CSS-uppercasea */
+    text-transform: none !important;
     transition:
         border-color 0.18s ease,
         box-shadow 0.18s ease;
