@@ -38,7 +38,7 @@
         dictionary navmeshSettings = {
             double agentMaxFloorSlope = 45.000000670552254
             double agentMaxRadius = 35
-            double agentMaxStepHeight = 50
+            double agentMaxStepHeight = 55
             double agentMinHeight = 150
             double agentMinIslandRadius = 200
             double agentMinRadius = 35

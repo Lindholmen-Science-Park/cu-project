@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import './AvatarChatOverlay.css';
 import avatarChatMicSvg from './Microphone.svg';
 
@@ -114,6 +114,7 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
 }) => {
     const [input, setInput] = useState('');
     const messagesEndRef = useRef<HTMLDivElement>(null);
+    const messagesContainerRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
     const sheetRef = useRef<HTMLDivElement>(null);
     const greetingSeeded = useRef(false);
@@ -144,9 +145,47 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
     }, [externalMessages, normalizedGreeting, config.quickActions, onUserMessage]);
 
     const messages = externalMessages ?? [];
+    const mountedRef = useRef(false);
+
+    const scrollToBottom = (instant: boolean) => {
+        const el = messagesContainerRef.current;
+        if (el) el.scrollTop = el.scrollHeight;
+        else messagesEndRef.current?.scrollIntoView({ behavior: instant ? 'instant' : 'smooth' });
+    };
+
+    // Show scrollbar only while user is actively scrolling
+    const scrollTimerRef = useRef<ReturnType<typeof setTimeout>>();
+    const handleScroll = useCallback(() => {
+        messagesContainerRef.current?.classList.add('is-scrolling');
+        clearTimeout(scrollTimerRef.current);
+        scrollTimerRef.current = setTimeout(() => {
+            messagesContainerRef.current?.classList.remove('is-scrolling');
+        }, 800);
+    }, []);
 
     useEffect(() => {
-        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+        const el = messagesContainerRef.current;
+        if (!el) return;
+        el.addEventListener('scroll', handleScroll, { passive: true });
+        return () => {
+            el.removeEventListener('scroll', handleScroll);
+            clearTimeout(scrollTimerRef.current);
+        };
+    }, [handleScroll]);
+
+    // On mount: force scroll to bottom after layout settles
+    useEffect(() => {
+        const t = setTimeout(() => scrollToBottom(true), 80);
+        return () => clearTimeout(t);
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+    useEffect(() => {
+        if (!mountedRef.current) {
+            mountedRef.current = true;
+            scrollToBottom(true);
+        } else {
+            messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+        }
     }, [messages, typing]);
 
     useEffect(() => {
@@ -300,7 +339,8 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
                     onKeyUp={e => e.stopPropagation()}
                 >
                     <div className="avatar-chat-panel">
-                        <div className="avatar-chat-messages">
+                        <div ref={messagesContainerRef} className="avatar-chat-messages">
+                            <div className="avatar-chat-messages-spacer" />
                             {messages.map((m, i) => (
                                 <div key={i} className={`avatar-chat-msg ${m.role}`}>
                                     {m.role === 'assistant' && showPortrait(i) && avatarImgUrl ? (

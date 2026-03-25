@@ -29,7 +29,7 @@ if exist "%~dp0.env" (
 REM Step 1: USD viewer streaming — prod kit (builds inside start_streaming_prod.bat)
 echo Step 1: Starting USD Viewer Streaming (production extension set)...
 cd kit-app-template-main
-start "USD Viewer Streaming (Prod)" cmd /k "set AI_AGENT_USERNAME=%AI_AGENT_USERNAME%&& set AI_AGENT_PASSWORD=%AI_AGENT_PASSWORD%&& start_streaming_prod.bat"
+start "USD Viewer Streaming (Prod)" cmd /k "set AI_AGENT_API_URL=%AI_AGENT_API_URL%&& set AI_AGENT_USERNAME=%AI_AGENT_USERNAME%&& set AI_AGENT_PASSWORD=%AI_AGENT_PASSWORD%&& start_streaming_prod.bat"
 cd ..
 echo.
 

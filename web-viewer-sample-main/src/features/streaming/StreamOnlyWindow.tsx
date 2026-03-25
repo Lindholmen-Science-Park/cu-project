@@ -153,6 +153,31 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         };
     }, [ctrl.avatarChatOpen, chatOpenSource, ctrl.avatarChatConfig?.primPath, stream.streamReady]);
 
+    // Tracks whether we sent from search in the current search-open session
+    const [sentFromSearchView, setSentFromSearchView] = useState(false);
+
+    // Send a message to the AI from the search view input
+    const handleSearchSendToAI = useCallback((text: string) => {
+        const avatarId = WELCOME_AVATAR_CHAT_CONFIG.avatarId;
+        conversation.addMessage(avatarId, { role: 'user', text });
+        setSentFromSearchView(true);
+        if ((window as any).sendCustomMessage) {
+            (window as any).sendCustomMessage('ai.agent.request', { text, avatarId });
+        }
+    }, [conversation]);
+
+    // Latest AI response for the welcome avatar (shown truncated in search bubble)
+    const welcomeMessages = conversation.getMessages(WELCOME_AVATAR_CHAT_CONFIG.avatarId);
+    const lastAIResponse = useMemo(() => {
+        if (!sentFromSearchView) return undefined;
+        for (let i = welcomeMessages.length - 1; i >= 0; i--) {
+            if (welcomeMessages[i].role === 'assistant') {
+                return welcomeMessages[i];
+            }
+        }
+        return undefined;
+    }, [welcomeMessages, sentFromSearchView]);
+
     // Request video catalog from Kit once the scene is loaded
     useEffect(() => {
         if (stream.streamReady && !stream.sceneLoading) {
@@ -444,7 +469,12 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 ctrl.setAvatarChatConfig(WELCOME_AVATAR_CHAT_CONFIG);
                 ctrl.setAvatarChatOpen(true);
                 setChatOpenSource('search');
+                setSentFromSearchView(false);
             }}
+            onSendToAI={handleSearchSendToAI}
+            lastAIResponseText={lastAIResponse?.text}
+            lastAIResponseIsError={lastAIResponse?.isError}
+            aiTyping={avatarAgentTyping}
         />
     );
 

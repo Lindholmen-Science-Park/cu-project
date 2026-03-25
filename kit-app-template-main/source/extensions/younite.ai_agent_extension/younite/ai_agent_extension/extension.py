@@ -51,7 +51,6 @@ class AiAgentExtension(omni.ext.IExt):
                     order=0,
                 )
             )
-            print("[ai_agent] Subscribed to ai.agent.request")
 
             # -- avatarPrim.hide / avatarPrim.show --------------------------------
             for evt_name in ("avatarPrim.hide", "avatarPrim.show"):
@@ -90,7 +89,6 @@ class AiAgentExtension(omni.ext.IExt):
                     order=0,
                 )
             )
-            
 
         except Exception as exc:
             print(f"[ai_agent] subscribe failed: {exc}")
