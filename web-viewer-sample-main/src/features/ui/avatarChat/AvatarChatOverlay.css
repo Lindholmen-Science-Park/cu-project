@@ -387,8 +387,7 @@ p.avatar-chat-bubble-text {
   max-width: 100%;
   box-sizing: border-box;
   /* top | right | bottom | left */
-  padding: 16px max(28px, env(safe-area-inset-right, 0px))
-    calc(40px + env(safe-area-inset-bottom, 0px)) max(28px, env(safe-area-inset-left, 0px));
+  padding: 16px 16px 40px 16px;
   border-radius: 16px 16px 0 0;
   background: rgba(234, 231, 229, 0.9);
   box-shadow:
@@ -419,10 +418,9 @@ p.avatar-chat-bubble-text {
   flex: 1 0 0;
   min-width: 0;
   align-items: center;
-  gap: 12px;
-  padding: 12px;
+  gap: 0;
+  padding: 16px 12px;
   border-radius: 12px;
-  border: 1px solid rgba(33, 23, 64, 0.22);
   background: var(--Off-white, #f6f6f6);
   box-shadow: 0 4px 2px 0 rgba(0, 0, 0, 0.2) inset;
   box-sizing: border-box;
@@ -469,6 +467,29 @@ p.avatar-chat-bubble-text {
 
 .avatar-chat-input-wrapper .avatar-chat-mic-btn--in-field:focus-visible {
   outline-offset: 1px;
+}
+
+.avatar-chat-mic-btn--outside-form {
+  display: flex;
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  aspect-ratio: 1 / 1;
+  border-radius: 80px;
+  border: 1px solid var(--Dark-Purple, #351A84) !important;
+  background: transparent;
+  align-self: center;
+  box-shadow: none;
+}
+
+.avatar-chat-mic-btn--outside-form:hover,
+.avatar-chat-mic-btn--outside-form:active {
+  background: transparent;
+  box-shadow: none;
 }
 
 .avatar-chat-input {

@@ -437,7 +437,7 @@ const CUControls: React.FC<CUControlsProps> = ({
      * Mobiili: näppäimistö aukeaa vain jos focus() tulee samassa käyttäjäeleessä kuin klikki.
      * flushSync varmistaa että <input> on DOMissa ennen focus()a (ei rAF/useEffect).
      */
-    const openSearchOverlayAndFocusInput = (e?: React.MouseEvent) => {
+    const openSearchOverlayAndFocusInput = (e?: React.SyntheticEvent) => {
         e?.stopPropagation();
         if (!isMenuOpen) return;
         flushSync(() => setIsControlsSearchOverlayOpen(true));
@@ -887,41 +887,47 @@ const CUControls: React.FC<CUControlsProps> = ({
                         onClick={(e) => e.stopPropagation()}
                     >
                         {!isControlsSearchOverlayOpen ? (
-                            <div className="cu-controls-menu-search-inner cu-controls-menu-search-inner--collapsed">
+                            <div
+                                className="cu-controls-menu-search-shell"
+                                onClick={openSearchOverlayAndFocusInput}
+                                role="button"
+                                tabIndex={0}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                        openSearchOverlayAndFocusInput(e);
+                                    }
+                                }}
+                            >
+                                <div className="cu-controls-menu-search-inner cu-controls-menu-search-inner--collapsed">
+                                    <button
+                                        type="button"
+                                        className="cu-controls-menu-search-open"
+                                        aria-label="Open search"
+                                        aria-expanded={false}
+                                        onClick={openSearchOverlayAndFocusInput}
+                                    >
+                                        <span className="cu-controls-menu-search-open-content">
+                                            <img
+                                                src={searchBarSearchSvg}
+                                                alt=""
+                                                width={20}
+                                                height={20}
+                                                draggable={false}
+                                                className="cu-controls-menu-search-edge-img"
+                                            />
+                                            <span className="cu-controls-menu-search-placeholder">Search</span>
+                                        </span>
+                                    </button>
+                                </div>
                                 <button
                                     type="button"
-                                    className="cu-controls-menu-search-edge-btn"
+                                    className="cu-controls-menu-search-edge-btn cu-controls-menu-search-mic-btn"
                                     title="Voice search"
                                     aria-label="Voice search"
                                     onClick={handleDockMicButtonClick}
                                 >
                                     <img
                                         src={searchBarMicSvg}
-                                        alt=""
-                                        width={20}
-                                        height={20}
-                                        draggable={false}
-                                        className="cu-controls-menu-search-edge-img"
-                                    />
-                                </button>
-                                <button
-                                    type="button"
-                                    className="cu-controls-menu-search-open"
-                                    aria-label="Open search"
-                                    aria-expanded={false}
-                                    onClick={openSearchOverlayAndFocusInput}
-                                >
-                                    <span className="cu-controls-menu-search-placeholder">Search</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    className="cu-controls-menu-search-edge-btn"
-                                    title="Search"
-                                    aria-label="Open search"
-                                    onClick={handleDockSearchButtonClick}
-                                >
-                                    <img
-                                        src={searchBarSearchSvg}
                                         alt=""
                                         width={20}
                                         height={20}
@@ -931,72 +937,37 @@ const CUControls: React.FC<CUControlsProps> = ({
                                 </button>
                             </div>
                         ) : (
-                            <div className="cu-controls-menu-search-inner cu-controls-menu-search-inner--expanded">
-                                <button
-                                    type="button"
-                                    className="cu-controls-search-back"
-                                    title="Back"
-                                    aria-label="Close search"
-                                    onClick={() => setIsControlsSearchOverlayOpen(false)}
-                                >
-                                    <svg
-                                        xmlns="http://www.w3.org/2000/svg"
-                                        width="22"
-                                        height="22"
-                                        viewBox="0 0 24 24"
-                                        fill="none"
-                                        aria-hidden
+                            <div className="cu-controls-menu-search-shell">
+                                <div className="cu-controls-menu-search-inner cu-controls-menu-search-inner--collapsed">
+                                    <button
+                                        type="button"
+                                        className="cu-controls-menu-search-open"
+                                        aria-label="Open search"
+                                        aria-expanded
+                                        onClick={handleDockSearchButtonClick}
                                     >
-                                        <path
-                                            d="M15 18l-6-6 6-6"
-                                            stroke="currentColor"
-                                            strokeWidth="2"
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                        />
-                                    </svg>
-                                </button>
+                                        <span className="cu-controls-menu-search-open-content">
+                                            <img
+                                                src={searchBarSearchSvg}
+                                                alt=""
+                                                width={20}
+                                                height={20}
+                                                draggable={false}
+                                                className="cu-controls-menu-search-edge-img"
+                                            />
+                                            <span className="cu-controls-menu-search-placeholder">Search</span>
+                                        </span>
+                                    </button>
+                                </div>
                                 <button
                                     type="button"
-                                    className="cu-controls-menu-search-edge-btn"
+                                    className="cu-controls-menu-search-edge-btn cu-controls-menu-search-mic-btn"
                                     title="Voice search"
                                     aria-label="Voice search"
                                     onClick={handleDockMicButtonClick}
                                 >
                                     <img
                                         src={searchBarMicSvg}
-                                        alt=""
-                                        width={20}
-                                        height={20}
-                                        draggable={false}
-                                        className="cu-controls-menu-search-edge-img"
-                                    />
-                                </button>
-                                <input
-                                    ref={controlsSearchExpandedInputRef}
-                                    id="cu-controls-menu-search"
-                                    type="search"
-                                    className="cu-controls-menu-search-input"
-                                    placeholder="Search"
-                                    value={controlsMenuSearch}
-                                    onChange={(e) => setControlsMenuSearch(e.target.value)}
-                                    autoComplete="off"
-                                    autoCorrect="off"
-                                    autoCapitalize="none"
-                                    spellCheck={false}
-                                    inputMode="search"
-                                    enterKeyHint="search"
-                                    aria-label="Search query"
-                                />
-                                <button
-                                    type="button"
-                                    className="cu-controls-menu-search-edge-btn"
-                                    title="Search"
-                                    aria-label="Focus search field"
-                                    onClick={handleDockSearchButtonClick}
-                                >
-                                    <img
-                                        src={searchBarSearchSvg}
                                         alt=""
                                         width={20}
                                         height={20}

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import './AvatarChatOverlay.css';
+import avatarChatMicSvg from './Microphone.svg';
 
 const avatarModules: Record<string, string> = {};
 const rawModules = import.meta.glob(
@@ -393,25 +394,6 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
                             }}
                         >
                             <div className="avatar-chat-input-wrapper">
-                                <button
-                                    type="button"
-                                    className="avatar-chat-mic-btn avatar-chat-mic-btn--in-field"
-                                    title="Voice input"
-                                    aria-label="Voice input"
-                                >
-                                    <svg
-                                        className="avatar-chat-mic-icon"
-                                        viewBox="0 0 14 14"
-                                        fill="none"
-                                        xmlns="http://www.w3.org/2000/svg"
-                                        aria-hidden
-                                    >
-                                        <path
-                                            d="M4.375 7V3.5C4.375 2.80381 4.65156 2.13613 5.14384 1.64384C5.63613 1.15156 6.30381 0.875 7 0.875C7.69619 0.875 8.36387 1.15156 8.85616 1.64384C9.34844 2.13613 9.625 2.80381 9.625 3.5V7C9.625 7.69619 9.34844 8.36387 8.85616 8.85616C8.36387 9.34844 7.69619 9.625 7 9.625C6.30381 9.625 5.63613 9.34844 5.14384 8.85616C4.65156 8.36387 4.375 7.69619 4.375 7ZM11.375 7C11.375 6.88397 11.3289 6.77269 11.2469 6.69064C11.1648 6.60859 11.0535 6.5625 10.9375 6.5625C10.8215 6.5625 10.7102 6.60859 10.6281 6.69064C10.5461 6.77269 10.5 6.88397 10.5 7C10.5 7.92826 10.1313 8.8185 9.47487 9.47487C8.8185 10.1313 7.92826 10.5 7 10.5C6.07174 10.5 5.1815 10.1313 4.52513 9.47487C3.86875 8.8185 3.5 7.92826 3.5 7C3.5 6.88397 3.45391 6.77269 3.37186 6.69064C3.28981 6.60859 3.17853 6.5625 3.0625 6.5625C2.94647 6.5625 2.83519 6.60859 2.75314 6.69064C2.67109 6.77269 2.625 6.88397 2.625 7C2.62633 8.0842 3.02964 9.1294 3.75695 9.93347C4.48425 10.7375 5.48387 11.2434 6.5625 11.3531V13.125C6.5625 13.241 6.60859 13.3523 6.69064 13.4344C6.77269 13.5164 6.88397 13.5625 7 13.5625C7.11603 13.5625 7.22731 13.5164 7.30936 13.4344C7.39141 13.3523 7.4375 13.241 7.4375 13.125V11.3531C8.51613 11.2434 9.51575 10.7375 10.2431 9.93347C10.9704 9.1294 11.3737 8.0842 11.375 7Z"
-                                            fill="currentColor"
-                                        />
-                                    </svg>
-                                </button>
                                 <input
                                     ref={inputRef}
                                     className="avatar-chat-input"
@@ -455,6 +437,21 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
                                 </button>
                             ) : null}
                         </form>
+                        <button
+                            type="button"
+                            className="avatar-chat-mic-btn avatar-chat-mic-btn--in-field avatar-chat-mic-btn--outside-form"
+                            title="Voice input"
+                            aria-label="Voice input"
+                        >
+                            <img
+                                src={avatarChatMicSvg}
+                                alt=""
+                                width={20}
+                                height={20}
+                                draggable={false}
+                                className="avatar-chat-mic-icon"
+                            />
+                        </button>
                     </div>
                 </div>
             </div>
