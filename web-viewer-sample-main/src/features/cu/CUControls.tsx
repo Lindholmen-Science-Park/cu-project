@@ -28,10 +28,17 @@ interface CUControlsProps {
     onSearchChipNavigate?: (intent: CUControlsSearchChipIntent) => void;
     /** Explore quick action: parent can jump camera/player to default explore point */
     onExploreClick?: () => void;
-    /** Figma 6102-8501 — “Open Chat” in search assistant bubble → avatar chat (e.g. welcome Red) */
     /** True when the user has an ongoing AI conversation for the search avatar */
     hasActiveConversation?: boolean;
     onOpenAssistantChat?: () => void;
+    /** Send a message to the AI agent from the search input */
+    onSendToAI?: (text: string) => void;
+    /** Latest AI response text (displayed truncated in the bubble) */
+    lastAIResponseText?: string;
+    /** True when the latest AI response is an error */
+    lastAIResponseIsError?: boolean;
+    /** True while the AI agent is generating a response */
+    aiTyping?: boolean;
 }
 
 type WeatherOption = 'sun' | 'rain' | 'fog';
@@ -50,9 +57,6 @@ function formatClockFromMinutes(totalMinutes: number): string {
     const min = m % 60;
     return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
 }
-
-/** Figma 5743-5909 / 6102-8501 — search assistant copy */
-const SEARCH_ASSISTANT_MESSAGE = 'Let me know if you have a question';
 
 /** Hakuehdotusnapit — täyttävät hakukentän ja voivat avata navigoinnin (onSearchChipNavigate) */
 const SEARCH_CHIP_FIND_SEAT = 'Find my seat';
@@ -264,6 +268,10 @@ const CUControls: React.FC<CUControlsProps> = ({
     onExploreClick,
     hasActiveConversation = false,
     onOpenAssistantChat,
+    onSendToAI,
+    lastAIResponseText,
+    lastAIResponseIsError = false,
+    aiTyping = false,
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isPeopleOpen, setIsPeopleOpen] = useState(false);
@@ -471,16 +479,8 @@ const CUControls: React.FC<CUControlsProps> = ({
         if (!isControlsSearchOverlayOpen) {
             flushSync(() => setIsControlsSearchOverlayOpen(true));
         }
-        const exact = SEARCH_SUGGESTION_CHIPS.find((c) => c.label.toLowerCase() === q.toLowerCase());
-        if (exact) {
-            handleSearchChipClick(exact.label, exact.intent);
-            return;
-        }
-        if (filteredSearchSuggestionChips.length === 1) {
-            const only = filteredSearchSuggestionChips[0];
-            handleSearchChipClick(only.label, only.intent);
-            return;
-        }
+        onSendToAI?.(q);
+        setControlsMenuSearch('');
         queueMicrotask(() => controlsSearchExpandedInputRef.current?.blur());
     };
 
@@ -786,7 +786,8 @@ const CUControls: React.FC<CUControlsProps> = ({
                                 </h2>
                             </div>
 
-                            {/* Figma 6102-8501 — assistant card: avatar in bubble + copy + Open Chat */}
+                            {/* Assistant bubble — only visible when there's chat history or AI is typing */}
+                            {(hasActiveConversation || aiTyping) && (
                             <div className="cu-controls-search-assistant-strip">
                                 <div className="cu-controls-search-assistant" aria-label="Assistant">
                                     <blockquote className="cu-controls-search-assistant-bubble">
@@ -805,12 +806,18 @@ const CUControls: React.FC<CUControlsProps> = ({
                                             />
                                         </div>
                                         <div className="cu-controls-search-assistant-bubble-main">
-                                            <p className="cu-controls-search-assistant-bubble-text">
-                                                {hasActiveConversation
-                                                    ? 'Should we continue our conversation?'
-                                                    : SEARCH_ASSISTANT_MESSAGE}
-                                            </p>
-                                            {onOpenAssistantChat ? (
+                                            {aiTyping ? (
+                                                <div className="cu-controls-search-typing-indicator">
+                                                    <span className="cu-controls-search-typing-dot" />
+                                                    <span className="cu-controls-search-typing-dot" />
+                                                    <span className="cu-controls-search-typing-dot" />
+                                                </div>
+                                            ) : (
+                                                <p className={`cu-controls-search-assistant-bubble-text${lastAIResponseText && lastAIResponseIsError ? ' cu-controls-search-assistant-bubble-text--error' : ''}`}>
+                                                    {lastAIResponseText || 'Should we continue our conversation?'}
+                                                </p>
+                                            )}
+                                            {onOpenAssistantChat && !aiTyping ? (
                                                 <button
                                                     type="button"
                                                     className="cu-controls-search-assistant-open-chat"
@@ -843,6 +850,7 @@ const CUControls: React.FC<CUControlsProps> = ({
                                     </blockquote>
                                 </div>
                             </div>
+                            )}
 
                             <div className="cu-controls-search-panel-inner">
                                 <section

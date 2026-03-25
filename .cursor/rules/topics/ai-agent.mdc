@@ -1,5 +1,5 @@
 ---
-description: AI Agent extension — external API chat for avatar NPCs, per-avatar sessions, event contract, credentials via .env, error handling, future commands/suggestions
+description: AI Agent extension — external API chat for avatar NPCs, per-avatar sessions, search view AI bubble, event contract, credentials via .env, error handling, future commands/suggestions
 ---
 
 # AI Agent Extension
@@ -8,13 +8,13 @@ External API-backed AI chat for NPC avatars. Kit handles the API connection; the
 
 **Extension**: `younite.ai_agent_extension`
 **Separate from**: `younite.ai_chat_extension` (local Ollama, dev/testing only, wired to `ChatWidget`)
-**Frontend component**: `AvatarChatOverlay.tsx` (avatar NPC chat panel)
+**Frontend components**: `AvatarChatOverlay.tsx` (avatar NPC chat panel), `CUControls.tsx` (search view AI bubble)
 **Depends on**: `younite.messaging_core_extension` (outbound event bridge), `younite.payload_orchestrator_core_extension` (avatar visibility)
 
 ## Architecture overview
 
 ```
-Web (AvatarChatOverlay)
+Web (AvatarChatOverlay | CUControls search input)
   ──sendCustomMessage('ai.agent.request')──►
     Kit: AiAgentExtension (extension.py)
       → AgentService (agent_service.py)
@@ -23,7 +23,8 @@ Web (AvatarChatOverlay)
       ◄── ai.agent.typing / response / error / done
   ◄──livestream bridge──
 Web: StreamOnlyWindow event handler updates conversation store
-  → AvatarChatOverlay renders messages
+  → AvatarChatOverlay renders full messages
+  → CUControls renders truncated latest response in bubble
 ```
 
 ## Event contract
@@ -143,10 +144,22 @@ Custom hook managing per-avatar message arrays in React state:
 
 ### Search view integration (`CUControls.tsx`)
 
-- Shows "Let me know if you have a question" or "Should we continue our conversation?" based on `hasActiveConversation` prop
-- "Open chat" button inside the assistant bubble opens the full `AvatarChatOverlay`
-- When opened from search, chat overlays on top (z-index layering) — search view stays mounted underneath
-- Back arrow in chat returns to search view; X close button is hidden when opened from search
+The search view doubles as a lightweight AI chat entry point. Behaviour depends on user state:
+
+| State | Bubble | Content |
+|-------|--------|---------|
+| No conversation history, nothing sent | Hidden | *(bubble not rendered)* |
+| `hasActiveConversation` but reopening search | Visible | "Should we continue our conversation?" |
+| User sent a message from search, awaiting response | Visible | Typing indicator dots |
+| AI responded (sent from search) | Visible | Latest response, truncated to ~3 lines (`-webkit-line-clamp: 3`) |
+| AI response was an error | Visible | Error text in red (`.cu-controls-search-assistant-bubble-text--error`) |
+
+- **Search input**: typing still filters cards; pressing Enter or the send button calls `onSendToAI`, sends the message to the AI, and clears the input
+- **`sentFromSearchView`** state in `StreamOnlyWindow.tsx` tracks whether the last AI message was triggered from the search input; resets when `onOpenAssistantChat` is called (so reopening search shows "Should we continue..." instead of the last response)
+- **`lastAIResponse`** `useMemo` returns the latest assistant message (including errors) only when `sentFromSearchView` is true; drives bubble text and error styling
+- **"Open chat" button** inside the bubble opens the full `AvatarChatOverlay` on top (z-index layering) — search view stays mounted underneath (no unmount/remount blink)
+- **Back arrow** in chat returns to search view; X close button is hidden when chat is opened from search
+- **Props flow**: `StreamOnlyWindow` passes `onSendToAI`, `lastAIResponseText`, `lastAIResponseIsError`, and `aiTyping` to `CUControls`
 
 ## Relationship to Ollama chat
 
@@ -231,6 +244,7 @@ The DOF parameters in `_apply_dof_blur()` control blur intensity:
 | `messaging_core_extension/extension.py` | Outbound event registration |
 | `StreamOnlyWindow.tsx` | Frontend event handler + state |
 | `AvatarChatOverlay.tsx` + `.css` | Chat UI, typing indicator, error styling, scrollable messages |
+| `CUControls.tsx` + `.css` | Search view AI bubble, typing dots, 3-line clamp, error styling |
 | `useConversationStore.ts` | Per-avatar message persistence hook |
 | `.env` / `.env.example` | API credentials (gitignored / template) |
 | `startstream.bat` / `startstream_prod.bat` | Credential loading + forwarding |
