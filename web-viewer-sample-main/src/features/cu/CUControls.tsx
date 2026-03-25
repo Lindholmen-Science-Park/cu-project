@@ -796,8 +796,6 @@ const CUControls: React.FC<CUControlsProps> = ({
                                                     aria-label="Open chat"
                                                     onClick={(e) => {
                                                         e.stopPropagation();
-                                                        setIsControlsSearchOverlayOpen(false);
-                                                        setIsMenuOpen(false);
                                                         onOpenAssistantChat();
                                                     }}
                                                 >

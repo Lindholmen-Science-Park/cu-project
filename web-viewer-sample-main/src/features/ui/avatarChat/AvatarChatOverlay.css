@@ -10,6 +10,14 @@
   -webkit-backdrop-filter: blur(8px);
 }
 
+/* Solid cover when layered above CUControls (search → chat) */
+.avatar-chat-backdrop--solid {
+  z-index: 10055;
+  background: rgb(232, 229, 225);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
 .avatar-chat-container {
   position: fixed;
   bottom: 0;

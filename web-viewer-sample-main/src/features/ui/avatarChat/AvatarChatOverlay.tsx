@@ -217,6 +217,7 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
     };
 
     const handleBackdropClick = (e: React.MouseEvent) => {
+        if (hideBackdrop) return;
         if (sheetRef.current && !sheetRef.current.contains(e.target as Node)) {
             onClose();
         }
@@ -272,7 +273,7 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
 
     return (
         <>
-            {!hideBackdrop && <div className="avatar-chat-backdrop" onClick={handleBackdropClick} />}
+            <div className={`avatar-chat-backdrop${hideBackdrop ? ' avatar-chat-backdrop--solid' : ''}`} onClick={handleBackdropClick} />
             {onBack && (
                 <button
                     type="button"
