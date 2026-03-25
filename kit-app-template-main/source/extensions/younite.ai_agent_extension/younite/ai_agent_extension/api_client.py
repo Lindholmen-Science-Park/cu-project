@@ -78,11 +78,8 @@ class APIClient:
         return f"Basic {encoded}"
 
     def _call_api(self, text: str, session_id: str, avatar_id: str) -> AgentResponse:
-        body = json.dumps({
-            "message": text,
-            "session_id": session_id,
-            "avatar_id": avatar_id,
-        }).encode("utf-8")
+        payload: dict = {"prompt": text}
+        body = json.dumps(payload).encode("utf-8")
 
         headers = {
             "Content-Type": "application/json",
@@ -99,23 +96,19 @@ class APIClient:
         try:
             with urllib.request.urlopen(req, timeout=self._timeout) as resp:
                 raw = resp.read().decode("utf-8", errors="ignore")
-                status = resp.getcode()
-                print(f"[ai_agent] API response status={status}, length={len(raw)}")
         except urllib.error.HTTPError as exc:
             status = exc.code
             detail = ""
             try:
-                detail = exc.read().decode("utf-8", errors="ignore")[:200]
+                detail = exc.read().decode("utf-8", errors="ignore")[:500]
             except Exception:
                 pass
-            print(f"[ai_agent] HTTP {status}: {detail}")
             raise APIError(
                 "Something went wrong on my end. Please try again later.",
                 error_type="http_error",
                 cause=exc,
             )
         except urllib.error.URLError as exc:
-            print(f"[ai_agent] Connection error: {exc.reason}")
             raise APIError(
                 "I'm having trouble connecting right now. Please try again in a moment.",
                 error_type="connection_error",
@@ -128,7 +121,6 @@ class APIClient:
                 cause=exc,
             )
         except OSError as exc:
-            print(f"[ai_agent] OS error: {exc}")
             raise APIError(
                 "I'm having trouble connecting right now. Please try again in a moment.",
                 error_type="connection_error",
@@ -138,7 +130,6 @@ class APIClient:
         try:
             data = json.loads(raw)
         except (json.JSONDecodeError, ValueError) as exc:
-            print(f"[ai_agent] JSON parse failed, raw response: {raw[:300]}")
             raise APIError(
                 "I received an unexpected response. Please try again.",
                 error_type="parse_error",
@@ -148,7 +139,6 @@ class APIClient:
         try:
             return AgentResponse.from_dict(data)
         except Exception as exc:
-            print(f"[ai_agent] Response model parse failed: {exc}")
             raise APIError(
                 "I received an unexpected response. Please try again.",
                 error_type="parse_error",

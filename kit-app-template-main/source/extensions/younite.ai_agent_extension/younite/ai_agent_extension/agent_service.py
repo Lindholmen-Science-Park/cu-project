@@ -38,8 +38,8 @@ class AgentService:
         if not text:
             return
 
-        session_id = self._sessions.get_or_create_session(avatar_id)
-        print(f"[ai_agent] Request from '{avatar_id}' (session {session_id}): {text[:80]}")
+        # Use existing API-assigned session if available, empty string otherwise
+        session_id = self._sessions.get_session(avatar_id) or ""
 
         self._emit("ai.agent.typing", {
             "avatarId": avatar_id,
@@ -60,12 +60,16 @@ class AgentService:
     def _background_call(self, text: str, session_id: str, avatar_id: str) -> None:
         try:
             response: AgentResponse = self._api.send_message(text, session_id, avatar_id)
+
+            # Store API-assigned session for subsequent messages
+            if response.session_id:
+                self._sessions.set_session(avatar_id, response.session_id)
+                session_id = response.session_id
+
             payload = response.to_event_payload(avatar_id, session_id)
-            print(f"[ai_agent] Response for '{avatar_id}': {response.response_text[:120]}")
             self._emit("ai.agent.response", payload)
 
         except APIError as exc:
-            print(f"[ai_agent] API error ({exc.error_type}): {exc}")
             self._emit("ai.agent.error", {
                 "avatarId": avatar_id,
                 "sessionId": session_id,
@@ -74,7 +78,6 @@ class AgentService:
             })
 
         except Exception as exc:
-            print(f"[ai_agent] Unexpected error: {exc}")
             self._emit("ai.agent.error", {
                 "avatarId": avatar_id,
                 "sessionId": session_id,

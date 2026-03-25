@@ -9,7 +9,7 @@ External API-backed AI chat for NPC avatars. Kit handles the API connection; the
 **Extension**: `younite.ai_agent_extension`
 **Separate from**: `younite.ai_chat_extension` (local Ollama, dev/testing only, wired to `ChatWidget`)
 **Frontend component**: `AvatarChatOverlay.tsx` (avatar NPC chat panel)
-**Depends on**: `younite.messaging_core_extension` (outbound event bridge)
+**Depends on**: `younite.messaging_core_extension` (outbound event bridge), `younite.payload_orchestrator_core_extension` (avatar visibility)
 
 ## Architecture overview
 
@@ -18,11 +18,11 @@ Web (AvatarChatOverlay)
   ──sendCustomMessage('ai.agent.request')──►
     Kit: AiAgentExtension (extension.py)
       → AgentService (agent_service.py)
-        → SessionManager: avatarId → sessionId
+        → SessionManager: stores API-assigned sessionId per avatarId
         → APIClient (background thread): HTTP POST to external API
       ◄── ai.agent.typing / response / error / done
   ◄──livestream bridge──
-Web: StreamOnlyWindow event handler updates state
+Web: StreamOnlyWindow event handler updates conversation store
   → AvatarChatOverlay renders messages
 ```
 
@@ -54,6 +54,12 @@ When the chat is opened by clicking an NPC avatar or its speech bubble (`chatOpe
 - **Config**: `AvatarChatConfig.primPath` carries the USD prim path (e.g. `"/World/Red"`); derived automatically from `avatarName` in the `avatarChat.open` handler (`/World/{Name}`)
 - **Multi-avatar**: each avatar has its own `primPath`, so only the interacted avatar is hidden; others remain visible
 
+## Session management
+
+Sessions are managed by the external API, not Kit. On the first message for an avatar, Kit sends only `{"prompt": "..."}` without a `session_id`. The API creates a session and returns a `session_id` in its response. Kit stores this via `SessionManager` and could reuse it for subsequent messages (currently disabled — each message is sent without `session_id` due to API-side issues with session continuation).
+
+The `SessionManager` provides `get_session()`, `set_session()`, and `reset_session()` for API-assigned session IDs. No client-side session IDs are generated.
+
 ## Kit-side modules
 
 ### `extension.py` — Entry point
@@ -62,10 +68,10 @@ Thin `omni.ext.IExt` subclass. Subscribes to `ai.agent.request` and `avatarPrim.
 
 ### `agent_service.py` — Orchestrator
 
-1. Looks up or creates a `sessionId` for the `avatarId` via `SessionManager`
+1. Looks up existing API-assigned `sessionId` for the `avatarId` via `SessionManager`
 2. Emits `ai.agent.typing`
 3. Spawns a daemon thread calling `APIClient.send_message()`
-4. On success: emits `ai.agent.response` with parsed `AgentResponse` payload
+4. On success: stores any returned `session_id`, emits `ai.agent.response` with parsed `AgentResponse` payload
 5. On `APIError`: emits `ai.agent.error` with user-friendly text and `errorType`
 6. Always emits `ai.agent.done` in the `finally` block
 
@@ -73,19 +79,20 @@ Thin `omni.ext.IExt` subclass. Subscribes to `ai.agent.request` and `avatarPrim.
 
 - Endpoint, credentials, timeout configured via environment variables
 - HTTP Basic Auth (`Authorization: Basic base64(user:pass)`)
+- Sends only `{"prompt": "..."}` in the request body (session_id and avatar_id fields are accepted by the method signature but currently not sent — can be re-enabled when the API supports them)
 - Raises `APIError(message, error_type, cause)` for all failure modes
 - `error_type` values: `offline`, `http_error`, `connection_error`, `timeout`, `parse_error`
 - If credentials are missing at init time, client reports itself as offline; `send_message()` immediately raises `APIError` with `error_type="offline"`
 
 ### `session_manager.py` — Per-avatar sessions
 
-In-memory `avatarId ↔ sessionId` mapping. Session IDs are `sess_<uuid12>`. The external API owns conversation history; Kit only forwards the session ID.
+In-memory `avatarId ↔ sessionId` mapping. Session IDs are assigned by the external API (not generated client-side). The API owns conversation history; Kit stores the returned session ID for potential reuse.
 
 ### `models.py` — Response data model
 
 Dataclasses mirroring the API response structure:
 
-- `AgentResponse` — `response_text`, `results[]`, `meta`
+- `AgentResponse` — `response_text`, `results[]`, `meta`, `session_id`
 - `ResultItem` — `id`, `title`, `link`, images, `Location`
 - `ResponseMeta` — `confidence`, `retrieval_source`, `tokens_used`, `latency_ms`
 
@@ -97,7 +104,7 @@ Credentials are **never** committed to version control.
 
 | Env var | Default | Purpose |
 |---------|---------|---------|
-| `AI_AGENT_API_URL` | `https://esbst.goteborg.se/citiverse/chat` | API endpoint |
+| `AI_AGENT_API_URL` | `https://esbst.goteborg.se/citiverse` | API endpoint |
 | `AI_AGENT_USERNAME` | *(none)* | HTTP Basic Auth username |
 | `AI_AGENT_PASSWORD` | *(none)* | HTTP Basic Auth password |
 | `AI_AGENT_TIMEOUT` | `30` | Request timeout in seconds |
@@ -108,19 +115,38 @@ Credentials are **never** committed to version control.
 
 ### `StreamOnlyWindow.tsx`
 
-- State: `avatarAgentMessages` (array of `AvatarChatMessage`), `avatarAgentTyping` (boolean)
+- Uses `useConversationStore` for persistent, per-avatar message history (survives chat open/close within a session)
+- `chatOpenSource` state tracks whether chat was opened from NPC interaction (`'npc'`) or search view (`'search'`)
 - Registers a child handler on `combinedHandleCustomEvent` to listen for `ai.agent.*` events
-- Clears messages when the avatar chat closes or the active avatar changes
-- Passes `externalMessages` and `typing` props to `AvatarChatOverlay`
+- Passes `messages` and `typing` props to `AvatarChatOverlay`
 - `onSend` / `onQuickAction` call `sendCustomMessage('ai.agent.request', { text, avatarId })`
 - Sends `avatarPrim.hide` / `avatarPrim.show` when chat opens/closes from NPC interaction (`chatOpenSource === 'npc'`)
+- When chat opens from search view, `CUControls` stays mounted underneath with `AvatarChatOverlay` layered on top (no unmount/remount blink)
 
 ### `AvatarChatOverlay.tsx`
 
-- Single `messages` state array (chronological: user + assistant interleaved)
-- `useEffect` watches `externalMessages` prop and appends new entries into the unified list
+- Controlled component: receives `messages` and `onUserMessage` props from parent
+- Conversation history managed by `useConversationStore` hook (per-avatar, session-scoped)
+- Greeting message seeded into store on first open via `onUserMessage` callback
 - Error messages rendered with `.avatar-chat-bubble--error` class (red tint)
 - Typing indicator: three animated dots in a compact pill (`.avatar-chat-bubble--typing`)
+- Back arrow button (`onBack` prop) for returning from chat to search view
+- `hideBackdrop` prop: when true, renders a solid opaque backdrop (grey) instead of frosted glass
+- Chat messages area: dynamically fills available viewport height, scrollable with hidden scrollbar (appears only while actively scrolling), auto-scrolls to bottom on open and new messages
+- TTS (text-to-speech) per assistant bubble via Web Speech API
+
+### `useConversationStore.ts`
+
+Custom hook managing per-avatar message arrays in React state:
+- `getMessages(avatarId)` / `addMessage(avatarId, msg)` / `hasConversation(avatarId)` / `clearConversation(avatarId)`
+- Lives in `web-viewer-sample-main/src/features/streaming/hooks/useConversationStore.ts`
+
+### Search view integration (`CUControls.tsx`)
+
+- Shows "Let me know if you have a question" or "Should we continue our conversation?" based on `hasActiveConversation` prop
+- "Open chat" button inside the assistant bubble opens the full `AvatarChatOverlay`
+- When opened from search, chat overlays on top (z-index layering) — search view stays mounted underneath
+- Back arrow in chat returns to search view; X close button is hidden when opened from search
 
 ## Relationship to Ollama chat
 
@@ -204,7 +230,8 @@ The DOF parameters in `_apply_dof_blur()` control blur intensity:
 | `younite.ai_agent_extension/blur_service.py` | Kit-side DOF blur (backup, not active) |
 | `messaging_core_extension/extension.py` | Outbound event registration |
 | `StreamOnlyWindow.tsx` | Frontend event handler + state |
-| `AvatarChatOverlay.tsx` + `.css` | Chat UI, typing indicator, error styling |
+| `AvatarChatOverlay.tsx` + `.css` | Chat UI, typing indicator, error styling, scrollable messages |
+| `useConversationStore.ts` | Per-avatar message persistence hook |
 | `.env` / `.env.example` | API credentials (gitignored / template) |
 | `startstream.bat` / `startstream_prod.bat` | Credential loading + forwarding |
 
