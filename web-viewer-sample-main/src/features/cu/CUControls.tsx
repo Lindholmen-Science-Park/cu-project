@@ -465,6 +465,32 @@ const CUControls: React.FC<CUControlsProps> = ({
         return SEARCH_SUGGESTION_CHIPS.filter((c) => c.label.toLowerCase().includes(q));
     }, [controlsMenuSearch]);
 
+    const submitDockSearch = () => {
+        const q = controlsMenuSearch.trim();
+        if (!q) return;
+        if (!isControlsSearchOverlayOpen) {
+            flushSync(() => setIsControlsSearchOverlayOpen(true));
+        }
+        const exact = SEARCH_SUGGESTION_CHIPS.find((c) => c.label.toLowerCase() === q.toLowerCase());
+        if (exact) {
+            handleSearchChipClick(exact.label, exact.intent);
+            return;
+        }
+        if (filteredSearchSuggestionChips.length === 1) {
+            const only = filteredSearchSuggestionChips[0];
+            handleSearchChipClick(only.label, only.intent);
+            return;
+        }
+        queueMicrotask(() => controlsSearchExpandedInputRef.current?.blur());
+    };
+
+    const handleDockSendClick = (e: React.MouseEvent) => {
+        e.stopPropagation();
+        submitDockSearch();
+    };
+
+    const dockSearchHasText = controlsMenuSearch.trim().length > 0;
+
     const PeopleIcon = () => (
         <svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 23 23" fill="none" className="cu-icon-btn-svg" aria-hidden>
             <path d="M2.875 7.18769C2.875 6.99706 2.95073 6.81424 3.08552 6.67944C3.22032 6.54465 3.40314 6.46892 3.59377 6.46892H6.93334C7.08826 5.94995 7.40654 5.49483 7.84085 5.17124C8.27515 4.84764 8.8023 4.67285 9.3439 4.67285C9.8855 4.67285 10.4126 4.84764 10.847 5.17124C11.2813 5.49483 11.5995 5.94995 11.7545 6.46892H19.4066C19.5973 6.46892 19.7801 6.54465 19.9149 6.67944C20.0497 6.81424 20.1254 6.99706 20.1254 7.18769C20.1254 7.37832 20.0497 7.56114 19.9149 7.69593C19.7801 7.83073 19.5973 7.90645 19.4066 7.90645H11.7545C11.5995 8.42543 11.2813 8.88054 10.847 9.20414C10.4126 9.52773 9.8855 9.70252 9.3439 9.70252C8.8023 9.70252 8.27515 9.52773 7.84085 9.20414C7.40654 8.88054 7.08826 8.42543 6.93334 7.90645H3.59377C3.40314 7.90645 3.22032 7.83073 3.08552 7.69593C2.95073 7.56114 2.875 7.37832 2.875 7.18769ZM19.4066 15.0941H17.5046C17.3497 14.5751 17.0314 14.12 16.5971 13.7964C16.1628 13.4728 15.6356 13.2981 15.094 13.2981C14.5524 13.2981 14.0253 13.4728 13.591 13.7964C13.1567 14.12 12.8384 14.5751 12.6835 15.0941H3.59377C3.40314 15.0941 3.22032 15.1698 3.08552 15.3046C2.95073 15.4394 2.875 15.6223 2.875 15.8129C2.875 16.0035 2.95073 16.1863 3.08552 16.3211C3.22032 16.4559 3.40314 16.5317 3.59377 16.5317H12.6835C12.8384 17.0506 13.1567 17.5057 13.591 17.8293C14.0253 18.1529 14.5524 18.3277 15.094 18.3277C15.6356 18.3277 16.1628 18.1529 16.5971 17.8293C17.0314 17.5057 17.3497 17.0506 17.5046 16.5317H19.4066C19.5973 16.5317 19.7801 16.4559 19.9149 16.3211C20.0497 16.1863 20.1254 16.0035 20.1254 15.8129C20.1254 15.6223 20.0497 15.4394 19.9149 15.3046C19.7801 15.1698 19.5973 15.0941 19.4066 15.0941Z" fill="#351A84"/>
@@ -886,24 +912,52 @@ const CUControls: React.FC<CUControlsProps> = ({
                                         onChange={(e) => setControlsMenuSearch(e.target.value)}
                                         onFocus={handleDockSearchInputFocus}
                                         onClick={(e) => e.stopPropagation()}
+                                        onKeyDown={(e) => {
+                                            if (e.key === 'Enter') {
+                                                e.preventDefault();
+                                                if (controlsMenuSearch.trim()) submitDockSearch();
+                                            }
+                                        }}
                                     />
                                 </div>
                             </div>
                             <button
                                 type="button"
-                                className="cu-controls-menu-search-edge-btn cu-controls-menu-search-mic-btn"
-                                title="Voice search"
-                                aria-label="Voice search"
-                                onClick={handleDockMicButtonClick}
+                                className={`cu-controls-menu-search-edge-btn ${
+                                    dockSearchHasText
+                                        ? 'cu-controls-menu-search-send-btn'
+                                        : 'cu-controls-menu-search-mic-btn'
+                                }`}
+                                title={dockSearchHasText ? 'Send' : 'Voice search'}
+                                aria-label={dockSearchHasText ? 'Send search' : 'Voice search'}
+                                onMouseDown={(e) => {
+                                    if (dockSearchHasText) e.preventDefault();
+                                }}
+                                onClick={dockSearchHasText ? handleDockSendClick : handleDockMicButtonClick}
                             >
-                                <img
-                                    src={searchBarMicSvg}
-                                    alt=""
-                                    width={20}
-                                    height={20}
-                                    draggable={false}
-                                    className="cu-controls-menu-search-edge-img"
-                                />
+                                {dockSearchHasText ? (
+                                    <svg
+                                        className="cu-controls-menu-search-send-icon"
+                                        viewBox="0 0 23 23"
+                                        fill="none"
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        aria-hidden
+                                    >
+                                        <path
+                                            d="M21.563 11.4905C21.5636 11.7466 21.4958 11.9983 21.3666 12.2194C21.2374 12.4406 21.0515 12.6232 20.828 12.7483L5.74112 21.3744C5.52462 21.4972 5.2802 21.5621 5.03134 21.5631C4.80204 21.5619 4.57637 21.5058 4.37316 21.3996C4.16994 21.2934 3.99509 21.1401 3.86319 20.9525C3.73128 20.765 3.64616 20.5486 3.61493 20.3214C3.5837 20.0942 3.60726 19.8629 3.68365 19.6467L6.10949 12.4635C6.1332 12.3933 6.17804 12.3321 6.23787 12.2884C6.29771 12.2446 6.3696 12.2204 6.44371 12.2191H12.9378C13.0363 12.2194 13.1338 12.1993 13.2243 12.1603C13.3148 12.1212 13.3962 12.0639 13.4636 11.9921C13.531 11.9202 13.5829 11.8352 13.6161 11.7425C13.6493 11.6497 13.6631 11.5511 13.6565 11.4528C13.6402 11.2679 13.5547 11.0961 13.4171 10.9716C13.2795 10.8472 13.0999 10.7793 12.9144 10.7816H6.44551C6.37032 10.7816 6.29703 10.758 6.23594 10.7142C6.17485 10.6704 6.12906 10.6085 6.105 10.5372L3.67916 3.35495C3.5826 3.07966 3.5721 2.7815 3.64903 2.5001C3.72596 2.21869 3.88669 1.96735 4.10987 1.77946C4.33305 1.59158 4.60812 1.47604 4.89852 1.44821C5.18892 1.42037 5.48092 1.48156 5.73573 1.62363L20.8298 10.2389C21.052 10.3638 21.237 10.5455 21.3658 10.7655C21.4946 10.9854 21.5627 11.2356 21.563 11.4905Z"
+                                            fill="currentColor"
+                                        />
+                                    </svg>
+                                ) : (
+                                    <img
+                                        src={searchBarMicSvg}
+                                        alt=""
+                                        width={20}
+                                        height={20}
+                                        draggable={false}
+                                        className="cu-controls-menu-search-edge-img"
+                                    />
+                                )}
                             </button>
                         </div>
                     </div>

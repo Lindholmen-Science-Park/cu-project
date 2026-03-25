@@ -1130,6 +1130,70 @@
     box-shadow: none;
 }
 
+@keyframes cu-controls-menu-search-send-in {
+    from {
+        opacity: 0;
+        transform: scale(0.88);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+.cu-controls-menu-search-send-btn {
+    display: flex;
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    border-radius: 80px;
+    border: none;
+    background: var(--Dark-Purple, #351a84);
+    color: var(--Lemon, #dcff7d);
+    box-shadow: 0 1px 4px rgba(33, 23, 64, 0.28);
+    animation: cu-controls-menu-search-send-in 0.2s ease;
+    transition:
+        transform 0.15s ease,
+        background 0.15s ease,
+        box-shadow 0.15s ease;
+}
+
+.cu-controls-menu-search-send-btn:hover {
+    background: color-mix(in srgb, var(--Dark-Purple, #351a84) 90%, #ffffff);
+    box-shadow: 0 2px 8px rgba(33, 23, 64, 0.22);
+    transform: scale(1.05);
+}
+
+.cu-controls-menu-search-send-btn:active {
+    transform: scale(0.96);
+}
+
+.cu-controls-menu-search-send-btn:focus {
+    outline: none;
+}
+
+.cu-controls-menu-search-send-btn:focus-visible {
+    outline: 2px solid var(--Dark-Purple, #351a84);
+    outline-offset: 2px;
+}
+
+.cu-controls-menu-search-send-icon {
+    width: 17px;
+    height: 17px;
+    display: block;
+    pointer-events: none;
+    user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cu-controls-menu-search-send-btn {
+        animation: none;
+    }
+}
+
 .cu-controls-menu-search-edge-img {
     display: block;
     width: 20px;
