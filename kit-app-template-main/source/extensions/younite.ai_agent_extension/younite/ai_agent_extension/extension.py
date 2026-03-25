@@ -5,13 +5,16 @@ class AiAgentExtension(omni.ext.IExt):
     """Thin extension entry-point for the AI agent chat service.
 
     Subscribes to ``ai.agent.request`` (Events 2.0) and delegates to
-    :class:`AgentService`.
+    :class:`AgentService`.  Also handles ``avatarPrim.hide`` /
+    ``avatarPrim.show`` to toggle the NPC prim visibility when
+    the chat overlay opens/closes.
     """
 
     def on_startup(self, ext_id: str):
         self._ext_id = ext_id
         self._subs = []
         self._svc = None
+        self._hidden_avatar_path = None
 
         try:
             import carb
@@ -21,6 +24,7 @@ class AiAgentExtension(omni.ext.IExt):
 
             ed = carb.eventdispatcher.get_eventdispatcher()
 
+            # -- ai.agent.request -------------------------------------------------
             try:
                 kit_app.register_event_alias(
                     carb.events.type_from_string("ai.agent.request"),
@@ -48,6 +52,46 @@ class AiAgentExtension(omni.ext.IExt):
                 )
             )
             print("[ai_agent] Subscribed to ai.agent.request")
+
+            # -- avatarPrim.hide / avatarPrim.show --------------------------------
+            for evt_name in ("avatarPrim.hide", "avatarPrim.show"):
+                try:
+                    kit_app.register_event_alias(
+                        carb.events.type_from_string(evt_name), evt_name,
+                    )
+                except Exception:
+                    pass
+
+            def _on_avatar_hide(evt):
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                prim_path = str(payload.get("primPath") or "").strip()
+                if prim_path:
+                    self._set_avatar_visible(prim_path, False)
+
+            def _on_avatar_show(evt):
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                prim_path = str(payload.get("primPath") or "").strip()
+                if prim_path:
+                    self._set_avatar_visible(prim_path, True)
+
+            self._subs.append(
+                ed.observe_event(
+                    observer_name="younite.ai_agent_extension/avatarPrim.hide",
+                    event_name="avatarPrim.hide",
+                    on_event=_on_avatar_hide,
+                    order=0,
+                )
+            )
+            self._subs.append(
+                ed.observe_event(
+                    observer_name="younite.ai_agent_extension/avatarPrim.show",
+                    event_name="avatarPrim.show",
+                    on_event=_on_avatar_show,
+                    order=0,
+                )
+            )
+            
+
         except Exception as exc:
             print(f"[ai_agent] subscribe failed: {exc}")
 
@@ -58,7 +102,18 @@ class AiAgentExtension(omni.ext.IExt):
             self._svc = None
             print(f"[ai_agent] AgentService init failed: {exc}")
 
+    def _set_avatar_visible(self, prim_path: str, visible: bool):
+        try:
+            from younite.payload_orchestrator_core_extension import show_hide, Priority
+
+            show_hide(prim_path, visible, Priority.HIGH, source="ai_agent_chat")
+            self._hidden_avatar_path = None if visible else prim_path
+        except Exception as exc:
+            print(f"[ai_agent] avatar visibility failed: {exc}")
+
     def on_shutdown(self):
+        if self._hidden_avatar_path:
+            self._set_avatar_visible(self._hidden_avatar_path, True)
         if getattr(self, "_subs", None) is not None:
             self._subs.clear()
         self._svc = None

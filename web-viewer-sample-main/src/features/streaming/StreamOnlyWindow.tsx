@@ -64,6 +64,7 @@ const WELCOME_AVATAR_CHAT_CONFIG: AvatarChatConfig = {
         { id: 'navigate_help', label: 'How do I navigate' },
         { id: 'horseshow_info', label: 'Tell me about Gothenburg Horseshow' },
     ],
+    primPath: '/World/Red',
 };
 
 const StreamOnlyWindow: React.FC<AppProps> = (props) => {
@@ -117,12 +118,14 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
 
     useEffect(() => {
         interactionActions.register('avatarChat.open', (_interactableId: string, payload: any) => {
+            const name = String(payload.avatarName || 'Avatar');
             const config: AvatarChatConfig = {
                 avatarId: String(payload.avatarId || ''),
-                avatarName: String(payload.avatarName || 'Avatar'),
+                avatarName: name,
                 avatarImage: payload.avatarImage,
                 greeting: String(payload.greeting || 'Hello!'),
                 quickActions: Array.isArray(payload.quickActions) ? payload.quickActions : [],
+                primPath: payload.primPath || `/World/${name}`,
             };
             ctrl.setAvatarChatConfig(config);
             ctrl.setAvatarChatOpen(true);
@@ -136,6 +139,18 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [avatarAgentTyping, setAvatarAgentTyping] = useState(false);
     const avatarAgentHandlerRegistered = useRef(false);
     const [chatOpenSource, setChatOpenSource] = useState<'npc' | 'search' | null>(null);
+
+    // Hide/show the NPC avatar prim only when the chat was opened by
+    // clicking the avatar or its speech bubble (not from the search view).
+    useEffect(() => {
+        if (!stream.streamReady || chatOpenSource !== 'npc') return;
+        const primPath = ctrl.avatarChatConfig?.primPath;
+        if (!primPath || !ctrl.avatarChatOpen) return;
+        sendMessage('avatarPrim.hide', { primPath });
+        return () => {
+            sendMessage('avatarPrim.show', { primPath });
+        };
+    }, [ctrl.avatarChatOpen, chatOpenSource, ctrl.avatarChatConfig?.primPath, stream.streamReady]);
 
     // Request video catalog from Kit once the scene is loaded
     useEffect(() => {

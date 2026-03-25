@@ -38,15 +38,27 @@ All events use Events 2.0 (`carb.eventdispatcher`). Outbound events are register
 | `ai.agent.error` | Kit → Web | `{ avatarId, sessionId, text, errorType }` | API call failed |
 | `ai.agent.done` | Kit → Web | `{ avatarId, sessionId }` | Request complete (always sent, after response or error) |
 
+| `avatarPrim.hide` | Web → Kit | `{ primPath }` | Hide the NPC prim in the scene (chat opened via avatar click) |
+| `avatarPrim.show` | Web → Kit | `{ primPath }` | Show the NPC prim again (chat closed) |
+
 **Reserved for future use** (not yet implemented):
 - `ai.agent.command` — AI instructs Kit to perform an action (e.g. teleport)
 - `ai.agent.suggestion` — AI offers an interactive option (renders confirmation buttons)
+
+## NPC avatar visibility
+
+When the chat is opened by clicking an NPC avatar or its speech bubble (`chatOpenSource === 'npc'`), the 3D avatar prim is hidden from the scene so the frontend can display a static avatar image in the chat overlay instead. The avatar is shown again when the chat closes. This does **not** apply when the chat is opened from the search view.
+
+- **Web side**: a `useEffect` in `StreamOnlyWindow.tsx` sends `avatarPrim.hide` / `avatarPrim.show` with `{ primPath }` — only when `chatOpenSource === 'npc'`
+- **Kit side**: `extension.py` handles these events via the payload orchestrator (`show_hide` with `Priority.HIGH`)
+- **Config**: `AvatarChatConfig.primPath` carries the USD prim path (e.g. `"/World/Red"`); derived automatically from `avatarName` in the `avatarChat.open` handler (`/World/{Name}`)
+- **Multi-avatar**: each avatar has its own `primPath`, so only the interacted avatar is hidden; others remain visible
 
 ## Kit-side modules
 
 ### `extension.py` — Entry point
 
-Thin `omni.ext.IExt` subclass. Subscribes to `ai.agent.request` via Events 2.0, extracts `text` and `avatarId` from the payload, delegates to `AgentService.process_request()`.
+Thin `omni.ext.IExt` subclass. Subscribes to `ai.agent.request` and `avatarPrim.hide` / `avatarPrim.show` via Events 2.0. Delegates chat requests to `AgentService.process_request()` and avatar visibility to the payload orchestrator. On shutdown, any hidden avatar is automatically shown again.
 
 ### `agent_service.py` — Orchestrator
 
@@ -101,6 +113,7 @@ Credentials are **never** committed to version control.
 - Clears messages when the avatar chat closes or the active avatar changes
 - Passes `externalMessages` and `typing` props to `AvatarChatOverlay`
 - `onSend` / `onQuickAction` call `sendCustomMessage('ai.agent.request', { text, avatarId })`
+- Sends `avatarPrim.hide` / `avatarPrim.show` when chat opens/closes from NPC interaction (`chatOpenSource === 'npc'`)
 
 ### `AvatarChatOverlay.tsx`
 

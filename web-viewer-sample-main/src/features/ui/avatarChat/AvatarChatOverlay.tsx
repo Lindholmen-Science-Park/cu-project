@@ -81,6 +81,8 @@ export interface AvatarChatConfig {
     avatarImage?: string;
     greeting: string;
     quickActions?: QuickAction[];
+    /** USD prim path of the NPC in the scene (e.g. "/World/Red"). Used to hide the 3D avatar while the chat overlay is open. */
+    primPath?: string;
 }
 
 interface AvatarChatOverlayProps {
