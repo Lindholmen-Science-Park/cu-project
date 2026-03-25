@@ -97,7 +97,7 @@ Credentials are **never** committed to version control.
 
 | Env var | Default | Purpose |
 |---------|---------|---------|
-| `AI_AGENT_API_URL` | `https://esbst.goteborg.se/citiverse` | API endpoint |
+| `AI_AGENT_API_URL` | `https://esbst.goteborg.se/citiverse/chat` | API endpoint |
 | `AI_AGENT_USERNAME` | *(none)* | HTTP Basic Auth username |
 | `AI_AGENT_PASSWORD` | *(none)* | HTTP Basic Auth password |
 | `AI_AGENT_TIMEOUT` | `30` | Request timeout in seconds |
