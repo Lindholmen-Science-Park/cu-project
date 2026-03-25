@@ -966,6 +966,18 @@
     outline-offset: 2px;
 }
 
+.cu-controls-search-chips-empty {
+    margin: 0;
+    width: 100%;
+    padding: 12px 8px;
+    font-family: Lexend, sans-serif;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 130%;
+    color: rgba(53, 26, 132, 0.55);
+    text-align: center;
+}
+
 /* Suljettu haku: mikrofoni vasen reuna, teksti keskellä, haku-ikoni oikea (Figma icon zip) */
 .cu-controls-menu-search-inner--collapsed {
     display: flex;
@@ -988,6 +1000,47 @@
 
 .cu-controls-menu-search-inner--collapsed:hover {
     box-shadow: 0 4px 2px 0 rgba(0, 0, 0, 0.2) inset;
+}
+
+.cu-controls-menu-search-field-row {
+    display: flex;
+    flex-direction: row;
+    flex: 1 1 auto;
+    min-width: 0;
+    align-items: center;
+    gap: 10px;
+}
+
+.cu-controls-menu-search-filter-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: transparent;
+    font-family: Lexend, sans-serif;
+    font-size: 16px;
+    font-style: normal;
+    font-weight: 400;
+    line-height: 130%;
+    color: var(--Dark-Purple, #351a84);
+    outline: none;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.cu-controls-menu-search-filter-input::placeholder {
+    color: rgba(53, 26, 132, 0.45);
+}
+
+.cu-controls-menu-search-filter-input::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.cu-controls-menu-search-inner--collapsed:focus-within {
+    box-shadow: 0 4px 2px 0 rgba(0, 0, 0, 0.2) inset,
+        0 0 0 2px rgba(53, 26, 132, 0.25);
 }
 
 .cu-controls-menu-search-open {

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useAppMode } from '../../context/AppModeContext';
 import { CloudSunIcon, CloudRainIcon, CloudFogIcon } from './WeatherIcons';
@@ -58,6 +58,16 @@ const SEARCH_ASSISTANT_MESSAGE = 'Let me know if you have a question';
 const SEARCH_CHIP_FIND_SEAT = 'Find my seat';
 const SEARCH_CHIP_FIND_TOILET = 'Find closest toilet';
 const SEARCH_CHIP_FIND_QUIET = 'Find nearest quiet area';
+
+const SEARCH_SUGGESTION_CHIPS: {
+    label: string;
+    intent: CUControlsSearchChipIntent;
+    icon: string;
+}[] = [
+    { label: SEARCH_CHIP_FIND_SEAT, intent: 'seat', icon: searchChipSeatPng },
+    { label: SEARCH_CHIP_FIND_TOILET, intent: 'restroom', icon: searchChipToiletPng },
+    { label: SEARCH_CHIP_FIND_QUIET, intent: 'quiet', icon: searchChipQuietPng },
+];
 
 type SettingsSwitchProps = {
     id: string;
@@ -433,23 +443,6 @@ const CUControls: React.FC<CUControlsProps> = ({
         }
     };
 
-    /**
-     * Mobiili: näppäimistö aukeaa vain jos focus() tulee samassa käyttäjäeleessä kuin klikki.
-     * flushSync varmistaa että <input> on DOMissa ennen focus()a (ei rAF/useEffect).
-     */
-    const openSearchOverlayAndFocusInput = (e?: React.SyntheticEvent) => {
-        e?.stopPropagation();
-        if (!isMenuOpen) return;
-        flushSync(() => setIsControlsSearchOverlayOpen(true));
-        const el = controlsSearchExpandedInputRef.current;
-        if (el) {
-            el.focus({ preventScroll: true });
-        } else {
-            /* Harvinainen: ref ei vielä kiinni — microtask säilyttää usein mobiili-näppäimistön */
-            queueMicrotask(() => controlsSearchExpandedInputRef.current?.focus({ preventScroll: true }));
-        }
-    };
-
     const handleDockMicButtonClick = (e: React.MouseEvent) => {
         e.stopPropagation();
         if (!isControlsSearchOverlayOpen) {
@@ -460,14 +453,17 @@ const CUControls: React.FC<CUControlsProps> = ({
         }
     };
 
-    const handleDockSearchButtonClick = (e: React.MouseEvent) => {
-        e.stopPropagation();
-        if (!isControlsSearchOverlayOpen) {
-            openSearchOverlayAndFocusInput();
-            return;
-        }
-        controlsSearchExpandedInputRef.current?.focus({ preventScroll: true });
+    const handleDockSearchInputFocus = () => {
+        if (isControlsSearchOverlayOpen) return;
+        flushSync(() => setIsControlsSearchOverlayOpen(true));
+        queueMicrotask(() => controlsSearchExpandedInputRef.current?.focus({ preventScroll: true }));
     };
+
+    const filteredSearchSuggestionChips = useMemo(() => {
+        const q = controlsMenuSearch.trim().toLowerCase();
+        if (!q) return SEARCH_SUGGESTION_CHIPS;
+        return SEARCH_SUGGESTION_CHIPS.filter((c) => c.label.toLowerCase().includes(q));
+    }, [controlsMenuSearch]);
 
     const PeopleIcon = () => (
         <svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 23 23" fill="none" className="cu-icon-btn-svg" aria-hidden>
@@ -828,54 +824,29 @@ const CUControls: React.FC<CUControlsProps> = ({
                                     aria-label="Search suggestions"
                                 >
                                     <div className="cu-controls-search-chips" role="group">
-                                        <button
-                                            type="button"
-                                            className="cu-controls-search-chip"
-                                            onClick={() => handleSearchChipClick(SEARCH_CHIP_FIND_SEAT, 'seat')}
-                                        >
-                                            <span className="cu-controls-search-chip-label">
-                                                {SEARCH_CHIP_FIND_SEAT}
-                                            </span>
-                                            <span
-                                                className="cu-controls-search-chip-icon"
-                                                style={{
-                                                    backgroundImage: `url(${searchChipSeatPng})`,
-                                                }}
-                                                aria-hidden
-                                            />
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="cu-controls-search-chip"
-                                            onClick={() => handleSearchChipClick(SEARCH_CHIP_FIND_TOILET, 'restroom')}
-                                        >
-                                            <span className="cu-controls-search-chip-label">
-                                                {SEARCH_CHIP_FIND_TOILET}
-                                            </span>
-                                            <span
-                                                className="cu-controls-search-chip-icon"
-                                                style={{
-                                                    backgroundImage: `url(${searchChipToiletPng})`,
-                                                }}
-                                                aria-hidden
-                                            />
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="cu-controls-search-chip"
-                                            onClick={() => handleSearchChipClick(SEARCH_CHIP_FIND_QUIET, 'quiet')}
-                                        >
-                                            <span className="cu-controls-search-chip-label">
-                                                {SEARCH_CHIP_FIND_QUIET}
-                                            </span>
-                                            <span
-                                                className="cu-controls-search-chip-icon"
-                                                style={{
-                                                    backgroundImage: `url(${searchChipQuietPng})`,
-                                                }}
-                                                aria-hidden
-                                            />
-                                        </button>
+                                        {filteredSearchSuggestionChips.length === 0 ? (
+                                            <p className="cu-controls-search-chips-empty" role="status">
+                                                No matching suggestions
+                                            </p>
+                                        ) : (
+                                            filteredSearchSuggestionChips.map((chip) => (
+                                                <button
+                                                    key={chip.label}
+                                                    type="button"
+                                                    className="cu-controls-search-chip"
+                                                    onClick={() => handleSearchChipClick(chip.label, chip.intent)}
+                                                >
+                                                    <span className="cu-controls-search-chip-label">{chip.label}</span>
+                                                    <span
+                                                        className="cu-controls-search-chip-icon"
+                                                        style={{
+                                                            backgroundImage: `url(${chip.icon})`,
+                                                        }}
+                                                        aria-hidden
+                                                    />
+                                                </button>
+                                            ))
+                                        )}
                                     </div>
                                 </section>
                             </div>
@@ -886,97 +857,55 @@ const CUControls: React.FC<CUControlsProps> = ({
                         className="cu-controls-menu-search-dock"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        {!isControlsSearchOverlayOpen ? (
-                            <div
-                                className="cu-controls-menu-search-shell"
-                                onClick={openSearchOverlayAndFocusInput}
-                                role="button"
-                                tabIndex={0}
-                                onKeyDown={(e) => {
-                                    if (e.key === 'Enter' || e.key === ' ') {
-                                        openSearchOverlayAndFocusInput(e);
-                                    }
-                                }}
+                        <div className="cu-controls-menu-search-shell">
+                            <div className="cu-controls-menu-search-inner cu-controls-menu-search-inner--collapsed">
+                                <div
+                                    className="cu-controls-menu-search-field-row"
+                                    onClick={(e) => e.stopPropagation()}
+                                >
+                                    <img
+                                        src={searchBarSearchSvg}
+                                        alt=""
+                                        width={20}
+                                        height={20}
+                                        draggable={false}
+                                        className="cu-controls-menu-search-edge-img"
+                                        aria-hidden
+                                    />
+                                    <input
+                                        ref={controlsSearchExpandedInputRef}
+                                        type="search"
+                                        className="cu-controls-menu-search-filter-input"
+                                        placeholder="Search"
+                                        aria-label="Search"
+                                        autoComplete="off"
+                                        autoCorrect="off"
+                                        autoCapitalize="none"
+                                        spellCheck={false}
+                                        value={controlsMenuSearch}
+                                        onChange={(e) => setControlsMenuSearch(e.target.value)}
+                                        onFocus={handleDockSearchInputFocus}
+                                        onClick={(e) => e.stopPropagation()}
+                                    />
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                className="cu-controls-menu-search-edge-btn cu-controls-menu-search-mic-btn"
+                                title="Voice search"
+                                aria-label="Voice search"
+                                onClick={handleDockMicButtonClick}
                             >
-                                <div className="cu-controls-menu-search-inner cu-controls-menu-search-inner--collapsed">
-                                    <button
-                                        type="button"
-                                        className="cu-controls-menu-search-open"
-                                        aria-label="Open search"
-                                        aria-expanded={false}
-                                        onClick={openSearchOverlayAndFocusInput}
-                                    >
-                                        <span className="cu-controls-menu-search-open-content">
-                                            <img
-                                                src={searchBarSearchSvg}
-                                                alt=""
-                                                width={20}
-                                                height={20}
-                                                draggable={false}
-                                                className="cu-controls-menu-search-edge-img"
-                                            />
-                                            <span className="cu-controls-menu-search-placeholder">Search</span>
-                                        </span>
-                                    </button>
-                                </div>
-                                <button
-                                    type="button"
-                                    className="cu-controls-menu-search-edge-btn cu-controls-menu-search-mic-btn"
-                                    title="Voice search"
-                                    aria-label="Voice search"
-                                    onClick={handleDockMicButtonClick}
-                                >
-                                    <img
-                                        src={searchBarMicSvg}
-                                        alt=""
-                                        width={20}
-                                        height={20}
-                                        draggable={false}
-                                        className="cu-controls-menu-search-edge-img"
-                                    />
-                                </button>
-                            </div>
-                        ) : (
-                            <div className="cu-controls-menu-search-shell">
-                                <div className="cu-controls-menu-search-inner cu-controls-menu-search-inner--collapsed">
-                                    <button
-                                        type="button"
-                                        className="cu-controls-menu-search-open"
-                                        aria-label="Open search"
-                                        aria-expanded
-                                        onClick={handleDockSearchButtonClick}
-                                    >
-                                        <span className="cu-controls-menu-search-open-content">
-                                            <img
-                                                src={searchBarSearchSvg}
-                                                alt=""
-                                                width={20}
-                                                height={20}
-                                                draggable={false}
-                                                className="cu-controls-menu-search-edge-img"
-                                            />
-                                            <span className="cu-controls-menu-search-placeholder">Search</span>
-                                        </span>
-                                    </button>
-                                </div>
-                                <button
-                                    type="button"
-                                    className="cu-controls-menu-search-edge-btn cu-controls-menu-search-mic-btn"
-                                    title="Voice search"
-                                    aria-label="Voice search"
-                                    onClick={handleDockMicButtonClick}
-                                >
-                                    <img
-                                        src={searchBarMicSvg}
-                                        alt=""
-                                        width={20}
-                                        height={20}
-                                        draggable={false}
-                                        className="cu-controls-menu-search-edge-img"
-                                    />
-                                </button>
-                            </div>
-                        )}
+                                <img
+                                    src={searchBarMicSvg}
+                                    alt=""
+                                    width={20}
+                                    height={20}
+                                    draggable={false}
+                                    className="cu-controls-menu-search-edge-img"
+                                />
+                            </button>
+                        </div>
                     </div>
                 </div>
             )}
