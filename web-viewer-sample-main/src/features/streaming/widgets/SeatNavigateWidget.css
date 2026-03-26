@@ -349,6 +349,26 @@
     margin-bottom: 6px;
 }
 
+.cu-seat-panel__field--error .cu-seat-panel__field-label {
+    color: #b42318;
+}
+
+.cu-seat-panel__field-error-mark {
+    display: inline-flex;
+    width: 16px;
+    height: 16px;
+    margin-left: 6px;
+    border-radius: 999px;
+    align-items: center;
+    justify-content: center;
+    background: rgba(180, 35, 24, 0.12);
+    color: #b42318;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+    vertical-align: middle;
+}
+
 .cu-seat-panel__input {
     box-sizing: border-box;
     width: 100%;
@@ -385,6 +405,16 @@
     cursor: not-allowed;
     background: rgba(255, 255, 255, 0.88);
     color: rgba(53, 26, 132, 0.45);
+}
+
+.cu-seat-panel__input--error {
+    border-color: rgba(180, 35, 24, 0.65);
+    box-shadow: 0 0 0 2px rgba(180, 35, 24, 0.12);
+}
+
+.cu-seat-panel__input--error:focus {
+    border-color: rgba(180, 35, 24, 0.8);
+    box-shadow: 0 0 0 3px rgba(180, 35, 24, 0.18);
 }
 
 .cu-seat-panel__btn-row {
@@ -524,6 +554,12 @@
 
 .cu-seat-panel__status--error {
     color: #c62828;
+}
+
+.cu-seat-panel__status--inline {
+    margin-top: -8px;
+    margin-bottom: 12px;
+    min-height: 18px;
 }
 
 .cu-seat-panel__measure {

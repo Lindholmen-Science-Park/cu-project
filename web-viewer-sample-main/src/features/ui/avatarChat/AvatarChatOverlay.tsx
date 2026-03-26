@@ -120,6 +120,9 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
     const greetingSeeded = useRef(false);
     const avatarFocusRef = useRef<HTMLImageElement>(null);
     const avatarChatVoiceRef = useRef<SpeechSynthesisVoice | null>(null);
+    const avatarMicRecognitionRef = useRef<{ stop: () => void } | null>(null);
+    const avatarMicStreamRef = useRef<MediaStream | null>(null);
+    const [avatarMicRecording, setAvatarMicRecording] = useState(false);
     const [ttsPlayingMessageIndex, setTtsPlayingMessageIndex] = useState<number | null>(null);
 
     const avatarImgUrl = resolveAvatarImage(config.avatarImage);
@@ -240,6 +243,89 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
                 /* ignore */
             }
         };
+    }, []);
+
+    const startAvatarVoiceInput = useCallback(async () => {
+        if (typeof window === 'undefined') return;
+        type RecInstance = {
+            lang: string;
+            interimResults: boolean;
+            continuous?: boolean;
+            maxAlternatives: number;
+            onresult: ((ev: { results: ArrayLike<{ 0: { transcript: string } }> }) => void) | null;
+            onerror: (() => void) | null;
+            onend: (() => void) | null;
+            start: () => void;
+            stop: () => void;
+        };
+        type RecCtor = new () => RecInstance;
+        const w = window as typeof window & {
+            SpeechRecognition?: RecCtor;
+            webkitSpeechRecognition?: RecCtor;
+        };
+        const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+        if (!Ctor) return;
+
+        if (navigator.mediaDevices?.getUserMedia) {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                avatarMicStreamRef.current = stream;
+            } catch {
+                // Continue anyway: some browsers handle mic permission inside SpeechRecognition.
+                avatarMicStreamRef.current = null;
+            }
+        }
+
+        try { avatarMicRecognitionRef.current?.stop(); } catch {}
+        try {
+            const rec = new Ctor();
+            rec.lang = /^fi/i.test(navigator.language || '') ? 'fi-FI' : 'en-US';
+            rec.interimResults = true;
+            rec.continuous = true;
+            rec.maxAlternatives = 1;
+            rec.onresult = (event: any) => {
+                const results = event?.results;
+                if (!results) return;
+                let text = '';
+                for (let i = 0; i < results.length; i++) {
+                    const alt = results[i]?.[0];
+                    if (!alt?.transcript) continue;
+                    text += `${alt.transcript} `;
+                }
+                const normalized = text.trim();
+                if (normalized) setInput(normalized);
+            };
+            rec.onerror = () => { avatarMicRecognitionRef.current = null; };
+            rec.onend = () => {
+                avatarMicRecognitionRef.current = null;
+                setAvatarMicRecording(false);
+            };
+            avatarMicRecognitionRef.current = rec;
+            rec.start();
+            setAvatarMicRecording(true);
+        } catch {
+            avatarMicRecognitionRef.current = null;
+            setAvatarMicRecording(false);
+        }
+    }, []);
+
+    const stopAvatarVoiceInput = useCallback(() => {
+        try { avatarMicRecognitionRef.current?.stop(); } catch {}
+        setAvatarMicRecording(false);
+        const stream = avatarMicStreamRef.current;
+        if (stream) {
+            stream.getTracks().forEach((t) => t.stop());
+            avatarMicStreamRef.current = null;
+        }
+    }, []);
+
+    useEffect(() => () => {
+        try { avatarMicRecognitionRef.current?.stop(); } catch {}
+        const stream = avatarMicStreamRef.current;
+        if (stream) {
+            stream.getTracks().forEach((t) => t.stop());
+            avatarMicStreamRef.current = null;
+        }
     }, []);
 
     const handleSend = () => {
@@ -479,9 +565,16 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
                         </form>
                         <button
                             type="button"
-                            className="avatar-chat-mic-btn avatar-chat-mic-btn--in-field avatar-chat-mic-btn--outside-form"
+                            className={`avatar-chat-mic-btn avatar-chat-mic-btn--outside-form${avatarMicRecording ? ' avatar-chat-mic-btn--recording' : ''}`}
                             title="Voice input"
                             aria-label="Voice input"
+                            aria-pressed={avatarMicRecording}
+                            onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                if (avatarMicRecording) stopAvatarVoiceInput();
+                                else startAvatarVoiceInput();
+                            }}
                         >
                             <img
                                 src={avatarChatMicSvg}

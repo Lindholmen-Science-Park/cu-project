@@ -494,11 +494,19 @@ const CUControls: React.FC<CUControlsProps> = ({
         try {
             const rec = new Ctor();
             rec.lang = /^fi/i.test(navigator.language || '') ? 'fi-FI' : 'en-US';
-            rec.interimResults = false;
+            rec.interimResults = true;
             rec.maxAlternatives = 1;
-            rec.onresult = (event: { results: ArrayLike<{ 0: { transcript: string } }> }) => {
-                const text = event.results[0]?.[0]?.transcript?.trim() ?? '';
-                if (text) setControlsMenuSearch(text);
+            rec.onresult = (event: any) => {
+                const results = event?.results;
+                if (!results) return;
+                let text = '';
+                for (let i = 0; i < results.length; i++) {
+                    const alt = results[i]?.[0];
+                    if (!alt?.transcript) continue;
+                    text += `${alt.transcript} `;
+                }
+                const normalized = text.trim();
+                if (normalized) setControlsMenuSearch(normalized);
             };
             rec.onerror = () => {
                 dockSpeechRecognitionRef.current = null;
@@ -513,13 +521,11 @@ const CUControls: React.FC<CUControlsProps> = ({
         }
     };
 
-    const handleDockMicButtonClick = (e: React.MouseEvent) => {
-        e.stopPropagation();
-        if (!isControlsSearchOverlayOpen) {
-            flushSync(() => setIsControlsSearchOverlayOpen(true));
-            queueMicrotask(() => startDockVoiceSearch());
-        } else {
-            startDockVoiceSearch();
+    const stopDockVoiceSearch = () => {
+        try {
+            dockSpeechRecognitionRef.current?.stop();
+        } catch {
+            /* ignore */
         }
     };
 
@@ -1003,7 +1009,33 @@ const CUControls: React.FC<CUControlsProps> = ({
                                 onMouseDown={(e) => {
                                     if (dockSearchHasText) e.preventDefault();
                                 }}
-                                onClick={dockSearchHasText ? handleDockSendClick : handleDockMicButtonClick}
+                                onPointerDown={(e) => {
+                                    if (dockSearchHasText) return;
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    if (!isControlsSearchOverlayOpen) {
+                                        flushSync(() => setIsControlsSearchOverlayOpen(true));
+                                        queueMicrotask(() => startDockVoiceSearch());
+                                    } else {
+                                        startDockVoiceSearch();
+                                    }
+                                }}
+                                onPointerUp={(e) => {
+                                    if (dockSearchHasText) return;
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    stopDockVoiceSearch();
+                                }}
+                                onPointerCancel={(e) => {
+                                    if (dockSearchHasText) return;
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    stopDockVoiceSearch();
+                                }}
+                                onClick={dockSearchHasText ? handleDockSendClick : (e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                }}
                             >
                                 {dockSearchHasText ? (
                                     <svg

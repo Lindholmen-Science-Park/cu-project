@@ -25,7 +25,7 @@ import speakerSimpleHighMutedSvg from './icons/speaker-simple-high-muted.svg';
 import arrowElbowUpRightSvg from './icons/arrow-elbow-up-right.svg';
 import personSimpleWalkSvg from './icons/person-simple-walk.svg';
 import mapPinSimpleAreaSvg from './icons/map-pin-simple-area.svg';
-import seatArrivalCelebrationImg from './assets/seat-arrival-celebration.png';
+import seatArrivalCelebrationImg from '../cu/search-suggestion-icons/search-chip-seat.png';
 import type { RouteMeasure } from './streamConstants';
 
 /** Same formatting as SeatNavigateWidget route line */
@@ -751,7 +751,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                     </div>
                 )}
                 
-                {!isViewer && (
+                {!isViewer && !seatArrivalCelebrationVisible && (
                     <>
                         <InteractionButtons
                             isActive={streamReady}
@@ -761,7 +761,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                     </>
                 )}
 
-                {seatNavigationOverlay && !isViewer && (
+                {seatNavigationOverlay && !isViewer && !seatArrivalCelebrationVisible && (
                     <>
                         <div className="stream-seat-nav-info">
                             <div className="stream-seat-nav-info__shell">
