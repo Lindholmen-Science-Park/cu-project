@@ -248,7 +248,7 @@ p.avatar-chat-bubble-text {
 .avatar-chat-msg.assistant .avatar-chat-bubble p.avatar-chat-bubble-text {
   flex: 0 1 auto;
   margin: 0;
-  padding-right: 0;
+  padding-right: 40px;
   padding-top: 0;
   width: 100%;
   box-sizing: border-box;
@@ -261,11 +261,10 @@ p.avatar-chat-bubble-text {
 }
 
 .avatar-chat-bubble-head {
-  display: flex;
+  position: relative;
+  display: block;
   width: 100%;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  min-height: 28px;
 }
 
 .avatar-chat-msg.assistant .avatar-chat-bubble {
@@ -330,8 +329,10 @@ p.avatar-chat-bubble-text {
 
 /* Assistant bubble: speaker button on right side inside bubble */
 .avatar-chat-msg.assistant .avatar-chat-bubble .avatar-chat-speaker {
-  position: static;
-  z-index: auto;
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
 }
 
 .avatar-chat-speaker:hover {

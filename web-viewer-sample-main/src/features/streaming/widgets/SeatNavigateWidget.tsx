@@ -5,6 +5,7 @@ import cuSeatPanelCloseSvg from './cu-seat-panel-close.svg';
 
 /** CU Find my seat: lyhyt yhteinen jäähdytys (välilehtien / navmesh-vaihdon tuntuinen) — estää tuplaklikit */
 const CU_SEAT_ACTION_COOLDOWN_MS = 700;
+let lastSeatDraft: { section: string; row: string; seat: string } = { section: '', row: '', seat: '' };
 
 /** Figma 5706-9118 — Signpost (Get directions); asset: figma-export-icons/Signpost.svg */
 function CuSeatSignpostIcon() {
@@ -59,9 +60,8 @@ interface SeatNavigateWidgetProps {
     navmeshBaking?: boolean;
     /** Kun streamin Play-overlay näkyy — piilota mittarivi + ↻ paneelissa (tiedot ylhäällä videossa) */
     hideRouteMeasureInPanel?: boolean;
-    /** CU: hakuchipistä avaus → pienennä kahvaan (peek) kun sheet-animaatio valmis */
-    cuPeekFromSearchChip?: boolean;
-    onCuPeekFromSearchChipConsumed?: () => void;
+    /** CU: ulkoinen "avaa paneeli varmasti näkyviin" -signaali */
+    forceExpandSignal?: number;
 }
 
 const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
@@ -73,8 +73,7 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
     onNavmeshModeChange,
     navmeshBaking = false,
     hideRouteMeasureInPanel = false,
-    cuPeekFromSearchChip = false,
-    onCuPeekFromSearchChipConsumed,
+    forceExpandSignal = 0,
 }) => {
     const isCu = variant === 'cu';
     /** CU-välilehdet: yksi valittu kerrallaan, päivittyy heti klikistä */
@@ -115,9 +114,9 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
 
     const [pos, setPos] = useState({ x: 80, y: 180 });
     const [dragging, setDragging] = useState(false);
-    const [section, setSection] = useState('');
-    const [row, setRow] = useState('');
-    const [seat, setSeat] = useState('');
+    const [section, setSection] = useState(lastSeatDraft.section);
+    const [row, setRow] = useState(lastSeatDraft.row);
+    const [seat, setSeat] = useState(lastSeatDraft.seat);
     const [useWaypoints, setUseWaypoints] = useState(true);
     const dragStartRef = useRef({ mouseX: 0, mouseY: 0, posX: 0, posY: 0 });
     /** CU bottom sheet: suljetaan vasta kun ulosliuku on valmis */
@@ -250,6 +249,11 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
         setter(raw.replace(/\D/g, ''));
     };
 
+    // Keep current draft across unmount/remount (e.g. closing/reopening panel).
+    useEffect(() => {
+        lastSeatDraft = { section, row, seat };
+    }, [section, row, seat]);
+
     useEffect(() => {
         if (!dragging) return;
         const onMove = (e: PointerEvent) => {
@@ -306,12 +310,11 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
         return () => window.clearTimeout(t);
     }, [isCu]);
 
-    /** Hakuchip (Find my seat): älä jätä paneelia täyteen korkeuteen — peek heti kun sheet käyttövalmis */
+    /** Hakuchip (Find my seat): avaa paneeli näkyviin riippumatta nykytilasta. */
     useEffect(() => {
-        if (!isCu || !cuPeekFromSearchChip || !sheetEnterDone || sheetExiting) return;
-        collapseCuSheetToPeek();
-        onCuPeekFromSearchChipConsumed?.();
-    }, [isCu, cuPeekFromSearchChip, sheetEnterDone, sheetExiting, collapseCuSheetToPeek, onCuPeekFromSearchChipConsumed]);
+        if (!isCu || forceExpandSignal <= 0 || sheetExiting) return;
+        expandCuSheetFromPeek();
+    }, [isCu, forceExpandSignal, sheetExiting, expandCuSheetFromPeek]);
 
     const onSheetShellAnimationEnd = (e: React.AnimationEvent<HTMLDivElement>) => {
         if (e.target !== e.currentTarget) return;
@@ -547,9 +550,6 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                                 if (hasValidRoute) {
                                     if (isCu) armCuSeatBtnCooldown();
                                     onSeatNavigate(buildQuery());
-                                    setSection('');
-                                    setRow('');
-                                    setSeat('');
                                 } else {
                                     handleGo();
                                 }

@@ -57,15 +57,28 @@ When the chat is opened by clicking an NPC avatar or its speech bubble (`chatOpe
 
 ## Session management
 
-Sessions are managed by the external API, not Kit. On the first message for an avatar, Kit sends only `{"prompt": "..."}` without a `session_id`. The API creates a session and returns a `session_id` in its response. Kit stores this via `SessionManager` and could reuse it for subsequent messages (currently disabled — each message is sent without `session_id` due to API-side issues with session continuation).
+The API requires `session_id` and `language` with every request. Kit generates a client-side UUID for each avatar's first message and reuses it for subsequent messages. If the API reassigns a different `session_id` in its response, Kit updates its mapping automatically.
 
-The `SessionManager` provides `get_session()`, `set_session()`, and `reset_session()` for API-assigned session IDs. No client-side session IDs are generated.
+- `SessionManager.get_or_create_session(avatar_id)` — returns existing UUID or generates a new one
+- `SessionManager.all_session_ids()` — used on shutdown/grace expiry to close all active sessions
+- `SessionManager.clear_all()` — discards all mappings after bulk close
+- On extension shutdown, `AgentService.shutdown()` sends `{ "action": "close_session", "session_id": "..." }` for each active session (best-effort)
+- The API response includes `session_new: bool` indicating whether a new session was created
+
+### Disconnect grace timer
+
+When the WebRTC client disconnects (`omni.kit.livestream@disconnected`), a configurable grace timer starts. If no reconnect within the window, all AI sessions are closed on the API side and cleared from the session manager. If the client reconnects (`omni.kit.livestream@connected`) before the timer fires, it is cancelled and sessions are preserved. This prevents orphaned sessions while tolerating short connection drops.
+
+- `AgentService.on_client_disconnected()` — starts `threading.Timer` for `AI_AGENT_DISCONNECT_GRACE` seconds
+- `AgentService.on_client_connected()` — cancels the timer if running
+- `AgentService.shutdown()` — cancels timer + closes all sessions (called on extension unload)
+- `extension.py` subscribes to `omni.kit.livestream@connected` / `@disconnected` and delegates to the service
 
 ## Kit-side modules
 
 ### `extension.py` — Entry point
 
-Thin `omni.ext.IExt` subclass. Subscribes to `ai.agent.request` and `avatarPrim.hide` / `avatarPrim.show` via Events 2.0. Delegates chat requests to `AgentService.process_request()` and avatar visibility to the payload orchestrator. On shutdown, any hidden avatar is automatically shown again.
+Thin `omni.ext.IExt` subclass. Subscribes to `ai.agent.request`, `avatarPrim.hide` / `avatarPrim.show`, and `omni.kit.livestream@connected` / `@disconnected` via Events 2.0. Delegates chat requests to `AgentService.process_request()`, avatar visibility to the payload orchestrator, and WebRTC connection state to the session grace timer. On shutdown, any hidden avatar is automatically shown again.
 
 ### `agent_service.py` — Orchestrator
 
@@ -80,20 +93,21 @@ Thin `omni.ext.IExt` subclass. Subscribes to `ai.agent.request` and `avatarPrim.
 
 - Endpoint, credentials, timeout configured via environment variables
 - HTTP Basic Auth (`Authorization: Basic base64(user:pass)`)
-- Sends only `{"prompt": "..."}` in the request body (session_id and avatar_id fields are accepted by the method signature but currently not sent — can be re-enabled when the API supports them)
+- Sends `{"prompt": "...", "session_id": "...", "language": "en"|"sv"}` (all three fields required by the API)
+- `close_session(session_id)` sends `{"action": "close_session", "session_id": "..."}` (best-effort, errors swallowed)
 - Raises `APIError(message, error_type, cause)` for all failure modes
 - `error_type` values: `offline`, `http_error`, `connection_error`, `timeout`, `parse_error`
 - If credentials are missing at init time, client reports itself as offline; `send_message()` immediately raises `APIError` with `error_type="offline"`
 
 ### `session_manager.py` — Per-avatar sessions
 
-In-memory `avatarId ↔ sessionId` mapping. Session IDs are assigned by the external API (not generated client-side). The API owns conversation history; Kit stores the returned session ID for potential reuse.
+In-memory `avatarId ↔ sessionId` mapping. Session IDs are generated client-side (UUID) on first contact and reused. If the API reassigns a different ID, `set_session()` updates the mapping. `all_session_ids()` returns active IDs for bulk close on shutdown.
 
 ### `models.py` — Response data model
 
 Dataclasses mirroring the API response structure:
 
-- `AgentResponse` — `response_text`, `results[]`, `meta`, `session_id`
+- `AgentResponse` — `response_text`, `results[]`, `errors[]`, `meta`, `session_id`, `session_new`
 - `ResultItem` — `id`, `title`, `link`, images, `Location`
 - `ResponseMeta` — `confidence`, `retrieval_source`, `tokens_used`, `latency_ms`
 
@@ -105,10 +119,12 @@ Credentials are **never** committed to version control.
 
 | Env var | Default | Purpose |
 |---------|---------|---------|
-| `AI_AGENT_API_URL` | `https://esbst.goteborg.se/citiverse` | API endpoint |
+| `AI_AGENT_API_URL` | `https://esbst.goteborg.se/citiverse/chat` | Chat endpoint |
 | `AI_AGENT_USERNAME` | *(none)* | HTTP Basic Auth username |
 | `AI_AGENT_PASSWORD` | *(none)* | HTTP Basic Auth password |
 | `AI_AGENT_TIMEOUT` | `30` | Request timeout in seconds |
+| `AI_AGENT_LANGUAGE` | `en` | Language for API responses (`"en"` or `"sv"`) |
+| `AI_AGENT_DISCONNECT_GRACE` | `300` | Seconds to wait after WebRTC disconnect before closing sessions |
 
 **Setup**: copy `.env.example` to `.env` at project root and fill in the values. The `.env` file is gitignored. Both `startstream.bat` and `startstream_prod.bat` load it and forward the variables to the Kit subprocess.
 

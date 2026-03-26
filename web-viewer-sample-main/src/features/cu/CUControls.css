@@ -940,7 +940,7 @@
 .cu-controls-search-chips {
     display: flex;
     flex-direction: row;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     justify-content: center;
     align-items: flex-start;
     gap: 16px;
@@ -948,6 +948,14 @@
     width: 100%;
     max-width: 100%;
     box-sizing: border-box;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.cu-controls-search-chips::-webkit-scrollbar {
+    display: none;
 }
 
 /* Figma 2026 APRIL DEMO — hakuehdotuskortti (mitat dev) */
@@ -960,8 +968,8 @@
     padding: 12px;
     flex-direction: column;
     align-items: flex-start;
-    justify-content: flex-start;
-    gap: 16px;
+    justify-content: space-between;
+    gap: 8px;
     border-radius: 16px;
     border: 1px solid rgba(33, 23, 64, 0.3);
     background: var(--Secondary-colours-Light-blue, #9ecdff);
@@ -996,6 +1004,7 @@
  * contain + keskitetty = koko kuva näkyy, ei rajua rajauksia kuten coverissa.
  */
 .cu-controls-search-chip-icon {
+    order: 2;
     display: block;
     flex: 0 0 auto;
     align-self: stretch;
@@ -1011,10 +1020,13 @@
 }
 
 .cu-controls-search-chip-label {
+    order: 1;
     display: block;
     flex-shrink: 0;
     width: 100%;
     min-width: 0;
+    text-align: left;
+    align-self: flex-start;
 }
 
 .cu-controls-search-chip:hover {

@@ -37,9 +37,10 @@ class AiAgentExtension(omni.ext.IExt):
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
                 text = str(payload.get("text") or payload.get("message") or "")
                 avatar_id = str(payload.get("avatarId") or payload.get("avatar_id") or "default")
+                language = str(payload.get("language") or "").strip() or None
                 if self._svc and text:
                     try:
-                        self._svc.process_request(text, avatar_id)
+                        self._svc.process_request(text, avatar_id, language=language)
                     except Exception as exc:
                         print(f"[ai_agent] process_request failed: {exc}")
 
@@ -48,6 +49,30 @@ class AiAgentExtension(omni.ext.IExt):
                     observer_name="younite.ai_agent_extension/ai.agent.request",
                     event_name="ai.agent.request",
                     on_event=_on_request,
+                    order=0,
+                )
+            )
+
+            # -- ai.agent.setLanguage ----------------------------------------------
+            try:
+                kit_app.register_event_alias(
+                    carb.events.type_from_string("ai.agent.setLanguage"),
+                    "ai.agent.setLanguage",
+                )
+            except Exception:
+                pass
+
+            def _on_set_language(evt):
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                lang = str(payload.get("language") or "").strip()
+                if self._svc and lang:
+                    self._svc.set_language(lang)
+
+            self._subs.append(
+                ed.observe_event(
+                    observer_name="younite.ai_agent_extension/ai.agent.setLanguage",
+                    event_name="ai.agent.setLanguage",
+                    on_event=_on_set_language,
                     order=0,
                 )
             )
@@ -90,6 +115,32 @@ class AiAgentExtension(omni.ext.IExt):
                 )
             )
 
+            # -- WebRTC connect / disconnect (session grace timer) ----------------
+            def _on_webrtc_connected(_evt):
+                if self._svc:
+                    self._svc.on_client_connected()
+
+            def _on_webrtc_disconnected(_evt):
+                if self._svc:
+                    self._svc.on_client_disconnected()
+
+            self._subs.append(
+                ed.observe_event(
+                    observer_name="younite.ai_agent_extension/webrtc_connected",
+                    event_name="omni.kit.livestream@connected",
+                    on_event=_on_webrtc_connected,
+                    order=0,
+                )
+            )
+            self._subs.append(
+                ed.observe_event(
+                    observer_name="younite.ai_agent_extension/webrtc_disconnected",
+                    event_name="omni.kit.livestream@disconnected",
+                    on_event=_on_webrtc_disconnected,
+                    order=0,
+                )
+            )
+
         except Exception as exc:
             print(f"[ai_agent] subscribe failed: {exc}")
 
@@ -112,6 +163,11 @@ class AiAgentExtension(omni.ext.IExt):
     def on_shutdown(self):
         if self._hidden_avatar_path:
             self._set_avatar_visible(self._hidden_avatar_path, True)
+        if self._svc:
+            try:
+                self._svc.shutdown()
+            except Exception:
+                pass
         if getattr(self, "_subs", None) is not None:
             self._subs.clear()
         self._svc = None

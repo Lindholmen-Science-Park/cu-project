@@ -9,8 +9,6 @@ from typing import Optional
 
 from .models import AgentResponse
 
-_DEFAULT_API_URL = "https://esbst.goteborg.se/citiverse"
-
 
 class APIError(Exception):
     """Raised when the agent API call fails."""
@@ -26,16 +24,19 @@ class APIClient:
 
     Configuration via environment variables:
 
-    * ``AI_AGENT_API_URL``  — endpoint (default: Citiverse endpoint)
+    * ``AI_AGENT_API_URL``  — chat endpoint (default: ``https://esbst.goteborg.se/citiverse/chat``)
     * ``AI_AGENT_USERNAME`` — HTTP Basic Auth username
     * ``AI_AGENT_PASSWORD`` — HTTP Basic Auth password
     * ``AI_AGENT_TIMEOUT``  — request timeout in seconds (default 30)
+
+    Language is passed per-request by :class:`AgentService` (not stored
+    here) so it can be changed at runtime.
 
     When credentials are missing the client reports itself as offline.
     """
 
     def __init__(self):
-        self._api_url: str = os.getenv("AI_AGENT_API_URL", _DEFAULT_API_URL)
+        self._api_url: str = os.getenv("AI_AGENT_API_URL", "https://esbst.goteborg.se/citiverse/chat")
         self._username: str = os.getenv("AI_AGENT_USERNAME", "")
         self._password: str = os.getenv("AI_AGENT_PASSWORD", "")
         self._timeout: int = int(os.getenv("AI_AGENT_TIMEOUT", "30"))
@@ -43,6 +44,8 @@ class APIClient:
 
         if not self._configured:
             missing = []
+            if not self._api_url:
+                missing.append("AI_AGENT_API_URL")
             if not self._username:
                 missing.append("AI_AGENT_USERNAME")
             if not self._password:
@@ -55,8 +58,10 @@ class APIClient:
     def is_configured(self) -> bool:
         return self._configured
 
-    def send_message(self, text: str, session_id: str, avatar_id: str) -> AgentResponse:
+    def send_message(self, text: str, session_id: str, avatar_id: str, language: str = "en") -> AgentResponse:
         """Send a user message and return the parsed ``AgentResponse``.
+
+        ``session_id`` and ``language`` are required by the API.
 
         Raises ``APIError`` on any failure so the caller can emit a
         user-friendly error event.
@@ -66,10 +71,27 @@ class APIClient:
                 "I'm currently offline. Please try again later.",
                 error_type="offline",
             )
-        return self._call_api(text, session_id, avatar_id)
+        return self._call_api(text, session_id, avatar_id, language)
+
+    def close_session(self, session_id: str) -> None:
+        """Tell the API to close a session. Best-effort, errors are swallowed."""
+        if not self._configured or not session_id:
+            return
+        payload = {"action": "close_session", "session_id": session_id}
+        body = json.dumps(payload).encode("utf-8")
+        headers = {
+            "Content-Type": "application/json",
+            "Authorization": self._build_auth_header(),
+        }
+        req = urllib.request.Request(self._api_url, data=body, headers=headers, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=self._timeout) as _:
+                pass
+        except Exception:
+            pass
 
     # ------------------------------------------------------------------
-    # Real API call
+    # Internals
     # ------------------------------------------------------------------
 
     def _build_auth_header(self) -> str:
@@ -77,9 +99,16 @@ class APIClient:
         encoded = base64.b64encode(credentials.encode("utf-8")).decode("ascii")
         return f"Basic {encoded}"
 
-    def _call_api(self, text: str, session_id: str, avatar_id: str) -> AgentResponse:
-        payload: dict = {"prompt": text}
+    def _call_api(self, text: str, session_id: str, avatar_id: str, language: str) -> AgentResponse:
+        payload: dict = {
+            "prompt": text,
+            "session_id": session_id,
+            "language": language,
+        }
         body = json.dumps(payload).encode("utf-8")
+
+        print(f"[ai_agent] POST {self._api_url}")
+        print(f"[ai_agent] Sending: {json.dumps(payload)}")
 
         headers = {
             "Content-Type": "application/json",
@@ -96,6 +125,7 @@ class APIClient:
         try:
             with urllib.request.urlopen(req, timeout=self._timeout) as resp:
                 raw = resp.read().decode("utf-8", errors="ignore")
+                print(f"[ai_agent] Response {resp.status}: {raw[:500]}")
         except urllib.error.HTTPError as exc:
             status = exc.code
             detail = ""
@@ -103,24 +133,28 @@ class APIClient:
                 detail = exc.read().decode("utf-8", errors="ignore")[:500]
             except Exception:
                 pass
+            print(f"[ai_agent] HTTP {status}: {detail}")
             raise APIError(
                 "Something went wrong on my end. Please try again later.",
                 error_type="http_error",
                 cause=exc,
             )
         except urllib.error.URLError as exc:
+            print(f"[ai_agent] URLError: {exc.reason}")
             raise APIError(
                 "I'm having trouble connecting right now. Please try again in a moment.",
                 error_type="connection_error",
                 cause=exc,
             )
         except TimeoutError as exc:
+            print(f"[ai_agent] Timeout after {self._timeout}s")
             raise APIError(
                 "The response is taking too long. Please try again.",
                 error_type="timeout",
                 cause=exc,
             )
         except OSError as exc:
+            print(f"[ai_agent] OSError: {exc}")
             raise APIError(
                 "I'm having trouble connecting right now. Please try again in a moment.",
                 error_type="connection_error",
