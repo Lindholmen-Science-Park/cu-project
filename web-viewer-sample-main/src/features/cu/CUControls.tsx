@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useAppMode } from '../../context/AppModeContext';
 import { CloudSunIcon, CloudRainIcon, CloudFogIcon } from './WeatherIcons';
@@ -289,6 +289,15 @@ const CUControls: React.FC<CUControlsProps> = ({
     const [settingsReduceMotion, setSettingsReduceMotion] = useState(false);
     const isSettingsLightMode = settingsReduceMotion;
     const [settingsLanguage, setSettingsLanguage] = useState<SettingsLanguageId>('english');
+
+    const handleLanguageChange = useCallback((id: SettingsLanguageId) => {
+        setSettingsLanguage(id);
+        const apiCode = SETTINGS_LANGUAGES.find((o) => o.id === id)?.code?.toLowerCase();
+        if (apiCode) {
+            const fn = (window as any).sendCustomMessage;
+            if (fn) fn('ai.agent.setLanguage', { language: apiCode });
+        }
+    }, []);
     /** Hakudockin Web Speech API -tunnistus (mikrofoni) */
     const dockSpeechRecognitionRef = useRef<{ stop: () => void } | null>(null);
     const { setMode } = useAppMode();
@@ -1041,7 +1050,7 @@ const CUControls: React.FC<CUControlsProps> = ({
                                     />
                                     <SettingsLanguageDropdownLight
                                         value={settingsLanguage}
-                                        onChange={setSettingsLanguage}
+                                        onChange={handleLanguageChange}
                                     />
                                 </div>
                             </section>

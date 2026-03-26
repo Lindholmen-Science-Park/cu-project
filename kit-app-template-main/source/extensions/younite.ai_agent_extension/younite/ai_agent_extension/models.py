@@ -88,17 +88,22 @@ class ResponseMeta:
 class AgentResponse:
     response_text: str
     results: List[ResultItem] = field(default_factory=list)
+    errors: List[str] = field(default_factory=list)
     meta: Optional[ResponseMeta] = None
     session_id: Optional[str] = None
+    session_new: bool = False
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "AgentResponse":
         results_raw = data.get("results") or []
+        errors_raw = data.get("errors") or []
         return cls(
             response_text=str(data.get("response_text", "")),
             results=[ResultItem.from_dict(r) for r in results_raw if isinstance(r, dict)],
+            errors=[str(e) for e in errors_raw],
             meta=ResponseMeta.from_dict(data.get("meta") or {}),
             session_id=data.get("session_id"),
+            session_new=bool(data.get("session_new", False)),
         )
 
     @classmethod
