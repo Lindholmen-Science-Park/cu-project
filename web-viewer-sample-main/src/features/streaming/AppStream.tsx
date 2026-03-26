@@ -17,7 +17,38 @@ import { safeTerminateStream } from './streamUtils';
 // REMOVED: import MovementControls from './MovementControls';  // No longer needed - AppStreamer handles input automatically
 import InteractionButtons from '../ui/InteractionButtons';
 import ChatWidget from '../chat/ChatWidget';
+import './AppStream.css';
+import seatNavPlayIcon from './icons/figma-5706-play.svg';
+import seatNavPauseIcon from './icons/figma-april-pause.svg';
+import speakerSimpleHighActiveSvg from './icons/speaker-simple-high-active.svg';
+import speakerSimpleHighMutedSvg from './icons/speaker-simple-high-muted.svg';
+import arrowElbowUpRightSvg from './icons/arrow-elbow-up-right.svg';
+import personSimpleWalkSvg from './icons/person-simple-walk.svg';
+import mapPinSimpleAreaSvg from './icons/map-pin-simple-area.svg';
+import seatArrivalCelebrationImg from './assets/seat-arrival-celebration.png';
+import type { RouteMeasure } from './streamConstants';
 
+/** Same formatting as SeatNavigateWidget route line */
+function fmtRouteMeasure(n: number): string {
+    return n < 10 ? n.toFixed(1) : Math.round(n).toString();
+}
+
+/** Valid seat route (Find my seat) — top info card + bottom Play / Pause on #remote-video */
+export interface SeatNavigationOverlayProps {
+    isMoving: boolean;
+    seatLabel: string;
+    onPlay: () => void;
+    onStop: () => void;
+    /** Sulje istuinreitti kokonaan (sama kuin SeatNavigateWidget dismiss) */
+    onDismiss: () => void;
+    routeMeasure?: RouteMeasure | null;
+    routeMeasureEnabled?: boolean;
+    /**
+     * Etäisyys seuraavaan käännökseen (m). Kun puuttuu, käytetään reitin mittaa väliaikaisesti
+     * (Kit voi myöhemmin lähettää oman kentän).
+     */
+    metersToNextTurn?: number | null;
+}
 
 interface AppStreamProps {
     sessionId: string
@@ -46,6 +77,10 @@ interface AppStreamProps {
     isViewer?: boolean;
     onLoadingStatus?: (text: string) => void;
     activeFixedCamera?: string | null;
+    /** When set, shows Play (or Stop while moving) above stream bottom center */
+    seatNavigationOverlay?: SeatNavigationOverlayProps | null;
+    /** Figma 5691-2411 — confetti + seat graphic when user reaches seat */
+    seatArrivalCelebrationVisible?: boolean;
 }
 
 const getEffectiveServer = (configServer: string): string => {
@@ -102,6 +137,8 @@ const AppStream: React.FC<AppStreamProps> = ({
     isViewer = false,
     onLoadingStatus,
     activeFixedCamera = null,
+    seatNavigationOverlay = null,
+    seatArrivalCelebrationVisible = false,
 }) => {
     const [streamReady, setStreamReady] = useState(false);
     const [resolutionSynced, setResolutionSynced] = useState(false);
@@ -112,10 +149,18 @@ const AppStream: React.FC<AppStreamProps> = ({
         ),
     );
     const [reconnectNonce, setReconnectNonce] = useState(0);
+    /** Stream #remote-audio — UI state for seat-route speaker toggle */
+    const [seatRouteStreamAudioMuted, setSeatRouteStreamAudioMuted] = useState(true);
     const connectionIdRef = useRef<string>(`conn_${Date.now()}_${Math.random()}`);
     const connectTimeoutRef = useRef<number | null>(null);
     const connectRetryRef = useRef<number>(0);
     const startedRef = useRef(false);
+
+    useEffect(() => {
+        if (!seatNavigationOverlay) return;
+        const a = document.getElementById('remote-audio') as HTMLAudioElement | null;
+        if (a) setSeatRouteStreamAudioMuted(a.muted);
+    }, [seatNavigationOverlay]);
 
     useEffect(() => {
         const currentConnectionId = `conn_${Date.now()}_${Math.random()}`;
@@ -662,6 +707,7 @@ const AppStream: React.FC<AppStreamProps> = ({
             <div
                 key={'stream-canvas'}
                 id={'main-div'}
+                className="stream-main-div"
                 style={{
                     backgroundColor: showStream ? 'white': '#dddddd',
                     visibility: showStream ? 'visible' : 'hidden',
@@ -692,6 +738,18 @@ const AppStream: React.FC<AppStreamProps> = ({
                 {isViewer && (
                     <div className="viewer-overlay" />
                 )}
+
+                {!isViewer && seatArrivalCelebrationVisible && (
+                    <div className="stream-seat-arrival-celebration" aria-hidden="true">
+                        <img
+                            src={seatArrivalCelebrationImg}
+                            alt=""
+                            width={280}
+                            height={280}
+                            draggable={false}
+                        />
+                    </div>
+                )}
                 
                 {!isViewer && (
                     <>
@@ -700,6 +758,203 @@ const AppStream: React.FC<AppStreamProps> = ({
                             onCustomEvent={handleCustomEvent}
                         />
                         <ChatWidget isActive={streamReady} onCustomEvent={handleCustomEvent} />
+                    </>
+                )}
+
+                {seatNavigationOverlay && !isViewer && (
+                    <>
+                        <div className="stream-seat-nav-info">
+                            <div className="stream-seat-nav-info__shell">
+                                <div className="stream-seat-nav-info__route-row">
+                                    <div className="stream-seat-nav-info__header-row">
+                                        <div className="cu-seat-panel__status">
+                                            {`Route to seat ${seatNavigationOverlay.seatLabel}`}
+                                        </div>
+                                        <div className="stream-seat-nav-info__actions">
+                                            <button
+                                                type="button"
+                                                className={`stream-seat-nav-info__speaker${
+                                                    seatRouteStreamAudioMuted
+                                                        ? ' stream-seat-nav-info__speaker--muted'
+                                                        : ''
+                                                }`}
+                                                aria-label={
+                                                    seatRouteStreamAudioMuted
+                                                        ? 'Unmute stream audio'
+                                                        : 'Mute stream audio'
+                                                }
+                                                onClick={() => {
+                                                    const a = document.getElementById(
+                                                        'remote-audio',
+                                                    ) as HTMLAudioElement | null;
+                                                    if (!a) return;
+                                                    a.muted = !a.muted;
+                                                    setSeatRouteStreamAudioMuted(a.muted);
+                                                }}
+                                            >
+                                                <img
+                                                    src={
+                                                        seatRouteStreamAudioMuted
+                                                            ? speakerSimpleHighMutedSvg
+                                                            : speakerSimpleHighActiveSvg
+                                                    }
+                                                    alt=""
+                                                    className="stream-seat-nav-info__speaker-icon"
+                                                    width={20}
+                                                    height={20}
+                                                    draggable={false}
+                                                />
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="stream-seat-nav-info__close"
+                                                title="Close seat route"
+                                                aria-label="Close seat route"
+                                                onClick={() => seatNavigationOverlay.onDismiss()}
+                                            >
+                                                <span
+                                                    className="stream-seat-nav-info__close-char"
+                                                    aria-hidden="true"
+                                                >
+                                                    ×
+                                                </span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div
+                                        className="stream-seat-nav-info__metrics-block"
+                                        aria-live="polite"
+                                        aria-atomic="false"
+                                    >
+                                        {(() => {
+                                            const rmEnabled =
+                                                seatNavigationOverlay.routeMeasureEnabled !== false;
+                                            const rm = seatNavigationOverlay.routeMeasure;
+                                            const hasMeasure =
+                                                rmEnabled &&
+                                                rm?.success &&
+                                                (rm.distanceMetersBase > 0 ||
+                                                    (rm.distanceMetersActual ?? 0) > 0);
+                                            if (!hasMeasure || !rm) return null;
+                                            const minutesLeft = Math.max(
+                                                1,
+                                                Math.round(rm.estimatedTimeSecondsBase / 60),
+                                            );
+                                            const metersLeft = Math.max(
+                                                1,
+                                                Math.round(rm.distanceMetersBase),
+                                            );
+                                            return (
+                                                <div className="cu-seat-panel__measure">
+                                                    <div className="stream-seat-nav-info__metric-list">
+                                                        <div className="stream-seat-nav-info__metric-row">
+                                                            <img
+                                                                src={personSimpleWalkSvg}
+                                                                alt=""
+                                                                className="stream-seat-nav-info__metric-icon"
+                                                                width={16}
+                                                                height={16}
+                                                                draggable={false}
+                                                            />
+                                                            <span className="stream-seat-nav-info__metric-text">
+                                                                {minutesLeft} min walk left
+                                                            </span>
+                                                        </div>
+                                                        <div className="stream-seat-nav-info__metric-row">
+                                                            <img
+                                                                src={mapPinSimpleAreaSvg}
+                                                                alt=""
+                                                                className="stream-seat-nav-info__metric-icon"
+                                                                width={16}
+                                                                height={16}
+                                                                draggable={false}
+                                                            />
+                                                            <span className="stream-seat-nav-info__metric-text">
+                                                                {metersLeft}m left
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            );
+                                        })()}
+                                    </div>
+                                    {(() => {
+                                        const rmEnabled =
+                                            seatNavigationOverlay.routeMeasureEnabled !== false;
+                                        const rm = seatNavigationOverlay.routeMeasure;
+                                        const explicitTurn = seatNavigationOverlay.metersToNextTurn;
+                                        let turnM: number | null = null;
+                                        if (explicitTurn != null && explicitTurn > 0) {
+                                            turnM = explicitTurn;
+                                        } else if (
+                                            rmEnabled &&
+                                            rm?.success &&
+                                            (rm.distanceMetersBase > 0 || (rm.distanceMetersActual ?? 0) > 0)
+                                        ) {
+                                            turnM =
+                                                rm.distanceMetersBase > 0
+                                                    ? rm.distanceMetersBase
+                                                    : (rm.distanceMetersActual ?? 0);
+                                        }
+                                        if (turnM == null || turnM <= 0) return null;
+                                        return (
+                                            <div
+                                                className="stream-seat-nav-info__turns-hint"
+                                                aria-live="polite"
+                                                aria-atomic="true"
+                                                aria-label={`${fmtRouteMeasure(turnM)} metriä käännöksiin`}
+                                            >
+                                                <img
+                                                    src={arrowElbowUpRightSvg}
+                                                    alt=""
+                                                    className="stream-seat-nav-info__turns-icon"
+                                                    width={24}
+                                                    height={24}
+                                                    draggable={false}
+                                                />
+                                                <span className="stream-seat-nav-info__turns-text">
+                                                    {fmtRouteMeasure(turnM)} m käännöksiin
+                                                </span>
+                                            </div>
+                                        );
+                                    })()}
+                                    <div
+                                        id="stream-seat-nav-cu-controls-root"
+                                        className="stream-seat-nav-info__cu-slot"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+                        <div className="stream-seat-nav-overlay" role="presentation">
+                            <button
+                                type="button"
+                                className="stream-seat-nav-overlay__btn"
+                                onClick={() =>
+                                    seatNavigationOverlay.isMoving
+                                        ? seatNavigationOverlay.onStop()
+                                        : seatNavigationOverlay.onPlay()
+                                }
+                                title={
+                                    seatNavigationOverlay.isMoving
+                                        ? 'Pause movement'
+                                        : `Move to seat ${seatNavigationOverlay.seatLabel}`
+                                }
+                                aria-label={
+                                    seatNavigationOverlay.isMoving
+                                        ? 'Pause moving to seat'
+                                        : `Play: move to seat ${seatNavigationOverlay.seatLabel}`
+                                }
+                            >
+                                <img
+                                    src={seatNavigationOverlay.isMoving ? seatNavPauseIcon : seatNavPlayIcon}
+                                    alt=""
+                                    width={32}
+                                    height={32}
+                                    draggable={false}
+                                    className="stream-seat-nav-overlay__icon"
+                                />
+                            </button>
+                        </div>
                     </>
                 )}
             </div>

@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { PRESET_COST_VALUE, RouteMeasure } from '../streamConstants';
 import './SeatNavigateWidget.css';
+import cuSeatPanelCloseSvg from './cu-seat-panel-close.svg';
 
 /** CU Find my seat: lyhyt yhteinen jäähdytys (välilehtien / navmesh-vaihdon tuntuinen) — estää tuplaklikit */
 const CU_SEAT_ACTION_COOLDOWN_MS = 700;
+let lastSeatDraft: { section: string; row: string; seat: string } = { section: '', row: '', seat: '' };
 
 /** Figma 5706-9118 — Signpost (Get directions); asset: figma-export-icons/Signpost.svg */
 function CuSeatSignpostIcon() {
@@ -35,6 +37,8 @@ export interface SeatQuery {
 interface SeatNavigateWidgetProps {
     onClose: () => void;
     onSeatNavigate: (query: SeatQuery) => void;
+    /** Kun lomake ei vastaa reittiä tai kentät tyhjennetään — pysäytä reitti (videon overlay pois) */
+    onSeatRouteDismiss?: () => void;
     activeSeatRouteId: string | null;
     movingToSeatId: string | null;
     onSeatMoveStart: () => void;
@@ -54,16 +58,22 @@ interface SeatNavigateWidgetProps {
     onNavmeshModeChange?: (mode: 'walking' | 'wheelchair') => void;
     /** Navmesh uudelleenlaskenta — välilehdet pois päältä */
     navmeshBaking?: boolean;
+    /** Kun streamin Play-overlay näkyy — piilota mittarivi + ↻ paneelissa (tiedot ylhäällä videossa) */
+    hideRouteMeasureInPanel?: boolean;
+    /** CU: ulkoinen "avaa paneeli varmasti näkyviin" -signaali */
+    forceExpandSignal?: number;
 }
 
 const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
-    onClose, onSeatNavigate, activeSeatRouteId, movingToSeatId,
+    onClose, onSeatNavigate, onSeatRouteDismiss, activeSeatRouteId, movingToSeatId,
     onSeatMoveStart, onSeatMoveStop, onSeatTeleport, accessibilityMode,
     routeMeasure, routeMeasureEnabled,
     onRefreshRouteMeasure, avoidCrowds, avoidNoise, onAvoidCrowdsToggle, onAvoidNoiseToggle,
     variant = 'default',
     onNavmeshModeChange,
     navmeshBaking = false,
+    hideRouteMeasureInPanel = false,
+    forceExpandSignal = 0,
 }) => {
     const isCu = variant === 'cu';
     /** CU-välilehdet: yksi valittu kerrallaan, päivittyy heti klikistä */
@@ -104,9 +114,9 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
 
     const [pos, setPos] = useState({ x: 80, y: 180 });
     const [dragging, setDragging] = useState(false);
-    const [section, setSection] = useState('');
-    const [row, setRow] = useState('');
-    const [seat, setSeat] = useState('');
+    const [section, setSection] = useState(lastSeatDraft.section);
+    const [row, setRow] = useState(lastSeatDraft.row);
+    const [seat, setSeat] = useState(lastSeatDraft.seat);
     const [useWaypoints, setUseWaypoints] = useState(true);
     const dragStartRef = useRef({ mouseX: 0, mouseY: 0, posX: 0, posY: 0 });
     /** CU bottom sheet: suljetaan vasta kun ulosliuku on valmis */
@@ -207,6 +217,23 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
     const effectiveRow = isWheelchair ? 'WC' : row.trim();
     const isComplete = section.trim() !== '' && effectiveRow !== '' && seat.trim() !== '';
 
+    /** Tyhjä lomake / reitti ei vastaa kenttiä → pysäytä reitti (videon reititin) */
+    useEffect(() => {
+        if (!activeSeatRouteId || !onSeatRouteDismiss) return;
+        const formKey = `${section.trim()}-${effectiveRow}-${seat.trim()}`;
+        if (!activeSeatRouteId.includes(':')) {
+            if (!isComplete || formKey !== activeSeatRouteId) {
+                onSeatRouteDismiss();
+            }
+            return;
+        }
+        const colonIdx = activeSeatRouteId.indexOf(':');
+        const errSeat = colonIdx >= 0 ? activeSeatRouteId.slice(colonIdx + 1) : '';
+        if (!isComplete || formKey !== errSeat) {
+            onSeatRouteDismiss();
+        }
+    }, [section, row, seat, effectiveRow, isComplete, activeSeatRouteId, onSeatRouteDismiss]);
+
     const buildQuery = (): SeatQuery => ({
         section: section.trim(),
         row: effectiveRow,
@@ -221,6 +248,11 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
     const onDigitsOnlyChange = (raw: string, setter: (v: string) => void) => {
         setter(raw.replace(/\D/g, ''));
     };
+
+    // Keep current draft across unmount/remount (e.g. closing/reopening panel).
+    useEffect(() => {
+        lastSeatDraft = { section, row, seat };
+    }, [section, row, seat]);
 
     useEffect(() => {
         if (!dragging) return;
@@ -277,6 +309,12 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
         }, 520);
         return () => window.clearTimeout(t);
     }, [isCu]);
+
+    /** Hakuchip (Find my seat): avaa paneeli näkyviin riippumatta nykytilasta. */
+    useEffect(() => {
+        if (!isCu || forceExpandSignal <= 0 || sheetExiting) return;
+        expandCuSheetFromPeek();
+    }, [isCu, forceExpandSignal, sheetExiting, expandCuSheetFromPeek]);
 
     const onSheetShellAnimationEnd = (e: React.AnimationEvent<HTMLDivElement>) => {
         if (e.target !== e.currentTarget) return;
@@ -402,6 +440,10 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
         if (!isComplete) return;
         if (isCu) armCuSeatBtnCooldown();
         onSeatNavigate(buildQuery());
+        if (isCu) {
+            // Collapse to peek after routing so the stream play button stays visible.
+            collapseCuSheetToPeek();
+        }
     };
 
     const fmt = (n: number) => (n < 10 ? n.toFixed(1) : Math.round(n).toString());
@@ -444,7 +486,11 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                             <input
                                 type="text"
                                 inputMode="text"
-                                autoCapitalize="characters"
+                                autoCapitalize="none"
+                                autoCorrect="off"
+                                spellCheck={false}
+                                autoComplete="off"
+                                name="cu-seat-section"
                                 placeholder="ex: L"
                                 value={section}
                                 onChange={(e) => onSectionChange(e.target.value)}
@@ -574,7 +620,7 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                             </button>
                         )}
                     </div>
-                    {activeSeatRouteId && (
+                    {activeSeatRouteId && !isCu && (
                         <div
                             className={
                                 isCu
@@ -600,7 +646,7 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                                     : `Route to seat ${activeSeatRouteId}`}
                         </div>
                     )}
-                    {hasMeasure && (
+                    {hasMeasure && !hideRouteMeasureInPanel && (
                         <div
                             className={isCu ? 'cu-seat-panel__measure' : undefined}
                             style={
@@ -740,7 +786,7 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                             </div>
                         </>
                     )}
-                    {hasValidRoute && (
+                    {hasValidRoute && !isCu && (
                         <button
                             type="button"
                             onClick={() => {
@@ -833,9 +879,14 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                                 className="cu-seat-panel__close"
                                 aria-label="Close"
                             >
-                                <span className="cu-seat-panel__close-char" aria-hidden="true">
-                                    {'\u00D7'}
-                                </span>
+                                <img
+                                    src={cuSeatPanelCloseSvg}
+                                    alt=""
+                                    className="cu-seat-panel__close-icon"
+                                    width={23}
+                                    height={23}
+                                    draggable={false}
+                                />
                             </button>
                         </div>
                         {onNavmeshModeChange && (

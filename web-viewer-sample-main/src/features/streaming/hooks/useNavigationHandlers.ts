@@ -379,6 +379,36 @@ export function useNavigationHandlers(streamReady: boolean) {
         console.log(`Seat auto-move stopped: seat ${seatNum}`);
     }, [movingToSeatId]);
 
+    /** Lomake tyhjä / ei vastaa aktiivista reittiä — pysäytä reitti ja piilota overlay (videon Play/Pause) */
+    const handleSeatRouteDismiss = useCallback(() => {
+        if (movingToSeatId) {
+            try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
+            setMovingToSeatId(null);
+        }
+        const rid = activeSeatRouteId;
+        if (!rid) return;
+        if (!rid.includes(':')) {
+            const parts = rid.split('-');
+            if (parts.length >= 3) {
+                try {
+                    sendMessage('seatNavigate', {
+                        section: parts[0],
+                        row: parts[1],
+                        seat: parts.slice(2).join('-'),
+                        action: 'stop',
+                    });
+                } catch {}
+            }
+        }
+        setActiveSeatRouteId(null);
+        lastSeatPositionRef.current = null;
+        setRouteMeasureByRouteId((prev) => {
+            const next = { ...prev };
+            delete next['seat_nav'];
+            return next;
+        });
+    }, [activeSeatRouteId, movingToSeatId]);
+
     const handleSeatTeleport = useCallback((query: SeatQuery) => {
         if (!query.section || !query.row || !query.seat) return;
         if (movingToSeatId) {
@@ -530,7 +560,7 @@ export function useNavigationHandlers(streamReady: boolean) {
         handleRestroomFilterChange,
         handleSpotNavigate, handleRefreshRouteMeasure,
         handleSpotMoveStart, handleSpotMoveStop,
-        handleSeatNavigate, handleSeatMoveStart, handleSeatMoveStop, handleSeatTeleport,
+        handleSeatNavigate, handleSeatRouteDismiss, handleSeatMoveStart, handleSeatMoveStop, handleSeatTeleport,
         handleRefreshSeatRouteMeasure, handleSeatingLayoutChange, handlePoiTeleport,
         handleNavmeshModeChange,
         handleAvoidCrowdsToggle, handleAvoidNoiseToggle, handlePreferQuietAreas, handlePointClickCostsToggle,

@@ -31,6 +31,12 @@ interface CUControlsProps {
     /** True when the user has an ongoing AI conversation for the search avatar */
     hasActiveConversation?: boolean;
     onOpenAssistantChat?: () => void;
+    /** Kun streamin istuin-Play/Pause overlay on — piilota People / Groups */
+    hidePeopleGroupsButton?: boolean;
+    /** Kun streamin reittipaneelissa on hamburger — piilota oikean yläkulman hamburger */
+    hideHamburgerButton?: boolean;
+    /** Istuinreitti-overlay: sama kuin .cu-controls mutta kiinnitetty stream-seat-nav-info__route-row -alustaan */
+    embeddedInSeatRoute?: boolean;
     /** Send a message to the AI agent from the search input */
     onSendToAI?: (text: string) => void;
     /** Latest AI response text (displayed truncated in the bubble) */
@@ -268,6 +274,9 @@ const CUControls: React.FC<CUControlsProps> = ({
     onExploreClick,
     hasActiveConversation = false,
     onOpenAssistantChat,
+    hidePeopleGroupsButton = false,
+    hideHamburgerButton = false,
+    embeddedInSeatRoute = false,
     onSendToAI,
     lastAIResponseText,
     lastAIResponseIsError = false,
@@ -285,6 +294,8 @@ const CUControls: React.FC<CUControlsProps> = ({
     const [controlsMenuPressedCard, setControlsMenuPressedCard] = useState<ControlsMenuCardId | null>(
         null
     );
+    const [explorePressedFlash, setExplorePressedFlash] = useState(false);
+    const explorePressedFlashTimerRef = useRef<number | null>(null);
     const [isSettingsPanelOpen, setIsSettingsPanelOpen] = useState(false);
     const [settingsReduceMotion, setSettingsReduceMotion] = useState(false);
     const isSettingsLightMode = settingsReduceMotion;
@@ -315,6 +326,13 @@ const CUControls: React.FC<CUControlsProps> = ({
         if (!isMenuOpen) setIsControlsSearchOverlayOpen(false);
     }, [isMenuOpen]);
 
+    // Clear filter text whenever user leaves the search view.
+    useEffect(() => {
+        if (!isControlsSearchOverlayOpen) {
+            setControlsMenuSearch('');
+        }
+    }, [isControlsSearchOverlayOpen]);
+
     useEffect(() => {
         if (!isMenuOpen || !isControlsSearchOverlayOpen) return;
         const onKeyDown = (e: KeyboardEvent) => {
@@ -336,6 +354,26 @@ const CUControls: React.FC<CUControlsProps> = ({
         }
         dockSpeechRecognitionRef.current = null;
     }, [isControlsSearchOverlayOpen]);
+
+    useEffect(() => {
+        return () => {
+            if (explorePressedFlashTimerRef.current != null) {
+                window.clearTimeout(explorePressedFlashTimerRef.current);
+            }
+        };
+    }, []);
+
+    /** Streamin reittipaneelin hamburger — sama kuin toggleMenu */
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        const onToggle = () => {
+            setIsMenuOpen((prev) => !prev);
+            setIsPeopleOpen(false);
+            setIsSettingsPanelOpen(false);
+        };
+        window.addEventListener('cu-controls-toggle-menu', onToggle);
+        return () => window.removeEventListener('cu-controls-toggle-menu', onToggle);
+    }, []);
 
     const filteredSearchSuggestionChips = useMemo(() => {
         const q = controlsMenuSearch.trim().toLowerCase();
@@ -388,6 +426,15 @@ const CUControls: React.FC<CUControlsProps> = ({
     };
 
     const handleExploreClick = () => {
+        if (explorePressedFlashTimerRef.current != null) {
+            window.clearTimeout(explorePressedFlashTimerRef.current);
+        }
+        setExplorePressedFlash(true);
+        explorePressedFlashTimerRef.current = window.setTimeout(() => {
+            setExplorePressedFlash(false);
+            explorePressedFlashTimerRef.current = null;
+        }, 220);
+
         if (!onExploreClick) {
             toggleControlsMenuCard('explore');
             return;
@@ -507,28 +554,34 @@ const CUControls: React.FC<CUControlsProps> = ({
     );
 
     return (
-        <div className="cu-controls">
-            <button
-                className={`cu-hamburger ${isMenuOpen ? 'open' : ''}`}
-                onClick={toggleMenu}
-                title="Open controls"
-                type="button"
-                aria-expanded={isMenuOpen}
-                aria-controls="cu-controls-menu-dialog"
-            >
-                <img src={listSvg} alt="" className="cu-hamburger-icon" />
-            </button>
+        <div
+            className={`cu-controls${embeddedInSeatRoute ? ' cu-controls--seat-route-embed' : ''}`}
+        >
+            {!hideHamburgerButton && (
+                <button
+                    className={`cu-hamburger ${isMenuOpen ? 'open' : ''}`}
+                    onClick={toggleMenu}
+                    title="Open controls"
+                    type="button"
+                    aria-expanded={isMenuOpen}
+                    aria-controls="cu-controls-menu-dialog"
+                >
+                    <img src={listSvg} alt="" className="cu-hamburger-icon" />
+                </button>
+            )}
 
-            <button
-                type="button"
-                className={`cu-icon-btn ${isPeopleOpen ? 'active' : ''}`}
-                onClick={togglePeople}
-                title="People / Groups"
-            >
-                <PeopleIcon />
-            </button>
+            {!hidePeopleGroupsButton && (
+                <button
+                    type="button"
+                    className={`cu-icon-btn ${isPeopleOpen ? 'active' : ''}`}
+                    onClick={togglePeople}
+                    title="People / Groups"
+                >
+                    <PeopleIcon />
+                </button>
+            )}
 
-            {isPeopleOpen && (
+            {!hidePeopleGroupsButton && isPeopleOpen && (
                 <div
                     className="cu-people-panel cu-people-card"
                     role="dialog"
@@ -712,13 +765,13 @@ const CUControls: React.FC<CUControlsProps> = ({
                             <button
                                 type="button"
                                 className={`cu-figma-action-btn cu-figma-action-btn--featured ${
-                                    controlsMenuPressedCard === 'explore'
+                                    explorePressedFlash
                                         ? 'cu-figma-action-btn--pressed'
                                         : ''
                                 }`}
                                 title="Explore"
                                 aria-label="Explore. Visit virtually."
-                                aria-pressed={controlsMenuPressedCard === 'explore'}
+                                aria-pressed={explorePressedFlash}
                                 onClick={handleExploreClick}
                             >
                                 <div className="cu-figma-action-btn-row">
@@ -879,7 +932,6 @@ const CUControls: React.FC<CUControlsProps> = ({
                                                     className="cu-controls-search-chip"
                                                     onClick={() => handleSearchChipClick(chip.label, chip.intent)}
                                                 >
-                                                    <span className="cu-controls-search-chip-label">{chip.label}</span>
                                                     <span
                                                         className="cu-controls-search-chip-icon"
                                                         style={{
@@ -887,6 +939,7 @@ const CUControls: React.FC<CUControlsProps> = ({
                                                         }}
                                                         aria-hidden
                                                     />
+                                                    <span className="cu-controls-search-chip-label">{chip.label}</span>
                                                 </button>
                                             ))
                                         )}

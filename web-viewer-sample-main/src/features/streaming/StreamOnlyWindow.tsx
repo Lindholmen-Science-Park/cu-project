@@ -9,7 +9,8 @@
  * without an express license agreement from NVIDIA CORPORATION or
  * its affiliates is strictly prohibited.
  */
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 
 import AppStream from './AppStream';
 import { AppProps } from './Window';
@@ -66,6 +67,9 @@ const WELCOME_AVATAR_CHAT_CONFIG: AvatarChatConfig = {
     ],
     primPath: '/World/Red',
 };
+
+// Persist seat panel sticky-open across StreamOnlyWindow remounts (e.g. view transitions).
+let lastSeatPanelStickyOpen = false;
 
 const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const isViewer = props.isViewer ?? false;
@@ -201,6 +205,14 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     // ── Viewport capture (rendered) state ──
     const [viewportCaptureStatus, setViewportCaptureStatus] = useState<'idle' | 'capturing'>('idle');
 
+    /** Figma 5691-2411 — seat + confetti; shown on seat arrival / teleport */
+    const [seatArrivalCelebrationVisible, setSeatArrivalCelebrationVisible] = useState(false);
+    const seatArrivalCelebrationTimerRef = useRef<number | null>(null);
+    /** CU: Find my seat -chipistä pakotettu panelin avaus (myös jos jo open/peek). */
+    const [seatForceExpandSignal, setSeatForceExpandSignal] = useState(0);
+    /** Keep seat panel open unless user explicitly closes it. */
+    const [seatPanelStickyOpen, setSeatPanelStickyOpen] = useState(lastSeatPanelStickyOpen);
+
     const viewTransitionCtrl = useViewTransitionController();
 
     useEffect(() => {
@@ -279,6 +291,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         setViewportCaptureStatus,
         setStadiumLodLight: ctrl.setStadiumLodLight,
         setCurrentCamera: env.setCurrentCamera,
+        setSeatArrivalCelebrationVisible,
+        seatArrivalCelebrationTimerRef,
     });
 
     // Combined event handler (own + scene + child-registered handlers)
@@ -354,11 +368,21 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [stream.loadingPhase.phase]);
 
+    useEffect(() => {
+        if (!nav.movingToSeatId) return;
+        setSeatArrivalCelebrationVisible(false);
+        if (seatArrivalCelebrationTimerRef.current) {
+            window.clearTimeout(seatArrivalCelebrationTimerRef.current);
+            seatArrivalCelebrationTimerRef.current = null;
+        }
+    }, [nav.movingToSeatId]);
+
     // Cleanup on unmount
     useEffect(() => {
         return () => {
             env.cleanupDebounces();
             ctrl.cleanupTimers();
+            if (seatArrivalCelebrationTimerRef.current) window.clearTimeout(seatArrivalCelebrationTimerRef.current);
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
@@ -396,6 +420,80 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             </div>
         );
     }
+
+    /** Streamin Play/Pause + yläbanneri näkyvät — piilota paneelin mittarivi ja CU People -nappi */
+    const seatStreamOverlayActive =
+        !isViewer &&
+        stream.streamReady &&
+        !!nav.activeSeatRouteId &&
+        !nav.activeSeatRouteId.includes(':');
+
+    const [seatRouteCuPortalEl, setSeatRouteCuPortalEl] = useState<HTMLElement | null>(null);
+    useLayoutEffect(() => {
+        if (!seatStreamOverlayActive) {
+            setSeatRouteCuPortalEl(null);
+            return;
+        }
+        const el = document.getElementById('stream-seat-nav-cu-controls-root');
+        setSeatRouteCuPortalEl(el);
+    }, [seatStreamOverlayActive, stream.streamReady]);
+
+    const renderCuControls = (embeddedInSeatRoute: boolean) => (
+        <CUControls
+            embeddedInSeatRoute={embeddedInSeatRoute}
+            isVisible={stream.streamReady}
+            isViewer={isViewer}
+            hideHamburgerButton={seatStreamOverlayActive}
+            hidePeopleGroupsButton={seatStreamOverlayActive}
+            onExploreClick={() => {
+                // Explore view should hide Find my seat panel.
+                setSeatPanelStickyOpen(false);
+                nav.setSeatWidgetOpen(false);
+                beginViewTransition({
+                    target: 'firstPerson',
+                    message: 'Going to stadium entrance…',
+                    onFadeOutComplete: () => {
+                        sendMessage('teleportToSpawnpoint', {
+                            spawnpointName: 'PlayerSpawnPoint_01',
+                            viewType: 'firstPerson',
+                        });
+                    },
+                });
+            }}
+            onSearchChipNavigate={(intent) => {
+                if (intent === 'seat') {
+                    setSeatForceExpandSignal((s) => s + 1);
+                    setSeatPanelStickyOpen(true);
+                    nav.setSeatWidgetOpen(true);
+                } else if (intent === 'restroom') {
+                    nav.handleOpenRestroomWidget();
+                } else if (intent === 'quiet') {
+                    nav.handlePreferQuietAreas();
+                }
+            }}
+            hasActiveConversation={conversation.hasConversation(WELCOME_AVATAR_CHAT_CONFIG.avatarId)}
+            onOpenAssistantChat={() => {
+                ctrl.setAvatarChatConfig(WELCOME_AVATAR_CHAT_CONFIG);
+                ctrl.setAvatarChatOpen(true);
+                setChatOpenSource('search');
+                setSentFromSearchView(false);
+            }}
+            onSendToAI={handleSearchSendToAI}
+            lastAIResponseText={lastAIResponse?.text}
+            lastAIResponseIsError={lastAIResponse?.isError}
+            aiTyping={avatarAgentTyping}
+        />
+    );
+
+    useEffect(() => {
+        lastSeatPanelStickyOpen = seatPanelStickyOpen;
+    }, [seatPanelStickyOpen]);
+
+    useEffect(() => {
+        if (!seatPanelStickyOpen) return;
+        if (nav.seatWidgetOpen) return;
+        nav.setSeatWidgetOpen(true);
+    }, [seatPanelStickyOpen, nav.seatWidgetOpen, nav.setSeatWidgetOpen]);
 
     return (
         <div style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', padding: 0, margin: 0, overflow: 'hidden' }}>
@@ -460,11 +558,16 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 )}
 
                 {/* Seat navigate widget */}
-                {nav.seatWidgetOpen && (
+                {(nav.seatWidgetOpen || seatPanelStickyOpen) && (
                     <SeatNavigateWidget
                         variant={appMode === 'cu' ? 'cu' : 'default'}
-                        onClose={() => nav.setSeatWidgetOpen(false)}
+                        onClose={() => {
+                            setSeatPanelStickyOpen(false);
+                            nav.setSeatWidgetOpen(false);
+                        }}
                         onSeatNavigate={nav.handleSeatNavigate}
+                        onSeatRouteDismiss={nav.handleSeatRouteDismiss}
+                        hideRouteMeasureInPanel={seatStreamOverlayActive}
                         activeSeatRouteId={nav.activeSeatRouteId}
                         movingToSeatId={nav.movingToSeatId}
                         onSeatMoveStart={nav.handleSeatMoveStart}
@@ -480,6 +583,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                         onAvoidNoiseToggle={nav.handleAvoidNoiseToggle}
                         onNavmeshModeChange={appMode === 'cu' ? nav.handleNavmeshModeChange : undefined}
                         navmeshBaking={nav.navmeshBaking}
+                        forceExpandSignal={appMode === 'cu' ? seatForceExpandSignal : 0}
                     />
                 )}
 
@@ -644,7 +748,10 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                             onAddCameraClick={ctrl.handleAddCameraClick}
                             nextClickPlacesCamera={ctrl.nextClickPlacesCamera}
                             onRemovePlacedCamera={env.handleRemovePlacedCamera}
-                            onOpenSeatWidget={() => nav.setSeatWidgetOpen(true)}
+                            onOpenSeatWidget={() => {
+                                setSeatPanelStickyOpen(true);
+                                nav.setSeatWidgetOpen(true);
+                            }}
                             onOpenOsmNavigateWidget={() => nav.setOsmNavigateOpen(true)}
                             onOpenCameraPathfindingWidget={() => env.setCameraPathfindingWidgetOpen(true)}
                             cameraDataHeatmapActive={env.cameraDataHeatmapActive}
@@ -736,48 +843,6 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     </>
                 )}
 
-                {/* CU-mode: design-oriented hamburger (top-right).
-                   Stay mounted when chat is opened from search so the search view
-                   remains visible behind the chat overlay (no blink on back). */}
-                {appMode === 'cu' && (!ctrl.avatarChatOpen || chatOpenSource === 'search') && (
-                    <CUControls
-                        isVisible={stream.streamReady}
-                        isViewer={isViewer}
-                        onExploreClick={() => {
-                            beginViewTransition({
-                                target: 'firstPerson',
-                                message: 'Going to stadium entrance…',
-                                onFadeOutComplete: () => {
-                                    sendMessage('teleportToSpawnpoint', {
-                                        spawnpointName: 'PlayerSpawnPoint_01',
-                                        viewType: 'firstPerson',
-                                    });
-                                },
-                            });
-                        }}
-                        onSearchChipNavigate={(intent) => {
-                            if (intent === 'seat') {
-                                nav.setSeatWidgetOpen(true);
-                            } else if (intent === 'restroom') {
-                                nav.handleOpenRestroomWidget();
-                            } else if (intent === 'quiet') {
-                                nav.handlePreferQuietAreas();
-                            }
-                        }}
-                        hasActiveConversation={conversation.hasConversation(WELCOME_AVATAR_CHAT_CONFIG.avatarId)}
-                        onOpenAssistantChat={() => {
-                            ctrl.setAvatarChatConfig(WELCOME_AVATAR_CHAT_CONFIG);
-                            ctrl.setAvatarChatOpen(true);
-                            setChatOpenSource('search');
-                            setSentFromSearchView(false);
-                        }}
-                        onSendToAI={handleSearchSendToAI}
-                        lastAIResponseText={lastAIResponse?.text}
-                        lastAIResponseIsError={lastAIResponse?.isError}
-                        aiTyping={avatarAgentTyping}
-                    />
-                )}
-
                 {/* Avatar chat open: replace menu controls with single close button (hidden when opened from search — back arrow handles that) */}
                 {ctrl.avatarChatOpen && stream.streamReady && chatOpenSource !== 'search' && (
                     <button
@@ -829,7 +894,30 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     pointClickEnabled={ctrl.controlMode === 'pointClick'}
                     activeFixedCamera={env.activeFixedCamera}
                     onLoadingStatus={stream.setLoadingText}
+                    seatNavigationOverlay={
+                        seatStreamOverlayActive
+                            ? {
+                                  isMoving: !!nav.movingToSeatId,
+                                  seatLabel: nav.activeSeatRouteId!,
+                                  onPlay: nav.handleSeatMoveStart,
+                                  onStop: nav.handleSeatMoveStop,
+                                  onDismiss: nav.handleSeatRouteDismiss,
+                                  routeMeasure: nav.routeMeasureByRouteId['seat_nav'],
+                                  routeMeasureEnabled: nav.routeMeasureEnabled,
+                              }
+                            : null
+                    }
+                    seatArrivalCelebrationVisible={seatArrivalCelebrationVisible}
                 />
+
+                {/* CU-mode: top-right — tai istuinreitin kortissa (portal #stream-seat-nav-cu-controls-root) */}
+                {appMode === 'cu' && (!ctrl.avatarChatOpen || chatOpenSource === 'search') && (
+                    seatStreamOverlayActive && seatRouteCuPortalEl
+                        ? createPortal(renderCuControls(true), seatRouteCuPortalEl)
+                        : !seatStreamOverlayActive
+                          ? renderCuControls(false)
+                          : null
+                )}
 
                 {stream.streamReady ? viewTransitionCtrl.overlay : null}
             </div>
