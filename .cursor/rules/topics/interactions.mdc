@@ -162,6 +162,15 @@ Renderers selected via `STYLE_RENDERERS` map in `InteractionBoxesOverlay.tsx`:
 
 Add new styles by adding an entry to `STYLE_RENDERERS` and corresponding CSS in `InteractionBoxesOverlay.css`.
 
+### Seat navigation overlay collision avoidance
+
+When the seat navigation overlay is active (`seatStreamOverlayActive` — valid seat route calculated, play/pause button visible at bottom of stream), two adjustments prevent overlapping the play/pause button:
+
+1. **`speechBubbleBottom` raised**: CSS rule `.ibox-overlay-root--automove .ibox-speech-bottom-wrap` bumps `bottom` from 76px to 156px (+ 80px), keeping the static bottom bubble above the play/pause button.
+2. **Projected items filtered from bottom zone**: Any non-`speechBubbleBottom` item whose computed screen `y` falls within `AUTOMOVE_BOTTOM_EXCLUSION_PX` (220px) of the viewport bottom is hidden. This prevents location-based overlays (e.g. `speechBubble`, `interactivePointer`) from rendering over the play/pause controls.
+
+Both behaviors are driven by the `autoMoveActive` prop on `InteractionBoxesOverlay`, set to `seatStreamOverlayActive` in `StreamOnlyWindow.tsx`. The trigger is the **visibility of the seat route overlay** (not just whether the player is actively moving).
+
 ### onAction callback
 
 `InteractionBoxesOverlay` accepts an `onAction(action, payload)` prop for styles that need to dispatch actions from UI buttons (e.g. `videoTrigger`). The callback is wired in `StreamOnlyWindow.tsx` to the interaction action registry:
