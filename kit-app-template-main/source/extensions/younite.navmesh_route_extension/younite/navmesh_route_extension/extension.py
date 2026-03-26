@@ -539,7 +539,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 if payload.get("success", True):
                     return
                 error_msg = str(payload.get("error") or "Route calculation failed")
-                if error_msg == "stopped":
+                if error_msg in ("stopped", "recalculating"):
                     return
                 try:
                     from younite.messaging_core_extension.message_utils import dispatch_to_events2

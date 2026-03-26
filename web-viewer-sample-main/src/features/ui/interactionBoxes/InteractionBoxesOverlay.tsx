@@ -222,13 +222,16 @@ const STYLE_RENDERERS: Record<string, (c: CardData) => JSX.Element> = {
   },
 };
 
+const AUTOMOVE_BOTTOM_EXCLUSION_PX = 220;
+
 export const InteractionBoxesOverlay: React.FC<{
   update: UiInteractionBoxesUpdate | null;
   videoElementId?: string;
   hiddenStyles?: string[];
+  autoMoveActive?: boolean;
   onMapMarkerTeleport?: (spawnPoint: string) => void;
   onAction?: (action: string, payload: Record<string, any>) => void;
-}> = ({ update, videoElementId = 'remote-video', hiddenStyles, onMapMarkerTeleport, onAction }) => {
+}> = ({ update, videoElementId = 'remote-video', hiddenStyles, autoMoveActive, onMapMarkerTeleport, onAction }) => {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [contentRect, setContentRect] = useState<ContentRect | null>(null);
 
@@ -317,13 +320,18 @@ export const InteractionBoxesOverlay: React.FC<{
           onTeleport: style === 'mapMarker' ? () => onMapMarkerTeleport?.(ui.spawnPoint || '') : undefined,
           onAction,
         };
+      })
+      .filter((card) => {
+        if (!autoMoveActive) return true;
+        if (card.style === 'speechBubbleBottom') return true;
+        return card.y < window.innerHeight - AUTOMOVE_BOTTOM_EXCLUSION_PX;
       });
-  }, [update, contentRect, hiddenStyles, onMapMarkerTeleport, onAction]);
+  }, [update, contentRect, hiddenStyles, autoMoveActive, onMapMarkerTeleport, onAction]);
 
   if (!update || !update.viewport) return null;
 
   return (
-    <div ref={rootRef} className="ibox-overlay-root">
+    <div ref={rootRef} className={`ibox-overlay-root${autoMoveActive ? ' ibox-overlay-root--automove' : ''}`}>
       {cards.map((c) => {
         const renderer = STYLE_RENDERERS[c.style] || STYLE_RENDERERS.infoCard;
         return renderer(c);
