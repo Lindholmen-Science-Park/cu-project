@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { PRESET_COST_VALUE, RouteMeasure } from '../streamConstants';
 import './SeatNavigateWidget.css';
 import cuSeatPanelCloseSvg from './cu-seat-panel-close.svg';
+import modeWalkIcon from './PersonSimpleWalk.svg';
+import modeWheelchairIcon from './Wheelchair.svg';
 
 /** CU Find my seat: lyhyt yhteinen jäähdytys (välilehtien / navmesh-vaihdon tuntuinen) — estää tuplaklikit */
 const CU_SEAT_ACTION_COOLDOWN_MS = 700;
@@ -974,6 +976,15 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                                         selectCuNavmeshTab('walking');
                                     }}
                                 >
+                                    <img
+                                        src={modeWalkIcon}
+                                        alt=""
+                                        className="cu-seat-panel__mode-tab-icon"
+                                        width={20}
+                                        height={20}
+                                        draggable={false}
+                                        aria-hidden={true}
+                                    />
                                     Standard
                                 </button>
                                 <button
@@ -990,6 +1001,15 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                                         selectCuNavmeshTab('wheelchair');
                                     }}
                                 >
+                                    <img
+                                        src={modeWheelchairIcon}
+                                        alt=""
+                                        className="cu-seat-panel__mode-tab-icon"
+                                        width={20}
+                                        height={20}
+                                        draggable={false}
+                                        aria-hidden={true}
+                                    />
                                     Wheelchair
                                 </button>
                             </div>

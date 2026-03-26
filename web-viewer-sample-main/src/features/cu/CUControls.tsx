@@ -79,6 +79,20 @@ const SEARCH_SUGGESTION_CHIPS: {
     { label: SEARCH_CHIP_FIND_QUIET, intent: 'quiet', icon: searchChipQuietPng },
 ];
 
+const THEME_STORAGE_KEY = 'cuThemeMode';
+
+const getInitialLightMode = (): boolean => {
+    if (typeof window === 'undefined') return true;
+    try {
+        const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+        if (saved === 'light') return true;
+        if (saved === 'dark') return false;
+    } catch {
+        // ignore storage read failures
+    }
+    return !window.matchMedia('(prefers-color-scheme: dark)').matches;
+};
+
 type SettingsSwitchProps = {
     id: string;
     label: string;
@@ -297,8 +311,8 @@ const CUControls: React.FC<CUControlsProps> = ({
     const [explorePressedFlash, setExplorePressedFlash] = useState(false);
     const explorePressedFlashTimerRef = useRef<number | null>(null);
     const [isSettingsPanelOpen, setIsSettingsPanelOpen] = useState(false);
-    const [settingsReduceMotion, setSettingsReduceMotion] = useState(false);
-    const isSettingsLightMode = settingsReduceMotion;
+    const [settingsLightMode, setSettingsLightMode] = useState(getInitialLightMode);
+    const isSettingsLightMode = settingsLightMode;
     const [settingsLanguage, setSettingsLanguage] = useState<SettingsLanguageId>('english');
 
     const handleLanguageChange = useCallback((id: SettingsLanguageId) => {
@@ -325,6 +339,18 @@ const CUControls: React.FC<CUControlsProps> = ({
     useEffect(() => {
         if (!isMenuOpen) setIsControlsSearchOverlayOpen(false);
     }, [isMenuOpen]);
+
+    useEffect(() => {
+        if (typeof document === 'undefined') return;
+        const mode = settingsLightMode ? 'light' : 'dark';
+        const root = document.documentElement;
+        root.setAttribute('data-theme', mode);
+        try {
+            window.localStorage.setItem(THEME_STORAGE_KEY, mode);
+        } catch {
+            // ignore storage write failures
+        }
+    }, [settingsLightMode]);
 
     // Clear filter text whenever user leaves the search view.
     useEffect(() => {
@@ -935,7 +961,20 @@ const CUControls: React.FC<CUControlsProps> = ({
                                                 <button
                                                     key={chip.label}
                                                     type="button"
-                                                    className="cu-controls-search-chip"
+                                                    className={`cu-controls-search-chip${
+                                                        chip.label === SEARCH_CHIP_FIND_SEAT
+                                                            ? ' cu-controls-search-chip--find-seat'
+                                                            : chip.label === SEARCH_CHIP_FIND_TOILET
+                                                                ? ' cu-controls-search-chip--toilet'
+                                                                : chip.label === SEARCH_CHIP_FIND_QUIET
+                                                                    ? ' cu-controls-search-chip--quiet'
+                                                            : ''
+                                                    }${
+                                                        controlsMenuSearch.trim().toLowerCase() ===
+                                                        chip.label.trim().toLowerCase()
+                                                            ? ' cu-controls-search-chip--pressed'
+                                                            : ''
+                                                    }`}
                                                     onClick={() => handleSearchChipClick(chip.label, chip.intent)}
                                                 >
                                                     <span
@@ -976,9 +1015,11 @@ const CUControls: React.FC<CUControlsProps> = ({
                                     />
                                     <input
                                         ref={controlsSearchExpandedInputRef}
+                                        id="cu-controls-search-filter-input"
+                                        name="cu-controls-search"
                                         type="search"
                                         className="cu-controls-menu-search-filter-input"
-                                        placeholder="Search"
+                                        placeholder="Search or ask a question"
                                         aria-label="Search"
                                         autoComplete="off"
                                         autoCorrect="off"
@@ -1116,10 +1157,10 @@ const CUControls: React.FC<CUControlsProps> = ({
                                         Global
                                     </h2>
                                     <SettingsSwitch
-                                        id="cu-settings-reduce-motion"
-                                        label="Reduce motion"
-                                        checked={settingsReduceMotion}
-                                        onChange={setSettingsReduceMotion}
+                                        id="cu-settings-theme"
+                                        label="Theme appearance"
+                                        checked={settingsLightMode}
+                                        onChange={setSettingsLightMode}
                                         leftContent={
                                             <>
                                                 <ThemeMoonIcon className="cu-settings-switch-seg-icon" />

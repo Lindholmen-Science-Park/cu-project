@@ -13,6 +13,7 @@ import React, { useState, useEffect, useLayoutEffect, useCallback, useMemo, useR
 import { createPortal } from 'react-dom';
 
 import AppStream from './AppStream';
+import './DarkMode.css';
 import { AppProps } from './Window';
 import StreamConfig from '../../config/stream.config.json';
 import UIControls, { CameraType } from '../ui/UIControls';

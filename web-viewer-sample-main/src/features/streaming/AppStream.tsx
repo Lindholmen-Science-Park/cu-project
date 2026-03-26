@@ -709,7 +709,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                 id={'main-div'}
                 className="stream-main-div"
                 style={{
-                    backgroundColor: showStream ? 'white': '#dddddd',
+                    backgroundColor: showStream ? 'transparent' : '#dddddd',
                     visibility: showStream ? 'visible' : 'hidden',
                     ...style
                 }}

@@ -67,8 +67,8 @@
 
 .cu-seat-panel__handlebar-pill {
     display: block;
-    width: 44px;
-    height: 5px;
+    width: 80px;
+    height: 4px;
     border-radius: 999px;
     background: rgba(53, 26, 132, 0.28);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
@@ -170,6 +170,11 @@
         color 0.18s ease,
         border-bottom-color 0.18s ease;
     -webkit-tap-highlight-color: transparent;
+}
+
+.cu-seat-panel__mode-tab-icon {
+    display: none;
+    flex-shrink: 0;
 }
 
 .cu-seat-panel__mode-tab:disabled {
