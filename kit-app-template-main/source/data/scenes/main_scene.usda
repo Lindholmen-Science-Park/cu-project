@@ -114,6 +114,7 @@
     endTimeCode = 378
     metersPerUnit = 0.01
     subLayers = [
+        @./sublayers/skandinavium_env_layer.usda@,
         @./sublayers/nav_waypoints_layer.usda@,
         @./sublayers/video_stream_trigger_layer.usda@,
         @./sublayers/restroom_layer.usda@,
@@ -272,6 +273,7 @@ def Xform "World"
         {
             token visibility = "inherited"
         }
+
     }
 
     def "Skandinavium_lights" (
