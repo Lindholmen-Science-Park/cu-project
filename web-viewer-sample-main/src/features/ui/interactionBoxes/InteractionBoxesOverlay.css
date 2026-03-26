@@ -114,6 +114,10 @@
   gap: 10px;
 }
 
+.ibox-overlay-root--automove .ibox-speech-bottom-wrap {
+  bottom: max(156px, env(safe-area-inset-bottom, 0px) + 136px);
+}
+
 .ibox-speech-bottom-avatar {
   width: 40px;
   height: 40px;
