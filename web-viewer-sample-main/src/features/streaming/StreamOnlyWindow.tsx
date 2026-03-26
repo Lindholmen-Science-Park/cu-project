@@ -650,6 +650,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                         ...(env.currentCamera !== 'bird_eye' ? ['mapMarker'] : []),
                         ...(ctrl.avatarChatOpen ? ['speechBubbleBottom'] : []),
                     ]}
+                    autoMoveActive={seatStreamOverlayActive}
                     onMapMarkerTeleport={() => env.setCurrentCamera('first_person')}
                     onAction={(action, payload) => interactionActions.dispatch('overlay', action, payload)}
                 />}

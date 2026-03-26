@@ -36,7 +36,7 @@ PROTO_SCALE = 10.0
 ROTATION_OFFSET = 180.0
 
 # Proto indices:  0 = orange/red (upper),  1 = white (lower),  2 = highlight
-LOWER_TIERS = {"lower", "lower2", "extra_lower"}
+LOWER_TIERS = {"lower", "lower2", "extra_lower", "parkett"}
 
 
 # ── Prototype & material extraction (same as generate_instancer.py) ───────
@@ -391,6 +391,10 @@ def main():
 
     # ── Generate availability files ──
     print("\nGenerating availability files...")
+    all_ids = [s["id"] for s in chair_seats]
+    all_file = write_availability(
+        all_ids, "all_seats", "availability_all_seats.json")
+
     half_ids = generate_availability(chair_seats, skip=2)
     half_file = write_availability(
         half_ids, "half_capacity", "availability_half.json")
@@ -400,7 +404,7 @@ def main():
         third_ids, "one_third_capacity", "availability_third.json")
 
     variant_specs = [
-        ("all_seats", None),
+        ("all_seats", all_file),
         ("half_capacity", half_file),
         ("one_third_capacity", third_file),
     ]
@@ -478,6 +482,33 @@ def main():
         vset.SetVariantSelection(vname)
         with vset.GetVariantEditContext():
             set_instancer_arrays(instancer, pos, ori, scl, idx, ids)
+
+    # ── Event variant (from separate event extraction) ──
+    EVENT_SEATS_JSON = os.path.join(DATA_DIR, "extracted_event_seats.json")
+    if os.path.isfile(EVENT_SEATS_JSON):
+        print(f"\nLoading event seats from {os.path.basename(EVENT_SEATS_JSON)}...")
+        with open(EVENT_SEATS_JSON, encoding="utf-8") as f:
+            event_all = json.load(f)
+        event_chairs = [s for s in event_all if s.get("tier") != "wheelchair"]
+        event_wc = [s for s in event_all if s.get("tier") == "wheelchair"]
+        print(f"  {len(event_chairs)} chairs + {len(event_wc)} wheelchair spots")
+
+        vname = "event_playstation_c"
+        pos, ori, scl, idx, ids = build_instance_arrays(event_chairs)
+        n_upper = sum(1 for i in idx if i == 0)
+        n_lower = sum(1 for i in idx if i == 1)
+        print(f"  Variant '{vname}': {len(event_chairs)} chairs "
+              f"(upper/red={n_upper}, lower/white={n_lower})")
+
+        vset.AddVariant(vname)
+        vset.SetVariantSelection(vname)
+        with vset.GetVariantEditContext():
+            set_instancer_arrays(instancer, pos, ori, scl, idx, ids)
+
+        event_avail_ids = [s["id"] for s in event_chairs]
+        event_avail_file = write_availability(
+            event_avail_ids, vname, "availability_event_playstation_c.json")
+        variant_specs.append((vname, event_avail_file))
 
     vset.SetVariantSelection("all_seats")
 
