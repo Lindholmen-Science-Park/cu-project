@@ -68,6 +68,9 @@ const WELCOME_AVATAR_CHAT_CONFIG: AvatarChatConfig = {
     primPath: '/World/Red',
 };
 
+// Persist seat panel sticky-open across StreamOnlyWindow remounts (e.g. view transitions).
+let lastSeatPanelStickyOpen = false;
+
 const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const isViewer = props.isViewer ?? false;
     const [viewerJoined, setViewerJoined] = useState(false);
@@ -205,10 +208,10 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     /** Figma 5691-2411 — seat + confetti; shown on seat arrival / teleport */
     const [seatArrivalCelebrationVisible, setSeatArrivalCelebrationVisible] = useState(false);
     const seatArrivalCelebrationTimerRef = useRef<number | null>(null);
-
-    /** CU: “Find my seat” -chip avaa paneelin peek-tilaan (ei täyttä korkeutta) */
-    const [seatCuPeekFromSearchChip, setSeatCuPeekFromSearchChip] = useState(false);
-    const handleCuPeekFromSearchChipConsumed = useCallback(() => setSeatCuPeekFromSearchChip(false), []);
+    /** CU: Find my seat -chipistä pakotettu panelin avaus (myös jos jo open/peek). */
+    const [seatForceExpandSignal, setSeatForceExpandSignal] = useState(0);
+    /** Keep seat panel open unless user explicitly closes it. */
+    const [seatPanelStickyOpen, setSeatPanelStickyOpen] = useState(lastSeatPanelStickyOpen);
 
     const viewTransitionCtrl = useViewTransitionController();
 
@@ -443,6 +446,9 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             hideHamburgerButton={seatStreamOverlayActive}
             hidePeopleGroupsButton={seatStreamOverlayActive}
             onExploreClick={() => {
+                // Explore view should hide Find my seat panel.
+                setSeatPanelStickyOpen(false);
+                nav.setSeatWidgetOpen(false);
                 beginViewTransition({
                     target: 'firstPerson',
                     message: 'Going to stadium entrance…',
@@ -456,7 +462,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             }}
             onSearchChipNavigate={(intent) => {
                 if (intent === 'seat') {
-                    setSeatCuPeekFromSearchChip(true);
+                    setSeatForceExpandSignal((s) => s + 1);
+                    setSeatPanelStickyOpen(true);
                     nav.setSeatWidgetOpen(true);
                 } else if (intent === 'restroom') {
                     nav.handleOpenRestroomWidget();
@@ -477,6 +484,16 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             aiTyping={avatarAgentTyping}
         />
     );
+
+    useEffect(() => {
+        lastSeatPanelStickyOpen = seatPanelStickyOpen;
+    }, [seatPanelStickyOpen]);
+
+    useEffect(() => {
+        if (!seatPanelStickyOpen) return;
+        if (nav.seatWidgetOpen) return;
+        nav.setSeatWidgetOpen(true);
+    }, [seatPanelStickyOpen, nav.seatWidgetOpen, nav.setSeatWidgetOpen]);
 
     return (
         <div style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', padding: 0, margin: 0, overflow: 'hidden' }}>
@@ -541,12 +558,12 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 )}
 
                 {/* Seat navigate widget */}
-                {nav.seatWidgetOpen && (
+                {(nav.seatWidgetOpen || seatPanelStickyOpen) && (
                     <SeatNavigateWidget
                         variant={appMode === 'cu' ? 'cu' : 'default'}
                         onClose={() => {
+                            setSeatPanelStickyOpen(false);
                             nav.setSeatWidgetOpen(false);
-                            setSeatCuPeekFromSearchChip(false);
                         }}
                         onSeatNavigate={nav.handleSeatNavigate}
                         onSeatRouteDismiss={nav.handleSeatRouteDismiss}
@@ -566,8 +583,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                         onAvoidNoiseToggle={nav.handleAvoidNoiseToggle}
                         onNavmeshModeChange={appMode === 'cu' ? nav.handleNavmeshModeChange : undefined}
                         navmeshBaking={nav.navmeshBaking}
-                        cuPeekFromSearchChip={appMode === 'cu' && seatCuPeekFromSearchChip}
-                        onCuPeekFromSearchChipConsumed={handleCuPeekFromSearchChipConsumed}
+                        forceExpandSignal={appMode === 'cu' ? seatForceExpandSignal : 0}
                     />
                 )}
 
@@ -732,7 +748,10 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                             onAddCameraClick={ctrl.handleAddCameraClick}
                             nextClickPlacesCamera={ctrl.nextClickPlacesCamera}
                             onRemovePlacedCamera={env.handleRemovePlacedCamera}
-                            onOpenSeatWidget={() => nav.setSeatWidgetOpen(true)}
+                            onOpenSeatWidget={() => {
+                                setSeatPanelStickyOpen(true);
+                                nav.setSeatWidgetOpen(true);
+                            }}
                             onOpenOsmNavigateWidget={() => nav.setOsmNavigateOpen(true)}
                             onOpenCameraPathfindingWidget={() => env.setCameraPathfindingWidgetOpen(true)}
                             cameraDataHeatmapActive={env.cameraDataHeatmapActive}

@@ -294,6 +294,8 @@ const CUControls: React.FC<CUControlsProps> = ({
     const [controlsMenuPressedCard, setControlsMenuPressedCard] = useState<ControlsMenuCardId | null>(
         null
     );
+    const [explorePressedFlash, setExplorePressedFlash] = useState(false);
+    const explorePressedFlashTimerRef = useRef<number | null>(null);
     const [isSettingsPanelOpen, setIsSettingsPanelOpen] = useState(false);
     const [settingsReduceMotion, setSettingsReduceMotion] = useState(false);
     const isSettingsLightMode = settingsReduceMotion;
@@ -314,6 +316,13 @@ const CUControls: React.FC<CUControlsProps> = ({
     useEffect(() => {
         if (!isMenuOpen) setIsControlsSearchOverlayOpen(false);
     }, [isMenuOpen]);
+
+    // Clear filter text whenever user leaves the search view.
+    useEffect(() => {
+        if (!isControlsSearchOverlayOpen) {
+            setControlsMenuSearch('');
+        }
+    }, [isControlsSearchOverlayOpen]);
 
     useEffect(() => {
         if (!isMenuOpen || !isControlsSearchOverlayOpen) return;
@@ -336,6 +345,14 @@ const CUControls: React.FC<CUControlsProps> = ({
         }
         dockSpeechRecognitionRef.current = null;
     }, [isControlsSearchOverlayOpen]);
+
+    useEffect(() => {
+        return () => {
+            if (explorePressedFlashTimerRef.current != null) {
+                window.clearTimeout(explorePressedFlashTimerRef.current);
+            }
+        };
+    }, []);
 
     /** Streamin reittipaneelin hamburger — sama kuin toggleMenu */
     useEffect(() => {
@@ -400,6 +417,15 @@ const CUControls: React.FC<CUControlsProps> = ({
     };
 
     const handleExploreClick = () => {
+        if (explorePressedFlashTimerRef.current != null) {
+            window.clearTimeout(explorePressedFlashTimerRef.current);
+        }
+        setExplorePressedFlash(true);
+        explorePressedFlashTimerRef.current = window.setTimeout(() => {
+            setExplorePressedFlash(false);
+            explorePressedFlashTimerRef.current = null;
+        }, 220);
+
         if (!onExploreClick) {
             toggleControlsMenuCard('explore');
             return;
@@ -730,13 +756,13 @@ const CUControls: React.FC<CUControlsProps> = ({
                             <button
                                 type="button"
                                 className={`cu-figma-action-btn cu-figma-action-btn--featured ${
-                                    controlsMenuPressedCard === 'explore'
+                                    explorePressedFlash
                                         ? 'cu-figma-action-btn--pressed'
                                         : ''
                                 }`}
                                 title="Explore"
                                 aria-label="Explore. Visit virtually."
-                                aria-pressed={controlsMenuPressedCard === 'explore'}
+                                aria-pressed={explorePressedFlash}
                                 onClick={handleExploreClick}
                             >
                                 <div className="cu-figma-action-btn-row">
