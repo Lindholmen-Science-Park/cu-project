@@ -81,11 +81,31 @@ Seat IDs use the format `"Section-Row-SeatNumber"` (e.g. `"A-4-15"`, `"C-WC-R1"`
 python extract_cad_seats.py
 ```
 
+### Step 1b: Extract event seats (optional)
+
+**Script**: `Tools/extract_event_seats.py`
+**Input**: `Data/240904 Playstation C  Seating  (V1).dxf` (event CAD), `Data/extracted_seats_with_rows.json` (baseline), `Data/row_heights.json`
+**Output**: `Data/extracted_event_seats.json` (~10,044 seats)
+
+Creates event-specific seating by starting from the original baseline data and applying removals + additions:
+
+1. **Color=9 STOLAR rectangles** — scans for `LWPOLYLINE` entities with ACI color 9 on `STOLAR*` layers, matches each to the nearest `STOLNUMMER` TEXT label by position, removes those individual seats
+2. **Explicit section/tier rules** (constants in the script):
+   - `REMOVE_ALL_SECTIONS = {"K", "L", "M"}` — entire sections removed
+   - `REMOVE_EXCEPT_WHITELIST_SECTIONS = {"J", "N"}` — all seats removed except specific `KEEP_SEAT_IDS` (wheelchair accessibility positions)
+3. **Parkettstolar floor seats** — parses `INSERT` entities from the `Parkettstolar` layer (arena floor), groups by X-position into rows (descending numbering), assigns sequential seat numbers by Y-position, sets Z-height to row 0. IDs use format `"PARKETT-Row-Seat"` with tier `"parkett"`.
+
+To add a new event variant: copy this script, adjust `REMOVE_ALL_SECTIONS`, `REMOVE_EXCEPT_WHITELIST_SECTIONS`, `KEEP_SEAT_IDS`, and floor-seat parsing as needed for the new CAD file.
+
+```bash
+python extract_event_seats.py
+```
+
 ### Step 2: Generate the PointInstancer USD with variants
 
 **Script**: `Tools/generate_instancer.py`
-**Input**: `SM_Skandi-Seats.usd` (prototype mesh), `Data/extracted_seats_with_rows.json`
-**Output**: `seats_instanced.usda` (or `.usdc`), `Data/availability_half.json`, `Data/availability_third.json`, plus config files in `navmesh_route_extension/config/`
+**Input**: `SM_Skandi-Seats.usd` (prototype mesh), `Data/extracted_seats_with_rows.json`, optionally `Data/extracted_event_seats.json`
+**Output**: `seats_instanced.usda` (or `.usdc`), `Data/availability_*.json`, plus config files in `navmesh_route_extension/config/`
 
 The script:
 1. Extracts Chair 0's mesh from the source USD as the prototype (geometry, UVs, materials with OmniPBR MDL, subsets)
@@ -94,15 +114,15 @@ The script:
 | Index | Prototype | Usage |
 |---|---|---|
 | 0 | Chair (orange/red) | Upper tier seats |
-| 1 | ChairWhite | Lower tier seats |
+| 1 | ChairWhite | Lower tier seats (including `"parkett"` tier) |
 | 2 | ChairHighlight (green glow) | Runtime highlighting |
 
 3. Applies `ROTATION_OFFSET = 180°` to correct prototype orientation relative to DXF rotations
 4. Applies `PROTO_SCALE = 10.0` to scale the cm-based prototype mesh to mm coordinates
 5. Builds a `PointInstancer` with positions, orientations, scales, proto-indices, and `primvars:seatId` (per-instance, `varying` interpolation, full IDs like `"A-4-15"`)
 6. Wheelchair seats are placed as separate Xform prims under `/World/WheelchairSpots` (position markers, no mesh)
-7. Auto-generates availability files: `availability_half.json` (every 2nd seat per row) and `availability_third.json` (every 3rd seat per row)
-8. Creates a `VariantSet` named `"seating"` with variants: `all_seats`, `half_capacity`, `one_third_capacity`
+7. Every variant gets an explicit availability file — no `null` entries in `seating_variants.json`. This ensures navigation/teleport is strictly limited to seats visible in the active variant.
+8. Creates a `VariantSet` named `"seating"` with variants: `all_seats`, `half_capacity`, `one_third_capacity`, and `event_playstation_c` (if event data exists)
 9. Writes `seating_variants.json` and copies availability JSONs to the extension config folder
 
 ```bash
@@ -115,10 +135,10 @@ The generated `seats_instanced.usda` is referenced by the scene at `/World/Skand
 ### Step 3: Create the runtime lookup
 
 **Script**: `Tools/create_lookup.py`
-**Input**: `Data/extracted_seats_with_rows.json` + `main_scene.usda` (for the instancer's world transform)
+**Input**: `Data/extracted_seats_with_rows.json` + optionally `Data/extracted_event_seats.json` + `main_scene.usda` (for the instancer's world transform)
 **Output**: `navmesh_route_extension/config/seats_lookup.json` (compact `{ "A-4-15": [x,y,z], ... }`)
 
-Transforms each seat's local position (mm) to world space using the SeatInstancer's `ComputeLocalToWorldTransform`, so the Kit extension can navigate directly to world coordinates.
+Transforms each seat's local position (mm) to world space using the SeatInstancer's `ComputeLocalToWorldTransform`, so the Kit extension can navigate directly to world coordinates. If `extracted_event_seats.json` exists, any new seat IDs (e.g. `PARKETT-*`) are merged into the lookup so they are navigable when the event variant is active.
 
 **After manually adjusting the Skandinavium model** (e.g. moving/rotating the Root or the seats in Skandinavium.usda): re-run only `create_lookup.py`. It opens the composed `main_scene.usda`, so the instancer's world transform will reflect your changes. No need to re-run extraction or instancer generation unless the source DXF or seat positions changed.
 
@@ -131,25 +151,28 @@ python create_lookup.py
 | File | Purpose |
 |---|---|
 | `extracted_seats_with_rows.json` | Master seat data: id, section, row, position, rotation, tier, z-height |
+| `extracted_event_seats.json` | Event seat data (filtered baseline + Parkettstolar floor seats) |
 | `row_heights.json` | Row Z-heights in mm (40 levels + WC), applied during extraction |
 | `section_overrides.json` | Per-section row ranges, anchor seats, and per-seat corrections |
 | `tele_boundaries.json` | Boundary lines for TELE section wedge assignment |
+| `availability_all_seats.json` | Full-capacity availability (all original chairs) |
 | `availability_half.json` | Half-capacity availability (every 2nd seat per row) |
 | `availability_third.json` | One-third-capacity availability (every 3rd seat per row) |
+| `availability_event_playstation_c.json` | Event availability (filtered + floor seats) |
 
 ### Generated config files (navmesh_route_extension/config/)
 
 | File | Purpose |
 |---|---|
-| `seats_lookup.json` | Seat ID → world-space `[x,y,z]` (all seats, never filtered) |
-| `seating_variants.json` | Maps variant name → availability filename (e.g. `{"all_seats": null, "half_capacity": "availability_half_capacity.json"}`) |
-| `availability_*.json` | Copied per-variant availability sets |
+| `seats_lookup.json` | Seat ID → world-space `[x,y,z]` (union of all variants' seats) |
+| `seating_variants.json` | Maps variant name → availability filename (every variant has an explicit file) |
+| `availability_*.json` | Per-variant availability sets (copied from Data/) |
 
 ## Runtime data flow
 
-1. **`seat_lookup.py`** loads `seats_lookup.json` (full set) + `seating_variants.json` on first use.
-2. The active variant determines which `availability_*.json` is loaded (if any). `null` = no filter (all seats available).
-3. `get_seat_position()` always returns a position (seat exists). `is_seat_available()` checks the active availability set.
+1. **`seat_lookup.py`** loads `seats_lookup.json` (union of all seats across all variants) + `seating_variants.json` on first use.
+2. The active variant determines which `availability_*.json` is loaded. Every variant has an explicit availability file — navigation and teleportation are strictly limited to seats present in the active variant's availability set.
+3. `get_seat_position()` always returns a position (seat exists in any variant). `is_seat_available()` checks the active availability set.
 4. Switching variant via `seatLayoutChange` event: unhighlights any active seat, updates USD VariantSet on the SeatInstancer prim, calls `seat_lookup.set_active_variant()` to swap the availability filter, then invalidates the seat highlight cache.
 
 ## Seat highlighting (seat_highlight.py)
@@ -309,10 +332,12 @@ The seat widget includes **"Avoid crowds"** and **"Avoid noise"** toggle buttons
 | **Offline generation** (run when source DXF/model changes) | |
 | `data/Assets/Seats/Tools/rebuild_seats.py` | One-command pipeline: runs all 3 steps below in sequence |
 | `data/Assets/Seats/Tools/extract_cad_seats.py` | Step 1: DXF → `extracted_seats_with_rows.json` (section/row assignment, height enrichment) |
-| `data/Assets/Seats/Tools/generate_instancer.py` | Step 2: seat data + prototype mesh → `seats_instanced.usda`/`.usdc` with 3 prototypes + VariantSets + availability |
-| `data/Assets/Seats/Tools/create_lookup.py` | Step 3: seat data + world transform → `seats_lookup.json` |
+| `data/Assets/Seats/Tools/extract_event_seats.py` | Step 1b: Event DXF + baseline → `extracted_event_seats.json` (section removal, color=9 filtering, Parkettstolar floor seats) |
+| `data/Assets/Seats/Tools/generate_instancer.py` | Step 2: seat data + prototype mesh → `seats_instanced.usda`/`.usdc` with 3 prototypes + VariantSets + per-variant availability |
+| `data/Assets/Seats/Tools/create_lookup.py` | Step 3: seat data (+ event data) + world transform → `seats_lookup.json` |
 | `data/Assets/Seats/SM_Skandi-Seats.usd` | Source 3D model (prototype mesh for instancer) |
-| `data/Assets/Seats/Data/extracted_seats_with_rows.json` | Master data: per-seat id, section, row, position, rotation, tier, z-height |
+| `data/Assets/Seats/Data/extracted_seats_with_rows.json` | Master baseline data: per-seat id, section, row, position, rotation, tier, z-height |
+| `data/Assets/Seats/Data/extracted_event_seats.json` | Event variant data: filtered baseline + Parkettstolar floor seats |
 | `data/Assets/Seats/Data/row_heights.json` | Row Z-heights in mm (persistent, applied during extraction) |
 | `data/Assets/Seats/Data/section_overrides.json` | Per-section row ranges and per-seat corrections |
 | **Runtime config** (generated, committed) | |
