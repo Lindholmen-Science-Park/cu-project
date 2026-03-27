@@ -85,6 +85,8 @@ interface AppStreamProps {
     invertTouchLook?: boolean;
     /** When set, clicks send a pick request with this intent instead of normal navigation. */
     usdEditIntent?: string | null;
+    /** When true, drag moves the selected vertex instead of rotating the camera. */
+    vertexDragActive?: boolean;
 }
 
 const getEffectiveServer = (configServer: string): string => {
@@ -145,6 +147,7 @@ const AppStream: React.FC<AppStreamProps> = ({
     seatArrivalCelebrationVisible = false,
     invertTouchLook = false,
     usdEditIntent = null,
+    vertexDragActive = false,
 }) => {
     const [streamReady, setStreamReady] = useState(false);
     const [resolutionSynced, setResolutionSynced] = useState(false);
@@ -507,6 +510,11 @@ const AppStream: React.FC<AppStreamProps> = ({
                 }
             }
 
+            if (vertexDragActive) {
+                sendCustomMessage('usdEdit.dragVertex', { dx, dy });
+                return;
+            }
+
             const sx = invertTouchLook ? -dx : dx;
             const sy = invertTouchLook ? -dy : dy;
 
@@ -628,7 +636,7 @@ const AppStream: React.FC<AppStreamProps> = ({
             video.removeEventListener('pointerup', handlePointerUp);
             video.removeEventListener('pointercancel', handlePointerCancel);
         };
-    }, [streamReady, isViewer, nextClickPlacesMarker, nextClickPlacesIncident, nextClickPlacesCamera, incidentSizePreset, incidentShape, onMarkerClickConsumed, onIncidentClickConsumed, onCameraClickConsumed, pointClickEnabled, osmNavigateActive, isBirdEye, activeFixedCamera, invertTouchLook, usdEditIntent]);
+    }, [streamReady, isViewer, nextClickPlacesMarker, nextClickPlacesIncident, nextClickPlacesCamera, incidentSizePreset, incidentShape, onMarkerClickConsumed, onIncidentClickConsumed, onCameraClickConsumed, pointClickEnabled, osmNavigateActive, isBirdEye, activeFixedCamera, invertTouchLook, usdEditIntent, vertexDragActive]);
 
     // Inform Kit that UI is ready when stream is ready (Events 2.0 in Omniverse 109.0.2)
     useEffect(() => {

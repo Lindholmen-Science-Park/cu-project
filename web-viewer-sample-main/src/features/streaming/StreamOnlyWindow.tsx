@@ -894,6 +894,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                                 onRotateNudge={ctrl.handleTransformNudgeRotate}
                                 onSelectVertexClick={ctrl.handleSelectVertexClick}
                                 nextClickSelectsVertex={ctrl.nextClickSelectsVertex}
+                                vertexDragEnabled={ctrl.vertexDragEnabled}
+                                onVertexDragToggle={() => ctrl.setVertexDragEnabled(v => !v)}
                                 onSelectPrimClick={ctrl.handleSelectPrimClick}
                                 nextClickSelectsPrim={ctrl.nextClickSelectsPrim}
                                 onSave={ctrl.handleUsdEditSave}
@@ -978,6 +980,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                                 : (ctrl.usdEditPhase === 'selectPrim' || ctrl.nextClickSelectsPrim) ? 'usdEditTransform' : null
                             : null
                     }
+                    vertexDragActive={ctrl.vertexDragEnabled && ctrl.selectedVertexInfo !== null}
                 />
 
                 {/* CU-mode: top-right — tai istuinreitin kortissa (portal #stream-seat-nav-cu-controls-root) */}

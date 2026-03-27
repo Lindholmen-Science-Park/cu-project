@@ -102,6 +102,15 @@ class UsdEditExtension(omni.ext.IExt):
                 if "error" not in result:
                     dispatch_to_events2("usdEditVertexSelected", result)
 
+            def _on_drag_vertex(evt):
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                result = self._vertex_svc.drag_vertex(
+                    float(payload.get("dx", 0)),
+                    float(payload.get("dy", 0)),
+                )
+                if "error" not in result:
+                    dispatch_to_events2("usdEditVertexSelected", result)
+
             # ── Transform messages ───────────────────────────────
 
             def _on_nudge_translate(evt):
@@ -163,6 +172,7 @@ class UsdEditExtension(omni.ext.IExt):
             _observe("younite.pick.result", _on_pick_result)
             _observe("usdEdit.moveVertex", _on_move_vertex)
             _observe("usdEdit.setVertex", _on_set_vertex)
+            _observe("usdEdit.dragVertex", _on_drag_vertex)
             _observe("usdEdit.nudgeTranslate", _on_nudge_translate)
             _observe("usdEdit.nudgeRotate", _on_nudge_rotate)
             _observe("usdEdit.exitEditMode", _on_exit_edit_mode)

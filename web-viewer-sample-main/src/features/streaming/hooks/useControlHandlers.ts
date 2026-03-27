@@ -41,6 +41,7 @@ export function useControlHandlers() {
     const [transformInfo, setTransformInfo] = useState<{ primPath: string; primName: string; x: number; y: number; z: number; rotX: number; rotY: number; rotZ: number } | null>(null);
     const [nextClickSelectsVertex, setNextClickSelectsVertex] = useState(false);
     const [nextClickSelectsPrim, setNextClickSelectsPrim] = useState(false);
+    const [vertexDragEnabled, setVertexDragEnabled] = useState(false);
 
     const handleControlModeChange = useCallback((mode: ControlMode) => {
         if (mode === controlMode) return;
@@ -159,6 +160,7 @@ export function useControlHandlers() {
             setTransformInfo(null);
             setNextClickSelectsVertex(false);
             setNextClickSelectsPrim(false);
+            setVertexDragEnabled(false);
             sendMessage('usdEdit.exitEditMode', {});
         }
     }, [usdEditMode, usdEditSubMode]);
@@ -175,6 +177,7 @@ export function useControlHandlers() {
         setTransformInfo(null);
         setNextClickSelectsVertex(false);
         setNextClickSelectsPrim(false);
+        setVertexDragEnabled(false);
         setUsdEditPhase(mode === 'vertices' ? 'selectMesh' : 'selectPrim');
     }, [usdEditSubMode]);
 
@@ -206,12 +209,14 @@ export function useControlHandlers() {
         sendMessage('usdEdit.resetSession', {});
         setSelectedVertexInfo(null);
         setTransformInfo(null);
+        setVertexDragEnabled(false);
     }, []);
 
     const handleUsdEditHardReset = useCallback(() => {
         sendMessage('usdEdit.hardReset', {});
         setSelectedVertexInfo(null);
         setTransformInfo(null);
+        setVertexDragEnabled(false);
     }, []);
 
     const handlePlayVideo = useCallback((video?: VideoConfig) => {
@@ -270,6 +275,7 @@ export function useControlHandlers() {
         transformInfo, setTransformInfo,
         nextClickSelectsVertex, setNextClickSelectsVertex,
         nextClickSelectsPrim, setNextClickSelectsPrim,
+        vertexDragEnabled, setVertexDragEnabled,
         // Handlers
         handleControlModeChange,
         handleMarkerPlacementToggle, handleIncidentPlacementToggle,
