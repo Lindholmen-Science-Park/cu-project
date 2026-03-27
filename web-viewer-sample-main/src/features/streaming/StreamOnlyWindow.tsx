@@ -48,6 +48,7 @@ import type { AvatarChatConfig } from '../ui/avatarChat/AvatarChatOverlay';
 import VideoPlayerOverlay from '../ui/videoPlayer/VideoPlayerOverlay';
 // import WelcomeAvatarOverlay from '../ui/welcomeAvatar/WelcomeAvatarOverlay';
 import CUControls from '../cu/CUControls';
+import UsdEditPanel from '../ui/UsdEditPanel';
 import { useAppMode } from '../../context/AppModeContext';
 
 declare global {
@@ -300,6 +301,12 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         setCurrentCamera: env.setCurrentCamera,
         setSeatArrivalCelebrationVisible,
         seatArrivalCelebrationTimerRef,
+        setUsdEditPhase: ctrl.setUsdEditPhase,
+        setSelectedVertexInfo: ctrl.setSelectedVertexInfo,
+        setEditingMeshPath: ctrl.setEditingMeshPath,
+        setEditingVertexCount: ctrl.setEditingVertexCount,
+        setTransformInfo: ctrl.setTransformInfo,
+        setUsdEditSaveStatus: ctrl.setUsdEditSaveStatus,
     });
 
     // Combined event handler (own + scene + child-registered handlers)
@@ -843,6 +850,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                             viewportCaptureStatus={viewportCaptureStatus}
                             invertTouchLook={invertTouchLook}
                             onInvertTouchLookToggle={handleInvertTouchLookToggle}
+                            usdEditMode={ctrl.usdEditMode}
+                            onUsdEditToggle={ctrl.handleUsdEditToggle}
                         />
 
                         <JoystickWidget isVisible={stream.streamReady && ctrl.controlMode === 'joystick'} position="left" onJoystickChange={joystick.handleJoystickChange} />
@@ -864,6 +873,26 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                             onWeatherPresetChange={env.handleWeatherPresetChange}
                             onClose={() => env.handleEnvironmentalLightToggle()}
                         />
+
+                        {ctrl.usdEditMode && (
+                            <UsdEditPanel
+                                subMode={ctrl.usdEditSubMode}
+                                phase={ctrl.usdEditPhase}
+                                onSubModeChange={ctrl.handleUsdEditSubModeChange}
+                                meshPath={ctrl.editingMeshPath}
+                                vertexCount={ctrl.editingVertexCount}
+                                selectedVertex={ctrl.selectedVertexInfo}
+                                transformInfo={ctrl.transformInfo}
+                                saveStatus={ctrl.usdEditSaveStatus}
+                                onVertexNudge={ctrl.handleVertexEditNudge}
+                                onTranslateNudge={ctrl.handleTransformNudgeTranslate}
+                                onRotateNudge={ctrl.handleTransformNudgeRotate}
+                                onSave={ctrl.handleUsdEditSave}
+                                onResetSession={ctrl.handleUsdEditResetSession}
+                                onHardReset={ctrl.handleUsdEditHardReset}
+                                onExit={ctrl.handleUsdEditToggle}
+                            />
+                        )}
                     </>
                 )}
 
@@ -933,6 +962,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     }
                     seatArrivalCelebrationVisible={seatArrivalCelebrationVisible}
                     invertTouchLook={invertTouchLook}
+                    usdEditIntent={ctrl.usdEditMode ? (ctrl.usdEditSubMode === 'vertices' ? 'vertexEdit' : 'usdEditTransform') : null}
                 />
 
                 {/* CU-mode: top-right — tai istuinreitin kortissa (portal #stream-seat-nav-cu-controls-root) */}

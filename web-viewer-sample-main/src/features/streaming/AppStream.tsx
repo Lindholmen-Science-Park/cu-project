@@ -83,6 +83,8 @@ interface AppStreamProps {
     seatArrivalCelebrationVisible?: boolean;
     /** When true, swipe/drag direction is inverted (mobile-natural: swipe right → look left). */
     invertTouchLook?: boolean;
+    /** When set, clicks send a pick request with this intent instead of normal navigation. */
+    usdEditIntent?: string | null;
 }
 
 const getEffectiveServer = (configServer: string): string => {
@@ -142,6 +144,7 @@ const AppStream: React.FC<AppStreamProps> = ({
     seatNavigationOverlay = null,
     seatArrivalCelebrationVisible = false,
     invertTouchLook = false,
+    usdEditIntent = null,
 }) => {
     const [streamReady, setStreamReady] = useState(false);
     const [resolutionSynced, setResolutionSynced] = useState(false);
@@ -555,7 +558,11 @@ const AppStream: React.FC<AppStreamProps> = ({
 
             try {
                 const base = `${Date.now()}_${Math.random().toString(16).slice(2)}`;
-                if (nextClickPlacesCamera) {
+                if (usdEditIntent) {
+                    sendCustomMessage("younite.pick.request", {
+                        requestId: `usdEdit_${base}`, intent: usdEditIntent, ndcX, ndcY,
+                    });
+                } else if (nextClickPlacesCamera) {
                     sendCustomMessage("younite.pick.request", {
                         requestId: `cam_${base}`, intent: "cameraPlacement", ndcX, ndcY,
                         cameraYaw: 0, cameraPitch: -15,
@@ -621,7 +628,7 @@ const AppStream: React.FC<AppStreamProps> = ({
             video.removeEventListener('pointerup', handlePointerUp);
             video.removeEventListener('pointercancel', handlePointerCancel);
         };
-    }, [streamReady, isViewer, nextClickPlacesMarker, nextClickPlacesIncident, nextClickPlacesCamera, incidentSizePreset, incidentShape, onMarkerClickConsumed, onIncidentClickConsumed, onCameraClickConsumed, pointClickEnabled, osmNavigateActive, isBirdEye, activeFixedCamera, invertTouchLook]);
+    }, [streamReady, isViewer, nextClickPlacesMarker, nextClickPlacesIncident, nextClickPlacesCamera, incidentSizePreset, incidentShape, onMarkerClickConsumed, onIncidentClickConsumed, onCameraClickConsumed, pointClickEnabled, osmNavigateActive, isBirdEye, activeFixedCamera, invertTouchLook, usdEditIntent]);
 
     // Inform Kit that UI is ready when stream is ready (Events 2.0 in Omniverse 109.0.2)
     useEffect(() => {

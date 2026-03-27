@@ -61,6 +61,12 @@ export interface EventStateSetters {
     setCurrentCamera: React.Dispatch<React.SetStateAction<import('../../ui/UIControls').CameraType>>;
     setSeatArrivalCelebrationVisible: React.Dispatch<React.SetStateAction<boolean>>;
     seatArrivalCelebrationTimerRef: React.MutableRefObject<number | null>;
+    setUsdEditPhase?: React.Dispatch<React.SetStateAction<'idle' | 'selectMesh' | 'selectVertex' | 'selectPrim' | 'primSelected'>>;
+    setSelectedVertexInfo?: React.Dispatch<React.SetStateAction<{ index: number; x: number; y: number; z: number } | null>>;
+    setEditingMeshPath?: React.Dispatch<React.SetStateAction<string | null>>;
+    setEditingVertexCount?: React.Dispatch<React.SetStateAction<number>>;
+    setTransformInfo?: React.Dispatch<React.SetStateAction<{ primPath: string; primName: string; x: number; y: number; z: number; rotX: number; rotY: number; rotZ: number } | null>>;
+    setUsdEditSaveStatus?: React.Dispatch<React.SetStateAction<{ status: string; message?: string } | null>>;
 }
 
 export function useCustomEventHandler(setters: EventStateSetters) {
@@ -93,6 +99,12 @@ export function useCustomEventHandler(setters: EventStateSetters) {
         setCurrentCamera,
         setSeatArrivalCelebrationVisible,
         seatArrivalCelebrationTimerRef,
+        setUsdEditPhase,
+        setSelectedVertexInfo,
+        setEditingMeshPath,
+        setEditingVertexCount,
+        setTransformInfo,
+        setUsdEditSaveStatus,
     } = setters;
 
     const customEventHandlersRef = useRef<Array<(event: any) => void>>([]);
@@ -680,6 +692,59 @@ export function useCustomEventHandler(setters: EventStateSetters) {
             }
         }
 
+        if (event.event_type === 'usdEditStateUpdate') {
+            const p = event.payload || {};
+            const phase = String(p.phase || 'idle');
+            if (phase === 'meshSelected') {
+                setUsdEditPhase?.('selectVertex');
+                setEditingMeshPath?.(String(p.meshPath || ''));
+                setEditingVertexCount?.(Number(p.vertexCount) || 0);
+                setSelectedVertexInfo?.(null);
+            } else if (phase === 'primSelected') {
+                setUsdEditPhase?.('primSelected');
+            } else if (phase === 'idle' || phase === 'error') {
+                setUsdEditPhase?.('idle');
+                setEditingMeshPath?.(null);
+                setEditingVertexCount?.(0);
+                setSelectedVertexInfo?.(null);
+                setTransformInfo?.(null);
+            }
+        }
+
+        if (event.event_type === 'usdEditVertexSelected') {
+            const p = event.payload || {};
+            if (p.vertexIndex != null) {
+                setSelectedVertexInfo?.({
+                    index: Number(p.vertexIndex),
+                    x: Number(p.x) || 0,
+                    y: Number(p.y) || 0,
+                    z: Number(p.z) || 0,
+                });
+            }
+        }
+
+        if (event.event_type === 'usdEditTransformUpdate') {
+            const p = event.payload || {};
+            setTransformInfo?.({
+                primPath: String(p.primPath || ''),
+                primName: String(p.primName || ''),
+                x: Number(p.x) || 0,
+                y: Number(p.y) || 0,
+                z: Number(p.z) || 0,
+                rotX: Number(p.rotX) || 0,
+                rotY: Number(p.rotY) || 0,
+                rotZ: Number(p.rotZ) || 0,
+            });
+        }
+
+        if (event.event_type === 'usdEditSaveStatus') {
+            const p = event.payload || {};
+            setUsdEditSaveStatus?.({
+                status: String(p.status || ''),
+                message: p.message ? String(p.message) : undefined,
+            });
+        }
+
         // Spatial trigger fired (Kit -> web)
         if (event.event_type === 'interactionPointTriggered') {
             try {
@@ -742,6 +807,12 @@ export function useCustomEventHandler(setters: EventStateSetters) {
         setCurrentCamera,
         setSeatArrivalCelebrationVisible,
         seatArrivalCelebrationTimerRef,
+        setUsdEditPhase,
+        setSelectedVertexInfo,
+        setEditingMeshPath,
+        setEditingVertexCount,
+        setTransformInfo,
+        setUsdEditSaveStatus,
     ]);
 
     /** Register a child event handler (e.g. ChatWidget). Deduped by identity. */

@@ -223,6 +223,9 @@ export interface UIControlsProps {
     // Invert touch/drag look direction (mobile-natural: swipe right → look left)
     invertTouchLook?: boolean;
     onInvertTouchLookToggle?: () => void;
+    // USD editing (vertex + transform)
+    usdEditMode?: boolean;
+    onUsdEditToggle?: () => void;
 }
 
 const DEFAULT_SCENES: { id: string; label: string }[] = [
@@ -332,6 +335,8 @@ const UIControls: React.FC<UIControlsProps> = ({
     viewportCaptureStatus = 'idle',
     invertTouchLook = false,
     onInvertTouchLookToggle,
+    usdEditMode = false,
+    onUsdEditToggle,
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [activeSubmenu, setActiveSubmenu] = useState<string | null>(null);
@@ -795,6 +800,11 @@ const UIControls: React.FC<UIControlsProps> = ({
                                 <button className={`controls-menu-button ${isChatOpen ? 'active' : ''}`} onClick={() => { try { window.dispatchEvent(new CustomEvent('toggleChat')); } catch {} setIsChatOpen(prev => !prev); setIsMenuOpen(false); setActiveSubmenu(null); }}>
                                     <div className="controls-button-icon">💬</div><span>{isChatOpen ? 'Close AI Chat' : 'Open AI Chat'}</span>
                                 </button>
+                                {onUsdEditToggle && (
+                                    <button className={`controls-menu-button ${usdEditMode ? 'active' : ''}`} onClick={() => { onUsdEditToggle(); setIsMenuOpen(false); setActiveSubmenu(null); }}>
+                                        <div className="controls-button-icon">{usdEditMode ? '🔴' : '🔵'}</div><span>{usdEditMode ? 'Exit USD Edit' : 'USD Editing'}</span>
+                                    </button>
+                                )}
                             </div>
                             <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Viewport Capture</h4>
                             <div className="controls-menu-buttons">

@@ -31,6 +31,15 @@ export function useControlHandlers() {
     const [cameraPlacementEnabled, setCameraPlacementEnabled] = useState(false);
     const [nextClickPlacesCamera, setNextClickPlacesCamera] = useState(false);
 
+    const [usdEditMode, setUsdEditMode] = useState(false);
+    const [usdEditSubMode, setUsdEditSubMode] = useState<'transform' | 'vertices'>('transform');
+    const [usdEditPhase, setUsdEditPhase] = useState<'idle' | 'selectMesh' | 'selectVertex' | 'selectPrim' | 'primSelected'>('idle');
+    const [selectedVertexInfo, setSelectedVertexInfo] = useState<{ index: number; x: number; y: number; z: number } | null>(null);
+    const [editingMeshPath, setEditingMeshPath] = useState<string | null>(null);
+    const [editingVertexCount, setEditingVertexCount] = useState(0);
+    const [usdEditSaveStatus, setUsdEditSaveStatus] = useState<{ status: string; message?: string } | null>(null);
+    const [transformInfo, setTransformInfo] = useState<{ primPath: string; primName: string; x: number; y: number; z: number; rotX: number; rotY: number; rotZ: number } | null>(null);
+
     const handleControlModeChange = useCallback((mode: ControlMode) => {
         if (mode === controlMode) return;
         const prevMode = controlMode;
@@ -135,6 +144,67 @@ export function useControlHandlers() {
     const handleAddCameraClick = useCallback(() => { setNextClickPlacesCamera(true); }, []);
     const handleCameraClickConsumed = useCallback(() => { setNextClickPlacesCamera(false); }, []);
 
+    const handleUsdEditToggle = useCallback(() => {
+        const newState = !usdEditMode;
+        setUsdEditMode(newState);
+        if (newState) {
+            setUsdEditPhase(usdEditSubMode === 'vertices' ? 'selectMesh' : 'selectPrim');
+        } else {
+            setUsdEditPhase('idle');
+            setSelectedVertexInfo(null);
+            setEditingMeshPath(null);
+            setEditingVertexCount(0);
+            setTransformInfo(null);
+            sendMessage('usdEdit.exitEditMode', {});
+        }
+    }, [usdEditMode, usdEditSubMode]);
+
+    const handleUsdEditSubModeChange = useCallback((mode: 'transform' | 'vertices') => {
+        if (mode === usdEditSubMode) return;
+        // Clean up Kit-side state without dispatching "idle" back
+        // (vertex dots are cleaned up on next enter_mesh_edit; transform has no visual state)
+        if (usdEditSubMode === 'vertices') {
+            sendMessage('usdEdit.exitVertexDots', {});
+        }
+        setUsdEditSubMode(mode);
+        setSelectedVertexInfo(null);
+        setEditingMeshPath(null);
+        setEditingVertexCount(0);
+        setTransformInfo(null);
+        setUsdEditPhase(mode === 'vertices' ? 'selectMesh' : 'selectPrim');
+    }, [usdEditSubMode]);
+
+    const handleVertexEditNudge = useCallback((dx: number, dy: number, dz: number) => {
+        if (selectedVertexInfo === null) return;
+        sendMessage('usdEdit.moveVertex', {
+            vertexIndex: selectedVertexInfo.index, dx, dy, dz,
+        });
+    }, [selectedVertexInfo]);
+
+    const handleTransformNudgeTranslate = useCallback((dx: number, dy: number, dz: number) => {
+        sendMessage('usdEdit.nudgeTranslate', { dx, dy, dz });
+    }, []);
+
+    const handleTransformNudgeRotate = useCallback((dx: number, dy: number, dz: number) => {
+        sendMessage('usdEdit.nudgeRotate', { dx, dy, dz });
+    }, []);
+
+    const handleUsdEditSave = useCallback(() => {
+        sendMessage('usdEdit.save', {});
+    }, []);
+
+    const handleUsdEditResetSession = useCallback(() => {
+        sendMessage('usdEdit.resetSession', {});
+        setSelectedVertexInfo(null);
+        setTransformInfo(null);
+    }, []);
+
+    const handleUsdEditHardReset = useCallback(() => {
+        sendMessage('usdEdit.hardReset', {});
+        setSelectedVertexInfo(null);
+        setTransformInfo(null);
+    }, []);
+
     const handlePlayVideo = useCallback((video?: VideoConfig) => {
         const target = video || videoList[0];
         if (!target) {
@@ -184,6 +254,11 @@ export function useControlHandlers() {
         videoPlayerConfig, setVideoPlayerConfig,
         videoList, setVideoList,
         cameraPlacementEnabled, nextClickPlacesCamera,
+        usdEditMode, usdEditSubMode, usdEditPhase, setUsdEditPhase,
+        selectedVertexInfo, setSelectedVertexInfo,
+        editingMeshPath, setEditingMeshPath,
+        editingVertexCount, setEditingVertexCount,
+        transformInfo, setTransformInfo,
         // Handlers
         handleControlModeChange,
         handleMarkerPlacementToggle, handleIncidentPlacementToggle,
@@ -197,6 +272,10 @@ export function useControlHandlers() {
         handleStadiumLodToggle,
         handleNpcTestToggle, handleMaintenanceBotsToggle,
         handlePlayVideo, handleVideoClose, handleVideoComplete,
+        handleUsdEditToggle, handleUsdEditSubModeChange,
+        handleVertexEditNudge, handleTransformNudgeTranslate, handleTransformNudgeRotate,
+        handleUsdEditSave, handleUsdEditResetSession, handleUsdEditHardReset,
+        usdEditSaveStatus, setUsdEditSaveStatus,
         cleanupTimers,
     };
 }
