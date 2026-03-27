@@ -90,7 +90,8 @@ const getInitialLightMode = (): boolean => {
     } catch {
         // ignore storage read failures
     }
-    return !window.matchMedia('(prefers-color-scheme: dark)').matches;
+    // Default: light (not OS preference)
+    return true;
 };
 
 type SettingsSwitchProps = {
