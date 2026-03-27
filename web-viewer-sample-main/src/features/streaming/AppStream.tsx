@@ -81,6 +81,8 @@ interface AppStreamProps {
     seatNavigationOverlay?: SeatNavigationOverlayProps | null;
     /** Figma 5691-2411 — confetti + seat graphic when user reaches seat */
     seatArrivalCelebrationVisible?: boolean;
+    /** When true, swipe/drag direction is inverted (mobile-natural: swipe right → look left). */
+    invertTouchLook?: boolean;
 }
 
 const getEffectiveServer = (configServer: string): string => {
@@ -139,6 +141,7 @@ const AppStream: React.FC<AppStreamProps> = ({
     activeFixedCamera = null,
     seatNavigationOverlay = null,
     seatArrivalCelebrationVisible = false,
+    invertTouchLook = false,
 }) => {
     const [streamReady, setStreamReady] = useState(false);
     const [resolutionSynced, setResolutionSynced] = useState(false);
@@ -490,14 +493,17 @@ const AppStream: React.FC<AppStreamProps> = ({
                 }
             }
 
+            const sx = invertTouchLook ? -dx : dx;
+            const sy = invertTouchLook ? -dy : dy;
+
             if (activeFixedCamera && activeFixedCamera.startsWith('placed_cam_')) {
-                sendCustomMessage('placedCameraRotate', { cameraId: activeFixedCamera, deltaYaw: -dx * 0.15, deltaPitch: -dy * 0.15 });
+                sendCustomMessage('placedCameraRotate', { cameraId: activeFixedCamera, deltaYaw: -sx * 0.15, deltaPitch: -sy * 0.15 });
                 return;
             }
 
             if (activeFixedCamera) return;
 
-            sendCustomMessage('touchLookDelta', { dx, dy });
+            sendCustomMessage('touchLookDelta', { dx: sx, dy: sy });
         };
 
         const handlePointerUp = (evt: PointerEvent) => {
@@ -604,7 +610,7 @@ const AppStream: React.FC<AppStreamProps> = ({
             video.removeEventListener('pointerup', handlePointerUp);
             video.removeEventListener('pointercancel', handlePointerCancel);
         };
-    }, [streamReady, isViewer, nextClickPlacesMarker, nextClickPlacesIncident, nextClickPlacesCamera, incidentSizePreset, incidentShape, onMarkerClickConsumed, onIncidentClickConsumed, onCameraClickConsumed, pointClickEnabled, osmNavigateActive, isBirdEye, activeFixedCamera]);
+    }, [streamReady, isViewer, nextClickPlacesMarker, nextClickPlacesIncident, nextClickPlacesCamera, incidentSizePreset, incidentShape, onMarkerClickConsumed, onIncidentClickConsumed, onCameraClickConsumed, pointClickEnabled, osmNavigateActive, isBirdEye, activeFixedCamera, invertTouchLook]);
 
     // Inform Kit that UI is ready when stream is ready (Events 2.0 in Omniverse 109.0.2)
     useEffect(() => {

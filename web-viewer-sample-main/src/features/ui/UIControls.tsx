@@ -220,6 +220,9 @@ export interface UIControlsProps {
     onRemovePlacedCamera?: (cameraId: string) => void;
     // Viewport capture
     viewportCaptureStatus?: 'idle' | 'capturing';
+    // Invert touch/drag look direction (mobile-natural: swipe right → look left)
+    invertTouchLook?: boolean;
+    onInvertTouchLookToggle?: () => void;
 }
 
 const DEFAULT_SCENES: { id: string; label: string }[] = [
@@ -327,6 +330,8 @@ const UIControls: React.FC<UIControlsProps> = ({
     onCameraPlacementToggle,
     onRemovePlacedCamera,
     viewportCaptureStatus = 'idle',
+    invertTouchLook = false,
+    onInvertTouchLookToggle,
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [activeSubmenu, setActiveSubmenu] = useState<string | null>(null);
@@ -654,6 +659,15 @@ const UIControls: React.FC<UIControlsProps> = ({
                                     </div>
                                 </div>
                             </div>
+
+                            {onInvertTouchLookToggle && (<>
+                                <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Touch Look Direction</h4>
+                                <div className="control-mode-toggle">
+                                    <button className={`control-mode-btn ${!invertTouchLook ? 'active' : ''}`} onClick={() => { if (invertTouchLook) onInvertTouchLookToggle(); }}>Direct</button>
+                                    <button className={`control-mode-btn ${invertTouchLook ? 'active' : ''}`} onClick={() => { if (!invertTouchLook) onInvertTouchLookToggle(); }}>Inverted (mobile)</button>
+                                </div>
+                                <p className="controls-menu-hint">Inverted: swipe right to look left (natural mobile scrolling).</p>
+                            </>)}
                         </div>
                         )}
 

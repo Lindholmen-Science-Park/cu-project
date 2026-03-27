@@ -45,7 +45,7 @@ import { useConversationStore } from './hooks/useConversationStore';
 import AvatarChatOverlay from '../ui/avatarChat/AvatarChatOverlay';
 import type { AvatarChatConfig } from '../ui/avatarChat/AvatarChatOverlay';
 import VideoPlayerOverlay from '../ui/videoPlayer/VideoPlayerOverlay';
-import WelcomeAvatarOverlay from '../ui/welcomeAvatar/WelcomeAvatarOverlay';
+// import WelcomeAvatarOverlay from '../ui/welcomeAvatar/WelcomeAvatarOverlay';
 import CUControls from '../cu/CUControls';
 import { useAppMode } from '../../context/AppModeContext';
 
@@ -87,6 +87,10 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
 
     // ── Control mode, markers, incidents, people, NPCs ──
     const ctrl = useControlHandlers();
+
+    // ── Invert touch look (mobile-natural scrolling) ──
+    const [invertTouchLook, setInvertTouchLook] = useState(false);
+    const handleInvertTouchLookToggle = useCallback(() => setInvertTouchLook(prev => !prev), []);
 
     // ── Joystick input ──
     const joystick = useJoystickHandlers(stream.streamReady, ctrl.controlMode);
@@ -231,11 +235,11 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         [env],
     );
 
-    const handleWelcomeAvatarPress = useCallback(() => {
-        ctrl.setAvatarChatConfig(WELCOME_AVATAR_CHAT_CONFIG);
-        ctrl.setAvatarChatOpen(true);
-        setChatOpenSource('npc');
-    }, [ctrl.setAvatarChatConfig, ctrl.setAvatarChatOpen]);
+    // const handleWelcomeAvatarPress = useCallback(() => {
+    //     ctrl.setAvatarChatConfig(WELCOME_AVATAR_CHAT_CONFIG);
+    //     ctrl.setAvatarChatOpen(true);
+    //     setChatOpenSource('npc');
+    // }, [ctrl.setAvatarChatConfig, ctrl.setAvatarChatOpen]);
 
     // ── Custom event handler (dispatches Kit events to all state setters) ──
     const events = useCustomEventHandler({
@@ -639,10 +643,10 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onAction={(action, payload) => interactionActions.dispatch('overlay', action, payload)}
                 />
 
-                {/* Welcome avatar overlay — shown only in bird's eye view */}
-                {env.currentCamera === 'bird_eye' && !stream.sceneLoading && (
+                {/* Welcome avatar overlay — hidden for now (overlaps menu items in bird's eye) */}
+                {/* env.currentCamera === 'bird_eye' && !stream.sceneLoading && (
                     <WelcomeAvatarOverlay onAvatarPress={handleWelcomeAvatarPress} />
-                )}
+                ) */}
 
                 {/* Avatar chat overlay */}
                 {ctrl.avatarChatOpen && ctrl.avatarChatConfig && (
@@ -820,6 +824,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                             onOpenSoundCostWidget={() => env.setSoundCostWidgetOpen(true)}
                             onPlayVideo={ctrl.handlePlayVideo}
                             viewportCaptureStatus={viewportCaptureStatus}
+                            invertTouchLook={invertTouchLook}
+                            onInvertTouchLookToggle={handleInvertTouchLookToggle}
                         />
 
                         <JoystickWidget isVisible={stream.streamReady && ctrl.controlMode === 'joystick'} position="left" onJoystickChange={joystick.handleJoystickChange} />
@@ -909,6 +915,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                             : null
                     }
                     seatArrivalCelebrationVisible={seatArrivalCelebrationVisible}
+                    invertTouchLook={invertTouchLook}
                 />
 
                 {/* CU-mode: top-right — tai istuinreitin kortissa (portal #stream-seat-nav-cu-controls-root) */}

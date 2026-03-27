@@ -1,0 +1,105 @@
+---
+description: Touch/drag look — pointer drag camera rotation, touchLookDelta pipeline, placed camera rotation, invert toggle for mobile-natural scrolling. Read when working on camera drag, touch look, swipe-to-look, or pointer gestures on the stream viewport.
+---
+
+# Touch look (drag-to-rotate camera)
+
+## Overview
+
+Hold-and-drag on the stream viewport rotates the camera (first-person look-around). Works with both mouse and touch. A quick tap (no drag) is treated as a pick/click request instead.
+
+## Pipeline
+
+```
+Frontend (pointer drag on #remote-video)
+  → sendCustomMessage('touchLookDelta', { dx, dy })
+    → Kit: TouchLookHandler accumulates yaw/pitch deltas
+      → PlayerInputController.update() applies to camera RotateXYZ
+```
+
+### Frontend: `AppStream.tsx`
+
+Pointer gesture handler (lines ~449–615):
+
+- `DRAG_THRESHOLD_PX = 8` — drag must exceed 8 px before counting as a drag (avoids treating taps as look).
+- `pointerdown`: captures pointer (left button only), records start position.
+- `pointermove`: computes frame deltas `dx`, `dy` from `clientX/clientY`. If threshold exceeded, sends either:
+  - **Placed camera**: `placedCameraRotate` with `{ cameraId, deltaYaw: -dx * 0.15, deltaPitch: -dy * 0.15 }`
+  - **First-person**: `touchLookDelta` with `{ dx, dy }`
+- `pointerup`: if no drag occurred, sends a pick request (NDC for object-fit: cover).
+
+### Kit: `TouchLookHandler`
+
+**File:** `younite.usd_viewer_player_core_extension` → `inputs/point_click/touch_look_handler.py`
+
+- Subscribes to carb event `touchLookDelta`.
+- Sensitivity: `0.15` (constructor default).
+- Accumulates: `yaw += -dx * sensitivity`, `pitch += dy * sensitivity`.
+- `ACTIVE_TIMEOUT_S = 0.15` — `is_active()` returns true if a delta arrived within this window; used by auto-mover to defer look-ahead smoothing.
+- `consume_delta()` returns `(yaw, pitch)` and resets accumulators.
+
+### Kit: `PlayerInputController.update()`
+
+**File:** `younite.usd_viewer_player_core_extension` → `inputs/player_input_controller.py`
+
+Merges multiple look sources (desktop mouse, Q/E keyboard, mobile joystick, touch look):
+
+```
+self._yaw  += t_yaw          # from consume_delta()
+self._pitch += -t_pitch       # negated
+```
+
+Final camera write: `RotateXYZ(pitch, yaw, 0)` in degrees, pitch clamped to ±89.
+
+### Net sign mapping (default / direct mode)
+
+| Action | dx/dy | Accumulated | Camera |
+|--------|-------|-------------|--------|
+| Drag right | dx > 0 | yaw -= dx × 0.15 | Camera turns right |
+| Drag left | dx < 0 | yaw += \|dx\| × 0.15 | Camera turns left |
+| Drag down | dy > 0 | pitch += dy × 0.15, then negated | Camera looks down |
+| Drag up | dy < 0 | pitch -= \|dy\| × 0.15, then negated | Camera looks up |
+
+## Invert toggle (mobile-natural scrolling)
+
+For mobile-first UX, an **Invert Touch Look** toggle is available in dev mode under **Navigation → Touch Look Direction**.
+
+When inverted, `dx` and `dy` are negated in `AppStream.tsx` before sending to Kit. Effect: swipe right → look left (like dragging a map).
+
+### State flow
+
+```
+StreamOnlyWindow.tsx
+  invertTouchLook state (default false)
+    → UIControls.tsx (toggle: Direct | Inverted)
+    → AppStream.tsx prop → negates dx/dy when true
+```
+
+The toggle only appears in dev mode (`UIControls` is rendered when `appMode === 'dev'`). Default CU mode keeps direct mapping.
+
+## Placed camera rotation
+
+Placed cameras (`placed_cam_*`) use a separate message `placedCameraRotate` handled by `camera_placement_extension`:
+
+- **Kit file:** `younite.camera_placement_extension` → `extension.py` → `_on_rotate`
+- Adds `deltaYaw` / `deltaPitch` to stored orientation, clamps pitch to ±89, writes rotation.
+- Invert toggle also applies to placed camera drag.
+
+## Related: other look inputs
+
+| Source | Message | Handler |
+|--------|---------|---------|
+| Mobile look joystick | `lookInput { yaw, pitch }` | `WebJoystickInput.set_look` → `player_input_controller.py` |
+| Desktop mouse (Kit carb) | native carb mouse move | `keyboard_mouse_input.py` `_on_mouse_event` (sensitivity 0.1) |
+| Viewport default gestures | disabled | `viewport_safety_extension` removes scroll zoom, RMB look, MMB pan |
+
+## Key files
+
+| File | Role |
+|------|------|
+| `web-viewer-sample-main/src/features/streaming/AppStream.tsx` | Pointer drag → `touchLookDelta` / `placedCameraRotate`, invert logic |
+| `...player_core_extension/.../inputs/point_click/touch_look_handler.py` | Accumulates web deltas → yaw/pitch |
+| `...player_core_extension/.../inputs/player_input_controller.py` | Merges all look sources, writes camera rotation |
+| `...camera_placement_extension/.../extension.py` | Placed camera rotation handler |
+| `web-viewer-sample-main/src/features/ui/UIControls.tsx` | Dev mode toggle (Navigation → Touch Look Direction) |
+| `web-viewer-sample-main/src/features/streaming/StreamOnlyWindow.tsx` | `invertTouchLook` state wiring |
