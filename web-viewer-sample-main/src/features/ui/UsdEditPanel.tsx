@@ -22,6 +22,10 @@ interface UsdEditPanelProps {
     onVertexNudge: (dx: number, dy: number, dz: number) => void;
     onTranslateNudge: (dx: number, dy: number, dz: number) => void;
     onRotateNudge: (dx: number, dy: number, dz: number) => void;
+    onSelectVertexClick: () => void;
+    nextClickSelectsVertex: boolean;
+    onSelectPrimClick: () => void;
+    nextClickSelectsPrim: boolean;
     onSave: () => void;
     onResetSession: () => void;
     onHardReset: () => void;
@@ -97,11 +101,19 @@ const AxisRow: React.FC<{
 
 // ── Main panel ──────────────────────────────────────────────────
 
+const pickBtnStyle = (armed: boolean): React.CSSProperties => ({
+    ...btnBase, padding: '6px 0', fontSize: 12, textAlign: 'center', width: '100%', marginBottom: 6,
+    backgroundColor: armed ? 'rgba(100,180,255,0.4)' : 'rgba(255,255,255,0.12)',
+    border: armed ? '1px solid rgba(100,180,255,0.7)' : '1px solid rgba(255,255,255,0.2)',
+});
+
 const UsdEditPanel: React.FC<UsdEditPanelProps> = ({
     subMode, phase, onSubModeChange,
     meshPath, vertexCount = 0, selectedVertex,
     transformInfo, saveStatus,
     onVertexNudge, onTranslateNudge, onRotateNudge,
+    onSelectVertexClick, nextClickSelectsVertex,
+    onSelectPrimClick, nextClickSelectsPrim,
     onSave, onResetSession, onHardReset, onExit,
 }) => {
     const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -141,6 +153,10 @@ const UsdEditPanel: React.FC<UsdEditPanelProps> = ({
                                 <strong style={{ color: '#6bb8ff' }}>{transformInfo.primName}</strong>
                             </div>
 
+                            <button style={pickBtnStyle(nextClickSelectsPrim)} onClick={onSelectPrimClick}>
+                                {nextClickSelectsPrim ? 'Click a prim\u2026' : 'Pick Prim'}
+                            </button>
+
                             <div style={{ marginBottom: 6, fontSize: 11, color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase', letterSpacing: 1 }}>Position</div>
                             <AxisRow axis="x" value={transformInfo.x} smallStep={POS_STEP} largeStep={POS_LARGE} onNudge={onTranslateNudge} />
                             <AxisRow axis="y" value={transformInfo.y} smallStep={POS_STEP} largeStep={POS_LARGE} onNudge={onTranslateNudge} />
@@ -169,9 +185,9 @@ const UsdEditPanel: React.FC<UsdEditPanelProps> = ({
                                 {' '}&mdash; {vertexCount} vertices
                             </div>
 
-                            {!selectedVertex && (
-                                <div style={{ color: 'rgba(255,255,255,0.6)', fontStyle: 'italic' }}>Click near a vertex dot to select it.</div>
-                            )}
+                            <button style={pickBtnStyle(nextClickSelectsVertex)} onClick={onSelectVertexClick}>
+                                {nextClickSelectsVertex ? 'Click a vertex dot\u2026' : 'Pick Vertex'}
+                            </button>
 
                             {selectedVertex && (
                                 <div>

@@ -39,6 +39,8 @@ export function useControlHandlers() {
     const [editingVertexCount, setEditingVertexCount] = useState(0);
     const [usdEditSaveStatus, setUsdEditSaveStatus] = useState<{ status: string; message?: string } | null>(null);
     const [transformInfo, setTransformInfo] = useState<{ primPath: string; primName: string; x: number; y: number; z: number; rotX: number; rotY: number; rotZ: number } | null>(null);
+    const [nextClickSelectsVertex, setNextClickSelectsVertex] = useState(false);
+    const [nextClickSelectsPrim, setNextClickSelectsPrim] = useState(false);
 
     const handleControlModeChange = useCallback((mode: ControlMode) => {
         if (mode === controlMode) return;
@@ -155,14 +157,14 @@ export function useControlHandlers() {
             setEditingMeshPath(null);
             setEditingVertexCount(0);
             setTransformInfo(null);
+            setNextClickSelectsVertex(false);
+            setNextClickSelectsPrim(false);
             sendMessage('usdEdit.exitEditMode', {});
         }
     }, [usdEditMode, usdEditSubMode]);
 
     const handleUsdEditSubModeChange = useCallback((mode: 'transform' | 'vertices') => {
         if (mode === usdEditSubMode) return;
-        // Clean up Kit-side state without dispatching "idle" back
-        // (vertex dots are cleaned up on next enter_mesh_edit; transform has no visual state)
         if (usdEditSubMode === 'vertices') {
             sendMessage('usdEdit.exitVertexDots', {});
         }
@@ -171,8 +173,15 @@ export function useControlHandlers() {
         setEditingMeshPath(null);
         setEditingVertexCount(0);
         setTransformInfo(null);
+        setNextClickSelectsVertex(false);
+        setNextClickSelectsPrim(false);
         setUsdEditPhase(mode === 'vertices' ? 'selectMesh' : 'selectPrim');
     }, [usdEditSubMode]);
+
+    const handleSelectVertexClick = useCallback(() => { setNextClickSelectsVertex(true); }, []);
+    const handleVertexSelectConsumed = useCallback(() => { setNextClickSelectsVertex(false); }, []);
+    const handleSelectPrimClick = useCallback(() => { setNextClickSelectsPrim(true); }, []);
+    const handlePrimSelectConsumed = useCallback(() => { setNextClickSelectsPrim(false); }, []);
 
     const handleVertexEditNudge = useCallback((dx: number, dy: number, dz: number) => {
         if (selectedVertexInfo === null) return;
@@ -259,6 +268,8 @@ export function useControlHandlers() {
         editingMeshPath, setEditingMeshPath,
         editingVertexCount, setEditingVertexCount,
         transformInfo, setTransformInfo,
+        nextClickSelectsVertex, setNextClickSelectsVertex,
+        nextClickSelectsPrim, setNextClickSelectsPrim,
         // Handlers
         handleControlModeChange,
         handleMarkerPlacementToggle, handleIncidentPlacementToggle,
@@ -273,6 +284,8 @@ export function useControlHandlers() {
         handleNpcTestToggle, handleMaintenanceBotsToggle,
         handlePlayVideo, handleVideoClose, handleVideoComplete,
         handleUsdEditToggle, handleUsdEditSubModeChange,
+        handleSelectVertexClick, handleVertexSelectConsumed,
+        handleSelectPrimClick, handlePrimSelectConsumed,
         handleVertexEditNudge, handleTransformNudgeTranslate, handleTransformNudgeRotate,
         handleUsdEditSave, handleUsdEditResetSession, handleUsdEditHardReset,
         usdEditSaveStatus, setUsdEditSaveStatus,

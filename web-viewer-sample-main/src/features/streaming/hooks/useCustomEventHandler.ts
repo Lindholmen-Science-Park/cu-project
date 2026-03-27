@@ -67,6 +67,8 @@ export interface EventStateSetters {
     setEditingVertexCount?: React.Dispatch<React.SetStateAction<number>>;
     setTransformInfo?: React.Dispatch<React.SetStateAction<{ primPath: string; primName: string; x: number; y: number; z: number; rotX: number; rotY: number; rotZ: number } | null>>;
     setUsdEditSaveStatus?: React.Dispatch<React.SetStateAction<{ status: string; message?: string } | null>>;
+    setNextClickSelectsVertex?: React.Dispatch<React.SetStateAction<boolean>>;
+    setNextClickSelectsPrim?: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
 export function useCustomEventHandler(setters: EventStateSetters) {
@@ -105,6 +107,8 @@ export function useCustomEventHandler(setters: EventStateSetters) {
         setEditingVertexCount,
         setTransformInfo,
         setUsdEditSaveStatus,
+        setNextClickSelectsVertex,
+        setNextClickSelectsPrim,
     } = setters;
 
     const customEventHandlersRef = useRef<Array<(event: any) => void>>([]);
@@ -713,6 +717,7 @@ export function useCustomEventHandler(setters: EventStateSetters) {
 
         if (event.event_type === 'usdEditVertexSelected') {
             const p = event.payload || {};
+            setNextClickSelectsVertex?.(false);
             if (p.vertexIndex != null) {
                 setSelectedVertexInfo?.({
                     index: Number(p.vertexIndex),
@@ -725,6 +730,7 @@ export function useCustomEventHandler(setters: EventStateSetters) {
 
         if (event.event_type === 'usdEditTransformUpdate') {
             const p = event.payload || {};
+            setNextClickSelectsPrim?.(false);
             setTransformInfo?.({
                 primPath: String(p.primPath || ''),
                 primName: String(p.primName || ''),

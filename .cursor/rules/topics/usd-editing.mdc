@@ -50,18 +50,32 @@ The intent string is attached to `younite.pick.request` so the picking extension
 
 ## Interaction flow
 
+Both modes use an **arm-to-pick** pattern: once a prim/mesh is selected, scene clicks default to normal point-click navigation. To select a different prim or vertex, the user clicks "Pick Prim" / "Pick Vertex" in the panel to arm the next click. This follows the same pattern as marker/incident/camera placement (`nextClickPlaces*`).
+
+### Click routing (`usdEditIntent`)
+
+The `usdEditIntent` prop on `AppStream` controls whether a tap fires a pick request or navigates:
+
+| Phase | `usdEditIntent` | Click behaviour |
+|---|---|---|
+| `selectMesh` / `selectPrim` (nothing selected yet) | `vertexEdit` / `usdEditTransform` | Always picks |
+| `selectVertex` / `primSelected` (item selected, not armed) | `null` | Normal navigation |
+| `selectVertex` / `primSelected` (armed via button) | `vertexEdit` / `usdEditTransform` | Picks, then auto-disarms |
+
+State: `nextClickSelectsVertex` / `nextClickSelectsPrim` in `useControlHandlers`. Auto-disarmed in `useCustomEventHandler` when Kit sends `usdEditVertexSelected` / `usdEditTransformUpdate`. Reset on tab switch, exit, and mode change.
+
 ### Transform mode
 1. User toggles "USD Editing" from dev hamburger menu (default sub-mode).
 2. Click on any prim → Kit walks ancestors via `_find_xformable_ancestor` (stops at `/World`).
 3. `PrimTransformService.select_prim` reads current `xformOp:translate` and `xformOp:rotateXYZ` (or variant).
-4. Panel shows position XYZ + rotation XYZ with ±1/±10 (position) and ±5°/±45° (rotation) nudge buttons.
+4. Panel shows position XYZ + rotation XYZ with ±1/±10 (position) and ±5°/±45° (rotation) nudge buttons, plus a "Pick Prim" button to arm selection of a different prim.
 5. Each nudge sends `usdEdit.nudgeTranslate` or `usdEdit.nudgeRotate` → applies delta on session layer → dispatches `usdEditTransformUpdate` with new values.
 
 ### Vertices mode
 1. User switches to Vertices tab.
 2. Click on geometry → Kit walks ancestors via `_find_mesh_ancestor` to find a `UsdGeom.Mesh`.
 3. `VertexEditService.enter_mesh_edit` reads all mesh points, computes world positions via `XformCache`, creates a `UsdGeom.PointInstancer` under `/World/VertexEditDots` on the session layer (blue dots = normal, red dot = selected).
-4. Next click selects the nearest dot → panel shows vertex index and XYZ nudge controls.
+4. Panel shows "Pick Vertex" button. User clicks it to arm, then clicks near a dot → panel shows vertex index and XYZ nudge controls.
 5. Nudge writes updated `points` attribute on session layer; PointInstancer positions update in sync.
 
 ## Edit sublayer (`usd_edits.usda`)
