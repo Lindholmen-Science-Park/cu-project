@@ -68,6 +68,7 @@ const WELCOME_AVATAR_CHAT_CONFIG: AvatarChatConfig = {
         { id: 'horseshow_info', label: 'Tell me about Gothenburg Horseshow' },
     ],
     primPath: '/World/Red',
+    chatBackgroundImage: 'red.svg',
 };
 
 // Persist seat panel sticky-open across StreamOnlyWindow remounts (e.g. view transitions).
@@ -137,6 +138,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 greeting: String(payload.greeting || 'Hello!'),
                 quickActions: Array.isArray(payload.quickActions) ? payload.quickActions : [],
                 primPath: payload.primPath || `/World/${name}`,
+                chatBackgroundImage: payload.chatBackgroundImage,
             };
             ctrl.setAvatarChatConfig(config);
             ctrl.setAvatarChatOpen(true);
@@ -660,7 +662,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     videoElementId="remote-video"
                     hiddenStyles={[
                         ...(env.currentCamera !== 'bird_eye' ? ['mapMarker'] : []),
-                        ...(ctrl.avatarChatOpen ? ['speechBubbleBottom'] : []),
+                        ...(ctrl.avatarChatOpen ? ['speechBubbleBottom', 'interactivePointer'] : []),
                     ]}
                     autoMoveActive={seatStreamOverlayActive}
                     onMapMarkerTeleport={() => env.setCurrentCamera('first_person')}
@@ -706,6 +708,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                         onUserMessage={(msg) => conversation.addMessage(ctrl.avatarChatConfig!.avatarId, msg)}
                         typing={avatarAgentTyping}
                         hideBackdrop={chatOpenSource === 'search'}
+                        showCharacterBackground={chatOpenSource === 'npc'}
                     />
                 )}
 

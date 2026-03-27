@@ -46,15 +46,34 @@ Avatar prims (e.g. Ready Player Me models) use skeletal/skinned meshes:
 interface AvatarChatConfig {
   avatarId: string;
   avatarName: string;
-  avatarImage: string;      // filename, e.g. "red_image.png"
+  avatarImage: string;            // portrait filename, e.g. "red_image.png" (from @kit-avatars)
+  chatBackgroundImage?: string;   // full-body background filename, e.g. "red.svg" (from avatarChat/backgrounds/)
   greeting: string;
   quickActions: Array<{ id: string; label: string }>;
+  primPath?: string;              // USD prim path, e.g. "/World/Red" — derived from avatarName
 }
 ```
 
-Dispatched from Kit via `"action": "avatarChat.open"` behavior in `interactions.json`. The action payload contains the full config. Web-side handler in `StreamOnlyWindow.tsx` sets the overlay state.
+Dispatched from Kit via `"action": "avatarChat.open"` behavior in `interactions.json`. The action payload contains the full config including `chatBackgroundImage`. Web-side handler in `StreamOnlyWindow.tsx` sets the overlay state.
 
 **Closing**: chat closes when clicking outside the chat panel / avatar (handled by the `avatarChat.close` action dispatched on off-target picks).
+
+### Full-body character background image
+
+When the chat is opened by clicking an NPC (`chatOpenSource === 'npc'`), a full-body character image is displayed behind the chat bubbles. This does **not** apply when the chat is opened from the search view.
+
+- **Assets**: `src/features/ui/avatarChat/backgrounds/` — co-located with the chat component
+- **Naming**: filename matches the `chatBackgroundImage` field in the config (e.g. `red.svg`)
+- **Resolution**: `import.meta.glob('./backgrounds/*.{png,jpg,webp,svg}')` discovers available images; `resolveChatBackgroundImage()` maps filename → Vite URL
+- **Rendering**: a `position: fixed; inset: 0` container with `z-index: 1995` (below the chat at 2001, above the backdrop at 1990); `object-fit: contain; object-position: bottom center` anchors the character to the bottom
+- **Sizing**: `height: 91%` of the container — positions the character's head roughly at the hamburger menu level
+- **Gradient mask**: subtle top fade (`transparent 0% → opaque 7%`) to soften the top edge without blurring the head
+- **Animation**: fade-in with `translateY(24px) scale(0.96)` → normal over 0.5s
+- **Props**: `showCharacterBackground` on `AvatarChatOverlay` controls rendering; set to `chatOpenSource === 'npc'` in `StreamOnlyWindow.tsx`
+
+**SVG vs PNG**: prefer portrait-oriented SVGs (e.g. 328×731 viewBox) over square PNGs — the portrait aspect ratio fills mobile screens naturally with `object-fit: contain`. Note: Figma-exported SVGs with embedded raster images (`<pattern>` + `<image>`) don't scale better than PNG — the advantage is purely the aspect ratio.
+
+**Adding a background for a new NPC**: place the image in `src/features/ui/avatarChat/backgrounds/` and set `chatBackgroundImage` in the `interactions.json` payload (and `WELCOME_AVATAR_CHAT_CONFIG` if the NPC has a welcome config).
 
 ### Avatar image serving
 
@@ -117,6 +136,7 @@ Fully data-driven — no code changes needed:
       "avatarId": "blue",
       "avatarName": "Blue",
       "avatarImage": "blue_image.png",
+      "chatBackgroundImage": "blue.svg",
       "greeting": "How can I help you?",
       "quickActions": [
         { "id": "info", "label": "Tell me more" }
@@ -143,6 +163,7 @@ This is handled by `ApproachService` in the interactions extension — see `.cur
 | File | Purpose |
 |------|---------|
 | `AvatarChatOverlay.tsx` + `.css` | Chat panel UI component + styling |
+| `src/features/ui/avatarChat/backgrounds/` | Full-body character background images (`.svg`, `.png`) |
 | `avatars_layer.usda` | Avatar prim definitions + Collider children |
 | `source/data/Assets/Avatars/` | Avatar models (`.usda`) and portrait images |
 | `vite.config.ts` | `@kit-avatars` alias for image serving |

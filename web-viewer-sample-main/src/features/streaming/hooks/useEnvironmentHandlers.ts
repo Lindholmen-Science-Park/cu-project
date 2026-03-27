@@ -9,7 +9,7 @@ export function useEnvironmentHandlers(streamReady: boolean) {
     const [showWeather, setShowWeather] = useState(false);
     const [showEnvironmentalLight, setShowEnvironmentalLight] = useState(false);
     const [fogIntensity, setFogIntensity] = useState(0.0);
-    const [timeOfDay, setTimeOfDay] = useState(9.0);
+    const [timeOfDay, setTimeOfDay] = useState(12.0);
     const [dayOfYear, setDayOfYear] = useState(187);
     const [cloudCoverage, setCloudCoverage] = useState(0.5);
     const [cumulusEnabled, setCumulusEnabled] = useState(true);

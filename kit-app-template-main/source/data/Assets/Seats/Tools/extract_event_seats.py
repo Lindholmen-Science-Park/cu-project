@@ -46,6 +46,12 @@ KEEP_SEAT_IDS = {
     "J-0-1", "J-0-2", "J-1-1", "J-2-1", "J-3-1", "J-4-1",
     "N-0-20", "N-1-21", "N-2-23", "N-3-23",
 }
+# Individual seats to remove (not caught by color=9 or section rules)
+REMOVE_SEAT_IDS = {
+    "H-33-55", "H-33-56", "H-33-57", "H-33-58", "H-33-59", "H-34-54",
+    "P-30-1", "P-31-1", "P-32-1", "P-33-1", "P-33-2", "P-33-3",
+    "P-33-4", "P-33-5", "P-33-6", "P-34-1",
+}
 
 
 # ---------------------------------------------------------------------------
@@ -109,10 +115,11 @@ def remove_inactive_seats(original_seats, inactive_positions):
     """Remove seats that are inactive for the event.
 
     A seat is removed if:
-      1. section in REMOVE_ALL_SECTIONS, OR
-      2. section in REMOVE_EXCEPT_WHITELIST_SECTIONS and id NOT in
+      1. id in REMOVE_SEAT_IDS, OR
+      2. section in REMOVE_ALL_SECTIONS, OR
+      3. section in REMOVE_EXCEPT_WHITELIST_SECTIONS and id NOT in
          KEEP_SEAT_IDS, OR
-      3. its (x, y) matches a color=9 rect position within tolerance.
+      4. its (x, y) matches a color=9 rect position within tolerance.
     """
     # Indices of whitelisted seats — never remove these
     protected = set()
@@ -134,8 +141,12 @@ def remove_inactive_seats(original_seats, inactive_positions):
         if i in protected:
             continue
         sec = s.get("section", "")
+        sid = s.get("id", "")
 
-        if sec in REMOVE_ALL_SECTIONS:
+        if sid in REMOVE_SEAT_IDS:
+            remove_indices.add(i)
+            removed_by_section += 1
+        elif sec in REMOVE_ALL_SECTIONS:
             remove_indices.add(i)
             removed_by_section += 1
         elif sec in REMOVE_EXCEPT_WHITELIST_SECTIONS:
