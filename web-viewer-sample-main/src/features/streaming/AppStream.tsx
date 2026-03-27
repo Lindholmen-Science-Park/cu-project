@@ -22,16 +22,16 @@ import seatNavPlayIcon from './icons/figma-5706-play.svg';
 import seatNavPauseIcon from './icons/figma-april-pause.svg';
 import speakerSimpleHighActiveSvg from './icons/speaker-simple-high-active.svg';
 import speakerSimpleHighMutedSvg from './icons/speaker-simple-high-muted.svg';
-import arrowElbowUpRightSvg from './icons/arrow-elbow-up-right.svg';
+// import arrowElbowUpRightSvg from './icons/arrow-elbow-up-right.svg';
 import personSimpleWalkSvg from './icons/person-simple-walk.svg';
 import mapPinSimpleAreaSvg from './icons/map-pin-simple-area.svg';
-import seatArrivalCelebrationImg from '../cu/search-suggestion-icons/search-chip-seat.png';
+import seatArrivalCelebrationImg from './assets/seat-arrival-celebration.png';
 import type { RouteMeasure } from './streamConstants';
 
-/** Same formatting as SeatNavigateWidget route line */
-function fmtRouteMeasure(n: number): string {
-    return n < 10 ? n.toFixed(1) : Math.round(n).toString();
-}
+// /** Same formatting as SeatNavigateWidget route line */
+// function fmtRouteMeasure(n: number): string {
+//     return n < 10 ? n.toFixed(1) : Math.round(n).toString();
+// }
 
 /** Valid seat route (Find my seat) — top info card + bottom Play / Pause on #remote-video */
 export interface SeatNavigationOverlayProps {
@@ -750,8 +750,6 @@ const AppStream: React.FC<AppStreamProps> = ({
                         <img
                             src={seatArrivalCelebrationImg}
                             alt=""
-                            width={280}
-                            height={280}
                             draggable={false}
                         />
                     </div>
@@ -884,7 +882,9 @@ const AppStream: React.FC<AppStreamProps> = ({
                                             );
                                         })()}
                                     </div>
-                                    {(() => {
+                                    {/* Next-turn hint — hidden until Kit provides real metersToNextTurn data.
+                                       Uncomment the block below to re-enable. */}
+                                    {/* (() => {
                                         const rmEnabled =
                                             seatNavigationOverlay.routeMeasureEnabled !== false;
                                         const rm = seatNavigationOverlay.routeMeasure;
@@ -923,7 +923,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                                                 </span>
                                             </div>
                                         );
-                                    })()}
+                                    })() */}
                                     <div
                                         id="stream-seat-nav-cu-controls-root"
                                         className="stream-seat-nav-info__cu-slot"

@@ -75,8 +75,10 @@ const SEARCH_SUGGESTION_CHIPS: {
     icon: string;
 }[] = [
     { label: SEARCH_CHIP_FIND_SEAT, intent: 'seat', icon: searchChipSeatPng },
-    { label: SEARCH_CHIP_FIND_TOILET, intent: 'restroom', icon: searchChipToiletPng },
-    { label: SEARCH_CHIP_FIND_QUIET, intent: 'quiet', icon: searchChipQuietPng },
+    // Hidden until restroom navigation design is ready:
+    // { label: SEARCH_CHIP_FIND_TOILET, intent: 'restroom', icon: searchChipToiletPng },
+    // Hidden until quiet area functionality is implemented:
+    // { label: SEARCH_CHIP_FIND_QUIET, intent: 'quiet', icon: searchChipQuietPng },
 ];
 
 const THEME_STORAGE_KEY = 'cuThemeMode';
