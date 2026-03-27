@@ -176,6 +176,21 @@ const AppStream: React.FC<AppStreamProps> = ({
 
         safeTerminateStream();
 
+        // When the Kit-side streaming layer restarts (e.g. watchdog recovery
+        // after an incompatible browser poisoned the NVST session), the WebRTC
+        // connection drops.  Reconnect automatically so the user doesn't have
+        // to refresh.
+        const handleUnexpectedStop = () => {
+            if (connectionIdRef.current !== currentConnectionId) return;
+            if (!startedRef.current) return;
+            console.warn('[stream] Unexpected stream stop — scheduling reconnect');
+            startedRef.current = false;
+            setStreamReady(false);
+            connectRetryRef.current = 0;
+            safeTerminateStream();
+            setReconnectNonce((n) => n + 1);
+        };
+
         const connectWithDelay = async (retryCount = 0) => {
             const delay = Math.min(1000 * Math.pow(2, retryCount), 5000);
             await new Promise(resolve => setTimeout(resolve, delay));
@@ -226,14 +241,12 @@ const AppStream: React.FC<AppStreamProps> = ({
                     onStart: (message: StreamEvent) => onStart(message),
                     onCustomEvent: (message: any) => onCustomEvent(message),
                     onStop: (message: StreamEvent) => { 
-                        if ((message as any).type === 'error' || (message as any).action === 'stop') {
-                            console.log('Stream stopped:', message);
-                        }
+                        console.log('[stream] onStop:', message);
+                        handleUnexpectedStop();
                     },
                     onTerminate: (message: StreamEvent) => { 
-                        if ((message as any).type === 'error' || (message as any).action === 'terminate') {
-                            console.log('Stream terminated:', message);
-                        }
+                        console.log('[stream] onTerminate:', message);
+                        handleUnexpectedStop();
                     }
                 };
             }
@@ -262,14 +275,12 @@ const AppStream: React.FC<AppStreamProps> = ({
                     onStart: (message: StreamEvent) => onStart(message),
                     onCustomEvent: (message: any) => onCustomEvent(message),
                     onStop: (message: StreamEvent) => { 
-                        if ((message as any).type === 'error' || (message as any).action === 'stop') {
-                            console.log('Stream stopped:', message);
-                        }
+                        console.log('[stream] onStop:', message);
+                        handleUnexpectedStop();
                     },
                     onTerminate: (message: StreamEvent) => { 
-                        if ((message as any).type === 'error' || (message as any).action === 'terminate') {
-                            console.log('Stream terminated:', message);
-                        }
+                        console.log('[stream] onTerminate:', message);
+                        handleUnexpectedStop();
                     },
                 };
             }

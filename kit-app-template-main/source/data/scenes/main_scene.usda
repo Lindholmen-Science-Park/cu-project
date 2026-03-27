@@ -273,7 +273,6 @@ def Xform "World"
         {
             token visibility = "inherited"
         }
-
     }
 
     def "Skandinavium_lights" (
