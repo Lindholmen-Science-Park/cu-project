@@ -626,7 +626,7 @@
     box-sizing: border-box;
     border-radius: 24px 24px 0 0;
     background: rgba(234, 231, 229, 0.9);
-    box-shadow: 0 -3px 15px 0 rgba(0, 0, 0, 0.15);
+    box-shadow: 0 -1px 4px 0 rgba(0, 0, 0, 0.08);
     flex-shrink: 0;
     overflow: hidden;
     transform: translateY(6px);
@@ -999,6 +999,10 @@
     -webkit-tap-highlight-color: transparent;
 }
 
+.cu-controls-search-chip--find-seat {
+    background: var(--Secondary-colours-Light-blue, #9ecdff);
+}
+
 /*
  * Ikoni: läpinäkyvä pohja (ei lightgray-laattaa), sama sävy kuin kortti reunojen takana.
  * contain + keskitetty = koko kuva näkyy, ei rajua rajauksia kuten coverissa.
@@ -1074,6 +1078,7 @@
     max-width: 100%;
     margin: 0;
     border-radius: 12px;
+    border: none;
     background: var(--Off-white, #f6f6f6);
     box-shadow: 0 4px 2px 0 rgba(0, 0, 0, 0.2) inset;
     transition:
@@ -1107,6 +1112,8 @@
     font-weight: 400;
     line-height: 130%;
     color: var(--Dark-Purple, #351a84);
+    text-align: left;
+    opacity: 1;
     outline: none;
     -webkit-appearance: none;
     appearance: none;

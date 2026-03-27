@@ -13,6 +13,7 @@ import React, { useState, useEffect, useLayoutEffect, useCallback, useMemo, useR
 import { createPortal } from 'react-dom';
 
 import AppStream from './AppStream';
+import './DarkMode.css';
 import { AppProps } from './Window';
 import StreamConfig from '../../config/stream.config.json';
 import UIControls, { CameraType } from '../ui/UIControls';
@@ -70,6 +71,7 @@ const WELCOME_AVATAR_CHAT_CONFIG: AvatarChatConfig = {
 
 // Persist seat panel sticky-open across StreamOnlyWindow remounts (e.g. view transitions).
 let lastSeatPanelStickyOpen = false;
+let lastSeatPanelDraft: { section: string; row: string; seat: string } = { section: '', row: '', seat: '' };
 
 const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const isViewer = props.isViewer ?? false;
@@ -216,6 +218,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [seatForceExpandSignal, setSeatForceExpandSignal] = useState(0);
     /** Keep seat panel open unless user explicitly closes it. */
     const [seatPanelStickyOpen, setSeatPanelStickyOpen] = useState(lastSeatPanelStickyOpen);
+    const [seatPanelDraft, setSeatPanelDraft] = useState(lastSeatPanelDraft);
 
     const viewTransitionCtrl = useViewTransitionController();
 
@@ -442,6 +445,12 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         setSeatRouteCuPortalEl(el);
     }, [seatStreamOverlayActive, stream.streamReady]);
 
+    const closeSeatPanel = useCallback(() => {
+        setSeatPanelStickyOpen(false);
+        nav.setSeatWidgetOpen(false);
+        setSeatPanelDraft({ section: '', row: '', seat: '' });
+    }, [nav.setSeatWidgetOpen]);
+
     const renderCuControls = (embeddedInSeatRoute: boolean) => (
         <CUControls
             embeddedInSeatRoute={embeddedInSeatRoute}
@@ -451,8 +460,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             hidePeopleGroupsButton={seatStreamOverlayActive}
             onExploreClick={() => {
                 // Explore view should hide Find my seat panel.
-                setSeatPanelStickyOpen(false);
-                nav.setSeatWidgetOpen(false);
+                closeSeatPanel();
                 beginViewTransition({
                     target: 'firstPerson',
                     message: 'Going to stadium entrance…',
@@ -494,10 +502,20 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     }, [seatPanelStickyOpen]);
 
     useEffect(() => {
+        lastSeatPanelDraft = seatPanelDraft;
+    }, [seatPanelDraft]);
+
+    useEffect(() => {
         if (!seatPanelStickyOpen) return;
         if (nav.seatWidgetOpen) return;
         nav.setSeatWidgetOpen(true);
     }, [seatPanelStickyOpen, nav.seatWidgetOpen, nav.setSeatWidgetOpen]);
+
+    // Auto-close Find my seat panel after route completion (arrival celebration shown).
+    useEffect(() => {
+        if (!seatArrivalCelebrationVisible) return;
+        closeSeatPanel();
+    }, [seatArrivalCelebrationVisible, closeSeatPanel]);
 
     return (
         <div style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', padding: 0, margin: 0, overflow: 'hidden' }}>
@@ -507,7 +525,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             )}
 
             {/* Floating placement buttons — hidden for viewers */}
-            {!isViewer && (
+            {!isViewer && !seatArrivalCelebrationVisible && (
                 <PlacementButtons
                     markerPlacementEnabled={ctrl.markerPlacementEnabled}
                     nextClickPlacesMarker={ctrl.nextClickPlacesMarker}
@@ -527,7 +545,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
 
             <div id="streamonly-wrapper" style={{ width: '100vw', height: '100vh', visibility: stream.streamReady ? 'visible' : 'hidden', position: 'absolute', top: 0, left: 0 }}>
                 {/* Exits widget */}
-                {nav.exitsWidgetOpen && (
+                {!seatArrivalCelebrationVisible && nav.exitsWidgetOpen && (
                     <ExitsWidget
                         results={nav.exitsResults}
                         activeExitRouteId={nav.activeExitRouteId}
@@ -542,7 +560,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 )}
 
                 {/* Restroom widget */}
-                {nav.restroomWidgetOpen && (
+                {!seatArrivalCelebrationVisible && nav.restroomWidgetOpen && (
                     <RestroomWidget
                         results={nav.restroomResults}
                         activeRouteId={nav.activeRestroomRouteId}
@@ -562,13 +580,10 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 )}
 
                 {/* Seat navigate widget */}
-                {(nav.seatWidgetOpen || seatPanelStickyOpen) && (
+                {!seatArrivalCelebrationVisible && (nav.seatWidgetOpen || seatPanelStickyOpen) && (
                     <SeatNavigateWidget
                         variant={appMode === 'cu' ? 'cu' : 'default'}
-                        onClose={() => {
-                            setSeatPanelStickyOpen(false);
-                            nav.setSeatWidgetOpen(false);
-                        }}
+                        onClose={closeSeatPanel}
                         onSeatNavigate={nav.handleSeatNavigate}
                         onSeatRouteDismiss={nav.handleSeatRouteDismiss}
                         hideRouteMeasureInPanel={seatStreamOverlayActive}
@@ -588,11 +603,13 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                         onNavmeshModeChange={appMode === 'cu' ? nav.handleNavmeshModeChange : undefined}
                         navmeshBaking={nav.navmeshBaking}
                         forceExpandSignal={appMode === 'cu' ? seatForceExpandSignal : 0}
+                        initialDraft={seatPanelDraft}
+                        onDraftChange={setSeatPanelDraft}
                     />
                 )}
 
                 {/* Camera pathfinding costs widget */}
-                {env.cameraPathfindingWidgetOpen && (
+                {!seatArrivalCelebrationVisible && env.cameraPathfindingWidgetOpen && (
                     <CameraPathfindingWidget
                         onClose={() => env.setCameraPathfindingWidgetOpen(false)}
                         cctv1TrafficValue={env.cctv1TrafficValue}
@@ -606,7 +623,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 )}
 
                 {/* Sound cost widget */}
-                {env.soundCostWidgetOpen && (env.soundAreasVisible || env.soundDataCalcActive) && (
+                {!seatArrivalCelebrationVisible && env.soundCostWidgetOpen && (env.soundAreasVisible || env.soundDataCalcActive) && (
                     <SoundCostWidget
                         onClose={() => env.setSoundCostWidgetOpen(false)}
                         soundCosts={env.soundCosts}
@@ -618,7 +635,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 )}
 
                 {/* OSM city navigation widget */}
-                {nav.osmNavigateOpen && (
+                {!seatArrivalCelebrationVisible && nav.osmNavigateOpen && (
                     <OsmNavigateWidget
                         selectedPoiId={nav.osmSelectedPoiId}
                         routeInfo={nav.osmRouteInfo}
@@ -631,7 +648,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 )}
 
                 {/* Interaction boxes overlay — hide mapMarker style when not in bird's eye view */}
-                <InteractionBoxesOverlay
+                {!seatArrivalCelebrationVisible && <InteractionBoxesOverlay
                     update={stream.sceneLoading ? null : ctrl.uiInteractionBoxes}
                     videoElementId="remote-video"
                     hiddenStyles={[
@@ -641,15 +658,15 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     autoMoveActive={seatStreamOverlayActive}
                     onMapMarkerTeleport={() => env.setCurrentCamera('first_person')}
                     onAction={(action, payload) => interactionActions.dispatch('overlay', action, payload)}
-                />
+                />}
 
                 {/* Welcome avatar overlay — hidden for now (overlaps menu items in bird's eye) */}
-                {/* env.currentCamera === 'bird_eye' && !stream.sceneLoading && (
+                {/* {!seatArrivalCelebrationVisible && env.currentCamera === 'bird_eye' && !stream.sceneLoading && (
                     <WelcomeAvatarOverlay onAvatarPress={handleWelcomeAvatarPress} />
-                ) */}
+                )} */}
 
                 {/* Avatar chat overlay */}
-                {ctrl.avatarChatOpen && ctrl.avatarChatConfig && (
+                {!seatArrivalCelebrationVisible && ctrl.avatarChatOpen && ctrl.avatarChatConfig && (
                     <AvatarChatOverlay
                         config={ctrl.avatarChatConfig}
                         onClose={() => {
@@ -686,7 +703,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 )}
 
                 {/* Video player overlay */}
-                {ctrl.videoPlayerOpen && ctrl.videoPlayerConfig && (
+                {!seatArrivalCelebrationVisible && ctrl.videoPlayerOpen && ctrl.videoPlayerConfig && (
                     <VideoPlayerOverlay
                         config={ctrl.videoPlayerConfig}
                         onClose={ctrl.handleVideoClose}
@@ -695,7 +712,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 )}
 
                 {/* Trigger zone notification toast */}
-                {ctrl.triggerZoneNotification && (
+                {!seatArrivalCelebrationVisible && ctrl.triggerZoneNotification && (
                     <TriggerZoneToast
                         message={ctrl.triggerZoneNotification.message}
                         zoneType={ctrl.triggerZoneNotification.zoneType}
@@ -704,7 +721,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 )}
 
                 {/* Scene loading overlay */}
-                {stream.sceneLoading && (
+                {!seatArrivalCelebrationVisible && stream.sceneLoading && (
                     <SceneLoadingOverlay
                         message={stream.loadingPhase.message}
                         phase={stream.loadingPhase.phase}
@@ -713,7 +730,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 )}
 
                 {/* Dev-mode: full controls hamburger (top-left) + dev widgets */}
-                {appMode === 'dev' && !ctrl.avatarChatOpen && (
+                {!seatArrivalCelebrationVisible && appMode === 'dev' && !ctrl.avatarChatOpen && (
                     <>
                         <UIControls
                             isViewer={isViewer}
@@ -851,7 +868,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 )}
 
                 {/* Avatar chat open: replace menu controls with single close button (hidden when opened from search — back arrow handles that) */}
-                {ctrl.avatarChatOpen && stream.streamReady && chatOpenSource !== 'search' && (
+                {!seatArrivalCelebrationVisible && ctrl.avatarChatOpen && stream.streamReady && chatOpenSource !== 'search' && (
                     <button
                         type="button"
                         className="cu-controls-menu-x"
@@ -919,7 +936,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 />
 
                 {/* CU-mode: top-right — tai istuinreitin kortissa (portal #stream-seat-nav-cu-controls-root) */}
-                {appMode === 'cu' && (!ctrl.avatarChatOpen || chatOpenSource === 'search') && (
+                {!seatArrivalCelebrationVisible && appMode === 'cu' && (!ctrl.avatarChatOpen || chatOpenSource === 'search') && (
                     seatStreamOverlayActive && seatRouteCuPortalEl
                         ? createPortal(renderCuControls(true), seatRouteCuPortalEl)
                         : !seatStreamOverlayActive
@@ -927,7 +944,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                           : null
                 )}
 
-                {stream.streamReady ? viewTransitionCtrl.overlay : null}
+                {!seatArrivalCelebrationVisible && stream.streamReady ? viewTransitionCtrl.overlay : null}
             </div>
 
             {isViewer && stream.streamReady && (

@@ -2,10 +2,31 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { PRESET_COST_VALUE, RouteMeasure } from '../streamConstants';
 import './SeatNavigateWidget.css';
 import cuSeatPanelCloseSvg from './cu-seat-panel-close.svg';
+import modeWalkIcon from './PersonSimpleWalk.svg';
+import modeWheelchairIcon from './Wheelchair.svg';
 
 /** CU Find my seat: lyhyt yhteinen jäähdytys (välilehtien / navmesh-vaihdon tuntuinen) — estää tuplaklikit */
 const CU_SEAT_ACTION_COOLDOWN_MS = 700;
 let lastSeatDraft: { section: string; row: string; seat: string } = { section: '', row: '', seat: '' };
+const SEAT_DRAFT_STORAGE_KEY = 'cuSeatPanelDraft';
+
+const loadSeatDraft = (): { section: string; row: string; seat: string } => {
+    if (typeof window === 'undefined') return lastSeatDraft;
+    try {
+        const raw = window.localStorage.getItem(SEAT_DRAFT_STORAGE_KEY);
+        if (!raw) return lastSeatDraft;
+        const parsed = JSON.parse(raw) as Partial<{ section: string; row: string; seat: string }>;
+        const next = {
+            section: typeof parsed.section === 'string' ? parsed.section : '',
+            row: typeof parsed.row === 'string' ? parsed.row : '',
+            seat: typeof parsed.seat === 'string' ? parsed.seat : '',
+        };
+        lastSeatDraft = next;
+        return next;
+    } catch {
+        return lastSeatDraft;
+    }
+};
 
 /** Figma 5706-9118 — Signpost (Get directions); asset: figma-export-icons/Signpost.svg */
 function CuSeatSignpostIcon() {
@@ -62,6 +83,9 @@ interface SeatNavigateWidgetProps {
     hideRouteMeasureInPanel?: boolean;
     /** CU: ulkoinen "avaa paneeli varmasti näkyviin" -signaali */
     forceExpandSignal?: number;
+    /** Parent-level draft persistence so close/open keeps values reliably. */
+    initialDraft?: { section: string; row: string; seat: string };
+    onDraftChange?: (draft: { section: string; row: string; seat: string }) => void;
 }
 
 const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
@@ -74,6 +98,8 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
     navmeshBaking = false,
     hideRouteMeasureInPanel = false,
     forceExpandSignal = 0,
+    initialDraft,
+    onDraftChange,
 }) => {
     const isCu = variant === 'cu';
     /** CU-välilehdet: yksi valittu kerrallaan, päivittyy heti klikistä */
@@ -114,9 +140,9 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
 
     const [pos, setPos] = useState({ x: 80, y: 180 });
     const [dragging, setDragging] = useState(false);
-    const [section, setSection] = useState(lastSeatDraft.section);
-    const [row, setRow] = useState(lastSeatDraft.row);
-    const [seat, setSeat] = useState(lastSeatDraft.seat);
+    const [section, setSection] = useState(() => initialDraft?.section ?? loadSeatDraft().section);
+    const [row, setRow] = useState(() => initialDraft?.row ?? loadSeatDraft().row);
+    const [seat, setSeat] = useState(() => initialDraft?.seat ?? loadSeatDraft().seat);
     const [useWaypoints, setUseWaypoints] = useState(true);
     const dragStartRef = useRef({ mouseX: 0, mouseY: 0, posX: 0, posY: 0 });
     /** CU bottom sheet: suljetaan vasta kun ulosliuku on valmis */
@@ -227,9 +253,8 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
             }
             return;
         }
-        const colonIdx = activeSeatRouteId.indexOf(':');
-        const errSeat = colonIdx >= 0 ? activeSeatRouteId.slice(colonIdx + 1) : '';
-        if (!isComplete || formKey !== errSeat) {
+        // Error state: keep panel + error visible unless user clears fields.
+        if (!isComplete) {
             onSeatRouteDismiss();
         }
     }, [section, row, seat, effectiveRow, isComplete, activeSeatRouteId, onSeatRouteDismiss]);
@@ -252,7 +277,17 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
     // Keep current draft across unmount/remount (e.g. closing/reopening panel).
     useEffect(() => {
         lastSeatDraft = { section, row, seat };
+        if (typeof window === 'undefined') return;
+        try {
+            window.localStorage.setItem(SEAT_DRAFT_STORAGE_KEY, JSON.stringify(lastSeatDraft));
+        } catch {
+            // Ignore quota/privacy mode write failures.
+        }
     }, [section, row, seat]);
+
+    useEffect(() => {
+        onDraftChange?.({ section, row, seat });
+    }, [section, row, seat, onDraftChange]);
 
     useEffect(() => {
         if (!dragging) return;
@@ -440,10 +475,6 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
         if (!isComplete) return;
         if (isCu) armCuSeatBtnCooldown();
         onSeatNavigate(buildQuery());
-        if (isCu) {
-            // Collapse to peek after routing so the stream play button stays visible.
-            collapseCuSheetToPeek();
-        }
     };
 
     const fmt = (n: number) => (n < 10 ? n.toFixed(1) : Math.round(n).toString());
@@ -457,6 +488,16 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
     );
     const hasCrowdDelta = (routeMeasure?.distanceMetersCrowdDelta ?? 0) > 0.05 || (routeMeasure?.estimatedTimeSecondsCrowdDelta ?? 0) > 0.05;
     const hasSoundDelta = (routeMeasure?.distanceMetersSoundDelta ?? 0) > 0.05 || (routeMeasure?.estimatedTimeSecondsSoundDelta ?? 0) > 0.05;
+
+    useEffect(() => {
+        // In CU mode collapse only after route success is actually confirmed,
+        // not right after request dispatch (prevents disappearing panel on errors).
+        if (!isCu) return;
+        if (!hasValidRoute) return;
+        const routeConfirmed = Boolean(routeMeasure?.success) || Boolean(movingToSeatId);
+        if (!routeConfirmed) return;
+        collapseCuSheetToPeek();
+    }, [isCu, hasValidRoute, routeMeasure?.success, movingToSeatId, collapseCuSheetToPeek]);
 
     const inputStyle: React.CSSProperties = {
         width: '100%', padding: '8px 10px', borderRadius: 6,
@@ -475,13 +516,35 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
 
     const fieldWrapClass = isCu ? 'cu-seat-panel__field' : undefined;
     const fieldWrapStyle: React.CSSProperties = isCu ? {} : { flex: 1, minWidth: 0 };
+    const seatInputError =
+        !!activeSeatRouteId &&
+        (activeSeatRouteId.startsWith('not_found:') ||
+            activeSeatRouteId.startsWith('not_available:') ||
+            activeSeatRouteId.startsWith('unreachable:'));
+    const seatStatusText = !activeSeatRouteId
+        ? ''
+        : activeSeatRouteId.startsWith('not_found:')
+          ? `Seat ${activeSeatRouteId.replace('not_found:', '')} does not exist`
+          : activeSeatRouteId.startsWith('not_available:')
+            ? `Seat ${activeSeatRouteId.replace('not_available:', '')} is not available`
+            : activeSeatRouteId.startsWith('unreachable:')
+              ? isWheelchair
+                  ? `Seat ${activeSeatRouteId.replace('unreachable:', '')} is not available`
+                  : `Seat ${activeSeatRouteId.replace('unreachable:', '')} is unreachable — no walkable path found`
+              : activeSeatRouteId.includes(':')
+                ? 'Seat is not available'
+              : `Route to seat ${activeSeatRouteId}`;
 
     const bodyContent = (
                 <div className={bodyClass} style={bodyPad}>
                     <div className={fieldsRowClass} style={fieldsRowStyle}>
-                        <div className={fieldWrapClass} style={fieldWrapStyle}>
+                        <div
+                            className={isCu ? `cu-seat-panel__field${seatInputError ? ' cu-seat-panel__field--error' : ''}` : fieldWrapClass}
+                            style={fieldWrapStyle}
+                        >
                             <div className={isCu ? 'cu-seat-panel__field-label' : undefined} style={isCu ? undefined : labelStyle}>
                                 Section
+                                {isCu && seatInputError ? <span className="cu-seat-panel__field-error-mark" aria-hidden="true">!</span> : null}
                             </div>
                             <input
                                 type="text"
@@ -498,7 +561,7 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                                     if (e.key === 'Enter') handleGo();
                                 }}
                                 disabled={!!cuInteractLocked}
-                                className={isCu ? 'cu-seat-panel__input' : undefined}
+                                className={isCu ? `cu-seat-panel__input${seatInputError ? ' cu-seat-panel__input--error' : ''}` : undefined}
                                 style={isCu ? undefined : inputStyle}
                             />
                         </div>
@@ -523,9 +586,13 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                                 />
                             </div>
                         )}
-                        <div className={fieldWrapClass} style={fieldWrapStyle}>
+                        <div
+                            className={isCu ? `cu-seat-panel__field${seatInputError ? ' cu-seat-panel__field--error' : ''}` : fieldWrapClass}
+                            style={fieldWrapStyle}
+                        >
                             <div className={isCu ? 'cu-seat-panel__field-label' : undefined} style={isCu ? undefined : labelStyle}>
                                 Seat
+                                {isCu && seatInputError ? <span className="cu-seat-panel__field-error-mark" aria-hidden="true">!</span> : null}
                             </div>
                             <input
                                 type="text"
@@ -538,11 +605,16 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                                     if (e.key === 'Enter') handleGo();
                                 }}
                                 disabled={!!cuInteractLocked}
-                                className={isCu ? 'cu-seat-panel__input' : undefined}
+                                className={isCu ? `cu-seat-panel__input${seatInputError ? ' cu-seat-panel__input--error' : ''}` : undefined}
                                 style={isCu ? undefined : inputStyle}
                             />
                         </div>
                     </div>
+                    {isCu && activeSeatRouteId && activeSeatRouteId.includes(':') && (
+                        <div className="cu-seat-panel__status cu-seat-panel__status--error cu-seat-panel__status--inline">
+                            {seatStatusText}
+                        </div>
+                    )}
                     <div className={isCu ? 'cu-seat-panel__btn-row' : undefined} style={isCu ? undefined : { display: 'flex', gap: 8, marginBottom: 8 }}>
                         <button
                             type="button"
@@ -620,7 +692,7 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                             </button>
                         )}
                     </div>
-                    {activeSeatRouteId && !isCu && (
+                    {activeSeatRouteId && (!isCu || !seatInputError) && (
                         <div
                             className={
                                 isCu
@@ -637,13 +709,7 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                                       }
                             }
                         >
-                            {activeSeatRouteId.startsWith('not_found:')
-                                ? `Seat ${activeSeatRouteId.replace('not_found:', '')} does not exist`
-                                : activeSeatRouteId.startsWith('not_available:')
-                                  ? `Seat ${activeSeatRouteId.replace('not_available:', '')} is not available`
-                                  : activeSeatRouteId.startsWith('unreachable:')
-                                    ? `Seat ${activeSeatRouteId.replace('unreachable:', '')} is unreachable — no walkable path found`
-                                    : `Route to seat ${activeSeatRouteId}`}
+                            {seatStatusText}
                         </div>
                     )}
                     {hasMeasure && !hideRouteMeasureInPanel && (
@@ -910,6 +976,15 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                                         selectCuNavmeshTab('walking');
                                     }}
                                 >
+                                    <img
+                                        src={modeWalkIcon}
+                                        alt=""
+                                        className="cu-seat-panel__mode-tab-icon"
+                                        width={20}
+                                        height={20}
+                                        draggable={false}
+                                        aria-hidden={true}
+                                    />
                                     Standard
                                 </button>
                                 <button
@@ -926,6 +1001,15 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                                         selectCuNavmeshTab('wheelchair');
                                     }}
                                 >
+                                    <img
+                                        src={modeWheelchairIcon}
+                                        alt=""
+                                        className="cu-seat-panel__mode-tab-icon"
+                                        width={20}
+                                        height={20}
+                                        draggable={false}
+                                        aria-hidden={true}
+                                    />
                                     Wheelchair
                                 </button>
                             </div>

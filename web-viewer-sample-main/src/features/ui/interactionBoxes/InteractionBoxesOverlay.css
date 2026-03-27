@@ -194,6 +194,12 @@
   transform: scale(0.96);
 }
 
+.ibox-speech-bottom-speaker--playing {
+  background: var(--Lemon, #dcff7d);
+  border-color: rgba(53, 26, 132, 0.45);
+  color: var(--Dark-Purple, #351a84);
+}
+
 .ibox-speech-bottom-speaker-icon {
   width: 14px;
   height: 14px;
