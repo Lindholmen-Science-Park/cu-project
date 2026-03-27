@@ -3182,10 +3182,94 @@ over "World"
                 )
             }
         }
+
+        def Material "Scandinavium_Map_Screen"
+        {
+            token outputs:mdl:displacement.connect = </World/Looks/Scandinavium_Map_Screen/Shader.outputs:out>
+            token outputs:mdl:surface.connect = </World/Looks/Scandinavium_Map_Screen/Shader.outputs:out>
+            token outputs:mdl:volume.connect = </World/Looks/Scandinavium_Map_Screen/Shader.outputs:out>
+
+            def Shader "Shader"
+            {
+                uniform token info:implementationSource = "sourceAsset"
+                uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
+                uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
+                asset inputs:diffuse_texture = @../../Assets/Textures/scandinavium_map.jpg@ (
+                    colorSpace = "sRGB"
+                )
+                bool inputs:enable_emission = 1
+                asset inputs:emissive_color_texture = @../../Assets/Textures/scandinavium_map.jpg@ (
+                    colorSpace = "sRGB"
+                )
+                float inputs:emissive_intensity = 200
+                float2 inputs:texture_scale = (1, 2)
+                float2 inputs:texture_translate = (0.2, 0.25)
+                token outputs:out (
+                    renderType = "material"
+                )
+            }
+        }
     }
 
     over "Skandinavium"
     {
+        over "SC_Props"
+        {
+            over "PROPS_NULL"
+            {
+                over "SIGNS_NULL"
+                {
+                    over "P_Screen_Foyer000"
+                    {
+                        over "Section1" (
+                            prepend apiSchemas = ["MaterialBindingAPI"]
+                        )
+                        {
+                            rel material:binding = </World/Looks/Scandinavium_Map_Screen> (
+                                bindMaterialAs = "strongerThanDescendants"
+                            )
+                        }
+                    }
+
+                    over "P_Screen_Foyer001"
+                    {
+                        over "Section1" (
+                            prepend apiSchemas = ["MaterialBindingAPI"]
+                        )
+                        {
+                            rel material:binding = </World/Looks/Scandinavium_Map_Screen> (
+                                bindMaterialAs = "strongerThanDescendants"
+                            )
+                        }
+                    }
+
+                    over "P_Screen_Foyer002"
+                    {
+                        over "Section1" (
+                            prepend apiSchemas = ["MaterialBindingAPI"]
+                        )
+                        {
+                            rel material:binding = </World/Looks/Scandinavium_Map_Screen> (
+                                bindMaterialAs = "strongerThanDescendants"
+                            )
+                        }
+                    }
+
+                    over "P_Screen_Foyer003"
+                    {
+                        over "Section1" (
+                            prepend apiSchemas = ["MaterialBindingAPI"]
+                        )
+                        {
+                            rel material:binding = </World/Looks/Scandinavium_Map_Screen> (
+                                bindMaterialAs = "strongerThanDescendants"
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         over "SC_Glass_Facade_2_89" (
             prepend apiSchemas = ["MaterialBindingAPI"]
         )

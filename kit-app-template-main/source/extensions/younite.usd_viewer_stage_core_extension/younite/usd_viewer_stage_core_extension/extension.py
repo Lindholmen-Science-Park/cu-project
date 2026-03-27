@@ -85,7 +85,9 @@ class StageCoreExtension(omni.ext.IExt):
         self._camera = CameraService(self._stage_manager, teleport_service=self._teleport)
 
         # Core services (split out of this extension)
-        self._ui_stage_service = UiStageService(stage_manager=self._stage_manager, stage_readiness=stage_readiness)
+        self._ui_stage_service = UiStageService(
+            stage_manager=self._stage_manager, stage_readiness=stage_readiness, track_task_cb=self._track_task
+        )
         self._sky_control_service = SkyControlService(
             stage_manager=self._stage_manager, stage_readiness=stage_readiness, track_task_cb=self._track_task
         )
