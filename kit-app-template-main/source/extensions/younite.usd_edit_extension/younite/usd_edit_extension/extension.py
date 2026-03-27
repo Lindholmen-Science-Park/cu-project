@@ -14,10 +14,12 @@ class UsdEditExtension(omni.ext.IExt):
         from .edit_layer_manager import EditLayerManager
         from .vertex_edit_service import VertexEditService
         from .prim_transform_service import PrimTransformService
+        from .marker_service import MarkerService
 
         self._layer_mgr = EditLayerManager()
         self._vertex_svc = VertexEditService(self._layer_mgr)
         self._transform_svc = PrimTransformService(self._layer_mgr)
+        self._marker_svc = MarkerService(self._layer_mgr)
 
         try:
             import carb.eventdispatcher
@@ -34,6 +36,11 @@ class UsdEditExtension(omni.ext.IExt):
                 "usdEditVertexSelected",
                 "usdEditTransformUpdate",
                 "usdEditSaveStatus",
+                "usdEditSublayerList",
+                "usdEditMarkerCreated",
+                "usdEditMarkerList",
+                "usdEditMarkerSelected",
+                "usdEditMarkerRemoved",
             ])
 
             ed = carb.eventdispatcher.get_eventdispatcher()
@@ -71,6 +78,8 @@ class UsdEditExtension(omni.ext.IExt):
                     self._handle_vertex_pick(hit, wx, wy, wz, dispatch_to_events2)
                 elif intent == "usdEditTransform":
                     self._handle_transform_pick(hit, dispatch_to_events2)
+                elif intent == "usdEditMarker":
+                    self._handle_marker_pick(wx, wy, wz, dispatch_to_events2)
 
             # ── Vertex edit messages ─────────────────────────────
 
@@ -124,23 +133,66 @@ class UsdEditExtension(omni.ext.IExt):
                 if "error" not in result:
                     dispatch_to_events2("usdEditTransformUpdate", result)
 
+            # ── Marker messages ────────────────────────────────────
+
+            def _on_request_sublayers(evt):
+                sublayers = self._marker_svc.list_active_sublayers()
+                dispatch_to_events2("usdEditSublayerList", {"sublayers": sublayers})
+
+            def _on_arm_marker_placement(evt):
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                sublayer = str(payload.get("sublayerIdentifier") or "")
+                name = str(payload.get("markerName") or "")
+                if sublayer and name:
+                    self._marker_svc.arm_placement(sublayer, name)
+
+            def _on_show_markers(evt):
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                visible = payload.get("visible", False)
+                markers = self._marker_svc.show_markers(bool(visible))
+                dispatch_to_events2("usdEditMarkerList", {"markers": markers, "visible": bool(visible)})
+
+            def _on_nudge_marker_translate(evt):
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                result = self._marker_svc.nudge_marker_translate(
+                    float(payload.get("dx", 0)),
+                    float(payload.get("dy", 0)),
+                    float(payload.get("dz", 0)),
+                    edit_original=bool(payload.get("editOriginal", False)),
+                )
+                if "error" not in result:
+                    dispatch_to_events2("usdEditMarkerSelected", result)
+
+            def _on_remove_marker(evt):
+                result = self._marker_svc.remove_marker()
+                if "error" not in result:
+                    dispatch_to_events2("usdEditMarkerRemoved", result)
+                else:
+                    print(f"[usd_edit:marker] remove error: {result['error']}")
+
+            def _on_exit_marker_mode(evt):
+                """Clean up marker dots only (tab switch), no phase dispatch."""
+                self._marker_svc.exit_mode()
+
             # ── Mode exit ────────────────────────────────────────
 
             def _on_exit_edit_mode(evt):
                 self._vertex_svc.exit_edit_mode()
                 self._transform_svc.exit_transform_mode()
+                self._marker_svc.exit_mode()
                 dispatch_to_events2("usdEditStateUpdate", {"phase": "idle"})
 
             def _on_exit_vertex_dots(evt):
                 """Clean up vertex dots only (tab switch), no phase dispatch."""
                 self._vertex_svc.exit_edit_mode()
 
-            # ── Save / Reset (combined across both services) ─────
+            # ── Save / Reset (combined across all services) ──────
 
             def _on_save(evt):
                 v = self._vertex_svc.save_edits()
                 t = self._transform_svc.save_edits()
-                total = v + t
+                m = self._marker_svc.save_edits()
+                total = v + t + m
                 self._layer_mgr.save_layer()
                 msg = f"Saved {total} edit(s)" if total else "No unsaved edits"
                 print(f"[usd_edit] {msg}")
@@ -149,7 +201,8 @@ class UsdEditExtension(omni.ext.IExt):
             def _on_reset_session(evt):
                 v = self._vertex_svc.reset_session()
                 t = self._transform_svc.reset_session()
-                total = v + t
+                m = self._marker_svc.reset_session()
+                total = v + t + m
                 msg = f"Reset {total} session edit(s)" if total else "No session edits to reset"
                 print(f"[usd_edit] {msg}")
                 dispatch_to_events2("usdEditSaveStatus", {"status": "reset" if total else "nothing", "message": msg})
@@ -157,6 +210,7 @@ class UsdEditExtension(omni.ext.IExt):
             def _on_hard_reset(evt):
                 self._vertex_svc.reset_session()
                 self._transform_svc.reset_session()
+                self._marker_svc.reset_session()
                 self._layer_mgr.clear_layer()
                 dispatch_to_events2("usdEditSaveStatus", {"status": "hard_reset", "message": "All edits cleared"})
 
@@ -167,6 +221,12 @@ class UsdEditExtension(omni.ext.IExt):
             _observe("usdEdit.nudgeRotate", _on_nudge_rotate)
             _observe("usdEdit.exitEditMode", _on_exit_edit_mode)
             _observe("usdEdit.exitVertexDots", _on_exit_vertex_dots)
+            _observe("usdEdit.requestSublayers", _on_request_sublayers)
+            _observe("usdEdit.armMarkerPlacement", _on_arm_marker_placement)
+            _observe("usdEdit.showMarkers", _on_show_markers)
+            _observe("usdEdit.nudgeMarkerTranslate", _on_nudge_marker_translate)
+            _observe("usdEdit.removeMarker", _on_remove_marker)
+            _observe("usdEdit.exitMarkerMode", _on_exit_marker_mode)
             _observe("usdEdit.save", _on_save)
             _observe("usdEdit.resetSession", _on_reset_session)
             _observe("usdEdit.hardReset", _on_hard_reset)
@@ -237,6 +297,20 @@ class UsdEditExtension(omni.ext.IExt):
         dispatch("usdEditStateUpdate", {"phase": "primSelected"})
         dispatch("usdEditTransformUpdate", result)
 
+    def _handle_marker_pick(self, wx, wy, wz, dispatch):
+        if self._marker_svc.is_armed:
+            result = self._marker_svc.create_marker_at(wx, wy, wz)
+            if "error" in result:
+                dispatch("usdEditStateUpdate", {"phase": "error", "error": result["error"]})
+                return
+            dispatch("usdEditMarkerCreated", result)
+            dispatch("usdEditStateUpdate", {"phase": "markerCreated"})
+        elif self._marker_svc._show_active:
+            result = self._marker_svc.select_nearest_marker(wx, wy, wz)
+            if "error" not in result:
+                dispatch("usdEditMarkerSelected", result)
+                dispatch("usdEditStateUpdate", {"phase": "markerSelected"})
+
     # ── Prim ancestry helpers ────────────────────────────────────────
 
     def _find_mesh_ancestor(self, prim_path: str):
@@ -282,8 +356,11 @@ class UsdEditExtension(omni.ext.IExt):
             self._vertex_svc.exit_edit_mode()
         if getattr(self, "_transform_svc", None):
             self._transform_svc.exit_transform_mode()
+        if getattr(self, "_marker_svc", None):
+            self._marker_svc.exit_mode()
         if getattr(self, "_subs", None) is not None:
             self._subs.clear()
         self._vertex_svc = None
         self._transform_svc = None
+        self._marker_svc = None
         self._layer_mgr = None

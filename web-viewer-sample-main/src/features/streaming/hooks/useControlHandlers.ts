@@ -32,13 +32,21 @@ export function useControlHandlers() {
     const [nextClickPlacesCamera, setNextClickPlacesCamera] = useState(false);
 
     const [usdEditMode, setUsdEditMode] = useState(false);
-    const [usdEditSubMode, setUsdEditSubMode] = useState<'transform' | 'vertices'>('transform');
-    const [usdEditPhase, setUsdEditPhase] = useState<'idle' | 'selectMesh' | 'selectVertex' | 'selectPrim' | 'primSelected'>('idle');
+    const [usdEditSubMode, setUsdEditSubMode] = useState<'transform' | 'vertices' | 'markers'>('transform');
+    const [usdEditPhase, setUsdEditPhase] = useState<'idle' | 'selectMesh' | 'selectVertex' | 'selectPrim' | 'primSelected' | 'markerCreated' | 'markerSelected'>('idle');
     const [selectedVertexInfo, setSelectedVertexInfo] = useState<{ index: number; x: number; y: number; z: number } | null>(null);
     const [editingMeshPath, setEditingMeshPath] = useState<string | null>(null);
     const [editingVertexCount, setEditingVertexCount] = useState(0);
     const [usdEditSaveStatus, setUsdEditSaveStatus] = useState<{ status: string; message?: string } | null>(null);
     const [transformInfo, setTransformInfo] = useState<{ primPath: string; primName: string; x: number; y: number; z: number; rotX: number; rotY: number; rotZ: number } | null>(null);
+
+    const [sublayerList, setSublayerList] = useState<{ identifier: string; displayName: string }[]>([]);
+    const [selectedSublayer, setSelectedSublayer] = useState<string>('');
+    const [markerName, setMarkerName] = useState('');
+    const [showMarkers, setShowMarkers] = useState(false);
+    const [markerPlacementArmed, setMarkerPlacementArmed] = useState(false);
+    const [selectedMarkerInfo, setSelectedMarkerInfo] = useState<{ primPath: string; primName: string; x: number; y: number; z: number; layerDisplayName?: string } | null>(null);
+    const [editOriginalLayer, setEditOriginalLayer] = useState(false);
 
     const handleControlModeChange = useCallback((mode: ControlMode) => {
         if (mode === controlMode) return;
@@ -148,30 +156,43 @@ export function useControlHandlers() {
         const newState = !usdEditMode;
         setUsdEditMode(newState);
         if (newState) {
-            setUsdEditPhase(usdEditSubMode === 'vertices' ? 'selectMesh' : 'selectPrim');
+            if (usdEditSubMode === 'vertices') setUsdEditPhase('selectMesh');
+            else if (usdEditSubMode === 'markers') {
+                setUsdEditPhase('idle');
+                sendMessage('usdEdit.requestSublayers', {});
+            } else setUsdEditPhase('selectPrim');
         } else {
             setUsdEditPhase('idle');
             setSelectedVertexInfo(null);
             setEditingMeshPath(null);
             setEditingVertexCount(0);
             setTransformInfo(null);
+            setSelectedMarkerInfo(null);
+            setMarkerPlacementArmed(false);
             sendMessage('usdEdit.exitEditMode', {});
         }
     }, [usdEditMode, usdEditSubMode]);
 
-    const handleUsdEditSubModeChange = useCallback((mode: 'transform' | 'vertices') => {
+    const handleUsdEditSubModeChange = useCallback((mode: 'transform' | 'vertices' | 'markers') => {
         if (mode === usdEditSubMode) return;
-        // Clean up Kit-side state without dispatching "idle" back
-        // (vertex dots are cleaned up on next enter_mesh_edit; transform has no visual state)
         if (usdEditSubMode === 'vertices') {
             sendMessage('usdEdit.exitVertexDots', {});
+        }
+        if (usdEditSubMode === 'markers') {
+            sendMessage('usdEdit.exitMarkerMode', {});
+            setMarkerPlacementArmed(false);
+            setSelectedMarkerInfo(null);
         }
         setUsdEditSubMode(mode);
         setSelectedVertexInfo(null);
         setEditingMeshPath(null);
         setEditingVertexCount(0);
         setTransformInfo(null);
-        setUsdEditPhase(mode === 'vertices' ? 'selectMesh' : 'selectPrim');
+        if (mode === 'vertices') setUsdEditPhase('selectMesh');
+        else if (mode === 'markers') {
+            setUsdEditPhase('idle');
+            sendMessage('usdEdit.requestSublayers', {});
+        } else setUsdEditPhase('selectPrim');
     }, [usdEditSubMode]);
 
     const handleVertexEditNudge = useCallback((dx: number, dy: number, dz: number) => {
@@ -189,6 +210,30 @@ export function useControlHandlers() {
         sendMessage('usdEdit.nudgeRotate', { dx, dy, dz });
     }, []);
 
+    const handleArmMarkerPlacement = useCallback(() => {
+        if (!selectedSublayer || !markerName.trim()) return;
+        sendMessage('usdEdit.armMarkerPlacement', {
+            sublayerIdentifier: selectedSublayer,
+            markerName: markerName.trim(),
+        });
+        setMarkerPlacementArmed(true);
+    }, [selectedSublayer, markerName]);
+
+    const handleShowMarkersToggle = useCallback(() => {
+        const newState = !showMarkers;
+        setShowMarkers(newState);
+        if (!newState) setSelectedMarkerInfo(null);
+        sendMessage('usdEdit.showMarkers', { visible: newState });
+    }, [showMarkers]);
+
+    const handleMarkerNudgeTranslate = useCallback((dx: number, dy: number, dz: number) => {
+        sendMessage('usdEdit.nudgeMarkerTranslate', { dx, dy, dz, editOriginal: editOriginalLayer });
+    }, [editOriginalLayer]);
+
+    const handleRemoveMarker = useCallback(() => {
+        sendMessage('usdEdit.removeMarker', {});
+    }, []);
+
     const handleUsdEditSave = useCallback(() => {
         sendMessage('usdEdit.save', {});
     }, []);
@@ -197,12 +242,14 @@ export function useControlHandlers() {
         sendMessage('usdEdit.resetSession', {});
         setSelectedVertexInfo(null);
         setTransformInfo(null);
+        setSelectedMarkerInfo(null);
     }, []);
 
     const handleUsdEditHardReset = useCallback(() => {
         sendMessage('usdEdit.hardReset', {});
         setSelectedVertexInfo(null);
         setTransformInfo(null);
+        setSelectedMarkerInfo(null);
     }, []);
 
     const handlePlayVideo = useCallback((video?: VideoConfig) => {
@@ -259,6 +306,13 @@ export function useControlHandlers() {
         editingMeshPath, setEditingMeshPath,
         editingVertexCount, setEditingVertexCount,
         transformInfo, setTransformInfo,
+        sublayerList, setSublayerList,
+        selectedSublayer, setSelectedSublayer,
+        markerName, setMarkerName,
+        showMarkers, setShowMarkers,
+        markerPlacementArmed, setMarkerPlacementArmed,
+        selectedMarkerInfo, setSelectedMarkerInfo,
+        editOriginalLayer, setEditOriginalLayer,
         // Handlers
         handleControlModeChange,
         handleMarkerPlacementToggle, handleIncidentPlacementToggle,
@@ -274,6 +328,7 @@ export function useControlHandlers() {
         handlePlayVideo, handleVideoClose, handleVideoComplete,
         handleUsdEditToggle, handleUsdEditSubModeChange,
         handleVertexEditNudge, handleTransformNudgeTranslate, handleTransformNudgeRotate,
+        handleArmMarkerPlacement, handleShowMarkersToggle, handleMarkerNudgeTranslate, handleRemoveMarker,
         handleUsdEditSave, handleUsdEditResetSession, handleUsdEditHardReset,
         usdEditSaveStatus, setUsdEditSaveStatus,
         cleanupTimers,

@@ -61,12 +61,15 @@ export interface EventStateSetters {
     setCurrentCamera: React.Dispatch<React.SetStateAction<import('../../ui/UIControls').CameraType>>;
     setSeatArrivalCelebrationVisible: React.Dispatch<React.SetStateAction<boolean>>;
     seatArrivalCelebrationTimerRef: React.MutableRefObject<number | null>;
-    setUsdEditPhase?: React.Dispatch<React.SetStateAction<'idle' | 'selectMesh' | 'selectVertex' | 'selectPrim' | 'primSelected'>>;
+    setUsdEditPhase?: React.Dispatch<React.SetStateAction<'idle' | 'selectMesh' | 'selectVertex' | 'selectPrim' | 'primSelected' | 'markerCreated' | 'markerSelected'>>;
     setSelectedVertexInfo?: React.Dispatch<React.SetStateAction<{ index: number; x: number; y: number; z: number } | null>>;
     setEditingMeshPath?: React.Dispatch<React.SetStateAction<string | null>>;
     setEditingVertexCount?: React.Dispatch<React.SetStateAction<number>>;
     setTransformInfo?: React.Dispatch<React.SetStateAction<{ primPath: string; primName: string; x: number; y: number; z: number; rotX: number; rotY: number; rotZ: number } | null>>;
     setUsdEditSaveStatus?: React.Dispatch<React.SetStateAction<{ status: string; message?: string } | null>>;
+    setSublayerList?: React.Dispatch<React.SetStateAction<{ identifier: string; displayName: string }[]>>;
+    setMarkerPlacementArmed?: React.Dispatch<React.SetStateAction<boolean>>;
+    setSelectedMarkerInfo?: React.Dispatch<React.SetStateAction<{ primPath: string; primName: string; x: number; y: number; z: number; layerDisplayName?: string } | null>>;
 }
 
 export function useCustomEventHandler(setters: EventStateSetters) {
@@ -105,6 +108,9 @@ export function useCustomEventHandler(setters: EventStateSetters) {
         setEditingVertexCount,
         setTransformInfo,
         setUsdEditSaveStatus,
+        setSublayerList,
+        setMarkerPlacementArmed,
+        setSelectedMarkerInfo,
     } = setters;
 
     const customEventHandlersRef = useRef<Array<(event: any) => void>>([]);
@@ -702,12 +708,18 @@ export function useCustomEventHandler(setters: EventStateSetters) {
                 setSelectedVertexInfo?.(null);
             } else if (phase === 'primSelected') {
                 setUsdEditPhase?.('primSelected');
+            } else if (phase === 'markerCreated') {
+                setUsdEditPhase?.('markerCreated');
+                setMarkerPlacementArmed?.(false);
+            } else if (phase === 'markerSelected') {
+                setUsdEditPhase?.('markerSelected');
             } else if (phase === 'idle' || phase === 'error') {
                 setUsdEditPhase?.('idle');
                 setEditingMeshPath?.(null);
                 setEditingVertexCount?.(0);
                 setSelectedVertexInfo?.(null);
                 setTransformInfo?.(null);
+                setSelectedMarkerInfo?.(null);
             }
         }
 
@@ -743,6 +755,43 @@ export function useCustomEventHandler(setters: EventStateSetters) {
                 status: String(p.status || ''),
                 message: p.message ? String(p.message) : undefined,
             });
+        }
+
+        if (event.event_type === 'usdEditSublayerList') {
+            const p = event.payload || {};
+            const sublayers = Array.isArray(p.sublayers) ? p.sublayers.map((s: any) => ({
+                identifier: String(s.identifier || ''),
+                displayName: String(s.displayName || ''),
+            })) : [];
+            setSublayerList?.(sublayers);
+        }
+
+        if (event.event_type === 'usdEditMarkerCreated') {
+            setMarkerPlacementArmed?.(false);
+            setUsdEditPhase?.('markerCreated');
+        }
+
+        if (event.event_type === 'usdEditMarkerSelected') {
+            const p = event.payload || {};
+            setSelectedMarkerInfo?.({
+                primPath: String(p.primPath || ''),
+                primName: String(p.primName || ''),
+                x: Number(p.x) || 0,
+                y: Number(p.y) || 0,
+                z: Number(p.z) || 0,
+                layerDisplayName: p.layerDisplayName ? String(p.layerDisplayName) : undefined,
+            });
+            setUsdEditPhase?.('markerSelected');
+        }
+
+        if (event.event_type === 'usdEditMarkerRemoved') {
+            const p = event.payload || {};
+            setSelectedMarkerInfo?.(null);
+            setUsdEditPhase?.('idle');
+            const name = String(p.primName || 'Marker');
+            const layer = p.layerDisplayName ? String(p.layerDisplayName) : '';
+            const msg = layer ? `Removed "${name}" from ${layer}` : `Removed "${name}"`;
+            setUsdEditSaveStatus?.({ status: 'removed', message: msg });
         }
 
         // Spatial trigger fired (Kit -> web)
@@ -813,6 +862,9 @@ export function useCustomEventHandler(setters: EventStateSetters) {
         setEditingVertexCount,
         setTransformInfo,
         setUsdEditSaveStatus,
+        setSublayerList,
+        setMarkerPlacementArmed,
+        setSelectedMarkerInfo,
     ]);
 
     /** Register a child event handler (e.g. ChatWidget). Deduped by identity. */

@@ -1,13 +1,20 @@
 import React, { useEffect, useState } from 'react';
 
-type SubMode = 'transform' | 'vertices';
-type Phase = 'idle' | 'selectMesh' | 'selectVertex' | 'selectPrim' | 'primSelected';
+type SubMode = 'transform' | 'vertices' | 'markers';
+type Phase = 'idle' | 'selectMesh' | 'selectVertex' | 'selectPrim' | 'primSelected' | 'markerCreated' | 'markerSelected';
 
 interface TransformInfo {
     primPath: string;
     primName: string;
     x: number; y: number; z: number;
     rotX: number; rotY: number; rotZ: number;
+}
+
+interface MarkerInfo {
+    primPath: string;
+    primName: string;
+    x: number; y: number; z: number;
+    layerDisplayName?: string;
 }
 
 interface UsdEditPanelProps {
@@ -26,6 +33,20 @@ interface UsdEditPanelProps {
     onResetSession: () => void;
     onHardReset: () => void;
     onExit: () => void;
+    sublayerList?: { identifier: string; displayName: string }[];
+    selectedSublayer?: string;
+    onSelectedSublayerChange?: (identifier: string) => void;
+    markerName?: string;
+    onMarkerNameChange?: (name: string) => void;
+    showMarkers?: boolean;
+    onShowMarkersToggle?: () => void;
+    markerPlacementArmed?: boolean;
+    onArmMarkerPlacement?: () => void;
+    selectedMarkerInfo?: MarkerInfo | null;
+    onMarkerNudgeTranslate?: (dx: number, dy: number, dz: number) => void;
+    editOriginalLayer?: boolean;
+    onEditOriginalLayerChange?: (value: boolean) => void;
+    onRemoveMarker?: () => void;
 }
 
 const POS_STEP = 1.0;
@@ -97,14 +118,41 @@ const AxisRow: React.FC<{
 
 // ── Main panel ──────────────────────────────────────────────────
 
+const selectStyle: React.CSSProperties = {
+    width: '100%', padding: '6px 8px', fontSize: 12, fontFamily: 'system-ui, sans-serif',
+    backgroundColor: '#1e1e1e', color: '#fff',
+    border: '1px solid rgba(255,255,255,0.2)', borderRadius: 6,
+    outline: 'none', marginBottom: 8,
+};
+
+const optionStyle: React.CSSProperties = {
+    backgroundColor: '#1e1e1e', color: '#fff',
+};
+
+const inputStyle: React.CSSProperties = {
+    ...selectStyle, marginBottom: 8,
+};
+
+const checkboxRowStyle: React.CSSProperties = {
+    display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, cursor: 'pointer',
+};
+
 const UsdEditPanel: React.FC<UsdEditPanelProps> = ({
     subMode, phase, onSubModeChange,
     meshPath, vertexCount = 0, selectedVertex,
     transformInfo, saveStatus,
     onVertexNudge, onTranslateNudge, onRotateNudge,
     onSave, onResetSession, onHardReset, onExit,
+    sublayerList = [], selectedSublayer = '', onSelectedSublayerChange,
+    markerName = '', onMarkerNameChange,
+    showMarkers = false, onShowMarkersToggle,
+    markerPlacementArmed = false, onArmMarkerPlacement,
+    selectedMarkerInfo, onMarkerNudgeTranslate,
+    editOriginalLayer = false, onEditOriginalLayerChange,
+    onRemoveMarker,
 }) => {
     const [statusMessage, setStatusMessage] = useState<string | null>(null);
+    const [confirmingRemove, setConfirmingRemove] = useState(false);
 
     useEffect(() => {
         if (saveStatus?.message) {
@@ -113,6 +161,14 @@ const UsdEditPanel: React.FC<UsdEditPanelProps> = ({
             return () => window.clearTimeout(timer);
         }
     }, [saveStatus]);
+
+    useEffect(() => { setConfirmingRemove(false); }, [selectedMarkerInfo?.primPath]);
+
+    useEffect(() => {
+        if (!confirmingRemove) return;
+        const timer = window.setTimeout(() => setConfirmingRemove(false), 4000);
+        return () => window.clearTimeout(timer);
+    }, [confirmingRemove]);
 
     return (
         <div style={panelStyle}>
@@ -126,6 +182,7 @@ const UsdEditPanel: React.FC<UsdEditPanelProps> = ({
             <div style={tabContainerStyle}>
                 <button style={tabStyle(subMode === 'transform')} onClick={() => onSubModeChange('transform')}>Transform</button>
                 <button style={tabStyle(subMode === 'vertices')} onClick={() => onSubModeChange('vertices')}>Vertices</button>
+                <button style={tabStyle(subMode === 'markers')} onClick={() => onSubModeChange('markers')}>Markers</button>
             </div>
 
             {/* ── Transform mode ── */}
@@ -184,6 +241,126 @@ const UsdEditPanel: React.FC<UsdEditPanelProps> = ({
                                 </div>
                             )}
                         </>
+                    )}
+                </>
+            )}
+
+            {/* ── Markers mode ── */}
+            {subMode === 'markers' && (
+                <>
+                    <div style={{ marginBottom: 6, fontSize: 11, color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase', letterSpacing: 1 }}>Create Marker</div>
+
+                    <select
+                        style={selectStyle}
+                        value={selectedSublayer}
+                        onChange={(e) => onSelectedSublayerChange?.(e.target.value)}
+                    >
+                        <option value="" style={optionStyle}>Select sublayer...</option>
+                        {sublayerList.map((s) => (
+                            <option key={s.identifier} value={s.identifier} style={optionStyle}>{s.displayName}</option>
+                        ))}
+                    </select>
+
+                    <input
+                        type="text"
+                        style={inputStyle}
+                        placeholder="Marker name"
+                        value={markerName}
+                        onChange={(e) => onMarkerNameChange?.(e.target.value)}
+                    />
+
+                    <button
+                        style={{
+                            ...btnBase, width: '100%', padding: '8px 0', textAlign: 'center', marginBottom: 10,
+                            backgroundColor: markerPlacementArmed
+                                ? 'rgba(255,180,30,0.6)'
+                                : 'rgba(50,160,80,0.6)',
+                            border: markerPlacementArmed
+                                ? '1px solid rgba(255,200,50,0.7)'
+                                : '1px solid rgba(80,200,110,0.5)',
+                        }}
+                        onClick={onArmMarkerPlacement}
+                        disabled={!selectedSublayer || !markerName.trim()}
+                    >
+                        {markerPlacementArmed ? 'Click scene to place...' : 'Place Marker'}
+                    </button>
+
+                    {phase === 'markerCreated' && (
+                        <div style={{ marginBottom: 8, padding: '6px 10px', backgroundColor: 'rgba(50,200,80,0.15)', borderRadius: 6, fontSize: 12, color: 'rgba(255,255,255,0.85)', textAlign: 'center' }}>
+                            Marker created
+                        </div>
+                    )}
+
+                    <div style={dividerStyle} />
+
+                    <label style={checkboxRowStyle} onClick={onShowMarkersToggle}>
+                        <input
+                            type="checkbox"
+                            checked={showMarkers}
+                            onChange={() => {}}
+                            style={{ accentColor: '#6bb8ff', width: 16, height: 16 }}
+                        />
+                        <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.85)' }}>Show Markers</span>
+                    </label>
+
+                    {selectedMarkerInfo && (
+                        <div>
+                            <div style={{ marginBottom: 4, color: 'rgba(255,255,255,0.7)' }}>
+                                <strong style={{ color: '#6bb8ff' }}>{selectedMarkerInfo.primName}</strong>
+                            </div>
+                            {selectedMarkerInfo.layerDisplayName && (
+                                <div style={{ marginBottom: 8, fontSize: 11, color: 'rgba(255,255,255,0.45)' }}>
+                                    Layer: <span style={{ color: 'rgba(255,255,255,0.7)' }}>{selectedMarkerInfo.layerDisplayName}</span>
+                                </div>
+                            )}
+
+                            <label style={{ ...checkboxRowStyle, marginBottom: 10 }} onClick={() => onEditOriginalLayerChange?.(!editOriginalLayer)}>
+                                <input
+                                    type="checkbox"
+                                    checked={editOriginalLayer}
+                                    onChange={() => {}}
+                                    style={{ accentColor: '#ff9944', width: 16, height: 16 }}
+                                />
+                                <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.85)' }}>
+                                    Edit original layer
+                                </span>
+                            </label>
+                            <div style={{ marginBottom: 4, fontSize: 10, color: editOriginalLayer ? 'rgba(255,160,50,0.8)' : 'rgba(255,255,255,0.35)', fontStyle: 'italic' }}>
+                                {editOriginalLayer
+                                    ? `Saving to ${selectedMarkerInfo.layerDisplayName || 'original layer'}`
+                                    : 'Saving to usd_edits (session)'}
+                            </div>
+
+                            <div style={{ marginTop: 6, marginBottom: 6, fontSize: 11, color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase', letterSpacing: 1 }}>Position</div>
+                            <AxisRow axis="x" value={selectedMarkerInfo.x} smallStep={POS_STEP} largeStep={POS_LARGE} onNudge={onMarkerNudgeTranslate ?? (() => {})} />
+                            <AxisRow axis="y" value={selectedMarkerInfo.y} smallStep={POS_STEP} largeStep={POS_LARGE} onNudge={onMarkerNudgeTranslate ?? (() => {})} />
+                            <AxisRow axis="z" value={selectedMarkerInfo.z} smallStep={POS_STEP} largeStep={POS_LARGE} onNudge={onMarkerNudgeTranslate ?? (() => {})} />
+
+                            <div style={{ marginTop: 10 }}>
+                                <button
+                                    style={{
+                                        ...btnBase, width: '100%', padding: '7px 0', fontSize: 12, textAlign: 'center',
+                                        backgroundColor: confirmingRemove ? 'rgba(220,50,50,0.7)' : 'rgba(180,50,50,0.4)',
+                                        border: confirmingRemove ? '1px solid rgba(255,80,80,0.8)' : '1px solid rgba(220,70,70,0.4)',
+                                    }}
+                                    onClick={() => {
+                                        if (confirmingRemove) {
+                                            onRemoveMarker?.();
+                                            setConfirmingRemove(false);
+                                        } else {
+                                            setConfirmingRemove(true);
+                                        }
+                                    }}
+                                >
+                                    {confirmingRemove ? 'Click again to confirm removal' : 'Remove Marker'}
+                                </button>
+                                {confirmingRemove && (
+                                    <div style={{ marginTop: 4, fontSize: 10, color: 'rgba(255,100,100,0.8)', textAlign: 'center' }}>
+                                        This will delete from {selectedMarkerInfo.layerDisplayName || 'its layer'}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
                     )}
                 </>
             )}

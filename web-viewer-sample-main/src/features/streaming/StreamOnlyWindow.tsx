@@ -309,6 +309,9 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         setEditingVertexCount: ctrl.setEditingVertexCount,
         setTransformInfo: ctrl.setTransformInfo,
         setUsdEditSaveStatus: ctrl.setUsdEditSaveStatus,
+        setSublayerList: ctrl.setSublayerList,
+        setMarkerPlacementArmed: ctrl.setMarkerPlacementArmed,
+        setSelectedMarkerInfo: ctrl.setSelectedMarkerInfo,
     });
 
     // Combined event handler (own + scene + child-registered handlers)
@@ -894,6 +897,20 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                                 onResetSession={ctrl.handleUsdEditResetSession}
                                 onHardReset={ctrl.handleUsdEditHardReset}
                                 onExit={ctrl.handleUsdEditToggle}
+                                sublayerList={ctrl.sublayerList}
+                                selectedSublayer={ctrl.selectedSublayer}
+                                onSelectedSublayerChange={ctrl.setSelectedSublayer}
+                                markerName={ctrl.markerName}
+                                onMarkerNameChange={ctrl.setMarkerName}
+                                showMarkers={ctrl.showMarkers}
+                                onShowMarkersToggle={ctrl.handleShowMarkersToggle}
+                                markerPlacementArmed={ctrl.markerPlacementArmed}
+                                onArmMarkerPlacement={ctrl.handleArmMarkerPlacement}
+                                selectedMarkerInfo={ctrl.selectedMarkerInfo}
+                                onMarkerNudgeTranslate={ctrl.handleMarkerNudgeTranslate}
+                                editOriginalLayer={ctrl.editOriginalLayer}
+                                onEditOriginalLayerChange={ctrl.setEditOriginalLayer}
+                                onRemoveMarker={ctrl.handleRemoveMarker}
                             />
                         )}
                     </>
@@ -965,7 +982,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     }
                     seatArrivalCelebrationVisible={seatArrivalCelebrationVisible}
                     invertTouchLook={invertTouchLook}
-                    usdEditIntent={ctrl.usdEditMode ? (ctrl.usdEditSubMode === 'vertices' ? 'vertexEdit' : 'usdEditTransform') : null}
+                    usdEditIntent={ctrl.usdEditMode ? (ctrl.usdEditSubMode === 'vertices' ? 'vertexEdit' : ctrl.usdEditSubMode === 'markers' ? 'usdEditMarker' : 'usdEditTransform') : null}
                 />
 
                 {/* CU-mode: top-right — tai istuinreitin kortissa (portal #stream-seat-nav-cu-controls-root) */}
