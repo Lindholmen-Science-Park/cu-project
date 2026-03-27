@@ -1,0 +1,130 @@
+---
+description: USD editing extension — dev-mode vertex nudging, prim transform (move/rotate), persistent edit sublayer, session/hard reset
+globs:
+  - kit-app-template-main/source/extensions/younite.usd_edit_extension/**
+  - web-viewer-sample-main/src/features/ui/UsdEditPanel.tsx
+  - web-viewer-sample-main/src/features/streaming/AppStream.tsx
+  - web-viewer-sample-main/src/features/streaming/hooks/useControlHandlers.ts
+  - web-viewer-sample-main/src/features/streaming/hooks/useCustomEventHandler.ts
+  - web-viewer-sample-main/src/features/streaming/StreamOnlyWindow.tsx
+  - web-viewer-sample-main/src/features/ui/UIControls.tsx
+---
+
+# USD Editing Extension
+
+Lightweight "super-admin" mode for making small geometry and transform adjustments to the scene through the streaming web UI without opening Composer. Edits are written to a dedicated sublayer (`usd_edits.usda`) so original scene files are never modified.
+
+**Dev-only** — loaded in `younite.usd_viewer_streaming_dev.kit` (order 1200).
+
+## Architecture
+
+```
+Extension:   younite.usd_edit_extension
+Dependencies: younite.picking_extension, younite.messaging_core_extension, omni.usd
+
+Kit-side modules:
+  extension.py             – orchestrator, event wiring, pick dispatch
+  edit_layer_manager.py    – persistent sublayer create/load/save/clear
+  vertex_edit_service.py   – mesh vertex read, PointInstancer dots, nudge
+  prim_transform_service.py – prim translate/rotate via session layer
+
+Web-side:
+  UsdEditPanel.tsx         – floating panel with Transform / Vertices tabs
+  useControlHandlers.ts    – state + message dispatch (usdEdit.*)
+  useCustomEventHandler.ts – incoming event routing
+  AppStream.tsx            – pick intent routing
+  StreamOnlyWindow.tsx     – panel mounting gate
+  UIControls.tsx           – hamburger menu toggle
+```
+
+## Sub-modes
+
+The panel exposes two tabs:
+
+| Tab | Intent string | Kit handler | Purpose |
+|---|---|---|---|
+| **Transform** | `usdEditTransform` | `_handle_transform_pick` → `PrimTransformService` | Move / rotate whole prims |
+| **Vertices** | `vertexEdit` | `_handle_vertex_pick` → `VertexEditService` | Nudge individual mesh vertices |
+
+The intent string is attached to `younite.pick.request` so the picking extension routes the result back with the correct context.
+
+## Interaction flow
+
+### Transform mode
+1. User toggles "USD Editing" from dev hamburger menu (default sub-mode).
+2. Click on any prim → Kit walks ancestors via `_find_xformable_ancestor` (stops at `/World`).
+3. `PrimTransformService.select_prim` reads current `xformOp:translate` and `xformOp:rotateXYZ` (or variant).
+4. Panel shows position XYZ + rotation XYZ with ±1/±10 (position) and ±5°/±45° (rotation) nudge buttons.
+5. Each nudge sends `usdEdit.nudgeTranslate` or `usdEdit.nudgeRotate` → applies delta on session layer → dispatches `usdEditTransformUpdate` with new values.
+
+### Vertices mode
+1. User switches to Vertices tab.
+2. Click on geometry → Kit walks ancestors via `_find_mesh_ancestor` to find a `UsdGeom.Mesh`.
+3. `VertexEditService.enter_mesh_edit` reads all mesh points, computes world positions via `XformCache`, creates a `UsdGeom.PointInstancer` under `/World/VertexEditDots` on the session layer (blue dots = normal, red dot = selected).
+4. Next click selects the nearest dot → panel shows vertex index and XYZ nudge controls.
+5. Nudge writes updated `points` attribute on session layer; PointInstancer positions update in sync.
+
+## Edit sublayer (`usd_edits.usda`)
+
+`EditLayerManager` manages a single file `usd_edits.usda` next to the root scene USD:
+
+- **`ensure_edit_layer()`** — find-or-create; inserts as the strongest sublayer (`subLayerPaths[0]`).
+- **Auto-load** — on startup, a deferred-init observer checks for an existing file and loads it.
+- **Save** — copies session-layer overrides (points / xformOps) into the edit layer, then removes the session-layer opinion so composed state comes from the sublayer.
+- **Reset Session** — removes session-layer overrides only, restoring values from the edit sublayer or original files. Vertex dots are refreshed to match the reverted positions.
+- **Hard Reset** — clears the entire edit layer (`Layer.Clear()`) and removes session overrides.
+
+## Events (Kit → web)
+
+| Event | Payload | When |
+|---|---|---|
+| `usdEditStateUpdate` | `{ phase }` — `meshSelected`, `primSelected`, `idle`, `error` | Mode/selection changes |
+| `usdEditVertexSelected` | `{ vertexIndex, x, y, z, distance }` | Vertex selected or nudged |
+| `usdEditTransformUpdate` | `{ primPath, primName, x, y, z, rotX, rotY, rotZ }` | Prim selected or nudged |
+| `usdEditSaveStatus` | `{ status, message }` — `saved`, `reset`, `hard_reset`, `nothing` | After save/reset actions |
+
+## Messages (web → Kit)
+
+| Message | Payload | Purpose |
+|---|---|---|
+| `usdEdit.moveVertex` | `{ vertexIndex, dx, dy, dz }` | Nudge vertex by delta |
+| `usdEdit.setVertex` | `{ vertexIndex, x, y, z }` | Set vertex absolute position |
+| `usdEdit.nudgeTranslate` | `{ dx, dy, dz }` | Nudge prim position |
+| `usdEdit.nudgeRotate` | `{ dx, dy, dz }` | Nudge prim rotation (degrees) |
+| `usdEdit.save` | `{}` | Persist session edits to sublayer |
+| `usdEdit.resetSession` | `{}` | Revert session-only edits |
+| `usdEdit.hardReset` | `{}` | Clear entire edit sublayer |
+| `usdEdit.exitEditMode` | `{}` | Full exit (clears dots + dispatches idle) |
+| `usdEdit.exitVertexDots` | `{}` | Clean up dots only (tab switch, no idle dispatch) |
+
+## Key implementation details
+
+### Lazy `pxr` imports
+All `from pxr import ...` statements are inside methods (not at module level) to avoid silent import failures that prevent extension startup.
+
+### Session-layer editing pattern
+All transient edits use `Usd.EditContext(stage, Usd.EditTarget(session_layer))`. Saving copies to the edit sublayer and removes the session opinion via `prim.RemoveProperty(attr_name)`.
+
+### PointInstancer dots
+- Two prototypes: `NormalDot` (blue, radius 3) and `SelectedDot` (red, radius 5) with `UsdPreviewSurface` materials.
+- Positions are world-space (transformed via `XformCache`).
+- Cleanup uses `stage.RemovePrim(VERTEX_DOTS_ROOT)` within session-layer context.
+- After `reset_session`, dots are rebuilt from the reverted mesh points so they don't stay stale.
+
+### Tab-switch cleanup
+Switching from Vertices → Transform sends `usdEdit.exitVertexDots` (cleans up dots without dispatching `idle` phase), avoiding a race condition where a Kit-dispatched `idle` would hide the panel.
+
+### Ancestor walking
+- **Vertex mode**: walks up from hit prim until finding a `UsdGeom.Mesh`.
+- **Transform mode**: walks up until finding any `UsdGeom.Xformable`, stops at `/World`.
+
+## Adding new edit services
+
+To add a new editing capability (e.g. material editing, scale, etc.):
+
+1. Create a new service file under `younite/usd_edit_extension/` following the pattern of `prim_transform_service.py`.
+2. Accept `EditLayerManager` in the constructor; use session-layer writes for transient edits.
+3. Implement `save_edits() → int`, `reset_session() → int`, and a cleanup/exit method.
+4. In `extension.py`: instantiate the new service, register its inbound message observers, and wire its `save_edits` / `reset_session` into the combined `_on_save` / `_on_reset_session` / `_on_hard_reset` handlers.
+5. Add a new sub-mode tab in `UsdEditPanel.tsx` and corresponding intent string in `AppStream.tsx`.
+6. Register any new outbound events in the `register_outbound_events` list.
