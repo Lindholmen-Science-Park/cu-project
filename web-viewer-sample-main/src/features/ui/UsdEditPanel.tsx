@@ -31,6 +31,8 @@ interface UsdEditPanelProps {
     onRotateNudge: (dx: number, dy: number, dz: number) => void;
     onSelectVertexClick: () => void;
     nextClickSelectsVertex: boolean;
+    vertexDragEnabled: boolean;
+    onVertexDragToggle: () => void;
     onSelectPrimClick: () => void;
     nextClickSelectsPrim: boolean;
     onSave: () => void;
@@ -153,6 +155,7 @@ const UsdEditPanel: React.FC<UsdEditPanelProps> = ({
     transformInfo, saveStatus,
     onVertexNudge, onTranslateNudge, onRotateNudge,
     onSelectVertexClick, nextClickSelectsVertex,
+    vertexDragEnabled, onVertexDragToggle,
     onSelectPrimClick, nextClickSelectsPrim,
     onSave, onResetSession, onHardReset, onExit,
     sublayerList = [], selectedSublayer = '', onSelectedSublayerChange,
@@ -254,6 +257,10 @@ const UsdEditPanel: React.FC<UsdEditPanelProps> = ({
                                     <AxisRow axis="x" value={selectedVertex.x} smallStep={POS_STEP} largeStep={POS_LARGE} onNudge={onVertexNudge} />
                                     <AxisRow axis="y" value={selectedVertex.y} smallStep={POS_STEP} largeStep={POS_LARGE} onNudge={onVertexNudge} />
                                     <AxisRow axis="z" value={selectedVertex.z} smallStep={POS_STEP} largeStep={POS_LARGE} onNudge={onVertexNudge} />
+
+                                    <button style={pickBtnStyle(vertexDragEnabled)} onClick={onVertexDragToggle}>
+                                        {vertexDragEnabled ? 'Drag to Move: ON' : 'Drag to Move: OFF'}
+                                    </button>
                                 </div>
                             )}
                         </>

@@ -41,6 +41,7 @@ export function useControlHandlers() {
     const [transformInfo, setTransformInfo] = useState<{ primPath: string; primName: string; x: number; y: number; z: number; rotX: number; rotY: number; rotZ: number } | null>(null);
     const [nextClickSelectsVertex, setNextClickSelectsVertex] = useState(false);
     const [nextClickSelectsPrim, setNextClickSelectsPrim] = useState(false);
+    const [vertexDragEnabled, setVertexDragEnabled] = useState(false);
 
     const [sublayerList, setSublayerList] = useState<{ identifier: string; displayName: string }[]>([]);
     const [selectedSublayer, setSelectedSublayer] = useState<string>('');
@@ -173,6 +174,7 @@ export function useControlHandlers() {
             setMarkerPlacementArmed(false);
             setNextClickSelectsVertex(false);
             setNextClickSelectsPrim(false);
+            setVertexDragEnabled(false);
             sendMessage('usdEdit.exitEditMode', {});
         }
     }, [usdEditMode, usdEditSubMode]);
@@ -194,6 +196,7 @@ export function useControlHandlers() {
         setTransformInfo(null);
         setNextClickSelectsVertex(false);
         setNextClickSelectsPrim(false);
+        setVertexDragEnabled(false);
         if (mode === 'vertices') setUsdEditPhase('selectMesh');
         else if (mode === 'markers') {
             setUsdEditPhase('idle');
@@ -254,6 +257,7 @@ export function useControlHandlers() {
         setSelectedVertexInfo(null);
         setTransformInfo(null);
         setSelectedMarkerInfo(null);
+        setVertexDragEnabled(false);
     }, []);
 
     const handleUsdEditHardReset = useCallback(() => {
@@ -261,6 +265,7 @@ export function useControlHandlers() {
         setSelectedVertexInfo(null);
         setTransformInfo(null);
         setSelectedMarkerInfo(null);
+        setVertexDragEnabled(false);
     }, []);
 
     const handlePlayVideo = useCallback((video?: VideoConfig) => {
@@ -326,6 +331,7 @@ export function useControlHandlers() {
         editOriginalLayer, setEditOriginalLayer,
         nextClickSelectsVertex, setNextClickSelectsVertex,
         nextClickSelectsPrim, setNextClickSelectsPrim,
+        vertexDragEnabled, setVertexDragEnabled,
         // Handlers
         handleControlModeChange,
         handleMarkerPlacementToggle, handleIncidentPlacementToggle,

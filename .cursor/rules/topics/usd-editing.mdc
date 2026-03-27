@@ -1,5 +1,5 @@
 ---
-description: USD editing extension — dev-mode vertex nudging, prim transform (move/rotate), marker create/edit/remove, persistent edit sublayer, session/hard reset
+description: USD editing extension — dev-mode vertex nudging (button + drag-to-move), prim transform (move/rotate), marker create/edit/remove, persistent edit sublayer, session/hard reset
 globs:
   - kit-app-template-main/source/extensions/younite.usd_edit_extension/**
   - web-viewer-sample-main/src/features/ui/UsdEditPanel.tsx
@@ -25,7 +25,7 @@ Dependencies: younite.picking_extension, younite.messaging_core_extension, omni.
 Kit-side modules:
   extension.py             – orchestrator, event wiring, pick dispatch
   edit_layer_manager.py    – persistent sublayer create/load/save/clear
-  vertex_edit_service.py   – mesh vertex read, PointInstancer dots, nudge
+  vertex_edit_service.py   – mesh vertex read, PointInstancer dots, nudge, drag-to-move
   prim_transform_service.py – prim translate/rotate via session layer
   marker_service.py        – create/show/select/nudge/remove leaf Xform markers
 
@@ -33,7 +33,7 @@ Web-side:
   UsdEditPanel.tsx         – floating panel with Transform / Vertices / Markers tabs
   useControlHandlers.ts    – state + message dispatch (usdEdit.*)
   useCustomEventHandler.ts – incoming event routing
-  AppStream.tsx            – pick intent routing
+  AppStream.tsx            – pick intent routing, vertex drag interception
   StreamOnlyWindow.tsx     – panel mounting gate
   UIControls.tsx           – hamburger menu toggle
 ```
@@ -79,6 +79,17 @@ State: `nextClickSelectsVertex` / `nextClickSelectsPrim` in `useControlHandlers`
 3. `VertexEditService.enter_mesh_edit` reads all mesh points, computes world positions via `XformCache`, creates a `UsdGeom.PointInstancer` under `/World/VertexEditDots` on the session layer (blue dots = normal, red dot = selected).
 4. Panel shows "Pick Vertex" button. User clicks it to arm, then clicks near a dot → panel shows vertex index and XYZ nudge controls.
 5. Nudge writes updated `points` attribute on session layer; PointInstancer positions update in sync.
+
+### Vertex drag-to-move
+Once a vertex is selected, a "Drag to Move" toggle appears in the panel. When enabled (`vertexDragEnabled`):
+
+- **Pointer drags** on the stream viewport send `usdEdit.dragVertex { dx, dy }` (raw pixel deltas) instead of the normal `touchLookDelta` camera rotation.
+- **Kit-side** `VertexEditService.drag_vertex(screen_dx, screen_dy)` converts pixel deltas to world-space:
+  - Vertical drag (`dy`) → world Y (inverted: screen down = Y−). Scaled by `DRAG_SENSITIVITY` (default 0.5 world units/px).
+  - Horizontal drag (`dx`) → movement along the active camera's right vector projected onto the XZ plane, same sensitivity.
+  - Camera right vector is obtained from the viewport camera's world transform via `XformCache`; falls back to world X if lookup fails.
+- **Taps** (non-drag clicks) still navigate normally — only the drag gesture is intercepted.
+- State `vertexDragEnabled` resets on: exit edit mode, tab switch, session/hard reset.
 
 ### Markers mode
 
@@ -141,6 +152,7 @@ Switching away from Markers sends `usdEdit.exitMarkerMode` → `MarkerService.ex
 |---|---|---|
 | `usdEdit.moveVertex` | `{ vertexIndex, dx, dy, dz }` | Nudge vertex by delta |
 | `usdEdit.setVertex` | `{ vertexIndex, x, y, z }` | Set vertex absolute position |
+| `usdEdit.dragVertex` | `{ dx, dy }` | Drag selected vertex (pixel deltas → world-space via camera) |
 | `usdEdit.nudgeTranslate` | `{ dx, dy, dz }` | Nudge prim position |
 | `usdEdit.nudgeRotate` | `{ dx, dy, dz }` | Nudge prim rotation (degrees) |
 | `usdEdit.requestSublayers` | `{}` | Request active sublayer list for marker creation |

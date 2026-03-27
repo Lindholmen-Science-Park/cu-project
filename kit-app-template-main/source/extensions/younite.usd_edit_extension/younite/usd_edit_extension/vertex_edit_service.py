@@ -168,6 +168,60 @@ class VertexEditService:
         wp = self._world_points[index]
         return self.move_vertex(index, float(wp[0]) + dx, float(wp[1]) + dy, float(wp[2]) + dz)
 
+    DRAG_SENSITIVITY = 0.5
+
+    def drag_vertex(self, screen_dx: float, screen_dy: float) -> dict:
+        """Move selected vertex based on screen-space pixel deltas.
+        Horizontal drag moves along the camera's right vector projected onto XZ.
+        Vertical drag moves along world Y."""
+        from pxr import Usd, UsdGeom, Gf
+        import omni.usd
+
+        if self._selected_index is None or not self._world_points:
+            return {"error": "no vertex selected"}
+        index = self._selected_index
+        if index < 0 or index >= len(self._world_points):
+            return {"error": "invalid vertex index"}
+
+        stage = _get_stage()
+        if not stage:
+            return {"error": "no stage"}
+
+        cam_right_xz = Gf.Vec3d(1, 0, 0)
+        try:
+            viewport = None
+            try:
+                from omni.kit.viewport.utility import get_active_viewport
+                viewport = get_active_viewport()
+            except ImportError:
+                pass
+
+            cam_path = None
+            if viewport:
+                cam_path = viewport.camera_path
+            if not cam_path:
+                cam_path = "/OmniverseKit_Persp"
+
+            cam_prim = stage.GetPrimAtPath(cam_path)
+            if cam_prim and cam_prim.IsValid():
+                xf_cache = UsdGeom.XformCache(Usd.TimeCode.Default())
+                cam_world = xf_cache.GetLocalToWorldTransform(cam_prim)
+                right = Gf.Vec3d(cam_world[0][0], cam_world[0][1], cam_world[0][2])
+                right_xz = Gf.Vec3d(right[0], 0, right[2])
+                length = right_xz.GetLength()
+                if length > 1e-6:
+                    cam_right_xz = right_xz / length
+        except Exception as e:
+            print(f"[usd_edit:vertex] camera lookup fallback: {e}")
+
+        s = self.DRAG_SENSITIVITY
+        wp = self._world_points[index]
+        new_x = float(wp[0]) + screen_dx * s * cam_right_xz[0]
+        new_y = float(wp[1]) - screen_dy * s
+        new_z = float(wp[2]) + screen_dx * s * cam_right_xz[2]
+
+        return self.move_vertex(index, new_x, new_y, new_z)
+
     # ── Save / Reset ─────────────────────────────────────────────────
 
     def save_edits(self) -> int:
