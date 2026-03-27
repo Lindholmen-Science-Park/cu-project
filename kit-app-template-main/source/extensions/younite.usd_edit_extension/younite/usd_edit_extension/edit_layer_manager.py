@@ -6,6 +6,7 @@ usd_edits.usda sublayer used by both vertex editing and prim transforms.
 import os
 
 EDIT_LAYER_FILENAME = "usd_edits.usda"
+EDIT_LAYER_SUBDIR = "sublayers"
 
 
 def _get_stage():
@@ -33,7 +34,7 @@ class EditLayerManager:
         if not root_layer or not root_layer.realPath:
             return None
         root_dir = os.path.dirname(root_layer.realPath)
-        return os.path.join(root_dir, EDIT_LAYER_FILENAME).replace("\\", "/")
+        return os.path.join(root_dir, EDIT_LAYER_SUBDIR, EDIT_LAYER_FILENAME).replace("\\", "/")
 
     def ensure_edit_layer(self):
         """Find or create the edit sublayer and insert it into the stage."""
@@ -56,7 +57,7 @@ class EditLayerManager:
             print(f"[usd_edit] created edit layer: {edit_path}")
 
         root_layer = stage.GetRootLayer()
-        rel_path = "./" + EDIT_LAYER_FILENAME
+        rel_path = "./" + EDIT_LAYER_SUBDIR + "/" + EDIT_LAYER_FILENAME
         paths = list(root_layer.subLayerPaths)
         if rel_path not in paths and edit_path not in paths:
             root_layer.subLayerPaths.insert(0, rel_path)

@@ -70,6 +70,8 @@ export interface EventStateSetters {
     setSublayerList?: React.Dispatch<React.SetStateAction<{ identifier: string; displayName: string }[]>>;
     setMarkerPlacementArmed?: React.Dispatch<React.SetStateAction<boolean>>;
     setSelectedMarkerInfo?: React.Dispatch<React.SetStateAction<{ primPath: string; primName: string; x: number; y: number; z: number; layerDisplayName?: string } | null>>;
+    setNextClickSelectsVertex?: React.Dispatch<React.SetStateAction<boolean>>;
+    setNextClickSelectsPrim?: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
 export function useCustomEventHandler(setters: EventStateSetters) {
@@ -111,6 +113,8 @@ export function useCustomEventHandler(setters: EventStateSetters) {
         setSublayerList,
         setMarkerPlacementArmed,
         setSelectedMarkerInfo,
+        setNextClickSelectsVertex,
+        setNextClickSelectsPrim,
     } = setters;
 
     const customEventHandlersRef = useRef<Array<(event: any) => void>>([]);
@@ -725,6 +729,7 @@ export function useCustomEventHandler(setters: EventStateSetters) {
 
         if (event.event_type === 'usdEditVertexSelected') {
             const p = event.payload || {};
+            setNextClickSelectsVertex?.(false);
             if (p.vertexIndex != null) {
                 setSelectedVertexInfo?.({
                     index: Number(p.vertexIndex),
@@ -737,6 +742,7 @@ export function useCustomEventHandler(setters: EventStateSetters) {
 
         if (event.event_type === 'usdEditTransformUpdate') {
             const p = event.payload || {};
+            setNextClickSelectsPrim?.(false);
             setTransformInfo?.({
                 primPath: String(p.primPath || ''),
                 primName: String(p.primName || ''),
@@ -865,6 +871,8 @@ export function useCustomEventHandler(setters: EventStateSetters) {
         setSublayerList,
         setMarkerPlacementArmed,
         setSelectedMarkerInfo,
+        setNextClickSelectsVertex,
+        setNextClickSelectsPrim,
     ]);
 
     /** Register a child event handler (e.g. ChatWidget). Deduped by identity. */

@@ -304,6 +304,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         setSeatArrivalCelebrationVisible,
         seatArrivalCelebrationTimerRef,
         setUsdEditPhase: ctrl.setUsdEditPhase,
+        setNextClickSelectsVertex: ctrl.setNextClickSelectsVertex,
+        setNextClickSelectsPrim: ctrl.setNextClickSelectsPrim,
         setSelectedVertexInfo: ctrl.setSelectedVertexInfo,
         setEditingMeshPath: ctrl.setEditingMeshPath,
         setEditingVertexCount: ctrl.setEditingVertexCount,
@@ -893,6 +895,10 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                                 onVertexNudge={ctrl.handleVertexEditNudge}
                                 onTranslateNudge={ctrl.handleTransformNudgeTranslate}
                                 onRotateNudge={ctrl.handleTransformNudgeRotate}
+                                onSelectVertexClick={ctrl.handleSelectVertexClick}
+                                nextClickSelectsVertex={ctrl.nextClickSelectsVertex}
+                                onSelectPrimClick={ctrl.handleSelectPrimClick}
+                                nextClickSelectsPrim={ctrl.nextClickSelectsPrim}
                                 onSave={ctrl.handleUsdEditSave}
                                 onResetSession={ctrl.handleUsdEditResetSession}
                                 onHardReset={ctrl.handleUsdEditHardReset}
@@ -982,7 +988,15 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     }
                     seatArrivalCelebrationVisible={seatArrivalCelebrationVisible}
                     invertTouchLook={invertTouchLook}
-                    usdEditIntent={ctrl.usdEditMode ? (ctrl.usdEditSubMode === 'vertices' ? 'vertexEdit' : ctrl.usdEditSubMode === 'markers' ? 'usdEditMarker' : 'usdEditTransform') : null}
+                    usdEditIntent={
+                        ctrl.usdEditMode
+                            ? ctrl.usdEditSubMode === 'vertices'
+                                ? (ctrl.usdEditPhase === 'selectMesh' || ctrl.nextClickSelectsVertex) ? 'vertexEdit' : null
+                                : ctrl.usdEditSubMode === 'markers'
+                                    ? 'usdEditMarker'
+                                    : (ctrl.usdEditPhase === 'selectPrim' || ctrl.nextClickSelectsPrim) ? 'usdEditTransform' : null
+                            : null
+                    }
                 />
 
                 {/* CU-mode: top-right — tai istuinreitin kortissa (portal #stream-seat-nav-cu-controls-root) */}
