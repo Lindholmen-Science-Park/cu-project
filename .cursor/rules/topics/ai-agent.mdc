@@ -48,12 +48,19 @@ All events use Events 2.0 (`carb.eventdispatcher`). Outbound events are register
 
 ## NPC avatar visibility
 
-When the chat is opened by clicking an NPC avatar or its speech bubble (`chatOpenSource === 'npc'`), the 3D avatar prim is hidden from the scene so the frontend can display a static avatar image in the chat overlay instead. The avatar is shown again when the chat closes. This does **not** apply when the chat is opened from the search view.
+When the chat is opened by clicking an NPC avatar or its speech bubble (`chatOpenSource === 'npc'`), the 3D avatar prim and its projectable indicators are hidden from the scene so the frontend can display a static avatar image in the chat overlay instead. Everything is shown again when the chat closes. This does **not** apply when the chat is opened from the search view.
 
 - **Web side**: a `useEffect` in `StreamOnlyWindow.tsx` sends `avatarPrim.hide` / `avatarPrim.show` with `{ primPath }` — only when `chatOpenSource === 'npc'`
-- **Kit side**: `extension.py` handles these events via the payload orchestrator (`show_hide` with `Priority.HIGH`)
+- **Projectable hiding**: `InteractionBoxesOverlay` `hiddenStyles` includes both `'speechBubbleBottom'` and `'interactivePointer'` when `avatarChatOpen` is true — hides the speech bubble and the yellow triangle indicator
+- **Kit side**: `extension.py` handles these events via the payload orchestrator (`show_hide` with `Priority.HIGH`); stores `_hidden_avatar_path` for restore-on-reconnect
 - **Config**: `AvatarChatConfig.primPath` carries the USD prim path (e.g. `"/World/Red"`); derived automatically from `avatarName` in the `avatarChat.open` handler (`/World/{Name}`)
 - **Multi-avatar**: each avatar has its own `primPath`, so only the interacted avatar is hidden; others remain visible
+
+### Restore on browser refresh
+
+If the user refreshes the browser while the chat is open, the frontend cleanup `useEffect` can't send `avatarPrim.show` (page unloads abruptly). The Kit side handles this by subscribing to `ui.ready` — which fires reliably every time a (new) browser client connects. If `_hidden_avatar_path` is set when `ui.ready` arrives, the avatar is restored immediately.
+
+**Why not `omni.kit.livestream@connected` / `@disconnected`?** These WebRTC lifecycle events do not fire reliably for browser refreshes (the connection may time out rather than cleanly disconnect). The `ui.ready` message sent by the frontend on connect is the reliable signal. The WebRTC events are still subscribed for the session grace timer (`AgentService.on_client_connected/disconnected`) but are not used for avatar restoration.
 
 ## Session management
 
@@ -78,7 +85,7 @@ When the WebRTC client disconnects (`omni.kit.livestream@disconnected`), a confi
 
 ### `extension.py` — Entry point
 
-Thin `omni.ext.IExt` subclass. Subscribes to `ai.agent.request`, `avatarPrim.hide` / `avatarPrim.show`, and `omni.kit.livestream@connected` / `@disconnected` via Events 2.0. Delegates chat requests to `AgentService.process_request()`, avatar visibility to the payload orchestrator, and WebRTC connection state to the session grace timer. On shutdown, any hidden avatar is automatically shown again.
+Thin `omni.ext.IExt` subclass. Subscribes to `ai.agent.request`, `avatarPrim.hide` / `avatarPrim.show`, `ui.ready`, and `omni.kit.livestream@connected` / `@disconnected` via Events 2.0. Delegates chat requests to `AgentService.process_request()`, avatar visibility to the payload orchestrator, and WebRTC connection state to the session grace timer. On `ui.ready`, restores any hidden avatar (handles browser refresh). On shutdown, any hidden avatar is automatically shown again.
 
 ### `agent_service.py` — Orchestrator
 
@@ -138,6 +145,8 @@ Credentials are **never** committed to version control.
 - Passes `messages` and `typing` props to `AvatarChatOverlay`
 - `onSend` / `onQuickAction` call `sendCustomMessage('ai.agent.request', { text, avatarId })`
 - Sends `avatarPrim.hide` / `avatarPrim.show` when chat opens/closes from NPC interaction (`chatOpenSource === 'npc'`)
+- Hides `interactivePointer` and `speechBubbleBottom` projectable styles via `InteractionBoxesOverlay.hiddenStyles` when `avatarChatOpen` is true
+- Passes `showCharacterBackground={chatOpenSource === 'npc'}` to `AvatarChatOverlay` to show the full-body character image behind the chat
 - When chat opens from search view, `CUControls` stays mounted underneath with `AvatarChatOverlay` layered on top (no unmount/remount blink)
 
 ### `AvatarChatOverlay.tsx`

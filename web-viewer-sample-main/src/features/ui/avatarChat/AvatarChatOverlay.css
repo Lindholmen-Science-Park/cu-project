@@ -1,5 +1,38 @@
 /* ── AvatarChatOverlay ── */
 
+/* ── Full-body character behind chat (NPC click only) ── */
+
+.avatar-chat-character-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 1995;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.6) 3%, #000 7%);
+  mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.6) 3%, #000 7%);
+}
+
+.avatar-chat-character-bg__img {
+  width: 100%;
+  height: 91%;
+  object-fit: contain;
+  object-position: bottom center;
+  user-select: none;
+  filter: drop-shadow(0 8px 32px rgba(0, 0, 0, 0.3));
+}
+
+@keyframes avatar-chat-character-fade-in {
+  from { opacity: 0; transform: translateY(24px) scale(0.96); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.avatar-chat-character-bg {
+  animation: avatar-chat-character-fade-in 0.5s ease-out forwards;
+}
+
 .avatar-chat-backdrop {
   position: fixed;
   inset: 0;

@@ -17,6 +17,21 @@ function resolveAvatarImage(filename: string | undefined): string | undefined {
     return avatarModules[filename];
 }
 
+const chatBgModules: Record<string, string> = {};
+const rawChatBgModules = import.meta.glob(
+    './backgrounds/*.{png,jpg,webp,svg}',
+    { eager: true, import: 'default' },
+);
+for (const [path, url] of Object.entries(rawChatBgModules)) {
+    const filename = path.split('/').pop();
+    if (filename) chatBgModules[filename] = url as string;
+}
+
+function resolveChatBackgroundImage(filename: string | undefined): string | undefined {
+    if (!filename) return undefined;
+    return chatBgModules[filename];
+}
+
 /** Same female-preference TTS voice selection as `CUControls` search assistant */
 function pickFemaleSpeechVoice(): SpeechSynthesisVoice | null {
     if (typeof window === 'undefined' || !window.speechSynthesis) return null;
@@ -84,6 +99,8 @@ export interface AvatarChatConfig {
     quickActions?: QuickAction[];
     /** USD prim path of the NPC in the scene (e.g. "/World/Red"). Used to hide the 3D avatar while the chat overlay is open. */
     primPath?: string;
+    /** Full-body character image shown behind the chat when opened from NPC click (not search). Per-avatar so each NPC can have its own. */
+    chatBackgroundImage?: string;
 }
 
 interface AvatarChatOverlayProps {
@@ -99,6 +116,8 @@ interface AvatarChatOverlayProps {
     typing?: boolean;
     /** When true, the frosted backdrop is not rendered (parent already provides one). */
     hideBackdrop?: boolean;
+    /** When true, show the full-body character image (config.chatBackgroundImage) behind the chat. */
+    showCharacterBackground?: boolean;
 }
 
 const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
@@ -111,6 +130,7 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
     onUserMessage,
     hideBackdrop = false,
     typing = false,
+    showCharacterBackground = false,
 }) => {
     const [input, setInput] = useState('');
     const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -126,6 +146,9 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
     const [ttsPlayingMessageIndex, setTtsPlayingMessageIndex] = useState<number | null>(null);
 
     const avatarImgUrl = resolveAvatarImage(config.avatarImage);
+    const chatBgUrl = showCharacterBackground
+        ? resolveChatBackgroundImage(config.chatBackgroundImage)
+        : undefined;
     const normalizedGreeting = (() => {
         const text = String(config.greeting || '').trim();
         if (!text) return 'Welcome to Scandinavium\nHow can I help?';
@@ -402,6 +425,16 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
     return (
         <>
             <div className={`avatar-chat-backdrop${hideBackdrop ? ' avatar-chat-backdrop--solid' : ''}`} onClick={handleBackdropClick} />
+            {chatBgUrl && (
+                <div className="avatar-chat-character-bg" aria-hidden="true">
+                    <img
+                        src={chatBgUrl}
+                        alt=""
+                        className="avatar-chat-character-bg__img"
+                        draggable={false}
+                    />
+                </div>
+            )}
             {onBack && (
                 <button
                     type="button"

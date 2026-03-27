@@ -115,6 +115,28 @@ class AiAgentExtension(omni.ext.IExt):
                 )
             )
 
+            # -- ui.ready: restore hidden avatar when a (new) client connects ------
+            try:
+                kit_app.register_event_alias(
+                    carb.events.type_from_string("ui.ready"), "ui.ready",
+                )
+            except Exception:
+                pass
+
+            def _on_ui_ready(_evt):
+                if self._hidden_avatar_path:
+                    print(f"[ai_agent] ui.ready — restoring hidden avatar: {self._hidden_avatar_path}")
+                    self._set_avatar_visible(self._hidden_avatar_path, True)
+
+            self._subs.append(
+                ed.observe_event(
+                    observer_name="younite.ai_agent_extension/ui.ready",
+                    event_name="ui.ready",
+                    on_event=_on_ui_ready,
+                    order=0,
+                )
+            )
+
             # -- WebRTC connect / disconnect (session grace timer) ----------------
             def _on_webrtc_connected(_evt):
                 if self._svc:
