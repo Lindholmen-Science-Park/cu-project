@@ -22,16 +22,16 @@ import seatNavPlayIcon from './icons/figma-5706-play.svg';
 import seatNavPauseIcon from './icons/figma-april-pause.svg';
 import speakerSimpleHighActiveSvg from './icons/speaker-simple-high-active.svg';
 import speakerSimpleHighMutedSvg from './icons/speaker-simple-high-muted.svg';
-import arrowElbowUpRightSvg from './icons/arrow-elbow-up-right.svg';
+// import arrowElbowUpRightSvg from './icons/arrow-elbow-up-right.svg';
 import personSimpleWalkSvg from './icons/person-simple-walk.svg';
 import mapPinSimpleAreaSvg from './icons/map-pin-simple-area.svg';
 import seatArrivalCelebrationImg from './assets/seat-arrival-celebration.png';
 import type { RouteMeasure } from './streamConstants';
 
-/** Same formatting as SeatNavigateWidget route line */
-function fmtRouteMeasure(n: number): string {
-    return n < 10 ? n.toFixed(1) : Math.round(n).toString();
-}
+// /** Same formatting as SeatNavigateWidget route line */
+// function fmtRouteMeasure(n: number): string {
+//     return n < 10 ? n.toFixed(1) : Math.round(n).toString();
+// }
 
 /** Valid seat route (Find my seat) — top info card + bottom Play / Pause on #remote-video */
 export interface SeatNavigationOverlayProps {
@@ -81,6 +81,8 @@ interface AppStreamProps {
     seatNavigationOverlay?: SeatNavigationOverlayProps | null;
     /** Figma 5691-2411 — confetti + seat graphic when user reaches seat */
     seatArrivalCelebrationVisible?: boolean;
+    /** When true, swipe/drag direction is inverted (mobile-natural: swipe right → look left). */
+    invertTouchLook?: boolean;
 }
 
 const getEffectiveServer = (configServer: string): string => {
@@ -139,6 +141,7 @@ const AppStream: React.FC<AppStreamProps> = ({
     activeFixedCamera = null,
     seatNavigationOverlay = null,
     seatArrivalCelebrationVisible = false,
+    invertTouchLook = false,
 }) => {
     const [streamReady, setStreamReady] = useState(false);
     const [resolutionSynced, setResolutionSynced] = useState(false);
@@ -501,14 +504,17 @@ const AppStream: React.FC<AppStreamProps> = ({
                 }
             }
 
+            const sx = invertTouchLook ? -dx : dx;
+            const sy = invertTouchLook ? -dy : dy;
+
             if (activeFixedCamera && activeFixedCamera.startsWith('placed_cam_')) {
-                sendCustomMessage('placedCameraRotate', { cameraId: activeFixedCamera, deltaYaw: -dx * 0.15, deltaPitch: -dy * 0.15 });
+                sendCustomMessage('placedCameraRotate', { cameraId: activeFixedCamera, deltaYaw: -sx * 0.15, deltaPitch: -sy * 0.15 });
                 return;
             }
 
             if (activeFixedCamera) return;
 
-            sendCustomMessage('touchLookDelta', { dx, dy });
+            sendCustomMessage('touchLookDelta', { dx: sx, dy: sy });
         };
 
         const handlePointerUp = (evt: PointerEvent) => {
@@ -615,7 +621,7 @@ const AppStream: React.FC<AppStreamProps> = ({
             video.removeEventListener('pointerup', handlePointerUp);
             video.removeEventListener('pointercancel', handlePointerCancel);
         };
-    }, [streamReady, isViewer, nextClickPlacesMarker, nextClickPlacesIncident, nextClickPlacesCamera, incidentSizePreset, incidentShape, onMarkerClickConsumed, onIncidentClickConsumed, onCameraClickConsumed, pointClickEnabled, osmNavigateActive, isBirdEye, activeFixedCamera]);
+    }, [streamReady, isViewer, nextClickPlacesMarker, nextClickPlacesIncident, nextClickPlacesCamera, incidentSizePreset, incidentShape, onMarkerClickConsumed, onIncidentClickConsumed, onCameraClickConsumed, pointClickEnabled, osmNavigateActive, isBirdEye, activeFixedCamera, invertTouchLook]);
 
     // Inform Kit that UI is ready when stream is ready (Events 2.0 in Omniverse 109.0.2)
     useEffect(() => {
@@ -720,7 +726,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                 id={'main-div'}
                 className="stream-main-div"
                 style={{
-                    backgroundColor: showStream ? 'white': '#dddddd',
+                    backgroundColor: showStream ? 'transparent' : '#dddddd',
                     visibility: showStream ? 'visible' : 'hidden',
                     ...style
                 }}
@@ -755,14 +761,12 @@ const AppStream: React.FC<AppStreamProps> = ({
                         <img
                             src={seatArrivalCelebrationImg}
                             alt=""
-                            width={280}
-                            height={280}
                             draggable={false}
                         />
                     </div>
                 )}
                 
-                {!isViewer && (
+                {!isViewer && !seatArrivalCelebrationVisible && (
                     <>
                         <InteractionButtons
                             isActive={streamReady}
@@ -772,7 +776,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                     </>
                 )}
 
-                {seatNavigationOverlay && !isViewer && (
+                {seatNavigationOverlay && !isViewer && !seatArrivalCelebrationVisible && (
                     <>
                         <div className="stream-seat-nav-info">
                             <div className="stream-seat-nav-info__shell">
@@ -889,7 +893,9 @@ const AppStream: React.FC<AppStreamProps> = ({
                                             );
                                         })()}
                                     </div>
-                                    {(() => {
+                                    {/* Next-turn hint — hidden until Kit provides real metersToNextTurn data.
+                                       Uncomment the block below to re-enable. */}
+                                    {/* (() => {
                                         const rmEnabled =
                                             seatNavigationOverlay.routeMeasureEnabled !== false;
                                         const rm = seatNavigationOverlay.routeMeasure;
@@ -928,7 +934,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                                                 </span>
                                             </div>
                                         );
-                                    })()}
+                                    })() */}
                                     <div
                                         id="stream-seat-nav-cu-controls-root"
                                         className="stream-seat-nav-info__cu-slot"

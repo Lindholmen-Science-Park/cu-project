@@ -215,11 +215,20 @@ export function useCustomEventHandler(setters: EventStateSetters) {
             const routeId = event.payload?.routeId;
             const error = event.payload?.error || 'Route calculation failed';
             if (routeId === 'seat_nav') {
+                // Hard-stop seat navigation on route error so player does not continue moving.
+                try { sendMessage('seatNavigate', { action: 'stop' }); } catch {}
+                try { sendMessage('navmeshRouteStop', { routeId: 'seat_nav' }); } catch {}
                 setActiveSeatRouteId((prev) => {
                     if (!prev || prev.includes(':')) return prev;
                     const errorId = `unreachable:${prev}`;
                     setTimeout(() => setActiveSeatRouteId((cur) => cur === errorId ? null : cur), 5000);
                     return errorId;
+                });
+                setMovingToSeatId(null);
+                setRouteMeasureByRouteId((prev) => {
+                    const next = { ...prev };
+                    delete next['seat_nav'];
+                    return next;
                 });
                 lastSeatPositionRef.current = null;
             }
@@ -395,7 +404,7 @@ export function useCustomEventHandler(setters: EventStateSetters) {
                         lastSeatPositionRef.current = null;
                         playTriggerSound('arrival');
                         if (triggerZoneTimerRef.current) window.clearTimeout(triggerZoneTimerRef.current);
-                        setTriggerZoneNotification({ message: `You have arrived at seat ${prev}`, zoneType: 'navigation_arrival' });
+                        setTriggerZoneNotification({ message: 'You have arrived at seat', zoneType: 'navigation_arrival' });
                         triggerZoneTimerRef.current = window.setTimeout(() => {
                             setTriggerZoneNotification(null);
                             triggerZoneTimerRef.current = null;
@@ -490,7 +499,7 @@ export function useCustomEventHandler(setters: EventStateSetters) {
                     try { sendMessage('seatNavigate', { seatNumber: prev, action: 'stop' }); } catch {}
                     playTriggerSound('arrival');
                     if (triggerZoneTimerRef.current) window.clearTimeout(triggerZoneTimerRef.current);
-                    setTriggerZoneNotification({ message: `You have arrived at seat ${prev}`, zoneType: 'navigation_arrival' });
+                    setTriggerZoneNotification({ message: 'You have arrived at seat', zoneType: 'navigation_arrival' });
                     triggerZoneTimerRef.current = window.setTimeout(() => {
                         setTriggerZoneNotification(null);
                         triggerZoneTimerRef.current = null;

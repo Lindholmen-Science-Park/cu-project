@@ -498,6 +498,12 @@ p.avatar-chat-bubble-text {
   outline-offset: 1px;
 }
 
+.avatar-chat-input-wrapper .avatar-chat-mic-btn--in-field.avatar-chat-mic-btn--recording {
+  background: var(--Lemon, #dcff7d);
+  border-color: rgba(53, 26, 132, 0.45);
+  color: var(--Dark-Purple, #351a84);
+}
+
 .avatar-chat-mic-btn--outside-form {
   display: flex;
   width: 40px;
@@ -510,14 +516,45 @@ p.avatar-chat-bubble-text {
   aspect-ratio: 1 / 1;
   border-radius: 80px;
   border: 1px solid var(--Dark-Purple, #351A84) !important;
-  background: transparent;
+  background: var(--Off-white, #f6f6f6);
   align-self: center;
+  box-shadow: none;
+  color: var(--Dark-Purple, #351a84);
+  transition:
+    background 0.18s ease,
+    transform 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.avatar-chat-mic-btn--outside-form:hover {
+  background: rgba(53, 26, 132, 0.08);
   box-shadow: none;
 }
 
-.avatar-chat-mic-btn--outside-form:hover,
 .avatar-chat-mic-btn--outside-form:active {
-  background: transparent;
+  background: rgba(53, 26, 132, 0.12);
+  transform: scale(0.96);
+  box-shadow: none;
+}
+
+.avatar-chat-mic-btn--outside-form:focus {
+  outline: none;
+}
+
+.avatar-chat-mic-btn--outside-form:focus-visible {
+  outline: 2px solid var(--Dark-Purple, #351a84);
+  outline-offset: 2px;
+}
+
+.avatar-chat-mic-btn--outside-form .avatar-chat-mic-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.avatar-chat-mic-btn--outside-form.avatar-chat-mic-btn--recording {
+  background: var(--Lemon, #dcff7d);
+  border-color: rgba(53, 26, 132, 0.45) !important;
+  color: var(--Dark-Purple, #351a84);
   box-shadow: none;
 }
 

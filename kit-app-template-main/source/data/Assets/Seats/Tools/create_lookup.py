@@ -1,9 +1,10 @@
 """Create seats_lookup.json for ALL seats (not filtered by availability).
 
-Reads the full seat list from extracted_seats_with_rows.json and the world
-transform from the composed main_scene.usda.  Seat IDs use the full format
-(e.g. "A-4-15").  This ensures the lookup always contains every seat so the
-Kit extension can distinguish "not found" from "not available" at runtime.
+Reads the full seat list from extracted_seats_with_rows.json (and any event
+seat files like extracted_event_seats.json) plus the world transform from the
+composed main_scene.usda.  Seat IDs use the full format (e.g. "A-4-15").
+This ensures the lookup always contains every seat so the Kit extension can
+distinguish "not found" from "not available" at runtime.
 
 Wheelchair spots are included (they share the same parent transform).
 
@@ -18,6 +19,7 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 SEATS_DIR = os.path.normpath(os.path.join(SCRIPT_DIR, ".."))
 DATA_DIR = os.path.join(SEATS_DIR, "Data")
 SEATS_JSON = os.path.join(DATA_DIR, "extracted_seats_with_rows.json")
+EVENT_SEATS_JSON = os.path.join(DATA_DIR, "extracted_event_seats.json")
 MAIN_SCENE = os.path.join(SEATS_DIR, "..", "..", "scenes", "main_scene.usda")
 OUTPUT = os.path.join(SEATS_DIR, "..", "..", "..", "extensions",
                       "younite.navmesh_route_extension", "config", "seats_lookup.json")
@@ -29,6 +31,20 @@ def main():
     with open(SEATS_JSON, encoding="utf-8") as f:
         seats = json.load(f)
     print(f"Loaded {len(seats)} seats from extracted_seats_with_rows.json")
+
+    # Merge event seats (adds new IDs like PARKETT-* without overwriting)
+    extra_count = 0
+    if os.path.isfile(EVENT_SEATS_JSON):
+        with open(EVENT_SEATS_JSON, encoding="utf-8") as f:
+            event_seats = json.load(f)
+        existing_ids = {s["id"] for s in seats}
+        for s in event_seats:
+            if s["id"] not in existing_ids:
+                seats.append(s)
+                extra_count += 1
+        print(f"  Merged {extra_count} new seats from "
+              f"{os.path.basename(EVENT_SEATS_JSON)} "
+              f"(total {len(seats)})")
 
     scene_path = os.path.normpath(MAIN_SCENE)
     print(f"Opening {scene_path} for world transform...")

@@ -420,14 +420,9 @@ export function useNavigationHandlers(streamReady: boolean) {
             setActiveSeatRouteId(null);
             lastSeatPositionRef.current = null;
         }
-        beginViewTransition({
-            target: 'firstPerson',
-            message: `Teleporting to seat ${query.section}-${query.row}-${query.seat}\u2026`,
-            onFadeOutComplete: () => {
-                try { sendMessage('seatTeleport', { section: query.section, row: query.row, seat: query.seat }); } catch {}
-                console.log(`Seat teleport request sent: ${query.section}-${query.row}-${query.seat}`);
-            },
-        });
+        // Keep Find my seat visible until Kit confirms success/failure.
+        try { sendMessage('seatTeleport', { section: query.section, row: query.row, seat: query.seat }); } catch {}
+        console.log(`Seat teleport request sent: ${query.section}-${query.row}-${query.seat}`);
     }, [activeSeatRouteId, movingToSeatId]);
 
     const handleRefreshSeatRouteMeasure = useCallback(() => {

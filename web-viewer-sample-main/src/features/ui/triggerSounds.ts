@@ -63,8 +63,14 @@ const SOUNDS: Record<string, () => void> = {
 /**
  * Play a named notification sound. Unknown names are silently ignored.
  * The first call may require prior user interaction (browser autoplay policy).
+ *
+ * Currently disabled — sounds were used for testing only.
+ * Remove the early return to re-enable.
  */
 export function playTriggerSound(name: string): void {
+    // Disabled: trigger sounds were for testing. Remove this return to re-enable.
+    return;
+
     try {
         if (_audioCtx?.state === 'suspended') {
             _audioCtx.resume();

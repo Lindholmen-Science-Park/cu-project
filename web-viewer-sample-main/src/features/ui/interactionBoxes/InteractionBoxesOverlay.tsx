@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './InteractionBoxesOverlay.css';
 import { sendMessage } from '../../streaming/streamConstants';
 import { beginViewTransition } from '../../streaming/viewTransition';
@@ -92,6 +92,8 @@ type CardData = {
   ui?: Record<string, any>;
   onTeleport?: () => void;
   onAction?: (action: string, payload: Record<string, any>) => void;
+  onSpeak?: () => void;
+  ttsPlaying?: boolean;
 };
 
 function InteractionBubbleSpeakerIcon() {
@@ -102,6 +104,30 @@ function InteractionBubbleSpeakerIcon() {
         fill="currentColor"
       />
     </svg>
+  );
+}
+
+function pickFemaleSpeechVoice(): SpeechSynthesisVoice | null {
+  if (typeof window === 'undefined' || !window.speechSynthesis) return null;
+  const voices = window.speechSynthesis.getVoices();
+  if (!voices.length) return null;
+
+  const nameHints =
+    /female|woman|zira|samantha|karen|moira|fiona|serena|martha|victoria|amy|joanna|ivy|kimberly|linda|susan|hazel|sonia|mathilde|ines|celine/i;
+  const byName = voices.find((v) => nameHints.test(v.name));
+  if (byName) return byName;
+
+  const enFemale = voices.find(
+    (v) =>
+      v.lang.toLowerCase().startsWith('en') &&
+      (/female/i.test(v.name) || /woman/i.test(v.name))
+  );
+  if (enFemale) return enFemale;
+
+  return (
+    voices.find((v) => v.lang.toLowerCase().startsWith('en')) ??
+    voices.find((v) => v.default) ??
+    voices[0]
   );
 }
 
@@ -155,14 +181,13 @@ const STYLE_RENDERERS: Record<string, (c: CardData) => JSX.Element> = {
         <p className="ibox-speech-text">{c.title}</p>
         <button
           type="button"
-          className="ibox-speech-bottom-speaker"
+          className={`ibox-speech-bottom-speaker${c.ttsPlaying ? ' ibox-speech-bottom-speaker--playing' : ''}`}
           title="Listen"
           aria-label="Listen"
+          aria-pressed={c.ttsPlaying === true}
           onClick={(e) => {
             e.stopPropagation();
-            if (c.ui?.action) {
-              c.onAction?.(String(c.ui.action), (c.ui.actionPayload || {}) as Record<string, any>);
-            }
+            c.onSpeak?.();
           }}
         >
           <InteractionBubbleSpeakerIcon />
@@ -234,6 +259,59 @@ export const InteractionBoxesOverlay: React.FC<{
 }> = ({ update, videoElementId = 'remote-video', hiddenStyles, autoMoveActive, onMapMarkerTeleport, onAction }) => {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [contentRect, setContentRect] = useState<ContentRect | null>(null);
+  const ttsVoiceRef = useRef<SpeechSynthesisVoice | null>(null);
+  const [ttsPlayingCardKey, setTtsPlayingCardKey] = useState<string | null>(null);
+
+  const handleSpeakToggle = useCallback((cardKey: string, text: string) => {
+    if (typeof window === 'undefined' || !window.speechSynthesis) return;
+    const synth = window.speechSynthesis;
+    const plain = String(text || '').replace(/\s*\n+\s*/g, ' ').trim();
+    if (!plain) return;
+
+    if (ttsPlayingCardKey === cardKey && (synth.speaking || synth.pending)) {
+      try { synth.cancel(); } catch {}
+      setTtsPlayingCardKey(null);
+      return;
+    }
+
+    try { synth.cancel(); } catch {}
+    synth.resume();
+    const voices = synth.getVoices();
+    let voice = ttsVoiceRef.current;
+    const voiceStillValid = voice !== null && voices.some((v) => v.voiceURI === voice!.voiceURI);
+    if (!voiceStillValid) {
+      voice = pickFemaleSpeechVoice();
+      ttsVoiceRef.current = voice;
+    }
+
+    const utter = new SpeechSynthesisUtterance(plain);
+    utter.rate = 0.92;
+    utter.pitch = 1.06;
+    if (voice) utter.voice = voice;
+    utter.onend = () => setTtsPlayingCardKey(null);
+    utter.onerror = () => setTtsPlayingCardKey(null);
+    try {
+      synth.speak(utter);
+      setTtsPlayingCardKey(cardKey);
+    } catch {
+      setTtsPlayingCardKey(null);
+    }
+  }, [ttsPlayingCardKey]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.speechSynthesis) return;
+    const synth = window.speechSynthesis;
+    const warm = () => {
+      const list = synth.getVoices();
+      if (list.length) ttsVoiceRef.current = pickFemaleSpeechVoice();
+    };
+    warm();
+    synth.addEventListener('voiceschanged', warm);
+    return () => {
+      synth.removeEventListener('voiceschanged', warm);
+      try { synth.cancel(); } catch {}
+    };
+  }, []);
 
   useEffect(() => {
     const video = document.getElementById(videoElementId) as HTMLVideoElement | null;
@@ -319,6 +397,8 @@ export const InteractionBoxesOverlay: React.FC<{
           ui: ui as Record<string, any>,
           onTeleport: style === 'mapMarker' ? () => onMapMarkerTeleport?.(ui.spawnPoint || '') : undefined,
           onAction,
+          onSpeak: style === 'speechBubbleBottom' ? () => handleSpeakToggle(it.id, ui.title || it.id) : undefined,
+          ttsPlaying: style === 'speechBubbleBottom' ? ttsPlayingCardKey === it.id : false,
         };
       })
       .filter((card) => {
@@ -326,7 +406,7 @@ export const InteractionBoxesOverlay: React.FC<{
         if (card.style === 'speechBubbleBottom') return true;
         return card.y < window.innerHeight - AUTOMOVE_BOTTOM_EXCLUSION_PX;
       });
-  }, [update, contentRect, hiddenStyles, autoMoveActive, onMapMarkerTeleport, onAction]);
+  }, [update, contentRect, hiddenStyles, autoMoveActive, onMapMarkerTeleport, onAction, handleSpeakToggle, ttsPlayingCardKey]);
 
   if (!update || !update.viewport) return null;
 
