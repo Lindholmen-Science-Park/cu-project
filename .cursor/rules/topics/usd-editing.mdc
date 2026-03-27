@@ -66,12 +66,15 @@ The intent string is attached to `younite.pick.request` so the picking extension
 
 ## Edit sublayer (`usd_edits.usda`)
 
-`EditLayerManager` manages a single file `usd_edits.usda` next to the root scene USD:
+`EditLayerManager` manages a single file `sublayers/usd_edits.usda` relative to the root scene USD:
 
-- **`ensure_edit_layer()`** — find-or-create; inserts as the strongest sublayer (`subLayerPaths[0]`).
-- **Auto-load** — on startup, a deferred-init observer checks for an existing file and loads it.
-- **Save** — copies session-layer overrides (points / xformOps) into the edit layer, then removes the session-layer opinion so composed state comes from the sublayer.
-- **Reset Session** — removes session-layer overrides only, restoring values from the edit sublayer or original files. Vertex dots are refreshed to match the reverted positions.
+- **Location** — stored in the `sublayers/` directory alongside other scene sublayers. Path constants: `EDIT_LAYER_SUBDIR = "sublayers"`, `EDIT_LAYER_FILENAME = "usd_edits.usda"`.
+- **No static sublayer reference** — the file is **not** listed in `main_scene.usda`'s `subLayers`. The extension loads it dynamically at runtime, keeping the scene file clean.
+- **`ensure_edit_layer()`** — find-or-create; inserts as the strongest sublayer (`subLayerPaths[0]`) with relative path `./sublayers/usd_edits.usda`.
+- **Auto-load** — on startup, a deferred-init observer checks for an existing file on disk and loads it via `ensure_edit_layer()`.
+- **Save** — copies session-layer overrides (points / xformOps / `xformOpOrder`) into the edit layer, then removes the session-layer opinions so composed state comes from the sublayer.
+- **`xformOpOrder` persistence** — `save_edits()` saves the composed `xformOpOrder` alongside xform value attributes. Without this, newly added ops (e.g. `AddTranslateOp()` on a prim that didn't originally have translate) would be lost after relaunch because the session-layer `xformOpOrder` is transient.
+- **Reset Session** — removes session-layer overrides (including `xformOpOrder`) only, restoring values from the edit sublayer or original files. Vertex dots are refreshed to match the reverted positions.
 - **Hard Reset** — clears the entire edit layer (`Layer.Clear()`) and removes session overrides.
 
 ## Events (Kit → web)
@@ -103,7 +106,7 @@ The intent string is attached to `younite.pick.request` so the picking extension
 All `from pxr import ...` statements are inside methods (not at module level) to avoid silent import failures that prevent extension startup.
 
 ### Session-layer editing pattern
-All transient edits use `Usd.EditContext(stage, Usd.EditTarget(session_layer))`. Saving copies to the edit sublayer and removes the session opinion via `prim.RemoveProperty(attr_name)`.
+All transient edits use `Usd.EditContext(stage, Usd.EditTarget(session_layer))`. Saving copies values **and `xformOpOrder`** to the edit sublayer and removes session opinions via `prim.RemoveProperty(attr_name)`. Always save `xformOpOrder` together with xform value attributes — without it, ops added via `AddTranslateOp()` / `AddRotateXYZOp()` on prims that lacked them originally will be silently ignored after relaunch (USD only applies xform ops listed in `xformOpOrder`).
 
 ### PointInstancer dots
 - Two prototypes: `NormalDot` (blue, radius 3) and `SelectedDot` (red, radius 5) with `UsdPreviewSurface` materials.

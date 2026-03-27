@@ -207,6 +207,14 @@ class PrimTransformService:
                 any_saved = True
 
             if any_saved:
+                order_attr = prim.GetAttribute("xformOpOrder")
+                if order_attr and order_attr.IsValid():
+                    order_val = order_attr.Get()
+                    if order_val is not None:
+                        with Usd.EditContext(stage, Usd.EditTarget(edit_layer)):
+                            order_attr.Set(order_val)
+                        with Usd.EditContext(stage, Usd.EditTarget(session)):
+                            prim.RemoveProperty("xformOpOrder")
                 saved += 1
 
         self._edited_prim_paths.clear()
@@ -226,7 +234,7 @@ class PrimTransformService:
         session = stage.GetSessionLayer()
         xform_attrs = ("xformOp:translate", "xformOp:rotateXYZ", "xformOp:rotateYXZ",
                         "xformOp:rotateZYX", "xformOp:rotateXZY", "xformOp:rotateYZX",
-                        "xformOp:rotateZXY")
+                        "xformOp:rotateZXY", "xformOpOrder")
         reset = 0
 
         for prim_path in list(self._edited_prim_paths):
