@@ -16,6 +16,7 @@ import searchBarMicSvg from './search-bar-icons/Microphone.svg';
 import searchBarSearchSvg from './search-bar-icons/Search.svg';
 import listSvg from './List.svg';
 import { ThemeCloudSunIcon, ThemeMoonIcon } from './ThemeAppearanceIcons';
+import { sendMessage } from '../streaming/streamConstants';
 import './CUControls.css';
 
 /** Hakuchipin tarkoitus — StreamOnlyWindow kytkee oikean widgetin / navmesh-asetuksen */
@@ -710,11 +711,13 @@ const CUControls: React.FC<CUControlsProps> = ({
                                                     className="cu-time-slider"
                                                     min={0}
                                                     max={MINUTES_PER_DAY - 1}
-                                                    step={1}
+                                                    step={60}
                                                     value={timeOfDayMinutes}
-                                                    onChange={(e) =>
-                                                        setTimeOfDayMinutes(Number(e.target.value))
-                                                    }
+                                                    onChange={(e) => {
+                                                        const mins = Number(e.target.value);
+                                                        setTimeOfDayMinutes(mins);
+                                                        sendMessage('skyControlRequest', { timeOfDay: mins / 60 });
+                                                    }}
                                                     aria-label="Time of day"
                                                     aria-valuemin={0}
                                                     aria-valuemax={MINUTES_PER_DAY - 1}
@@ -740,7 +743,7 @@ const CUControls: React.FC<CUControlsProps> = ({
                                         <span>06:00</span>
                                         <span>12:00</span>
                                         <span>18:00</span>
-                                        <span>23:59</span>
+                                        <span>23:00</span>
                                     </div>
                                 </div>
                             </div>

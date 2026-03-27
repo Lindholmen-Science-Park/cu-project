@@ -76,14 +76,14 @@ const EnvironmentalLightWidget: React.FC<EnvironmentalLightWidgetProps> = ({
                         <input
                             type="range"
                             min="0"
-                            max="24"
-                            step="0.1"
+                            max="23"
+                            step="1"
                             value={timeOfDay}
                             onChange={(e) => onTimeOfDayChange && onTimeOfDayChange(parseFloat(e.target.value))}
                             className="sky-slider"
                         />
                         <div className="sky-display">
-                            <span className="sky-value">{timeOfDay.toFixed(1)}h</span>
+                            <span className="sky-value">{Math.round(timeOfDay)}h</span>
                             <span className="sky-label-text">
                                 {timeOfDay < 6 ? 'Night' :
                                  timeOfDay < 8 ? 'Dawn' :
