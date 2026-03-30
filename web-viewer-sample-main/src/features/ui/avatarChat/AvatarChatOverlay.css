@@ -109,6 +109,8 @@
   justify-content: flex-end;
   pointer-events: auto;
   box-sizing: border-box;
+  /* Yksi fontti koko chatille (viestit + syöttökenttä) */
+  font-family: Lexend, system-ui, sans-serif;
 }
 
 .avatar-chat-panel {
@@ -294,9 +296,15 @@ p.avatar-chat-bubble-text {
   position: relative;
   z-index: 0;
   overflow: visible;
+  font-family: Lexend, system-ui, sans-serif;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 500;
+  line-height: 130%;
+  white-space: pre-line;
 }
 
-/* Teksti ei mene kaiuttimen alle (oikea yläkulma); Medium-Default / Body small 14 */
+/* Teksti ei mene kaiuttimen alle (oikea yläkulma) */
 .avatar-chat-msg.assistant .avatar-chat-bubble p.avatar-chat-bubble-text {
   flex: 0 1 auto;
   margin: 0;
@@ -304,12 +312,6 @@ p.avatar-chat-bubble-text {
   padding-top: 0;
   width: 100%;
   box-sizing: border-box;
-  font-family: Lexend, sans-serif;
-  font-size: 14px;
-  font-style: normal;
-  font-weight: 500;
-  line-height: 130%;
-  white-space: pre-line;
 }
 
 .avatar-chat-bubble-head {
@@ -346,6 +348,11 @@ p.avatar-chat-bubble-text {
   color: #1e1b4b;
   margin-left: auto;
   margin-right: 0;
+  font-family: Lexend, system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 130%;
+  white-space: pre-line;
 }
 
 /* ── Speaker icon ── */
@@ -388,8 +395,8 @@ p.avatar-chat-bubble-text {
 }
 
 .avatar-chat-speaker:hover {
-  border-color: color-mix(in srgb, var(--Dark-Purple, #351a84) 82%, #000);
-  color: color-mix(in srgb, var(--Dark-Purple, #351a84) 82%, #000);
+  border-color: #2a1452;
+  color: #2a1452;
 }
 
 .avatar-chat-speaker:focus-visible {
@@ -434,6 +441,7 @@ p.avatar-chat-bubble-text {
   border: 1.5px solid #312e81;
   background: #ffffff;
   color: #312e81;
+  font-family: Lexend, system-ui, sans-serif;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -645,7 +653,7 @@ p.avatar-chat-bubble-text {
 }
 
 .avatar-chat-input::placeholder {
-  color: rgba(53, 26, 132, 0.45);
+  color: #9086bd;
 }
 
 /* Send — kentän vieressä (ei wrapperin sisällä), näkyy kun kentässä on teksti */

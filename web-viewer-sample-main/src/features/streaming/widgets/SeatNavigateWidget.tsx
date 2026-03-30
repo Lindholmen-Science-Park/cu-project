@@ -479,7 +479,7 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
         color: '#fff', fontSize: '0.9rem', boxSizing: 'border-box',
     };
     const labelStyle: React.CSSProperties = {
-        fontSize: 11, color: 'rgba(255,255,255,0.6)', marginBottom: 3, fontWeight: 600,
+        fontSize: 11, color: '#999999', marginBottom: 3, fontWeight: 600,
     };
 
     const bodyClass = isCu ? 'cu-seat-panel__body' : undefined;
@@ -627,7 +627,7 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                                               : isComplete
                                                 ? 'rgba(76,175,80,0.4)'
                                                 : 'rgba(76,175,80,0.15)',
-                                          color: hasValidRoute || isComplete ? '#fff' : 'rgba(255,255,255,0.4)',
+                                          color: hasValidRoute || isComplete ? '#fff' : '#999999',
                                           cursor: hasValidRoute || isComplete ? 'pointer' : 'default',
                                       }
                             }
@@ -658,7 +658,7 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                                               fontSize: 13,
                                               border: '1px solid rgba(156,39,176,0.5)',
                                               background: isComplete ? 'rgba(156,39,176,0.4)' : 'rgba(156,39,176,0.15)',
-                                              color: isComplete ? '#fff' : 'rgba(255,255,255,0.4)',
+                                              color: isComplete ? '#fff' : '#999999',
                                               cursor: isComplete ? 'pointer' : 'default',
                                           }
                                 }
@@ -684,7 +684,7 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                                     ? undefined
                                     : {
                                           fontSize: '0.8rem',
-                                          color: activeSeatRouteId.includes(':') ? '#ff6b6b' : 'rgba(255,255,255,0.8)',
+                                          color: activeSeatRouteId.includes(':') ? '#ff6b6b' : '#cccccc',
                                           marginBottom: 6,
                                       }
                             }
@@ -698,7 +698,7 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                             style={
                                 isCu
                                     ? undefined
-                                    : { fontSize: '0.8rem', color: 'rgba(255,255,255,0.7)', marginBottom: 4 }
+                                    : { fontSize: '0.8rem', color: '#b3b3b3', marginBottom: 4 }
                             }
                         >
                             <div className={isCu ? 'cu-seat-panel__measure-row' : undefined} style={isCu ? undefined : { display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -720,7 +720,7 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                                                 : {
                                                       background: 'none',
                                                       border: 'none',
-                                                      color: 'rgba(255,255,255,0.7)',
+                                                      color: '#b3b3b3',
                                                       cursor: 'pointer',
                                                       fontSize: 14,
                                                   }
@@ -735,8 +735,8 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                                 <div
                                     style={
                                         isCu
-                                            ? { fontSize: 12, color: 'rgba(53, 26, 132, 0.5)', marginTop: 4 }
-                                            : { fontSize: '0.75rem', color: 'rgba(255,255,255,0.5)', marginTop: 2 }
+                                            ? { fontSize: 12, color: '#7a6aac', marginTop: 4 }
+                                            : { fontSize: '0.75rem', color: '#808080', marginTop: 2 }
                                     }
                                 >
                                     (
@@ -766,7 +766,7 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                                     marginBottom: 4,
                                     cursor: 'pointer',
                                     fontSize: 11,
-                                    color: 'rgba(255,255,255,0.6)',
+                                    color: '#999999',
                                 }}
                             >
                                 <input
@@ -797,7 +797,7 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                                         cursor: 'pointer',
                                         border: avoidCrowds ? '1px solid rgba(255,152,0,0.6)' : '1px solid rgba(255,255,255,0.2)',
                                         background: avoidCrowds ? 'rgba(255,152,0,0.25)' : 'rgba(255,255,255,0.08)',
-                                        color: avoidCrowds ? '#ffcc80' : 'rgba(255,255,255,0.6)',
+                                        color: avoidCrowds ? '#ffcc80' : '#999999',
                                     }}
                                     title={
                                         avoidCrowds
@@ -819,7 +819,7 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                                         cursor: 'pointer',
                                         border: avoidNoise ? '1px solid rgba(33,150,243,0.6)' : '1px solid rgba(255,255,255,0.2)',
                                         background: avoidNoise ? 'rgba(33,150,243,0.25)' : 'rgba(255,255,255,0.08)',
-                                        color: avoidNoise ? '#90caf9' : 'rgba(255,255,255,0.6)',
+                                        color: avoidNoise ? '#90caf9' : '#999999',
                                     }}
                                     title={
                                         avoidNoise
@@ -1051,7 +1051,7 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                         style={{
                             background: 'none',
                             border: 'none',
-                            color: 'rgba(255,255,255,0.7)',
+                            color: '#b3b3b3',
                             cursor: 'pointer',
                             fontSize: 18,
                             padding: '0 4px',

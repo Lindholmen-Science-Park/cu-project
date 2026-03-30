@@ -7,7 +7,7 @@
 /* Figma 5691-2411 — centred on the stream area (#main-div), bouncy entrance */
 @keyframes stream-seat-arrival-pop {
     0% {
-        opacity: 0;
+        opacity: 1;
         transform: translate(-50%, -50%) scale(0.68);
     }
     55% {
@@ -123,7 +123,18 @@
     font-size: 13px;
     line-height: 1.4;
     font-weight: 500;
-    color: rgba(53, 26, 132, 0.92);
+    color: var(--Dark-Purple, #351a84);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) .stream-seat-nav-info__turns-text {
+        color: #efedf7;
+    }
+}
+
+:root[data-theme='dark'] .stream-seat-nav-info__turns-text,
+body[data-theme='dark'] .stream-seat-nav-info__turns-text {
+    color: #efedf7;
 }
 
 /* Beige glass card: row 1 title + buttons, 4px → metrics, 16px → turn hint, CU */
@@ -341,8 +352,32 @@
     font-size: 13px;
     font-weight: 500;
     line-height: 1.4;
-    color: rgba(53, 26, 132, 0.92);
+    color: #402c85;
     text-align: center;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) .stream-seat-nav-info__header-row .cu-seat-panel__status:not(.cu-seat-panel__status--error) {
+        color: #efedf7;
+    }
+
+    :root:not([data-theme='light']) .stream-seat-nav-info__arrival-pill {
+        color: #efedf7;
+        background: rgba(33, 23, 64, 0.55);
+        border-color: rgba(216, 207, 255, 0.28);
+    }
+}
+
+:root[data-theme='dark'] .stream-seat-nav-info__header-row .cu-seat-panel__status:not(.cu-seat-panel__status--error),
+body[data-theme='dark'] .stream-seat-nav-info__header-row .cu-seat-panel__status:not(.cu-seat-panel__status--error) {
+    color: #efedf7;
+}
+
+:root[data-theme='dark'] .stream-seat-nav-info__arrival-pill,
+body[data-theme='dark'] .stream-seat-nav-info__arrival-pill {
+    color: #efedf7;
+    background: rgba(33, 23, 64, 0.55);
+    border-color: rgba(216, 207, 255, 0.28);
 }
 
 /* Row 2: min walk + m left — 4px gap from header row (only when non-empty) */
@@ -364,7 +399,7 @@
     margin-bottom: 0;
     margin-top: 0;
     font-size: 12px;
-    color: rgba(53, 26, 132, 0.65);
+    color: var(--Dark-Purple, #351a84);
     line-height: 1.45;
 }
 
@@ -400,6 +435,20 @@
     font-weight: 500;
     line-height: 130%;
     white-space: nowrap;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) .stream-seat-nav-info__metric-text,
+    :root:not([data-theme='light']) .stream-seat-nav-info__metrics-block .cu-seat-panel__measure {
+        color: #efedf7;
+    }
+}
+
+:root[data-theme='dark'] .stream-seat-nav-info__metric-text,
+body[data-theme='dark'] .stream-seat-nav-info__metric-text,
+:root[data-theme='dark'] .stream-seat-nav-info__metrics-block .cu-seat-panel__measure,
+body[data-theme='dark'] .stream-seat-nav-info__metrics-block .cu-seat-panel__measure {
+    color: #efedf7;
 }
 
 .stream-seat-nav-info__metrics-block .cu-seat-panel__measure-row {

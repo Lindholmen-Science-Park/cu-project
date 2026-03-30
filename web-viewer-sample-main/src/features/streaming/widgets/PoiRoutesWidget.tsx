@@ -109,7 +109,7 @@ const PoiRoutesWidget: React.FC<PoiRoutesWidgetProps> = ({
                         title="Recalculate routes"
                         style={{
                             background: 'none', border: 'none',
-                            color: 'rgba(255,255,255,0.8)', cursor: 'pointer',
+                            color: '#cccccc', cursor: 'pointer',
                             fontSize: 16, padding: '2px 4px', lineHeight: 1,
                         }}
                     >
@@ -118,7 +118,7 @@ const PoiRoutesWidget: React.FC<PoiRoutesWidgetProps> = ({
                     <button
                         type="button"
                         onClick={onClose}
-                        style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.7)', cursor: 'pointer', fontSize: 18, padding: '0 4px' }}
+                        style={{ background: 'none', border: 'none', color: '#b3b3b3', cursor: 'pointer', fontSize: 18, padding: '0 4px' }}
                     >
                         {'\u00D7'}
                     </button>
@@ -133,7 +133,7 @@ const PoiRoutesWidget: React.FC<PoiRoutesWidgetProps> = ({
 
             <div style={{ padding: '8px 12px 12px' }}>
                 {filteredResults.length === 0 ? (
-                    <div style={{ color: 'rgba(255,255,255,0.6)' }}>{results.length > 0 && hideUnreachable ? 'No reachable locations found.' : emptyText}</div>
+                    <div style={{ color: '#999999' }}>{results.length > 0 && hideUnreachable ? 'No reachable locations found.' : emptyText}</div>
                 ) : (
                     <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
                         {filteredResults.map((r, i) => {
@@ -165,10 +165,10 @@ const PoiRoutesWidget: React.FC<PoiRoutesWidgetProps> = ({
                                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                                         <span style={{ fontSize: 15 }}>{itemIcon(r, i)}</span>
                                         <span style={{ fontWeight: isActive ? 600 : 500 }}>{label}</span>
-                                        {isActive && <span style={{ fontSize: 10, color: 'rgba(76,175,80,0.9)', marginLeft: 'auto' }}>ROUTE ACTIVE</span>}
+                                        {isActive && <span style={{ fontSize: 10, color: '#43a047', marginLeft: 'auto' }}>ROUTE ACTIVE</span>}
                                     </div>
                                     {r.success ? (
-                                        <div style={{ color: 'rgba(255,255,255,0.85)', marginTop: 3, marginLeft: 21 }}>
+                                        <div style={{ color: '#d9d9d9', marginTop: 3, marginLeft: 21 }}>
                                             {fmt(r.distanceMetersActual ?? r.distanceMetersBase)} m {'\u00B7'} ~{fmt(r.estimatedTimeSecondsActual ?? r.estimatedTimeSecondsBase)} s
                                         </div>
                                     ) : (

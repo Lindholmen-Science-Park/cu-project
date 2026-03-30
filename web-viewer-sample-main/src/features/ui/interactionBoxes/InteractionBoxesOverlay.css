@@ -12,7 +12,7 @@
   max-width: 260px;
   padding: 10px 12px;
   border-radius: 12px;
-  color: rgba(255, 255, 255, 0.95);
+  color: #f7f7f7;
   background: rgba(20, 20, 24, 0.78);
   border: 1px solid rgba(255, 255, 255, 0.15);
   backdrop-filter: blur(10px);
@@ -59,20 +59,20 @@
 }
 
 .ibox-badge.info {
-  color: rgba(118, 185, 0, 0.95);
+  color: #8fb856;
 }
 
 .ibox-badge.warning {
-  color: rgba(255, 189, 46, 0.95);
+  color: #ffc44a;
 }
 
 .ibox-badge.critical {
-  color: rgba(255, 92, 92, 0.95);
+  color: #ff6b6b;
 }
 
 .ibox-subtitle {
   font-size: 11px;
-  opacity: 0.8;
+  color: #c4c4c4;
   margin: 0 0 6px 0;
 }
 
@@ -80,7 +80,7 @@
   font-size: 12px;
   line-height: 1.35;
   margin: 0;
-  opacity: 0.95;
+  color: #ededed;
 }
 
 /* ── speechBubble style ── */
@@ -214,8 +214,8 @@ img.ibox-speech-bottom-avatar {
 }
 
 .ibox-speech-bottom-speaker:hover {
-  border-color: color-mix(in srgb, var(--Dark-Purple, #351a84) 82%, #000);
-  color: color-mix(in srgb, var(--Dark-Purple, #351a84) 82%, #000);
+  border-color: #2a1452;
+  color: #2a1452;
 }
 
 .ibox-speech-bottom-speaker:focus-visible {

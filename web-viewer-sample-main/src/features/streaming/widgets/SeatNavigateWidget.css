@@ -157,7 +157,7 @@
     border-bottom: 2px solid transparent;
     margin-bottom: 0;
     background: transparent;
-    color: rgba(53, 26, 132, 0.42);
+    color: #9488b8;
     font-family: Lexend, system-ui, sans-serif;
     font-size: 14px;
     font-weight: 500;
@@ -178,7 +178,8 @@
 }
 
 .cu-seat-panel__mode-tab:disabled {
-    opacity: 0.45;
+    opacity: 1;
+    color: #b0a8cc;
     cursor: not-allowed;
     pointer-events: none;
 }
@@ -198,7 +199,7 @@
 }
 
 .cu-seat-panel__mode-tab:hover {
-    color: rgba(53, 26, 132, 0.68);
+    color: #6b5699;
 }
 
 .cu-seat-panel__mode-tab:focus {
@@ -350,7 +351,7 @@
     font-weight: 600;
     letter-spacing: 0.02em;
     text-transform: uppercase;
-    color: rgba(53, 26, 132, 0.55);
+    color: #7a6aac;
     margin-bottom: 6px;
 }
 
@@ -395,7 +396,7 @@
 }
 
 .cu-seat-panel__input::placeholder {
-    color: rgba(53, 26, 132, 0.35);
+    color: #a89fc4;
     font-weight: 400;
 }
 
@@ -406,10 +407,10 @@
 }
 
 .cu-seat-panel__input:disabled {
-    opacity: 0.65;
+    opacity: 1;
     cursor: not-allowed;
-    background: rgba(255, 255, 255, 0.88);
-    color: rgba(53, 26, 132, 0.45);
+    background: #f0eef5;
+    color: #9078b8;
 }
 
 .cu-seat-panel__input--error {
@@ -499,13 +500,13 @@
     opacity: 1;
     cursor: not-allowed;
     background: rgba(53, 26, 132, 0.28);
-    color: rgba(220, 255, 125, 0.48);
+    color: #c5db6a;
     border-color: rgba(53, 26, 132, 0.22);
     box-shadow: none;
 }
 
 .cu-seat-panel__btn--primary:disabled .cu-seat-panel__signpost-icon {
-    color: rgba(220, 255, 125, 0.42);
+    color: #b8cf62;
 }
 
 .cu-seat-panel__btn--stop {
@@ -519,7 +520,8 @@
 }
 
 .cu-seat-panel__btn--stop:disabled {
-    opacity: 0.55;
+    opacity: 1;
+    color: #9e9e9e;
     cursor: not-allowed;
     pointer-events: none;
 }
@@ -544,8 +546,8 @@
 .cu-seat-panel__btn--teleport:disabled {
     opacity: 1;
     cursor: not-allowed;
-    background: rgba(255, 255, 255, 0.65);
-    color: rgba(53, 26, 132, 0.38);
+    background: #f2f0f7;
+    color: #9a8ab8;
     border-color: rgba(33, 23, 64, 0.12);
     box-shadow: none;
 }
@@ -554,7 +556,7 @@
     font-size: 13px;
     line-height: 1.4;
     margin-bottom: 8px;
-    color: rgba(53, 26, 132, 0.85);
+    color: #4f3d8a;
 }
 
 .cu-seat-panel__status--error {
@@ -569,7 +571,7 @@
 
 .cu-seat-panel__measure {
     font-size: 12px;
-    color: rgba(53, 26, 132, 0.65);
+    color: #6c5a9e;
     margin-bottom: 8px;
     line-height: 1.45;
 }
@@ -598,7 +600,8 @@
 }
 
 .cu-seat-panel__icon-btn:disabled {
-    opacity: 0.45;
+    opacity: 1;
+    color: #a89fc4;
     cursor: not-allowed;
     pointer-events: none;
 }
@@ -613,7 +616,7 @@
     font-family: Lexend, system-ui, sans-serif;
     font-size: 13px;
     font-weight: 500;
-    color: rgba(53, 26, 132, 0.75);
+    color: #5d4a8f;
 }
 
 .cu-seat-panel__checkbox {
@@ -641,7 +644,7 @@
     cursor: pointer;
     border: 1px solid rgba(33, 23, 64, 0.2);
     background: #fff;
-    color: rgba(53, 26, 132, 0.55);
+    color: #7a6aac;
     transition:
         background 0.18s ease,
         border-color 0.18s ease,
@@ -651,7 +654,7 @@
 
 .cu-seat-panel__toggle:hover {
     border-color: rgba(33, 23, 64, 0.32);
-    color: rgba(53, 26, 132, 0.75);
+    color: #5d4a8f;
 }
 
 .cu-seat-panel__toggle--on {
@@ -701,7 +704,8 @@
 }
 
 .cu-seat-panel__move-btn:disabled {
-    opacity: 0.55;
+    opacity: 1;
+    color: #c8c8c8;
     cursor: not-allowed;
     pointer-events: none;
     filter: none;

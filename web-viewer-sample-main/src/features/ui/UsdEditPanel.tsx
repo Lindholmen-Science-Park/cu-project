@@ -68,7 +68,7 @@ const panelStyle: React.CSSProperties = {
     border: '1px solid rgba(100,180,255,0.4)', borderRadius: 12,
     backdropFilter: 'blur(14px)', boxShadow: '0 4px 24px rgba(0,0,0,0.5)',
     color: '#fff', fontSize: 13, zIndex: 1500, pointerEvents: 'auto',
-    fontFamily: 'system-ui, -apple-system, sans-serif',
+    fontFamily: 'Lexend, system-ui, sans-serif',
 };
 
 const headerStyle: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 };
@@ -113,7 +113,7 @@ const AxisRow: React.FC<{
             <span style={{ ...axisLabelStyle, color }}>{label ?? axis.toUpperCase()}</span>
             <button style={nudgeBtnStyle} onClick={() => { const a = d(-largeStep); onNudge(a.x, a.y, a.z); }}>&laquo;</button>
             <button style={nudgeBtnStyle} onClick={() => { const a = d(-smallStep); onNudge(a.x, a.y, a.z); }}>&lsaquo;</button>
-            <span style={{ flex: 1, textAlign: 'center', fontFamily: 'monospace', fontSize: 12, color: 'rgba(255,255,255,0.9)' }}>
+            <span style={{ flex: 1, textAlign: 'center', fontFamily: 'Lexend, system-ui, sans-serif', fontSize: 12, color: '#e6e6e6' }}>
                 {value.toFixed(1)}
             </span>
             <button style={nudgeBtnStyle} onClick={() => { const a = d(smallStep); onNudge(a.x, a.y, a.z); }}>&rsaquo;</button>
@@ -125,7 +125,7 @@ const AxisRow: React.FC<{
 // ── Main panel ──────────────────────────────────────────────────
 
 const selectStyle: React.CSSProperties = {
-    width: '100%', padding: '6px 8px', fontSize: 12, fontFamily: 'system-ui, sans-serif',
+    width: '100%', padding: '6px 8px', fontSize: 12, fontFamily: 'Lexend, system-ui, sans-serif',
     backgroundColor: '#1e1e1e', color: '#fff',
     border: '1px solid rgba(255,255,255,0.2)', borderRadius: 6,
     outline: 'none', marginBottom: 8,
@@ -204,12 +204,12 @@ const UsdEditPanel: React.FC<UsdEditPanelProps> = ({
             {subMode === 'transform' && (
                 <>
                     {(phase === 'selectPrim') && (
-                        <div style={{ color: 'rgba(255,255,255,0.7)' }}>Click a prim in the scene to select it.</div>
+                        <div style={{ color: '#b3b3b3' }}>Click a prim in the scene to select it.</div>
                     )}
 
                     {transformInfo && (
                         <div>
-                            <div style={{ marginBottom: 8, color: 'rgba(255,255,255,0.7)' }}>
+                            <div style={{ marginBottom: 8, color: '#b3b3b3' }}>
                                 <strong style={{ color: '#6bb8ff' }}>{transformInfo.primName}</strong>
                             </div>
 
@@ -217,12 +217,12 @@ const UsdEditPanel: React.FC<UsdEditPanelProps> = ({
                                 {nextClickSelectsPrim ? 'Click a prim\u2026' : 'Pick Prim'}
                             </button>
 
-                            <div style={{ marginBottom: 6, fontSize: 11, color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase', letterSpacing: 1 }}>Position</div>
+                            <div style={{ marginBottom: 6, fontSize: 11, color: '#808080', textTransform: 'uppercase', letterSpacing: 1 }}>Position</div>
                             <AxisRow axis="x" value={transformInfo.x} smallStep={POS_STEP} largeStep={POS_LARGE} onNudge={onTranslateNudge} />
                             <AxisRow axis="y" value={transformInfo.y} smallStep={POS_STEP} largeStep={POS_LARGE} onNudge={onTranslateNudge} />
                             <AxisRow axis="z" value={transformInfo.z} smallStep={POS_STEP} largeStep={POS_LARGE} onNudge={onTranslateNudge} />
 
-                            <div style={{ marginTop: 8, marginBottom: 6, fontSize: 11, color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase', letterSpacing: 1 }}>Rotation</div>
+                            <div style={{ marginTop: 8, marginBottom: 6, fontSize: 11, color: '#808080', textTransform: 'uppercase', letterSpacing: 1 }}>Rotation</div>
                             <AxisRow axis="x" value={transformInfo.rotX} smallStep={ROT_STEP} largeStep={ROT_LARGE} onNudge={onRotateNudge} />
                             <AxisRow axis="y" value={transformInfo.rotY} smallStep={ROT_STEP} largeStep={ROT_LARGE} onNudge={onRotateNudge} />
                             <AxisRow axis="z" value={transformInfo.rotZ} smallStep={ROT_STEP} largeStep={ROT_LARGE} onNudge={onRotateNudge} />
@@ -235,12 +235,12 @@ const UsdEditPanel: React.FC<UsdEditPanelProps> = ({
             {subMode === 'vertices' && (
                 <>
                     {phase === 'selectMesh' && (
-                        <div style={{ color: 'rgba(255,255,255,0.7)' }}>Click a mesh in the scene to view its vertices.</div>
+                        <div style={{ color: '#b3b3b3' }}>Click a mesh in the scene to view its vertices.</div>
                     )}
 
                     {(phase === 'selectVertex') && (
                         <>
-                            <div style={{ marginBottom: 8, color: 'rgba(255,255,255,0.7)' }}>
+                            <div style={{ marginBottom: 8, color: '#b3b3b3' }}>
                                 <strong style={{ color: '#6bb8ff' }}>{meshName(meshPath)}</strong>
                                 {' '}&mdash; {vertexCount} vertices
                             </div>
@@ -251,7 +251,7 @@ const UsdEditPanel: React.FC<UsdEditPanelProps> = ({
 
                             {selectedVertex && (
                                 <div>
-                                    <div style={{ marginBottom: 8, color: 'rgba(255,255,255,0.8)' }}>
+                                    <div style={{ marginBottom: 8, color: '#cccccc' }}>
                                         Vertex <strong style={{ color: '#ff6b6b' }}>#{selectedVertex.index}</strong>
                                     </div>
                                     <AxisRow axis="x" value={selectedVertex.x} smallStep={POS_STEP} largeStep={POS_LARGE} onNudge={onVertexNudge} />
@@ -271,7 +271,7 @@ const UsdEditPanel: React.FC<UsdEditPanelProps> = ({
             {/* ── Markers mode ── */}
             {subMode === 'markers' && (
                 <>
-                    <div style={{ marginBottom: 6, fontSize: 11, color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase', letterSpacing: 1 }}>Create Marker</div>
+                    <div style={{ marginBottom: 6, fontSize: 11, color: '#808080', textTransform: 'uppercase', letterSpacing: 1 }}>Create Marker</div>
 
                     <select
                         style={selectStyle}
@@ -309,7 +309,7 @@ const UsdEditPanel: React.FC<UsdEditPanelProps> = ({
                     </button>
 
                     {phase === 'markerCreated' && (
-                        <div style={{ marginBottom: 8, padding: '6px 10px', backgroundColor: 'rgba(50,200,80,0.15)', borderRadius: 6, fontSize: 12, color: 'rgba(255,255,255,0.85)', textAlign: 'center' }}>
+                        <div style={{ marginBottom: 8, padding: '6px 10px', backgroundColor: 'rgba(50,200,80,0.15)', borderRadius: 6, fontSize: 12, color: '#d9d9d9', textAlign: 'center' }}>
                             Marker created
                         </div>
                     )}
@@ -323,17 +323,17 @@ const UsdEditPanel: React.FC<UsdEditPanelProps> = ({
                             onChange={() => {}}
                             style={{ accentColor: '#6bb8ff', width: 16, height: 16 }}
                         />
-                        <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.85)' }}>Show Markers</span>
+                        <span style={{ fontSize: 13, color: '#d9d9d9' }}>Show Markers</span>
                     </label>
 
                     {selectedMarkerInfo && (
                         <div>
-                            <div style={{ marginBottom: 4, color: 'rgba(255,255,255,0.7)' }}>
+                            <div style={{ marginBottom: 4, color: '#b3b3b3' }}>
                                 <strong style={{ color: '#6bb8ff' }}>{selectedMarkerInfo.primName}</strong>
                             </div>
                             {selectedMarkerInfo.layerDisplayName && (
-                                <div style={{ marginBottom: 8, fontSize: 11, color: 'rgba(255,255,255,0.45)' }}>
-                                    Layer: <span style={{ color: 'rgba(255,255,255,0.7)' }}>{selectedMarkerInfo.layerDisplayName}</span>
+                                <div style={{ marginBottom: 8, fontSize: 11, color: '#737373' }}>
+                                    Layer: <span style={{ color: '#b3b3b3' }}>{selectedMarkerInfo.layerDisplayName}</span>
                                 </div>
                             )}
 
@@ -344,17 +344,17 @@ const UsdEditPanel: React.FC<UsdEditPanelProps> = ({
                                     onChange={() => {}}
                                     style={{ accentColor: '#ff9944', width: 16, height: 16 }}
                                 />
-                                <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.85)' }}>
+                                <span style={{ fontSize: 12, color: '#d9d9d9' }}>
                                     Edit original layer
                                 </span>
                             </label>
-                            <div style={{ marginBottom: 4, fontSize: 10, color: editOriginalLayer ? 'rgba(255,160,50,0.8)' : 'rgba(255,255,255,0.35)', fontStyle: 'italic' }}>
+                            <div style={{ marginBottom: 4, fontSize: 10, color: editOriginalLayer ? '#ffa032' : '#8c8c8c', fontStyle: 'italic' }}>
                                 {editOriginalLayer
                                     ? `Saving to ${selectedMarkerInfo.layerDisplayName || 'original layer'}`
                                     : 'Saving to usd_edits (session)'}
                             </div>
 
-                            <div style={{ marginTop: 6, marginBottom: 6, fontSize: 11, color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase', letterSpacing: 1 }}>Position</div>
+                            <div style={{ marginTop: 6, marginBottom: 6, fontSize: 11, color: '#808080', textTransform: 'uppercase', letterSpacing: 1 }}>Position</div>
                             <AxisRow axis="x" value={selectedMarkerInfo.x} smallStep={POS_STEP} largeStep={POS_LARGE} onNudge={onMarkerNudgeTranslate ?? (() => {})} />
                             <AxisRow axis="y" value={selectedMarkerInfo.y} smallStep={POS_STEP} largeStep={POS_LARGE} onNudge={onMarkerNudgeTranslate ?? (() => {})} />
                             <AxisRow axis="z" value={selectedMarkerInfo.z} smallStep={POS_STEP} largeStep={POS_LARGE} onNudge={onMarkerNudgeTranslate ?? (() => {})} />
@@ -378,7 +378,7 @@ const UsdEditPanel: React.FC<UsdEditPanelProps> = ({
                                     {confirmingRemove ? 'Click again to confirm removal' : 'Remove Marker'}
                                 </button>
                                 {confirmingRemove && (
-                                    <div style={{ marginTop: 4, fontSize: 10, color: 'rgba(255,100,100,0.8)', textAlign: 'center' }}>
+                                    <div style={{ marginTop: 4, fontSize: 10, color: '#ff6666', textAlign: 'center' }}>
                                         This will delete from {selectedMarkerInfo.layerDisplayName || 'its layer'}
                                     </div>
                                 )}
@@ -397,7 +397,7 @@ const UsdEditPanel: React.FC<UsdEditPanelProps> = ({
             </div>
 
             {statusMessage && (
-                <div style={{ marginTop: 8, padding: '6px 10px', backgroundColor: 'rgba(100,180,255,0.15)', borderRadius: 6, fontSize: 12, color: 'rgba(255,255,255,0.85)', textAlign: 'center' }}>
+                <div style={{ marginTop: 8, padding: '6px 10px', backgroundColor: 'rgba(100,180,255,0.15)', borderRadius: 6, fontSize: 12, color: '#d9d9d9', textAlign: 'center' }}>
                     {statusMessage}
                 </div>
             )}

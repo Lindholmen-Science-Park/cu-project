@@ -39,12 +39,12 @@
     --cta-small-round-outlined-bg: rgba(234, 231, 229, 0.70);
     --cta-small-round-outlined-bg-pressed: var(--Dark-Purple, #351A84);
 
-    font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+    font-family: Lexend, system-ui, sans-serif;
     line-height: 1.5;
     font-weight: 400;
 
     color-scheme: light dark;
-    color: rgba(255, 255, 255, 0.87);
+    color: #dedede;
     background-color: #242424;
 
     font-synthesis: none;

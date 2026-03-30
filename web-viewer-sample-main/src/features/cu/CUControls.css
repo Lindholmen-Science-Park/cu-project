@@ -394,14 +394,14 @@
     font-weight: 600;
     line-height: 1.15;
     letter-spacing: -0.01em;
-    color: rgba(40, 38, 55, 0.92);
+    color: #393747;
 }
 
 .cu-figma-action-btn--dev-chip .cu-figma-action-btn-sub {
     font-size: 10px;
     font-weight: 500;
     line-height: 1.2;
-    color: rgba(55, 52, 70, 0.58);
+    color: #8b8993;
 }
 
 /* Valittu / toggle-tila (Lemon) — kaikilla laitteilla */
@@ -412,7 +412,7 @@
 }
 
 .cu-figma-action-btn--pressed .cu-figma-action-btn-sub {
-    color: rgba(33, 23, 64, 0.72);
+    color: #5f5875;
 }
 
 /*
@@ -570,14 +570,14 @@
     font-weight: 400;
     font-style: normal;
     line-height: 1.35;
-    color: rgba(53, 26, 132, 0.62);
+    color: #b0a8cf;
     max-width: 100%;
 }
 
 .cu-figma-action-btn--featured .cu-figma-action-btn-sub {
     font-size: 13px;
     line-height: 1.28;
-    color: rgba(53, 26, 132, 0.58);
+    color: #a9a1cb;
 }
 
 .cu-figma-action-btn--featured .cu-figma-action-btn-text-stack {
@@ -653,7 +653,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    color: rgba(53, 26, 132, 0.5);
+    color: #9a91c2;
 }
 
 .cu-controls-menu-search-input {
@@ -674,7 +674,7 @@
 }
 
 .cu-controls-menu-search-input::placeholder {
-    color: rgba(53, 26, 132, 0.45);
+    color: #9086bd;
 }
 
 .cu-controls-menu-search-input::-webkit-search-cancel-button {
@@ -974,15 +974,8 @@
     border-radius: 16px;
     border: 1px solid rgba(33, 23, 64, 0.3);
     background: var(--Secondary-colours-Light-blue, #9ecdff);
-    /* Body xsmall — teksti vasen ylä; fontti erotettu Lexendistä (system stack) */
     color: var(--Dark-Purple, #351a84);
-    font-family:
-        system-ui,
-        -apple-system,
-        BlinkMacSystemFont,
-        'Segoe UI',
-        Roboto,
-        sans-serif;
+    font-family: Lexend, sans-serif;
     font-size: 12px;
     font-style: normal;
     font-weight: 500;
@@ -1013,8 +1006,10 @@
 }
 
 .cu-controls-search-chip--coming-soon {
-    opacity: 0.45;
-    filter: grayscale(0.6);
+    opacity: 1;
+    color: #4a4860;
+    background: #b8c8d8;
+    filter: grayscale(0.75);
     cursor: default;
     pointer-events: none;
 }
@@ -1082,7 +1077,7 @@
     font-size: 14px;
     font-weight: 400;
     line-height: 130%;
-    color: rgba(53, 26, 132, 0.55);
+    color: #a49cc8;
     text-align: center;
 }
 
@@ -1141,7 +1136,7 @@
 }
 
 .cu-controls-menu-search-filter-input::placeholder {
-    color: rgba(53, 26, 132, 0.45);
+    color: #9086bd;
 }
 
 .cu-controls-menu-search-filter-input::-webkit-search-cancel-button {
@@ -1327,7 +1322,7 @@
     font-style: normal;
     font-weight: 400;
     line-height: 130%;
-    color: rgba(53, 26, 132, 0.45);
+    color: #9086bd;
     text-align: left;
     display: flex;
     align-items: center;
@@ -1371,7 +1366,7 @@
     border: none;
     border-radius: 50%;
     background: transparent;
-    color: rgba(53, 26, 132, 0.72);
+    color: #c7c2df;
     cursor: pointer;
     transition:
         background 0.18s ease,
@@ -1974,7 +1969,7 @@
 .cu-settings-switch-host .cu-settings-switch-seg {
     font-size: 15px;
     letter-spacing: 0.05em;
-    color: rgba(53, 26, 132, 0.55);
+    color: #a49cc8;
 }
 
 .cu-settings-switch-host .cu-settings-switch-seg-icon {
@@ -2176,8 +2171,7 @@
 .cu-lang-dropdown-caret {
     flex-shrink: 0;
     display: block;
-    color: var(--Dark-Purple, #351a84);
-    opacity: 0.9;
+    color: #4a2d95;
     transform: rotate(180deg);
     transition: transform 0.2s ease;
 }
@@ -2252,7 +2246,7 @@
     font-size: 16px;
     font-weight: 500;
     line-height: 1.3;
-    color: rgba(53, 26, 132, 0.55);
+    color: #a49cc8;
     text-align: left;
     cursor: pointer;
     transition:
@@ -2325,7 +2319,7 @@
 }
 
 .cu-settings-frost--dark .cu-settings-switch-host .cu-settings-switch-seg {
-    color: rgba(246, 246, 246, 0.68);
+    color: #b8afe0;
 }
 
 .cu-settings-frost--dark .cu-settings-switch-host .cu-settings-switch-highlight,
@@ -2377,7 +2371,7 @@
 
 .cu-settings-frost--dark .cu-lang-dropdown-option {
     border-color: rgba(236, 228, 255, 0.45);
-    color: rgba(246, 246, 246, 0.86);
+    color: #dbd7e6;
 }
 
 .cu-settings-frost--dark .cu-lang-dropdown-option:hover:not(.cu-lang-dropdown-option--selected),
@@ -2434,7 +2428,7 @@
     font-weight: 400;
     line-height: 1.35;
     /* Dark Purple (#351a84), toissijainen rivi */
-    color: rgba(53, 26, 132, 0.82);
+    color: #dbd8ea;
 }
 
 /* OFF / ON segmented toggle — Figma 5512-6057 */
@@ -2499,7 +2493,7 @@
     font-size: 11px;
     font-weight: 600;
     letter-spacing: 0.06em;
-    color: rgba(53, 26, 132, 0.38);
+    color: #8278b0;
     transition: color 0.2s ease;
     user-select: none;
 }
@@ -2566,8 +2560,7 @@
 .cu-settings-about-caret {
     flex-shrink: 0;
     display: block;
-    color: var(--Dark-Purple, #351a84);
-    opacity: 0.6;
+    color: #aea6ce;
     transition: transform 0.22s ease;
 }
 
@@ -2612,7 +2605,7 @@
     font-size: 14px;
     font-weight: 500;
     line-height: 1.3;
-    color: rgba(53, 26, 132, 0.6);
+    color: #aea6ce;
 }
 
 .cu-settings-about-dd {
@@ -2644,7 +2637,7 @@
 }
 
 .cu-settings-frost--dark .cu-settings-about-dt {
-    color: rgba(246, 246, 246, 0.55);
+    color: #9f93c2;
 }
 
 .cu-settings-frost--dark .cu-settings-about-dd {

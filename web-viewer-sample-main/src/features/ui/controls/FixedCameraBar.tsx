@@ -151,7 +151,7 @@ const FixedCameraBar: React.FC<Props> = ({
                     >
                         +
                     </button>
-                    <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', minWidth: 44, textAlign: 'center' }}>
+                    <span style={{ fontSize: 12, color: '#b3b3b3', minWidth: 44, textAlign: 'center' }}>
                         {currentFocalLength}mm
                     </span>
                     <div style={{ width: 1, height: 20, background: 'rgba(255,255,255,0.2)', margin: '0 2px' }} />

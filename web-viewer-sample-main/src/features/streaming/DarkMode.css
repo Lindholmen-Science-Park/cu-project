@@ -9,7 +9,7 @@
   --theme-surface: #f6f6f6;
   --theme-surface-strong: #ffffff;
   --theme-text: #351a84;
-  --theme-text-muted: rgba(53, 26, 132, 0.72);
+  --theme-text-muted: #6b5c94;
   --theme-border: rgba(33, 23, 64, 0.26);
   --theme-shadow-soft: 0 4px 16px rgba(0, 0, 0, 0.18);
 }
@@ -21,7 +21,7 @@
     --theme-surface: #1a1f2a;
     --theme-surface-strong: #202735;
     --theme-text: #e8ecff;
-    --theme-text-muted: rgba(232, 236, 255, 0.76);
+    --theme-text-muted: #b4b8d4;
     --theme-border: rgba(198, 208, 255, 0.24);
     --theme-shadow-soft: 0 8px 28px rgba(0, 0, 0, 0.42);
   }
@@ -34,7 +34,7 @@ body[data-theme='dark'] {
   --theme-surface: #1a1f2a;
   --theme-surface-strong: #202735;
   --theme-text: #e8ecff;
-  --theme-text-muted: rgba(232, 236, 255, 0.76);
+  --theme-text-muted: #b4b8d4;
   --theme-border: rgba(198, 208, 255, 0.24);
   --theme-shadow-soft: 0 8px 28px rgba(0, 0, 0, 0.42);
 }
@@ -118,11 +118,6 @@ body[data-theme='light'] .ibox-speech-bubble {
   box-shadow: var(--theme-shadow-soft);
 }
 
-.stream-seat-nav-info__metric-text,
-.stream-seat-nav-info__turns-text,
-.cu-seat-panel__status,
-.cu-seat-panel__measure,
-.avatar-chat-bubble-text,
 .avatar-chat-input,
 .avatar-chat-input::placeholder {
   color: var(--theme-text-muted) !important;
@@ -155,7 +150,7 @@ body[data-theme='light'] .ibox-speech-bubble {
 
   :root:not([data-theme='light']) .avatar-chat-speaker:hover {
     border-color: var(--Lemon, #dcff7d) !important;
-    color: color-mix(in srgb, var(--Lemon, #dcff7d) 88%, #ffffff) !important;
+    color: #e3ff95 !important;
   }
 
   :root:not([data-theme='light']) .avatar-chat-speaker:focus-visible {
@@ -190,7 +185,7 @@ body[data-theme='dark'] .avatar-chat-speaker {
 :root[data-theme='dark'] .avatar-chat-speaker:hover,
 body[data-theme='dark'] .avatar-chat-speaker:hover {
   border-color: var(--Lemon, #dcff7d) !important;
-  color: color-mix(in srgb, var(--Lemon, #dcff7d) 88%, #ffffff) !important;
+  color: #e3ff95 !important;
 }
 
 :root[data-theme='dark'] .avatar-chat-speaker:focus-visible,
@@ -829,7 +824,7 @@ body[data-theme='dark'] .cu-controls-menu-body {
   }
 
   :root:not([data-theme='light']) .cu-controls-menu-search-filter-input::placeholder {
-    opacity: 0.6;
+    color: #a89fc4 !important;
   }
 }
 
@@ -866,7 +861,7 @@ body[data-theme='dark'] .cu-controls-menu-search-filter-input::placeholder {
 
 :root[data-theme='dark'] .cu-controls-menu-search-filter-input::placeholder,
 body[data-theme='dark'] .cu-controls-menu-search-filter-input::placeholder {
-  opacity: 0.6;
+  color: #a89fc4 !important;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -910,7 +905,7 @@ body[data-theme='dark'] .cu-controls-search-panel-title {
   }
 
   :root:not([data-theme='light']) .cu-seat-panel__input::placeholder {
-    color: rgba(246, 246, 246, 0.60) !important;
+    color: #a89fc4 !important;
     font-family: Lexend, system-ui, sans-serif;
     font-size: 13px;
     font-style: normal;
@@ -931,15 +926,14 @@ body[data-theme='dark'] .cu-controls-search-panel-title {
   }
 
   :root:not([data-theme='light']) .cu-seat-panel__mode-tab:not(.cu-seat-panel__mode-tab--active) {
-    color: var(--Off-white, #f6f6f6) !important;
+    color: #b8b4cc !important;
     background: transparent !important;
-    opacity: 0.72 !important;
     border-bottom-color: transparent !important;
   }
 
   :root:not([data-theme='light']) .cu-seat-panel__mode-tab:not(.cu-seat-panel__mode-tab--active) .cu-seat-panel__mode-tab-icon {
-    opacity: 0.72 !important;
-    filter: none !important;
+    opacity: 1 !important;
+    filter: brightness(0.88) !important;
   }
 
   :root:not([data-theme='light']) .cu-seat-panel__mode-tab-icon {
@@ -1027,7 +1021,7 @@ body[data-theme='dark'] .cu-seat-panel__input {
 
 :root[data-theme='dark'] .cu-seat-panel__input::placeholder,
 body[data-theme='dark'] .cu-seat-panel__input::placeholder {
-  color: rgba(246, 246, 246, 0.60) !important;
+  color: #a89fc4 !important;
   font-family: Lexend, system-ui, sans-serif;
   font-size: 13px;
   font-style: normal;
@@ -1044,16 +1038,15 @@ body[data-theme='dark'] .cu-seat-panel__mode-tab {
 
 :root[data-theme='dark'] .cu-seat-panel__mode-tab:not(.cu-seat-panel__mode-tab--active),
 body[data-theme='dark'] .cu-seat-panel__mode-tab:not(.cu-seat-panel__mode-tab--active) {
-  color: var(--Off-white, #f6f6f6) !important;
+  color: #b8b4cc !important;
   background: transparent !important;
-  opacity: 0.72 !important;
   border-bottom-color: transparent !important;
 }
 
 :root[data-theme='dark'] .cu-seat-panel__mode-tab:not(.cu-seat-panel__mode-tab--active) .cu-seat-panel__mode-tab-icon,
 body[data-theme='dark'] .cu-seat-panel__mode-tab:not(.cu-seat-panel__mode-tab--active) .cu-seat-panel__mode-tab-icon {
-  opacity: 0.72 !important;
-  filter: none !important;
+  opacity: 1 !important;
+  filter: brightness(0.88) !important;
 }
 
 :root[data-theme='dark'] .cu-seat-panel__mode-tab-icon,
@@ -1067,6 +1060,104 @@ body[data-theme='dark'] .cu-seat-panel__mode-tab-icon {
 :root[data-theme='dark'] .cu-seat-panel__handlebar-pill,
 body[data-theme='dark'] .cu-seat-panel__handlebar-pill {
   background: var(--Off-white, #f6f6f6) !important;
+}
+
+/* Istuin-sheet (tumma kortti): status / mittarit / apuvärit — täysi peittävyys, ei rgba-tekstiä */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .cu-seat-panel__card--sheet .cu-seat-panel__status:not(.cu-seat-panel__status--error),
+  :root:not([data-theme='light']) .cu-seat-panel__card--sheet .cu-seat-panel__measure,
+  :root:not([data-theme='light']) .cu-seat-panel__card--sheet .cu-seat-panel__checkbox-label {
+    color: #e8ecff !important;
+  }
+
+  :root:not([data-theme='light']) .cu-seat-panel__card--sheet .cu-seat-panel__toggle:not(.cu-seat-panel__toggle--on):not(.cu-seat-panel__toggle--on-noise) {
+    color: #b8b4cc !important;
+  }
+
+  :root:not([data-theme='light']) .cu-seat-panel__card--sheet .cu-seat-panel__toggle:not(.cu-seat-panel__toggle--on):not(.cu-seat-panel__toggle--on-noise):hover {
+    color: #d4d0e8 !important;
+  }
+
+  :root:not([data-theme='light']) .cu-seat-panel__card--sheet .cu-seat-panel__input:disabled {
+    opacity: 1 !important;
+    color: #a89fc4 !important;
+    background: rgba(75, 67, 100, 0.85) !important;
+  }
+
+  :root:not([data-theme='light']) .cu-seat-panel__card--sheet .cu-seat-panel__icon-btn:disabled {
+    opacity: 1 !important;
+    color: #a89fc4 !important;
+  }
+
+  :root:not([data-theme='light']) .cu-seat-panel__card--sheet .cu-seat-panel__btn--primary:disabled {
+    color: #5a4a78 !important;
+  }
+
+  :root:not([data-theme='light']) .cu-seat-panel__card--sheet .cu-seat-panel__btn--primary:disabled .cu-seat-panel__signpost-icon {
+    color: #5a4a78 !important;
+  }
+
+  :root:not([data-theme='light']) .cu-seat-panel__card--sheet .cu-seat-panel__btn--teleport:disabled {
+    color: #a89fc4 !important;
+  }
+
+  :root:not([data-theme='light']) .cu-seat-panel__card--sheet .cu-seat-panel__move-btn:disabled {
+    opacity: 1 !important;
+    color: #8a8a9a !important;
+  }
+}
+
+:root[data-theme='dark'] .cu-seat-panel__card--sheet .cu-seat-panel__status:not(.cu-seat-panel__status--error),
+body[data-theme='dark'] .cu-seat-panel__card--sheet .cu-seat-panel__status:not(.cu-seat-panel__status--error),
+:root[data-theme='dark'] .cu-seat-panel__card--sheet .cu-seat-panel__measure,
+body[data-theme='dark'] .cu-seat-panel__card--sheet .cu-seat-panel__measure,
+:root[data-theme='dark'] .cu-seat-panel__card--sheet .cu-seat-panel__checkbox-label,
+body[data-theme='dark'] .cu-seat-panel__card--sheet .cu-seat-panel__checkbox-label {
+  color: #e8ecff !important;
+}
+
+:root[data-theme='dark'] .cu-seat-panel__card--sheet .cu-seat-panel__toggle:not(.cu-seat-panel__toggle--on):not(.cu-seat-panel__toggle--on-noise),
+body[data-theme='dark'] .cu-seat-panel__card--sheet .cu-seat-panel__toggle:not(.cu-seat-panel__toggle--on):not(.cu-seat-panel__toggle--on-noise) {
+  color: #b8b4cc !important;
+}
+
+:root[data-theme='dark'] .cu-seat-panel__card--sheet .cu-seat-panel__toggle:not(.cu-seat-panel__toggle--on):not(.cu-seat-panel__toggle--on-noise):hover,
+body[data-theme='dark'] .cu-seat-panel__card--sheet .cu-seat-panel__toggle:not(.cu-seat-panel__toggle--on):not(.cu-seat-panel__toggle--on-noise):hover {
+  color: #d4d0e8 !important;
+}
+
+:root[data-theme='dark'] .cu-seat-panel__card--sheet .cu-seat-panel__input:disabled,
+body[data-theme='dark'] .cu-seat-panel__card--sheet .cu-seat-panel__input:disabled {
+  opacity: 1 !important;
+  color: #a89fc4 !important;
+  background: rgba(75, 67, 100, 0.85) !important;
+}
+
+:root[data-theme='dark'] .cu-seat-panel__card--sheet .cu-seat-panel__icon-btn:disabled,
+body[data-theme='dark'] .cu-seat-panel__card--sheet .cu-seat-panel__icon-btn:disabled {
+  opacity: 1 !important;
+  color: #a89fc4 !important;
+}
+
+:root[data-theme='dark'] .cu-seat-panel__card--sheet .cu-seat-panel__btn--primary:disabled,
+body[data-theme='dark'] .cu-seat-panel__card--sheet .cu-seat-panel__btn--primary:disabled {
+  color: #5a4a78 !important;
+}
+
+:root[data-theme='dark'] .cu-seat-panel__card--sheet .cu-seat-panel__btn--primary:disabled .cu-seat-panel__signpost-icon,
+body[data-theme='dark'] .cu-seat-panel__card--sheet .cu-seat-panel__btn--primary:disabled .cu-seat-panel__signpost-icon {
+  color: #5a4a78 !important;
+}
+
+:root[data-theme='dark'] .cu-seat-panel__card--sheet .cu-seat-panel__btn--teleport:disabled,
+body[data-theme='dark'] .cu-seat-panel__card--sheet .cu-seat-panel__btn--teleport:disabled {
+  color: #a89fc4 !important;
+}
+
+:root[data-theme='dark'] .cu-seat-panel__card--sheet .cu-seat-panel__move-btn:disabled,
+body[data-theme='dark'] .cu-seat-panel__card--sheet .cu-seat-panel__move-btn:disabled {
+  opacity: 1 !important;
+  color: #8a8a9a !important;
 }
 
 :root[data-theme='dark'] .cu-controls-search-chip-label,
