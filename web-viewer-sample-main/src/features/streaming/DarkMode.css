@@ -61,9 +61,8 @@ body[data-theme='light'] .avatar-chat-bubble.user {
 }
 
 /* Core surfaces used across CU / seat / chat overlays
- * (Weather/people card .cu-people-panel.cu-people-card: lasitaso määritelty CUControls.css — ei kiinteää theme-surface) */
-.stream-seat-nav-info__route-row,
-.stream-seat-nav-info__turns-hint,
+ * (Weather/people card .cu-people-panel.cu-people-card: lasitaso CUControls.css)
+ * (Seat route row / turns hint: lasitaso AppStream.css — ei theme-surface) */
 .cu-seat-panel__card,
 .cu-controls-menu-shell,
 .avatar-chat-input-wrapper,
@@ -73,6 +72,29 @@ body[data-theme='light'] .avatar-chat-bubble.user {
   color: var(--theme-text) !important;
   border-color: var(--theme-border) !important;
   box-shadow: var(--theme-shadow-soft);
+}
+
+/* Stream seat nav — reittirivi / käännösvihje: tumma lasitaso (ei kiinteää theme-surface) */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .stream-seat-nav-info__route-row,
+  :root:not([data-theme='light']) .stream-seat-nav-info__turns-hint {
+    border: 1px solid rgba(216, 207, 255, 0.3) !important;
+    background: rgba(33, 23, 64, 0.72) !important;
+    box-shadow: 0 3px 7px 0 rgba(0, 0, 0, 0.15) !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+  }
+}
+
+:root[data-theme='dark'] .stream-seat-nav-info__route-row,
+:root[data-theme='dark'] .stream-seat-nav-info__turns-hint,
+body[data-theme='dark'] .stream-seat-nav-info__route-row,
+body[data-theme='dark'] .stream-seat-nav-info__turns-hint {
+  border: 1px solid rgba(216, 207, 255, 0.3) !important;
+  background: rgba(33, 23, 64, 0.72) !important;
+  box-shadow: 0 3px 7px 0 rgba(0, 0, 0, 0.15) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
 }
 
 /* Ibox speech — light theme only (dark: Figma 5750-14021 block at end of file) */
@@ -114,8 +136,8 @@ body[data-theme='light'] .ibox-speech-bubble {
 
 .cu-controls-menu-search-mic-btn {
   background: transparent !important;
-  color: var(--theme-text) !important;
-  border-color: var(--theme-border) !important;
+  color: var(--Dark-Purple, #351a84) !important;
+  border-color: var(--Dark-Purple, #351a84) !important;
 }
 
 .cu-seat-panel__field-label,
