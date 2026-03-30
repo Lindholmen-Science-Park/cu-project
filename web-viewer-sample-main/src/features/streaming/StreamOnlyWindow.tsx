@@ -212,6 +212,9 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         return () => { interactionActions.unregister('video.open'); };
     }, [interactionActions, ctrl.handlePlayVideo]);
 
+    // ── Available scenes (populated from Kit via sceneListSync) ──
+    const [availableScenes, setAvailableScenes] = useState<{ id: string; label: string }[]>([]);
+
     // ── Viewport capture (rendered) state ──
     const [viewportCaptureStatus, setViewportCaptureStatus] = useState<'idle' | 'capturing'>('idle');
 
@@ -319,6 +322,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         setSublayerList: ctrl.setSublayerList,
         setMarkerPlacementArmed: ctrl.setMarkerPlacementArmed,
         setSelectedMarkerInfo: ctrl.setSelectedMarkerInfo,
+        setAvailableScenes,
     });
 
     // Combined event handler (own + scene + child-registered handlers)
@@ -799,6 +803,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                             onOpenQuietZoneWidget={nav.handleOpenQuietZoneWidget}
                             routeMeasureByRouteId={nav.routeMeasureByRouteId}
                             onRefreshRouteMeasure={nav.handleRefreshRouteMeasure}
+                            availableScenes={availableScenes}
                             onSceneSwitch={handleSceneSwitch}
                             fixedCameras={allFixedCameras}
                             placedCameras={env.placedCameras}

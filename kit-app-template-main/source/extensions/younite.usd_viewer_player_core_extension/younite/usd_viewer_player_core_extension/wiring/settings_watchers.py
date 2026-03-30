@@ -145,8 +145,17 @@ class SettingsWatchers:
         h = self._h
         try:
             settings = getattr(h, "_settings", None)
-            if settings and bool(settings.get(getattr(h, "READY_FOR_PLAYER_SETTING", "/younite/player/readyForPlayer"))):
+            if not settings:
+                return
+            if bool(settings.get(getattr(h, "READY_FOR_PLAYER_SETTING", "/younite/player/readyForPlayer"))):
                 h._maybe_init_player()
+            else:
+                # readyForPlayer went False (scene switch reset) — clear runtime
+                # state so _maybe_init_player can re-run on the new stage.
+                # This is the primary reset path; StageEventWiring CLOSED is a
+                # secondary safety net (Events 2.0 bridge may not deliver it).
+                from ..runtime.player_runtime_state import reset_runtime_state
+                reset_runtime_state(h)
         except Exception:
             pass
 

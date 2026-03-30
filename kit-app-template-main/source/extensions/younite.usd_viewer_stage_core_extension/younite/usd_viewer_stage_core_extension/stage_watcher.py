@@ -18,7 +18,6 @@ User connecting after ready: ui.ready returns current phase + scene.loaded.
 """
 
 import asyncio
-import math
 
 import carb
 import omni.kit.app as kit_app
@@ -56,6 +55,12 @@ class StageWatcher:
         self._timeline_started = False
         self._initialization_in_progress = False
         self._initialization_complete = False
+
+        # Monotonically increasing counter; bumped on every CLOSED event so
+        # stale async coroutines (from a previous stage) detect that the stage
+        # changed underneath them and abort instead of corrupting the new
+        # stage's initialization state.
+        self._generation = 0
 
         self._stage_subscription = None
 
@@ -122,9 +127,11 @@ class StageWatcher:
                     stage_readiness.mark_assets_loaded()
                 except Exception:
                     pass
-                self._track_task(asyncio.ensure_future(self._wait_then_initialize()))
+                gen = self._generation
+                self._track_task(asyncio.ensure_future(self._wait_then_initialize(gen)))
 
             elif event_type == int(omni.usd.StageEventType.CLOSED):
+                self._generation += 1
                 self._stage_opened = False
                 self._assets_loaded = False
                 self._timeline_started = False
@@ -146,18 +153,26 @@ class StageWatcher:
         except Exception:
             pass
 
-    async def _wait_frames_with_progress(self, n_frames: int, phase: str, message_prefix: str) -> None:
-        """Wait up to n_frames, updating loading.phase message periodically so the user sees progress."""
+    async def _wait_frames_with_progress(self, n_frames: int, phase: str, message_prefix: str, gen: int) -> bool:
+        """Wait up to n_frames, updating loading.phase message periodically.
+
+        Returns False if the generation changed (stage closed) during the wait,
+        meaning the caller should abort.
+        """
         app = kit_app.get_app()
         for i in range(n_frames):
             await app.next_update_async()
+            if self._generation != gen:
+                print(f"[stage_core] aborting stale '{message_prefix}' wait (generation changed)")
+                return False
             if (i + 1) % PROGRESS_UPDATE_INTERVAL == 0 or i == n_frames - 1:
                 try:
                     stage_loading_phase.set_phase(phase, f"{message_prefix} ({i + 1}/{n_frames})")
                 except Exception:
                     pass
+        return True
 
-    async def _wait_then_initialize(self):
+    async def _wait_then_initialize(self, gen: int):
         try:
             try:
                 stage_loading_phase.set_phase(
@@ -167,22 +182,28 @@ class StageWatcher:
             except Exception:
                 pass
             print(f"[stage_core] ⏳ Waiting for Hydra/instancers (up to {SETTLE_FRAMES_AFTER_ASSETS} frames)...")
-            await self._wait_frames_with_progress(
+            ok = await self._wait_frames_with_progress(
                 SETTLE_FRAMES_AFTER_ASSETS,
                 PHASE_LOADING_ASSETS,
                 "Preparing scene",
+                gen,
             )
-            self._check_and_start_initialization()
+            if not ok:
+                return
+            self._check_and_start_initialization(gen)
         except Exception as e:
             print(f"[stage_core] wait_then_initialize error: {e}")
-            self._check_and_start_initialization()
+            if self._generation == gen:
+                self._check_and_start_initialization(gen)
 
-    def _check_and_start_initialization(self):
+    def _check_and_start_initialization(self, gen: int):
+        if self._generation != gen:
+            return
         if self._initialization_complete or self._initialization_in_progress:
             return
         print(f"[stage_core] init readiness: opened={self._stage_opened}, assetsLoaded={self._assets_loaded}")
         if self._stage_opened and self._assets_loaded:
-            self._track_task(asyncio.ensure_future(self._initialize_after_loading()))
+            self._track_task(asyncio.ensure_future(self._initialize_after_loading(gen)))
 
     def _ensure_terrain_payloads_loaded(self):
         try:
@@ -206,7 +227,7 @@ class StageWatcher:
         except Exception as e:
             print(f"[stage_core] terrain payload load error: {e}")
 
-    async def _initialize_after_loading(self):
+    async def _initialize_after_loading(self, gen: int):
         try:
             if self._initialization_in_progress:
                 return
@@ -236,11 +257,15 @@ class StageWatcher:
             except Exception:
                 pass
             print(f"[stage_core] ⏳ Waiting for instanced geometry (up to {SETTLE_FRAMES_BEFORE_PLAYER} frames)...")
-            await self._wait_frames_with_progress(
+            ok = await self._wait_frames_with_progress(
                 SETTLE_FRAMES_BEFORE_PLAYER,
                 PHASE_INITIALIZING,
                 "Initializing simulation",
+                gen,
             )
+            if not ok:
+                self._initialization_in_progress = False
+                return
 
             # Step 2: start timeline
             import omni.timeline
@@ -253,6 +278,11 @@ class StageWatcher:
             if not timeline.is_playing():
                 timeline.play()
                 await kit_app.get_app().next_update_async()
+
+            if self._generation != gen:
+                print("[stage_core] aborting stale initialization (generation changed after timeline)")
+                self._initialization_in_progress = False
+                return
 
             self._timeline_started = bool(timeline.is_playing())
             if not self._timeline_started:
@@ -268,7 +298,12 @@ class StageWatcher:
             # Step 3: wait one frame for physics to initialize
             await kit_app.get_app().next_update_async()
 
-            # Instead of setting up CCT here, signal PlayerCore via settings-backed gate
+            if self._generation != gen:
+                print("[stage_core] aborting stale initialization (generation changed after physics)")
+                self._initialization_in_progress = False
+                return
+
+            # Signal PlayerCore via settings-backed gate
             try:
                 stage_loading_phase.set_phase(PHASE_READY_FOR_PLAYER, "Preparing player...")
             except Exception:
