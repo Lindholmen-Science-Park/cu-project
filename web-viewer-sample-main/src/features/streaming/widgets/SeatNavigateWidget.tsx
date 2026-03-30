@@ -7,26 +7,6 @@ import modeWheelchairIcon from './Wheelchair.svg';
 
 /** CU Find my seat: lyhyt yhteinen jäähdytys (välilehtien / navmesh-vaihdon tuntuinen) — estää tuplaklikit */
 const CU_SEAT_ACTION_COOLDOWN_MS = 700;
-let lastSeatDraft: { section: string; row: string; seat: string } = { section: '', row: '', seat: '' };
-const SEAT_DRAFT_STORAGE_KEY = 'cuSeatPanelDraft';
-
-const loadSeatDraft = (): { section: string; row: string; seat: string } => {
-    if (typeof window === 'undefined') return lastSeatDraft;
-    try {
-        const raw = window.localStorage.getItem(SEAT_DRAFT_STORAGE_KEY);
-        if (!raw) return lastSeatDraft;
-        const parsed = JSON.parse(raw) as Partial<{ section: string; row: string; seat: string }>;
-        const next = {
-            section: typeof parsed.section === 'string' ? parsed.section : '',
-            row: typeof parsed.row === 'string' ? parsed.row : '',
-            seat: typeof parsed.seat === 'string' ? parsed.seat : '',
-        };
-        lastSeatDraft = next;
-        return next;
-    } catch {
-        return lastSeatDraft;
-    }
-};
 
 /** Figma 5706-9118 — Signpost (Get directions); asset: figma-export-icons/Signpost.svg */
 function CuSeatSignpostIcon() {
@@ -140,9 +120,9 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
 
     const [pos, setPos] = useState({ x: 80, y: 180 });
     const [dragging, setDragging] = useState(false);
-    const [section, setSection] = useState(() => initialDraft?.section ?? loadSeatDraft().section);
-    const [row, setRow] = useState(() => initialDraft?.row ?? loadSeatDraft().row);
-    const [seat, setSeat] = useState(() => initialDraft?.seat ?? loadSeatDraft().seat);
+    const [section, setSection] = useState(initialDraft?.section ?? '');
+    const [row, setRow] = useState(initialDraft?.row ?? '');
+    const [seat, setSeat] = useState(initialDraft?.seat ?? '');
     const [useWaypoints, setUseWaypoints] = useState(true);
     const dragStartRef = useRef({ mouseX: 0, mouseY: 0, posX: 0, posY: 0 });
     /** CU bottom sheet: suljetaan vasta kun ulosliuku on valmis */
@@ -220,6 +200,9 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
         if (!onNavmeshModeChange || navmeshBaking || cuModeSwitchBusy) return;
         if (cuTabMode === mode) return;
         setCuTabMode(mode);
+        setSection('');
+        setRow('');
+        setSeat('');
         cuModeSwitchSawBakingRef.current = false;
         setCuModeSwitchBusy(true);
         onNavmeshModeChange(mode);
@@ -273,17 +256,6 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
     const onDigitsOnlyChange = (raw: string, setter: (v: string) => void) => {
         setter(raw.replace(/\D/g, ''));
     };
-
-    // Keep current draft across unmount/remount (e.g. closing/reopening panel).
-    useEffect(() => {
-        lastSeatDraft = { section, row, seat };
-        if (typeof window === 'undefined') return;
-        try {
-            window.localStorage.setItem(SEAT_DRAFT_STORAGE_KEY, JSON.stringify(lastSeatDraft));
-        } catch {
-            // Ignore quota/privacy mode write failures.
-        }
-    }, [section, row, seat]);
 
     useEffect(() => {
         onDraftChange?.({ section, row, seat });
