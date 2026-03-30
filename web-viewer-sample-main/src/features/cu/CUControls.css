@@ -1012,31 +1012,15 @@
 }
 
 .cu-controls-search-chip--coming-soon {
-    position: relative;
-    opacity: 0.55;
-    filter: grayscale(0.45);
+    opacity: 0.45;
+    filter: grayscale(0.6);
+    cursor: default;
+    pointer-events: none;
 }
 
 .cu-controls-search-chip--coming-soon:hover {
-    opacity: 0.72;
-    filter: grayscale(0.25);
-}
-
-.cu-controls-search-chip-coming-soon-tag {
-    position: absolute;
-    top: 4px;
-    right: 4px;
-    padding: 1px 5px;
-    border-radius: 6px;
-    background: rgba(33, 23, 64, 0.55);
-    color: #fff;
-    font-size: 8px;
-    font-weight: 600;
-    letter-spacing: 0.03em;
-    line-height: 1.5;
-    pointer-events: none;
-    white-space: nowrap;
-    z-index: 1;
+    box-shadow: none;
+    border-color: rgba(33, 23, 64, 0.3);
 }
 
 /*

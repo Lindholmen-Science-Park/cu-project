@@ -928,10 +928,6 @@ body[data-theme='dark'] .cu-controls-search-panel-title {
     background: var(--Secondary-colours-Blue-Green-dark, #00556D) !important;
   }
 
-  :root:not([data-theme='light']) .cu-controls-search-chip-coming-soon-tag {
-    background: rgba(255, 255, 255, 0.35) !important;
-  }
-
 }
 
 :root[data-theme='dark'] .cu-controls-search-chip,
@@ -1049,10 +1045,7 @@ body[data-theme='dark'] .cu-controls-search-chip--quiet {
   background: var(--Secondary-colours-Blue-Green-dark, #00556D) !important;
 }
 
-:root[data-theme='dark'] .cu-controls-search-chip-coming-soon-tag,
-body[data-theme='dark'] .cu-controls-search-chip-coming-soon-tag {
-  background: rgba(255, 255, 255, 0.35) !important;
-}
+
 
 
 /* Dark mode only: voice-search mic lemon ring + transparent fill */

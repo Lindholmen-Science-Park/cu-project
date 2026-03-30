@@ -985,11 +985,9 @@ const CUControls: React.FC<CUControlsProps> = ({
                                                             ? ' cu-controls-search-chip--pressed'
                                                             : ''
                                                     }${chip.comingSoon ? ' cu-controls-search-chip--coming-soon' : ''}`}
+                                                    disabled={chip.comingSoon}
                                                     onClick={() => handleSearchChipClick(chip.label, chip.intent)}
                                                 >
-                                                    {chip.comingSoon && (
-                                                        <span className="cu-controls-search-chip-coming-soon-tag" aria-hidden>Coming soon</span>
-                                                    )}
                                                     <span
                                                         className="cu-controls-search-chip-icon"
                                                         style={{
