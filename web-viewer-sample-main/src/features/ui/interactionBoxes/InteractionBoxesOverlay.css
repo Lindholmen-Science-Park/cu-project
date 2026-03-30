@@ -105,35 +105,46 @@
 
 .ibox-speech-bottom-wrap {
   position: fixed;
-  left: 50%;
+  left: max(16px, env(safe-area-inset-left, 0px));
+  right: auto;
   bottom: max(76px, env(safe-area-inset-bottom, 0px) + 56px);
-  transform: translateX(-50%);
+  transform: none;
   z-index: 905;
   display: flex;
-  align-items: center;
-  gap: 10px;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+/* image-avatar.svg — Figma export (32×32) */
+.ibox-speech-bottom-avatar-wrap {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  line-height: 0;
+}
+
+.ibox-speech-bottom-avatar-wrap .ibox-speech-bottom-avatar {
+  display: block;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  vertical-align: middle;
+}
+
+img.ibox-speech-bottom-avatar {
+  width: 32px !important;
+  height: 32px !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-width: none !important;
+  max-height: none !important;
+  object-fit: contain;
 }
 
 .ibox-overlay-root--automove .ibox-speech-bottom-wrap {
   bottom: max(156px, env(safe-area-inset-bottom, 0px) + 136px);
-}
-
-.ibox-speech-bottom-avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  object-fit: cover;
-  object-position: center top;
-  flex-shrink: 0;
-  border: 3px solid #dcff7d;
-  background: #dcff7d;
-  box-shadow: 0 0 0 3px #dcff7d;
-}
-
-.ibox-speech-bottom-avatar--placeholder {
-  background: linear-gradient(145deg, #f0eef5, #e2deed);
-  border: 3px solid #dcff7d;
-  box-shadow: 0 0 0 3px #dcff7d;
 }
 
 .ibox-speech-bubble--bottom {
@@ -146,7 +157,9 @@
   width: min(360px, calc(100vw - 92px));
   padding: 10px;
   flex-direction: row;
-  align-items: center;
+  /* Perus .ibox-speech-bubble käyttää nowrap — bottom-kupla tarvitsee monirivisen tekstin */
+  white-space: normal;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
   border-radius: 12px;

@@ -1,10 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import './AvatarChatOverlay.css';
 import avatarChatMicSvg from './Microphone.svg';
+import avatarChatSendDarkSvg from './Send-dark.svg';
+import redAvatarImageUrl from '@kit-avatars/red_image.png';
 
 const avatarModules: Record<string, string> = {};
 const rawModules = import.meta.glob(
-    '@kit-avatars/*.{png,jpg,webp}',
+    '@kit-avatars/*.{png,jpg,webp,svg}',
     { eager: true, import: 'default' },
 );
 for (const [path, url] of Object.entries(rawModules)) {
@@ -31,6 +34,52 @@ function resolveChatBackgroundImage(filename: string | undefined): string | unde
     if (!filename) return undefined;
     return chatBgModules[filename];
 }
+
+/** 32×32 Figma portrait: Lemon fill + circular clip (same structure as exported SVG, uses bundled PNG URL). */
+const AvatarPortrait = React.forwardRef<HTMLSpanElement, { src: string; alt: string }>(
+    function AvatarPortrait({ src, alt }, ref) {
+        const clipId = React.useId().replace(/:/g, '');
+        return (
+            <span
+                ref={ref}
+                className="avatar-chat-portrait"
+                role="img"
+                aria-label={alt}
+                tabIndex={-1}
+            >
+                <svg
+                    width={32}
+                    height={32}
+                    viewBox="0 0 32 32"
+                    fill="none"
+                    xmlns="http://www.w3.org/2000/svg"
+                    xmlnsXlink="http://www.w3.org/1999/xlink"
+                    aria-hidden
+                    focusable="false"
+                    className="avatar-chat-portrait-svg"
+                >
+                    <defs>
+                        <clipPath id={clipId}>
+                            <circle cx={16} cy={16} r={16} />
+                        </clipPath>
+                    </defs>
+                    <circle cx={16} cy={16} r={16} fill="#DCFF7D" />
+                    <g clipPath={`url(#${clipId})`}>
+                        {/* Figma: bg-size 163.125% 163.125%, position -9.8px 0 — 32 * 1.63125 ≈ 52.2 */}
+                        <image
+                            href={src}
+                            x={-9.8}
+                            y={0}
+                            width={52.2}
+                            height={52.2}
+                            preserveAspectRatio="xMidYMid slice"
+                        />
+                    </g>
+                </svg>
+            </span>
+        );
+    },
+);
 
 /** Same female-preference TTS voice selection as `CUControls` search assistant */
 function pickFemaleSpeechVoice(): SpeechSynthesisVoice | null {
@@ -138,14 +187,17 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
     const inputRef = useRef<HTMLInputElement>(null);
     const sheetRef = useRef<HTMLDivElement>(null);
     const greetingSeeded = useRef(false);
-    const avatarFocusRef = useRef<HTMLImageElement>(null);
+    const avatarFocusRef = useRef<HTMLSpanElement>(null);
     const avatarChatVoiceRef = useRef<SpeechSynthesisVoice | null>(null);
     const avatarMicRecognitionRef = useRef<{ stop: () => void } | null>(null);
     const avatarMicStreamRef = useRef<MediaStream | null>(null);
     const [avatarMicRecording, setAvatarMicRecording] = useState(false);
     const [ttsPlayingMessageIndex, setTtsPlayingMessageIndex] = useState<number | null>(null);
+    const [isDarkMode, setIsDarkMode] = useState(false);
+    /** Dark mode: Lemon press — luokka + flushSync, ei pelkkä :active (selain voi jättää :active jumiin). */
+    const [pressedQuickActionId, setPressedQuickActionId] = useState<string | null>(null);
 
-    const avatarImgUrl = resolveAvatarImage(config.avatarImage);
+    const avatarImgUrl = resolveAvatarImage(config.avatarImage) ?? redAvatarImageUrl;
     const chatBgUrl = showCharacterBackground
         ? resolveChatBackgroundImage(config.chatBackgroundImage)
         : undefined;
@@ -265,6 +317,31 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
             } catch {
                 /* ignore */
             }
+        };
+    }, []);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+
+        const media = window.matchMedia('(prefers-color-scheme: dark)');
+        const root = document.documentElement;
+        const body = document.body;
+        const computeDark = () => {
+            const forcedTheme = root.getAttribute('data-theme') ?? body.getAttribute('data-theme');
+            if (forcedTheme === 'dark') return true;
+            if (forcedTheme === 'light') return false;
+            return media.matches;
+        };
+        const sync = () => setIsDarkMode(computeDark());
+
+        sync();
+        media.addEventListener('change', sync);
+        const observer = new MutationObserver(sync);
+        observer.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+        observer.observe(body, { attributes: true, attributeFilter: ['data-theme'] });
+        return () => {
+            media.removeEventListener('change', sync);
+            observer.disconnect();
         };
     }, []);
 
@@ -463,12 +540,10 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
                             {messages.map((m, i) => (
                                 <div key={i} className={`avatar-chat-msg ${m.role}`}>
                                     {m.role === 'assistant' && showPortrait(i) && avatarImgUrl ? (
-                                        <img
+                                        <AvatarPortrait
                                             ref={i === 0 ? avatarFocusRef : undefined}
                                             src={avatarImgUrl}
                                             alt={config.avatarName}
-                                            className="avatar-chat-portrait"
-                                            tabIndex={-1}
                                         />
                                     ) : m.role === 'assistant' ? (
                                         <div className="avatar-chat-portrait-spacer" />
@@ -506,8 +581,41 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
                                                                         qa.label.length > 22
                                                                             ? 'avatar-chat-action-btn--long'
                                                                             : ''
+                                                                    }${
+                                                                        isDarkMode &&
+                                                                        pressedQuickActionId === qa.id
+                                                                            ? ' avatar-chat-action-btn--pressed'
+                                                                            : ''
                                                                     }`}
-                                                                    onClick={() => handleQuickAction(qa.id, qa.label)}
+                                                                    onPointerDown={() => {
+                                                                        if (!isDarkMode) return;
+                                                                        flushSync(() =>
+                                                                            setPressedQuickActionId(qa.id)
+                                                                        );
+                                                                    }}
+                                                                    onPointerUp={() => {
+                                                                        setPressedQuickActionId(null);
+                                                                    }}
+                                                                    onPointerLeave={() => {
+                                                                        setPressedQuickActionId(null);
+                                                                    }}
+                                                                    onPointerCancel={() => {
+                                                                        setPressedQuickActionId(null);
+                                                                    }}
+                                                                    onClick={(e) => {
+                                                                        handleQuickAction(
+                                                                            qa.id,
+                                                                            qa.label
+                                                                        );
+                                                                        setPressedQuickActionId(null);
+                                                                        if (isDarkMode) {
+                                                                            window.setTimeout(
+                                                                                () =>
+                                                                                    e.currentTarget.blur(),
+                                                                                0
+                                                                            );
+                                                                        }
+                                                                    }}
                                                                 >
                                                                     {qa.label}
                                                                 </button>
@@ -525,7 +633,7 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
                             {typing && (
                                 <div className="avatar-chat-msg assistant">
                                     {avatarImgUrl ? (
-                                        <img src={avatarImgUrl} alt={config.avatarName} className="avatar-chat-portrait" />
+                                        <AvatarPortrait src={avatarImgUrl} alt={config.avatarName} />
                                     ) : (
                                         <div className="avatar-chat-portrait-spacer" />
                                     )}
@@ -571,7 +679,7 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
                                     }}
                                 />
                             </div>
-                            {canSend ? (
+                            {canSend && !isDarkMode ? (
                                 <button
                                     type="submit"
                                     className="avatar-chat-send-btn"
@@ -598,19 +706,23 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
                         </form>
                         <button
                             type="button"
-                            className={`avatar-chat-mic-btn avatar-chat-mic-btn--outside-form${avatarMicRecording ? ' avatar-chat-mic-btn--recording' : ''}`}
-                            title="Voice input"
-                            aria-label="Voice input"
-                            aria-pressed={avatarMicRecording}
+                            className={`avatar-chat-mic-btn avatar-chat-mic-btn--outside-form${avatarMicRecording ? ' avatar-chat-mic-btn--recording' : ''}${isDarkMode && canSend ? ' avatar-chat-mic-btn--send' : ''}`}
+                            title={isDarkMode && canSend ? 'Send' : 'Voice input'}
+                            aria-label={isDarkMode && canSend ? 'Send message' : 'Voice input'}
+                            aria-pressed={isDarkMode && canSend ? undefined : avatarMicRecording}
                             onClick={(e) => {
                                 e.preventDefault();
                                 e.stopPropagation();
+                                if (isDarkMode && canSend) {
+                                    handleSend();
+                                    return;
+                                }
                                 if (avatarMicRecording) stopAvatarVoiceInput();
                                 else startAvatarVoiceInput();
                             }}
                         >
                             <img
-                                src={avatarChatMicSvg}
+                                src={isDarkMode && canSend ? avatarChatSendDarkSvg : avatarChatMicSvg}
                                 alt=""
                                 width={20}
                                 height={20}

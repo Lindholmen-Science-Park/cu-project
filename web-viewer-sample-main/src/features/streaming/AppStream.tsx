@@ -99,6 +99,7 @@ const getEffectiveServer = (configServer: string): string => {
 const CONNECT_TIMEOUT_MS = 15000;
 const MAX_CONNECT_RETRIES = 3;
 const ORIENTATION_DEBOUNCE_MS = 500;
+const RESIZE_RECONNECT_COOLDOWN_MS = 8000;
 
 // Compute an encoder-safe resolution that preserves the viewport's aspect ratio.
 // Width is 32-aligned, height is 16-aligned — satisfies NVENC macroblock constraints.
@@ -164,6 +165,11 @@ const AppStream: React.FC<AppStreamProps> = ({
     const connectTimeoutRef = useRef<number | null>(null);
     const connectRetryRef = useRef<number>(0);
     const startedRef = useRef(false);
+    const lastResizeReconnectRef = useRef(0);
+    const deferredResizeRef = useRef<number | null>(null);
+    const desiredResolutionRef = useRef(desiredResolution);
+    desiredResolutionRef.current = desiredResolution;
+    const resizeReconnectingRef = useRef(false);
 
     useEffect(() => {
         if (!seatNavigationOverlay) return;
@@ -638,15 +644,9 @@ const AppStream: React.FC<AppStreamProps> = ({
         };
     }, [streamReady, isViewer, nextClickPlacesMarker, nextClickPlacesIncident, nextClickPlacesCamera, incidentSizePreset, incidentShape, onMarkerClickConsumed, onIncidentClickConsumed, onCameraClickConsumed, pointClickEnabled, osmNavigateActive, isBirdEye, activeFixedCamera, invertTouchLook, usdEditIntent, vertexDragActive]);
 
-    // Inform Kit that UI is ready when stream is ready (Events 2.0 in Omniverse 109.0.2)
-    useEffect(() => {
-        if (!streamReady) return;
-        // Small delay to ensure connection is established
-        const t = window.setTimeout(() => {
-            try { sendCustomMessage('ui.ready', {}); } catch {}
-        }, 150);
-        return () => { try { window.clearTimeout(t); } catch {} };
-    }, [streamReady]);
+    // ui.ready is sent by handleStreamStarted (useStreamConnection) when onStarted()
+    // fires below. Do NOT send a second ui.ready here — each reconnection (e.g. resize)
+    // would double-count toward the Kit-side streaming watchdog threshold (5 in 30s).
 
     // Resolution sync: push the browser's aligned resolution to Kit once connected.
     // The livestream app's resizeAppWindow handles the actual renderer resize; the
@@ -677,6 +677,7 @@ const AppStream: React.FC<AppStreamProps> = ({
             const t2 = window.setTimeout(() => {
                 console.log(`[resolution] synced ${desiredResolution.width}x${desiredResolution.height}`);
                 startedRef.current = true;
+                resizeReconnectingRef.current = false;
                 setResolutionSynced(true);
                 onStarted();
             }, 400);
@@ -689,21 +690,49 @@ const AppStream: React.FC<AppStreamProps> = ({
     // Reconnect at the new aligned resolution when the browser viewport changes.
     // The NVST encoder max is set at connect time — resize requires a fresh connection
     // so the livestream app's resizeAppWindow sets the Kit renderer to the new size.
+    //
+    // A cooldown prevents rapid orientation flips from flooding Kit with ui.ready
+    // messages (each reconnect sends one). The Kit-side streaming watchdog resets
+    // all livestream extensions if 5+ ui.ready arrive within 30s, so we cap
+    // reconnection frequency. If a resize fires during cooldown it is deferred
+    // and applied once the cooldown expires.
     useEffect(() => {
         if (isViewer) return;
 
         let debounceTimer: number | null = null;
 
+        const applyResize = () => {
+            const next = getAlignedResolution(window.innerWidth, window.innerHeight);
+            setDesiredResolution((prev) => {
+                if (prev.width === next.width && prev.height === next.height) {
+                    resizeReconnectingRef.current = false;
+                    setResolutionSynced(true);
+                    return prev;
+                }
+                lastResizeReconnectRef.current = Date.now();
+                console.log(`[resolution] viewport changed: ${prev.width}x${prev.height} -> ${next.width}x${next.height}`);
+                onLoadingStatus?.(`Resolution changed to ${next.width}×${next.height}, reconnecting…`);
+                return next;
+            });
+        };
+
         const handleResize = () => {
+            const next = getAlignedResolution(window.innerWidth, window.innerHeight);
+            const cur = desiredResolutionRef.current;
+            if (next.width !== cur.width || next.height !== cur.height) {
+                resizeReconnectingRef.current = true;
+                setResolutionSynced(false);
+            }
+
             if (debounceTimer) window.clearTimeout(debounceTimer);
             debounceTimer = window.setTimeout(() => {
-                const next = getAlignedResolution(window.innerWidth, window.innerHeight);
-                setDesiredResolution((prev) => {
-                    if (prev.width === next.width && prev.height === next.height) return prev;
-                    console.log(`[resolution] viewport changed: ${prev.width}x${prev.height} -> ${next.width}x${next.height}`);
-                    onLoadingStatus?.(`Resolution changed to ${next.width}×${next.height}, reconnecting…`);
-                    return next;
-                });
+                const elapsed = Date.now() - lastResizeReconnectRef.current;
+                if (elapsed < RESIZE_RECONNECT_COOLDOWN_MS) {
+                    if (deferredResizeRef.current) window.clearTimeout(deferredResizeRef.current);
+                    deferredResizeRef.current = window.setTimeout(applyResize, RESIZE_RECONNECT_COOLDOWN_MS - elapsed);
+                    return;
+                }
+                applyResize();
             }, ORIENTATION_DEBOUNCE_MS);
         };
 
@@ -714,6 +743,7 @@ const AppStream: React.FC<AppStreamProps> = ({
             window.removeEventListener('resize', handleResize);
             window.removeEventListener('orientationchange', handleResize);
             if (debounceTimer) window.clearTimeout(debounceTimer);
+            if (deferredResizeRef.current) window.clearTimeout(deferredResizeRef.current);
         };
     }, []);
 
@@ -735,7 +765,36 @@ const AppStream: React.FC<AppStreamProps> = ({
         );
     } else if (source === 'local' || source === 'stream') {
         const showStream = streamReady && resolutionSynced;
+        const resolutionAdjusting = !showStream && resizeReconnectingRef.current;
         return (
+            <>
+            {resolutionAdjusting && (
+                <div style={{
+                    position: 'absolute',
+                    top: 0, left: 0, right: 0, bottom: 0,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    backgroundColor: '#1a1a1a',
+                    color: '#ffffff',
+                    zIndex: 1000,
+                }}>
+                    <div style={{
+                        width: '40px',
+                        height: '40px',
+                        border: '4px solid #333',
+                        borderTop: '4px solid #76b900',
+                        borderRadius: '50%',
+                        animation: 'spin 1s linear infinite',
+                        marginBottom: '16px',
+                    }} />
+                    <div style={{ fontSize: '16px', fontWeight: '500' }}>
+                        Readjusting screen resolution…
+                    </div>
+                    <style>{`@keyframes spin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}`}</style>
+                </div>
+            )}
             <div
                 key={'stream-canvas'}
                 id={'main-div'}
@@ -990,6 +1049,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                     </>
                 )}
             </div>
+            </>
         );
     }
 
