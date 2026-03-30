@@ -199,24 +199,12 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
     const selectCuNavmeshTab = (mode: 'walking' | 'wheelchair') => {
         if (!onNavmeshModeChange || navmeshBaking || cuModeSwitchBusy) return;
         if (cuTabMode === mode) return;
-        // By foot ↔ Wheelchair: tyhjennä istuintiedot (eri navmesh; vanhat kentät eivät päde)
-        setSection('');
-        setRow('');
-        setSeat('');
-        lastSeatDraft = { section: '', row: '', seat: '' };
-        if (typeof window !== 'undefined') {
-            try {
-                window.localStorage.setItem(SEAT_DRAFT_STORAGE_KEY, JSON.stringify(lastSeatDraft));
-            } catch {
-                /* quota / private mode */
-            }
-        }
-        onDraftChange?.({ section: '', row: '', seat: '' });
-        onSeatRouteDismiss?.();
         setCuTabMode(mode);
         setSection('');
         setRow('');
         setSeat('');
+        onDraftChange?.({ section: '', row: '', seat: '' });
+        onSeatRouteDismiss?.();
         cuModeSwitchSawBakingRef.current = false;
         setCuModeSwitchBusy(true);
         onNavmeshModeChange(mode);
