@@ -54,6 +54,12 @@ export function useNavmeshCore(streamReady: boolean) {
         });
     }, []);
 
+    const revertWheelchairMode = useCallback(() => {
+        if (navmeshMode !== 'wheelchair') return;
+        setNavmeshMode('walking');
+        try { sendMessage('navmeshModeSet', { mode: 'walking' }); } catch {}
+    }, [navmeshMode]);
+
     const handleNavmeshModeChange = useCallback((mode: 'wheelchair' | 'walking') => {
         if (navmeshBaking) return;
         setNavmeshMode(mode);
@@ -112,6 +118,7 @@ export function useNavmeshCore(streamReady: boolean) {
         navigationSpots, navigationSpotsRef,
         handleNavmeshToggle,
         handleRouteMeasureToggle,
+        revertWheelchairMode,
         handleNavmeshModeChange,
         handleAvoidCrowdsToggle,
         handleAvoidNoiseToggle,

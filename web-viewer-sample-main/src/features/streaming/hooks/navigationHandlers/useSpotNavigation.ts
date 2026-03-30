@@ -67,7 +67,7 @@ export function useSpotNavigation(
                 });
             } catch {}
         }
-        try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player' }); } catch {}
+        try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
         setMovingToSpotId(null);
         console.log(`Spot auto-move stopped: ${rid}`);
     }, [movingToSpotId, navigationSpotsRef]);

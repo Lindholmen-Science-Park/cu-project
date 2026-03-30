@@ -9,7 +9,7 @@ import { useOsmNavigation } from './useOsmNavigation';
 export function useNavigationHandlers(streamReady: boolean) {
     const core = useNavmeshCore(streamReady);
     const spots = useSpotNavigation(core.navigationSpots, core.navigationSpotsRef);
-    const seats = useSeatNavigation(core.setRouteMeasureByRouteId);
+    const seats = useSeatNavigation(core.setRouteMeasureByRouteId, core.revertWheelchairMode);
     const exits = useExitNavigation();
     const restrooms = useRestroomNavigation();
     const quietZones = useQuietZoneNavigation();

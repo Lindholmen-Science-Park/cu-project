@@ -60,7 +60,7 @@ export function useExitNavigation() {
                 });
             } catch {}
         }
-        try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player' }); } catch {}
+        try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
         setMovingToExitId(null);
     }, [movingToExitId]);
 

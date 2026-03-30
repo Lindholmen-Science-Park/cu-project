@@ -60,7 +60,7 @@ export function useQuietZoneNavigation() {
                 });
             } catch {}
         }
-        try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player' }); } catch {}
+        try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
         setMovingToQuietZoneId(null);
     }, [movingToQuietZoneId]);
 

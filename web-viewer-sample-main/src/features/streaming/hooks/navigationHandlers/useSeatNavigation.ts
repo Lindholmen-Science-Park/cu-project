@@ -4,6 +4,7 @@ import { SeatQuery } from '../../widgets/SeatNavigateWidget';
 
 export function useSeatNavigation(
     setRouteMeasureByRouteId: React.Dispatch<React.SetStateAction<Record<string, RouteMeasure>>>,
+    revertWheelchairMode: () => void,
 ) {
     const [activeSeatRouteId, setActiveSeatRouteId] = useState<string | null>(null);
     const [movingToSeatId, setMovingToSeatId] = useState<string | null>(null);
@@ -22,8 +23,10 @@ export function useSeatNavigation(
                 setMovingToSeatId(null);
             }
             try { sendMessage('seatNavigate', { ...seatPayload, action: 'stop' }); } catch {}
+            try { sendMessage('navmeshRouteStop', { routeId: 'player' }); } catch {}
             setActiveSeatRouteId(null);
             lastSeatPositionRef.current = null;
+            revertWheelchairMode();
             console.log(`Seat route stopped: ${seatKey}`);
             return;
         }
@@ -38,7 +41,7 @@ export function useSeatNavigation(
         setActiveSeatRouteId(seatKey);
         try { sendMessage('seatNavigate', seatPayload); } catch {}
         console.log(`Seat navigate request sent: ${seatKey}`);
-    }, [activeSeatRouteId, movingToSeatId]);
+    }, [activeSeatRouteId, movingToSeatId, revertWheelchairMode]);
 
     const handleSeatMoveStart = useCallback(() => {
         if (!activeSeatRouteId || activeSeatRouteId.includes(':')) return;
@@ -79,14 +82,16 @@ export function useSeatNavigation(
                 } catch {}
             }
         }
+        try { sendMessage('navmeshRouteStop', { routeId: 'player' }); } catch {}
         setActiveSeatRouteId(null);
         lastSeatPositionRef.current = null;
+        revertWheelchairMode();
         setRouteMeasureByRouteId((prev) => {
             const next = { ...prev };
             delete next['seat_nav'];
             return next;
         });
-    }, [activeSeatRouteId, movingToSeatId, setRouteMeasureByRouteId]);
+    }, [activeSeatRouteId, movingToSeatId, revertWheelchairMode, setRouteMeasureByRouteId]);
 
     const handleSeatTeleport = useCallback((query: SeatQuery) => {
         if (!query.section || !query.row || !query.seat) return;
