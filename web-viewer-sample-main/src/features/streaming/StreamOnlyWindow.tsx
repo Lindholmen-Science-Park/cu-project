@@ -38,7 +38,7 @@ import TriggerZoneToast from './components/TriggerZoneToast';
 
 import { useStreamConnection } from './hooks/useStreamConnection';
 import { useCustomEventHandler } from './hooks/useCustomEventHandler';
-import { useNavigationHandlers } from './hooks/useNavigationHandlers';
+import { useNavigationHandlers } from './hooks/navigationHandlers';
 import { useEnvironmentHandlers } from './hooks/useEnvironmentHandlers';
 import { useControlHandlers } from './hooks/useControlHandlers';
 import { useJoystickHandlers } from './hooks/useJoystickHandlers';

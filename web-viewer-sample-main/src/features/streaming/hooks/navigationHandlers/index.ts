@@ -1,0 +1,27 @@
+import { useNavmeshCore } from './useNavmeshCore';
+import { useSpotNavigation } from './useSpotNavigation';
+import { useSeatNavigation } from './useSeatNavigation';
+import { useExitNavigation } from './useExitNavigation';
+import { useRestroomNavigation } from './useRestroomNavigation';
+import { useQuietZoneNavigation } from './useQuietZoneNavigation';
+import { useOsmNavigation } from './useOsmNavigation';
+
+export function useNavigationHandlers(streamReady: boolean) {
+    const core = useNavmeshCore(streamReady);
+    const spots = useSpotNavigation(core.navigationSpots, core.navigationSpotsRef);
+    const seats = useSeatNavigation(core.setRouteMeasureByRouteId);
+    const exits = useExitNavigation();
+    const restrooms = useRestroomNavigation();
+    const quietZones = useQuietZoneNavigation();
+    const osm = useOsmNavigation();
+
+    return {
+        ...core,
+        ...spots,
+        ...seats,
+        ...exits,
+        ...restrooms,
+        ...quietZones,
+        ...osm,
+    };
+}
