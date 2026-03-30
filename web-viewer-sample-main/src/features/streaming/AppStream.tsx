@@ -23,7 +23,7 @@ import seatNavPauseIcon from './icons/figma-april-pause.svg';
 import speakerSimpleHighActiveSvg from './icons/speaker-simple-high-active.svg';
 import speakerSimpleHighMutedSvg from './icons/speaker-simple-high-muted.svg';
 // import arrowElbowUpRightSvg from './icons/arrow-elbow-up-right.svg';
-import personSimpleWalkSvg from './icons/person-simple-walk.svg';
+import clockSvg from './icons/clock.svg';
 import mapPinSimpleAreaSvg from './icons/map-pin-simple-area.svg';
 import seatArrivalCelebrationImg from './assets/seat-arrival-celebration.png';
 import type { RouteMeasure } from './streamConstants';
@@ -938,7 +938,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                                                     <div className="stream-seat-nav-info__metric-list">
                                                         <div className="stream-seat-nav-info__metric-row">
                                                             <img
-                                                                src={personSimpleWalkSvg}
+                                                                src={clockSvg}
                                                                 alt=""
                                                                 className="stream-seat-nav-info__metric-icon"
                                                                 width={16}
@@ -946,7 +946,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                                                                 draggable={false}
                                                             />
                                                             <span className="stream-seat-nav-info__metric-text">
-                                                                {minutesLeft} min walk left
+                                                                {minutesLeft} min left
                                                             </span>
                                                         </div>
                                                         <div className="stream-seat-nav-info__metric-row">

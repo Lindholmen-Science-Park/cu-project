@@ -991,7 +991,7 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                                         draggable={false}
                                         aria-hidden={true}
                                     />
-                                    Standard
+                                    By foot
                                 </button>
                                 <button
                                     type="button"
