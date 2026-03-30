@@ -318,6 +318,7 @@ const CUControls: React.FC<CUControlsProps> = ({
     const [settingsLightMode, setSettingsLightMode] = useState(getInitialLightMode);
     const isSettingsLightMode = settingsLightMode;
     const [settingsLanguage, setSettingsLanguage] = useState<SettingsLanguageId>('english');
+    const [isAboutExpanded, setIsAboutExpanded] = useState(false);
 
     const handleLanguageChange = useCallback((id: SettingsLanguageId) => {
         setSettingsLanguage(id);
@@ -1189,6 +1190,55 @@ const CUControls: React.FC<CUControlsProps> = ({
                                         value={settingsLanguage}
                                         onChange={handleLanguageChange}
                                     />
+                                </div>
+                            </section>
+
+                            <section
+                                className="cu-settings-section"
+                                aria-labelledby="cu-settings-grp-about"
+                            >
+                                <div className="cu-settings-switch-host cu-settings-about-host">
+                                    <button
+                                        type="button"
+                                        className={`cu-settings-about-trigger${isAboutExpanded ? ' cu-settings-about-trigger--open' : ''}`}
+                                        aria-expanded={isAboutExpanded}
+                                        aria-controls="cu-settings-about-content"
+                                        onClick={() => setIsAboutExpanded((v) => !v)}
+                                    >
+                                        <span className="cu-settings-about-trigger-label">About</span>
+                                        <svg
+                                            className={`cu-settings-about-caret${isAboutExpanded ? ' cu-settings-about-caret--open' : ''}`}
+                                            width={20}
+                                            height={20}
+                                            viewBox="0 0 20 20"
+                                            fill="none"
+                                            xmlns="http://www.w3.org/2000/svg"
+                                            aria-hidden
+                                        >
+                                            <path
+                                                d="M5 7.5L10 12.5L15 7.5"
+                                                stroke="currentColor"
+                                                strokeWidth="1.8"
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                            />
+                                        </svg>
+                                    </button>
+                                    {isAboutExpanded && (
+                                        <div
+                                            id="cu-settings-about-content"
+                                            className="cu-settings-about-body"
+                                            role="region"
+                                            aria-labelledby="cu-settings-grp-about"
+                                        >
+                                            <dl className="cu-settings-about-list">
+                                                <div className="cu-settings-about-row">
+                                                    <dt className="cu-settings-about-dt">Version</dt>
+                                                    <dd className="cu-settings-about-dd">0.1</dd>
+                                                </div>
+                                            </dl>
+                                        </div>
+                                    )}
                                 </div>
                             </section>
                         </div>
