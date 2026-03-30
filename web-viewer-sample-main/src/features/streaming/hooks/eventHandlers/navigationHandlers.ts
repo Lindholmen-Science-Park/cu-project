@@ -180,6 +180,7 @@ function handleAutoMoveStatus(event: any, s: EventStateSetters): void {
             if (reason === 'arrived') {
                 try { sendMessage('seatNavigate', { seatNumber: prev, action: 'stop' }); } catch {}
                 try { sendMessage('navmeshRouteStop', { routeId: 'player' }); } catch {}
+                s.setSeatArrivalLabel(prev);
                 s.setActiveSeatRouteId(null);
                 s.lastSeatPositionRef.current = null;
                 revertWheelchairMode(s);
@@ -303,6 +304,7 @@ function handleRouteArrival(event: any, s: EventStateSetters): void {
             if (!prev || prev.includes(':')) return prev;
             try { sendMessage('seatNavigate', { seatNumber: prev, action: 'stop' }); } catch {}
             try { sendMessage('navmeshRouteStop', { routeId: 'player' }); } catch {}
+            s.setSeatArrivalLabel(prev);
             revertWheelchairMode(s);
             playTriggerSound('arrival');
             showTriggerNotification(s, 'You have arrived at seat', 'navigation_arrival');

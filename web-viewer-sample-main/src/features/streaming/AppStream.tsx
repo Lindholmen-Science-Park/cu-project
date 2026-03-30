@@ -81,6 +81,10 @@ interface AppStreamProps {
     seatNavigationOverlay?: SeatNavigationOverlayProps | null;
     /** Figma 5691-2411 — confetti + seat graphic when user reaches seat */
     seatArrivalCelebrationVisible?: boolean;
+    /** Seat key shown in the arrival overlay (e.g. "O-8-11"). */
+    seatArrivalLabel?: string | null;
+    /** Dismiss both celebration graphic and arrival overlay. */
+    onArrivalDismiss?: () => void;
     /** When true, swipe/drag direction is inverted (mobile-natural: swipe right → look left). */
     invertTouchLook?: boolean;
     /** When set, clicks send a pick request with this intent instead of normal navigation. */
@@ -146,6 +150,8 @@ const AppStream: React.FC<AppStreamProps> = ({
     activeFixedCamera = null,
     seatNavigationOverlay = null,
     seatArrivalCelebrationVisible = false,
+    seatArrivalLabel = null,
+    onArrivalDismiss,
     invertTouchLook = false,
     usdEditIntent = null,
     vertexDragActive = false,
@@ -839,7 +845,80 @@ const AppStream: React.FC<AppStreamProps> = ({
                         />
                     </div>
                 )}
-                
+
+                {!isViewer && seatArrivalCelebrationVisible && seatArrivalLabel && (
+                    <div className="stream-seat-nav-info">
+                        <div className="stream-seat-nav-info__shell">
+                            <div className="stream-seat-nav-info__route-row">
+                                <div className="stream-seat-nav-info__header-row">
+                                    <div className="cu-seat-panel__status">
+                                        {(() => {
+                                            const parts = seatArrivalLabel.split('-');
+                                            if (parts.length >= 3) {
+                                                return `Section ${parts[0]}, Row ${parts[1]}, Seat ${parts.slice(2).join('-')}`;
+                                            }
+                                            return seatArrivalLabel;
+                                        })()}
+                                    </div>
+                                    <div className="stream-seat-nav-info__actions">
+                                        <button
+                                            type="button"
+                                            className={`stream-seat-nav-info__speaker${
+                                                seatRouteStreamAudioMuted
+                                                    ? ' stream-seat-nav-info__speaker--muted'
+                                                    : ''
+                                            }`}
+                                            aria-label={
+                                                seatRouteStreamAudioMuted
+                                                    ? 'Unmute stream audio'
+                                                    : 'Mute stream audio'
+                                            }
+                                            onClick={() => {
+                                                const a = document.getElementById(
+                                                    'remote-audio',
+                                                ) as HTMLAudioElement | null;
+                                                if (!a) return;
+                                                a.muted = !a.muted;
+                                                setSeatRouteStreamAudioMuted(a.muted);
+                                            }}
+                                        >
+                                            <img
+                                                src={
+                                                    seatRouteStreamAudioMuted
+                                                        ? speakerSimpleHighMutedSvg
+                                                        : speakerSimpleHighActiveSvg
+                                                }
+                                                alt=""
+                                                className="stream-seat-nav-info__speaker-icon"
+                                                width={20}
+                                                height={20}
+                                                draggable={false}
+                                            />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="stream-seat-nav-info__close"
+                                            title="Dismiss"
+                                            aria-label="Dismiss arrival"
+                                            onClick={() => onArrivalDismiss?.()}
+                                        >
+                                            <span
+                                                className="stream-seat-nav-info__close-char"
+                                                aria-hidden="true"
+                                            >
+                                                ×
+                                            </span>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div className="stream-seat-nav-info__arrival-pill">
+                                    You have arrived !
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
                 {!isViewer && !seatArrivalCelebrationVisible && (
                     <>
                         <InteractionButtons

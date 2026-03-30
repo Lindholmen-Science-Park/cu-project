@@ -316,6 +316,26 @@
     text-align: left;
 }
 
+/* Arrival pill — same visual style as __turns-hint but centred text, no icon */
+.stream-seat-nav-info__arrival-pill {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    align-self: stretch;
+    margin-top: 16px;
+    padding: 12px 16px;
+    border-radius: 16px;
+    border: 1px solid rgba(33, 23, 64, 0.3);
+    background: var(--Off-white, #f6f6f6);
+    box-sizing: border-box;
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.4;
+    color: rgba(53, 26, 132, 0.92);
+    text-align: center;
+}
+
 /* Rivi 2: min walk + m left — 4px väli otsikkorivistä (vain kun sisältöä) */
 .stream-seat-nav-info__metrics-block {
     display: flex;

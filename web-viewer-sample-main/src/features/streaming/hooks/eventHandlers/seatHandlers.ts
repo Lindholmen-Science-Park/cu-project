@@ -20,6 +20,7 @@ export function handleSeatEvents(event: any, s: EventStateSetters): void {
     if (event.event_type === 'seatTeleportResult') {
         const seatNum = event.payload?.seatNumber;
         if (event.payload?.success) {
+            s.setSeatArrivalLabel(String(seatNum || ''));
             s.setActiveSeatRouteId(null);
             s.setMovingToSeatId(null);
             s.lastSeatPositionRef.current = null;

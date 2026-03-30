@@ -221,6 +221,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     /** Figma 5691-2411 — seat + confetti; shown on seat arrival / teleport */
     const [seatArrivalCelebrationVisible, setSeatArrivalCelebrationVisible] = useState(false);
     const seatArrivalCelebrationTimerRef = useRef<number | null>(null);
+    const [seatArrivalLabel, setSeatArrivalLabel] = useState<string | null>(null);
     /** CU: Find my seat -chipistä pakotettu panelin avaus (myös jos jo open/peek). */
     const [seatForceExpandSignal, setSeatForceExpandSignal] = useState(0);
     /** Keep seat panel open unless user explicitly closes it. */
@@ -311,6 +312,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         setCurrentCamera: env.setCurrentCamera,
         setSeatArrivalCelebrationVisible,
         seatArrivalCelebrationTimerRef,
+        setSeatArrivalLabel,
         setUsdEditPhase: ctrl.setUsdEditPhase,
         setNextClickSelectsVertex: ctrl.setNextClickSelectsVertex,
         setNextClickSelectsPrim: ctrl.setNextClickSelectsPrim,
@@ -539,6 +541,20 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         if (!seatArrivalCelebrationVisible) return;
         closeSeatPanel();
     }, [seatArrivalCelebrationVisible, closeSeatPanel]);
+
+    // Clear arrival label once celebration ends.
+    useEffect(() => {
+        if (!seatArrivalCelebrationVisible) setSeatArrivalLabel(null);
+    }, [seatArrivalCelebrationVisible]);
+
+    const dismissArrivalCelebration = useCallback(() => {
+        setSeatArrivalCelebrationVisible(false);
+        setSeatArrivalLabel(null);
+        if (seatArrivalCelebrationTimerRef.current) {
+            window.clearTimeout(seatArrivalCelebrationTimerRef.current);
+            seatArrivalCelebrationTimerRef.current = null;
+        }
+    }, []);
 
     return (
         <div style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', padding: 0, margin: 0, overflow: 'hidden' }}>
@@ -1016,6 +1032,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                             : null
                     }
                     seatArrivalCelebrationVisible={seatArrivalCelebrationVisible}
+                    seatArrivalLabel={seatArrivalLabel}
+                    onArrivalDismiss={dismissArrivalCelebration}
                     invertTouchLook={invertTouchLook}
                     usdEditIntent={
                         ctrl.usdEditMode

@@ -62,6 +62,7 @@ export interface EventStateSetters {
     setCurrentCamera: React.Dispatch<React.SetStateAction<CameraType>>;
     setSeatArrivalCelebrationVisible: React.Dispatch<React.SetStateAction<boolean>>;
     seatArrivalCelebrationTimerRef: React.MutableRefObject<number | null>;
+    setSeatArrivalLabel: React.Dispatch<React.SetStateAction<string | null>>;
     setUsdEditPhase?: React.Dispatch<React.SetStateAction<'idle' | 'selectMesh' | 'selectVertex' | 'selectPrim' | 'primSelected' | 'markerCreated' | 'markerSelected'>>;
     setSelectedVertexInfo?: React.Dispatch<React.SetStateAction<{ index: number; x: number; y: number; z: number } | null>>;
     setEditingMeshPath?: React.Dispatch<React.SetStateAction<string | null>>;
