@@ -47,6 +47,10 @@ export interface EventStateSetters {
     setActiveRestroomRouteId: React.Dispatch<React.SetStateAction<string | null>>;
     setMovingToRestroomId: React.Dispatch<React.SetStateAction<string | null>>;
     lastRestroomPrimPathRef: React.MutableRefObject<string | null>;
+    setQuietZoneResults: React.Dispatch<React.SetStateAction<PoiResult[]>>;
+    setActiveQuietZoneRouteId: React.Dispatch<React.SetStateAction<string | null>>;
+    setMovingToQuietZoneId: React.Dispatch<React.SetStateAction<string | null>>;
+    lastQuietZonePrimPathRef: React.MutableRefObject<string | null>;
     setTriggerZoneNotification: React.Dispatch<React.SetStateAction<{ message: string; zoneType: string } | null>>;
     triggerZoneTimerRef: React.MutableRefObject<number | null>;
     sceneLoadingRef: React.MutableRefObject<boolean>;
@@ -92,6 +96,7 @@ export function useCustomEventHandler(setters: EventStateSetters) {
         setSoundDataCalcActive, setSoundDataCalcBaking,
         setActiveExitRouteId, setMovingToExitId, lastExitPrimPathRef,
         setRestroomResults, setActiveRestroomRouteId, setMovingToRestroomId, lastRestroomPrimPathRef,
+        setQuietZoneResults, setActiveQuietZoneRouteId, setMovingToQuietZoneId, lastQuietZonePrimPathRef,
         setTriggerZoneNotification, triggerZoneTimerRef,
         sceneLoadingRef, navigationSpotsRef,
         setOsmRouteInfo,
@@ -182,6 +187,11 @@ export function useCustomEventHandler(setters: EventStateSetters) {
                     setMovingToRestroomId(null);
                     lastRestroomPrimPathRef.current = null;
                 }
+                if (rid === 'quiet_zone_nav') {
+                    setActiveQuietZoneRouteId(null);
+                    setMovingToQuietZoneId(null);
+                    lastQuietZonePrimPathRef.current = null;
+                }
             }
         }
 
@@ -228,17 +238,21 @@ export function useCustomEventHandler(setters: EventStateSetters) {
             const p = event.payload || {};
             const poiType = String(p.poiType || '');
             const results = Array.isArray(p.results) ? p.results : [];
+            const mapResult = (r: any): PoiResult => ({
+                poiRef: r.exitRef ?? r.poiRef ?? '',
+                poiId: r.exitId ?? r.poiId ?? '',
+                success: r.success === true,
+                error: r.error,
+                distanceMetersBase: Number(r.distanceMetersBase) || 0,
+                estimatedTimeSecondsBase: Number(r.estimatedTimeSecondsBase) || 0,
+                distanceMetersActual: Number(r.distanceMetersActual) || 0,
+                estimatedTimeSecondsActual: Number(r.estimatedTimeSecondsActual) || 0,
+            });
             if (poiType === 'restroom') {
-                setRestroomResults(results.map((r: any) => ({
-                    poiRef: r.exitRef ?? r.poiRef ?? '',
-                    poiId: r.exitId ?? r.poiId ?? '',
-                    success: r.success === true,
-                    error: r.error,
-                    distanceMetersBase: Number(r.distanceMetersBase) || 0,
-                    estimatedTimeSecondsBase: Number(r.estimatedTimeSecondsBase) || 0,
-                    distanceMetersActual: Number(r.distanceMetersActual) || 0,
-                    estimatedTimeSecondsActual: Number(r.estimatedTimeSecondsActual) || 0,
-                })));
+                setRestroomResults(results.map(mapResult));
+            }
+            if (poiType === 'quiet_zone') {
+                setQuietZoneResults(results.map(mapResult));
             }
         }
 
@@ -270,6 +284,10 @@ export function useCustomEventHandler(setters: EventStateSetters) {
             if (routeId === 'restroom_nav') {
                 setActiveRestroomRouteId(null);
                 lastRestroomPrimPathRef.current = null;
+            }
+            if (routeId === 'quiet_zone_nav') {
+                setActiveQuietZoneRouteId(null);
+                lastQuietZonePrimPathRef.current = null;
             }
             console.warn(`[navmeshRouteError] Route "${routeId}" failed: ${error}`);
         }
@@ -518,6 +536,45 @@ export function useCustomEventHandler(setters: EventStateSetters) {
                     return null;
                 });
             }
+
+            // Quiet zone auto-move
+            if (rid === 'quiet_zone_nav') {
+                setMovingToQuietZoneId((prev) => {
+                    if (!prev) return prev;
+                    if (reason === 'arrived') {
+                        try { sendMessage('navmeshRouteStop', { routeId: 'quiet_zone_nav' }); } catch {}
+                        setActiveQuietZoneRouteId(null);
+                        const arrivedPath = lastQuietZonePrimPathRef.current;
+                        lastQuietZonePrimPathRef.current = null;
+                        playTriggerSound('arrival');
+                        const zoneName = arrivedPath
+                            ? arrivedPath.replace(/^.*\/quiet_zone_/, 'Quiet zone ').replace(/_/g, ' ')
+                            : 'quiet zone';
+                        if (triggerZoneTimerRef.current) window.clearTimeout(triggerZoneTimerRef.current);
+                        setTriggerZoneNotification({ message: `You have arrived at ${zoneName}`, zoneType: 'navigation_arrival' });
+                        triggerZoneTimerRef.current = window.setTimeout(() => {
+                            setTriggerZoneNotification(null);
+                            triggerZoneTimerRef.current = null;
+                        }, 5000);
+                    } else {
+                        const primPath = lastQuietZonePrimPathRef.current;
+                        if (primPath) {
+                            try {
+                                sendMessage('navmeshRouteCalculate', {
+                                    routeId: 'quiet_zone_nav',
+                                    startpointPath: '/World/PlayerCharacter',
+                                    endpointPath: primPath,
+                                    drawPath: true,
+                                    enablePeriodicRecalc: true,
+                                    startUseGround: true,
+                                });
+                            } catch {}
+                        }
+                    }
+                    try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player' }); } catch {}
+                    return null;
+                });
+            }
         }
 
         if (event.event_type === 'navmeshRouteArrival') {
@@ -566,6 +623,24 @@ export function useCustomEventHandler(setters: EventStateSetters) {
                     triggerZoneTimerRef.current = null;
                 }, 5000);
                 setRouteMeasureByRouteId((prev) => { const next = { ...prev }; delete next['restroom_nav']; return next; });
+            }
+
+            if (rid === 'quiet_zone_nav') {
+                const arrivedPath = lastQuietZonePrimPathRef.current;
+                setActiveQuietZoneRouteId(null);
+                setMovingToQuietZoneId(null);
+                lastQuietZonePrimPathRef.current = null;
+                playTriggerSound('arrival');
+                const zoneName = arrivedPath
+                    ? arrivedPath.replace(/^.*\/quiet_zone_/, 'Quiet zone ').replace(/_/g, ' ')
+                    : 'quiet zone';
+                if (triggerZoneTimerRef.current) window.clearTimeout(triggerZoneTimerRef.current);
+                setTriggerZoneNotification({ message: `You have arrived at ${zoneName}`, zoneType: 'navigation_arrival' });
+                triggerZoneTimerRef.current = window.setTimeout(() => {
+                    setTriggerZoneNotification(null);
+                    triggerZoneTimerRef.current = null;
+                }, 5000);
+                setRouteMeasureByRouteId((prev) => { const next = { ...prev }; delete next['quiet_zone_nav']; return next; });
             }
         }
 
@@ -862,6 +937,7 @@ export function useCustomEventHandler(setters: EventStateSetters) {
         setSoundDataCalcActive, setSoundDataCalcBaking,
         setActiveExitRouteId, setMovingToExitId, lastExitPrimPathRef,
         setRestroomResults, setActiveRestroomRouteId, setMovingToRestroomId, lastRestroomPrimPathRef,
+        setQuietZoneResults, setActiveQuietZoneRouteId, setMovingToQuietZoneId, lastQuietZonePrimPathRef,
         setTriggerZoneNotification, triggerZoneTimerRef,
         sceneLoadingRef, navigationSpotsRef,
         setVideoList, setVideoPlayerOpen, setVideoPlayerConfig,

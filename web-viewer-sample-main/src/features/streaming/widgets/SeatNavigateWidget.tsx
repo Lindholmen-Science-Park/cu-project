@@ -596,11 +596,17 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
                             </div>
                             <input
                                 type="text"
-                                inputMode="numeric"
-                                pattern="[0-9]*"
-                                placeholder="ex: 14"
+                                inputMode={isWheelchair ? 'text' : 'numeric'}
+                                pattern={isWheelchair ? undefined : '[0-9]*'}
+                                placeholder={isWheelchair ? 'ex: R1' : 'ex: 14'}
                                 value={seat}
-                                onChange={(e) => onDigitsOnlyChange(e.target.value, setSeat)}
+                                onChange={(e) => {
+                                    if (isWheelchair) {
+                                        setSeat(e.target.value.replace(/\s/g, ''));
+                                    } else {
+                                        onDigitsOnlyChange(e.target.value, setSeat);
+                                    }
+                                }}
                                 onKeyDown={(e) => {
                                     if (e.key === 'Enter') handleGo();
                                 }}

@@ -94,6 +94,7 @@ export interface UIControlsProps {
     onRouteMeasureToggle?: () => void;
     onCalculateRoutesToExits?: () => void;
     onOpenRestroomWidget?: () => void;
+    onOpenQuietZoneWidget?: () => void;
     onRefreshRouteMeasure?: () => void;
     routeMeasureByRouteId?: Record<string, RouteMeasure>;
     availableScenes: { id: string; label: string }[];

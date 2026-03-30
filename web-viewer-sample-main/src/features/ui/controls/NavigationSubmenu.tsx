@@ -5,7 +5,7 @@ type Props = Pick<UIControlsProps,
     | 'navmeshMode' | 'navmeshBaking' | 'onNavmeshModeChange'
     | 'routeMeasureEnabled' | 'onRouteMeasureToggle'
     | 'pointClickCostsActive' | 'onPointClickCostsToggle'
-    | 'onCalculateRoutesToExits' | 'onOpenRestroomWidget'
+    | 'onCalculateRoutesToExits' | 'onOpenRestroomWidget' | 'onOpenQuietZoneWidget'
     | 'onOpenSeatWidget' | 'onOpenOsmNavigateWidget'
     | 'controlMode' | 'onControlModeChange'
     | 'onSpeedChange'
@@ -16,7 +16,7 @@ const NavigationSubmenu: React.FC<Props> = ({
     navmeshMode, navmeshBaking, onNavmeshModeChange,
     routeMeasureEnabled = true, onRouteMeasureToggle,
     pointClickCostsActive = false, onPointClickCostsToggle,
-    onCalculateRoutesToExits, onOpenRestroomWidget,
+    onCalculateRoutesToExits, onOpenRestroomWidget, onOpenQuietZoneWidget,
     onOpenSeatWidget, onOpenOsmNavigateWidget,
     controlMode, onControlModeChange,
     onSpeedChange,
@@ -62,6 +62,11 @@ const NavigationSubmenu: React.FC<Props> = ({
                 {onOpenRestroomWidget != null && (
                     <button className="controls-menu-button" onClick={() => { onOpenRestroomWidget(); closeMenu(); }}>
                         <div className="controls-button-icon">🚻</div><span>Find restrooms</span>
+                    </button>
+                )}
+                {onOpenQuietZoneWidget != null && (
+                    <button className="controls-menu-button" onClick={() => { onOpenQuietZoneWidget(); closeMenu(); }}>
+                        <div className="controls-button-icon">🧘</div><span>Find quiet zones</span>
                     </button>
                 )}
                 {onOpenSeatWidget != null && (

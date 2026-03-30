@@ -137,6 +137,7 @@ const UIControls: React.FC<UIControlsProps> = (props) => {
                                 onPointClickCostsToggle={props.onPointClickCostsToggle}
                                 onCalculateRoutesToExits={props.onCalculateRoutesToExits}
                                 onOpenRestroomWidget={props.onOpenRestroomWidget}
+                                onOpenQuietZoneWidget={props.onOpenQuietZoneWidget}
                                 onOpenSeatWidget={props.onOpenSeatWidget}
                                 onOpenOsmNavigateWidget={props.onOpenOsmNavigateWidget}
                                 controlMode={props.controlMode}

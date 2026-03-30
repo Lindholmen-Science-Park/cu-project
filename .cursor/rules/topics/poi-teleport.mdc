@@ -7,6 +7,7 @@ globs:
   - "**/SeatNavigateWidget*"
   - "**/ExitsWidget*"
   - "**/RestroomWidget*"
+  - "**/QuietZoneWidget*"
   - "**/useNavigationHandlers*"
 alwaysApply: false
 ---
@@ -20,7 +21,7 @@ Instant teleport to any point of interest — seats, exits, restrooms, or future
 | Flavour | Event | Lookup | Used by |
 |---|---|---|---|
 | **Seat teleport** | `seatTeleport` | `seat_lookup.json` (seat ID → world coords) | `SeatNavigateWidget` |
-| **POI teleport** | `poiTeleport` | USD stage prim transform (`ComputeLocalToWorldTransform`) | `PoiRoutesWidget` (exits, restrooms, any Xform-based POI) |
+| **POI teleport** | `poiTeleport` | USD stage prim transform (`ComputeLocalToWorldTransform`) | `PoiRoutesWidget` (exits, restrooms, quiet zones, any Xform-based POI) |
 
 Both ultimately call `TeleportService.teleport_to_coordinates(x, y, z)`.
 
@@ -44,7 +45,7 @@ Seat path:
 [useCustomEventHandler]  ◂───────────────────────┘
   viewTransitionReady → fade-in overlay
 
-POI path (generic — exits, restrooms, future types):
+POI path (generic — exits, restrooms, quiet zones, future types):
 [PoiRoutesWidget]  ──onTeleport──▸  handlePoiTeleport
                                           │
                                 beginViewTransition({
@@ -118,9 +119,12 @@ Optional `onTeleport` prop. When provided and an item is active (route selected)
 
 **Props**: `onTeleport?: (primPath: string, itemKey: string) => void`
 
+Optional `hideUnreachable` prop (default `false`). When `true`, items with `success: false` are filtered out of the rendered list. If all items are filtered, shows "No reachable locations found." This is used by `QuietZoneWidget` in wheelchair mode to hide spots unreachable by the wheelchair NavMesh.
+
 Widgets that use `PoiRoutesWidget` and inherit teleport:
 - `ExitsWidget` — passes `onTeleport` through
 - `RestroomWidget` — passes `onTeleport` through
+- `QuietZoneWidget` — passes `onTeleport` through; also sets `hideUnreachable={accessibilityMode === 'wheelchair'}`
 - Future POI widgets — just pass `onTeleport` to get teleport for free
 
 ### useNavigationHandlers
@@ -172,6 +176,7 @@ For a non-prim-based POI (like seats, which use a lookup JSON), add a dedicated 
 | `PoiRoutesWidget.tsx` | "Take Me There" button for generic POIs (shared component) |
 | `ExitsWidget.tsx` | Passes `onTeleport` through to `PoiRoutesWidget` |
 | `RestroomWidget.tsx` | Passes `onTeleport` through to `PoiRoutesWidget` |
+| `QuietZoneWidget.tsx` | Passes `onTeleport` through to `PoiRoutesWidget`; sets `hideUnreachable` in wheelchair mode |
 | `useNavigationHandlers.ts` | `handleSeatTeleport`, `handlePoiTeleport` |
 | `useCustomEventHandler.ts` | `viewTransitionReady`, `seatTeleportResult`, `poiTeleportResult` handlers |
 
