@@ -61,4 +61,4 @@ Constants and progress interval are in `stage_watcher.py`. Replace with event-dr
 - **stage_readiness.py** — opened / assetsLoaded / timelineStarted / initialized (consumed by SkyControlService, etc.).
 - **services/core_services/initial_stage_open_service.py** — Opens initial stage, sets phase "Opening scene...".
 - **services/core_services/player_ready_service.py** — Watches /younite/player/ready, marks initialized, dispatches scene.loaded.
-- **services/core_services/ui_stage_service.py** — On ui.ready, sets `/younite/client/connected`, sends current phase + scene.loaded if ready. Logs receipt with `[ui_stage]` tag.
+- **services/core_services/ui_stage_service.py** — On ui.ready, sets `/younite/client/connected`, sends current phase + scene.loaded if ready. Logs receipt with `[ui_stage]` tag. Also runs a streaming watchdog: if 5+ `ui.ready` messages arrive within 30 seconds (`_WD_THRESHOLD` / `_WD_WINDOW_SEC`), it resets all livestream extensions to recover poisoned sessions. See `resolution-streaming.mdc` → "Reconnection cooldown" for how the web side stays under this threshold.
