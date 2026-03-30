@@ -66,7 +66,7 @@
     transform: translateX(-50%);
     width: 390px;
     max-width: 100%;
-    padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 8px;
+    padding: calc(12px + env(safe-area-inset-top, 0px)) var(--page-edge-right) 8px var(--page-edge-left);
     box-sizing: border-box;
     pointer-events: none;
     z-index: 48;
@@ -393,7 +393,7 @@
     flex-direction: column;
     align-items: center;
     gap: 8px;
-    padding: 0 16px calc(56px + env(safe-area-inset-bottom, 0px)) 16px;
+    padding: 0 var(--page-edge-right) calc(56px + env(safe-area-inset-bottom, 0px)) var(--page-edge-left);
     box-sizing: border-box;
     pointer-events: none;
     z-index: 48;

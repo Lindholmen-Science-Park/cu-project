@@ -706,6 +706,8 @@ const CUControls: React.FC<CUControlsProps> = ({
                                                     className="cu-time-slider-track-img"
                                                     src={trackSvg}
                                                     alt=""
+                                                    width={254}
+                                                    height={6}
                                                     draggable={false}
                                                     aria-hidden
                                                 />
