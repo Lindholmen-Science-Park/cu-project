@@ -117,8 +117,8 @@ export interface UIControlsProps {
         distanceMetersActual?: number;
         estimatedTimeSecondsActual?: number;
     }>;
-    // Scene switching — list for dropdown (id = scene file or id, label = display name)
-    availableScenes?: { id: string; label: string }[];
+    // Scene switching — populated dynamically from Kit via sceneListSync
+    availableScenes: { id: string; label: string }[];
     onSceneSwitch?: (sceneId: string) => void;
     // Camera Data Visualization (independent heatmap + sphere tracker toggles)
     cameraDataHeatmapActive: boolean;
@@ -228,13 +228,6 @@ export interface UIControlsProps {
     onUsdEditToggle?: () => void;
 }
 
-const DEFAULT_SCENES: { id: string; label: string }[] = [
-    { id: 'main_scene.usda', label: 'Main Scene' },
-    { id: 'test_scene.usda', label: 'Test Scene' },
-    { id: 'test_scene_nav_mesh.usda', label: 'Test Scene Nav Mesh' },
-    { id: 'test_scene_camera_data.usda', label: 'Test Scene Camera Data' },
-    { id: 'test_scene_interactions.usda', label: 'Test Scene Interactions' },
-];
 
 const UIControls: React.FC<UIControlsProps> = ({ 
     isViewer = false,
@@ -345,8 +338,6 @@ const UIControls: React.FC<UIControlsProps> = ({
     const [capturePopupOpen, setCapturePopupOpen] = useState(false);
     const [currentFocalLength, setCurrentFocalLength] = useState(12);
     const { setMode } = useAppMode();
-    const scenes = availableScenes?.length ? availableScenes : DEFAULT_SCENES;
-
     const isPlacedCamera = !!(activeFixedCamera && activeFixedCamera.startsWith('placed_cam_'));
     const prevCameraRef = useRef(activeFixedCamera);
     useEffect(() => {
@@ -682,7 +673,7 @@ const UIControls: React.FC<UIControlsProps> = ({
                             <button className="controls-submenu-back" onClick={() => setActiveSubmenu(null)}>‹ Back</button>
                             <h3 className="controls-menu-title">Scene</h3>
 
-                            {onSceneSwitch && (
+                            {onSceneSwitch && availableScenes.length > 0 && (
                             <>
                                 <h4 className="controls-subtitle">Switch Scene</h4>
                                 <select
@@ -692,7 +683,7 @@ const UIControls: React.FC<UIControlsProps> = ({
                                     aria-label="Select scene"
                                 >
                                     <option value="">Select scene…</option>
-                                    {scenes.map((s) => (<option key={s.id} value={s.id}>{s.label}</option>))}
+                                    {availableScenes.map((s) => (<option key={s.id} value={s.id}>{s.label}</option>))}
                                 </select>
                             </>
                             )}

@@ -35,7 +35,17 @@ class StageEventWiring:
         try:
             import omni.usd
 
-            event_type = event.type if hasattr(event, "type") else None
+            # Events 2.0 bridge puts the stage event type in the payload;
+            # fall back to event.type for Events 1.0 compatibility.
+            event_type = None
+            try:
+                p = getattr(event, "payload", None)
+                if p is not None:
+                    event_type = p.get("StageEventType")
+            except Exception:
+                pass
+            if event_type is None:
+                event_type = getattr(event, "type", None)
             if event_type is None:
                 return
 
@@ -49,7 +59,7 @@ class StageEventWiring:
                 except Exception:
                     pass
 
-            if event_type == int(omni.usd.StageEventType.OPENED):
+            elif event_type == int(omni.usd.StageEventType.OPENED):
                 print("[player_core] [STAGE] Stage OPENED -> ensuring fresh init on readyForPlayer")
                 reset_runtime_state(self._h)
                 try:

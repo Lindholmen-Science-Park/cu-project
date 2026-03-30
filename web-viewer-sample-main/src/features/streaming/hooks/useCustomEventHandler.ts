@@ -72,6 +72,7 @@ export interface EventStateSetters {
     setSelectedMarkerInfo?: React.Dispatch<React.SetStateAction<{ primPath: string; primName: string; x: number; y: number; z: number; layerDisplayName?: string } | null>>;
     setNextClickSelectsVertex?: React.Dispatch<React.SetStateAction<boolean>>;
     setNextClickSelectsPrim?: React.Dispatch<React.SetStateAction<boolean>>;
+    setAvailableScenes: React.Dispatch<React.SetStateAction<{ id: string; label: string }[]>>;
 }
 
 export function useCustomEventHandler(setters: EventStateSetters) {
@@ -115,6 +116,7 @@ export function useCustomEventHandler(setters: EventStateSetters) {
         setSelectedMarkerInfo,
         setNextClickSelectsVertex,
         setNextClickSelectsPrim,
+        setAvailableScenes,
     } = setters;
 
     const customEventHandlersRef = useRef<Array<(event: any) => void>>([]);
@@ -145,6 +147,13 @@ export function useCustomEventHandler(setters: EventStateSetters) {
             const vt = String((event.payload || {}).viewType || '');
             if (vt === 'firstPerson') setCurrentCamera('first_person');
             else if (vt === 'birdEye') setCurrentCamera('bird_eye');
+        }
+
+        if (event.event_type === 'sceneListSync') {
+            const list = event.payload?.scenes;
+            if (Array.isArray(list)) {
+                setAvailableScenes(list.map((s: any) => ({ id: String(s.id || ''), label: String(s.label || s.id || '') })));
+            }
         }
 
         if (event.event_type === 'stadiumLodResponse') {
@@ -873,6 +882,7 @@ export function useCustomEventHandler(setters: EventStateSetters) {
         setSelectedMarkerInfo,
         setNextClickSelectsVertex,
         setNextClickSelectsPrim,
+        setAvailableScenes,
     ]);
 
     /** Register a child event handler (e.g. ChatWidget). Deduped by identity. */

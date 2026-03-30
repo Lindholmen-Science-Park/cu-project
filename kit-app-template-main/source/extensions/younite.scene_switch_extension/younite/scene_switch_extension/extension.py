@@ -13,6 +13,9 @@ class SceneSwitchExtension(omni.ext.IExt):
     Listens to `switchScene` and opens the requested stage path (suffix under ./source/data/scenes/).
     It also resets readiness settings so StageCore/PlayerCore can re-initialize.
 
+    On `ui.ready`, scans the scenes folder and dispatches `sceneListSync` so the
+    web UI can populate the scene-switch dropdown dynamically.
+
     Scene switch does not call TeleportService directly. After the new stage opens,
     the same bootstrap path as first load runs: StageWatcher sets readyForPlayer,
     PlayerCore runs PhysxBootstrap. PhysxBootstrap creates the player and then
@@ -28,6 +31,7 @@ class SceneSwitchExtension(omni.ext.IExt):
     def on_startup(self, ext_id: str):
         self._ext_id = ext_id
         self._tasks = []
+        self._subs = []
 
         try:
             import carb.settings as carb_settings
@@ -36,31 +40,39 @@ class SceneSwitchExtension(omni.ext.IExt):
         except Exception:
             self._settings = None
 
-        self._sub = None
         try:
             import omni.kit.app as kit_app
             import carb
             import carb.eventdispatcher
+            from younite.messaging_core_extension.message_utils import register_outbound_events
 
-            try:
-                kit_app.register_event_alias(carb.events.type_from_string("switchScene"), "switchScene")
-            except Exception:
-                pass
+            register_outbound_events(["sceneListSync"])
+
+            for alias in ("switchScene", "ui.ready"):
+                try:
+                    kit_app.register_event_alias(carb.events.type_from_string(alias), alias)
+                except Exception:
+                    pass
 
             ed = carb.eventdispatcher.get_eventdispatcher()
-            self._sub = ed.observe_event(
+            self._subs.append(ed.observe_event(
                 observer_name="younite.scene_switch_extension/switchScene",
                 event_name="switchScene",
                 on_event=self._on_switch_scene_event,
                 order=0,
-            )
-            print("[scene_switch] subscribed to switchScene")
+            ))
+            self._subs.append(ed.observe_event(
+                observer_name="younite.scene_switch_extension/ui.ready",
+                event_name="ui.ready",
+                on_event=lambda _evt: self._dispatch_scene_list(),
+                order=0,
+            ))
+            print("[scene_switch] subscribed to switchScene, ui.ready")
         except Exception as e:
-            print(f"[scene_switch] could not subscribe to switchScene: {e}")
-            self._sub = None
+            print(f"[scene_switch] could not subscribe: {e}")
 
     def on_shutdown(self):
-        self._sub = None
+        self._subs.clear()
 
         try:
             for t in getattr(self, "_tasks", []) or []:
@@ -71,6 +83,48 @@ class SceneSwitchExtension(omni.ext.IExt):
         except Exception:
             pass
         self._tasks = []
+
+    def _scan_scenes(self):
+        """Return a list of .usda files in the scenes folder, sorted with main_scene first."""
+        try:
+            import carb.tokens
+
+            base = self.SCENES_BASE
+            try:
+                ti = carb.tokens.get_tokens_interface()
+                base = ti.resolve(base) or base
+            except Exception:
+                pass
+
+            scenes_dir = Path(base)
+            if not scenes_dir.is_absolute():
+                scenes_dir = Path(os.getcwd()) / base
+            scenes_dir = scenes_dir.resolve()
+
+            if not scenes_dir.is_dir():
+                print(f"[scene_switch] scenes directory not found: {scenes_dir}")
+                return []
+
+            files = sorted(f.name for f in scenes_dir.iterdir() if f.suffix == ".usda" and f.is_file())
+            if "main_scene.usda" in files:
+                files.remove("main_scene.usda")
+                files.insert(0, "main_scene.usda")
+
+            return [{"id": name, "label": name} for name in files]
+        except Exception as e:
+            print(f"[scene_switch] failed to scan scenes: {e}")
+            return []
+
+    def _dispatch_scene_list(self):
+        try:
+            import carb.eventdispatcher
+
+            scenes = self._scan_scenes()
+            carb.eventdispatcher.get_eventdispatcher().dispatch_event(
+                "sceneListSync", {"scenes": scenes}
+            )
+        except Exception as e:
+            print(f"[scene_switch] failed to dispatch scene list: {e}")
 
     def _on_switch_scene_event(self, event):
         try:
