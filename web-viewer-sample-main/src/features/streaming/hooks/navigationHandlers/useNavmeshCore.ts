@@ -1,0 +1,122 @@
+import { useState, useCallback, useRef, useMemo, useEffect } from 'react';
+import { sendMessage, RouteMeasure } from '../../streamConstants';
+import { NavigationSpot, InteractionPointDef } from '../../../ui/UIControls';
+import { beginViewTransition } from '../../viewTransition';
+
+export function useNavmeshCore(streamReady: boolean) {
+    const [navmeshActive, setNavmeshActive] = useState(false);
+    const [navmeshMode, setNavmeshMode] = useState<'wheelchair' | 'walking'>('walking');
+    const [navmeshBaking, setNavmeshBaking] = useState(false);
+    const [routeMeasureByRouteId, setRouteMeasureByRouteId] = useState<Record<string, RouteMeasure>>({});
+    const [routeMeasureEnabled, setRouteMeasureEnabled] = useState(true);
+    const [avoidCrowds, setAvoidCrowds] = useState(false);
+    const [avoidNoise, setAvoidNoise] = useState(false);
+    const [pointClickCostsActive, setPointClickCostsActive] = useState(false);
+    const [interactionPointDefs, setInteractionPointDefs] = useState<InteractionPointDef[]>([]);
+
+    const navigationSpots: NavigationSpot[] = useMemo(() =>
+        interactionPointDefs
+            .filter((p) => p.category === 'navigation' && p.position?.primPath)
+            .map((p) => ({
+                id: p.id,
+                label: p.label || p.id,
+                icon: p.id.startsWith('wheelchair') ? '\u267F' : '\uD83D\uDCBA',
+                primPath: p.position!.primPath!,
+            })),
+        [interactionPointDefs]
+    );
+
+    const navigationSpotsRef = useRef(navigationSpots);
+    navigationSpotsRef.current = navigationSpots;
+
+    useEffect(() => {
+        if (!streamReady) return;
+        try { sendMessage('routeMeasureSet', { enabled: routeMeasureEnabled }); } catch {}
+    }, [streamReady, routeMeasureEnabled]);
+
+    const handleNavmeshToggle = useCallback((cctv1TrafficValue: number, cameraCosts: Record<string, number>, soundCosts: Record<string, number>) => {
+        const newState = !navmeshActive;
+        setNavmeshActive(newState);
+        console.log(`NavMesh navigation ${newState ? 'starting' : 'stopping'}`);
+        if (newState) {
+            const allCosts: Record<string, number> = { cctv1_navmesh_area: cctv1TrafficValue, ...cameraCosts, ...soundCosts };
+            sendMessage('navmeshRouteCalculate', { routeId: 'default', startpointPath: '/World/PlayerCharacter', endpointPath: '/World/EndPoint_Cube', cameraAreaCosts: allCosts });
+        } else {
+            sendMessage('navmeshRouteStop', { routeId: 'default' });
+        }
+    }, [navmeshActive]);
+
+    const handleRouteMeasureToggle = useCallback(() => {
+        setRouteMeasureEnabled((prev) => {
+            const next = !prev;
+            try { sendMessage('routeMeasureSet', { enabled: next }); } catch {}
+            return next;
+        });
+    }, []);
+
+    const handleNavmeshModeChange = useCallback((mode: 'wheelchair' | 'walking') => {
+        if (navmeshBaking) return;
+        setNavmeshMode(mode);
+        try { sendMessage('navmeshModeSet', { mode }); } catch {}
+    }, [navmeshBaking]);
+
+    const handleAvoidCrowdsToggle = useCallback(() => {
+        const next = !avoidCrowds;
+        setAvoidCrowds(next);
+        sendMessage('navmeshCostCategoryToggle', { category: 'crowd', active: next });
+    }, [avoidCrowds]);
+
+    const handleAvoidNoiseToggle = useCallback(() => {
+        const next = !avoidNoise;
+        setAvoidNoise(next);
+        sendMessage('navmeshCostCategoryToggle', { category: 'sound', active: next });
+    }, [avoidNoise]);
+
+    const handlePreferQuietAreas = useCallback(() => {
+        setAvoidNoise((prev) => {
+            if (prev) return prev;
+            try {
+                sendMessage('navmeshCostCategoryToggle', { category: 'sound', active: true });
+            } catch {}
+            return true;
+        });
+    }, []);
+
+    const handlePointClickCostsToggle = useCallback(() => {
+        const next = !pointClickCostsActive;
+        setPointClickCostsActive(next);
+        sendMessage('navmeshCostCategoryToggle', { category: 'player', active: next });
+    }, [pointClickCostsActive]);
+
+    const handlePoiTeleport = useCallback((primPath: string) => {
+        if (!primPath) return;
+        beginViewTransition({
+            target: 'firstPerson',
+            message: 'Teleporting\u2026',
+            onFadeOutComplete: () => {
+                try { sendMessage('poiTeleport', { primPath }); } catch {}
+                console.log(`POI teleport request sent: ${primPath}`);
+            },
+        });
+    }, []);
+
+    return {
+        navmeshActive, setNavmeshActive,
+        navmeshMode, setNavmeshMode,
+        navmeshBaking, setNavmeshBaking,
+        routeMeasureByRouteId, setRouteMeasureByRouteId,
+        routeMeasureEnabled,
+        avoidCrowds, avoidNoise,
+        pointClickCostsActive,
+        interactionPointDefs, setInteractionPointDefs,
+        navigationSpots, navigationSpotsRef,
+        handleNavmeshToggle,
+        handleRouteMeasureToggle,
+        handleNavmeshModeChange,
+        handleAvoidCrowdsToggle,
+        handleAvoidNoiseToggle,
+        handlePreferQuietAreas,
+        handlePointClickCostsToggle,
+        handlePoiTeleport,
+    };
+}
