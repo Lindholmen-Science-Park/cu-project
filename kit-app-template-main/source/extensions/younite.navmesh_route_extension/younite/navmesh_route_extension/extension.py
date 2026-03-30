@@ -252,32 +252,13 @@ class NavMeshRouteExtension(omni.ext.IExt):
             _observe("autoMoveStatus", _on_auto_move_status)
 
             # ── Walking / Wheelchair mode ──
-
-            _NAVMESH_MODE_PRESETS = {
-                "wheelchair": {
-                    "agentMaxFloorSlope": 45.0,
-                    "agentMaxRadius": 50.0,
-                    "agentMaxStepHeight": 5.0,
-                    "agentMinHeight": 150.0,
-                    "agentMinIslandRadius": 500.0,
-                    "agentMinRadius": 20.0,
-                    "agentSamplingDistance": 20.0,
-                },
-                "walking": {
-                    "agentMaxFloorSlope": 45.0,
-                    "agentMaxRadius": 15.0,
-                    "agentMaxStepHeight": 50.0,
-                    "agentMinHeight": 150.0,
-                    "agentMinIslandRadius": 200.0,
-                    "agentMinRadius": 12.0,
-                    "agentSamplingDistance": 25.0,
-                },
-            }
+            # Agent settings are read from the scene's customLayerData
+            # (single source of truth). See NavMeshBakeOrchestrator.
 
             def _on_mode_set(evt):
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
                 mode = str(payload.get("mode") or "").strip().lower()
-                agent_settings = _NAVMESH_MODE_PRESETS.get(mode)
+                agent_settings = self._orchestrator.get_agent_settings_for_mode(mode)
                 if agent_settings is None:
                     return
 
@@ -449,6 +430,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
 
                 if action == "stop":
                     self._svc.stop_route(route_id)
+                    self._svc.stop_route("player")
                     try:
                         from .services.kit_services import seat_highlight
                         seat_highlight.unhighlight_seat()
@@ -592,6 +574,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
 
                 if teleported:
                     self._svc.stop_route("seat_nav")
+                    self._svc.stop_route("player")
                     try:
                         from .services.kit_services import seat_highlight
                         seat_highlight.unhighlight_seat()

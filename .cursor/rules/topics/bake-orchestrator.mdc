@@ -34,13 +34,25 @@ Any object implementing `NavMeshAreaProvider` can be registered:
 
 When adding new cameras or sound locations, add their area entries to `main_scene.usda` → `customLayerData.navmeshSettings.areas`.
 
+## Agent settings management
+
+The orchestrator manages NavMesh agent parameters for different navigation modes. `main_scene.usda` → `customLayerData.navmeshSettings` is the **single source of truth** for walking mode defaults.
+
+**Walking mode**: `read_scene_agent_defaults()` reads 7 agent keys from the USD scene on first bake: `agentMaxFloorSlope`, `agentMaxRadius`, `agentMaxStepHeight`, `agentMinHeight`, `agentMinIslandRadius`, `agentMinRadius`, `agentSamplingDistance`. These are cached in `_scene_agent_defaults`.
+
+**Wheelchair mode**: `_WHEELCHAIR_SETTINGS` is a module-level constant with all 7 agent parameters explicitly defined. It **never inherits** from the scene defaults — the two modes evolve independently. To change wheelchair NavMesh parameters, edit `_WHEELCHAIR_SETTINGS` in `navmesh_bake_orchestrator.py`.
+
+**`get_agent_settings_for_mode(mode)`**: Returns the full settings dict — `_scene_agent_defaults` for `"walking"`, `_WHEELCHAIR_SETTINGS` for `"wheelchair"`, `None` for unknown modes.
+
+**Mode switching**: `extension.py` handles `navmeshModeSet` events. The old `_NAVMESH_MODE_PRESETS` dict was removed; the handler now calls `self._orchestrator.get_agent_settings_for_mode(mode)` and passes the result to `request_rebake(agent_settings=...)`.
+
 ## Rebake lifecycle
 
 All handled by the orchestrator, serialised with `asyncio.Lock`:
 
-1. `ensure_areas_registered()` — merge base config + provider area definitions into `customLayerData`
+1. `ensure_areas_registered()` — merge base config + provider area definitions into `customLayerData`; on first call, also reads scene agent defaults
 2. For each active provider → `prepare_for_bake()` (ensure area prims visible on nav layer)
-3. Trigger the actual bake (via `NavMeshRouteService`)
+3. Trigger the actual bake (via `NavMeshRouteService`), optionally with `agent_settings` overrides
 4. For each active provider → `after_bake()` (e.g. hide debug visuals)
 5. Recalculate all active routes
 

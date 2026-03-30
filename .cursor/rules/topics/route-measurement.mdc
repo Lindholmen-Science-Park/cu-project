@@ -76,6 +76,12 @@ When auto-move is active (`_auto_move_active` flag on `_RouteInstance`), the per
 | `navmeshRouteArrival` | Kit → Web | Remaining polyline distance < 1 m (manual arrival) |
 | `autoMoveStatus` | Kit → Web | Auto-move completed/cancelled (clears `_auto_move_active`, triggers recalc) |
 
+### Stale route cleanup after arrival
+
+When any route completes (arrival or manual stop), the web sends `navigationStateSet { routeId: 'player', autoMove: false, endPos: null, endpointPath: null }` to reset the navigation orchestrator. The `endPos: null, endpointPath: null` fields are **critical** — without them, the orchestrator's `_apply_state()` still holds the old destination in `end_pos` and would silently create a new `player` route pointing to the stale endpoint. Any subsequent rebake (e.g. from a mode switch) would then recalculate and redraw this ghost route via `recalc_all_routes()`.
+
+Additionally, when a `seat_nav` route is stopped, Kit also calls `stop_route("player")` to remove any stale `player` route instance and its path curve from the stage.
+
 ## Who uses it
 
 - **NavMeshRouteService** (same extension): calls `compute_route_measure` for "move to x" when route measure is enabled and route_id ≠ `"player"`; calls `compute_routes_to_exits` for the exits widget. Dispatches `navmeshRouteMeasure` and `navmeshRoutesToExitsResult` via messaging. `_RouteInstance` receives separate camera/sound cost callbacks to pass them independently to the measure service.

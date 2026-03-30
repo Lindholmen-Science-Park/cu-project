@@ -140,6 +140,14 @@ export function useCustomEventHandler(setters: EventStateSetters) {
             }, 5000);
         };
 
+        const revertWheelchairMode = () => {
+            setNavmeshMode((prev) => {
+                if (prev !== 'wheelchair') return prev;
+                try { sendMessage('navmeshModeSet', { mode: 'walking' }); } catch {}
+                return 'walking';
+            });
+        };
+
         if (shouldLogEvent(event)) {
             console.log('Custom Event:', event);
         }
@@ -310,6 +318,7 @@ export function useCustomEventHandler(setters: EventStateSetters) {
                 setActiveSeatRouteId(null);
                 setMovingToSeatId(null);
                 lastSeatPositionRef.current = null;
+                revertWheelchairMode();
                 playTriggerSound('arrival');
                 if (triggerZoneTimerRef.current) window.clearTimeout(triggerZoneTimerRef.current);
                 setTriggerZoneNotification({ message: `Teleported to seat ${seatNum}`, zoneType: 'navigation_arrival' });
@@ -439,7 +448,7 @@ export function useCustomEventHandler(setters: EventStateSetters) {
                         } catch {}
                     }
                 }
-                try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player' }); } catch {}
+                try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
                 return null;
             });
 
@@ -449,8 +458,10 @@ export function useCustomEventHandler(setters: EventStateSetters) {
                     if (!prev) return prev;
                     if (reason === 'arrived') {
                         try { sendMessage('seatNavigate', { seatNumber: prev, action: 'stop' }); } catch {}
+                        try { sendMessage('navmeshRouteStop', { routeId: 'player' }); } catch {}
                         setActiveSeatRouteId(null);
                         lastSeatPositionRef.current = null;
+                        revertWheelchairMode();
                         playTriggerSound('arrival');
                         if (triggerZoneTimerRef.current) window.clearTimeout(triggerZoneTimerRef.current);
                         setTriggerZoneNotification({ message: 'You have arrived at seat', zoneType: 'navigation_arrival' });
@@ -465,7 +476,7 @@ export function useCustomEventHandler(setters: EventStateSetters) {
                             try { sendMessage('seatNavigate', { seatNumber: prev }); } catch {}
                         }
                     }
-                    try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player' }); } catch {}
+                    try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
                     return null;
                 });
             }
@@ -493,7 +504,7 @@ export function useCustomEventHandler(setters: EventStateSetters) {
                             } catch {}
                         }
                     }
-                    try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player' }); } catch {}
+                    try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
                     return null;
                 });
             }
@@ -532,7 +543,7 @@ export function useCustomEventHandler(setters: EventStateSetters) {
                             } catch {}
                         }
                     }
-                    try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player' }); } catch {}
+                    try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
                     return null;
                 });
             }
@@ -571,7 +582,7 @@ export function useCustomEventHandler(setters: EventStateSetters) {
                             } catch {}
                         }
                     }
-                    try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player' }); } catch {}
+                    try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
                     return null;
                 });
             }
@@ -585,6 +596,8 @@ export function useCustomEventHandler(setters: EventStateSetters) {
                 setActiveSeatRouteId((prev) => {
                     if (!prev || prev.includes(':')) return prev;
                     try { sendMessage('seatNavigate', { seatNumber: prev, action: 'stop' }); } catch {}
+                    try { sendMessage('navmeshRouteStop', { routeId: 'player' }); } catch {}
+                    revertWheelchairMode();
                     playTriggerSound('arrival');
                     if (triggerZoneTimerRef.current) window.clearTimeout(triggerZoneTimerRef.current);
                     setTriggerZoneNotification({ message: 'You have arrived at seat', zoneType: 'navigation_arrival' });

@@ -301,6 +301,29 @@ The available seating layouts are queried from Kit at two points:
 4. **Cancelled**: Kit sends `autoMoveStatus { routeId: 'seat_nav', reason: 'cancelled' }` → route extension clears `_auto_move_active` and triggers immediate recalc → web re-requests the seat route (highlight stays active). The route now recalculates every 5 s as the user moves freely.
 5. **Manual stop**: User clicks "Stop moving" → `handleSeatMoveStop()` disables auto-move, re-requests seat route, restores orchestrator to default `routeId: 'player'`.
 
+### Wheelchair mode auto-revert
+
+When the user navigates in wheelchair mode and reaches the destination (via auto-move, point-and-click, or teleport), the `navmeshMode` is automatically reverted to `'walking'` and a `navmeshModeSet { mode: 'walking' }` message is sent to Kit, triggering a rebake with walking agent settings.
+
+**Revert triggers** (all in `useCustomEventHandler.ts`):
+- `autoMoveStatus { reason: 'arrived' }` for `seat_nav`
+- `navmeshRouteArrival` for `seat_nav`
+- `seatTeleportResult { success: true }`
+
+**Manual revert triggers** (in `useNavigationHandlers.ts`):
+- User clicks "Stop" on an active seat route (`handleSeatNavigate` toggle-off)
+- User dismisses the route overlay (`handleSeatRouteDismiss`)
+
+The `revertWheelchairMode()` helper uses a functional updater on `setNavmeshMode` to guard against double-sends: only sends the Kit message if the current mode is `'wheelchair'`.
+
+### Route cleanup on arrival/stop
+
+When a seat route is stopped (arrival, manual stop, or dismiss), full cleanup ensures no stale routes survive a subsequent rebake:
+
+1. **Kit side** (`extension.py`): `seatNavigate { action: 'stop' }` and successful seat teleport both call `self._svc.stop_route("player")` in addition to `stop_route("seat_nav")`. This removes any stale `player` route that the navigation orchestrator may have created.
+2. **Web side**: All `navigationStateSet` messages that reset to `routeId: 'player'` include `endPos: null, endpointPath: null` to clear the orchestrator's stale endpoint. Without this, `_apply_state()` would recreate a `player` route with the old seat position, which `recalc_all_routes()` after a rebake would then redraw as a ghost path.
+3. **Web side**: `navmeshRouteStop { routeId: 'player' }` is sent alongside `seatNavigate stop` in arrival handlers as a safety net.
+
 ### Cost category toggles (Avoid crowds / Avoid noise / Areas affect player movement)
 
 The seat widget includes **"Avoid crowds"** and **"Avoid noise"** toggle buttons that control whether camera (crowd) or sound area costs are included in seat/NPC/exit pathfinding. The navigation hamburger menu has an **"Areas affect player movement"** toggle that controls whether all area costs affect point-and-click (player/default) routes. When OFF, those cost categories are ignored (treated as default 1.0); slider values remain stored and are used when re-activated. State: `avoidCrowds` / `avoidNoise` / `pointClickCostsActive` booleans. Frontend sends `navmeshCostCategoryToggle` event with `category: "crowd"|"sound"|"player"`; backend has `_crowd_costs_active` / `_sound_costs_active` / `_player_costs_active` flags on `NavMeshRouteService`. Cost gating is baked into lambdas at `_RouteInstance` creation: player routes gate on `_player_costs_active`, others on the per-category flags. See `.cursor/rules/topics/route-measurement.mdc` for full details.

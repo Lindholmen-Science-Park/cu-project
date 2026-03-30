@@ -136,7 +136,7 @@ export function useNavigationHandlers(streamReady: boolean) {
                 });
             } catch {}
         }
-        try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player' }); } catch {}
+        try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
         setMovingToExitId(null);
     }, [movingToExitId]);
 
@@ -220,7 +220,7 @@ export function useNavigationHandlers(streamReady: boolean) {
                 });
             } catch {}
         }
-        try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player' }); } catch {}
+        try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
         setMovingToRestroomId(null);
     }, [movingToRestroomId]);
 
@@ -326,7 +326,7 @@ export function useNavigationHandlers(streamReady: boolean) {
                 });
             } catch {}
         }
-        try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player' }); } catch {}
+        try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
         setMovingToQuietZoneId(null);
     }, [movingToQuietZoneId]);
 
@@ -415,10 +415,16 @@ export function useNavigationHandlers(streamReady: boolean) {
                 });
             } catch {}
         }
-        try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player' }); } catch {}
+        try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
         setMovingToSpotId(null);
         console.log(`Spot auto-move stopped: ${rid}`);
     }, [movingToSpotId]);
+
+    const revertWheelchairMode = useCallback(() => {
+        if (navmeshMode !== 'wheelchair') return;
+        setNavmeshMode('walking');
+        try { sendMessage('navmeshModeSet', { mode: 'walking' }); } catch {}
+    }, [navmeshMode]);
 
     const handleSeatNavigate = useCallback((query: SeatQuery) => {
         const seatPayload: Record<string, any> = { section: query.section, row: query.row, seat: query.seat };
@@ -430,8 +436,10 @@ export function useNavigationHandlers(streamReady: boolean) {
                 setMovingToSeatId(null);
             }
             try { sendMessage('seatNavigate', { ...seatPayload, action: 'stop' }); } catch {}
+            try { sendMessage('navmeshRouteStop', { routeId: 'player' }); } catch {}
             setActiveSeatRouteId(null);
             lastSeatPositionRef.current = null;
+            revertWheelchairMode();
             console.log(`Seat route stopped: ${seatKey}`);
             return;
         }
@@ -446,7 +454,7 @@ export function useNavigationHandlers(streamReady: boolean) {
         setActiveSeatRouteId(seatKey);
         try { sendMessage('seatNavigate', seatPayload); } catch {}
         console.log(`Seat navigate request sent: ${seatKey}`);
-    }, [activeSeatRouteId, movingToSeatId]);
+    }, [activeSeatRouteId, movingToSeatId, revertWheelchairMode]);
 
     const handleSeatMoveStart = useCallback(() => {
         if (!activeSeatRouteId || activeSeatRouteId.includes(':')) return;
@@ -467,7 +475,6 @@ export function useNavigationHandlers(streamReady: boolean) {
         console.log(`Seat auto-move stopped: seat ${seatNum}`);
     }, [movingToSeatId]);
 
-    /** Lomake tyhjä / ei vastaa aktiivista reittiä — pysäytä reitti ja piilota overlay (videon Play/Pause) */
     const handleSeatRouteDismiss = useCallback(() => {
         if (movingToSeatId) {
             try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
@@ -488,14 +495,16 @@ export function useNavigationHandlers(streamReady: boolean) {
                 } catch {}
             }
         }
+        try { sendMessage('navmeshRouteStop', { routeId: 'player' }); } catch {}
         setActiveSeatRouteId(null);
         lastSeatPositionRef.current = null;
+        revertWheelchairMode();
         setRouteMeasureByRouteId((prev) => {
             const next = { ...prev };
             delete next['seat_nav'];
             return next;
         });
-    }, [activeSeatRouteId, movingToSeatId]);
+    }, [activeSeatRouteId, movingToSeatId, revertWheelchairMode]);
 
     const handleSeatTeleport = useCallback((query: SeatQuery) => {
         if (!query.section || !query.row || !query.seat) return;
