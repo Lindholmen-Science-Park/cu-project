@@ -108,7 +108,7 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
                 sceneLoadedOnceRef.current = true;
                 setSceneLoading(false);
                 setLoadingPhase({ phase: 'ready', message: 'Ready' });
-                sendMessage('navigationStateSet', { movementMode: 'pointClick', navigationEnabled: true, drawPath: true, autoMove: true, routeId: 'player' });
+                sendMessage('navigationStateSet', { movementMode: 'pointClick', navigationEnabled: true, drawPath: false, autoMove: true, routeId: 'player' });
                 console.log('Default navigation state sent: point-and-click mode');
                 try { sendMessage('seatLayoutChange', { variant: '' }); } catch {}
                 return true;

@@ -184,7 +184,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 if draw_path is None:
                     draw_path = payload.get("showPath")
                 if draw_path is None:
-                    draw_path = (route_id in ("default", "player"))
+                    draw_path = False
 
                 enable_periodic_recalc = payload.get("enablePeriodicRecalc")
                 if enable_periodic_recalc is None:

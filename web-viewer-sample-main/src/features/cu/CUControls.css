@@ -1003,6 +1003,42 @@
     background: var(--Secondary-colours-Light-blue, #9ecdff);
 }
 
+.cu-controls-search-chip--toilet {
+    background: #ffd6a8;
+}
+
+.cu-controls-search-chip--quiet {
+    background: #a8e0d0;
+}
+
+.cu-controls-search-chip--coming-soon {
+    position: relative;
+    opacity: 0.55;
+    filter: grayscale(0.45);
+}
+
+.cu-controls-search-chip--coming-soon:hover {
+    opacity: 0.72;
+    filter: grayscale(0.25);
+}
+
+.cu-controls-search-chip-coming-soon-tag {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    padding: 1px 5px;
+    border-radius: 6px;
+    background: rgba(33, 23, 64, 0.55);
+    color: #fff;
+    font-size: 8px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    line-height: 1.5;
+    pointer-events: none;
+    white-space: nowrap;
+    z-index: 1;
+}
+
 /*
  * Ikoni: läpinäkyvä pohja (ei lightgray-laattaa), sama sävy kuin kortti reunojen takana.
  * contain + keskitetty = koko kuva näkyy, ei rajua rajauksia kuten coverissa.

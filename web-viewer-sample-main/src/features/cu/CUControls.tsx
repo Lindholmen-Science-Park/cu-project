@@ -74,12 +74,11 @@ const SEARCH_SUGGESTION_CHIPS: {
     label: string;
     intent: CUControlsSearchChipIntent;
     icon: string;
+    comingSoon?: boolean;
 }[] = [
     { label: SEARCH_CHIP_FIND_SEAT, intent: 'seat', icon: searchChipSeatPng },
-    // Hidden until restroom navigation design is ready:
-    // { label: SEARCH_CHIP_FIND_TOILET, intent: 'restroom', icon: searchChipToiletPng },
-    // Hidden until quiet area functionality is implemented:
-    // { label: SEARCH_CHIP_FIND_QUIET, intent: 'quiet', icon: searchChipQuietPng },
+    { label: SEARCH_CHIP_FIND_TOILET, intent: 'restroom', icon: searchChipToiletPng, comingSoon: true },
+    { label: SEARCH_CHIP_FIND_QUIET, intent: 'quiet', icon: searchChipQuietPng, comingSoon: true },
 ];
 
 const THEME_STORAGE_KEY = 'cuThemeMode';
@@ -627,10 +626,12 @@ const CUControls: React.FC<CUControlsProps> = ({
                     <div className="cu-weather-inner">
                         <div className="cu-weather-container">
                             <div className="cu-weather-header-row">
+                                {/* Weather buttons hidden until connected to real functionality */}
                                 <div
                                     className="cu-weather-box"
                                     role="group"
                                     aria-labelledby="cu-weather-panel-title"
+                                    style={{ display: 'none' }}
                                 >
                                     <span className="cu-weather-label" id="cu-weather-panel-title">
                                         Weather
@@ -669,6 +670,7 @@ const CUControls: React.FC<CUControlsProps> = ({
                                 <button
                                     type="button"
                                     className="cu-people-close-btn"
+                                    style={{ marginLeft: 'auto' }}
                                     onClick={() => setIsPeopleOpen(false)}
                                     aria-label="Close panel"
                                 >
@@ -980,9 +982,12 @@ const CUControls: React.FC<CUControlsProps> = ({
                                                         chip.label.trim().toLowerCase()
                                                             ? ' cu-controls-search-chip--pressed'
                                                             : ''
-                                                    }`}
+                                                    }${chip.comingSoon ? ' cu-controls-search-chip--coming-soon' : ''}`}
                                                     onClick={() => handleSearchChipClick(chip.label, chip.intent)}
                                                 >
+                                                    {chip.comingSoon && (
+                                                        <span className="cu-controls-search-chip-coming-soon-tag" aria-hidden>Coming soon</span>
+                                                    )}
                                                     <span
                                                         className="cu-controls-search-chip-icon"
                                                         style={{

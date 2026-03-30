@@ -12,7 +12,7 @@ class NavigationState:
 
     # Navigation/path planning
     navigation_enabled: bool = True
-    draw_path: bool = True
+    draw_path: bool = False
 
     # Auto-move (player): follow navmesh shortest route waypoints when available.
     # Default True for point-and-click mode.

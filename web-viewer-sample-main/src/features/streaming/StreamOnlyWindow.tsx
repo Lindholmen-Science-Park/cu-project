@@ -94,7 +94,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const ctrl = useControlHandlers();
 
     // ── Invert touch look (mobile-natural scrolling) ──
-    const [invertTouchLook, setInvertTouchLook] = useState(false);
+    const [invertTouchLook, setInvertTouchLook] = useState(true);
     const handleInvertTouchLookToggle = useCallback(() => setInvertTouchLook(prev => !prev), []);
 
     // ── Joystick input ──

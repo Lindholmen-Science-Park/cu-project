@@ -1025,7 +1025,7 @@ class NavMeshRouteService:
             curve_width=curve_width,
             enable_periodic_recalc=enable_periodic_recalc,
             start_use_ground=True,
-            draw_path=True,
+            draw_path=False,
             recalc_now_if_active=True,
         )
 

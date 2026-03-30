@@ -196,7 +196,7 @@ class PlayerCoreExtension(omni.ext.IExt):
                     dispatch_to_events2("navigationStateSet", {
                         "movementMode": "pointClick",
                         "navigationEnabled": True,
-                        "drawPath": True,
+                        "drawPath": False,
                         "autoMove": True,
                         "routeId": "player",
                     })
