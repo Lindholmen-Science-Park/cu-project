@@ -72,7 +72,7 @@
 .avatar-chat-back-btn {
   position: fixed;
   top: 40px;
-  left: 16px;
+  left: var(--page-edge-left);
   z-index: 10062;
   width: 40px;
   height: 40px;
@@ -115,8 +115,8 @@
   align-self: flex-start;
   position: relative;
   width: 100%;
-  max-width: min(390px, calc(100vw - 32px));
-  margin-left: max(16px, env(safe-area-inset-left, 0px));
+  max-width: min(390px, var(--page-max-width-gutter));
+  margin-left: var(--page-edge-left);
   margin-right: auto;
   display: flex;
   flex-direction: column;
@@ -131,7 +131,7 @@
 .avatar-chat-close-btn {
   position: absolute;
   top: 10px;
-  right: max(16px, env(safe-area-inset-right, 0px));
+  right: var(--page-edge-right);
   width: 28px;
   height: 28px;
   border: none;
@@ -331,13 +331,13 @@ p.avatar-chat-bubble-text {
   background: var(--Off-white, #f6f6f6);
   color: var(--Dark-Purple, #351a84);
   width: 100%;
-  max-width: min(340px, calc(100vw - 96px));
+  max-width: min(340px, var(--page-max-width-gutter));
 }
 
 .avatar-chat-msg.user .avatar-chat-bubble {
   display: flex;
   width: 265px;
-  max-width: min(265px, calc(100vw - 96px));
+  max-width: min(265px, var(--page-max-width-gutter));
   padding: 8px 12px;
   justify-content: space-between;
   align-items: center;

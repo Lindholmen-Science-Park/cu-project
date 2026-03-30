@@ -23,6 +23,16 @@
     --figma-border: 1px solid rgba(33, 23, 64, 0.30);
     --Dark-Purple: #351A84;
 
+    /* Figma layout: 16px horizontal gutter (mobile + global); use with safe-area */
+    --page-gutter: 16px;
+    --page-gutter-x2: 32px; /* left + right inset for max-width: calc(100vw - 32px) */
+    --page-edge-left: max(var(--page-gutter), env(safe-area-inset-left, 0px));
+    --page-edge-right: max(var(--page-gutter), env(safe-area-inset-right, 0px));
+    --page-max-width-gutter: calc(100vw - var(--page-gutter-x2));
+    --page-max-width-gutter-safe: calc(
+        100vw - var(--page-gutter-x2) - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)
+    );
+
     /* Small_round_outlined_CTA – Figma component */
     --cta-small-round-outlined-border: 1px solid var(--Dark-Purple, #351A84);
     --cta-small-round-outlined-radius: 80px;

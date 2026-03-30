@@ -60,12 +60,12 @@ body[data-theme='light'] .avatar-chat-bubble.user {
   color: var(--Dark-Purple, #351A84) !important;
 }
 
-/* Core surfaces used across CU / seat / chat overlays */
+/* Core surfaces used across CU / seat / chat overlays
+ * (Weather/people card .cu-people-panel.cu-people-card: lasitaso määritelty CUControls.css — ei kiinteää theme-surface) */
 .stream-seat-nav-info__route-row,
 .stream-seat-nav-info__turns-hint,
 .cu-seat-panel__card,
 .cu-controls-menu-shell,
-.cu-people-panel.cu-people-card,
 .avatar-chat-input-wrapper,
 .avatar-chat-msg.user .avatar-chat-bubble,
 .avatar-chat-bubble.user {
@@ -77,7 +77,7 @@ body[data-theme='light'] .avatar-chat-bubble.user {
 
 /* Ibox speech — light theme only (dark: Figma 5750-14021 block at end of file) */
 @media (prefers-color-scheme: light) {
-  :root:not([data-theme='dark']) .ibox-speech-bottom-wrap .ibox-speech-bottom-bubble,
+  :root:not([data-theme='dark']) .ibox-speech-bottom-wrap .ibox-speech-bubble--bottom,
   :root:not([data-theme='dark']) .ibox-speech-bubble {
     background: var(--theme-surface) !important;
     color: var(--theme-text) !important;
@@ -86,9 +86,9 @@ body[data-theme='light'] .avatar-chat-bubble.user {
   }
 }
 
-:root[data-theme='light'] .ibox-speech-bottom-wrap .ibox-speech-bottom-bubble,
+:root[data-theme='light'] .ibox-speech-bottom-wrap .ibox-speech-bubble--bottom,
 :root[data-theme='light'] .ibox-speech-bubble,
-body[data-theme='light'] .ibox-speech-bottom-wrap .ibox-speech-bottom-bubble,
+body[data-theme='light'] .ibox-speech-bottom-wrap .ibox-speech-bubble--bottom,
 body[data-theme='light'] .ibox-speech-bubble {
   background: var(--theme-surface) !important;
   color: var(--theme-text) !important;
@@ -612,19 +612,33 @@ body[data-theme='dark'] .cu-figma-action-btn--featured .cu-figma-action-btn-sub 
   color: var(--Off-white, #f6f6f6) !important;
 }
 
-/* Dark mode weather/people panel glass style */
+/* Dark mode: yksi lasikerros vain ulkokortissa — sisälohkot läpinäkyviä (ei kerrostuvaa täyttöä) */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .cu-people-panel.cu-people-card,
-  :root:not([data-theme='light']) .cu-weather-box,
-  :root:not([data-theme='light']) .cu-weather-time-block,
-  :root:not([data-theme='light']) .cu-time-slider-block,
-  :root:not([data-theme='light']) .cu-time-slider-track-wrap {
+  :root:not([data-theme='light']) .cu-people-panel.cu-people-card {
     border-radius: 24px !important;
     border: 1px solid rgba(168, 190, 255, 0.2) !important;
-    background: rgba(33, 23, 64, 0.7) !important;
+    background: rgba(33, 23, 64, 0.72) !important;
     box-shadow: 0 3px 7px 0 rgba(0, 0, 0, 0.15) !important;
-    backdrop-filter: blur(10px) !important;
-    -webkit-backdrop-filter: blur(10px) !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+  }
+
+  :root:not([data-theme='light']) .cu-weather-box {
+    border-radius: 12px !important;
+    border: 1px solid rgba(216, 207, 255, 0.22) !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  :root:not([data-theme='light']) .cu-weather-time-block,
+  :root:not([data-theme='light']) .cu-time-slider-block {
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
   }
 
   :root:not([data-theme='light']) .cu-people-panel.cu-people-card *,
@@ -640,21 +654,34 @@ body[data-theme='dark'] .cu-figma-action-btn--featured .cu-figma-action-btn-sub 
 }
 
 :root[data-theme='dark'] .cu-people-panel.cu-people-card,
-:root[data-theme='dark'] .cu-weather-box,
-:root[data-theme='dark'] .cu-weather-time-block,
-:root[data-theme='dark'] .cu-time-slider-block,
-:root[data-theme='dark'] .cu-time-slider-track-wrap,
-body[data-theme='dark'] .cu-people-panel.cu-people-card,
-body[data-theme='dark'] .cu-weather-box,
-body[data-theme='dark'] .cu-weather-time-block,
-body[data-theme='dark'] .cu-time-slider-block,
-body[data-theme='dark'] .cu-time-slider-track-wrap {
+body[data-theme='dark'] .cu-people-panel.cu-people-card {
   border-radius: 24px !important;
   border: 1px solid rgba(168, 190, 255, 0.2) !important;
-  background: rgba(33, 23, 64, 0.7) !important;
+  background: rgba(33, 23, 64, 0.72) !important;
   box-shadow: 0 3px 7px 0 rgba(0, 0, 0, 0.15) !important;
-  backdrop-filter: blur(10px) !important;
-  -webkit-backdrop-filter: blur(10px) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+}
+
+:root[data-theme='dark'] .cu-weather-box,
+body[data-theme='dark'] .cu-weather-box {
+  border-radius: 12px !important;
+  border: 1px solid rgba(216, 207, 255, 0.22) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+:root[data-theme='dark'] .cu-weather-time-block,
+:root[data-theme='dark'] .cu-time-slider-block,
+body[data-theme='dark'] .cu-weather-time-block,
+body[data-theme='dark'] .cu-time-slider-block {
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 :root[data-theme='dark'] .cu-people-panel.cu-people-card *,
@@ -1100,8 +1127,8 @@ body[data-theme='dark'] .cu-controls-menu-search-mic-btn .cu-controls-menu-searc
  */
 /* Ibox interaction speech bubble — dark mode only (Figma 5750-14021) */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .ibox-speech-bottom-wrap .ibox-speech-bottom-bubble,
-  :root:not([data-theme='light']) .ibox-speech-bubble {
+  :root:not([data-theme='light']) .ibox-speech-bottom-wrap .ibox-speech-bubble--bottom,
+  :root:not([data-theme='light']) .ibox-speech-bubble:not(.ibox-speech-bubble--bottom) {
     position: relative !important;
     padding: 10px !important;
     border-radius: 12px !important;
@@ -1111,9 +1138,18 @@ body[data-theme='dark'] .cu-controls-menu-search-mic-btn .cu-controls-menu-searc
     box-shadow: none !important;
   }
 
+  :root:not([data-theme='light']) .ibox-speech-bottom-wrap .ibox-speech-bubble--bottom {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 0 !important;
+    flex: 1 0 0 !important;
+    min-width: 0 !important;
+  }
+
   :root:not([data-theme='light']) .ibox-speech-text {
     margin: 0 !important;
-    padding-right: 40px !important;
+    padding-right: 0 !important;
     box-sizing: border-box !important;
     color: var(--Off-white, #f6f6f6) !important;
     font-family: Lexend, sans-serif !important;
@@ -1122,6 +1158,10 @@ body[data-theme='dark'] .cu-controls-menu-search-mic-btn .cu-controls-menu-searc
     font-weight: 500 !important;
     line-height: 130% !important;
     white-space: pre-line !important;
+  }
+
+  :root:not([data-theme='light']) .ibox-speech-bubble--bottom .ibox-speech-text {
+    padding-right: 40px !important;
   }
 
   :root:not([data-theme='light']) .ibox-speech-bottom-speaker {
@@ -1156,10 +1196,10 @@ body[data-theme='dark'] .cu-controls-menu-search-mic-btn .cu-controls-menu-searc
   }
 }
 
-:root[data-theme='dark'] .ibox-speech-bottom-wrap .ibox-speech-bottom-bubble,
-:root[data-theme='dark'] .ibox-speech-bubble,
-body[data-theme='dark'] .ibox-speech-bottom-wrap .ibox-speech-bottom-bubble,
-body[data-theme='dark'] .ibox-speech-bubble {
+:root[data-theme='dark'] .ibox-speech-bottom-wrap .ibox-speech-bubble--bottom,
+:root[data-theme='dark'] .ibox-speech-bubble:not(.ibox-speech-bubble--bottom),
+body[data-theme='dark'] .ibox-speech-bottom-wrap .ibox-speech-bubble--bottom,
+body[data-theme='dark'] .ibox-speech-bubble:not(.ibox-speech-bubble--bottom) {
   position: relative !important;
   padding: 10px !important;
   border-radius: 12px !important;
@@ -1169,10 +1209,20 @@ body[data-theme='dark'] .ibox-speech-bubble {
   box-shadow: none !important;
 }
 
+:root[data-theme='dark'] .ibox-speech-bottom-wrap .ibox-speech-bubble--bottom,
+body[data-theme='dark'] .ibox-speech-bottom-wrap .ibox-speech-bubble--bottom {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 0 !important;
+  flex: 1 0 0 !important;
+  min-width: 0 !important;
+}
+
 :root[data-theme='dark'] .ibox-speech-text,
 body[data-theme='dark'] .ibox-speech-text {
   margin: 0 !important;
-  padding-right: 40px !important;
+  padding-right: 0 !important;
   box-sizing: border-box !important;
   color: var(--Off-white, #f6f6f6) !important;
   font-family: Lexend, sans-serif !important;
@@ -1181,6 +1231,11 @@ body[data-theme='dark'] .ibox-speech-text {
   font-weight: 500 !important;
   line-height: 130% !important;
   white-space: pre-line !important;
+}
+
+:root[data-theme='dark'] .ibox-speech-bubble--bottom .ibox-speech-text,
+body[data-theme='dark'] .ibox-speech-bubble--bottom .ibox-speech-text {
+  padding-right: 40px !important;
 }
 
 :root[data-theme='dark'] .ibox-speech-bottom-speaker,
@@ -1220,17 +1275,17 @@ body[data-theme='dark'] .ibox-speech-bottom-speaker--playing {
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .ibox-speech-bottom-wrap {
     position: fixed !important;
-    left: max(16px, env(safe-area-inset-left, 0px)) !important;
-    bottom: calc(40px + env(safe-area-inset-bottom, 0px)) !important;
+    left: var(--page-edge-left) !important;
     right: auto !important;
+    bottom: calc(40px + env(safe-area-inset-bottom, 0px)) !important;
     transform: none !important;
     display: flex !important;
     flex-direction: row !important;
     flex-wrap: nowrap !important;
     align-items: flex-end !important;
     justify-content: flex-start !important;
-    width: min(390px, calc(100vw - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))) !important;
-    max-width: 390px !important;
+    width: min(390px, calc(100vw - var(--page-edge-left) - var(--page-edge-right))) !important;
+    max-width: 100% !important;
     gap: 6px !important;
     box-sizing: border-box !important;
   }
@@ -1247,17 +1302,17 @@ body[data-theme='dark'] .ibox-speech-bottom-speaker--playing {
 :root[data-theme='dark'] .ibox-speech-bottom-wrap,
 body[data-theme='dark'] .ibox-speech-bottom-wrap {
   position: fixed !important;
-  left: max(16px, env(safe-area-inset-left, 0px)) !important;
-  bottom: calc(40px + env(safe-area-inset-bottom, 0px)) !important;
+  left: var(--page-edge-left) !important;
   right: auto !important;
+  bottom: calc(40px + env(safe-area-inset-bottom, 0px)) !important;
   transform: none !important;
   display: flex !important;
   flex-direction: row !important;
   flex-wrap: nowrap !important;
   align-items: flex-end !important;
   justify-content: flex-start !important;
-  width: min(390px, calc(100vw - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))) !important;
-  max-width: 390px !important;
+  width: min(390px, calc(100vw - var(--page-edge-left) - var(--page-edge-right))) !important;
+  max-width: 100% !important;
   gap: 6px !important;
   box-sizing: border-box !important;
 }
