@@ -100,7 +100,10 @@
     align-self: stretch;
     border-radius: 16px;
     border: 1px solid rgba(33, 23, 64, 0.3);
-    background: var(--Off-white, #f6f6f6);
+    background: rgba(234, 231, 229, 0.8);
+    box-shadow: 0 3px 7px 0 rgba(0, 0, 0, 0.15);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
     box-sizing: border-box;
 }
 
@@ -136,7 +139,10 @@
     box-sizing: border-box;
     border-radius: 16px;
     border: 1px solid rgba(33, 23, 64, 0.3);
-    background: rgba(234, 231, 229, 0.85);
+    background: rgba(234, 231, 229, 0.8);
+    box-shadow: 0 3px 7px 0 rgba(0, 0, 0, 0.15);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
 }
 
 /* Rivi 1: reitti-otsikko + speaker + sulku */
