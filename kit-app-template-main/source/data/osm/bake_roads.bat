@@ -6,9 +6,12 @@ echo This script regenerates gothenburg_roads.usda with terrain-following Y valu
 echo by loading the scene in Kit and raycasting each road point against the terrain.
 echo.
 
-REM Check if we're in the right directory
+REM Navigate to kit-app-template-main root (3 levels up from source/data/osm/)
+pushd "%~dp0..\..\..\"
+
 if not exist "repo.bat" (
-    echo ERROR: repo.bat not found. Please run this script from the kit-app-template-main directory.
+    echo ERROR: repo.bat not found. Could not locate kit-app-template-main root.
+    popd
     pause
     exit /b 1
 )
@@ -49,7 +52,7 @@ call repo.bat launch younite.usd_viewer_streaming_dev.kit -- ^
  --/rtx/reflections/enabled=false ^
  --/rtx/translucency/enabled=false ^
  --/rtx/post/enabled=false ^
- --exec "bake_terrain_roads.py"
+ --exec "source\data\osm\bake_terrain_roads.py"
 
 set LAUNCH_EXIT_CODE=%ERRORLEVEL%
 
@@ -69,5 +72,6 @@ if exist "source\data\osm\gothenburg_roads.usda" (
     echo ERROR: Output files not found — bake may have failed.
 )
 
+popd
 pause
 exit /b 0

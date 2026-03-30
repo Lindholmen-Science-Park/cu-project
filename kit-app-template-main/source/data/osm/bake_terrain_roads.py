@@ -3,8 +3,8 @@
 Bake terrain-following road mesh: regenerate gothenburg_roads.usda with Y values
 from PhysX raycasts against the loaded terrain.
 
-Run inside Kit via --exec:
-    repo.bat launch younite.usd_composer.kit -- --no-window --exec "bake_terrain_roads.py"
+Run inside Kit via --exec (from kit-app-template-main/):
+    repo.bat launch younite.usd_composer.kit -- --no-window --exec "source/data/osm/bake_terrain_roads.py"
 
 Flow:
   1. Open main_scene.usda
@@ -33,7 +33,8 @@ def _log(msg):
 # ---------------------------------------------------------------------------
 
 _SCRIPT_DIR = Path(__file__).parent.resolve()
-_OSM_DIR = _SCRIPT_DIR / "source" / "data" / "osm"
+_OSM_DIR = _SCRIPT_DIR
+_PROJECT_ROOT = _SCRIPT_DIR.parent.parent.parent  # kit-app-template-main/
 
 sys.path.insert(0, str(_OSM_DIR))
 from generate_roads import (
@@ -280,7 +281,7 @@ async def _bake():
     else:
         scene_name = "main_scene.usda"
 
-    scene_path = (_SCRIPT_DIR / "source" / "data" / "scenes" / scene_name).resolve()
+    scene_path = (_PROJECT_ROOT / "source" / "data" / "scenes" / scene_name).resolve()
     if not scene_path.exists():
         print(f"{_TAG} ERROR: Scene not found: {scene_path}")
         return
