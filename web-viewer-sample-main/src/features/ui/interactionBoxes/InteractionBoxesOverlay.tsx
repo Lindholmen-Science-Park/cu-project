@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './InteractionBoxesOverlay.css';
+import '../../streaming/DarkMode.css';
 import { sendMessage } from '../../streaming/streamConstants';
 import { beginViewTransition } from '../../streaming/viewTransition';
 import interactivePointerSvg from './interactive-pointer.svg';
+import imageAvatarSvg from './image-avatar.svg';
 
 type ScreenPt = { x: number; y: number };
 type ViewportSize = { width: number; height: number };
@@ -67,16 +69,6 @@ const markerImages: Record<string, string> = {};
 for (const [path, url] of Object.entries(markerImgModules)) {
   const filename = path.split('/').pop();
   if (filename) markerImages[filename] = url;
-}
-
-const avatarImgModules = import.meta.glob(
-  '@kit-avatars/*.{png,jpg,webp}',
-  { eager: true, import: 'default' },
-) as Record<string, string>;
-const avatarImages: Record<string, string> = {};
-for (const [path, url] of Object.entries(avatarImgModules)) {
-  const filename = path.split('/').pop();
-  if (filename) avatarImages[filename] = url;
 }
 
 type CardData = {
@@ -168,15 +160,9 @@ const STYLE_RENDERERS: Record<string, (c: CardData) => JSX.Element> = {
         }
       }}
     >
-      {(() => {
-        const avatarFilename = String(c.ui?.avatarImage || c.ui?.actionPayload?.avatarImage || '');
-        const avatarSrc = avatarImages[avatarFilename] || '';
-        return avatarSrc ? (
-          <img className="ibox-speech-bottom-avatar" src={avatarSrc} alt="" draggable={false} />
-        ) : (
-          <div className="ibox-speech-bottom-avatar ibox-speech-bottom-avatar--placeholder" aria-hidden />
-        );
-      })()}
+      <span className="ibox-speech-bottom-avatar-wrap" aria-hidden>
+        <img className="ibox-speech-bottom-avatar" src={imageAvatarSvg} alt="" draggable={false} />
+      </span>
       <div className="ibox-speech-bubble ibox-speech-bubble--bottom">
         <p className="ibox-speech-text">{c.title}</p>
         <button
