@@ -18,6 +18,7 @@ import listSvg from './List.svg';
 import { ThemeCloudSunIcon, ThemeMoonIcon } from './ThemeAppearanceIcons';
 import { sendMessage } from '../streaming/streamConstants';
 import './CUControls.css';
+import '../streaming/DarkMode.css';
 
 /** Hakuchipin tarkoitus — StreamOnlyWindow kytkee oikean widgetin / navmesh-asetuksen */
 export type CUControlsSearchChipIntent = 'seat' | 'restroom' | 'quiet';
@@ -790,85 +791,86 @@ const CUControls: React.FC<CUControlsProps> = ({
                         </button>
                     )}
 
-                    <div
-                        className={`cu-controls-menu-body${isControlsSearchOverlayOpen ? ' cu-controls-menu-body--search-open' : ''}`}
-                        onClick={(e) => e.stopPropagation()}
-                        hidden={isControlsSearchOverlayOpen}
-                    >
+                    {!isControlsSearchOverlayOpen && (
                         <div
-                            className="cu-controls-menu-actions"
-                            role="group"
-                            aria-label="Quick actions"
+                            className="cu-controls-menu-body"
+                            onClick={(e) => e.stopPropagation()}
                         >
-                            <button
-                                type="button"
-                                className={`cu-figma-action-btn cu-figma-action-btn--featured ${
-                                    explorePressedFlash
-                                        ? 'cu-figma-action-btn--pressed'
-                                        : ''
-                                }`}
-                                title="Explore"
-                                aria-label="Explore. Visit virtually."
-                                aria-pressed={explorePressedFlash}
-                                onClick={handleExploreClick}
+                            <div
+                                className="cu-controls-menu-actions"
+                                role="group"
+                                aria-label="Quick actions"
                             >
-                                <div className="cu-figma-action-btn-row">
-                                    <span className="cu-figma-action-btn-icon-wrap cu-figma-action-btn-icon-wrap--featured">
-                                        <img
-                                            className="cu-figma-action-btn-gif cu-figma-action-btn-gif--featured"
-                                            src={overviewMapGif}
-                                            alt=""
-                                            width={96}
-                                            height={96}
-                                            draggable={false}
-                                        />
-                                    </span>
-                                    <span className="cu-figma-action-btn-text-stack">
-                                        <span className="cu-figma-action-btn-title">Explore</span>
-                                        <span className="cu-figma-action-btn-sub">Visit virtually</span>
-                                    </span>
-                                </div>
-                            </button>
-                            <button
-                                type="button"
-                                className="cu-figma-action-btn cu-figma-action-btn--featured"
-                                title="Settings"
-                                aria-label="Settings. Find the setup that works best for you."
-                                onClick={openSettingsPanel}
-                            >
-                                <div className="cu-figma-action-btn-row">
-                                    <span className="cu-figma-action-btn-icon-wrap cu-figma-action-btn-icon-wrap--featured">
-                                        <img
-                                            className="cu-figma-action-btn-gif cu-figma-action-btn-gif--featured"
-                                            src={settingsMenuGif}
-                                            alt=""
-                                            width={96}
-                                            height={96}
-                                            draggable={false}
-                                        />
-                                    </span>
-                                    <span className="cu-figma-action-btn-text-stack">
-                                        <span className="cu-figma-action-btn-title">Settings</span>
-                                        <span className="cu-figma-action-btn-sub">
-                                            Find the setup that works best for you.
+                                <button
+                                    type="button"
+                                    className={`cu-figma-action-btn cu-figma-action-btn--featured ${
+                                        explorePressedFlash
+                                            ? 'cu-figma-action-btn--pressed'
+                                            : ''
+                                    }`}
+                                    title="Explore"
+                                    aria-label="Explore. Visit virtually."
+                                    aria-pressed={explorePressedFlash}
+                                    onClick={handleExploreClick}
+                                >
+                                    <div className="cu-figma-action-btn-row">
+                                        <span className="cu-figma-action-btn-icon-wrap cu-figma-action-btn-icon-wrap--featured">
+                                            <img
+                                                className="cu-figma-action-btn-gif cu-figma-action-btn-gif--featured"
+                                                src={overviewMapGif}
+                                                alt=""
+                                                width={96}
+                                                height={96}
+                                                draggable={false}
+                                            />
                                         </span>
+                                        <span className="cu-figma-action-btn-text-stack">
+                                            <span className="cu-figma-action-btn-title">Explore</span>
+                                            <span className="cu-figma-action-btn-sub">Visit virtually</span>
+                                        </span>
+                                    </div>
+                                </button>
+                                <button
+                                    type="button"
+                                    className="cu-figma-action-btn cu-figma-action-btn--featured"
+                                    title="Settings"
+                                    aria-label="Settings. Find the setup that works best for you."
+                                    onClick={openSettingsPanel}
+                                >
+                                    <div className="cu-figma-action-btn-row">
+                                        <span className="cu-figma-action-btn-icon-wrap cu-figma-action-btn-icon-wrap--featured">
+                                            <img
+                                                className="cu-figma-action-btn-gif cu-figma-action-btn-gif--featured"
+                                                src={settingsMenuGif}
+                                                alt=""
+                                                width={96}
+                                                height={96}
+                                                draggable={false}
+                                            />
+                                        </span>
+                                        <span className="cu-figma-action-btn-text-stack">
+                                            <span className="cu-figma-action-btn-title">Settings</span>
+                                            <span className="cu-figma-action-btn-sub">
+                                                Find the setup that works best for you.
+                                            </span>
+                                        </span>
+                                    </div>
+                                </button>
+                                <button
+                                    type="button"
+                                    className="cu-figma-action-btn cu-figma-action-btn--dev-chip"
+                                    title="Dev Mode"
+                                    aria-label="Dev Mode. Tools and debug."
+                                    onClick={switchToDevMode}
+                                >
+                                    <span className="cu-figma-action-btn-text-stack cu-figma-action-btn-text-stack--dev-chip">
+                                        <span className="cu-figma-action-btn-title">Dev Mode</span>
+                                        <span className="cu-figma-action-btn-sub">Tools &amp; debug</span>
                                     </span>
-                                </div>
-                            </button>
-                            <button
-                                type="button"
-                                className="cu-figma-action-btn cu-figma-action-btn--dev-chip"
-                                title="Dev Mode"
-                                aria-label="Dev Mode. Tools and debug."
-                                onClick={switchToDevMode}
-                            >
-                                <span className="cu-figma-action-btn-text-stack cu-figma-action-btn-text-stack--dev-chip">
-                                    <span className="cu-figma-action-btn-title">Dev Mode</span>
-                                    <span className="cu-figma-action-btn-sub">Tools &amp; debug</span>
-                                </span>
-                            </button>
+                                </button>
+                            </div>
                         </div>
-                    </div>
+                    )}
 
                     {isControlsSearchOverlayOpen && (
                         <div

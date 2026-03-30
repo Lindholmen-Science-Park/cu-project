@@ -1,4 +1,4 @@
-/* CU layer — top-right column; oikea padding irti näytön reunasta (+ safe area) */
+/* CU layer — top-right column; Figma mitat + safe area oikea/alas */
 .cu-controls {
     position: fixed;
     top: 0;
@@ -8,7 +8,7 @@
     box-sizing: border-box;
     width: 390px;
     max-width: 100%;
-    padding: 40px max(28px, env(safe-area-inset-right, 0px)) 24px 16px;
+    padding: 40px calc(16px + env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) 16px;
     flex-direction: column;
     align-items: flex-end;
     gap: 16px;
@@ -1216,8 +1216,13 @@
     aspect-ratio: 1 / 1;
     border-radius: 80px;
     border: 1px solid var(--Dark-Purple, #351A84);
-    background: var(--Off-white, #f6f6f6);
+    background: transparent;
     box-shadow: none;
+}
+
+.cu-controls-menu-search-edge-btn.cu-controls-menu-search-mic-btn:hover,
+.cu-controls-menu-search-edge-btn.cu-controls-menu-search-mic-btn:active {
+    background: transparent;
 }
 
 @keyframes cu-controls-menu-search-send-in {
