@@ -1,0 +1,59 @@
+import { sendMessage } from '../../streamConstants';
+import { playTriggerSound } from '../../../ui/triggerSounds';
+import type { EventStateSetters } from './types';
+import { showTriggerNotification, scheduleSeatArrivalCelebration } from './helpers';
+
+export function handleSeatEvents(event: any, s: EventStateSetters): void {
+    if (event.event_type === 'seatNavigateResult') {
+        const seatNum = event.payload?.seatNumber;
+        if (event.payload?.success === false) {
+            const errorType = event.payload?.error === 'not_available' ? 'not_available' : 'not_found';
+            s.setActiveSeatRouteId(`${errorType}:${seatNum}`);
+            s.lastSeatPositionRef.current = null;
+            setTimeout(() => s.setActiveSeatRouteId((prev) => prev === `${errorType}:${seatNum}` ? null : prev), 3000);
+        } else if (event.payload?.success && Array.isArray(event.payload?.position)) {
+            s.lastSeatPositionRef.current = event.payload.position;
+        }
+        return;
+    }
+
+    if (event.event_type === 'seatTeleportResult') {
+        const seatNum = event.payload?.seatNumber;
+        if (event.payload?.success) {
+            s.setActiveSeatRouteId(null);
+            s.setMovingToSeatId(null);
+            s.lastSeatPositionRef.current = null;
+            playTriggerSound('arrival');
+            showTriggerNotification(s, `Teleported to seat ${seatNum}`, 'navigation_arrival');
+            scheduleSeatArrivalCelebration(s);
+        } else if (event.payload?.success === false) {
+            const errorType = event.payload?.error === 'not_available' ? 'not_available' : 'not_found';
+            s.setActiveSeatRouteId(`${errorType}:${seatNum}`);
+            setTimeout(() => s.setActiveSeatRouteId((prev) => prev === `${errorType}:${seatNum}` ? null : prev), 3000);
+        }
+        return;
+    }
+
+    if (event.event_type === 'poiTeleportResult') {
+        if (event.payload?.success) {
+            const primPath = event.payload?.primPath || '';
+            const label = primPath ? primPath.replace(/^.*\//, '') : 'location';
+            playTriggerSound('arrival');
+            showTriggerNotification(s, `Teleported to ${label}`, 'navigation_arrival');
+        }
+        return;
+    }
+
+    if (event.event_type === 'seatLayoutChanged') {
+        if (event.payload?.success) {
+            s.setSeatingLayout(event.payload.variant);
+            if (Array.isArray(event.payload.variants) && event.payload.variants.length > 0) {
+                s.setAvailableSeatingLayouts(event.payload.variants);
+            }
+            console.log(`Seating layout switched to: ${event.payload.variant}`);
+        } else {
+            console.warn(`Seating layout switch failed: ${event.payload?.error}`);
+        }
+        return;
+    }
+}
