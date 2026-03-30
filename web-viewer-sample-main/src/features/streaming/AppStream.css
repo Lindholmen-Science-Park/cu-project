@@ -4,7 +4,7 @@
  * Node 5691-2411 — arrival confetti + seat (replace assets/seat-arrival-celebration.png with export).
  */
 
-/* Figma 5691-2411 — keskellä stream-aluetta (#main-div), pomppaava sisääntulo */
+/* Figma 5691-2411 — centred on the stream area (#main-div), bouncy entrance */
 @keyframes stream-seat-arrival-pop {
     0% {
         opacity: 0;
@@ -58,7 +58,7 @@
     height: 100%;
 }
 
-/* Find my seat — sama leveys kuin alhaalla; näkyy yhtä aikaa Play-painikkeen kanssa */
+/* Find my seat — same width as bottom bar; visible alongside the Play button */
 .stream-seat-nav-info {
     position: absolute;
     left: 50%;
@@ -75,7 +75,7 @@
     align-items: center;
 }
 
-/* Sarake: beige-kortti (otsikko + napit, metrit, käännösvihje, CU) */
+/* Column: beige card (title + buttons, metrics, turn hint, CU slot) */
 .stream-seat-nav-info__shell {
     display: flex;
     width: 100%;
@@ -90,7 +90,7 @@
     pointer-events: auto;
 }
 
-/* Käännösvihje — 16px metrien jälkeen */
+/* Turn hint — 16px gap after metrics */
 .stream-seat-nav-info__turns-hint {
     display: flex;
     margin-top: 16px;
@@ -126,7 +126,7 @@
     color: rgba(53, 26, 132, 0.92);
 }
 
-/* Beige glass: rivi 1 otsikko + napit, 4px → metrit, 16px → käännösvihje, CU */
+/* Beige glass card: row 1 title + buttons, 4px → metrics, 16px → turn hint, CU */
 .stream-seat-nav-info__route-row {
     display: flex;
     padding: 16px;
@@ -145,7 +145,7 @@
     -webkit-backdrop-filter: blur(10px);
 }
 
-/* Rivi 1: reitti-otsikko + speaker + sulku */
+/* Row 1: route title + speaker + close */
 .stream-seat-nav-info__header-row {
     display: flex;
     width: 100%;
@@ -302,24 +302,27 @@
     line-height: 0;
     font-weight: 300;
     color: #1a1a1a;
-    /* × jää usein optisesti alas — nosto keskelle ympyrää */
+    /* × glyph sits optically low — nudge up to centre within the circle */
     transform: translateY(-3px);
     pointer-events: none;
     user-select: none;
 }
 
-/* Medium-Default / H4 — Lexend (streamin reittirivi, sama rivi nappien kanssa) */
+/* Medium-Default / H4 — Lexend (stream route label, same row as buttons) */
 .stream-seat-nav-info__header-row .cu-seat-panel__status {
     flex: 1 1 auto;
     min-width: 0;
     margin-bottom: 0;
     font-family: Lexend, system-ui, sans-serif;
-    font-size: 17px;
+    font-size: clamp(12px, 4.2vw, 17px);
     font-style: normal;
     font-weight: 500;
-    line-height: 20px;
+    line-height: 1.25;
     color: var(--Dark-Purple, #351a84);
     text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 /* Arrival pill — same visual style as __turns-hint but centred text, no icon */
@@ -342,7 +345,7 @@
     text-align: center;
 }
 
-/* Rivi 2: min walk + m left — 4px väli otsikkorivistä (vain kun sisältöä) */
+/* Row 2: min walk + m left — 4px gap from header row (only when non-empty) */
 .stream-seat-nav-info__metrics-block {
     display: flex;
     flex-direction: column;

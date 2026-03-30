@@ -269,6 +269,7 @@ onSeatMoveStop: () => void;
 | `lastSeatPositionRef` | `ref<number[]>` | Cached `[x,y,z]` from last successful `seatNavigateResult` — needed for auto-move |
 | `seatingLayout` | `string \| null` | Currently active seating layout variant name |
 | `availableSeatingLayouts` | `string[]` | All variant names available for switching (populated from `seatLayoutChanged` response) |
+| `seatArrivalLabel` | `string \| null` | Seat key captured on arrival (before `activeSeatRouteId` is cleared). Drives the arrival overlay card during the 5 s celebration. Auto-cleared when celebration ends. |
 
 ### Error states
 
@@ -300,6 +301,29 @@ The available seating layouts are queried from Kit at two points:
 3. **Arrival (manual)**: If the user stops auto-move and walks to the seat manually, `navmeshRouteArrival` fires when the remaining polyline distance drops below 1 m → web clears state, plays arrival sound, shows toast.
 4. **Cancelled**: Kit sends `autoMoveStatus { routeId: 'seat_nav', reason: 'cancelled' }` → route extension clears `_auto_move_active` and triggers immediate recalc → web re-requests the seat route (highlight stays active). The route now recalculates every 5 s as the user moves freely.
 5. **Manual stop**: User clicks "Stop moving" → `handleSeatMoveStop()` disables auto-move, re-requests seat route, restores orchestrator to default `routeId: 'player'`.
+
+### Seat label formatting (`formatSeatLabel`)
+
+The stream navigation overlay and arrival card display human-readable labels via `formatSeatLabel()` in `AppStream.tsx`. It converts the raw seat key into a structured label:
+
+| Key | Output |
+|---|---|
+| `"O-8-11"` | `"Section O, Row 8, Seat 11"` |
+| `"C-WC-R1"` | `"Section C, Seat R1"` |
+
+Wheelchair rows (`row.toUpperCase() === 'WC'`) omit the "Row WC" segment since the wheelchair context is already implicit. The font uses `clamp(12px, 4.2vw, 17px)` with `white-space: nowrap` to stay on one line on narrow screens.
+
+### Arrival celebration overlay
+
+When the player arrives at their seat (via auto-move, manual walk, or teleport), a 5-second celebration is shown:
+
+1. **Confetti/throne graphic** — full-screen `stream-seat-arrival-celebration` PNG (pop animation).
+2. **Arrival navigation card** — the top stream overlay stays visible during celebration with the formatted seat label, speaker/close buttons, and a "You have arrived !" pill (styled like the turn-hint bubble). No metrics or play/pause FAB.
+3. **Find my seat panel** (`SeatNavigateWidget`) is auto-closed.
+
+**Data flow**: Arrival handlers (`navigationHandlers.ts`, `seatHandlers.ts`) store the seat key in `seatArrivalLabel` via `setSeatArrivalLabel(prev)` _before_ clearing `activeSeatRouteId`. `StreamOnlyWindow` passes `seatArrivalLabel` and `onArrivalDismiss` to `AppStream`. The label is auto-cleared when `seatArrivalCelebrationVisible` goes false.
+
+**Dismiss**: The X button on the arrival card calls `dismissArrivalCelebration()` which clears both celebration and label immediately, cancelling the 5 s timer.
 
 ### Wheelchair mode auto-revert
 

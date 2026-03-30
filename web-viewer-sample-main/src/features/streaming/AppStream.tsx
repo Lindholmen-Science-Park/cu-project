@@ -39,13 +39,13 @@ export interface SeatNavigationOverlayProps {
     seatLabel: string;
     onPlay: () => void;
     onStop: () => void;
-    /** Sulje istuinreitti kokonaan (sama kuin SeatNavigateWidget dismiss) */
+    /** Dismiss the seat route entirely (same as SeatNavigateWidget dismiss) */
     onDismiss: () => void;
     routeMeasure?: RouteMeasure | null;
     routeMeasureEnabled?: boolean;
     /**
-     * Etäisyys seuraavaan käännökseen (m). Kun puuttuu, käytetään reitin mittaa väliaikaisesti
-     * (Kit voi myöhemmin lähettää oman kentän).
+     * Distance to next turn (m). When absent, route measure is used as a fallback
+     * (Kit may later provide a dedicated field).
      */
     metersToNextTurn?: number | null;
 }
@@ -98,6 +98,17 @@ const getEffectiveServer = (configServer: string): string => {
     const h = window.location.hostname;
     if (h === 'localhost' || h === '127.0.0.1') return configServer;
     return h;
+};
+
+/** Format a seat key like "O-8-11" into "Section O, Row 8, Seat 11".
+ *  Wheelchair rows (WC) omit the row: "Section C, Seat 3". */
+const formatSeatLabel = (key: string): string => {
+    const parts = key.split('-');
+    if (parts.length < 3) return key;
+    const [section, row, ...seatParts] = parts;
+    const seat = seatParts.join('-');
+    if (row.toUpperCase() === 'WC') return `Section ${section}, Seat ${seat}`;
+    return `Section ${section}, Row ${row}, Seat ${seat}`;
 };
 
 const CONNECT_TIMEOUT_MS = 15000;
@@ -852,13 +863,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                             <div className="stream-seat-nav-info__route-row">
                                 <div className="stream-seat-nav-info__header-row">
                                     <div className="cu-seat-panel__status">
-                                        {(() => {
-                                            const parts = seatArrivalLabel.split('-');
-                                            if (parts.length >= 3) {
-                                                return `Section ${parts[0]}, Row ${parts[1]}, Seat ${parts.slice(2).join('-')}`;
-                                            }
-                                            return seatArrivalLabel;
-                                        })()}
+                                        {formatSeatLabel(seatArrivalLabel)}
                                     </div>
                                     <div className="stream-seat-nav-info__actions">
                                         <button
@@ -936,7 +941,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                                 <div className="stream-seat-nav-info__route-row">
                                     <div className="stream-seat-nav-info__header-row">
                                         <div className="cu-seat-panel__status">
-                                            {`Route to seat ${seatNavigationOverlay.seatLabel}`}
+                                            {formatSeatLabel(seatNavigationOverlay.seatLabel)}
                                         </div>
                                         <div className="stream-seat-nav-info__actions">
                                             <button
@@ -1072,7 +1077,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                                                 className="stream-seat-nav-info__turns-hint"
                                                 aria-live="polite"
                                                 aria-atomic="true"
-                                                aria-label={`${fmtRouteMeasure(turnM)} metriä käännöksiin`}
+                                                aria-label={`${fmtRouteMeasure(turnM)} meters to next turn`}
                                             >
                                                 <img
                                                     src={arrowElbowUpRightSvg}
@@ -1083,7 +1088,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                                                     draggable={false}
                                                 />
                                                 <span className="stream-seat-nav-info__turns-text">
-                                                    {fmtRouteMeasure(turnM)} m käännöksiin
+                                                    {fmtRouteMeasure(turnM)} m to next turn
                                                 </span>
                                             </div>
                                         );
@@ -1107,12 +1112,12 @@ const AppStream: React.FC<AppStreamProps> = ({
                                 title={
                                     seatNavigationOverlay.isMoving
                                         ? 'Pause movement'
-                                        : `Move to seat ${seatNavigationOverlay.seatLabel}`
+                                        : `Move to ${formatSeatLabel(seatNavigationOverlay.seatLabel)}`
                                 }
                                 aria-label={
                                     seatNavigationOverlay.isMoving
                                         ? 'Pause moving to seat'
-                                        : `Play: move to seat ${seatNavigationOverlay.seatLabel}`
+                                        : `Play: move to ${formatSeatLabel(seatNavigationOverlay.seatLabel)}`
                                 }
                             >
                                 <img
