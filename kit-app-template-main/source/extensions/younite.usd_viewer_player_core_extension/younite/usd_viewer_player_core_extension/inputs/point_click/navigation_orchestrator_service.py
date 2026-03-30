@@ -306,7 +306,7 @@ class NavigationOrchestratorService:
             if is_player_route and (self._state.movement_mode == "pointClick" or isinstance(end_ref, tuple)):
                 enable_periodic_recalc = False
 
-            draw_payload = bool(self._state.draw_path)
+            draw_payload = bool(self._state.draw_path) if is_player_route else True
             payload: Dict[str, Any] = {
                 "routeId": rid,
                 "drawPath": draw_payload,
