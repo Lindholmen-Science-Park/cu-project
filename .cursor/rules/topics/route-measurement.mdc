@@ -103,14 +103,14 @@ Three independent toggles control whether cost categories affect pathfinding. Al
 
 - **`navmeshRoutesToExitsRequest`** (inbound) — Web sends `{}` (empty payload = auto-discover exits) or `{ exitRefs: [...] }` for explicit list.
 - **`navmeshRouteMeasure`** (outbound) — Payload: `routeId`, `success`, `distanceMetersBase`, `estimatedTimeSecondsBase`, optional `distanceMetersActual`, `estimatedTimeSecondsActual`, optional `distanceMetersCrowdDelta`, `estimatedTimeSecondsCrowdDelta`, `distanceMetersSoundDelta`, `estimatedTimeSecondsSoundDelta`, `error`. Emitted every 1.5 s (lightweight) and on each full recalculation.
-- **`navmeshRouteArrival`** (outbound) — Payload: `routeId`. Fired when the player's remaining polyline distance drops below `ROUTE_ARRIVAL_THRESHOLD_CM` (1 m). Web handler clears route state, plays arrival sound, and shows toast. Handles manual (non-auto-move) arrival for `seat_nav`, `exit_nav`, `restroom_nav`.
+- **`navmeshRouteArrival`** (outbound) — Payload: `routeId`. Fired when the player's remaining polyline distance drops below `ROUTE_ARRIVAL_THRESHOLD_CM` (1 m). Web handler clears route state, plays arrival sound, and shows toast. Handles manual (non-auto-move) arrival for `seat_nav`, `exit_nav`, `restroom_nav`, `quiet_zone_nav`.
 - **`navmeshRoutesToExitsResult`** (outbound) — Payload: `results` (list of exit measure dicts, max 5, sorted by quickest).
 - **`navmeshRouteCalculate`** (inbound) — Used with `routeId: 'exit_nav'` for individual exit route with drawn path. Includes `autoMove: bool` to signal whether auto-move is active (suppresses full recalcs during auto-move).
 - **`autoMoveStatus`** (outbound) — `routeId`, `active: false`, `reason: 'arrived'|'cancelled'`. Route extension listens for this to clear `_auto_move_active` and trigger an immediate full recalc.
 
 ## Face route direction on initial calculation
 
-When a non-player route (e.g. `exit_nav`, `seat_nav`, `restroom_nav`) is first calculated, the player's camera **smoothly rotates** to face the route direction. This makes it easy to spot the path spheres without manually turning around, and the gradual turn avoids disorienting the user.
+When a non-player route (e.g. `exit_nav`, `seat_nav`, `restroom_nav`, `quiet_zone_nav`) is first calculated, the player's camera **smoothly rotates** to face the route direction. This makes it easy to spot the path spheres without manually turning around, and the gradual turn avoids disorienting the user.
 
 **Mechanism**: `NavMeshRouteService.set_route_for_id(..., face_direction=True)` adds the route ID to `_face_pending_routes`. On the first successful `_dispatch_waypoints` for that route, `faceDirection: true` is included in the `navmeshRouteWaypoints` payload and the pending entry is cleared. The `NavigationOrchestratorService._face_route_direction()` method receives this flag and:
 1. Walks 800 stage-units along the route polyline (look-ahead)

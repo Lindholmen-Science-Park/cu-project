@@ -64,6 +64,7 @@ Extensions that create prims at runtime target specific sublayers via helper fun
 | `osm_layer.usda` | OSM road network visualization |
 | `people_layer.usda` | Animated crowd/people payload |
 | `player_spawnpoints_layer.usda` | Player spawn point Xforms (PlayerSpawnPoint_01, _02, _Arena, _Foyer) |
+| `quiet_zone_layer.usda` | Quiet zone location Xforms (`quiet_zone_01`–`quiet_zone_03`) |
 | `restroom_layer.usda` | Restroom location Xforms |
 | `sensor_layer.usda` | Sensor placement prims |
 | `sound_location_layer.usda` | Sound source location Xforms |

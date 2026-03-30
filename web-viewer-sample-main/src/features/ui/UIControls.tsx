@@ -106,6 +106,8 @@ export interface UIControlsProps {
     onCalculateRoutesToExits?: () => void;
     // Open restroom finder widget
     onOpenRestroomWidget?: () => void;
+    // Open quiet zone finder widget
+    onOpenQuietZoneWidget?: () => void;
     // Refresh current route measure (recalculate for active spot)
     onRefreshRouteMeasure?: () => void;
     // Route measure data — used by floating widgets only (not shown in menu)
@@ -262,6 +264,7 @@ const UIControls: React.FC<UIControlsProps> = ({
     onRouteMeasureToggle,
     onCalculateRoutesToExits,
     onOpenRestroomWidget,
+    onOpenQuietZoneWidget,
     onRefreshRouteMeasure,
     routeMeasureByRouteId = {},
     availableScenes,
@@ -631,6 +634,11 @@ const UIControls: React.FC<UIControlsProps> = ({
                                 {onOpenRestroomWidget != null && (
                                     <button className="controls-menu-button" onClick={() => { onOpenRestroomWidget(); setIsMenuOpen(false); setActiveSubmenu(null); }}>
                                         <div className="controls-button-icon">🚻</div><span>Find restrooms</span>
+                                    </button>
+                                )}
+                                {onOpenQuietZoneWidget != null && (
+                                    <button className="controls-menu-button" onClick={() => { onOpenQuietZoneWidget(); setIsMenuOpen(false); setActiveSubmenu(null); }}>
+                                        <div className="controls-button-icon">🧘</div><span>Find quiet zones</span>
                                     </button>
                                 )}
                                 {onOpenSeatWidget != null && (

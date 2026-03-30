@@ -16,6 +16,7 @@ export interface PoiRoutesWidgetProps {
     itemIcon?: (result: PoiResult, index: number) => string;
     itemLabel?: (result: PoiResult, index: number) => string;
     emptyText?: string;
+    hideUnreachable?: boolean;
 }
 
 const defaultItemIcon = (_r: PoiResult, i: number) => (i === 0 ? '\uD83D\uDFE2' : '\uD83D\uDCCD');
@@ -29,7 +30,9 @@ const PoiRoutesWidget: React.FC<PoiRoutesWidgetProps> = ({
     onClose, onRefresh, onItemClick, onMoveStart, onMoveStop, onTeleport,
     headerExtra, itemIcon = defaultItemIcon, itemLabel = defaultItemLabel,
     emptyText = 'No results yet. Calculating\u2026',
+    hideUnreachable = false,
 }) => {
+    const filteredResults = hideUnreachable ? results.filter((r) => r.success) : results;
     const [pos, setPos] = useState({ x: 80, y: 60 });
     const [dragging, setDragging] = useState(false);
     const [hoveredId, setHoveredId] = useState<string | null>(null);
@@ -129,11 +132,11 @@ const PoiRoutesWidget: React.FC<PoiRoutesWidgetProps> = ({
             )}
 
             <div style={{ padding: '8px 12px 12px' }}>
-                {results.length === 0 ? (
-                    <div style={{ color: 'rgba(255,255,255,0.6)' }}>{emptyText}</div>
+                {filteredResults.length === 0 ? (
+                    <div style={{ color: 'rgba(255,255,255,0.6)' }}>{results.length > 0 && hideUnreachable ? 'No reachable locations found.' : emptyText}</div>
                 ) : (
                     <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-                        {results.map((r, i) => {
+                        {filteredResults.map((r, i) => {
                             const primPath = typeof r.poiRef === 'string' ? r.poiRef : '';
                             const label = itemLabel(r, i);
                             const key = r.poiId || primPath || `poi_${i}`;
@@ -208,7 +211,7 @@ const PoiRoutesWidget: React.FC<PoiRoutesWidgetProps> = ({
                             <span>{isMoving ? 'Stop moving' : `Move to ${activeRouteId.replace(/^.*\//, '')}`}</span>
                         </button>
                         {onTeleport && (() => {
-                            const activeResult = results.find((r) => (r.poiId || r.poiRef) === activeRouteId);
+                            const activeResult = filteredResults.find((r) => (r.poiId || r.poiRef) === activeRouteId);
                             const primPath = activeResult ? (typeof activeResult.poiRef === 'string' ? activeResult.poiRef : '') : '';
                             if (!primPath) return null;
                             return (

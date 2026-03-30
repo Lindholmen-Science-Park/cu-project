@@ -45,7 +45,7 @@ interface SeatQuery {
 }
 ```
 
-**Wheelchair mode**: When the accessibility mode is set to `wheelchair`, the Row input is hidden and `row` is automatically set to `"WC"`. Only Section and Seat need to be filled.
+**Wheelchair mode**: When the accessibility mode is set to `wheelchair`, the Row input is hidden and `row` is automatically set to `"WC"`. Only Section and Seat need to be filled. The Seat input switches from numeric-only (`inputMode="numeric"`, digits-only filter) to text input (`inputMode="text"`, alphanumeric) so wheelchair seat numbers like `"R1"` can be entered. Placeholder changes to `"ex: R1"`.
 
 The backend's `_resolve_seat_number(payload)` helper builds the seat ID string (`"Section-Row-Seat"`) from the structured fields. It also supports legacy `seatNumber` string payloads for backward compatibility.
 
@@ -120,7 +120,7 @@ The script:
 3. Applies `ROTATION_OFFSET = 180°` to correct prototype orientation relative to DXF rotations
 4. Applies `PROTO_SCALE = 10.0` to scale the cm-based prototype mesh to mm coordinates
 5. Builds a `PointInstancer` with positions, orientations, scales, proto-indices, and `primvars:seatId` (per-instance, `varying` interpolation, full IDs like `"A-4-15"`)
-6. Wheelchair seats are placed as separate Xform prims under `/World/WheelchairSpots` (position markers, no mesh)
+6. Wheelchair seats are placed as separate Xform prims under `/World/WheelchairSpots` (position markers, no mesh). Their IDs are included in every availability file (always available regardless of capacity variant, since they are accessibility positions).
 7. Every variant gets an explicit availability file — no `null` entries in `seating_variants.json`. This ensures navigation/teleport is strictly limited to seats visible in the active variant.
 8. Creates a `VariantSet` named `"seating"` with variants: `all_seats`, `half_capacity`, `one_third_capacity`, and `event_playstation_c` (if event data exists)
 9. Writes `seating_variants.json` and copies availability JSONs to the extension config folder
@@ -155,10 +155,10 @@ python create_lookup.py
 | `row_heights.json` | Row Z-heights in mm (40 levels + WC), applied during extraction |
 | `section_overrides.json` | Per-section row ranges, anchor seats, and per-seat corrections |
 | `tele_boundaries.json` | Boundary lines for TELE section wedge assignment |
-| `availability_all_seats.json` | Full-capacity availability (all original chairs) |
-| `availability_half.json` | Half-capacity availability (every 2nd seat per row) |
-| `availability_third.json` | One-third-capacity availability (every 3rd seat per row) |
-| `availability_event_playstation_c.json` | Event availability (filtered + floor seats) |
+| `availability_all_seats.json` | Full-capacity availability (all chairs + all wheelchair spots) |
+| `availability_half.json` | Half-capacity availability (every 2nd chair per row + all wheelchair spots) |
+| `availability_third.json` | One-third-capacity availability (every 3rd chair per row + all wheelchair spots) |
+| `availability_event_playstation_c.json` | Event availability (filtered chairs + event wheelchair spots + floor seats) |
 
 ### Generated config files (navmesh_route_extension/config/)
 
@@ -216,7 +216,7 @@ Shared helper used by both `_on_seat_navigate` and `_on_seat_teleport`. Builds t
 
 ### Route failure relay: `navmeshRouteError`
 
-When any route calculation fails (the async NavMesh path query returns no result), the internal `navmeshRouteWaypoints` event fires with `success: false`. A listener in `extension.py` relays this as a `navmeshRouteError` outbound event with `{ routeId, error }`. This is generic — works for `seat_nav`, `exit_nav`, `restroom_nav`, and any future route type.
+When any route calculation fails (the async NavMesh path query returns no result), the internal `navmeshRouteWaypoints` event fires with `success: false`. A listener in `extension.py` relays this as a `navmeshRouteError` outbound event with `{ routeId, error }`. This is generic — works for `seat_nav`, `exit_nav`, `restroom_nav`, `quiet_zone_nav`, and any future route type.
 
 ### Key module: `seat_lookup.py`
 - `get_seat_position(seat_number) → tuple | None`

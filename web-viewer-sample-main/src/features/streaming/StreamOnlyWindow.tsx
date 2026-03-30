@@ -26,6 +26,7 @@ import { FIXED_CAMERAS, sendMessage } from './streamConstants';
 import { registerViewTransitionBegin, useViewTransitionController, beginViewTransition } from './viewTransition';
 import ExitsWidget from './widgets/ExitsWidget';
 import RestroomWidget from './widgets/RestroomWidget';
+import QuietZoneWidget from './widgets/QuietZoneWidget';
 import SeatNavigateWidget from './widgets/SeatNavigateWidget';
 import CameraPathfindingWidget from './widgets/CameraPathfindingWidget';
 import SoundCostWidget from './widgets/SoundCostWidget';
@@ -289,6 +290,10 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         setActiveRestroomRouteId: nav.setActiveRestroomRouteId,
         setMovingToRestroomId: nav.setMovingToRestroomId,
         lastRestroomPrimPathRef: nav.lastRestroomPrimPathRef,
+        setQuietZoneResults: nav.setQuietZoneResults,
+        setActiveQuietZoneRouteId: nav.setActiveQuietZoneRouteId,
+        setMovingToQuietZoneId: nav.setMovingToQuietZoneId,
+        lastQuietZonePrimPathRef: nav.lastQuietZonePrimPathRef,
         setTriggerZoneNotification: ctrl.setTriggerZoneNotification,
         triggerZoneTimerRef: ctrl.triggerZoneTimerRef,
         sceneLoadingRef: stream.sceneLoadingRef,
@@ -593,6 +598,22 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     />
                 )}
 
+                {/* Quiet zone widget */}
+                {!seatArrivalCelebrationVisible && nav.quietZoneWidgetOpen && (
+                    <QuietZoneWidget
+                        results={nav.quietZoneResults}
+                        activeRouteId={nav.activeQuietZoneRouteId}
+                        movingToId={nav.movingToQuietZoneId}
+                        onClose={nav.handleQuietZoneWidgetClose}
+                        onRefresh={nav.handleQuietZoneWidgetRefresh}
+                        onItemClick={nav.handleQuietZoneClick}
+                        onMoveStart={nav.handleQuietZoneMoveStart}
+                        onMoveStop={nav.handleQuietZoneMoveStop}
+                        onTeleport={nav.handlePoiTeleport}
+                        accessibilityMode={nav.navmeshMode}
+                    />
+                )}
+
                 {/* Seat navigate widget */}
                 {!seatArrivalCelebrationVisible && (nav.seatWidgetOpen || seatPanelStickyOpen) && (
                     <SeatNavigateWidget
@@ -775,6 +796,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                             onRouteMeasureToggle={nav.handleRouteMeasureToggle}
                             onCalculateRoutesToExits={nav.handleCalculateRoutesToExits}
                             onOpenRestroomWidget={nav.handleOpenRestroomWidget}
+                            onOpenQuietZoneWidget={nav.handleOpenQuietZoneWidget}
                             routeMeasureByRouteId={nav.routeMeasureByRouteId}
                             onRefreshRouteMeasure={nav.handleRefreshRouteMeasure}
                             onSceneSwitch={handleSceneSwitch}

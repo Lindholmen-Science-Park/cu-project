@@ -390,16 +390,18 @@ def main():
     print(f"  {len(chair_seats)} chairs + {len(wc_seats)} wheelchair spots")
 
     # ── Generate availability files ──
+    # Wheelchair spots are always available in every variant.
+    wc_ids = [s["id"] for s in wc_seats]
     print("\nGenerating availability files...")
-    all_ids = [s["id"] for s in chair_seats]
+    all_ids = [s["id"] for s in chair_seats] + wc_ids
     all_file = write_availability(
         all_ids, "all_seats", "availability_all_seats.json")
 
-    half_ids = generate_availability(chair_seats, skip=2)
+    half_ids = generate_availability(chair_seats, skip=2) + wc_ids
     half_file = write_availability(
         half_ids, "half_capacity", "availability_half.json")
 
-    third_ids = generate_availability(chair_seats, skip=3)
+    third_ids = generate_availability(chair_seats, skip=3) + wc_ids
     third_file = write_availability(
         third_ids, "one_third_capacity", "availability_third.json")
 
@@ -505,7 +507,8 @@ def main():
         with vset.GetVariantEditContext():
             set_instancer_arrays(instancer, pos, ori, scl, idx, ids)
 
-        event_avail_ids = [s["id"] for s in event_chairs]
+        event_wc_ids = [s["id"] for s in event_wc]
+        event_avail_ids = [s["id"] for s in event_chairs] + event_wc_ids
         event_avail_file = write_availability(
             event_avail_ids, vname, "availability_event_playstation_c.json")
         variant_specs.append((vname, event_avail_file))

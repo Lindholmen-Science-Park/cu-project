@@ -717,6 +717,12 @@ class NavMeshRouteExtension(omni.ext.IExt):
                         "baby_care": "toilet_baby_",
                     },
                 },
+                "quiet_zone": {
+                    "prefix": "quiet_zone_",
+                    "route_id": "quiet_zone_nav",
+                    "max_results": 10,
+                    "use_waypoints": True,
+                },
             }
 
             _waypoint_route_ids = frozenset(

@@ -27,6 +27,11 @@ export function useNavigationHandlers(streamReady: boolean) {
     const [movingToRestroomId, setMovingToRestroomId] = useState<string | null>(null);
     const lastRestroomPrimPathRef = useRef<string | null>(null);
     const [activeRestroomFilters, setActiveRestroomFilters] = useState<string[]>([]);
+    const [quietZoneWidgetOpen, setQuietZoneWidgetOpen] = useState(false);
+    const [quietZoneResults, setQuietZoneResults] = useState<PoiResult[]>([]);
+    const [activeQuietZoneRouteId, setActiveQuietZoneRouteId] = useState<string | null>(null);
+    const [movingToQuietZoneId, setMovingToQuietZoneId] = useState<string | null>(null);
+    const lastQuietZonePrimPathRef = useRef<string | null>(null);
     const [routeMeasureByRouteId, setRouteMeasureByRouteId] = useState<Record<string, RouteMeasure>>({});
     const [routeMeasureEnabled, setRouteMeasureEnabled] = useState(true);
     const [osmNavigateOpen, setOsmNavigateOpen] = useState(false);
@@ -268,6 +273,89 @@ export function useNavigationHandlers(streamReady: boolean) {
             sendMessage('navmeshRoutesToPoisRequest', payload);
         } catch {}
     }, [movingToRestroomId, activeRestroomRouteId]);
+
+    const handleOpenQuietZoneWidget = useCallback(() => {
+        setQuietZoneWidgetOpen(true);
+        setQuietZoneResults([]);
+        try { sendMessage('navmeshRoutesToPoisRequest', { poiType: 'quiet_zone' }); } catch {}
+    }, []);
+
+    const handleQuietZoneClick = useCallback((primPath: string, key: string) => {
+        const isSame = activeQuietZoneRouteId === key;
+        if (movingToQuietZoneId) {
+            try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
+            setMovingToQuietZoneId(null);
+        }
+        if (activeQuietZoneRouteId) {
+            try { sendMessage('navmeshRouteStop', { routeId: 'quiet_zone_nav' }); } catch {}
+        }
+        if (isSame) {
+            setActiveQuietZoneRouteId(null);
+            lastQuietZonePrimPathRef.current = null;
+            return;
+        }
+        setActiveQuietZoneRouteId(key);
+        lastQuietZonePrimPathRef.current = primPath;
+        try {
+            sendMessage('navmeshRouteCalculate', {
+                routeId: 'quiet_zone_nav', startpointPath: '/World/PlayerCharacter', endpointPath: primPath,
+                drawPath: true, enablePeriodicRecalc: true, startUseGround: true,
+            });
+        } catch {}
+    }, [activeQuietZoneRouteId, movingToQuietZoneId]);
+
+    const handleQuietZoneMoveStart = useCallback(() => {
+        if (!activeQuietZoneRouteId) return;
+        const primPath = lastQuietZonePrimPathRef.current;
+        if (!primPath) return;
+        setMovingToQuietZoneId(activeQuietZoneRouteId);
+        try {
+            sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: true, routeId: 'quiet_zone_nav', endpointPath: primPath, endPos: null });
+        } catch {}
+    }, [activeQuietZoneRouteId]);
+
+    const handleQuietZoneMoveStop = useCallback(() => {
+        if (!movingToQuietZoneId) return;
+        const primPath = lastQuietZonePrimPathRef.current;
+        try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
+        if (primPath) {
+            try {
+                sendMessage('navmeshRouteCalculate', {
+                    routeId: 'quiet_zone_nav', startpointPath: '/World/PlayerCharacter', endpointPath: primPath,
+                    drawPath: true, enablePeriodicRecalc: true, startUseGround: true,
+                });
+            } catch {}
+        }
+        try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player' }); } catch {}
+        setMovingToQuietZoneId(null);
+    }, [movingToQuietZoneId]);
+
+    const handleQuietZoneWidgetClose = useCallback(() => {
+        if (movingToQuietZoneId) {
+            try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
+            setMovingToQuietZoneId(null);
+        }
+        if (activeQuietZoneRouteId) {
+            try { sendMessage('navmeshRouteStop', { routeId: 'quiet_zone_nav' }); } catch {}
+            setActiveQuietZoneRouteId(null);
+            lastQuietZonePrimPathRef.current = null;
+        }
+        setQuietZoneWidgetOpen(false);
+    }, [movingToQuietZoneId, activeQuietZoneRouteId]);
+
+    const handleQuietZoneWidgetRefresh = useCallback(() => {
+        if (movingToQuietZoneId) {
+            try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
+            setMovingToQuietZoneId(null);
+        }
+        if (activeQuietZoneRouteId) {
+            try { sendMessage('navmeshRouteStop', { routeId: 'quiet_zone_nav' }); } catch {}
+            setActiveQuietZoneRouteId(null);
+            lastQuietZonePrimPathRef.current = null;
+        }
+        setQuietZoneResults([]);
+        try { sendMessage('navmeshRoutesToPoisRequest', { poiType: 'quiet_zone' }); } catch {}
+    }, [movingToQuietZoneId, activeQuietZoneRouteId]);
 
     const handleSpotNavigate = useCallback((spot: NavigationSpot) => {
         const isSameSpot = activeSpotRouteId === spot.id;
@@ -537,6 +625,11 @@ export function useNavigationHandlers(streamReady: boolean) {
         movingToRestroomId, setMovingToRestroomId,
         lastRestroomPrimPathRef,
         activeRestroomFilters,
+        quietZoneWidgetOpen, setQuietZoneWidgetOpen,
+        quietZoneResults, setQuietZoneResults,
+        activeQuietZoneRouteId, setActiveQuietZoneRouteId,
+        movingToQuietZoneId, setMovingToQuietZoneId,
+        lastQuietZonePrimPathRef,
         routeMeasureByRouteId, setRouteMeasureByRouteId,
         routeMeasureEnabled,
         avoidCrowds, avoidNoise,
@@ -553,6 +646,9 @@ export function useNavigationHandlers(streamReady: boolean) {
         handleRestroomMoveStart, handleRestroomMoveStop,
         handleRestroomWidgetClose, handleRestroomWidgetRefresh,
         handleRestroomFilterChange,
+        handleOpenQuietZoneWidget, handleQuietZoneClick,
+        handleQuietZoneMoveStart, handleQuietZoneMoveStop,
+        handleQuietZoneWidgetClose, handleQuietZoneWidgetRefresh,
         handleSpotNavigate, handleRefreshRouteMeasure,
         handleSpotMoveStart, handleSpotMoveStop,
         handleSeatNavigate, handleSeatRouteDismiss, handleSeatMoveStart, handleSeatMoveStop, handleSeatTeleport,
