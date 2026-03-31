@@ -171,6 +171,9 @@
           "type": "projectable",
           "ui": {
             "title": "Welcome to Scandinavium!",
+            "title_sv": "Välkommen till Scandinavium!",
+            "title_fr": "Bienvenue au Scandinavium !",
+            "title_es": "¡Bienvenido al Scandinavium!",
             "style": "interactivePointer",
             "avatarImage": "red_image.png",
             "action": "avatarChat.open",
@@ -202,6 +205,9 @@
           "type": "projectable",
           "ui": {
             "title": "Welcome to Scandinavium\nHow can I help?",
+            "title_sv": "Välkommen till Scandinavium\nHur kan jag hjälpa?",
+            "title_fr": "Bienvenue au Scandinavium\nComment puis-je vous aider ?",
+            "title_es": "Bienvenido al Scandinavium\n¿Cómo puedo ayudarte?",
             "style": "speechBubbleBottom",
             "avatarImage": "red_image.png",
             "action": "avatarChat.open",

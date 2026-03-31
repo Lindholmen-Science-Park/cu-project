@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { SeatQuery, SeatNavigateWidgetProps } from './types';
 import { useBottomSheet } from './hooks/useBottomSheet';
 import { useCuModeSwitching } from './hooks/useCuModeSwitching';
@@ -24,6 +25,7 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
     onDraftChange,
 }) => {
     const isCu = variant === 'cu';
+    const { t } = useTranslation();
 
     // Form field state
     const [section, setSection] = useState(initialDraft?.section ?? '');
@@ -130,16 +132,16 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
     const seatStatusText = !activeSeatRouteId
         ? ''
         : activeSeatRouteId.startsWith('not_found:')
-          ? `Seat ${activeSeatRouteId.replace('not_found:', '')} does not exist`
+          ? t('seat.doesNotExist', { id: activeSeatRouteId.replace('not_found:', '') })
           : activeSeatRouteId.startsWith('not_available:')
-            ? `Seat ${activeSeatRouteId.replace('not_available:', '')} is not available`
+            ? t('seat.notAvailable', { id: activeSeatRouteId.replace('not_available:', '') })
             : activeSeatRouteId.startsWith('unreachable:')
               ? isWheelchair
-                  ? `Seat ${activeSeatRouteId.replace('unreachable:', '')} is not available`
-                  : `Seat ${activeSeatRouteId.replace('unreachable:', '')} is unreachable — no walkable path found`
+                  ? t('seat.notAvailable', { id: activeSeatRouteId.replace('unreachable:', '') })
+                  : t('seat.unreachable', { id: activeSeatRouteId.replace('unreachable:', '') })
               : activeSeatRouteId.includes(':')
-                ? 'Seat is not available'
-                : `Route to seat ${activeSeatRouteId}`;
+                ? t('seat.genericNotAvailable')
+                : t('seat.routeTo', { id: activeSeatRouteId });
 
     const hasMeasure =
         hasValidRoute &&

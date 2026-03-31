@@ -376,6 +376,7 @@ p.avatar-chat-bubble-text {
   cursor: pointer;
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.15s ease;
 }
 
 .avatar-chat-speaker-icon {
@@ -395,8 +396,9 @@ p.avatar-chat-bubble-text {
 }
 
 .avatar-chat-speaker:hover {
-  border-color: #2a1452;
-  color: #2a1452;
+  background: var(--Dark-Purple, #351a84);
+  border-color: var(--Dark-Purple, #351a84);
+  color: var(--Off-white, #f6f6f6);
 }
 
 .avatar-chat-speaker:focus-visible {
@@ -409,9 +411,9 @@ p.avatar-chat-bubble-text {
 }
 
 .avatar-chat-speaker--playing {
-  background: var(--Lemon, #dcff7d);
-  border-color: rgba(53, 26, 132, 0.45);
-  color: var(--Dark-Purple, #351a84);
+  background: var(--Dark-Purple, #351a84);
+  border-color: var(--Dark-Purple, #351a84);
+  color: var(--Off-white, #f6f6f6);
 }
 
 /* ── Quick action buttons ── */

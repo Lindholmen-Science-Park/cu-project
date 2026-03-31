@@ -225,9 +225,13 @@ body[data-theme='dark'] .stream-seat-nav-info__turns-text {
 }
 
 .stream-seat-nav-info__speaker--muted:hover {
-    background: rgba(53, 26, 132, 0.08);
+    background: var(--Dark-Purple, #351a84);
     border-color: var(--Dark-Purple, #351a84);
-    box-shadow: none;
+    box-shadow: 0 2px 3px 0 rgba(0, 0, 0, 0.25);
+}
+
+.stream-seat-nav-info__speaker--muted:hover .stream-seat-nav-info__speaker-icon {
+    filter: brightness(0) invert(1);
 }
 
 .stream-seat-nav-info__speaker:active {

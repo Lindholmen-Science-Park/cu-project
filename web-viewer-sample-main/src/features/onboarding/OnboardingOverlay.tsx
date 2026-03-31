@@ -3,6 +3,7 @@ import { SettingsLanguageId } from '../cu/types';
 import { SETTINGS_LANGUAGES } from '../cu/constants';
 import LanguageDropdown from '../cu/components/LanguageDropdown';
 import aLetterSvg from '../cu/figma-export-icons/a_letter.svg';
+import { useTranslation } from 'react-i18next';
 import './OnboardingOverlay.css';
 
 import screen1Url from '../ui/avatarChat/backgrounds/screen1.png';
@@ -23,8 +24,11 @@ interface OnboardingOverlayProps {
 }
 
 const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({ onDone }) => {
+    const { t, i18n } = useTranslation();
     const [slide, setSlide] = useState(0);
-    const [language, setLanguage] = useState<SettingsLanguageId>('english');
+    const [language, setLanguage] = useState<SettingsLanguageId>(
+        () => SETTINGS_LANGUAGES.find((o) => o.i18nCode === i18n.language)?.id ?? 'english',
+    );
     const [dragOffset, setDragOffset] = useState(0);
     const [dragging, setDragging] = useState(false);
     const dragStartX = useRef(0);
@@ -32,12 +36,13 @@ const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({ onDone }) => {
 
     const handleLanguageChange = useCallback((id: SettingsLanguageId) => {
         setLanguage(id);
-        const apiCode = SETTINGS_LANGUAGES.find((o) => o.id === id)?.code?.toLowerCase();
-        if (apiCode) {
-            const fn = (window as any).sendCustomMessage;
-            if (fn) fn('ai.agent.setLanguage', { language: apiCode });
-        }
-    }, []);
+        const lang = SETTINGS_LANGUAGES.find((o) => o.id === id);
+        const AI_SUPPORTED_LANGS = ['en', 'sv'];
+        const aiLang = lang?.i18nCode && AI_SUPPORTED_LANGS.includes(lang.i18nCode) ? lang.code.toLowerCase() : 'en';
+        const fn = (window as any).sendCustomMessage;
+        if (fn) fn('ai.agent.setLanguage', { language: aiLang });
+        if (lang?.i18nCode) i18n.changeLanguage(lang.i18nCode);
+    }, [i18n]);
 
     const handleDone = useCallback(() => {
         onDone();
@@ -80,7 +85,7 @@ const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({ onDone }) => {
         : `translateX(${trackPct}%)`;
 
     return (
-        <div className="onboarding-overlay" aria-label="Welcome onboarding">
+        <div className="onboarding-overlay" aria-label={t('onboarding.ariaLabel')}>
             <div
                 className={`onboarding-track${dragging ? ' onboarding-track--dragging' : ''}`}
                 style={{ transform: trackTransform }}
@@ -97,11 +102,10 @@ const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({ onDone }) => {
                     <div className="onboarding-panel">
                         <div className="onboarding-panel-content">
                             <h2 className="onboarding-heading">
-                                Welcome to AccessCity{'\n'}Gothenburg!
+                                {t('onboarding.welcomeHeading')}
                             </h2>
                             <p className="onboarding-body">
-                                Explore the city digitally. Walk around, speak with virtual citizens,
-                                and get the guidance you need for a smooth real-world visit.
+                                {t('onboarding.welcomeBody')}
                             </p>
                         </div>
                         <Dots current={slide} onDotClick={goTo} />
@@ -115,7 +119,7 @@ const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({ onDone }) => {
                     </div>
                     <div className="onboarding-panel">
                         <div className="onboarding-panel-content">
-                            <h2 className="onboarding-heading">Select your language</h2>
+                            <h2 className="onboarding-heading">{t('onboarding.selectLanguage')}</h2>
                             <div className="onboarding-language-wrap">
                                 <LanguageDropdown
                                     value={language}
@@ -134,14 +138,14 @@ const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({ onDone }) => {
                     </div>
                     <div className="onboarding-panel">
                         <div className="onboarding-panel-content">
-                            <h2 className="onboarding-heading">You're all set!</h2>
+                            <h2 className="onboarding-heading">{t('onboarding.allSet')}</h2>
                             <button
                                 type="button"
                                 className="onboarding-cta"
                                 onClick={handleDone}
                             >
                                 <img className="onboarding-cta-logo" src={aLetterSvg} alt="" aria-hidden="true" draggable={false} />
-                                <span className="onboarding-cta-label">Start exploring</span>
+                                <span className="onboarding-cta-label">{t('onboarding.startExploring')}</span>
                             </button>
                         </div>
                         <Dots current={slide} onDotClick={goTo} />
@@ -155,23 +159,26 @@ const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({ onDone }) => {
 const Dots: React.FC<{ current: number; onDotClick: (idx: number) => void }> = ({
     current,
     onDotClick,
-}) => (
-    <div className="onboarding-dots" role="tablist" aria-label="Onboarding slides">
-        {Array.from({ length: SLIDE_COUNT }, (_, i) => (
-            <button
-                key={i}
-                type="button"
-                role="tab"
-                aria-selected={current === i}
-                aria-label={`Slide ${i + 1}`}
-                className={`onboarding-dot${current === i ? ' onboarding-dot--active' : ''}`}
-                onClick={(e) => {
-                    e.stopPropagation();
-                    onDotClick(i);
-                }}
-            />
-        ))}
-    </div>
-);
+}) => {
+    const { t } = useTranslation();
+    return (
+        <div className="onboarding-dots" role="tablist" aria-label={t('onboarding.slidesAriaLabel')}>
+            {Array.from({ length: SLIDE_COUNT }, (_, i) => (
+                <button
+                    key={i}
+                    type="button"
+                    role="tab"
+                    aria-selected={current === i}
+                    aria-label={t('onboarding.slide', { number: i + 1 })}
+                    className={`onboarding-dot${current === i ? ' onboarding-dot--active' : ''}`}
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        onDotClick(i);
+                    }}
+                />
+            ))}
+        </div>
+    );
+};
 
 export default OnboardingOverlay;

@@ -1,0 +1,51 @@
+---
+description: Localization (i18n) — i18next setup, translation files, language selector wiring, AI API language fallback, Kit-side localized strings, adding new languages
+---
+
+# Localization (i18n)
+
+CU frontend localization via **i18next** + **react-i18next**. All CU UI strings are translated; the dev UI is intentionally left hardcoded in English.
+
+**Supported languages**: English (`en`), Swedish (`sv`), French (`fr`), Spanish (`es`).
+**AI API languages**: Only `en` and `sv` — others fall back to `en` on the API side.
+
+## Key files
+
+| File | Purpose |
+|------|---------|
+| `web-viewer-sample-main/src/i18n/index.ts` | i18next init, language detection config, resource registration |
+| `web-viewer-sample-main/src/i18n/locales/{en,sv,fr,es}.json` | Translation strings (~168 keys each) |
+| `web-viewer-sample-main/src/features/cu/constants.ts` | `SETTINGS_LANGUAGES` with `i18nCode` per language |
+| `web-viewer-sample-main/src/features/cu/components/SettingsPanel.tsx` | Language selector + `ai.agent.setLanguage` dispatch |
+| `web-viewer-sample-main/src/features/onboarding/OnboardingOverlay.tsx` | Onboarding language selector (same logic) |
+| `kit-app-template-main/source/data/interactions.json` | Kit-side `title_sv`, `title_fr`, `title_es` on welcome avatar entries |
+| `web-viewer-sample-main/src/features/ui/interactionBoxes/InteractionBoxesOverlay.tsx` | `resolveLocalized()` — picks `title_{lang}` from Kit payloads |
+| `web-viewer-sample-main/src/features/streaming/StreamOnlyWindow.tsx` | `WELCOME_AVATAR_CHAT_CONFIG` — translated chat greeting + quick actions |
+| `web-viewer-sample-main/src/features/ui/avatarChat/AvatarChatOverlay.tsx` | Overrides first message with current translated greeting on language change |
+
+## How it works
+
+1. **Startup** — `i18n/index.ts` initializes with `fallbackLng: 'en'`. Language detection is disabled (empty `order`/`caches`), so every session starts English.
+2. **Language change** — Dropdown calls `i18n.changeLanguage(code)`. All components using `useTranslation()` / `t()` re-render with the new locale.
+3. **AI API fallback** — `handleLanguageChange` checks `AI_SUPPORTED_LANGS = ['en', 'sv']`. Unsupported codes send `'en'` to `ai.agent.setLanguage`; the UI stays in the selected language.
+4. **Kit-side strings** — `InteractionBoxesOverlay` checks for `title_{lang}` (e.g. `title_sv`) in Kit interaction payloads via `resolveLocalized()`, falling back to `title`.
+5. **Chat greeting** — `WELCOME_AVATAR_CHAT_CONFIG` is a `useMemo` using `t()`. The `avatarChat.open` handler overrides Kit's payload for the welcome avatar. `AvatarChatOverlay` dynamically patches the first displayed message with the current translation.
+
+## Persistence (currently disabled)
+
+Neither language nor theme is persisted to localStorage. To re-enable, in `i18n/index.ts`:
+```typescript
+detection: {
+    order: ['localStorage'],
+    caches: ['localStorage'],
+}
+```
+For theme, uncomment the `localStorage` read in `constants.ts` (`getInitialLightMode`) and write in `SettingsPanel.tsx`.
+
+## Adding a new language
+
+1. Create `src/i18n/locales/{code}.json` with all translation keys
+2. Import in `src/i18n/index.ts`, add to `resources` and `supportedLngs`
+3. Add entry to `SETTINGS_LANGUAGES` in `constants.ts` with matching `i18nCode`
+4. Add `title_{code}` fields to Kit interaction entries in `interactions.json`
+5. If the AI API supports the language, add the code to `AI_SUPPORTED_LANGS` in both `SettingsPanel.tsx` and `OnboardingOverlay.tsx`

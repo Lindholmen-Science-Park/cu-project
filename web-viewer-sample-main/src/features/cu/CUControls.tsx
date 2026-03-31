@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useAppMode } from '../../context/AppModeContext';
 import { CUControlsProps } from './types';
 import SettingsPanel from './components/SettingsPanel';
@@ -31,6 +32,7 @@ const CUControls: React.FC<CUControlsProps> = ({
     lastAIResponseIsError = false,
     aiTyping = false,
 }) => {
+    const { t } = useTranslation();
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isPeopleOpen, setIsPeopleOpen] = useState(false);
     const [isSettingsPanelOpen, setIsSettingsPanelOpen] = useState(false);
@@ -91,7 +93,7 @@ const CUControls: React.FC<CUControlsProps> = ({
                 <button
                     className={`cu-hamburger ${isMenuOpen ? 'open' : ''}`}
                     onClick={toggleMenu}
-                    title="Open controls"
+                    title={t('controls.openControls')}
                     type="button"
                     aria-expanded={isMenuOpen}
                     aria-controls="cu-controls-menu-dialog"
@@ -105,7 +107,7 @@ const CUControls: React.FC<CUControlsProps> = ({
                     type="button"
                     className={`cu-icon-btn ${isPeopleOpen ? 'active' : ''}`}
                     onClick={togglePeople}
-                    title="People / Groups"
+                    title={t('controls.peopleGroups')}
                 >
                     <PeopleIcon />
                 </button>

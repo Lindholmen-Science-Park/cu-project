@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { flushSync } from 'react-dom';
 import { CUControlsSearchChipIntent, ControlsMenuCardId } from '../types';
 import {
@@ -44,6 +45,7 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
     lastAIResponseIsError = false,
     aiTyping = false,
 }) => {
+    const { t } = useTranslation();
     const [searchText, setSearchText] = useState('');
     const [isSearchOverlayOpen, setIsSearchOverlayOpen] = useState(false);
     const [pressedCard, setPressedCard] = useState<ControlsMenuCardId | null>(null);
@@ -87,8 +89,8 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
     const filteredChips = useMemo(() => {
         const q = searchText.trim().toLowerCase();
         if (!q) return SEARCH_SUGGESTION_CHIPS;
-        return SEARCH_SUGGESTION_CHIPS.filter((c) => c.label.toLowerCase().includes(q));
-    }, [searchText]);
+        return SEARCH_SUGGESTION_CHIPS.filter((c) => t(c.labelKey).toLowerCase().includes(q));
+    }, [searchText, t]);
 
     const closeMenu = () => {
         setSearchText('');
@@ -97,8 +99,8 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
         onClose();
     };
 
-    const handleSearchChipClick = (chipLabel: string, intent: CUControlsSearchChipIntent) => {
-        setSearchText(chipLabel);
+    const handleSearchChipClick = (chipLabelKey: string, intent: CUControlsSearchChipIntent) => {
+        setSearchText(t(chipLabelKey));
         if (!onSearchChipNavigate) return;
         setIsSearchOverlayOpen(false);
         setPressedCard(null);
@@ -156,15 +158,15 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
             className="cu-controls-menu-frost"
             role="dialog"
             aria-modal="true"
-            aria-label={isSearchOverlayOpen ? 'Search' : 'Controls'}
+            aria-label={isSearchOverlayOpen ? t('common.search') : t('controls.controls')}
             onClick={closeMenu}
         >
             {isSearchOverlayOpen ? (
                 <button
                     type="button"
                     className="cu-hamburger cu-controls-menu-frost-hamburger"
-                    title="Back to quick actions"
-                    aria-label="Back to quick actions. Close search."
+                    title={t('settings.backToQuickActions')}
+                    aria-label={t('controls.backCloseSearch')}
                     onClick={(e) => {
                         e.stopPropagation();
                         setIsSearchOverlayOpen(false);
@@ -180,7 +182,7 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                         e.stopPropagation();
                         closeMenu();
                     }}
-                    aria-label="Close"
+                    aria-label={t('common.close')}
                 >
                     <span className="cu-controls-menu-x-char" aria-hidden>
                         ×
@@ -196,15 +198,15 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                     <div
                         className="cu-controls-menu-actions"
                         role="group"
-                        aria-label="Quick actions"
+                        aria-label={t('controls.quickActions')}
                     >
                         <button
                             type="button"
                             className={`cu-figma-action-btn cu-figma-action-btn--featured ${
                                 explorePressedFlash ? 'cu-figma-action-btn--pressed' : ''
                             }`}
-                            title="Explore"
-                            aria-label="Explore. Visit virtually."
+                            title={t('controls.explore')}
+                            aria-label={t('controls.exploreDescription')}
                             aria-pressed={explorePressedFlash}
                             onClick={handleExploreClick}
                         >
@@ -220,16 +222,16 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                                     />
                                 </span>
                                 <span className="cu-figma-action-btn-text-stack">
-                                    <span className="cu-figma-action-btn-title">Explore</span>
-                                    <span className="cu-figma-action-btn-sub">Visit virtually</span>
+                                    <span className="cu-figma-action-btn-title">{t('controls.explore')}</span>
+                                    <span className="cu-figma-action-btn-sub">{t('controls.visitVirtually')}</span>
                                 </span>
                             </div>
                         </button>
                         <button
                             type="button"
                             className="cu-figma-action-btn cu-figma-action-btn--featured"
-                            title="Settings"
-                            aria-label="Settings. Find the setup that works best for you."
+                            title={t('controls.settingsTitle')}
+                            aria-label={t('controls.settingsDescription')}
                             onClick={onOpenSettings}
                         >
                             <div className="cu-figma-action-btn-row">
@@ -244,9 +246,9 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                                     />
                                 </span>
                                 <span className="cu-figma-action-btn-text-stack">
-                                    <span className="cu-figma-action-btn-title">Settings</span>
+                                    <span className="cu-figma-action-btn-title">{t('controls.settingsTitle')}</span>
                                     <span className="cu-figma-action-btn-sub">
-                                        Find the setup that works best for you.
+                                        {t('controls.settingsSubtitle')}
                                     </span>
                                 </span>
                             </div>
@@ -254,13 +256,13 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                         <button
                             type="button"
                             className="cu-figma-action-btn cu-figma-action-btn--dev-chip"
-                            title="Dev Mode"
-                            aria-label="Dev Mode. Tools and debug."
+                            title={t('controls.devMode')}
+                            aria-label={t('controls.devModeDescription')}
                             onClick={onSwitchToDevMode}
                         >
                             <span className="cu-figma-action-btn-text-stack cu-figma-action-btn-text-stack--dev-chip">
-                                <span className="cu-figma-action-btn-title">Dev Mode</span>
-                                <span className="cu-figma-action-btn-sub">Tools &amp; debug</span>
+                                <span className="cu-figma-action-btn-title">{t('controls.devMode')}</span>
+                                <span className="cu-figma-action-btn-sub">{t('controls.toolsDebug')}</span>
                             </span>
                         </button>
                     </div>
@@ -279,13 +281,13 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                             className="cu-controls-search-panel-title"
                             id="cu-controls-search-panel-heading"
                         >
-                            Search
+                            {t('common.search')}
                         </h2>
                     </div>
 
                     {(hasActiveConversation || aiTyping) && (
                         <div className="cu-controls-search-assistant-strip">
-                            <div className="cu-controls-search-assistant" aria-label="Assistant">
+                            <div className="cu-controls-search-assistant" aria-label={t('controls.assistant')}>
                                 <blockquote className="cu-controls-search-assistant-bubble">
                                     <div
                                         className="cu-controls-search-assistant-avatar cu-controls-search-assistant-avatar--in-bubble"
@@ -310,15 +312,15 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                                             </div>
                                         ) : (
                                             <p className={`cu-controls-search-assistant-bubble-text${lastAIResponseText && lastAIResponseIsError ? ' cu-controls-search-assistant-bubble-text--error' : ''}`}>
-                                                {lastAIResponseText || 'Should we continue our conversation?'}
+                                                {lastAIResponseText || t('controls.continueConversation')}
                                             </p>
                                         )}
                                         {onOpenAssistantChat && !aiTyping ? (
                                             <button
                                                 type="button"
                                                 className="cu-controls-search-assistant-open-chat"
-                                                title="Open chat with assistant"
-                                                aria-label="Open chat"
+                                                title={t('controls.openChatWithAssistant')}
+                                                aria-label={t('controls.openChat')}
                                                 onClick={(e) => {
                                                     e.stopPropagation();
                                                     onOpenAssistantChat();
@@ -338,7 +340,7 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                                                     />
                                                 </span>
                                                 <span className="cu-controls-search-assistant-open-chat-label">
-                                                    Open Chat
+                                                    {t('controls.openChat')}
                                                 </span>
                                             </button>
                                         ) : null}
@@ -351,40 +353,40 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                     <div className="cu-controls-search-panel-inner">
                         <section
                             className="cu-controls-search-section"
-                            aria-label="Search suggestions"
+                            aria-label={t('controls.searchSuggestions')}
                         >
                             <div className="cu-controls-search-chips" role="group">
                                 {filteredChips.length === 0 ? (
                                     <p className="cu-controls-search-chips-empty" role="status">
-                                        No matching suggestions
+                                        {t('controls.noMatchingSuggestions')}
                                     </p>
                                 ) : (
                                     filteredChips.map((chip) => (
                                         <button
-                                            key={chip.label}
+                                            key={chip.labelKey}
                                             type="button"
                                             className={`cu-controls-search-chip${
-                                                chip.label === SEARCH_CHIP_FIND_SEAT
+                                                chip.labelKey === SEARCH_CHIP_FIND_SEAT
                                                     ? ' cu-controls-search-chip--find-seat'
-                                                    : chip.label === SEARCH_CHIP_FIND_TOILET
+                                                    : chip.labelKey === SEARCH_CHIP_FIND_TOILET
                                                         ? ' cu-controls-search-chip--toilet'
-                                                        : chip.label === SEARCH_CHIP_FIND_QUIET
+                                                        : chip.labelKey === SEARCH_CHIP_FIND_QUIET
                                                             ? ' cu-controls-search-chip--quiet'
                                                             : ''
                                             }${
-                                                searchText.trim().toLowerCase() === chip.label.trim().toLowerCase()
+                                                searchText.trim().toLowerCase() === t(chip.labelKey).trim().toLowerCase()
                                                     ? ' cu-controls-search-chip--pressed'
                                                     : ''
                                             }${chip.comingSoon ? ' cu-controls-search-chip--coming-soon' : ''}`}
                                             disabled={chip.comingSoon}
-                                            onClick={() => handleSearchChipClick(chip.label, chip.intent)}
+                                            onClick={() => handleSearchChipClick(chip.labelKey, chip.intent)}
                                         >
                                             <span
                                                 className="cu-controls-search-chip-icon"
                                                 style={{ backgroundImage: `url(${chip.icon})` }}
                                                 aria-hidden
                                             />
-                                            <span className="cu-controls-search-chip-label">{chip.label}</span>
+                                            <span className="cu-controls-search-chip-label">{t(chip.labelKey)}</span>
                                         </button>
                                     ))
                                 )}
@@ -419,8 +421,8 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                                 name="cu-controls-search"
                                 type="search"
                                 className="cu-controls-menu-search-filter-input"
-                                placeholder="Search or ask a question"
-                                aria-label="Search"
+                                placeholder={t('controls.searchPlaceholder')}
+                                aria-label={t('common.search')}
                                 autoComplete="off"
                                 autoCorrect="off"
                                 autoCapitalize="none"
@@ -445,8 +447,8 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                                 ? 'cu-controls-menu-search-send-btn'
                                 : 'cu-controls-menu-search-mic-btn'
                         }`}
-                        title={dockSearchHasText ? 'Send' : 'Voice search'}
-                        aria-label={dockSearchHasText ? 'Send search' : 'Voice search'}
+                        title={dockSearchHasText ? t('common.send') : t('controls.voiceSearch')}
+                        aria-label={dockSearchHasText ? t('controls.sendSearch') : t('controls.voiceSearch')}
                         onMouseDown={(e) => {
                             if (dockSearchHasText) e.preventDefault();
                         }}

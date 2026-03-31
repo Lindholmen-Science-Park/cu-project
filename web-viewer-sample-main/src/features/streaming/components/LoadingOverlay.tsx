@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 
 interface LoadingOverlayProps {
     loadingText: string;
@@ -6,7 +7,9 @@ interface LoadingOverlayProps {
     onRetry: () => void;
 }
 
-const LoadingOverlay: React.FC<LoadingOverlayProps> = ({ loadingText, showRetry, onRetry }) => (
+const LoadingOverlay: React.FC<LoadingOverlayProps> = ({ loadingText, showRetry, onRetry }) => {
+    const { t } = useTranslation();
+    return (
     <div style={{
         position: 'absolute',
         top: 0, left: 0, right: 0, bottom: 0,
@@ -49,7 +52,7 @@ const LoadingOverlay: React.FC<LoadingOverlayProps> = ({ loadingText, showRetry,
                     fontWeight: '500',
                 }}
             >
-                Retry Connection
+                {t('loading.retryConnection')}
             </button>
         )}
         <style>{`
@@ -59,6 +62,7 @@ const LoadingOverlay: React.FC<LoadingOverlayProps> = ({ loadingText, showRetry,
             }
         `}</style>
     </div>
-);
+    );
+};
 
 export default LoadingOverlay;

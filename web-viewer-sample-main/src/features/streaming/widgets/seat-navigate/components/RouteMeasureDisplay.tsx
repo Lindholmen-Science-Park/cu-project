@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { RouteMeasure } from '../../../streamConstants';
 
 interface RouteMeasureDisplayProps {
@@ -18,6 +19,7 @@ const RouteMeasureDisplay: React.FC<RouteMeasureDisplayProps> = ({
     refreshDisabled,
     onArmCooldown,
 }) => {
+    const { t } = useTranslation();
     const hasCrowdDelta = (routeMeasure.distanceMetersCrowdDelta ?? 0) > 0.05 || (routeMeasure.estimatedTimeSecondsCrowdDelta ?? 0) > 0.05;
     const hasSoundDelta = (routeMeasure.distanceMetersSoundDelta ?? 0) > 0.05 || (routeMeasure.estimatedTimeSecondsSoundDelta ?? 0) > 0.05;
     const hasAnyDelta = hasCrowdDelta || hasSoundDelta;
@@ -39,7 +41,7 @@ const RouteMeasureDisplay: React.FC<RouteMeasureDisplayProps> = ({
                         }}
                         disabled={refreshDisabled}
                         className={isCu ? 'cu-seat-panel__icon-btn' : 'seat-panel-default__icon-btn'}
-                        title="Recalculate"
+                        title={t('seat.recalculate')}
                     >
                         {'\u21BB'}
                     </button>
@@ -50,10 +52,10 @@ const RouteMeasureDisplay: React.FC<RouteMeasureDisplayProps> = ({
                     (
                     {[
                         hasCrowdDelta
-                            ? `crowd: +${fmt(routeMeasure.distanceMetersCrowdDelta!)} m, +${fmt(routeMeasure.estimatedTimeSecondsCrowdDelta!)} s`
+                            ? t('seat.crowdDelta', { dist: fmt(routeMeasure.distanceMetersCrowdDelta!), time: fmt(routeMeasure.estimatedTimeSecondsCrowdDelta!) })
                             : null,
                         hasSoundDelta
-                            ? `sound: +${fmt(routeMeasure.distanceMetersSoundDelta!)} m, +${fmt(routeMeasure.estimatedTimeSecondsSoundDelta!)} s`
+                            ? t('seat.soundDelta', { dist: fmt(routeMeasure.distanceMetersSoundDelta!), time: fmt(routeMeasure.estimatedTimeSecondsSoundDelta!) })
                             : null,
                     ]
                         .filter(Boolean)

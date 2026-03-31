@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { RouteMeasure } from '../../../streamConstants';
 import SignpostIcon from '../icons/SignpostIcon';
 import RouteMeasureDisplay from './RouteMeasureDisplay';
@@ -54,6 +55,7 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
     onRefreshRouteMeasure,
     onArmCooldown,
 }) => {
+    const { t } = useTranslation();
     const bodyClass = isCu ? 'cu-seat-panel__body' : 'seat-panel-default__body';
     const fieldsRowClass = isCu ? 'cu-seat-panel__row' : 'seat-panel-default__row';
     const fieldWrapClass = isCu ? 'cu-seat-panel__field' : 'seat-panel-default__field';
@@ -73,7 +75,7 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                     }
                 >
                     <div className={isCu ? 'cu-seat-panel__field-label' : 'seat-panel-default__field-label'}>
-                        Section
+                        {t('seat.section')}
                         {isCu && seatInputError ? <span className="cu-seat-panel__field-error-mark" aria-hidden="true">!</span> : null}
                     </div>
                     <input
@@ -84,7 +86,7 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                         spellCheck={false}
                         autoComplete="off"
                         name="cu-seat-section"
-                        placeholder="ex: L"
+                        placeholder={t('seat.sectionPlaceholder')}
                         value={section}
                         onChange={(e) => onSectionChange(e.target.value)}
                         onKeyDown={handleKeyDown}
@@ -95,13 +97,13 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                 {!isWheelchair && (
                     <div className={fieldWrapClass}>
                         <div className={isCu ? 'cu-seat-panel__field-label' : 'seat-panel-default__field-label'}>
-                            Row
+                            {t('seat.row')}
                         </div>
                         <input
                             type="text"
                             inputMode="numeric"
                             pattern="[0-9]*"
-                            placeholder="ex: 8"
+                            placeholder={t('seat.rowPlaceholder')}
                             value={row}
                             onChange={(e) => onRowChange(e.target.value)}
                             onKeyDown={handleKeyDown}
@@ -118,14 +120,14 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                     }
                 >
                     <div className={isCu ? 'cu-seat-panel__field-label' : 'seat-panel-default__field-label'}>
-                        Seat
+                        {t('seat.seatLabel')}
                         {isCu && seatInputError ? <span className="cu-seat-panel__field-error-mark" aria-hidden="true">!</span> : null}
                     </div>
                     <input
                         type="text"
                         inputMode={isWheelchair ? 'text' : 'numeric'}
                         pattern={isWheelchair ? undefined : '[0-9]*'}
-                        placeholder={isWheelchair ? 'ex: R1' : 'ex: 14'}
+                        placeholder={isWheelchair ? t('seat.seatPlaceholderWheelchair') : t('seat.seatPlaceholder')}
                         value={seat}
                         onChange={(e) => onSeatChange(e.target.value)}
                         onKeyDown={handleKeyDown}
@@ -154,7 +156,7 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                 >
                     {isCu && !hasValidRoute ? <SignpostIcon /> : null}
                     <span className={isCu ? 'cu-seat-panel__btn-label' : undefined}>
-                        {hasValidRoute ? 'Stop' : 'Get directions'}
+                        {hasValidRoute ? t('common.stop') : t('seat.getDirections')}
                     </span>
                 </button>
                 {onTeleport && (
@@ -163,12 +165,12 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                         onClick={onTeleport}
                         disabled={!isComplete || actionsBusy}
                         className={isCu ? 'cu-seat-panel__btn cu-seat-panel__btn--teleport' : 'seat-panel-default__btn seat-panel-default__btn--teleport'}
-                        title="Teleport directly to this seat"
+                        title={t('seat.teleportTitle')}
                     >
                         {isCu ? (
-                            <span className="cu-seat-panel__btn-label">Teleport me there</span>
+                            <span className="cu-seat-panel__btn-label">{t('seat.teleportMe')}</span>
                         ) : (
-                            'Teleport me there'
+                            t('seat.teleportMe')
                         )}
                     </button>
                 )}

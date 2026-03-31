@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { SettingsLanguageId } from '../types';
 import { SETTINGS_LANGUAGES, settingsLanguageLabel, settingsLanguageCode } from '../constants';
+import { useTranslation } from 'react-i18next';
 import './LanguageDropdown.css';
 
 const LanguageGlobeIcon: React.FC = () => (
@@ -45,6 +46,7 @@ interface LanguageDropdownProps {
 const LanguageDropdown: React.FC<LanguageDropdownProps> = ({ value, onChange }) => {
     const [open, setOpen] = useState(false);
     const rootRef = useRef<HTMLDivElement>(null);
+    const { t } = useTranslation();
 
     useEffect(() => {
         if (!open) return;
@@ -98,7 +100,7 @@ const LanguageDropdown: React.FC<LanguageDropdownProps> = ({ value, onChange }) 
                         id={listId}
                         role="listbox"
                         className="cu-lang-dropdown-list"
-                        aria-label="Language"
+                        aria-label={t('onboarding.selectLanguage')}
                     >
                         {SETTINGS_LANGUAGES.map((opt) => (
                             <button

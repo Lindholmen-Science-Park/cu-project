@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { flushSync } from 'react-dom';
 import './AvatarChatOverlay.css';
 import avatarChatMicSvg from './Microphone.svg';
@@ -181,6 +182,7 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
     typing = false,
     showCharacterBackground = false,
 }) => {
+    const { t } = useTranslation();
     const [input, setInput] = useState('');
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const messagesContainerRef = useRef<HTMLDivElement>(null);
@@ -201,13 +203,7 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
     const chatBgUrl = showCharacterBackground
         ? resolveChatBackgroundImage(config.chatBackgroundImage)
         : undefined;
-    const normalizedGreeting = (() => {
-        const text = String(config.greeting || '').trim();
-        if (!text) return 'Welcome to Scandinavium\nHow can I help?';
-        if (/welcome to scandinavium/i.test(text)) return text;
-        if (/how can i help\??/i.test(text)) return `Welcome to Scandinavium\n${text}`;
-        return text;
-    })();
+    const normalizedGreeting = String(config.greeting || '').trim() || t('streaming.welcomeGreeting');
 
     // Seed the greeting into the store if this avatar has no messages yet.
     useEffect(() => {
@@ -222,7 +218,21 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
         }
     }, [externalMessages, normalizedGreeting, config.quickActions, onUserMessage]);
 
-    const messages = externalMessages ?? [];
+    const rawMessages = externalMessages ?? [];
+
+    // Always reflect the current language for the initial greeting and quick actions.
+    // The conversation store keeps the original seeded text, but we override the
+    // first assistant message so a language switch takes effect immediately.
+    const messages = useMemo(() => {
+        if (!rawMessages.length) return rawMessages;
+        const first = rawMessages[0];
+        if (first.role !== 'assistant') return rawMessages;
+        return [
+            { ...first, text: normalizedGreeting, quickActions: config.quickActions },
+            ...rawMessages.slice(1),
+        ];
+    }, [rawMessages, normalizedGreeting, config.quickActions]);
+
     const mountedRef = useRef(false);
 
     const scrollToBottom = (instant: boolean) => {
@@ -517,8 +527,8 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
                     type="button"
                     className="avatar-chat-back-btn"
                     onClick={onBack}
-                    aria-label="Back to search"
-                    title="Back"
+                    aria-label={t('avatar.backToSearch')}
+                    title={t('avatar.back')}
                 >
                     <svg width={18} height={18} viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
                         <path d="M11.25 4.5L6.75 9L11.25 13.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -562,8 +572,8 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
                                                                         ? 'avatar-chat-speaker--playing'
                                                                         : ''
                                                                 }`}
-                                                                title="Listen"
-                                                                aria-label="Listen"
+                                                                title={t('avatar.listen')}
+                                                                aria-label={t('avatar.listen')}
                                                                 aria-pressed={ttsPlayingMessageIndex === i}
                                                                 onClick={() => handleListenClick(m.text, i)}
                                                             >
@@ -667,8 +677,8 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
                                     type="text"
                                     value={input}
                                     onChange={e => setInput(e.target.value)}
-                                    placeholder="Ask me your question"
-                                    aria-label="Ask me your question"
+                                    placeholder={t('avatar.askQuestion')}
+                                    aria-label={t('avatar.askQuestion')}
                                     onKeyDownCapture={e => {
                                         e.nativeEvent?.stopImmediatePropagation?.();
                                         e.stopPropagation();
@@ -683,8 +693,8 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
                                 <button
                                     type="submit"
                                     className="avatar-chat-send-btn"
-                                    title="Send"
-                                    aria-label="Send message"
+                                    title={t('common.send')}
+                                    aria-label={t('avatar.sendMessage')}
                                     onMouseDown={e => {
                                         e.preventDefault();
                                     }}
@@ -707,8 +717,8 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
                         <button
                             type="button"
                             className={`avatar-chat-mic-btn avatar-chat-mic-btn--outside-form${avatarMicRecording ? ' avatar-chat-mic-btn--recording' : ''}${isDarkMode && canSend ? ' avatar-chat-mic-btn--send' : ''}`}
-                            title={isDarkMode && canSend ? 'Send' : 'Voice input'}
-                            aria-label={isDarkMode && canSend ? 'Send message' : 'Voice input'}
+                            title={isDarkMode && canSend ? t('common.send') : t('avatar.voiceInput')}
+                            aria-label={isDarkMode && canSend ? t('avatar.sendMessage') : t('avatar.voiceInput')}
                             aria-pressed={isDarkMode && canSend ? undefined : avatarMicRecording}
                             onClick={(e) => {
                                 e.preventDefault();

@@ -10,6 +10,7 @@
  * its affiliates is strictly prohibited.
  */
 import React, { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { createPortal } from 'react-dom';
 
 import AppStream from './AppStream';
@@ -59,16 +60,10 @@ declare global {
     }
 }
 
-/** Sama sisältö kuin Kit `interactions.json` avatar_red_chat → avatarChat.open */
-const WELCOME_AVATAR_CHAT_CONFIG: AvatarChatConfig = {
-    avatarId: 'red',
+const WELCOME_AVATAR_CHAT_BASE = {
+    avatarId: 'red' as const,
     avatarName: 'Red',
     avatarImage: 'red_image.png',
-    greeting: 'Welcome to Scandinavium\nHow can I help?',
-    quickActions: [
-        { id: 'navigate_help', label: 'How do I navigate' },
-        { id: 'horseshow_info', label: 'Tell me about Gothenburg Horseshow' },
-    ],
     primPath: '/World/Red',
     chatBackgroundImage: 'red.svg',
 };
@@ -81,6 +76,16 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const isViewer = props.isViewer ?? false;
     const [viewerJoined, setViewerJoined] = useState(false);
     const { mode: appMode } = useAppMode();
+    const { t } = useTranslation();
+
+    const WELCOME_AVATAR_CHAT_CONFIG = useMemo<AvatarChatConfig>(() => ({
+        ...WELCOME_AVATAR_CHAT_BASE,
+        greeting: t('streaming.welcomeGreeting'),
+        quickActions: [
+            { id: 'navigate_help', label: t('streaming.quickActionNavigate') },
+            { id: 'horseshow_info', label: t('streaming.quickActionHorseshow') },
+        ],
+    }), [t]);
 
     // ── Stream connection lifecycle ──
     const stream = useStreamConnection(props.userId, props.onStreamFailed, isViewer);
@@ -136,12 +141,23 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
 
     useEffect(() => {
         interactionActions.register('avatarChat.open', (_interactableId: string, payload: any) => {
-            const name = String(payload.avatarName || 'Avatar');
+            const avatarId = String(payload.avatarId || '');
+
+            // For the welcome avatar, use frontend-translated config so the
+            // greeting and quick-action labels respect the active language.
+            if (avatarId === WELCOME_AVATAR_CHAT_BASE.avatarId) {
+                ctrl.setAvatarChatConfig(WELCOME_AVATAR_CHAT_CONFIG);
+                ctrl.setAvatarChatOpen(true);
+                setChatOpenSource('npc');
+                return;
+            }
+
+            const name = String(payload.avatarName || t('streaming.defaultAvatarName'));
             const config: AvatarChatConfig = {
-                avatarId: String(payload.avatarId || ''),
+                avatarId,
                 avatarName: name,
                 avatarImage: payload.avatarImage,
-                greeting: String(payload.greeting || 'Hello!'),
+                greeting: String(payload.greeting || t('streaming.defaultGreeting')),
                 quickActions: Array.isArray(payload.quickActions) ? payload.quickActions : [],
                 primPath: payload.primPath || `/World/${name}`,
                 chatBackgroundImage: payload.chatBackgroundImage,
@@ -151,7 +167,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             setChatOpenSource('npc');
         });
         return () => { interactionActions.unregister('avatarChat.open'); };
-    }, [interactionActions, ctrl.setAvatarChatConfig, ctrl.setAvatarChatOpen]);
+    }, [interactionActions, ctrl.setAvatarChatConfig, ctrl.setAvatarChatOpen, WELCOME_AVATAR_CHAT_CONFIG]);
 
     // ── Avatar agent chat — per-avatar conversation store ──
     const conversation = useConversationStore();
@@ -207,7 +223,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         interactionActions.register('video.open', (_interactableId: string, payload: any) => {
             ctrl.handlePlayVideo({
                 id: String(payload.videoId || payload.id || ''),
-                title: String(payload.title || 'Video'),
+                title: String(payload.title || t('streaming.defaultVideoTitle')),
                 description: payload.description ? String(payload.description) : undefined,
                 source: String(payload.source || ''),
                 durationSeconds: payload.durationSeconds ? Number(payload.durationSeconds) : undefined,
@@ -244,7 +260,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         (cameraType: CameraType) => {
             beginViewTransition({
                 target: cameraType === 'first_person' ? 'firstPerson' : 'birdEye',
-                message: cameraType === 'first_person' ? 'Entering first person\u2026' : 'Switching to overview\u2026',
+                message: cameraType === 'first_person' ? t('streaming.enteringFirstPerson') : t('streaming.switchingOverview'),
                 onFadeOutComplete: () => env.handleCameraChange(cameraType),
             });
         },
@@ -360,7 +376,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 }
             } else if (evt.event_type === 'ai.agent.error') {
                 setAvatarAgentTyping(false);
-                const text = p.text ?? 'Something went wrong. Please try again.';
+                const text = p.text ?? t('streaming.genericError');
                 conversation.addMessage(avatarId, { role: 'assistant', text, isError: true });
             }
         };
@@ -434,10 +450,10 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 backgroundColor: '#1a1a1a', color: '#ffffff',
             }}>
                 <div style={{ fontSize: '14px', color: '#76b900', fontWeight: '600', letterSpacing: '2px', textTransform: 'uppercase', marginBottom: '8px' }}>
-                    Spectator Mode
+                    {t('streaming.spectatorMode')}
                 </div>
                 <div style={{ fontSize: '24px', fontWeight: '500', marginBottom: '32px' }}>
-                    Ready to join the session
+                    {t('streaming.readyToJoin')}
                 </div>
                 <button
                     onClick={() => setViewerJoined(true)}
@@ -449,10 +465,10 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#8dd200')}
                     onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#76b900')}
                 >
-                    Join Session
+                    {t('streaming.joinSession')}
                 </button>
                 <div style={{ fontSize: '13px', color: '#888', marginTop: '16px' }}>
-                    You will be connected as a view-only spectator
+                    {t('streaming.viewOnlyDescription')}
                 </div>
             </div>
         );
@@ -493,7 +509,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 closeSeatPanel();
                 beginViewTransition({
                     target: 'firstPerson',
-                    message: 'Going to stadium entrance…',
+                    message: t('streaming.goingToEntrance'),
                     onFadeOutComplete: () => {
                         sendMessage('teleportToSpawnpoint', {
                             spawnpointName: 'PlayerSpawnPoint_01',
@@ -981,8 +997,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                             ctrl.setAvatarChatOpen(false);
                             setChatOpenSource(null);
                         }}
-                        aria-label="Close chat"
-                        title="Close chat"
+                        aria-label={t('streaming.closeChat')}
+                        title={t('streaming.closeChat')}
                         style={{
                             position: 'fixed',
                             top: 40,
@@ -1069,7 +1085,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             </div>
 
             {isViewer && stream.streamReady && (
-                <div className="viewer-badge">View Only</div>
+                <div className="viewer-badge">{t('streaming.viewOnly')}</div>
             )}
         </div>
     );

@@ -7,30 +7,31 @@ export const THEME_STORAGE_KEY = 'cuThemeMode';
 export const MINUTES_PER_DAY = 24 * 60;
 export const DEFAULT_TIME_OF_DAY_MINUTES = 12 * 60;
 
-export const SEARCH_CHIP_FIND_SEAT = 'Find my seat';
-export const SEARCH_CHIP_FIND_TOILET = 'Find closest toilet';
-export const SEARCH_CHIP_FIND_QUIET = 'Find nearest quiet area';
+export const SEARCH_CHIP_FIND_SEAT = 'search.findSeat';
+export const SEARCH_CHIP_FIND_TOILET = 'search.findToilet';
+export const SEARCH_CHIP_FIND_QUIET = 'search.findQuietArea';
 
 export const SEARCH_SUGGESTION_CHIPS: ReadonlyArray<{
-    label: string;
+    labelKey: string;
     intent: CUControlsSearchChipIntent;
     icon: string;
     comingSoon?: boolean;
 }> = [
-    { label: SEARCH_CHIP_FIND_SEAT, intent: 'seat', icon: searchChipSeatPng },
-    { label: SEARCH_CHIP_FIND_TOILET, intent: 'restroom', icon: searchChipToiletPng, comingSoon: true },
-    { label: SEARCH_CHIP_FIND_QUIET, intent: 'quiet', icon: searchChipQuietPng, comingSoon: true },
+    { labelKey: SEARCH_CHIP_FIND_SEAT, intent: 'seat', icon: searchChipSeatPng },
+    { labelKey: SEARCH_CHIP_FIND_TOILET, intent: 'restroom', icon: searchChipToiletPng, comingSoon: true },
+    { labelKey: SEARCH_CHIP_FIND_QUIET, intent: 'quiet', icon: searchChipQuietPng, comingSoon: true },
 ];
 
 export const SETTINGS_LANGUAGES: ReadonlyArray<{
     id: SettingsLanguageId;
     label: string;
     code: string;
+    i18nCode?: string;
 }> = [
-    { id: 'english', label: 'English', code: 'EN' },
-    { id: 'french', label: 'French', code: 'FR' },
-    { id: 'castellano', label: 'Espanol - Castellano', code: 'ES' },
-    { id: 'svenska', label: 'Svenska', code: 'SV' },
+    { id: 'english', label: 'English', code: 'EN', i18nCode: 'en' },
+    { id: 'french', label: 'Français', code: 'FR', i18nCode: 'fr' },
+    { id: 'castellano', label: 'Español', code: 'ES', i18nCode: 'es' },
+    { id: 'svenska', label: 'Svenska', code: 'SV', i18nCode: 'sv' },
 ];
 
 export function formatClockFromMinutes(totalMinutes: number): string {
@@ -41,14 +42,14 @@ export function formatClockFromMinutes(totalMinutes: number): string {
 }
 
 export function getInitialLightMode(): boolean {
-    if (typeof window === 'undefined') return true;
-    try {
-        const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
-        if (saved === 'light') return true;
-        if (saved === 'dark') return false;
-    } catch {
-        // ignore storage read failures
-    }
+    // To persist theme choice across sessions, uncomment:
+    // if (typeof window !== 'undefined') {
+    //     try {
+    //         const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+    //         if (saved === 'light') return true;
+    //         if (saved === 'dark') return false;
+    //     } catch {}
+    // }
     return true;
 }
 

@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { SettingsSwitchProps } from '../types';
 
 /** OFF/ON segmented toggle */
@@ -10,6 +11,7 @@ const SettingsSwitch: React.FC<SettingsSwitchProps> = ({
     leftContent,
     rightContent,
 }) => {
+    const { t } = useTranslation();
     const rich = Boolean(leftContent ?? rightContent);
     const segClass = rich
         ? 'cu-settings-switch-seg cu-settings-switch-seg--rich'
@@ -26,10 +28,10 @@ const SettingsSwitch: React.FC<SettingsSwitchProps> = ({
         >
             <span className="cu-settings-switch-highlight" aria-hidden="true" />
             <span className={segClass} aria-hidden="true">
-                {leftContent ?? 'OFF'}
+                {leftContent ?? t('common.off')}
             </span>
             <span className={segClass} aria-hidden="true">
-                {rightContent ?? 'ON'}
+                {rightContent ?? t('common.on')}
             </span>
         </button>
     );
