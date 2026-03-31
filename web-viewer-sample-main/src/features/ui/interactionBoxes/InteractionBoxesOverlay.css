@@ -215,10 +215,12 @@ img.ibox-speech-bottom-avatar {
   transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.15s ease;
 }
 
-.ibox-speech-bottom-speaker:hover {
-  background: var(--Dark-Purple, #351a84);
-  border-color: var(--Dark-Purple, #351a84);
-  color: var(--Off-white, #f6f6f6);
+@media (hover: hover) {
+  .ibox-speech-bottom-speaker:hover {
+    background: var(--Dark-Purple, #351a84);
+    border-color: var(--Dark-Purple, #351a84);
+    color: var(--Off-white, #f6f6f6);
+  }
 }
 
 .ibox-speech-bottom-speaker:focus-visible {
@@ -230,7 +232,8 @@ img.ibox-speech-bottom-avatar {
   transform: scale(0.96);
 }
 
-.ibox-speech-bottom-speaker--playing {
+.ibox-speech-bottom-speaker.ibox-speech-bottom-speaker--playing,
+.ibox-speech-bottom-speaker.ibox-speech-bottom-speaker--playing:hover {
   background: var(--Dark-Purple, #351a84);
   border-color: var(--Dark-Purple, #351a84);
   color: var(--Off-white, #f6f6f6);

@@ -46,6 +46,23 @@ export function handleInteractionEvents(event: any, s: EventStateSetters): void 
         return;
     }
 
+    if (event.event_type === 'npcNearestUpdate') {
+        try {
+            const p = event.payload || {};
+            const nearest = p.nearest;
+            if (nearest && typeof nearest === 'object' && nearest.npcConfig) {
+                s.setNearestNpc({
+                    id: String(nearest.id || ''),
+                    npcConfig: nearest.npcConfig,
+                    distanceMeters: Number(nearest.distanceMeters || 0),
+                });
+            } else {
+                s.setNearestNpc(null);
+            }
+        } catch {}
+        return;
+    }
+
     if (event.event_type === 'interactionPointTriggered') {
         try {
             const p = event.payload || {};

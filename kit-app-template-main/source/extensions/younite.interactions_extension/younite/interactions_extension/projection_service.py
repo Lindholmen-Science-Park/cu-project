@@ -114,6 +114,49 @@ class ProjectionService:
         except Exception:
             return None, False
 
+    def is_collider_visible(self, *, prim_path: str, viewport_api, usd_context) -> bool:
+        """Check if any corner of a prim's Collider child cube is in the camera frustum."""
+        try:
+            from pxr import Usd, UsdGeom, Gf
+        except Exception:
+            return False
+        try:
+            stage = usd_context.get_stage() if usd_context else None
+            if not stage:
+                return False
+            collider = stage.GetPrimAtPath(f"{prim_path}/Collider")
+            if not collider or not collider.IsValid():
+                return False
+
+            cache = UsdGeom.XformCache(Usd.TimeCode.Default())
+            l2w = cache.GetLocalToWorldTransform(collider)
+
+            corners = [
+                Gf.Vec3d(x, y, z)
+                for x in (-1.0, 1.0)
+                for y in (-1.0, 1.0)
+                for z in (-1.0, 1.0)
+            ]
+
+            wtndc = getattr(viewport_api, "world_to_ndc", None)
+            if wtndc is None or not hasattr(wtndc, "Transform"):
+                return False
+
+            for local_pt in corners:
+                world_pt = l2w.Transform(local_pt)
+                in_front = self._is_in_front_of_camera(
+                    (float(world_pt[0]), float(world_pt[1]), float(world_pt[2])),
+                    viewport_api, usd_context,
+                )
+                if in_front is False:
+                    continue
+                v = wtndc.Transform(world_pt)
+                if abs(float(v[0])) <= 1.0 and abs(float(v[1])) <= 1.0:
+                    return True
+        except Exception:
+            pass
+        return False
+
     @staticmethod
     def get_anchor_world(stage, prim_path: str) -> Optional[Tuple[float, float, float]]:
         try:

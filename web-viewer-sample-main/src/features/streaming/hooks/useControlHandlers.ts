@@ -5,6 +5,12 @@ import { UiInteractionBoxesUpdate } from '../../ui/interactionBoxes/InteractionB
 import { AvatarChatConfig } from '../../ui/avatarChat/AvatarChatOverlay';
 import { VideoConfig } from '../../ui/videoPlayer/VideoPlayerOverlay';
 
+export interface NearestNpcInfo {
+    id: string;
+    npcConfig: AvatarChatConfig & { greeting_sv?: string; greeting_fr?: string; greeting_es?: string; [key: string]: any };
+    distanceMeters: number;
+}
+
 export function useControlHandlers() {
     const [controlMode, setControlMode] = useState<ControlMode>('pointClick');
     const [markerPlacementEnabled, setMarkerPlacementEnabled] = useState(false);
@@ -30,6 +36,7 @@ export function useControlHandlers() {
     const [videoList, setVideoList] = useState<VideoConfig[]>([]);
     const [cameraPlacementEnabled, setCameraPlacementEnabled] = useState(false);
     const [nextClickPlacesCamera, setNextClickPlacesCamera] = useState(false);
+    const [nearestNpc, setNearestNpc] = useState<NearestNpcInfo | null>(null);
 
     const [usdEditMode, setUsdEditMode] = useState(false);
     const [usdEditSubMode, setUsdEditSubMode] = useState<'transform' | 'vertices' | 'markers'>('transform');
@@ -317,6 +324,7 @@ export function useControlHandlers() {
         videoPlayerConfig, setVideoPlayerConfig,
         videoList, setVideoList,
         cameraPlacementEnabled, nextClickPlacesCamera,
+        nearestNpc, setNearestNpc,
         usdEditMode, usdEditSubMode, usdEditPhase, setUsdEditPhase,
         selectedVertexInfo, setSelectedVertexInfo,
         editingMeshPath, setEditingMeshPath,

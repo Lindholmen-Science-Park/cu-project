@@ -266,7 +266,7 @@ export const InteractionBoxesOverlay: React.FC<{
     const plain = String(text || '').replace(/\s*\n+\s*/g, ' ').trim();
     if (!plain) return;
 
-    if (ttsPlayingCardKey === cardKey && (synth.speaking || synth.pending)) {
+    if (ttsPlayingCardKey === cardKey) {
       try { synth.cancel(); } catch {}
       setTtsPlayingCardKey(null);
       return;

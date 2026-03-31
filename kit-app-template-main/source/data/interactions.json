@@ -159,106 +159,26 @@
       ]
     },
     {
-      "id": "avatar_red_welcome",
-      "label": "Red",
+      "id": "avatar_red",
       "interactionType": "npc",
-      "category": "interactive",
       "scene": ["main_scene", "main_scene_light"],
       "position": { "type": "xform", "primName": "Red", "positionOffset": [0, 170, 0] },
-      "trigger": { "type": "proximity", "radiusMeters": 10, "activation": "always" },
-      "behaviors": [
-        {
-          "type": "projectable",
-          "ui": {
-            "title": "Welcome to Scandinavium!",
-            "title_sv": "Välkommen till Scandinavium!",
-            "title_fr": "Bienvenue au Scandinavium !",
-            "title_es": "¡Bienvenido al Scandinavium!",
-            "style": "interactivePointer",
-            "avatarImage": "red_image.png",
-            "action": "avatarChat.open",
-            "actionPayload": {
-              "avatarId": "red",
-              "avatarName": "Red",
-              "avatarImage": "red_image.png",
-              "chatBackgroundImage": "red.svg",
-              "greeting": "Welcome to Scandinavium\nHow can I help?",
-              "quickActions": [
-                { "id": "navigate_help", "label": "How do I navigate" },
-                { "id": "horseshow_info", "label": "Tell me about Gothenburg Horseshow" }
-              ]
-            }
-          }
-        }
-      ]
-    },
-    {
-      "id": "avatar_red_welcome_bubble",
-      "label": "Red Welcome Bubble",
-      "interactionType": "npc",
-      "category": "interactive",
-      "scene": ["main_scene", "main_scene_light"],
-      "position": { "type": "xform", "primName": "Red", "positionOffset": [0, 170, 0] },
-      "trigger": { "type": "proximity", "radiusMeters": 10, "activation": "always" },
-      "behaviors": [
-        {
-          "type": "projectable",
-          "ui": {
-            "title": "Welcome to Scandinavium\nHow can I help?",
-            "title_sv": "Välkommen till Scandinavium\nHur kan jag hjälpa?",
-            "title_fr": "Bienvenue au Scandinavium\nComment puis-je vous aider ?",
-            "title_es": "Bienvenido al Scandinavium\n¿Cómo puedo ayudarte?",
-            "style": "speechBubbleBottom",
-            "avatarImage": "red_image.png",
-            "action": "avatarChat.open",
-            "actionPayload": {
-              "avatarId": "red",
-              "avatarName": "Red",
-              "avatarImage": "red_image.png",
-              "chatBackgroundImage": "red.svg",
-              "greeting": "Welcome to Scandinavium\nHow can I help?",
-              "quickActions": [
-                { "id": "navigate_help", "label": "How do I navigate" },
-                { "id": "horseshow_info", "label": "Tell me about Gothenburg Horseshow" }
-              ]
-            }
-          }
-        }
-      ]
-    },
-    {
-      "id": "avatar_red_chat",
-      "label": "Red Chat",
-      "interactionType": "npc",
-      "category": "interactive",
-      "scene": ["main_scene", "main_scene_light"],
-      "position": { "type": "xform", "primName": "Red" },
-      "trigger": { "type": "click", "activation": "always" },
+      "trigger": { "type": "proximity", "radiusMeters": 4, "activation": "always" },
       "approach": { "distanceMeters": 3.0 },
-      "behaviors": [
-        {
-          "type": "action",
-          "actions": {
-            "onClick": [
-              {
-                "target": "web",
-                "action": "avatarChat.open",
-                "payload": {
-                  "avatarId": "red",
-                  "avatarName": "Red",
-                  "avatarImage": "red_image.png",
-                  "chatBackgroundImage": "red.svg",
-                  "greeting": "Welcome to Scandinavium\nHow can I help?",
-                  "quickActions": [
-                    { "id": "navigate_help", "label": "How do I navigate" },
-                    { "id": "horseshow_info", "label": "Tell me about Gothenburg Horseshow" }
-                  ]
-                }
-              }
-            ]
-          }
-        }
-      ]
+      "npcConfig": {
+        "avatarId": "red",
+        "avatarName": "Red",
+        "avatarImage": "red_image.png",
+        "chatBackgroundImage": "red.svg",
+        "greeting": "Welcome to Scandinavium\nHow can I help?",
+        "greeting_sv": "Välkommen till Scandinavium\nHur kan jag hjälpa?",
+        "greeting_fr": "Bienvenue au Scandinavium\nComment puis-je vous aider ?",
+        "greeting_es": "Bienvenido al Scandinavium\n¿Cómo puedo ayudarte?",
+        "quickActions": [
+          { "id": "navigate_help", "label": "How do I navigate" },
+          { "id": "horseshow_info", "label": "Tell me about Gothenburg Horseshow" }
+        ]
+      }
     },
     {
       "id": "video_trigger_01_card",
