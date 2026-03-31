@@ -50,11 +50,10 @@
 }
 
 .onboarding-avatar-img {
-    width: calc(100% + 40px);
-    height: calc(100% + 40px);
-    margin: -20px;
-    object-fit: cover;
-    object-position: center bottom;
+    width: 100%;
+    height: 91%;
+    object-fit: contain;
+    object-position: bottom center;
     user-select: none;
     pointer-events: none;
     filter: drop-shadow(0 8px 32px rgba(0, 0, 0, 0.3));
@@ -75,7 +74,6 @@
     gap: 16px;
     width: 100%;
     min-height: 301px;
-    max-height: 70vh;
     box-sizing: border-box;
     padding: 40px 24px 40px;
     border-radius: 32px 32px 0 0;
@@ -83,7 +81,22 @@
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
     box-shadow: 0 -3px 15px rgba(0, 0, 0, 0.15);
-    transition: min-height 0.3s ease;
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+    .onboarding-panel {
+        min-height: 180px;
+        max-height: 55vh;
+        padding: 20px 24px 12px;
+    }
+}
+
+@media (orientation: landscape) and (min-height: 501px) {
+    .onboarding-panel {
+        min-height: 240px;
+        max-height: 60vh;
+        padding: 28px 24px 20px;
+    }
 }
 
 .onboarding-panel-content {
@@ -93,7 +106,10 @@
     gap: 16px;
     flex: 1 1 auto;
     width: 100%;
-    overflow: visible;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    padding-bottom: 8px;
 }
 
 /* ── Typography ── */
