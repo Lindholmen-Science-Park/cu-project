@@ -1,6 +1,16 @@
+import math
+
 MIN_RESOLUTION = (640, 360)
 MAX_RESOLUTION = (1920, 1440)
 WIDTH_ALIGNMENT = 32
+
+# Maximum vertical FOV (degrees) allowed in portrait orientation.
+# The camera's aperture is narrowed on the session layer so the scene
+# looks natural instead of fish-eye.  Landscape is unaffected.
+MAX_VFOV_DEG = 55.0
+
+_DEFAULT_H_APERTURE = 20.955   # USD Camera schema default (mm)
+_DEFAULT_V_APERTURE = 15.2908
 
 
 def _clamp_even(value: float, min_value: int, max_value: int) -> int:
@@ -16,11 +26,14 @@ def _clamp_width_aligned(value: float, min_value: int, max_value: int) -> int:
 
 
 class ResolutionService:
-    """Handles runtime resolution change requests."""
+    """Handles runtime resolution change requests and portrait FOV capping."""
 
     def __init__(self, *, settings):
         self._settings = settings
         self._subs = []
+        self._render_width = 0
+        self._render_height = 0
+        self._cam_originals: dict[str, tuple[float, float, float]] = {}
 
     def start(self):
         try:
@@ -48,11 +61,19 @@ class ResolutionService:
                     pass
 
             _observe("changeResolutionRequest", self._on_change_resolution_request)
+            _observe("younite.camera.viewTypeChanged", self._on_camera_changed)
+            _observe("fixedCameraStatus", self._on_camera_changed)
+            _observe("scene.loaded", self._on_camera_changed)
         except Exception:
             pass
 
     def stop(self):
         self._subs.clear()
+        self._cam_originals.clear()
+
+    def _on_camera_changed(self, _event):
+        """Re-apply portrait FOV cap when the active camera or scene changes."""
+        self._adjust_portrait_fov()
 
     def _on_change_resolution_request(self, event):
         """
@@ -66,10 +87,6 @@ class ResolutionService:
             width = float(payload.get("width", 0))
             height = float(payload.get("height", 0))
             if width <= 0 or height <= 0:
-                try:
-                    print(f"[resolution] ignored invalid size: {width}x{height}")
-                except Exception:
-                    pass
                 return
 
             target_width = _clamp_width_aligned(width, MIN_RESOLUTION[0], MAX_RESOLUTION[0])
@@ -82,6 +99,10 @@ class ResolutionService:
                 self._settings.set("/app/renderer/resolution/height", int(target_height))
             except Exception:
                 pass
+
+            self._render_width = int(target_width)
+            self._render_height = int(target_height)
+            self._adjust_portrait_fov()
 
             try:
                 import carb.eventdispatcher as _ed
@@ -103,5 +124,79 @@ class ResolutionService:
                     "changeResolutionConfirmation",
                     {"result": "error", "error": "failed to change resolution"},
                 )
+            except Exception:
+                pass
+
+    # ------------------------------------------------------------------
+    # Portrait FOV cap — narrow aperture on session layer
+    # ------------------------------------------------------------------
+
+    def _adjust_portrait_fov(self):
+        """Narrow the active camera's aperture on the session layer to cap
+        vertical FOV at MAX_VFOV_DEG when the render target is portrait.
+        Clears the overrides for landscape so the original values apply.
+        """
+        try:
+            w, h = self._render_width, self._render_height
+            if w <= 0 or h <= 0:
+                return
+
+            import omni.usd
+            from pxr import UsdGeom, Usd
+            from omni.kit.viewport.utility import get_active_viewport
+
+            viewport = get_active_viewport()
+            if not viewport:
+                return
+            cam_path = str(viewport.camera_path)
+            stage = omni.usd.get_context().get_stage()
+            if not stage:
+                return
+            cam_prim = stage.GetPrimAtPath(cam_path)
+            if not cam_prim or not cam_prim.IsValid():
+                return
+            camera = UsdGeom.Camera(cam_prim)
+
+            if cam_path not in self._cam_originals:
+                self._cam_originals[cam_path] = (
+                    float(camera.GetFocalLengthAttr().Get() or 18.0),
+                    float(camera.GetHorizontalApertureAttr().Get() or _DEFAULT_H_APERTURE),
+                    float(camera.GetVerticalApertureAttr().Get() or _DEFAULT_V_APERTURE),
+                )
+            orig_focal, orig_h_ap, _orig_v_ap = self._cam_originals[cam_path]
+
+            session = stage.GetSessionLayer()
+
+            if h <= w:
+                with Usd.EditContext(stage, Usd.EditTarget(session)):
+                    camera.GetHorizontalApertureAttr().Clear()
+                    camera.GetVerticalApertureAttr().Clear()
+                return
+
+            half_hfov = math.atan(orig_h_ap / (2.0 * orig_focal))
+            vfov_deg = math.degrees(2.0 * math.atan(math.tan(half_hfov) * float(h) / float(w)))
+
+            if vfov_deg <= MAX_VFOV_DEG:
+                with Usd.EditContext(stage, Usd.EditTarget(session)):
+                    camera.GetHorizontalApertureAttr().Clear()
+                    camera.GetVerticalApertureAttr().Clear()
+                return
+
+            max_half_vfov = math.radians(MAX_VFOV_DEG / 2.0)
+            aspect = float(w) / float(h)
+            new_v_ap = 2.0 * orig_focal * math.tan(max_half_vfov)
+            new_h_ap = new_v_ap * aspect
+
+            with Usd.EditContext(stage, Usd.EditTarget(session)):
+                camera.GetHorizontalApertureAttr().Set(float(new_h_ap))
+                camera.GetVerticalApertureAttr().Set(float(new_v_ap))
+
+            print(
+                f"[resolution] portrait FOV cap: h_ap {orig_h_ap:.1f}->{new_h_ap:.1f}, "
+                f"vFOV {vfov_deg:.0f}->{MAX_VFOV_DEG}"
+            )
+        except Exception as e:
+            try:
+                print(f"[resolution] FOV adjust failed: {e}")
             except Exception:
                 pass

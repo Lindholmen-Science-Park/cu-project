@@ -56,7 +56,30 @@ Converts viewport dimensions to encoder-safe values:
 - Width: 32-aligned (NVENC macroblock constraint)
 - Height: 16-aligned (avoids FrameGrabFailed on certain heights like 1384, 1386)
 - Clamped to 640×360 – 1920×1440
-- Preserves aspect ratio
+- Preserves the viewport's **true** aspect ratio (no cropping, no bars)
+
+## Portrait FOV cap (dynamic aperture)
+
+In portrait orientation the true aspect ratio is preserved in the render buffer but the vertical FOV would become extreme (~103° for a typical phone) — producing a fish-eye look. The `ResolutionService` on Kit narrows the camera's `horizontalAperture` and `verticalAperture` on the **session layer** to cap vertical FOV at `MAX_VFOV_DEG` (default 55°). `focalLength` is never modified — this preserves perspective characteristics and avoids conflicts with `camera_placement_extension` lens controls.
+
+**How it works:**
+1. `ResolutionService._adjust_portrait_fov()` is called on `changeResolutionRequest`, `scene.loaded`, `younite.camera.viewTypeChanged`, and `fixedCameraStatus`.
+2. It reads the active viewport camera's original `focalLength` and `horizontalAperture` (cached per camera path on first access).
+3. If the render target is portrait and vFOV > `MAX_VFOV_DEG`, it sets narrowed `horizontalAperture` and `verticalAperture` on the session layer (camera native aspect matches render target — no conform policy issues). In landscape, the overrides are cleared.
+
+**Key math** (in `resolution_service.py`):
+```
+new_v_ap = 2 × focalLength × tan(MAX_VFOV / 2)
+new_h_ap = new_v_ap × (W / H)
+```
+
+**Result for a typical phone (375×812, first-person camera 18mm focal):**
+- Landscape 16:9: hFOV ≈ 60°, vFOV ≈ 36° — no adjustment
+- Portrait 9:21.6: vFOV capped from 103° → 55°, hFOV narrows from 60° → 27°
+
+**Timing**: The `changeResolutionRequest` fires before the camera exists during startup, so `_adjust_portrait_fov` silently returns. The `scene.loaded` listener ensures the cap is applied once the camera is ready.
+
+**Interaction with other services**: `viewport_api.world_to_ndc` (used by `ProjectionService`) automatically reflects the session-layer aperture, so overlay positioning stays correct.
 
 ## Connection flow
 

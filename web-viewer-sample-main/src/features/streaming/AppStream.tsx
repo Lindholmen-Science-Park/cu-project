@@ -121,6 +121,10 @@ const RESIZE_RECONNECT_COOLDOWN_MS = 8000;
 // Width is 32-aligned, height is 16-aligned — satisfies NVENC macroblock constraints.
 // Certain heights (e.g. 1384, 1386) cause FrameGrabFailed on NVIDIA encoders;
 // 16-alignment avoids these values while keeping the aspect ratio nearly identical.
+//
+// Portrait renders keep the true aspect ratio (no crop, no bars). The Kit-side
+// ResolutionService adjusts the camera's horizontal aperture to cap vertical FOV,
+// preventing the fish-eye distortion that would otherwise occur with a tall render.
 const getAlignedResolution = (vpWidth: number, vpHeight: number): { width: number; height: number } => {
     const MIN_W = 640;
     const MAX_W = 1920;

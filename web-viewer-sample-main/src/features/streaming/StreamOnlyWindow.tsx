@@ -187,6 +187,12 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         };
     }, [ctrl.avatarChatOpen, chatOpenSource, ctrl.avatarChatConfig?.primPath, stream.streamReady]);
 
+    useEffect(() => {
+        if (!stream.streamReady || !ctrl.avatarChatOpen) return;
+        sendMessage('npcMarkers.hide', {});
+        return () => { sendMessage('npcMarkers.show', {}); };
+    }, [ctrl.avatarChatOpen, stream.streamReady]);
+
     // Tracks whether we sent from search in the current search-open session
     const [sentFromSearchView, setSentFromSearchView] = useState(false);
 
