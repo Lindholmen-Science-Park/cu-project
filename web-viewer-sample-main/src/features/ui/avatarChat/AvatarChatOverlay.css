@@ -114,11 +114,11 @@
 }
 
 .avatar-chat-panel {
-  align-self: flex-start;
+  align-self: center;
   position: relative;
   width: 100%;
   max-width: min(390px, var(--page-max-width-gutter));
-  margin-left: var(--page-edge-left);
+  margin-left: auto;
   margin-right: auto;
   display: flex;
   flex-direction: column;

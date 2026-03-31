@@ -111,6 +111,7 @@
   transform: none;
   z-index: 905;
   display: flex;
+  justify-content: center;
   align-items: flex-end;
   gap: 6px;
   width: auto;
