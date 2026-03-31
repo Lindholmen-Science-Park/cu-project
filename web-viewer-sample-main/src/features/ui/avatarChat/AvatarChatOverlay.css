@@ -130,24 +130,44 @@
   box-sizing: border-box;
 }
 
+.avatar-chat-panel--with-character {
+  padding-top: max(180px, 25vh);
+}
+
+@media (max-height: 600px) {
+  .avatar-chat-panel--with-character {
+    padding-top: max(80px, 12vh);
+  }
+}
+
 .avatar-chat-close-btn {
-  position: absolute;
-  top: 10px;
+  position: fixed;
+  top: 40px;
   right: var(--page-edge-right);
-  width: 28px;
-  height: 28px;
+  width: 40px;
+  height: 40px;
   border: none;
-  border-radius: 999px;
+  border-radius: 50%;
   background: rgba(246, 246, 246, 0.92);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  z-index: 3;
+  z-index: 2010;
+  box-shadow: 0 1px 6px 0 rgba(0, 0, 0, 0.3);
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s ease, transform 0.1s ease;
 }
 
 .avatar-chat-close-btn:hover {
   background: rgba(246, 246, 246, 1);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  transform: scale(1.05);
+}
+
+.avatar-chat-close-btn:active {
+  transform: scale(0.93);
 }
 
 .avatar-chat-close-btn:focus-visible {
@@ -156,10 +176,11 @@
 }
 
 .avatar-chat-close-icon {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   display: block;
   pointer-events: none;
+  user-select: none;
 }
 
 /* ── Chat messages area ── */
@@ -228,6 +249,7 @@
 .avatar-chat-msg.assistant .avatar-chat-msg-body {
   flex: 1 1 auto;
   min-width: 0;
+  margin-right: clamp(24px, 10vw, 48px);
 }
 
 .avatar-chat-msg.user .avatar-chat-msg-body {
@@ -447,7 +469,7 @@ p.avatar-chat-bubble-text {
   background: #ffffff;
   color: #312e81;
   font-family: Lexend, system-ui, sans-serif;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   transition:

@@ -993,27 +993,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     </>
                 )}
 
-                {/* Avatar chat open: replace menu controls with single close button (hidden when opened from search — back arrow handles that) */}
-                {!seatArrivalCelebrationVisible && ctrl.avatarChatOpen && stream.streamReady && chatOpenSource !== 'search' && (
-                    <button
-                        type="button"
-                        className="cu-controls-menu-x"
-                        onClick={() => {
-                            ctrl.setAvatarChatOpen(false);
-                            setChatOpenSource(null);
-                        }}
-                        aria-label={t('streaming.closeChat')}
-                        title={t('streaming.closeChat')}
-                        style={{
-                            position: 'fixed',
-                            top: 40,
-                            right: 28,
-                            zIndex: 2010,
-                        }}
-                    >
-                        <span className="cu-controls-menu-x-char" aria-hidden="true">×</span>
-                    </button>
-                )}
+                {/* Close button for avatar chat is now rendered inside AvatarChatOverlay */}
 
                 {/* Stream renderer */}
                 <AppStream

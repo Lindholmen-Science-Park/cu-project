@@ -4,6 +4,7 @@ import { flushSync } from 'react-dom';
 import './AvatarChatOverlay.css';
 import avatarChatMicSvg from './Microphone.svg';
 import avatarChatSendDarkSvg from './Send-dark.svg';
+import avatarChatCloseSvg from './X.svg';
 import redAvatarImageUrl from '@kit-avatars/red_image.png';
 
 const avatarModules: Record<string, string> = {};
@@ -529,6 +530,22 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
                     </svg>
                 </button>
             )}
+            {!onBack && (
+                <button
+                    type="button"
+                    className="avatar-chat-close-btn"
+                    onClick={onClose}
+                    aria-label={t('common.close')}
+                    title={t('common.close')}
+                >
+                    <img
+                        src={avatarChatCloseSvg}
+                        alt=""
+                        className="avatar-chat-close-icon"
+                        draggable={false}
+                    />
+                </button>
+            )}
             <div className={`avatar-chat-container${hideBackdrop ? ' avatar-chat-container--above-controls' : ''}`} onClick={handleBackdropClick}>
                 <div
                     ref={sheetRef}
@@ -538,7 +555,7 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
                     onKeyDown={e => e.stopPropagation()}
                     onKeyUp={e => e.stopPropagation()}
                 >
-                    <div className="avatar-chat-panel">
+                    <div className={`avatar-chat-panel${showCharacterBackground ? ' avatar-chat-panel--with-character' : ''}`}>
                         <div ref={messagesContainerRef} className="avatar-chat-messages">
                             <div className="avatar-chat-messages-spacer" />
                             {messages.map((m, i) => (
