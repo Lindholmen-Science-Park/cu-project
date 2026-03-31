@@ -1,4 +1,4 @@
-"""Create seats_lookup.json for ALL seats (not filtered by availability).
+"""Create seats_lookup.json for ALL navigable seats (not filtered by availability).
 
 Reads the full seat list from extracted_seats_with_rows.json (and any event
 seat files like extracted_event_seats.json) plus the world transform from the
@@ -7,6 +7,8 @@ This ensures the lookup always contains every seat so the Kit extension can
 distinguish "not found" from "not available" at runtime.
 
 Wheelchair spots are included (they share the same parent transform).
+Companion (MEDFÖLJARE) seats are excluded — they are visual-only and not
+navigable.
 
 Requires: pxr (OpenUSD)
 """
@@ -59,10 +61,13 @@ def main():
     xformable = UsdGeom.Xformable(prim)
     world_mtx = xformable.ComputeLocalToWorldTransform(Usd.TimeCode.Default())
 
-    print("Building world-space lookup...")
+    navigable = [s for s in seats if s.get("tier") != "companion"]
+    skipped = len(seats) - len(navigable)
+    print(f"Building world-space lookup ({len(navigable)} navigable, "
+          f"{skipped} companion excluded)...")
 
     lookup = {}
-    for s in seats:
+    for s in navigable:
         local_pos = Gf.Vec3d(s["x"], s["y"], s.get("z", 0.0))
         world_pos = world_mtx.Transform(local_pos)
         lookup[s["id"]] = [round(world_pos[0], 1),

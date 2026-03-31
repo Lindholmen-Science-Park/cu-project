@@ -385,9 +385,12 @@ def main():
         all_seats = json.load(f)
     print(f"  {len(all_seats)} total seats")
 
-    chair_seats = [s for s in all_seats if s.get("tier") != "wheelchair"]
+    chair_seats = [s for s in all_seats
+                   if s.get("tier") not in ("wheelchair", "companion")]
     wc_seats = [s for s in all_seats if s.get("tier") == "wheelchair"]
-    print(f"  {len(chair_seats)} chairs + {len(wc_seats)} wheelchair spots")
+    comp_seats = [s for s in all_seats if s.get("tier") == "companion"]
+    print(f"  {len(chair_seats)} chairs + {len(wc_seats)} wheelchair spots"
+          f" + {len(comp_seats)} companion seats")
 
     # ── Generate availability files ──
     # Wheelchair spots are always available in every variant.
@@ -466,6 +469,9 @@ def main():
     instancer_prim = instancer.GetPrim()
     vset = instancer_prim.GetVariantSets().AddVariantSet("seating")
 
+    comp_pos, comp_ori, comp_scl, comp_idx, comp_ids = \
+        build_instance_arrays(comp_seats) if comp_seats else ([], [], [], [], [])
+
     for vname, avail_file in variant_specs:
         if avail_file:
             with open(avail_file) as f:
@@ -475,10 +481,15 @@ def main():
             seats = chair_seats
 
         pos, ori, scl, idx, ids = build_instance_arrays(seats)
+        pos += comp_pos
+        ori += comp_ori
+        scl += comp_scl
+        idx += comp_idx
+        ids += comp_ids
         n_upper = sum(1 for i in idx if i == 0)
         n_lower = sum(1 for i in idx if i == 1)
-        print(f"  Variant '{vname}': {len(seats)} chairs "
-              f"(upper/red={n_upper}, lower/white={n_lower})")
+        print(f"  Variant '{vname}': {len(seats)} chairs + {len(comp_seats)} "
+              f"companion (upper/red={n_upper}, lower/white={n_lower})")
 
         vset.AddVariant(vname)
         vset.SetVariantSelection(vname)
@@ -491,15 +502,27 @@ def main():
         print(f"\nLoading event seats from {os.path.basename(EVENT_SEATS_JSON)}...")
         with open(EVENT_SEATS_JSON, encoding="utf-8") as f:
             event_all = json.load(f)
-        event_chairs = [s for s in event_all if s.get("tier") != "wheelchair"]
+        event_chairs = [s for s in event_all
+                        if s.get("tier") not in ("wheelchair", "companion")]
         event_wc = [s for s in event_all if s.get("tier") == "wheelchair"]
-        print(f"  {len(event_chairs)} chairs + {len(event_wc)} wheelchair spots")
+        event_comp = [s for s in event_all if s.get("tier") == "companion"]
+        print(f"  {len(event_chairs)} chairs + {len(event_wc)} wheelchair spots"
+              f" + {len(event_comp)} companion seats")
+
+        ev_comp_pos, ev_comp_ori, ev_comp_scl, ev_comp_idx, ev_comp_ids = \
+            build_instance_arrays(event_comp) if event_comp else ([], [], [], [], [])
 
         vname = "event_playstation_c"
         pos, ori, scl, idx, ids = build_instance_arrays(event_chairs)
+        pos += ev_comp_pos
+        ori += ev_comp_ori
+        scl += ev_comp_scl
+        idx += ev_comp_idx
+        ids += ev_comp_ids
         n_upper = sum(1 for i in idx if i == 0)
         n_lower = sum(1 for i in idx if i == 1)
-        print(f"  Variant '{vname}': {len(event_chairs)} chairs "
+        print(f"  Variant '{vname}': {len(event_chairs)} chairs + "
+              f"{len(event_comp)} companion "
               f"(upper/red={n_upper}, lower/white={n_lower})")
 
         vset.AddVariant(vname)
@@ -543,6 +566,7 @@ def main():
     print(f"  Prototypes: 3 (ChairRed + ChairWhite + ChairHighlight)")
     print(f"  Variants: {[v[0] for v in variant_specs]}")
     print(f"  Wheelchair spots: {len(wc_seats)}")
+    print(f"  Companion seats: {len(comp_seats)} (visual only, all variants)")
 
 
 if __name__ == "__main__":

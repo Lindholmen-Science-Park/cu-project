@@ -143,11 +143,13 @@ def estimate_center(seats, sign, max_pairs=3000, max_dist=400000):
 # ---------------------------------------------------------------------------
 
 def parse_dxf(dxf_path):
-    """Parse seats, row labels, wheelchair, section letters, and divider lines."""
+    """Parse seats, row labels, wheelchair, section letters, divider lines,
+    and companion (MEDFÖLJARE) seat polylines."""
     doc = ezdxf.readfile(dxf_path)
     msp = doc.modelspace()
 
     seats, row_labels, wheelchair = [], [], []
+    companion_polys = []
     section_letters = {}
 
     for e in msp.query("TEXT"):
@@ -171,7 +173,8 @@ def parse_dxf(dxf_path):
     # Parse SEKTIONER radial divider lines
     divider_lines = []
     for e in msp:
-        if e.dxf.layer.strip() == "SEKTIONER" and e.dxftype() == "LINE":
+        layer = e.dxf.layer.strip()
+        if layer == "SEKTIONER" and e.dxftype() == "LINE":
             sx, sy = e.dxf.start.x, e.dxf.start.y
             ex, ey = e.dxf.end.x, e.dxf.end.y
             length = math.hypot(ex - sx, ey - sy)
@@ -179,7 +182,22 @@ def parse_dxf(dxf_path):
                 divider_lines.append(dict(sx=sx, sy=sy, ex=ex, ey=ey,
                                          length=length))
 
-    return seats, row_labels, wheelchair, section_letters, divider_lines
+        # Companion (MEDFÖLJARE) seats — LWPOLYLINE rectangles on
+        # "*-STOLAR MEDFÖLJARE" layers, representing helper seats
+        # behind wheelchair positions.
+        if ("STOLAR" in layer and "MEDF" in layer.upper()
+                and e.dxftype() == "LWPOLYLINE"):
+            pts = list(e.get_points(format="xy"))
+            if len(pts) >= 3:
+                cx = sum(p[0] for p in pts) / len(pts)
+                cy = sum(p[1] for p in pts) / len(pts)
+                sec = layer.split("-")[0] if "-" in layer else None
+                if sec:
+                    companion_polys.append(dict(
+                        section=sec, x=cx, y=cy, handle=e.dxf.handle))
+
+    return (seats, row_labels, wheelchair, section_letters, divider_lines,
+            companion_polys)
 
 
 # ---------------------------------------------------------------------------
@@ -610,10 +628,37 @@ def assign_tele_sections_from_boundaries(tele_seats, section_order,
 # Main
 # ---------------------------------------------------------------------------
 
+def resolve_companion_seats(companion_polys, all_seat_texts):
+    """Assign rotations to companion (MEDFÖLJARE) seats from the nearest
+    regular seat text entity.  Returns a list of seat records with
+    tier='companion' and sequential numbering per section."""
+    results = []
+    section_counters = defaultdict(int)
+    for cp in companion_polys:
+        best_dist = float("inf")
+        best_rot = 0.0
+        for s in all_seat_texts:
+            d = math.hypot(s["x"] - cp["x"], s["y"] - cp["y"])
+            if d < best_dist:
+                best_dist = d
+                best_rot = s["rotation"]
+        section_counters[cp["section"]] += 1
+        n = section_counters[cp["section"]]
+        results.append(dict(
+            id=f"{cp['section']}-COMP-{n}",
+            section=cp["section"],
+            row="COMP", seat_number=str(n),
+            tier="companion",
+            x=round(cp["x"], 2), y=round(cp["y"], 2),
+            rotation=round(best_rot, 2),
+            handle=cp.get("handle", "")))
+    return results
+
+
 def main():
     print(f"Reading DXF: {DXF_PATH}")
-    seats, row_labels, wheelchair, section_letters, divider_lines = \
-        parse_dxf(DXF_PATH)
+    seats, row_labels, wheelchair, section_letters, divider_lines, \
+        companion_polys = parse_dxf(DXF_PATH)
 
     with open(OVERRIDES_PATH, encoding="utf-8") as f:
         section_overrides = {k: v for k, v in json.load(f).items()
@@ -625,7 +670,7 @@ def main():
     gcx = float(np.mean([s["x"] for s in seats]))
     gcy = float(np.mean([s["y"] for s in seats]))
     print(f"  Seats: {len(seats)},  Row labels: {len(row_labels)},  "
-          f"Wheelchair: {len(wheelchair)}")
+          f"Wheelchair: {len(wheelchair)},  Companion: {len(companion_polys)}")
     print(f"  Arena centroid: ({gcx:.0f}, {gcy:.0f})")
     print(f"  TELE sections: {tele_sections}")
     print(f"  Section letters: {sorted(section_letters.keys())}")
@@ -903,7 +948,9 @@ def main():
         tier="wheelchair", x=round(ws["x"], 2), y=round(ws["y"], 2),
         rotation=round(ws["rotation"], 2)) for ws in wheelchair]
 
-    results = tele_results + upper_results + wc_results
+    comp_results = resolve_companion_seats(companion_polys, seats)
+
+    results = tele_results + upper_results + wc_results + comp_results
 
     # Summary
     total_seats = len(tele_results) + len(upper_results)
@@ -916,6 +963,7 @@ def main():
     print(f"  TELE seats:  {len(tele_results)}")
     print(f"  Upper seats: {len(upper_results)}")
     print(f"  Wheelchair:  {len(wc_results)}")
+    print(f"  Companion:   {len(comp_results)}")
     print(f"  Total:       {len(results)}")
     print(f"  Unique IDs:  {len(unique_ids)}")
 
