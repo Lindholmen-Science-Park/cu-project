@@ -51,6 +51,7 @@ import VideoPlayerOverlay from '../ui/videoPlayer/VideoPlayerOverlay';
 import CUControls from '../cu/CUControls';
 import UsdEditPanel from '../ui/UsdEditPanel';
 import { useAppMode } from '../../context/AppModeContext';
+import OnboardingOverlay from '../onboarding/OnboardingOverlay';
 
 declare global {
     interface Window {
@@ -92,6 +93,10 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
 
     // ── Control mode, markers, incidents, people, NPCs ──
     const ctrl = useControlHandlers();
+
+    // ── Onboarding intro ──
+    const [onboardingVisible, setOnboardingVisible] = useState(true);
+    const handleOnboardingDone = useCallback(() => setOnboardingVisible(false), []);
 
     // ── Invert touch look (mobile-natural scrolling) ──
     const [invertTouchLook, setInvertTouchLook] = useState(true);
@@ -786,7 +791,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 )}
 
                 {/* Dev-mode: full controls hamburger (top-left) + dev widgets */}
-                {!seatArrivalCelebrationVisible && appMode === 'dev' && !ctrl.avatarChatOpen && (
+                {!seatArrivalCelebrationVisible && !onboardingVisible && appMode === 'dev' && !ctrl.avatarChatOpen && (
                     <>
                         <UIControls
                             isViewer={isViewer}
@@ -1048,7 +1053,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 />
 
                 {/* CU-mode: top-right — tai istuinreitin kortissa (portal #stream-seat-nav-cu-controls-root) */}
-                {!seatArrivalCelebrationVisible && appMode === 'cu' && (!ctrl.avatarChatOpen || chatOpenSource === 'search') && (
+                {!seatArrivalCelebrationVisible && !onboardingVisible && appMode === 'cu' && (!ctrl.avatarChatOpen || chatOpenSource === 'search') && (
                     seatStreamOverlayActive && seatRouteCuPortalEl
                         ? createPortal(renderCuControls(true), seatRouteCuPortalEl)
                         : !seatStreamOverlayActive
@@ -1057,6 +1062,10 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 )}
 
                 {!seatArrivalCelebrationVisible && stream.streamReady ? viewTransitionCtrl.overlay : null}
+
+                {onboardingVisible && stream.streamReady && !stream.sceneLoading && (
+                    <OnboardingOverlay onDone={handleOnboardingDone} />
+                )}
             </div>
 
             {isViewer && stream.streamReady && (

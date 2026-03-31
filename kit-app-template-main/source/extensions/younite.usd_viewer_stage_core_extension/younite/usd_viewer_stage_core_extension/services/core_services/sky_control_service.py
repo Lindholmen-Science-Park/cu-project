@@ -41,6 +41,8 @@ class SkyControlService:
 
     def stop(self):
         self._subs.clear()
+        self._track_task = None
+        self._stage_manager = None
 
     def _apply_with_retry(self, payload, retry_index=0):
         """Apply sky control; if no_env or no_light, schedule a retry (Environment/lights may load late)."""

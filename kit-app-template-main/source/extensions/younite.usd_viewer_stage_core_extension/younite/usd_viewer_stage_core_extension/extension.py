@@ -372,6 +372,13 @@ class StageCoreExtension(omni.ext.IExt):
         self._ui_stage_service = None
 
         try:
+            if getattr(self, "_resolution_service", None):
+                self._resolution_service.stop()
+        except Exception:
+            pass
+        self._resolution_service = None
+
+        try:
             if getattr(self, "_initial_stage_open_service", None):
                 self._initial_stage_open_service.stop()
         except Exception:
@@ -421,4 +428,5 @@ class StageCoreExtension(omni.ext.IExt):
             pass
         self._teleport = None
         self._camera = None
+        self._settings = None
 

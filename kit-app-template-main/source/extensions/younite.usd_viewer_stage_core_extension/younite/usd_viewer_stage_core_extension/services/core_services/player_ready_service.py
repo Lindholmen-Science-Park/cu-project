@@ -34,6 +34,8 @@ class PlayerReadyService:
 
     def stop(self):
         self._sub = None
+        self._on_player_ready_cb = None
+        self._track_task = None
 
     def _on_player_ready_changed(self, *_args, **_kwargs):
         try:

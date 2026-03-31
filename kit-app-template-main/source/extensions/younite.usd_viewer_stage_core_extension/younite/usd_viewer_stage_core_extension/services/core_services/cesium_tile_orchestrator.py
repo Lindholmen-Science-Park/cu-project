@@ -76,6 +76,7 @@ class CesiumTileOrchestrator:
     def stop(self):
         self._cancel_tasks()
         self._subs.clear()
+        self._track_task = None
         self._active_mode = None
         self._scene_loaded = False
 

@@ -42,6 +42,7 @@ class InitialStageOpenService:
         except Exception:
             pass
         self._task = None
+        self._track_task = None
 
     async def _open_initial_stage_if_configured(self):
         try:
