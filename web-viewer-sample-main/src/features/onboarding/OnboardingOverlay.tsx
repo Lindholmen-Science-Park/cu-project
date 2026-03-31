@@ -5,15 +5,15 @@ import LanguageDropdown from '../cu/components/LanguageDropdown';
 import aLetterSvg from '../cu/figma-export-icons/a_letter.svg';
 import './OnboardingOverlay.css';
 
-const chatBgModules: Record<string, string> = {};
-const rawChatBgModules = import.meta.glob(
-    '../ui/avatarChat/backgrounds/*.{png,jpg,webp,svg}',
-    { eager: true, import: 'default' },
-);
-for (const [path, url] of Object.entries(rawChatBgModules)) {
-    const filename = path.split('/').pop();
-    if (filename) chatBgModules[filename] = url as string;
-}
+import screen1Url from '../ui/avatarChat/backgrounds/screen1.png';
+import screen2Url from '../ui/avatarChat/backgrounds/screen2.png';
+import screen3Url from '../ui/avatarChat/backgrounds/screen3.png';
+
+const SLIDE_AVATARS: { src: string; mirrored?: boolean }[] = [
+    { src: screen1Url },
+    { src: screen2Url },
+    { src: screen3Url, mirrored: true },
+];
 
 const SLIDE_COUNT = 3;
 const SWIPE_THRESHOLD = 50;
@@ -29,8 +29,6 @@ const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({ onDone }) => {
     const [dragging, setDragging] = useState(false);
     const dragStartX = useRef(0);
     const dragStartSlide = useRef(0);
-
-    const avatarUrl = chatBgModules['red.svg'];
 
     const handleLanguageChange = useCallback((id: SettingsLanguageId) => {
         setLanguage(id);
@@ -93,11 +91,9 @@ const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({ onDone }) => {
             >
                 {/* Slide 1: Welcome */}
                 <div className="onboarding-slide">
-                    {avatarUrl && (
-                        <div className="onboarding-avatar-bg" aria-hidden="true">
-                            <img className="onboarding-avatar-img" src={avatarUrl} alt="" draggable={false} />
-                        </div>
-                    )}
+                    <div className="onboarding-avatar-bg" aria-hidden="true">
+                        <img className="onboarding-avatar-img" src={SLIDE_AVATARS[0].src} alt="" draggable={false} />
+                    </div>
                     <div className="onboarding-panel">
                         <div className="onboarding-panel-content">
                             <h2 className="onboarding-heading">
@@ -114,11 +110,9 @@ const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({ onDone }) => {
 
                 {/* Slide 2: Language */}
                 <div className="onboarding-slide">
-                    {avatarUrl && (
-                        <div className="onboarding-avatar-bg" aria-hidden="true">
-                            <img className="onboarding-avatar-img" src={avatarUrl} alt="" draggable={false} />
-                        </div>
-                    )}
+                    <div className="onboarding-avatar-bg" aria-hidden="true">
+                        <img className="onboarding-avatar-img" src={SLIDE_AVATARS[1].src} alt="" draggable={false} />
+                    </div>
                     <div className="onboarding-panel">
                         <div className="onboarding-panel-content">
                             <h2 className="onboarding-heading">Select your language</h2>
@@ -135,11 +129,9 @@ const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({ onDone }) => {
 
                 {/* Slide 3: Start exploring */}
                 <div className="onboarding-slide">
-                    {avatarUrl && (
-                        <div className="onboarding-avatar-bg" aria-hidden="true">
-                            <img className="onboarding-avatar-img" src={avatarUrl} alt="" draggable={false} />
-                        </div>
-                    )}
+                    <div className="onboarding-avatar-bg" aria-hidden="true">
+                        <img className="onboarding-avatar-img onboarding-avatar-img--mirrored" src={SLIDE_AVATARS[2].src} alt="" draggable={false} />
+                    </div>
                     <div className="onboarding-panel">
                         <div className="onboarding-panel-content">
                             <h2 className="onboarding-heading">You're all set!</h2>
