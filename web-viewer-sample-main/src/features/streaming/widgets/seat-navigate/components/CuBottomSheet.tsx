@@ -1,0 +1,169 @@
+import React from 'react';
+import cuSeatPanelCloseSvg from '../../cu-seat-panel-close.svg';
+import modeWalkIcon from '../../PersonSimpleWalk.svg';
+import modeWheelchairIcon from '../../Wheelchair.svg';
+
+interface CuBottomSheetProps {
+    children: React.ReactNode;
+    /** useBottomSheet return values */
+    sheetShellRef: React.RefObject<HTMLDivElement>;
+    handlebarHitRef: React.RefObject<HTMLDivElement>;
+    sheetExiting: boolean;
+    sheetEnterDone: boolean;
+    sheetCollapsed: boolean;
+    cuSheetShellStyle: React.CSSProperties | undefined;
+    requestClose: () => void;
+    onSheetShellAnimationEnd: (e: React.AnimationEvent<HTMLDivElement>) => void;
+    onHandlePointerDown: (e: React.PointerEvent<HTMLDivElement>) => void;
+    onHandlePointerMove: (e: React.PointerEvent<HTMLDivElement>) => void;
+    finishHandlePull: (e: React.PointerEvent<HTMLDivElement>) => void;
+    onHandlePointerCancel: (e: React.PointerEvent<HTMLDivElement>) => void;
+    onHandleKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => void;
+    /** Mode tabs */
+    onNavmeshModeChange?: (mode: 'walking' | 'wheelchair') => void;
+    cuTabMode: 'walking' | 'wheelchair';
+    navmeshBaking: boolean;
+    cuModeSwitchBusy: boolean;
+    selectNavmeshTab: (mode: 'walking' | 'wheelchair') => void;
+    cuInteractLocked: boolean;
+}
+
+const CuBottomSheet: React.FC<CuBottomSheetProps> = ({
+    children,
+    sheetShellRef,
+    handlebarHitRef,
+    sheetExiting,
+    sheetEnterDone,
+    sheetCollapsed,
+    cuSheetShellStyle,
+    requestClose,
+    onSheetShellAnimationEnd,
+    onHandlePointerDown,
+    onHandlePointerMove,
+    finishHandlePull,
+    onHandlePointerCancel,
+    onHandleKeyDown,
+    onNavmeshModeChange,
+    cuTabMode,
+    navmeshBaking,
+    cuModeSwitchBusy,
+    selectNavmeshTab,
+    cuInteractLocked,
+}) => (
+    <div
+        className={`cu-seat-panel__dock${sheetExiting ? ' cu-seat-panel__dock--exiting' : ''}`}
+        aria-label="Find my seat"
+    >
+        <div
+            ref={sheetShellRef}
+            className={`cu-seat-panel__sheet-shell${sheetExiting ? ' cu-seat-panel__sheet-shell--exiting' : ''}`}
+            style={cuSheetShellStyle}
+            onAnimationEnd={onSheetShellAnimationEnd}
+        >
+            <div
+                className={`cu-seat-panel__card cu-seat-panel__card--sheet${onNavmeshModeChange ? ' cu-seat-panel__card--with-navmesh-tabs' : ''}`}
+            >
+                <div
+                    ref={handlebarHitRef}
+                    className={`cu-seat-panel__handlebar-hit${sheetEnterDone ? '' : ' cu-seat-panel__handlebar-hit--inactive'}`}
+                    role="button"
+                    tabIndex={sheetEnterDone ? 0 : -1}
+                    aria-expanded={!sheetCollapsed}
+                    aria-label={sheetCollapsed ? 'Expand panel' : 'Collapse panel'}
+                    onPointerDown={onHandlePointerDown}
+                    onPointerMove={onHandlePointerMove}
+                    onPointerUp={finishHandlePull}
+                    onPointerCancel={onHandlePointerCancel}
+                    onKeyDown={onHandleKeyDown}
+                >
+                    <span className="cu-seat-panel__handlebar-pill" aria-hidden="true" />
+                </div>
+                <div className="cu-seat-panel__header">
+                    <h2 className="cu-seat-panel__title">Find my seat</h2>
+                    <button
+                        type="button"
+                        onClick={requestClose}
+                        className="cu-seat-panel__close"
+                        aria-label="Close"
+                    >
+                        <img
+                            src={cuSeatPanelCloseSvg}
+                            alt=""
+                            className="cu-seat-panel__close-icon"
+                            width={23}
+                            height={23}
+                            draggable={false}
+                        />
+                    </button>
+                </div>
+                {onNavmeshModeChange && (
+                    <div
+                        className="cu-seat-panel__mode-tabs"
+                        role="tablist"
+                        aria-label="Navigation view mode"
+                        aria-busy={navmeshBaking || cuModeSwitchBusy}
+                    >
+                        <button
+                            type="button"
+                            role="tab"
+                            id="cu-seat-mode-standard"
+                            aria-selected={cuTabMode === 'walking'}
+                            disabled={navmeshBaking || cuModeSwitchBusy}
+                            aria-disabled={navmeshBaking || cuModeSwitchBusy}
+                            className={`cu-seat-panel__mode-tab${cuTabMode === 'walking' ? ' cu-seat-panel__mode-tab--active' : ''}`}
+                            onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                selectNavmeshTab('walking');
+                            }}
+                        >
+                            <img
+                                src={modeWalkIcon}
+                                alt=""
+                                className="cu-seat-panel__mode-tab-icon"
+                                width={20}
+                                height={20}
+                                draggable={false}
+                                aria-hidden={true}
+                            />
+                            By foot
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            id="cu-seat-mode-wheelchair"
+                            aria-selected={cuTabMode === 'wheelchair'}
+                            disabled={navmeshBaking || cuModeSwitchBusy}
+                            aria-disabled={navmeshBaking || cuModeSwitchBusy}
+                            className={`cu-seat-panel__mode-tab${cuTabMode === 'wheelchair' ? ' cu-seat-panel__mode-tab--active' : ''}`}
+                            onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                selectNavmeshTab('wheelchair');
+                            }}
+                        >
+                            <img
+                                src={modeWheelchairIcon}
+                                alt=""
+                                className="cu-seat-panel__mode-tab-icon"
+                                width={20}
+                                height={20}
+                                draggable={false}
+                                aria-hidden={true}
+                            />
+                            Wheelchair
+                        </button>
+                    </div>
+                )}
+                <div
+                    className={`cu-seat-panel__body-wrap${cuInteractLocked ? ' cu-seat-panel__body-wrap--locked' : ''}`}
+                    aria-disabled={cuInteractLocked ? true : undefined}
+                >
+                    {children}
+                </div>
+            </div>
+        </div>
+    </div>
+);
+
+export default CuBottomSheet;

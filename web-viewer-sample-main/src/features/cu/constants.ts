@@ -1,0 +1,61 @@
+import { CUControlsSearchChipIntent, SettingsLanguageId } from './types';
+import searchChipSeatPng from './search-suggestion-icons/search-chip-seat.png';
+import searchChipToiletPng from './search-suggestion-icons/search-chip-toilet.png';
+import searchChipQuietPng from './search-suggestion-icons/search-chip-quiet.png';
+
+export const THEME_STORAGE_KEY = 'cuThemeMode';
+export const MINUTES_PER_DAY = 24 * 60;
+export const DEFAULT_TIME_OF_DAY_MINUTES = 12 * 60;
+
+export const SEARCH_CHIP_FIND_SEAT = 'Find my seat';
+export const SEARCH_CHIP_FIND_TOILET = 'Find closest toilet';
+export const SEARCH_CHIP_FIND_QUIET = 'Find nearest quiet area';
+
+export const SEARCH_SUGGESTION_CHIPS: ReadonlyArray<{
+    label: string;
+    intent: CUControlsSearchChipIntent;
+    icon: string;
+    comingSoon?: boolean;
+}> = [
+    { label: SEARCH_CHIP_FIND_SEAT, intent: 'seat', icon: searchChipSeatPng },
+    { label: SEARCH_CHIP_FIND_TOILET, intent: 'restroom', icon: searchChipToiletPng, comingSoon: true },
+    { label: SEARCH_CHIP_FIND_QUIET, intent: 'quiet', icon: searchChipQuietPng, comingSoon: true },
+];
+
+export const SETTINGS_LANGUAGES: ReadonlyArray<{
+    id: SettingsLanguageId;
+    label: string;
+    code: string;
+}> = [
+    { id: 'english', label: 'English', code: 'EN' },
+    { id: 'french', label: 'French', code: 'FR' },
+    { id: 'castellano', label: 'Espanol - Castellano', code: 'ES' },
+    { id: 'svenska', label: 'Svenska', code: 'SV' },
+];
+
+export function formatClockFromMinutes(totalMinutes: number): string {
+    const m = Math.max(0, Math.min(MINUTES_PER_DAY - 1, Math.round(totalMinutes)));
+    const h = Math.floor(m / 60);
+    const min = m % 60;
+    return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+}
+
+export function getInitialLightMode(): boolean {
+    if (typeof window === 'undefined') return true;
+    try {
+        const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+        if (saved === 'light') return true;
+        if (saved === 'dark') return false;
+    } catch {
+        // ignore storage read failures
+    }
+    return true;
+}
+
+export function settingsLanguageLabel(id: SettingsLanguageId): string {
+    return SETTINGS_LANGUAGES.find((o) => o.id === id)?.label ?? SETTINGS_LANGUAGES[0].label;
+}
+
+export function settingsLanguageCode(id: SettingsLanguageId): string {
+    return SETTINGS_LANGUAGES.find((o) => o.id === id)?.code ?? SETTINGS_LANGUAGES[0].code;
+}

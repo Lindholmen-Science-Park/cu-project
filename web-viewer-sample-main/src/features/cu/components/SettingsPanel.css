@@ -1,0 +1,498 @@
+/* Settings — full frost + cards */
+.cu-settings-frost {
+    position: fixed;
+    inset: 0;
+    z-index: 10052;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+    background: rgba(252, 250, 247, 0.58);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    animation: cu-fadeIn 0.22s ease;
+}
+
+/* Title and X on same row (left / right) */
+.cu-settings-header-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 10054;
+    padding: 40px var(--page-edge-right) 12px var(--page-edge-left);
+    box-sizing: border-box;
+    pointer-events: none;
+}
+
+.cu-settings-header-inner {
+    pointer-events: auto;
+    width: 100%;
+    max-width: min(560px, var(--page-max-width-gutter));
+    margin: 0 auto;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    box-sizing: border-box;
+}
+
+/* Same height as 44px close button for optical alignment */
+.cu-settings-header-bar .cu-settings-page-title {
+    margin: 0;
+    flex: 1 1 auto;
+    min-width: 0;
+    text-align: start;
+    font-family: Lexend, sans-serif;
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 44px;
+    letter-spacing: -0.03em;
+    color: var(--Dark-Purple, #351a84);
+}
+
+/* Same button as main menu hamburger (no .open = three bars) */
+.cu-settings-header-bar .cu-settings-header-hamburger {
+    position: relative;
+    top: auto;
+    right: auto;
+    flex-shrink: 0;
+}
+
+.cu-settings-frost-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    width: 100%;
+    max-width: min(560px, var(--page-max-width-gutter));
+    margin: 0 auto;
+    padding: 104px var(--page-edge-right) 48px var(--page-edge-left);
+    box-sizing: border-box;
+}
+
+.cu-settings-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    width: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+    box-sizing: border-box;
+}
+
+.cu-settings-card-title {
+    margin: 0 0 4px;
+    font-family: Lexend, sans-serif;
+    font-size: 18px;
+    font-weight: 500;
+    line-height: 22px;
+    color: var(--Dark-Purple, #351a84);
+}
+
+/* Row — container: Medium Purple as light fill, Dark Purple text */
+.cu-settings-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 16px;
+    row-gap: 8px;
+    padding: 16px 18px;
+    border-radius: 18px;
+    box-sizing: border-box;
+    /* Fallback without color-mix */
+    background: #ebe7f6;
+    background: color-mix(in srgb, var(--Medium-Purple, #5421cc) 14%, #ffffff);
+    border: 1px solid color-mix(in srgb, var(--Medium-Purple, #5421cc) 32%, #ffffff);
+    box-shadow: 0 1px 3px rgba(53, 26, 132, 0.07);
+}
+
+/* Settings section — container */
+.cu-settings-section {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    width: 100%;
+    flex: 0 0 auto;
+    box-sizing: border-box;
+}
+
+/* Title + switch inside same rounded host */
+.cu-settings-switch-host-title {
+    margin: 0;
+    width: 100%;
+    text-align: start;
+    flex-shrink: 0;
+}
+
+/* Global card — Off-white, fixed width */
+.cu-settings-switch-host {
+    display: flex;
+    width: 358px;
+    max-width: 100%;
+    padding: 24px 16px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    flex: 0 0 auto;
+    align-self: flex-start;
+    box-sizing: border-box;
+    border-radius: 24px;
+    border: 1px solid rgba(33, 23, 64, 0.3);
+    background: var(--Off-white, #f6f6f6);
+}
+
+/* Switch fills card width */
+.cu-settings-switch-host .cu-settings-switch {
+    align-self: stretch;
+    width: 100%;
+    min-width: 0;
+    height: 52px;
+    padding: 6px;
+    background: #ebe7f6;
+    background: color-mix(in srgb, var(--Medium-Purple, #5421cc) 20%, #ffffff);
+    border-color: rgba(33, 23, 64, 0.22);
+}
+
+.cu-settings-switch-host .cu-settings-switch-highlight {
+    top: 6px;
+    bottom: 6px;
+    left: 6px;
+    width: calc(50% - 6px);
+}
+
+.cu-settings-switch-host .cu-settings-switch--on .cu-settings-switch-highlight {
+    left: calc(50%);
+}
+
+/* Unselected segment */
+.cu-settings-switch-host .cu-settings-switch-seg {
+    font-size: 15px;
+    letter-spacing: 0.05em;
+    color: #a49cc8;
+}
+
+.cu-settings-switch-host .cu-settings-switch-seg-icon {
+    width: 20px;
+    height: 20px;
+}
+
+/* Selected side (highlight): Dark Purple, text Off White */
+.cu-settings-switch-host .cu-settings-switch-highlight,
+.cu-settings-switch-host .cu-settings-switch--on .cu-settings-switch-highlight {
+    background: var(--Dark-Purple, #351a84);
+    box-shadow: 0 1px 4px rgba(33, 23, 64, 0.25);
+}
+
+.cu-settings-switch-host .cu-settings-switch:not(.cu-settings-switch--on) .cu-settings-switch-seg:nth-child(2) {
+    color: var(--Off-white, #f6f6f6);
+}
+
+.cu-settings-switch-host .cu-settings-switch--on .cu-settings-switch-seg:nth-child(3) {
+    color: var(--Off-white, #f6f6f6);
+}
+
+.cu-settings-switch-seg--rich {
+    flex-direction: row;
+    gap: 6px;
+    letter-spacing: 0.02em;
+}
+
+.cu-settings-switch-seg-icon {
+    flex-shrink: 0;
+    display: block;
+}
+
+.cu-settings-switch-seg-text {
+    white-space: nowrap;
+}
+
+.cu-settings-item-text {
+    min-width: 0;
+    justify-self: stretch;
+    text-align: start;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.cu-settings-item-trail {
+    justify-self: end;
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: flex-end;
+}
+
+.cu-settings-item-label {
+    font-family: Lexend, sans-serif;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.25;
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-settings-item-desc {
+    font-family: Lexend, sans-serif;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.35;
+    /* Dark Purple (#351a84), secondary row */
+    color: #dbd8ea;
+}
+
+/* OFF / ON segmented toggle */
+.cu-settings-switch {
+    position: relative;
+    display: flex;
+    flex-shrink: 0;
+    align-items: stretch;
+    width: 80px;
+    height: 32px;
+    margin: 0;
+    padding: 3px;
+    border: 1px solid rgba(33, 23, 64, 0.22);
+    border-radius: 999px;
+    background: rgba(53, 26, 132, 0.08);
+    cursor: pointer;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.cu-settings-switch:focus {
+    outline: none;
+}
+
+.cu-settings-switch:focus-visible {
+    outline: 2px solid var(--Dark-Purple, #351a84);
+    outline-offset: 3px;
+}
+
+.cu-settings-switch-highlight {
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    left: 3px;
+    width: 37px;
+    border-radius: 999px;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(33, 23, 64, 0.12);
+    transition:
+        left 0.22s cubic-bezier(0.25, 0.8, 0.25, 1),
+        background 0.2s ease,
+        box-shadow 0.2s ease;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.cu-settings-switch--on .cu-settings-switch-highlight {
+    left: 40px;
+    background: var(--Lemon, #dcff7d);
+    box-shadow: 0 1px 4px rgba(33, 23, 64, 0.14);
+}
+
+.cu-settings-switch-seg {
+    position: relative;
+    z-index: 1;
+    flex: 1 1 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    font-family: Lexend, sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: #8278b0;
+    transition: color 0.2s ease;
+    user-select: none;
+}
+
+/* 2 = OFF, 3 = ON (1 = highlight span) */
+.cu-settings-switch:not(.cu-settings-switch--on) .cu-settings-switch-seg:nth-child(2) {
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-settings-switch--on .cu-settings-switch-seg:nth-child(3) {
+    color: var(--Dark-Purple, #351a84);
+}
+
+/* About — collapsible disclosure widget in Settings */
+.cu-settings-about-host {
+    gap: 0;
+    padding: 0;
+    overflow: hidden;
+}
+
+.cu-settings-about-trigger {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    margin: 0;
+    padding: 20px 20px;
+    box-sizing: border-box;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    font-family: Lexend, sans-serif;
+    font-size: 18px;
+    font-weight: 500;
+    line-height: 22px;
+    color: var(--Dark-Purple, #351a84);
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.cu-settings-about-trigger:hover {
+    background: rgba(53, 26, 132, 0.04);
+}
+
+.cu-settings-about-trigger:focus {
+    outline: none;
+}
+
+.cu-settings-about-trigger:focus-visible {
+    outline: 2px solid var(--Dark-Purple, #351a84);
+    outline-offset: -2px;
+    border-radius: 24px;
+}
+
+.cu-settings-about-trigger-label {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.cu-settings-about-caret {
+    flex-shrink: 0;
+    display: block;
+    color: #aea6ce;
+    transition: transform 0.22s ease;
+}
+
+.cu-settings-about-caret--open {
+    transform: rotate(180deg);
+}
+
+.cu-settings-about-body {
+    padding: 12px 20px 20px;
+    box-sizing: border-box;
+    animation: cu-settings-about-reveal 0.2s ease;
+}
+
+@keyframes cu-settings-about-reveal {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.cu-settings-about-list {
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.cu-settings-about-row {
+    display: flex;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 8px;
+}
+
+.cu-settings-about-dt {
+    font-family: Lexend, sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.3;
+    color: #aea6ce;
+}
+
+.cu-settings-about-dd {
+    margin: 0;
+    font-family: Lexend, sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--Dark-Purple, #351a84);
+}
+
+/* Settings Dark mode variant */
+.cu-settings-frost--dark {
+    background: rgba(24, 17, 48, 0.62);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+}
+
+.cu-settings-frost--dark .cu-settings-page-title,
+.cu-settings-frost--dark .cu-settings-card-title {
+    color: var(--Off-white, #f6f6f6);
+}
+
+.cu-settings-frost--dark .cu-settings-switch-host {
+    border-color: rgba(236, 228, 255, 0.28);
+    background: linear-gradient(180deg, rgba(65, 36, 148, 0.9) 0%, rgba(45, 24, 107, 0.92) 100%);
+    box-shadow: 0 10px 30px rgba(8, 5, 18, 0.35);
+}
+
+.cu-settings-frost--dark .cu-settings-switch-host .cu-settings-switch {
+    border-color: rgba(236, 228, 255, 0.28);
+    background: color-mix(in srgb, var(--Dark-Purple, #351a84) 72%, #ffffff);
+}
+
+.cu-settings-frost--dark .cu-settings-switch-host .cu-settings-switch-seg {
+    color: #b8afe0;
+}
+
+.cu-settings-frost--dark .cu-settings-switch-host .cu-settings-switch-highlight,
+.cu-settings-frost--dark .cu-settings-switch-host .cu-settings-switch--on .cu-settings-switch-highlight {
+    background: var(--Off-white, #f6f6f6);
+    box-shadow: 0 1px 5px rgba(9, 6, 20, 0.24);
+}
+
+.cu-settings-frost--dark .cu-settings-switch-host .cu-settings-switch:not(.cu-settings-switch--on) .cu-settings-switch-seg:nth-child(2),
+.cu-settings-frost--dark .cu-settings-switch-host .cu-settings-switch--on .cu-settings-switch-seg:nth-child(3) {
+    color: var(--Dark-Purple, #351a84);
+}
+
+/* About — dark mode */
+.cu-settings-frost--dark .cu-settings-about-host {
+    border-color: rgba(236, 228, 255, 0.28);
+    background: linear-gradient(180deg, rgba(65, 36, 148, 0.9) 0%, rgba(45, 24, 107, 0.92) 100%);
+    box-shadow: 0 10px 30px rgba(8, 5, 18, 0.35);
+}
+
+.cu-settings-frost--dark .cu-settings-about-trigger {
+    color: var(--Off-white, #f6f6f6);
+}
+
+.cu-settings-frost--dark .cu-settings-about-trigger:hover {
+    background: rgba(246, 246, 246, 0.06);
+}
+
+.cu-settings-frost--dark .cu-settings-about-caret {
+    color: var(--Off-white, #f6f6f6);
+}
+
+.cu-settings-frost--dark .cu-settings-about-dt {
+    color: #9f93c2;
+}
+
+.cu-settings-frost--dark .cu-settings-about-dd {
+    color: var(--Off-white, #f6f6f6);
+}

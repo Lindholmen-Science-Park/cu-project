@@ -1,6 +1,6 @@
 import React from 'react';
 
-/** Moon.svg (Downloads) — väri segmentin tekstistä (currentColor) */
+/** Moon icon — uses currentColor for segment text color */
 export function ThemeMoonIcon(props: React.SVGProps<SVGSVGElement>) {
     return (
         <svg
@@ -20,7 +20,7 @@ export function ThemeMoonIcon(props: React.SVGProps<SVGSVGElement>) {
     );
 }
 
-/** CloudSun (1).svg (Downloads) — alkuperäinen #F6F6F6 → currentColor vaaleaa taustaa varten */
+/** CloudSun icon — uses currentColor for light backgrounds */
 export function ThemeCloudSunIcon(props: React.SVGProps<SVGSVGElement>) {
     return (
         <svg

@@ -1,9 +1,9 @@
 /*
  * CU mode — Find my seat panel
- * Design ref: Figma 2026 APRIL DEMO — node 5706-9094 (aligned with cu-settings-card / cu-figma-action-btn tokens)
+ * Design ref: Figma 2026 APRIL DEMO — node 5706-9094
  */
 
-/* Kiinnitetty alareunaan, täysleveys; alareuna kiinni näytön fyysiseen reunaan (ei padding-bottom dockissa) */
+/* Fixed to bottom edge, full width */
 .cu-seat-panel__dock {
     position: fixed;
     left: 0;
@@ -16,13 +16,10 @@
     box-sizing: border-box;
     padding: 0 env(safe-area-inset-left, 0) 0 env(safe-area-inset-right, 0);
     pointer-events: none;
-    /* Kortti saa liikkua animaation aikana näkyvän alapuolelta */
     overflow: visible;
 }
 
-/*
- * Animaatio kuoressa (ei kortissa) → ei törmää overflow:hidden / border-radius -klippaukseen
- */
+/* Animation on shell (not card) to avoid overflow:hidden / border-radius clipping */
 .cu-seat-panel__sheet-shell {
     box-sizing: border-box;
     width: 100%;
@@ -38,7 +35,7 @@
     width: 100%;
 }
 
-/* Kahva (handlebar) — iOS-tyylinen pilli, isompi kosketusalue */
+/* Handlebar — iOS-style pill, larger touch target */
 .cu-seat-panel__handlebar-hit {
     display: flex;
     justify-content: center;
@@ -85,7 +82,7 @@
     }
 }
 
-/* Sulku: liuku alas piiloon (korkeampi specificity kuin .sheet-shell) */
+/* Exit: slide down out of view */
 .cu-seat-panel__sheet-shell.cu-seat-panel__sheet-shell--exiting {
     animation: cu-seat-sheet-out 0.38s cubic-bezier(0.4, 0, 1, 1) forwards;
     pointer-events: none;
@@ -125,9 +122,7 @@
     padding-top: 10px;
 }
 
-/*
- * Figma 5851-2437 — otsikko + tekstivälilehdet (yksi alaviiva, ei tuplarajaa)
- */
+/* Title + text tabs (single underline, no double border) */
 .cu-seat-panel__card--with-navmesh-tabs .cu-seat-panel__header {
     border-bottom: none;
     padding-bottom: 4px;
@@ -143,7 +138,6 @@
     margin: 0 16px 12px;
     padding: 0;
     gap: 14px;
-    /* Ei täysleveää jakajaviivaa — vain valitun välilehden alleviiva */
     border-bottom: none;
 }
 
@@ -184,7 +178,7 @@
     pointer-events: none;
 }
 
-/* Moden vaihto / navmesh-paistin: kääre (ei fieldset — välttää WebKit/layout-ongelmia) */
+/* Body wrapper (not fieldset — avoids WebKit layout issues) */
 .cu-seat-panel__body-wrap {
     display: block;
     width: 100%;
@@ -239,9 +233,7 @@
     font-family: Lexend, system-ui, sans-serif;
 }
 
-/*
- * Alasheet: suorat alakulmat (.cu-seat-panel__card { border-radius: 24px } tulee myöhemmin tiedostossa ja yliajoi muuten --sheetin)
- */
+/* Bottom sheet: flat bottom corners */
 .cu-seat-panel__card.cu-seat-panel__card--sheet {
     border-radius: 24px 24px 0 0;
 }
@@ -270,9 +262,6 @@
     color: var(--Dark-Purple, #351a84);
 }
 
-/*
- * Figma 5706-9101 — sama kuin cu-controls-menu-x (44px ympyrä, off-white, tumma ×)
- */
 .cu-seat-panel__close {
     display: flex;
     align-items: center;
@@ -324,7 +313,6 @@
 }
 
 .cu-seat-panel__body {
-    /* Safe area vain sisällä → kortin alareuna kiinni ruutuun, painikkeet eivät jää home-indikaattorin alle */
     padding: 16px 18px max(18px, env(safe-area-inset-bottom, 0px));
     box-sizing: border-box;
     text-transform: none;
@@ -333,14 +321,12 @@
 .cu-seat-panel__row {
     display: flex;
     gap: 10px;
-    /* Erotus kenttärivin ja toimintopainikkeiden välillä */
     margin-bottom: 20px;
 }
 
 .cu-seat-panel__field {
     flex: 1;
     min-width: 0;
-    /* Ei periytä ison kirjaimen muotoa kenttään (label on erillinen, mutta varmistus yläpuolelta) */
     text-transform: none;
 }
 
@@ -388,7 +374,6 @@
     font-weight: 500;
     font-variant: normal;
     font-feature-settings: normal;
-    /* Näytä kirjaimet sellaisina kuin state (pieni/iso); ei CSS-uppercasea */
     text-transform: none !important;
     transition:
         border-color 0.18s ease,
@@ -429,7 +414,6 @@
     margin-bottom: 12px;
 }
 
-/* Figma 2026 APRIL DEMO — node 5706-9118: kaksi toimintopainiketta rinnakkain */
 .cu-seat-panel__btn {
     flex: 1;
     box-sizing: border-box;
@@ -461,7 +445,6 @@
     text-align: center;
 }
 
-/* Signpost — primary (Dark Purple tausta), sama väri kuin teksti (Lemon) */
 .cu-seat-panel__signpost-icon {
     flex-shrink: 0;
     display: block;
@@ -582,6 +565,12 @@
     gap: 8px;
 }
 
+.cu-seat-panel__measure-delta {
+    font-size: 12px;
+    color: #7a6aac;
+    margin-top: 4px;
+}
+
 .cu-seat-panel__icon-btn {
     border: none;
     background: rgba(53, 26, 132, 0.08);
@@ -604,119 +593,4 @@
     color: #a89fc4;
     cursor: not-allowed;
     pointer-events: none;
-}
-
-.cu-seat-panel__checkbox-label {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-top: 4px;
-    margin-bottom: 8px;
-    cursor: pointer;
-    font-family: Lexend, system-ui, sans-serif;
-    font-size: 13px;
-    font-weight: 500;
-    color: #5d4a8f;
-}
-
-.cu-seat-panel__checkbox {
-    width: 18px;
-    height: 18px;
-    accent-color: var(--Dark-Purple, #351a84);
-    flex-shrink: 0;
-}
-
-.cu-seat-panel__toggle-row {
-    display: flex;
-    gap: 8px;
-    margin-top: 4px;
-    margin-bottom: 0;
-}
-
-.cu-seat-panel__toggle {
-    flex: 1;
-    padding: 8px 10px;
-    border-radius: 14px;
-    font-family: Lexend, system-ui, sans-serif;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.01em;
-    cursor: pointer;
-    border: 1px solid rgba(33, 23, 64, 0.2);
-    background: #fff;
-    color: #7a6aac;
-    transition:
-        background 0.18s ease,
-        border-color 0.18s ease,
-        color 0.18s ease;
-    -webkit-tap-highlight-color: transparent;
-}
-
-.cu-seat-panel__toggle:hover {
-    border-color: rgba(33, 23, 64, 0.32);
-    color: #5d4a8f;
-}
-
-.cu-seat-panel__toggle--on {
-    border-color: rgba(255, 152, 0, 0.55);
-    background: rgba(255, 193, 7, 0.2);
-    color: #b45309;
-}
-
-.cu-seat-panel__toggle--on-noise {
-    border-color: rgba(33, 150, 243, 0.5);
-    background: rgba(33, 150, 243, 0.14);
-    color: #1565c0;
-}
-
-.cu-seat-panel__move-btn {
-    margin-top: 10px;
-    width: 100%;
-    padding: 12px 14px;
-    border-radius: 16px;
-    border: none;
-    cursor: pointer;
-    font-family: Lexend, system-ui, sans-serif;
-    font-size: 14px;
-    font-weight: 600;
-    color: #fff;
-    transition:
-        transform 0.12s ease,
-        filter 0.15s ease;
-}
-
-.cu-seat-panel__move-btn--go {
-    background: linear-gradient(180deg, rgba(76, 175, 80, 0.95), rgba(56, 142, 60, 0.98));
-    box-shadow: 0 2px 8px rgba(56, 142, 60, 0.35);
-}
-
-.cu-seat-panel__move-btn--stop {
-    background: linear-gradient(180deg, rgba(244, 67, 54, 0.92), rgba(211, 47, 47, 0.98));
-    box-shadow: 0 2px 8px rgba(211, 47, 47, 0.35);
-}
-
-.cu-seat-panel__move-btn:hover {
-    filter: brightness(1.04);
-}
-
-.cu-seat-panel__move-btn:active {
-    transform: scale(0.99);
-}
-
-.cu-seat-panel__move-btn:disabled {
-    opacity: 1;
-    color: #c8c8c8;
-    cursor: not-allowed;
-    pointer-events: none;
-    filter: none;
-}
-
-@media (hover: hover) and (pointer: fine) {
-    .cu-seat-panel__toggle--on:hover {
-        background: rgba(255, 193, 7, 0.28);
-    }
-
-    .cu-seat-panel__toggle--on-noise:hover {
-        background: rgba(33, 150, 243, 0.22);
-    }
 }
