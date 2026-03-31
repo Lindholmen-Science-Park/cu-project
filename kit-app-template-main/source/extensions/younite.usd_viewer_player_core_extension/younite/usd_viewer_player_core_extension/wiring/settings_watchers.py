@@ -127,6 +127,7 @@ class SettingsWatchers:
     def stop(self) -> None:
         for sub_name in ("_ready_for_player_sub", "_movement_speed_sub", "_camera_view_type_sub", "_view_type_event_sub"):
             setattr(self, sub_name, None)
+        self._h = None
 
     def _on_movement_speed_changed(self, *_args, **_kwargs) -> None:
         h = self._h

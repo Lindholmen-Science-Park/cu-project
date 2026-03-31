@@ -98,6 +98,7 @@ class StageWatcher:
 
     def stop(self):
         self._stage_subscription = None
+        self._track_task = None
 
     def _on_stage_event(self, event):
         try:
