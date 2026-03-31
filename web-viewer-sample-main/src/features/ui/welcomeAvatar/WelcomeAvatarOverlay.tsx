@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import './WelcomeAvatarOverlay.css';
 import interactivePointerSvg from './interactive-pointer.svg';
 
@@ -25,6 +26,7 @@ const WelcomeAvatarOverlay: React.FC<WelcomeAvatarOverlayProps> = ({
     avatarImage = 'red_wave.png',
     onAvatarPress,
 }) => {
+    const { t } = useTranslation();
     const imgUrl = avatarModules[avatarImage];
 
     const handleAvatarPress = (e: React.MouseEvent) => {
@@ -40,8 +42,8 @@ const WelcomeAvatarOverlay: React.FC<WelcomeAvatarOverlayProps> = ({
                         <button
                             type="button"
                             className="welcome-avatar-image-btn"
-                            title="Open chat"
-                            aria-label="Open chat with guide"
+                            title={t('avatar.openChat')}
+                            aria-label={t('avatar.openChatWithGuide')}
                             onClick={handleAvatarPress}
                         >
                             <img
@@ -54,7 +56,7 @@ const WelcomeAvatarOverlay: React.FC<WelcomeAvatarOverlayProps> = ({
                             <img
                                 className="welcome-avatar-image"
                                 src={imgUrl}
-                                alt="Welcome avatar"
+                                alt={t('avatar.welcomeAvatar')}
                                 draggable={false}
                             />
                         </button>
@@ -62,7 +64,7 @@ const WelcomeAvatarOverlay: React.FC<WelcomeAvatarOverlayProps> = ({
                         <img
                             className="welcome-avatar-image"
                             src={imgUrl}
-                            alt="Welcome avatar"
+                            alt={t('avatar.welcomeAvatar')}
                         />
                     ))}
             </div>

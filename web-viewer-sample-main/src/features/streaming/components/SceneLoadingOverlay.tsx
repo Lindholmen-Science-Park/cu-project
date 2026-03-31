@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 
 interface SceneLoadingOverlayProps {
     message: string;
@@ -6,7 +7,9 @@ interface SceneLoadingOverlayProps {
     onRerequestStatus: () => void;
 }
 
-const SceneLoadingOverlay: React.FC<SceneLoadingOverlayProps> = ({ message, phase, onRerequestStatus }) => (
+const SceneLoadingOverlay: React.FC<SceneLoadingOverlayProps> = ({ message, phase, onRerequestStatus }) => {
+    const { t } = useTranslation();
+    return (
     <div style={{
         position: 'absolute',
         top: 0, left: 0, right: 0, bottom: 0,
@@ -33,7 +36,7 @@ const SceneLoadingOverlay: React.FC<SceneLoadingOverlayProps> = ({ message, phas
             textAlign: 'center',
             marginBottom: message.includes('longer than expected') ? 12 : 0,
         }}>
-            {message || 'Loading scene...'}
+            {message || t('loading.loadingScene')}
         </div>
         {(message.includes('longer than expected') || phase === 'waiting') && (
             <button
@@ -51,7 +54,7 @@ const SceneLoadingOverlay: React.FC<SceneLoadingOverlayProps> = ({ message, phas
                     cursor: 'pointer',
                 }}
             >
-                Re-request scene status
+                {t('loading.reRequestStatus')}
             </button>
         )}
         <style>{`
@@ -61,6 +64,7 @@ const SceneLoadingOverlay: React.FC<SceneLoadingOverlayProps> = ({ message, phas
             }
         `}</style>
     </div>
-);
+    );
+};
 
 export default SceneLoadingOverlay;

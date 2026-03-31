@@ -5,6 +5,7 @@ import SettingsSwitch from './SettingsSwitch';
 import LanguageDropdown from './LanguageDropdown';
 import { ThemeCloudSunIcon, ThemeMoonIcon } from '../ThemeAppearanceIcons';
 import listSvg from '../List.svg';
+import { useTranslation } from 'react-i18next';
 import './SettingsPanel.css';
 
 interface SettingsPanelProps {
@@ -13,30 +14,34 @@ interface SettingsPanelProps {
 }
 
 const SettingsPanel: React.FC<SettingsPanelProps> = ({ onClose, onBackToMenu }) => {
+    const { t, i18n } = useTranslation();
     const [settingsLightMode, setSettingsLightMode] = useState(getInitialLightMode);
     const isSettingsLightMode = settingsLightMode;
-    const [settingsLanguage, setSettingsLanguage] = useState<SettingsLanguageId>('english');
+    const [settingsLanguage, setSettingsLanguage] = useState<SettingsLanguageId>(
+        () => SETTINGS_LANGUAGES.find((o) => o.i18nCode === i18n.language)?.id ?? 'english',
+    );
     const [isAboutExpanded, setIsAboutExpanded] = useState(false);
 
     const handleLanguageChange = useCallback((id: SettingsLanguageId) => {
         setSettingsLanguage(id);
-        const apiCode = SETTINGS_LANGUAGES.find((o) => o.id === id)?.code?.toLowerCase();
-        if (apiCode) {
-            const fn = (window as any).sendCustomMessage;
-            if (fn) fn('ai.agent.setLanguage', { language: apiCode });
-        }
-    }, []);
+        const lang = SETTINGS_LANGUAGES.find((o) => o.id === id);
+        const AI_SUPPORTED_LANGS = ['en', 'sv'];
+        const aiLang = lang?.i18nCode && AI_SUPPORTED_LANGS.includes(lang.i18nCode) ? lang.code.toLowerCase() : 'en';
+        const fn = (window as any).sendCustomMessage;
+        if (fn) fn('ai.agent.setLanguage', { language: aiLang });
+        if (lang?.i18nCode) i18n.changeLanguage(lang.i18nCode);
+    }, [i18n]);
 
     // Apply theme to document
     useEffect(() => {
         if (typeof document === 'undefined') return;
         const mode = settingsLightMode ? 'light' : 'dark';
         document.documentElement.setAttribute('data-theme', mode);
-        try {
-            window.localStorage.setItem(THEME_STORAGE_KEY, mode);
-        } catch {
-            // ignore storage write failures
-        }
+        // To persist theme choice across sessions, uncomment:
+        // try {
+        //     window.localStorage.setItem(THEME_STORAGE_KEY, mode);
+        // } catch {}
+
     }, [settingsLightMode]);
 
     // Escape to close
@@ -55,7 +60,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({ onClose, onBackToMenu }) 
             role="dialog"
             aria-modal="true"
             aria-labelledby="cu-settings-panel-title"
-            aria-label="Settings"
+            aria-label={t('settings.title')}
             onClick={onClose}
         >
             <header
@@ -64,13 +69,13 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({ onClose, onBackToMenu }) 
             >
                 <div className="cu-settings-header-inner">
                     <h1 className="cu-settings-page-title" id="cu-settings-panel-title">
-                        Settings
+                        {t('settings.title')}
                     </h1>
                     <button
                         type="button"
                         className="cu-hamburger cu-settings-header-hamburger"
-                        title="Back to quick actions"
-                        aria-label="Back to controls menu. Explore, Settings, and Dev Mode."
+                        title={t('settings.backToQuickActions')}
+                        aria-label={t('settings.backToControlsMenu')}
                         onClick={(e) => {
                             e.stopPropagation();
                             onBackToMenu();
@@ -95,23 +100,23 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({ onClose, onBackToMenu }) 
                                 className="cu-settings-card-title cu-settings-switch-host-title"
                                 id="cu-settings-grp-global"
                             >
-                                Global
+                                {t('settings.global')}
                             </h2>
                             <SettingsSwitch
                                 id="cu-settings-theme"
-                                label="Theme appearance"
+                                label={t('settings.themeAppearance')}
                                 checked={settingsLightMode}
                                 onChange={setSettingsLightMode}
                                 leftContent={
                                     <>
                                         <ThemeMoonIcon className="cu-settings-switch-seg-icon" />
-                                        <span className="cu-settings-switch-seg-text">Dark</span>
+                                        <span className="cu-settings-switch-seg-text">{t('settings.dark')}</span>
                                     </>
                                 }
                                 rightContent={
                                     <>
                                         <ThemeCloudSunIcon className="cu-settings-switch-seg-icon" />
-                                        <span className="cu-settings-switch-seg-text">Light</span>
+                                        <span className="cu-settings-switch-seg-text">{t('settings.light')}</span>
                                     </>
                                 }
                             />
@@ -134,7 +139,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({ onClose, onBackToMenu }) 
                                 aria-controls="cu-settings-about-content"
                                 onClick={() => setIsAboutExpanded((v) => !v)}
                             >
-                                <span className="cu-settings-about-trigger-label">About</span>
+                                <span className="cu-settings-about-trigger-label">{t('settings.about')}</span>
                                 <svg
                                     className={`cu-settings-about-caret${isAboutExpanded ? ' cu-settings-about-caret--open' : ''}`}
                                     width={20}
@@ -162,7 +167,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({ onClose, onBackToMenu }) 
                                 >
                                     <dl className="cu-settings-about-list">
                                         <div className="cu-settings-about-row">
-                                            <dt className="cu-settings-about-dt">Version</dt>
+                                            <dt className="cu-settings-about-dt">{t('settings.version')}</dt>
                                             <dd className="cu-settings-about-dd">0.1</dd>
                                         </div>
                                     </dl>

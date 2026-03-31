@@ -10,6 +10,7 @@
  * its affiliates is strictly prohibited.
  */
 import React, { useState, useRef, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import '../../app/App.css';
 import AppStream from './AppStream'; // Ensure .tsx extension if needed
 import { AppStreamer } from '@nvidia/omniverse-webrtc-streaming-library';
@@ -50,6 +51,7 @@ interface AppStreamMessageType {
 }
 
 const App: React.FC<AppProps> = (props) => {
+    const { t } = useTranslation();
     const usdStageRef = useRef<{ resetExpandedIds: () => void }>(null);
     
     // list of selectable USD assets
@@ -71,8 +73,8 @@ const App: React.FC<AppProps> = (props) => {
     const [showUI, setShowUI] = useState(false);
     const [isLoading, setIsLoading] = useState(StreamConfig.source === "stream" ? true : false);
     const [loadingText, setLoadingText] = useState(
-        StreamConfig.source === "gfn" ? "Log in to GeForce NOW to view stream" : 
-        (StreamConfig.source === "stream" ? "Waiting for stream to initialize": "Waiting for stream to begin")
+        StreamConfig.source === "gfn" ? t('loading.gfnLogin') : 
+        (StreamConfig.source === "stream" ? t('loading.waitingForStream') : t('loading.waitingForStreamBegin'))
     );
 
     /**
@@ -144,7 +146,7 @@ const App: React.FC<AppProps> = (props) => {
     const onLoggedIn = useCallback((userId: string): void => {
         if (StreamConfig.source === "gfn"){
             console.info(`Logged in to GeForce NOW as ${userId}`)
-            setLoadingText("Waiting for stream to begin");
+            setLoadingText(t('loading.waitingForStreamBegin'));
             setIsLoading(false);
         }
     }, []);
@@ -155,7 +157,7 @@ const App: React.FC<AppProps> = (props) => {
     * Send a request to load an asset based on the currently selected asset
     */
     const openSelectedAsset = useCallback((): void => {
-        setLoadingText("Loading Asset...");
+        setLoadingText(t('loading.loadingAsset'));
         setShowStream(false);
         setIsLoading(true);
         setUsdPrims([]);
@@ -353,7 +355,7 @@ const App: React.FC<AppProps> = (props) => {
                 {
                     getChildren()
                     setShowStream(true);
-                    setLoadingText("Asset loaded");
+                    setLoadingText(t('loading.assetLoaded'));
                     setShowUI(true);
                     setIsLoading(false);
                 }
@@ -368,8 +370,8 @@ const App: React.FC<AppProps> = (props) => {
         // Loading activity notification.
         else if (event.event_type === "updateProgressActivity") {
             console.log('Kit App communicates progress activity.');
-            if (loadingText !== "Loading Asset...")
-                setLoadingText("Loading Asset...");
+            if (loadingText !== t('loading.loadingAsset'))
+                setLoadingText(t('loading.loadingAsset'));
                 setIsLoading(true);
         }
             

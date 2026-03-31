@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import cuSeatPanelCloseSvg from '../../cu-seat-panel-close.svg';
 import modeWalkIcon from '../../PersonSimpleWalk.svg';
 import modeWheelchairIcon from '../../Wheelchair.svg';
@@ -49,10 +50,12 @@ const CuBottomSheet: React.FC<CuBottomSheetProps> = ({
     cuModeSwitchBusy,
     selectNavmeshTab,
     cuInteractLocked,
-}) => (
+}) => {
+    const { t } = useTranslation();
+    return (
     <div
         className={`cu-seat-panel__dock${sheetExiting ? ' cu-seat-panel__dock--exiting' : ''}`}
-        aria-label="Find my seat"
+        aria-label={t('seat.findMySeat')}
     >
         <div
             ref={sheetShellRef}
@@ -69,7 +72,7 @@ const CuBottomSheet: React.FC<CuBottomSheetProps> = ({
                     role="button"
                     tabIndex={sheetEnterDone ? 0 : -1}
                     aria-expanded={!sheetCollapsed}
-                    aria-label={sheetCollapsed ? 'Expand panel' : 'Collapse panel'}
+                    aria-label={sheetCollapsed ? t('seat.expandPanel') : t('seat.collapsePanel')}
                     onPointerDown={onHandlePointerDown}
                     onPointerMove={onHandlePointerMove}
                     onPointerUp={finishHandlePull}
@@ -79,12 +82,12 @@ const CuBottomSheet: React.FC<CuBottomSheetProps> = ({
                     <span className="cu-seat-panel__handlebar-pill" aria-hidden="true" />
                 </div>
                 <div className="cu-seat-panel__header">
-                    <h2 className="cu-seat-panel__title">Find my seat</h2>
+                    <h2 className="cu-seat-panel__title">{t('seat.findMySeat')}</h2>
                     <button
                         type="button"
                         onClick={requestClose}
                         className="cu-seat-panel__close"
-                        aria-label="Close"
+                        aria-label={t('common.close')}
                     >
                         <img
                             src={cuSeatPanelCloseSvg}
@@ -100,7 +103,7 @@ const CuBottomSheet: React.FC<CuBottomSheetProps> = ({
                     <div
                         className="cu-seat-panel__mode-tabs"
                         role="tablist"
-                        aria-label="Navigation view mode"
+                        aria-label={t('seat.navViewMode')}
                         aria-busy={navmeshBaking || cuModeSwitchBusy}
                     >
                         <button
@@ -126,7 +129,7 @@ const CuBottomSheet: React.FC<CuBottomSheetProps> = ({
                                 draggable={false}
                                 aria-hidden={true}
                             />
-                            By foot
+                            {t('seat.byFoot')}
                         </button>
                         <button
                             type="button"
@@ -151,7 +154,7 @@ const CuBottomSheet: React.FC<CuBottomSheetProps> = ({
                                 draggable={false}
                                 aria-hidden={true}
                             />
-                            Wheelchair
+                            {t('seat.wheelchair')}
                         </button>
                     </div>
                 )}
@@ -164,6 +167,7 @@ const CuBottomSheet: React.FC<CuBottomSheetProps> = ({
             </div>
         </div>
     </div>
-);
+    );
+};
 
 export default CuBottomSheet;

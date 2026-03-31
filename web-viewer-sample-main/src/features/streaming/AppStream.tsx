@@ -10,6 +10,7 @@
  * its affiliates is strictly prohibited.
  */
 import React, { useState, useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { AppStreamer, StreamEvent, StreamProps, DirectConfig, GFNConfig, StreamType } from '@nvidia/omniverse-webrtc-streaming-library';
 import StreamConfig from '../../config/stream.config.json';
 import { safeTerminateStream } from './streamUtils';
@@ -102,13 +103,13 @@ const getEffectiveServer = (configServer: string): string => {
 
 /** Format a seat key like "O-8-11" into "Section O, Row 8, Seat 11".
  *  Wheelchair rows (WC) omit the row: "Section C, Seat 3". */
-const formatSeatLabel = (key: string): string => {
+const formatSeatLabel = (key: string, t: (k: string, opts?: Record<string, any>) => string): string => {
     const parts = key.split('-');
     if (parts.length < 3) return key;
     const [section, row, ...seatParts] = parts;
     const seat = seatParts.join('-');
-    if (row.toUpperCase() === 'WC') return `Section ${section}, Seat ${seat}`;
-    return `Section ${section}, Row ${row}, Seat ${seat}`;
+    if (row.toUpperCase() === 'WC') return t('seat.sectionSeatLabel', { section, seat });
+    return t('seat.sectionRowSeatLabel', { section, row, seat });
 };
 
 const CONNECT_TIMEOUT_MS = 15000;
@@ -167,6 +168,7 @@ const AppStream: React.FC<AppStreamProps> = ({
     usdEditIntent = null,
     vertexDragActive = false,
 }) => {
+    const { t } = useTranslation();
     const [streamReady, setStreamReady] = useState(false);
     const [resolutionSynced, setResolutionSynced] = useState(false);
     const [desiredResolution, setDesiredResolution] = useState(() =>
@@ -863,7 +865,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                             <div className="stream-seat-nav-info__route-row">
                                 <div className="stream-seat-nav-info__header-row">
                                     <div className="cu-seat-panel__status">
-                                        {formatSeatLabel(seatArrivalLabel)}
+                                        {formatSeatLabel(seatArrivalLabel, t)}
                                     </div>
                                     <div className="stream-seat-nav-info__actions">
                                         <button
@@ -875,8 +877,8 @@ const AppStream: React.FC<AppStreamProps> = ({
                                             }`}
                                             aria-label={
                                                 seatRouteStreamAudioMuted
-                                                    ? 'Unmute stream audio'
-                                                    : 'Mute stream audio'
+                                                    ? t('seat.unmuteAudio')
+                                                    : t('seat.muteAudio')
                                             }
                                             onClick={() => {
                                                 const a = document.getElementById(
@@ -903,7 +905,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                                         <button
                                             type="button"
                                             className="stream-seat-nav-info__close"
-                                            title="Dismiss"
+                                            title={t('common.dismiss')}
                                             aria-label="Dismiss arrival"
                                             onClick={() => onArrivalDismiss?.()}
                                         >
@@ -917,7 +919,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                                     </div>
                                 </div>
                                 <div className="stream-seat-nav-info__arrival-pill">
-                                    You have arrived !
+                                    {t('seat.arrived')}
                                 </div>
                             </div>
                         </div>
@@ -941,7 +943,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                                 <div className="stream-seat-nav-info__route-row">
                                     <div className="stream-seat-nav-info__header-row">
                                         <div className="cu-seat-panel__status">
-                                            {formatSeatLabel(seatNavigationOverlay.seatLabel)}
+                                            {formatSeatLabel(seatNavigationOverlay.seatLabel, t)}
                                         </div>
                                         <div className="stream-seat-nav-info__actions">
                                             <button
@@ -953,8 +955,8 @@ const AppStream: React.FC<AppStreamProps> = ({
                                                 }`}
                                                 aria-label={
                                                     seatRouteStreamAudioMuted
-                                                        ? 'Unmute stream audio'
-                                                        : 'Mute stream audio'
+                                                        ? t('seat.unmuteAudio')
+                                                        : t('seat.muteAudio')
                                                 }
                                                 onClick={() => {
                                                     const a = document.getElementById(
@@ -1030,7 +1032,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                                                                 draggable={false}
                                                             />
                                                             <span className="stream-seat-nav-info__metric-text">
-                                                                {minutesLeft} min left
+                                                                {t('seat.minutesLeft', { count: minutesLeft })}
                                                             </span>
                                                         </div>
                                                         <div className="stream-seat-nav-info__metric-row">
@@ -1043,7 +1045,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                                                                 draggable={false}
                                                             />
                                                             <span className="stream-seat-nav-info__metric-text">
-                                                                {metersLeft}m left
+                                                                {t('seat.metersLeft', { count: metersLeft })}
                                                             </span>
                                                         </div>
                                                     </div>
@@ -1111,13 +1113,13 @@ const AppStream: React.FC<AppStreamProps> = ({
                                 }
                                 title={
                                     seatNavigationOverlay.isMoving
-                                        ? 'Pause movement'
-                                        : `Move to ${formatSeatLabel(seatNavigationOverlay.seatLabel)}`
+                                        ? t('seat.pauseMovement')
+                                        : t('seat.moveTo', { label: formatSeatLabel(seatNavigationOverlay.seatLabel, t) })
                                 }
                                 aria-label={
                                     seatNavigationOverlay.isMoving
                                         ? 'Pause moving to seat'
-                                        : `Play: move to ${formatSeatLabel(seatNavigationOverlay.seatLabel)}`
+                                        : t('seat.playMoveTo', { label: formatSeatLabel(seatNavigationOverlay.seatLabel, t) })
                                 }
                             >
                                 <img

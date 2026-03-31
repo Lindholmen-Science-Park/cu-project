@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import './InteractionBoxesOverlay.css';
 import '../../streaming/DarkMode.css';
 import { sendMessage } from '../../streaming/streamConstants';
@@ -243,10 +244,21 @@ export const InteractionBoxesOverlay: React.FC<{
   onMapMarkerTeleport?: (spawnPoint: string) => void;
   onAction?: (action: string, payload: Record<string, any>) => void;
 }> = ({ update, videoElementId = 'remote-video', hiddenStyles, autoMoveActive, onMapMarkerTeleport, onAction }) => {
+  const { i18n } = useTranslation();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [contentRect, setContentRect] = useState<ContentRect | null>(null);
   const ttsVoiceRef = useRef<SpeechSynthesisVoice | null>(null);
   const [ttsPlayingCardKey, setTtsPlayingCardKey] = useState<string | null>(null);
+
+  /** Resolve a localized field from the interaction UI object (e.g. title_sv). */
+  const resolveLocalized = useCallback((ui: Record<string, any>, field: string): string | undefined => {
+    const lang = i18n.language;
+    if (lang && lang !== 'en') {
+      const localized = ui[`${field}_${lang}`];
+      if (localized) return String(localized);
+    }
+    return ui[field] != null ? String(ui[field]) : undefined;
+  }, [i18n.language]);
 
   const handleSpeakToggle = useCallback((cardKey: string, text: string) => {
     if (typeof window === 'undefined' || !window.speechSynthesis) return;
@@ -367,23 +379,24 @@ export const InteractionBoxesOverlay: React.FC<{
         const x = xClient - rootRect.left;
         const y = yClient - rootRect.top;
 
-        const ui = it.ui || {};
+        const ui = (it.ui || {}) as Record<string, any>;
         const severity = (ui.severity || 'info') as string;
         const style = (ui.style || 'infoCard') as string;
+        const localTitle = resolveLocalized(ui, 'title') || it.id;
         return {
           key: it.id,
           x,
           y,
           id: it.id,
-          title: ui.title || it.id,
+          title: localTitle,
           subtitle: ui.subtitle,
           body: ui.body || '',
           severity,
           style,
-          ui: ui as Record<string, any>,
+          ui,
           onTeleport: style === 'mapMarker' ? () => onMapMarkerTeleport?.(ui.spawnPoint || '') : undefined,
           onAction,
-          onSpeak: style === 'speechBubbleBottom' ? () => handleSpeakToggle(it.id, ui.title || it.id) : undefined,
+          onSpeak: style === 'speechBubbleBottom' ? () => handleSpeakToggle(it.id, localTitle) : undefined,
           ttsPlaying: style === 'speechBubbleBottom' ? ttsPlayingCardKey === it.id : false,
         };
       })
@@ -392,7 +405,7 @@ export const InteractionBoxesOverlay: React.FC<{
         if (card.style === 'speechBubbleBottom') return true;
         return card.y < window.innerHeight - AUTOMOVE_BOTTOM_EXCLUSION_PX;
       });
-  }, [update, contentRect, hiddenStyles, autoMoveActive, onMapMarkerTeleport, onAction, handleSpeakToggle, ttsPlayingCardKey]);
+  }, [update, contentRect, hiddenStyles, autoMoveActive, onMapMarkerTeleport, onAction, handleSpeakToggle, ttsPlayingCardKey, resolveLocalized]);
 
   if (!update || !update.viewport) return null;
 

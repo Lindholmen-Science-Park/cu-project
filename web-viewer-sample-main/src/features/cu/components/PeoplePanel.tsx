@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { CloudSunIcon, CloudRainIcon, CloudFogIcon } from '../WeatherIcons';
 import { WeatherOption } from '../types';
 import { MINUTES_PER_DAY, DEFAULT_TIME_OF_DAY_MINUTES, formatClockFromMinutes } from '../constants';
@@ -15,6 +16,7 @@ interface PeoplePanelProps {
 const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose }) => {
     const [selectedWeather, setSelectedWeather] = useState<WeatherOption>('sun');
     const [timeOfDayMinutes, setTimeOfDayMinutes] = useState(DEFAULT_TIME_OF_DAY_MINUTES);
+    const { t } = useTranslation();
 
     return (
         <div
@@ -34,13 +36,13 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose }) => {
                             style={{ display: 'none' }}
                         >
                             <span className="cu-weather-label" id="cu-weather-panel-title">
-                                Weather
+                                {t('people.weather')}
                             </span>
                             <button
                                 type="button"
                                 className={`cu-weather-btn ${selectedWeather === 'sun' ? 'active' : ''}`}
-                                title="Sun"
-                                aria-label="Weather: Sun"
+                                title={t('people.sun')}
+                                aria-label={t('people.weatherSun')}
                                 aria-pressed={selectedWeather === 'sun'}
                                 onClick={() => setSelectedWeather('sun')}
                             >
@@ -49,8 +51,8 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose }) => {
                             <button
                                 type="button"
                                 className={`cu-weather-btn ${selectedWeather === 'rain' ? 'active' : ''}`}
-                                title="Rain"
-                                aria-label="Weather: Rain"
+                                title={t('people.rain')}
+                                aria-label={t('people.weatherRain')}
                                 aria-pressed={selectedWeather === 'rain'}
                                 onClick={() => setSelectedWeather('rain')}
                             >
@@ -59,8 +61,8 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose }) => {
                             <button
                                 type="button"
                                 className={`cu-weather-btn ${selectedWeather === 'fog' ? 'active' : ''}`}
-                                title="Fog"
-                                aria-label="Weather: Fog"
+                                title={t('people.fog')}
+                                aria-label={t('people.weatherFog')}
                                 aria-pressed={selectedWeather === 'fog'}
                                 onClick={() => setSelectedWeather('fog')}
                             >
@@ -72,7 +74,7 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose }) => {
                             className="cu-people-close-btn"
                             style={{ marginLeft: 'auto' }}
                             onClick={onClose}
-                            aria-label="Close panel"
+                            aria-label={t('people.closePanel')}
                         >
                             <span className="cu-people-close-x" aria-hidden>
                                 ×
@@ -81,7 +83,7 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose }) => {
                     </div>
                     <div className="cu-weather-time-block">
                         <span className="cu-weather-sublabel" id="cu-time-of-day-label">
-                            Time of the day
+                            {t('people.timeOfDay')}
                         </span>
                         <div
                             className="cu-time-slider-block"
@@ -122,7 +124,7 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose }) => {
                                                 setTimeOfDayMinutes(mins);
                                                 sendMessage('skyControlRequest', { timeOfDay: mins / 60 });
                                             }}
-                                            aria-label="Time of day"
+                                            aria-label={t('people.timeOfDayAria')}
                                             aria-valuemin={0}
                                             aria-valuemax={MINUTES_PER_DAY - 1}
                                             aria-valuenow={timeOfDayMinutes}

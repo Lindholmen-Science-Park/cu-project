@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import './DefaultSeatPanel.css';
 
 interface DefaultSeatPanelProps {
@@ -7,6 +8,7 @@ interface DefaultSeatPanelProps {
 }
 
 const DefaultSeatPanel: React.FC<DefaultSeatPanelProps> = ({ children, onClose }) => {
+    const { t } = useTranslation();
     const [pos, setPos] = useState({ x: 80, y: 180 });
     const [dragging, setDragging] = useState(false);
     const dragStartRef = useRef({ mouseX: 0, mouseY: 0, posX: 0, posY: 0 });
@@ -47,9 +49,9 @@ const DefaultSeatPanel: React.FC<DefaultSeatPanelProps> = ({ children, onClose }
                     onPointerDown={onHeaderPointerDown}
                     className="seat-panel-default__header"
                     style={{ cursor: dragging ? 'grabbing' : 'grab' }}
-                    title="Drag to move"
+                    title={t('seat.dragToMove')}
                 >
-                    <strong>Find my seat</strong>
+                    <strong>{t('seat.findMySeat')}</strong>
                     <button
                         type="button"
                         onClick={onClose}
