@@ -293,6 +293,9 @@ class InteractionsExtension(omni.ext.IExt):
             get_meters_per_unit=_safe_mpu,
         )
 
+        from .npc_marker_service import NpcMarkerService
+        self._marker_service = NpcMarkerService()
+
         self._subscribe_events()
         self._start_update_loop()
         self._subscribe_stage_events()
@@ -522,11 +525,25 @@ class InteractionsExtension(omni.ext.IExt):
                 )
 
             if "projectable" in behavior_types:
-                projectable.append(pt)
+                if str(pt.get("interactionType") or "") != "npc":
+                    projectable.append(pt)
 
         self._all_points = all_points
         self._projectable_points = projectable
         self._click_points_by_path = click_by_path
+
+        npc_paths = []
+        for pt in all_points:
+            if str(pt.get("interactionType") or "") == "npc":
+                pos_cfg = pt.get("position") or {}
+                pp = _resolve_prim_path_from_config(pos_cfg)
+                if pp and pp not in npc_paths:
+                    npc_paths.append(pp)
+        if npc_paths:
+            try:
+                self._marker_service.create_markers(npc_paths)
+            except Exception as e:
+                print(f"[interactions] 3D marker error: {e}")
 
         try:
             print(
@@ -734,6 +751,17 @@ class InteractionsExtension(omni.ext.IExt):
                         actions = []
 
                     is_npc = str(clickable.get("interactionType") or "") == "npc"
+
+                    if is_npc:
+                        try:
+                            self._marker_service.hide()
+                        except Exception:
+                            pass
+                    else:
+                        try:
+                            self._marker_service.show()
+                        except Exception:
+                            pass
                     click_prim = _resolve_prim_path_from_config(clickable.get("position") or {})
                     player_pos = self._get_player_world_pos()
 
@@ -768,6 +796,11 @@ class InteractionsExtension(omni.ext.IExt):
                     self._action_handler.execute_onclick(interactable_id=interactable_id, actions=actions)
                     return
 
+                try:
+                    self._marker_service.show()
+                except Exception:
+                    pass
+
                 allow_nav = bool(payload.get("allowNavigation", False))
                 if world is not None and allow_nav:
                     try:
@@ -786,6 +819,21 @@ class InteractionsExtension(omni.ext.IExt):
 
             _observe("younite.pick.response", _on_pick_response)
             _observe("uiInteractionBoxesToggle", _on_interaction_boxes_toggle)
+
+            def _on_markers_hide(_evt):
+                try:
+                    self._marker_service.hide()
+                except Exception:
+                    pass
+
+            def _on_markers_show(_evt):
+                try:
+                    self._marker_service.show()
+                except Exception:
+                    pass
+
+            _observe("npcMarkers.hide", _on_markers_hide)
+            _observe("npcMarkers.show", _on_markers_show)
 
             # ---- Activate / deactivate on-demand triggers ----
 
@@ -920,6 +968,12 @@ class InteractionsExtension(omni.ext.IExt):
 
     def _on_update(self, _e=None):
         _tick_rotations()
+
+        try:
+            if self._marker_service:
+                self._marker_service.update()
+        except Exception:
+            pass
 
         try:
             if self._approach_service:
@@ -1082,6 +1136,13 @@ class InteractionsExtension(omni.ext.IExt):
         self._stage_sub = None
         self._subs.clear()
         self._update_sub = None
+
+        try:
+            if getattr(self, "_marker_service", None):
+                self._marker_service.destroy()
+        except Exception:
+            pass
+        self._marker_service = None
 
         try:
             if getattr(self, "_approach_service", None):
