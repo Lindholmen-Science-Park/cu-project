@@ -189,6 +189,7 @@ class InteractionsExtension(omni.ext.IExt):
     NAV_REQUEST_EVENT = "younite.navigation.requestPoint"
     POINT_TRIGGERED_EVENT = "interactionPointTriggered"
     POINTS_SYNC_EVENT = "interactionPointsSync"
+    NPC_NEAREST_EVENT = "npcNearestUpdate"
 
     def on_startup(self, ext_id: str):
         self._ext_id = ext_id
@@ -245,12 +246,17 @@ class InteractionsExtension(omni.ext.IExt):
         self._click_points_by_path: dict = {}   # trigger.type == click, keyed by primPath
         self._last_items_count: int = 0         # track items sent to avoid spamming empty updates
 
+        # NPC registry for nearest-NPC proximity system
+        self._npc_registry: dict = {}           # id -> {prim_path, radius_meters, npc_config}
+        self._last_nearest_npc_id: str = ""     # track changes to avoid redundant sends
+
         try:
             register_outbound_events([
                 self.UPDATE_EVENT,
                 self.WEB_ACTION_EVENT,
                 self.POINTS_SYNC_EVENT,
                 self.POINT_TRIGGERED_EVENT,
+                self.NPC_NEAREST_EVENT,
             ])
         except Exception:
             pass
@@ -411,6 +417,61 @@ class InteractionsExtension(omni.ext.IExt):
     # V2 config loading
     # ------------------------------------------------------------------
 
+    @staticmethod
+    def _expand_npc_entry(pt: dict) -> list:
+        """Auto-expand a single NPC entry into pointer + click synthetic points."""
+        npc_cfg = pt.get("npcConfig")
+        if not isinstance(npc_cfg, dict):
+            return [pt]
+
+        _id = str(pt.get("id") or "").strip()
+        pos_cfg = pt.get("position") or {}
+        scene = pt.get("scene")
+        trigger_cfg = pt.get("trigger") or {}
+        approach_cfg = pt.get("approach")
+
+        pointer_pt = {
+            "id": f"{_id}__pointer",
+            "label": npc_cfg.get("avatarName", _id),
+            "interactionType": "npc",
+            "category": "interactive",
+            "scene": scene,
+            "position": dict(pos_cfg),
+            "trigger": dict(trigger_cfg),
+            "_npc_pointer": True,
+            "behaviors": [
+                {"type": "projectable", "ui": {"style": "interactivePointer"}},
+            ],
+        }
+
+        click_pt = {
+            "id": f"{_id}__chat",
+            "label": f"{npc_cfg.get('avatarName', _id)} Chat",
+            "interactionType": "npc",
+            "category": "interactive",
+            "scene": scene,
+            "position": {k: v for k, v in pos_cfg.items() if k != "positionOffset"},
+            "trigger": {"type": "click", "activation": "always"},
+            "behaviors": [
+                {
+                    "type": "action",
+                    "actions": {
+                        "onClick": [
+                            {
+                                "target": "web",
+                                "action": "avatarChat.open",
+                                "payload": dict(npc_cfg),
+                            }
+                        ]
+                    },
+                }
+            ],
+        }
+        if approach_cfg:
+            click_pt["approach"] = dict(approach_cfg)
+
+        return [pt, pointer_pt, click_pt]
+
     def _load_v2(self, raw: dict, scene_candidates: set) -> None:
         def _scene_match(entry: dict) -> bool:
             s = entry.get("scene", None)
@@ -423,6 +484,7 @@ class InteractionsExtension(omni.ext.IExt):
         all_points = []
         projectable = []
         click_by_path = {}
+        npc_registry = {}
 
         self._spatial_service.clear_all()
 
@@ -435,7 +497,17 @@ class InteractionsExtension(omni.ext.IExt):
         meters_per_unit = self._get_stage_meters_per_unit(stage) if stage else 0.01
         self._spatial_service.meters_per_unit = meters_per_unit
 
-        for pt in list(raw.get("interactionPoints") or []):
+        raw_points = list(raw.get("interactionPoints") or [])
+        expanded_points = []
+        for pt in raw_points:
+            if not isinstance(pt, dict):
+                continue
+            if isinstance(pt.get("npcConfig"), dict):
+                expanded_points.extend(self._expand_npc_entry(pt))
+            else:
+                expanded_points.append(pt)
+
+        for pt in expanded_points:
             if not isinstance(pt, dict):
                 continue
             if pt.get("_comment"):
@@ -489,6 +561,17 @@ class InteractionsExtension(omni.ext.IExt):
                     world_pos[2] + float(offset[2]),
                 )
 
+            # Register NPC entries for nearest-NPC proximity tracking
+            npc_cfg = pt.get("npcConfig")
+            if isinstance(npc_cfg, dict):
+                npc_prim_path = _resolve_prim_path_from_config(pos_cfg)
+                radius_m = trigger_cfg.get("radiusMeters")
+                npc_registry[_id] = {
+                    "prim_path": npc_prim_path,
+                    "radius_meters": float(radius_m) if radius_m is not None else None,
+                    "npc_config": dict(npc_cfg),
+                }
+
             # Classify by trigger type
             if trigger_type == "click":
                 click_path = _resolve_prim_path_from_config(pos_cfg)
@@ -527,12 +610,14 @@ class InteractionsExtension(omni.ext.IExt):
         self._all_points = all_points
         self._projectable_points = projectable
         self._click_points_by_path = click_by_path
+        self._npc_registry = npc_registry
+        self._last_nearest_npc_id = ""
 
         try:
             print(
                 f"[interactions] v2 loaded: {len(all_points)} points "
                 f"(projectable={len(projectable)}, clickable={len(click_by_path)}, "
-                f"spatial={len(self._spatial_service._triggers)})"
+                f"spatial={len(self._spatial_service._triggers)}, npc={len(npc_registry)})"
             )
         except Exception:
             pass
@@ -858,6 +943,8 @@ class InteractionsExtension(omni.ext.IExt):
                         self._all_points = []
                         self._projectable_points = []
                         self._click_points_by_path = {}
+                        self._npc_registry = {}
+                        self._last_nearest_npc_id = ""
                         self._last_items_count = 0
                         self._cfg_mtime = 0
                         self._cfg_last_check_ms = 0
@@ -918,6 +1005,77 @@ class InteractionsExtension(omni.ext.IExt):
         pls = getattr(self, "_player_location_service", None)
         return pls.get_player_world_position() if pls else None
 
+    def _update_nearest_npc(self) -> None:
+        registry = getattr(self, "_npc_registry", None)
+        if not registry:
+            if getattr(self, "_last_nearest_npc_id", ""):
+                self._last_nearest_npc_id = ""
+                try:
+                    from younite.messaging_core_extension.message_utils import dispatch_to_events2
+                    dispatch_to_events2(self.NPC_NEAREST_EVENT, {"nearest": None})
+                except Exception:
+                    pass
+            return
+
+        player_pos = self._get_player_world_pos()
+        if player_pos is None:
+            return
+
+        try:
+            import omni.usd
+            stage = omni.usd.get_context().get_stage()
+        except Exception:
+            return
+        if not stage:
+            return
+
+        meters_per_unit = self._get_stage_meters_per_unit(stage)
+        nearest_id = ""
+        nearest_dist = float("inf")
+        nearest_cfg = None
+
+        for npc_id, entry in registry.items():
+            prim_path = entry.get("prim_path")
+            if not prim_path:
+                continue
+            npc_world = _resolve_prim_position(prim_path)
+            if npc_world is None:
+                continue
+            dx = float(npc_world[0]) - float(player_pos[0])
+            dy = float(npc_world[1]) - float(player_pos[1])
+            dz = float(npc_world[2]) - float(player_pos[2])
+            dist_units = (dx * dx + dy * dy + dz * dz) ** 0.5
+            dist_m = dist_units * meters_per_unit
+
+            radius_m = entry.get("radius_meters")
+            if radius_m is not None and dist_m > float(radius_m):
+                continue
+
+            if dist_m < nearest_dist:
+                nearest_dist = dist_m
+                nearest_id = npc_id
+                nearest_cfg = entry.get("npc_config")
+
+        if nearest_id == getattr(self, "_last_nearest_npc_id", ""):
+            return
+
+        self._last_nearest_npc_id = nearest_id
+
+        try:
+            from younite.messaging_core_extension.message_utils import dispatch_to_events2
+            if nearest_id and nearest_cfg:
+                dispatch_to_events2(self.NPC_NEAREST_EVENT, {
+                    "nearest": {
+                        "id": nearest_id,
+                        "npcConfig": dict(nearest_cfg),
+                        "distanceMeters": round(nearest_dist, 2),
+                    },
+                })
+            else:
+                dispatch_to_events2(self.NPC_NEAREST_EVENT, {"nearest": None})
+        except Exception:
+            pass
+
     def _on_update(self, _e=None):
         _tick_rotations()
 
@@ -932,6 +1090,12 @@ class InteractionsExtension(omni.ext.IExt):
             svc = getattr(self, "_spatial_service", None)
             if svc:
                 svc.update()
+        except Exception:
+            pass
+
+        # Nearest-NPC proximity: throttled, dispatches only on change
+        try:
+            self._update_nearest_npc()
         except Exception:
             pass
 
@@ -1035,11 +1199,27 @@ class InteractionsExtension(omni.ext.IExt):
                         if top is not None:
                             world = top
 
-                    screen, in_view = self._projection.world_to_screen(
-                        world=world, viewport_api=viewport_api, usd_context=usd_context
-                    )
-                    if not in_view or screen is None:
-                        continue
+                    is_npc_pointer = bool(pt.get("_npc_pointer"))
+                    if is_npc_pointer and prim_path:
+                        top = _resolve_prim_top(prim_path)
+                        if top is not None:
+                            world = top
+                        collider_visible = self._projection.is_collider_visible(
+                            prim_path=prim_path, viewport_api=viewport_api, usd_context=usd_context,
+                        )
+                        if not collider_visible:
+                            continue
+                        screen, _in_view = self._projection.world_to_screen(
+                            world=world, viewport_api=viewport_api, usd_context=usd_context
+                        )
+                        if screen is None:
+                            continue
+                    else:
+                        screen, in_view = self._projection.world_to_screen(
+                            world=world, viewport_api=viewport_api, usd_context=usd_context
+                        )
+                        if not in_view or screen is None:
+                            continue
 
                     ui = {}
                     for b in (pt.get("behaviors") or []):

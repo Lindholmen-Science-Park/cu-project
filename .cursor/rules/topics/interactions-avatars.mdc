@@ -1,23 +1,42 @@
 ---
-description: NPC avatar interactions — face-player rotation, chat overlay, avatar image serving, speechBubble anchoring for skeletal meshes, adding new NPCs
+description: NPC avatar interactions — single-entry config, auto-expansion, nearest-NPC bubble, collider-box visibility, face-player rotation, chat overlay, avatar image serving, adding new NPCs
 ---
 
 # NPC Avatar Interactions
 
-NPC-specific features built on the interactions extension. Covers avatar chat, face-player rotation, skeletal mesh gotchas, and the data-driven workflow for adding new NPCs.
+NPC-specific features built on the interactions extension. Covers the single-entry NPC config pattern, auto-expansion into pointer + click + proximity tracking, nearest-NPC bubble overlay, collider-box visibility, avatar chat, face-player rotation, skeletal mesh gotchas, and the data-driven workflow for adding new NPCs.
 
 **Builds on**: `.cursor/rules/topics/interactions.mdc` (general interaction framework)
-**Frontend components**: `AvatarChatOverlay.tsx` + `.css` (chat panel)
+**Frontend components**: `AvatarChatOverlay.tsx` + `.css` (chat panel), `NpcBubbleOverlay.tsx` + `.css` (proximity bubble)
 **Avatar assets**: `source/data/Assets/Avatars/` (portrait images, `.usda` payloads)
+
+## Single-entry NPC config
+
+Each NPC avatar requires only **one entry** in `interactions.json` with `"interactionType": "npc"` and a `"npcConfig"` block. The interactions extension auto-expands this into:
+
+- **Pointer overlay** (`interactivePointer` style) — 3D-projected green triangle above the avatar, uses collider-box visibility
+- **Click handler** — dispatches `avatarChat.open` with the `npcConfig` payload, with optional `approach` before action
+- **NPC registry entry** — tracked for nearest-NPC proximity system
 
 ## interactionType: "npc"
 
 Setting `"interactionType": "npc"` in `interactions.json` enables NPC-specific behavior:
 
+- **Auto-expansion**: entries with `npcConfig` are expanded into pointer + click synthetic points at config load time (`_expand_npc_entry`)
 - **Face-player on click**: when clicked, the prim smoothly rotates to face the player
 - **Approach before action**: when `"approach"` is set, the player walks to the NPC first; the NPC re-rotates on arrival, then actions fire (see general topic § Approach before action)
-- **speechBubble anchoring**: uses the Collider child's top for overlay positioning (see general topic)
+- **Collider-box visibility**: the pointer overlay uses `is_collider_visible()` — projects 8 corners of the `Collider` child to NDC, shows the overlay if **any** corner is in the camera frustum (short-circuits on first visible corner)
+- **Nearest-NPC proximity**: Kit computes distance from player to all registered NPCs each frame, dispatches `npcNearestUpdate` event with the closest NPC's config (only on change)
 - Future: animation triggers, dialogue state, etc.
+
+## Nearest-NPC bubble overlay
+
+The bottom-sheet speech bubble (greeting + TTS) is driven by the **nearest-NPC proximity system**, not by 3D projection:
+
+- **Kit-side**: `_update_nearest_npc()` iterates `_npc_registry`, computes player distance to each NPC, picks the nearest one within its `radiusMeters`, dispatches `npcNearestUpdate` only when the nearest NPC changes (different id or in/out of range)
+- **Web-side**: `NpcBubbleOverlay` component renders a fixed bottom bubble with the nearest NPC's localized greeting, TTS speaker button, and click-to-open-chat action
+- **Only one bubble at a time**: when multiple NPCs are in range, only the closest one's bubble is shown
+- **Hidden when**: avatar chat is open, scene is loading, seat arrival celebration is active
 
 ## Face-player rotation
 
@@ -104,47 +123,40 @@ Fully data-driven — no code changes needed:
    - Scale to fit the character (e.g. `(30, 90, 20)` for humanoid = 60×180×40 cm)
    - Translate to center vertically (e.g. `(0, 90, 0)`)
    - Set `visibility = "invisible"`, apply `PhysicsCollisionAPI` + `PhysxCollisionAPI`
-3. **interactions.json**: add two entries:
-   - **Proximity** trigger with `"style": "speechBubble"` for the greeting message
-   - **Click** trigger with `"type": "action"` dispatching `"avatarChat.open"` with chat config payload
-   - Optionally add `"approach": { "distanceMeters": 3.0 }` to the click entry so the player walks to the NPC before chat opens
+3. **interactions.json**: add a single entry with `npcConfig` (see example below)
 4. **Portrait image**: place in `source/data/Assets/Avatars/` — frontend discovers it automatically via glob
+5. **Chat background** (optional): place SVG/PNG in `src/features/ui/avatarChat/backgrounds/`
 
-### Example interactions.json entries for an NPC
+### Example interactions.json entry for an NPC
 
 ```json
 {
-  "id": "avatar_blue_welcome",
+  "id": "avatar_blue",
   "interactionType": "npc",
-  "position": { "type": "xform", "primName": "Blue" },
+  "scene": ["main_scene", "main_scene_light"],
+  "position": { "type": "xform", "primName": "Blue", "positionOffset": [0, 170, 0] },
   "trigger": { "type": "proximity", "radiusMeters": 10, "activation": "always" },
-  "behaviors": [{
-    "type": "projectable",
-    "ui": { "title": "Hi there!", "style": "speechBubble" }
-  }]
-},
-{
-  "id": "avatar_blue_chat",
-  "interactionType": "npc",
-  "position": { "type": "xform", "primName": "Blue" },
-  "trigger": { "type": "click" },
   "approach": { "distanceMeters": 3.0 },
-  "behaviors": [{
-    "type": "action",
-    "action": "avatarChat.open",
-    "payload": {
-      "avatarId": "blue",
-      "avatarName": "Blue",
-      "avatarImage": "blue_image.png",
-      "chatBackgroundImage": "blue.svg",
-      "greeting": "How can I help you?",
-      "quickActions": [
-        { "id": "info", "label": "Tell me more" }
-      ]
-    }
-  }]
+  "npcConfig": {
+    "avatarId": "blue",
+    "avatarName": "Blue",
+    "avatarImage": "blue_image.png",
+    "chatBackgroundImage": "blue.svg",
+    "greeting": "How can I help you?",
+    "greeting_sv": "Hur kan jag hjälpa dig?",
+    "greeting_fr": "Comment puis-je vous aider ?",
+    "greeting_es": "¿Cómo puedo ayudarte?",
+    "quickActions": [
+      { "id": "info", "label": "Tell me more" }
+    ]
+  }
 }
 ```
+
+The extension auto-expands this into:
+- `avatar_blue__pointer` — projectable `interactivePointer` with collider-box visibility
+- `avatar_blue__chat` — click handler with `avatarChat.open` action + approach
+- NPC registry entry for nearest-NPC proximity tracking
 
 ### NPC approach behavior in detail
 
@@ -163,10 +175,12 @@ This is handled by `ApproachService` in the interactions extension — see `.cur
 | File | Purpose |
 |------|---------|
 | `AvatarChatOverlay.tsx` + `.css` | Chat panel UI component + styling |
+| `NpcBubbleOverlay.tsx` + `.css` | Nearest-NPC proximity bubble (fixed bottom sheet) |
 | `src/features/ui/avatarChat/backgrounds/` | Full-body character background images (`.svg`, `.png`) |
 | `avatars_layer.usda` | Avatar prim definitions + Collider children |
 | `source/data/Assets/Avatars/` | Avatar models (`.usda`) and portrait images |
 | `vite.config.ts` | `@kit-avatars` alias for image serving |
+| `projection_service.py` | `is_collider_visible()` — 8-corner NDC frustum check for pointer visibility |
 
 ## Related
 

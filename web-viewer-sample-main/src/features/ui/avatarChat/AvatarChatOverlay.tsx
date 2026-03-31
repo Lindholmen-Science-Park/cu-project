@@ -470,20 +470,13 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
     const handleListenClick = (text: string, messageIndex: number) => {
         if (typeof window === 'undefined' || !window.speechSynthesis) return;
         const synth = window.speechSynthesis;
-        if (ttsPlayingMessageIndex === messageIndex && (synth.speaking || synth.pending)) {
-            try {
-                synth.cancel();
-            } catch {
-                /* ignore */
-            }
+
+        if (ttsPlayingMessageIndex === messageIndex) {
+            try { synth.cancel(); } catch {}
             setTtsPlayingMessageIndex(null);
             return;
         }
-        try {
-            synth.cancel();
-        } catch {
-            /* ignore */
-        }
+        try { synth.cancel(); } catch {}
         synth.resume();
         const voices = synth.getVoices();
         let voice = avatarChatVoiceRef.current;
@@ -495,6 +488,7 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
         }
         const plain = text.replace(/\s*\n+\s*/g, ' ').trim();
         if (!plain) return;
+
         const utter = new SpeechSynthesisUtterance(plain);
         utter.rate = 0.92;
         utter.pitch = 1.06;

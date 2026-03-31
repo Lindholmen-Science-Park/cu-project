@@ -48,7 +48,7 @@ import { useConversationStore } from './hooks/useConversationStore';
 import AvatarChatOverlay from '../ui/avatarChat/AvatarChatOverlay';
 import type { AvatarChatConfig } from '../ui/avatarChat/AvatarChatOverlay';
 import VideoPlayerOverlay from '../ui/videoPlayer/VideoPlayerOverlay';
-// import WelcomeAvatarOverlay from '../ui/welcomeAvatar/WelcomeAvatarOverlay';
+import NpcBubbleOverlay from '../ui/npcBubble/NpcBubbleOverlay';
 import CUControls from '../cu/CUControls';
 import UsdEditPanel from '../ui/UsdEditPanel';
 import { useAppMode } from '../../context/AppModeContext';
@@ -346,6 +346,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         setMarkerPlacementArmed: ctrl.setMarkerPlacementArmed,
         setSelectedMarkerInfo: ctrl.setSelectedMarkerInfo,
         setAvailableScenes,
+        setNearestNpc: ctrl.setNearestNpc,
     });
 
     // Combined event handler (own + scene + child-registered handlers)
@@ -729,17 +730,21 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     videoElementId="remote-video"
                     hiddenStyles={[
                         ...(env.currentCamera !== 'bird_eye' ? ['mapMarker'] : []),
-                        ...(ctrl.avatarChatOpen ? ['speechBubbleBottom', 'interactivePointer'] : []),
+                        ...(ctrl.avatarChatOpen ? ['interactivePointer'] : []),
                     ]}
                     autoMoveActive={seatStreamOverlayActive}
                     onMapMarkerTeleport={() => env.setCurrentCamera('first_person')}
                     onAction={(action, payload) => interactionActions.dispatch('overlay', action, payload)}
                 />}
 
-                {/* Welcome avatar overlay — hidden for now (overlaps menu items in bird's eye) */}
-                {/* {!seatArrivalCelebrationVisible && env.currentCamera === 'bird_eye' && !stream.sceneLoading && (
-                    <WelcomeAvatarOverlay onAvatarPress={handleWelcomeAvatarPress} />
-                )} */}
+                {/* NPC proximity bubble — shows for nearest avatar when in range */}
+                {!seatArrivalCelebrationVisible && !ctrl.avatarChatOpen && !stream.sceneLoading && ctrl.nearestNpc && (
+                    <NpcBubbleOverlay
+                        npc={ctrl.nearestNpc}
+                        autoMoveActive={seatStreamOverlayActive}
+                        onAction={(action, payload) => interactionActions.dispatch('overlay', action, payload)}
+                    />
+                )}
 
                 {/* Avatar chat overlay */}
                 {!seatArrivalCelebrationVisible && ctrl.avatarChatOpen && ctrl.avatarChatConfig && (

@@ -2,6 +2,7 @@ import type { RouteMeasure, ExitResult, PoiResult, CameraDataStats, CameraDepthS
 import type { InteractionPointDef, NavigationSpot, CameraType } from '../../../ui/UIControls';
 import type { UiInteractionBoxesUpdate } from '../../../ui/interactionBoxes/InteractionBoxesOverlay';
 import type { VideoConfig } from '../../../ui/videoPlayer/VideoPlayerOverlay';
+import type { NearestNpcInfo } from '../useControlHandlers';
 
 export interface EventStateSetters {
     setNavmeshActive: React.Dispatch<React.SetStateAction<boolean>>;
@@ -75,4 +76,5 @@ export interface EventStateSetters {
     setNextClickSelectsVertex?: React.Dispatch<React.SetStateAction<boolean>>;
     setNextClickSelectsPrim?: React.Dispatch<React.SetStateAction<boolean>>;
     setAvailableScenes: React.Dispatch<React.SetStateAction<{ id: string; label: string }[]>>;
+    setNearestNpc: React.Dispatch<React.SetStateAction<NearestNpcInfo | null>>;
 }

@@ -395,10 +395,12 @@ p.avatar-chat-bubble-text {
   z-index: 1;
 }
 
-.avatar-chat-speaker:hover {
-  background: var(--Dark-Purple, #351a84);
-  border-color: var(--Dark-Purple, #351a84);
-  color: var(--Off-white, #f6f6f6);
+@media (hover: hover) {
+  .avatar-chat-speaker:hover {
+    background: var(--Dark-Purple, #351a84);
+    border-color: var(--Dark-Purple, #351a84);
+    color: var(--Off-white, #f6f6f6);
+  }
 }
 
 .avatar-chat-speaker:focus-visible {
@@ -410,7 +412,8 @@ p.avatar-chat-bubble-text {
   transform: scale(0.96);
 }
 
-.avatar-chat-speaker--playing {
+.avatar-chat-speaker.avatar-chat-speaker--playing,
+.avatar-chat-speaker.avatar-chat-speaker--playing:hover {
   background: var(--Dark-Purple, #351a84);
   border-color: var(--Dark-Purple, #351a84);
   color: var(--Off-white, #f6f6f6);
