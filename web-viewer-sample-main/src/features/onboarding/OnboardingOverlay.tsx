@@ -2,6 +2,7 @@ import React, { useState, useRef, useCallback } from 'react';
 import { SettingsLanguageId } from '../cu/types';
 import { SETTINGS_LANGUAGES } from '../cu/constants';
 import LanguageDropdown from '../cu/components/LanguageDropdown';
+import aLetterSvg from '../cu/figma-export-icons/a_letter.svg';
 import './OnboardingOverlay.css';
 
 const chatBgModules: Record<string, string> = {};
@@ -98,13 +99,15 @@ const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({ onDone }) => {
                         </div>
                     )}
                     <div className="onboarding-panel">
-                        <h2 className="onboarding-heading">
-                            Welcome to AccessCity{'\n'}Gothenburg!
-                        </h2>
-                        <p className="onboarding-body">
-                            Explore the city digitally. Walk around, speak with virtual citizens,
-                            and get the guidance you need for a smooth real-world visit.
-                        </p>
+                        <div className="onboarding-panel-content">
+                            <h2 className="onboarding-heading">
+                                Welcome to AccessCity{'\n'}Gothenburg!
+                            </h2>
+                            <p className="onboarding-body">
+                                Explore the city digitally. Walk around, speak with virtual citizens,
+                                and get the guidance you need for a smooth real-world visit.
+                            </p>
+                        </div>
                         <Dots current={slide} onDotClick={goTo} />
                     </div>
                 </div>
@@ -117,12 +120,14 @@ const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({ onDone }) => {
                         </div>
                     )}
                     <div className="onboarding-panel">
-                        <h2 className="onboarding-heading">Select your language</h2>
-                        <div className="onboarding-language-wrap">
-                            <LanguageDropdown
-                                value={language}
-                                onChange={handleLanguageChange}
-                            />
+                        <div className="onboarding-panel-content">
+                            <h2 className="onboarding-heading">Select your language</h2>
+                            <div className="onboarding-language-wrap">
+                                <LanguageDropdown
+                                    value={language}
+                                    onChange={handleLanguageChange}
+                                />
+                            </div>
                         </div>
                         <Dots current={slide} onDotClick={goTo} />
                     </div>
@@ -136,15 +141,17 @@ const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({ onDone }) => {
                         </div>
                     )}
                     <div className="onboarding-panel">
-                        <h2 className="onboarding-heading">You're all set!</h2>
-                        <button
-                            type="button"
-                            className="onboarding-cta"
-                            onClick={handleDone}
-                        >
-                            <span className="onboarding-cta-logo" aria-hidden="true">A</span>
-                            <span className="onboarding-cta-label">Start exploring</span>
-                        </button>
+                        <div className="onboarding-panel-content">
+                            <h2 className="onboarding-heading">You're all set!</h2>
+                            <button
+                                type="button"
+                                className="onboarding-cta"
+                                onClick={handleDone}
+                            >
+                                <img className="onboarding-cta-logo" src={aLetterSvg} alt="" aria-hidden="true" draggable={false} />
+                                <span className="onboarding-cta-label">Start exploring</span>
+                            </button>
+                        </div>
                         <Dots current={slide} onDotClick={goTo} />
                     </div>
                 </div>
