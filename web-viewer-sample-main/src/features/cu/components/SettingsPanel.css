@@ -7,9 +7,9 @@
     display: flex;
     flex-direction: column;
     min-height: 100dvh;
-    background: rgba(252, 250, 247, 0.58);
-    backdrop-filter: blur(22px);
-    -webkit-backdrop-filter: blur(22px);
+    background: #EAE7E5E5;
+    backdrop-filter: blur(25px);
+    -webkit-backdrop-filter: blur(25px);
     animation: cu-fadeIn 0.22s ease;
 }
 
@@ -172,8 +172,11 @@
 
 /* Unselected segment */
 .cu-settings-switch-host .cu-settings-switch-seg {
-    font-size: 15px;
-    letter-spacing: 0.05em;
+    font-family: Lexend, sans-serif;
+    font-size: 17px;
+    font-weight: 500;
+    line-height: 20px;
+    letter-spacing: 0;
     color: var(--Dark-Purple, #351a84);
 }
 

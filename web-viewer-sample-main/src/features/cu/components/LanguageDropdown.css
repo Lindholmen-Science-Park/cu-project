@@ -61,7 +61,8 @@
     font-family: Lexend, sans-serif;
     font-size: 17px;
     font-weight: 500;
-    line-height: 1.25;
+    line-height: 20px;
+    letter-spacing: 0;
     color: var(--Dark-Purple, #351a84);
     text-align: left;
     cursor: pointer;
@@ -117,7 +118,7 @@
     flex-direction: row;
     align-items: center;
     justify-content: flex-start;
-    gap: 4px;
+    gap: 8px;
     flex: 1 1 auto;
     min-width: 0;
 }
@@ -232,11 +233,12 @@
     border-radius: 15px;
     background: transparent;
     font-family: Lexend, sans-serif;
-    font-size: 16px;
-    font-weight: 500;
-    line-height: 1.3;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: 0;
     color: var(--Dark-Purple, #351a84);
-    text-align: left;
+    text-align: center;
     cursor: pointer;
     transition:
         background 0.15s ease,
