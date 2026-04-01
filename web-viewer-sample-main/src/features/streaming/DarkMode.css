@@ -74,6 +74,31 @@ body[data-theme='light'] .avatar-chat-bubble.user {
   box-shadow: var(--theme-shadow-soft);
 }
 
+/* Light mode: beige card with 90 % opacity (Figma #EAE7E5E5) */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) .cu-seat-panel__card--sheet {
+    background: #EAE7E5E5 !important;
+    backdrop-filter: blur(10px) !important;
+    -webkit-backdrop-filter: blur(10px) !important;
+  }
+
+  :root:not([data-theme='dark']) .cu-seat-panel__close {
+    background: var(--Off-white, #f6f6f6) !important;
+  }
+}
+
+:root[data-theme='light'] .cu-seat-panel__card--sheet,
+body[data-theme='light'] .cu-seat-panel__card--sheet {
+  background: #EAE7E5E5 !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+}
+
+:root[data-theme='light'] .cu-seat-panel__close,
+body[data-theme='light'] .cu-seat-panel__close {
+  background: var(--Off-white, #f6f6f6) !important;
+}
+
 /* Stream seat nav — reittirivi / käännösvihje: tumma lasitaso (ei kiinteää theme-surface) */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .stream-seat-nav-info__route-row,
@@ -952,7 +977,7 @@ body[data-theme='dark'] .cu-controls-search-panel-title {
 
   :root:not([data-theme='light']) .cu-seat-panel__mode-tab:not(.cu-seat-panel__mode-tab--active) .cu-seat-panel__mode-tab-icon {
     opacity: 1 !important;
-    filter: brightness(0.88) !important;
+    filter: brightness(0) invert(1) brightness(0.82) !important;
   }
 
   :root:not([data-theme='light']) .cu-seat-panel__mode-tab-icon {
@@ -960,6 +985,7 @@ body[data-theme='dark'] .cu-controls-search-panel-title {
     width: 20px;
     height: 20px;
     object-fit: contain;
+    filter: brightness(0) invert(1);
   }
 
   :root:not([data-theme='light']) .cu-seat-panel__handlebar-pill {
@@ -1065,7 +1091,7 @@ body[data-theme='dark'] .cu-seat-panel__mode-tab:not(.cu-seat-panel__mode-tab--a
 :root[data-theme='dark'] .cu-seat-panel__mode-tab:not(.cu-seat-panel__mode-tab--active) .cu-seat-panel__mode-tab-icon,
 body[data-theme='dark'] .cu-seat-panel__mode-tab:not(.cu-seat-panel__mode-tab--active) .cu-seat-panel__mode-tab-icon {
   opacity: 1 !important;
-  filter: brightness(0.88) !important;
+  filter: brightness(0) invert(1) brightness(0.82) !important;
 }
 
 :root[data-theme='dark'] .cu-seat-panel__mode-tab-icon,
@@ -1074,6 +1100,7 @@ body[data-theme='dark'] .cu-seat-panel__mode-tab-icon {
   width: 20px;
   height: 20px;
   object-fit: contain;
+  filter: brightness(0) invert(1);
 }
 
 :root[data-theme='dark'] .cu-seat-panel__handlebar-pill,
