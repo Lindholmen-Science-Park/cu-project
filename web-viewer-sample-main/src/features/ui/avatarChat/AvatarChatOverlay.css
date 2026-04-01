@@ -166,6 +166,45 @@
   transform: scale(1.05);
 }
 
+.avatar-chat-hamburger-btn {
+  position: fixed;
+  top: 40px;
+  right: var(--page-edge-right);
+  width: 48px;
+  height: 48px;
+  border: none;
+  border-radius: 80px;
+  background: var(--Off-white, #f6f6f6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 10062;
+  box-shadow: 0 1px 6px 0 rgba(0, 0, 0, 0.3);
+  padding: 10px;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+
+.avatar-chat-hamburger-btn:hover {
+  background: #eeeeee;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+  transform: scale(1.03);
+}
+
+.avatar-chat-hamburger-btn:active {
+  transform: scale(0.98);
+}
+
+.avatar-chat-hamburger-icon {
+  width: 23px;
+  height: 23px;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
+
 .avatar-chat-close-btn:active {
   transform: scale(0.93);
 }
@@ -365,8 +404,8 @@ p.avatar-chat-bubble-text {
 .avatar-chat-msg.user .avatar-chat-bubble {
   display: block;
   width: fit-content;
-  /* 78px = portrait 32 + gap 6 + 40px symmetric margin */
-  max-width: calc(min(390px, var(--page-max-width-gutter)) - 78px);
+  /* 44px = portrait 32 + gap 6 + 6px right margin for shadow */
+  max-width: calc(min(390px, var(--page-max-width-gutter)) - 44px);
   padding: 8px 12px;
   border-radius: 8px;
   background: var(--Lighter-Purple, #D8CFFF);
@@ -685,7 +724,7 @@ p.avatar-chat-bubble-text {
 }
 
 .avatar-chat-input::placeholder {
-  color: #9086bd;
+  color: rgba(53, 26, 132, 0.6);
 }
 
 /* Send — kentän vieressä (ei wrapperin sisällä), näkyy kun kentässä on teksti */

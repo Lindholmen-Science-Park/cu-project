@@ -45,8 +45,18 @@ const CUControls: React.FC<CUControlsProps> = ({
             setIsPeopleOpen(false);
             setIsSettingsPanelOpen(false);
         };
+        const onReopen = () => {
+            setIsMenuOpen(false);
+            setIsPeopleOpen(false);
+            setIsSettingsPanelOpen(false);
+            requestAnimationFrame(() => setIsMenuOpen(true));
+        };
         window.addEventListener('cu-controls-toggle-menu', onToggle);
-        return () => window.removeEventListener('cu-controls-toggle-menu', onToggle);
+        window.addEventListener('cu-controls-reopen-menu', onReopen);
+        return () => {
+            window.removeEventListener('cu-controls-toggle-menu', onToggle);
+            window.removeEventListener('cu-controls-reopen-menu', onReopen);
+        };
     }, []);
 
     if (!isVisible || isViewer) return null;
