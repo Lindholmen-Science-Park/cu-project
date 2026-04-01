@@ -8,9 +8,9 @@
     flex-direction: column;
     min-height: 0;
     height: 100%;
-    background: rgba(252, 250, 247, 0.58);
-    backdrop-filter: blur(22px);
-    -webkit-backdrop-filter: blur(22px);
+    background: #EAE7E599;
+    backdrop-filter: blur(40px);
+    -webkit-backdrop-filter: blur(40px);
     animation: cu-fadeIn 0.22s ease;
 }
 

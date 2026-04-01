@@ -7,9 +7,9 @@
     display: flex;
     flex-direction: column;
     min-height: 100dvh;
-    background: rgba(252, 250, 247, 0.58);
-    backdrop-filter: blur(22px);
-    -webkit-backdrop-filter: blur(22px);
+    background: #EAE7E5E5;
+    backdrop-filter: blur(25px);
+    -webkit-backdrop-filter: blur(25px);
     animation: cu-fadeIn 0.22s ease;
 }
 
@@ -71,7 +71,7 @@
     width: 100%;
     max-width: min(560px, var(--page-max-width-gutter));
     margin: 0 auto;
-    padding: 104px var(--page-edge-right) 48px var(--page-edge-left);
+    padding: 104px 0 48px 0;
     box-sizing: border-box;
 }
 
@@ -124,7 +124,7 @@
 
 /* Title + switch inside same rounded host */
 .cu-settings-switch-host-title {
-    margin: 0;
+    margin: 0 0 -8px;
     width: 100%;
     text-align: start;
     flex-shrink: 0;
@@ -138,7 +138,7 @@
     padding: 24px 16px;
     flex-direction: column;
     align-items: flex-start;
-    gap: 8px;
+    gap: 24px;
     flex: 0 0 auto;
     align-self: flex-start;
     box-sizing: border-box;
@@ -172,9 +172,12 @@
 
 /* Unselected segment */
 .cu-settings-switch-host .cu-settings-switch-seg {
-    font-size: 15px;
-    letter-spacing: 0.05em;
-    color: #a49cc8;
+    font-family: Lexend, sans-serif;
+    font-size: 17px;
+    font-weight: 500;
+    line-height: 20px;
+    letter-spacing: 0;
+    color: var(--Dark-Purple, #351a84);
 }
 
 .cu-settings-switch-host .cu-settings-switch-seg-icon {
