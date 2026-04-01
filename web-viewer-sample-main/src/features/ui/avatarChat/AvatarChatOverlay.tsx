@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { flushSync } from 'react-dom';
 import './AvatarChatOverlay.css';
@@ -6,6 +6,13 @@ import avatarChatMicSvg from './Microphone.svg';
 import avatarChatSendDarkSvg from './Send-dark.svg';
 import avatarChatCloseSvg from './X.svg';
 import redAvatarImageUrl from '@kit-avatars/red_image.png';
+
+const MAX_WORD_LENGTH = 60;
+function truncateLongWords(text: string): string {
+    return text.replace(/\S+/g, (word) =>
+        word.length > MAX_WORD_LENGTH ? word.slice(0, MAX_WORD_LENGTH) + '\u2026' : word
+    );
+}
 
 const avatarModules: Record<string, string> = {};
 const rawModules = import.meta.glob(
@@ -275,6 +282,35 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
         } else {
             messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
         }
+    }, [messages, typing]);
+
+    // Shrink-wrap user bubbles to the width of their longest wrapped line
+    useLayoutEffect(() => {
+        const container = messagesContainerRef.current;
+        if (!container) return;
+
+        container
+            .querySelectorAll<HTMLElement>('.avatar-chat-msg.user .avatar-chat-bubble')
+            .forEach((el) => {
+                el.style.width = '';
+                const textNode = Array.from(el.childNodes).find(
+                    (n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim()
+                );
+                if (!textNode) return;
+
+                const range = document.createRange();
+                range.selectNodeContents(textNode);
+                const rects = Array.from(range.getClientRects()).filter((r) => r.width > 0);
+                if (rects.length <= 1) return;
+
+                const maxLine = Math.max(...rects.map((r) => r.width));
+                const cs = getComputedStyle(el);
+                const pad =
+                    (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+                const border =
+                    (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.borderRightWidth) || 0);
+                el.style.width = `${Math.ceil(maxLine + pad + border + 2)}px`;
+            });
     }, [messages, typing]);
 
     useEffect(() => {
@@ -645,7 +681,7 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
                                                     ) : null}
                                                 </>
                                             ) : (
-                                                m.text
+                                                truncateLongWords(m.text)
                                             )}
                                         </div>
                                     </div>

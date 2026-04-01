@@ -109,10 +109,17 @@ Vite serves them to the web frontend via alias:
 
 - Portrait circle with lime-green border/background (`#DCFF7D`)
 - Avatar name as speaker label
-- Greeting as first assistant message (white bubble, dark text)
-- Quick action buttons: white bg, indigo border (`#312e81`), highlight on hover/active
-- Close button: indigo bg, white text
-- User messages: lime-green bubble (`#DCFF7D`)
+- Greeting as first assistant message (off-white bubble `#f6f6f6`, dark purple text, `12px` border-radius)
+- Quick action buttons: white bg, indigo border (`#312e81`), font-size `12px`
+- Close button: circular `40px` button with dark purple `X.svg` icon, positioned `fixed` at `top: 40px; right: var(--page-edge-right)` (aligned with mic icon); rendered inside `AvatarChatOverlay` (only when not opened from search)
+- User messages: light purple bubble (`--Lighter-Purple` / `#D8CFFF`), `8px` border-radius, `display: block`, right-aligned with dynamic width (`width: fit-content`)
+- Drop shadows: `box-shadow: 0 2px 4px 0 rgba(0,0,0,0.2)` on both bubble types
+- Assistant bubble right edge aligns with the microphone button's left edge (`margin-right: 40px` on `.avatar-chat-msg-body`)
+- User bubble `max-width: min(calc(390px - 78px), calc(var(--page-max-width-gutter) - 78px))` — uses absolute values matching the panel's own constraints instead of percentages (percentage-based `max-width` fails to resolve correctly through the flex chain)
+- **Shrink-wrap**: a `useLayoutEffect` in `AvatarChatOverlay.tsx` measures each user bubble's wrapped text lines via `Range.getClientRects()` and sets the bubble width to the longest line + padding, preventing multi-line bubbles from stretching to full `max-width`
+- **Long word truncation**: `truncateLongWords()` at render time truncates any single word over `MAX_WORD_LENGTH` (60) characters with "…" — prevents pasted URLs or random strings from flooding the chat with wrapped lines
+- **Overflow safety**: `overflow-wrap: break-word` on the bubble handles edge cases; `.avatar-chat-messages` has `overflow-x: hidden`; `.avatar-chat-msg` and `.avatar-chat-msg-body` have `min-width: 0` to allow flex shrinking
+- Avatar head visibility: `.avatar-chat-panel--with-character` adds `padding-top: max(180px, 25vh)`; reduced to `max(80px, 12vh)` via `@media (max-height: 600px)` for landscape/short viewports
 
 ## Adding a new interactive NPC
 
