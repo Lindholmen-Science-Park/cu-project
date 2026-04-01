@@ -74,9 +74,9 @@
   top: 40px;
   left: var(--page-edge-left);
   z-index: 10062;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
+  width: 48px;
+  height: 48px;
+  border-radius: 80px;
   border: none;
   background: #DCFF7D;
   color: #1e1b4b;
@@ -84,9 +84,9 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 1px 5px 0 rgba(0, 0, 0, 0.25);
   transition: background 0.15s ease, transform 0.1s ease;
-  padding: 0;
+  padding: 10px;
 }
 
 .avatar-chat-back-btn:hover {
@@ -188,7 +188,7 @@
 .avatar-chat-messages {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 24px;
   padding: 12px 0 12px 0;
   min-height: 0;
   flex: 1 1 0;
@@ -365,13 +365,14 @@ p.avatar-chat-bubble-text {
 .avatar-chat-msg.user .avatar-chat-bubble {
   display: block;
   width: fit-content;
-  max-width: min(calc(390px - 78px), calc(var(--page-max-width-gutter) - 78px));
+  /* 78px = portrait 32 + gap 6 + 40px symmetric margin */
+  max-width: calc(min(390px, var(--page-max-width-gutter)) - 78px);
   padding: 8px 12px;
   border-radius: 8px;
   background: var(--Lighter-Purple, #D8CFFF);
   color: #1e1b4b;
   margin-left: auto;
-  margin-right: 0;
+  margin-right: 6px;
   font-family: Lexend, system-ui, sans-serif;
   font-size: 14px;
   font-weight: 500;
