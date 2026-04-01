@@ -21,7 +21,6 @@ const CUControls: React.FC<CUControlsProps> = ({
     isVisible,
     isViewer,
     onSearchChipNavigate,
-    onExploreClick,
     hasActiveConversation = false,
     onOpenAssistantChat,
     hidePeopleGroupsButton = false,
@@ -121,7 +120,6 @@ const CUControls: React.FC<CUControlsProps> = ({
                 <ControlsMenu
                     onClose={closeMenu}
                     onSearchChipNavigate={onSearchChipNavigate}
-                    onExploreClick={onExploreClick}
                     onOpenSettings={openSettingsPanel}
                     onSwitchToDevMode={switchToDevMode}
                     onSendToAI={onSendToAI}

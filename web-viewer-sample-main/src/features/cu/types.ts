@@ -21,7 +21,6 @@ export interface CUControlsProps {
     isVisible: boolean;
     isViewer: boolean;
     onSearchChipNavigate?: (intent: CUControlsSearchChipIntent) => void;
-    onExploreClick?: () => void;
     hasActiveConversation?: boolean;
     onOpenAssistantChat?: () => void;
     hidePeopleGroupsButton?: boolean;
