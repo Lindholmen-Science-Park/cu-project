@@ -511,20 +511,6 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
             isViewer={isViewer}
             hideHamburgerButton={seatStreamOverlayActive}
             hidePeopleGroupsButton={seatStreamOverlayActive}
-            onExploreClick={() => {
-                // Explore view should hide Find my seat panel.
-                closeSeatPanel();
-                beginViewTransition({
-                    target: 'firstPerson',
-                    message: t('streaming.goingToEntrance'),
-                    onFadeOutComplete: () => {
-                        sendMessage('teleportToSpawnpoint', {
-                            spawnpointName: 'PlayerSpawnPoint_01',
-                            viewType: 'firstPerson',
-                        });
-                    },
-                });
-            }}
             onSearchChipNavigate={(intent) => {
                 if (intent === 'seat') {
                     setSeatForceExpandSignal((s) => s + 1);

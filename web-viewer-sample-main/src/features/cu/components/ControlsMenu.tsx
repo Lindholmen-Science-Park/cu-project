@@ -21,7 +21,6 @@ import './ControlsMenu.css';
 interface ControlsMenuProps {
     onClose: () => void;
     onSearchChipNavigate?: (intent: CUControlsSearchChipIntent) => void;
-    onExploreClick?: () => void;
     onOpenSettings: () => void;
     onSwitchToDevMode: () => void;
     onSendToAI?: (text: string) => void;
@@ -35,7 +34,6 @@ interface ControlsMenuProps {
 const ControlsMenu: React.FC<ControlsMenuProps> = ({
     onClose,
     onSearchChipNavigate,
-    onExploreClick,
     onOpenSettings,
     onSwitchToDevMode,
     onSendToAI,
@@ -118,14 +116,7 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
             explorePressedFlashTimerRef.current = null;
         }, 220);
 
-        if (!onExploreClick) {
-            setPressedCard((prev) => (prev === 'explore' ? null : 'explore'));
-            return;
-        }
-        setPressedCard('explore');
-        setIsSearchOverlayOpen(false);
-        onClose();
-        onExploreClick();
+        closeMenu();
     };
 
     const handleDockSearchInputFocus = () => {
