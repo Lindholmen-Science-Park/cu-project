@@ -317,7 +317,7 @@ def Xform "World"
     }
 
     def "CU_DT_8km2_Project_Scene" (
-        prepend payload = @../nucleus/city_tiles/CU-DT-8km2.Project.Scene.usda@
+        prepend payload = @../environment/city/CU-DT-8km2.Project.Scene.usda@
     )
     {
         token visibility = "inherited"
