@@ -40,18 +40,6 @@ def Xform "Root"
         }
     }
 
-    over "SC_Context"
-    {
-        over "CONTEXT_NULL"
-        {
-            over "MT_PM_V56_Pinus_pinaster_01_003"
-            {
-                uniform token subdivisionScheme = "none"
-                token triangleSubdivisionRule = "catmullClark"
-            }
-        }
-    }
-
     over "The_roof"
     {
         token visibility = "inherited"
