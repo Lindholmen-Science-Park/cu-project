@@ -8,7 +8,7 @@
 def Xform "Root" (
     prepend references = [
         @./scandinavium_project_overrides.usda@,
-        @./Skandinavium.usda@
+        @../../nucleus/skandinavium/Skandinavium.usda@
     ]
     prepend variantSets = "lod"
     variants = {

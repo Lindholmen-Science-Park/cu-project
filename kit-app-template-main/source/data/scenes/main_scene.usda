@@ -114,7 +114,6 @@
     endTimeCode = 378
     metersPerUnit = 0.01
     subLayers = [
-        @./sublayers/skandinavium_env_layer.usda@,
         @./sublayers/nav_waypoints_layer.usda@,
         @./sublayers/video_stream_trigger_layer.usda@,
         @./sublayers/restroom_layer.usda@,
@@ -318,7 +317,7 @@ def Xform "World"
     }
 
     def "CU_DT_8km2_Project_Scene" (
-        prepend payload = @../environment/city/Tiles/CU-DT-8km2.Project.Scene.usd@
+        prepend payload = @../nucleus/city_tiles/CU-DT-8km2.Project.Scene.usda@
     )
     {
         token visibility = "inherited"

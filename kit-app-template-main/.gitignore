@@ -37,6 +37,3 @@ deps/**/user.toml
 
 # Streaming EventTrace
 *.etli
-
-# Large city model files (delivered via fileshare)
-source/data/environment/city/
