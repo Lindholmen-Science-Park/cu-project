@@ -5,6 +5,7 @@ import './AvatarChatOverlay.css';
 import avatarChatMicSvg from './Microphone.svg';
 import avatarChatSendDarkSvg from './Send-dark.svg';
 import avatarChatCloseSvg from './X.svg';
+import cuListSvg from '../../cu/List.svg';
 import redAvatarImageUrl from '@kit-avatars/red_image.png';
 
 const MAX_WORD_LENGTH = 60;
@@ -554,17 +555,33 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
                 </div>
             )}
             {onBack && (
-                <button
-                    type="button"
-                    className="avatar-chat-back-btn"
-                    onClick={onBack}
-                    aria-label={t('avatar.backToSearch')}
-                    title={t('avatar.back')}
-                >
-                    <svg width={18} height={18} viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
-                        <path d="M11.25 4.5L6.75 9L11.25 13.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                </button>
+                <>
+                    <button
+                        type="button"
+                        className="avatar-chat-back-btn"
+                        onClick={onBack}
+                        aria-label={t('avatar.backToSearch')}
+                        title={t('avatar.back')}
+                    >
+                        <svg width={18} height={18} viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
+                            <path d="M11.25 4.5L6.75 9L11.25 13.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                    </button>
+                    <button
+                        type="button"
+                        className="avatar-chat-hamburger-btn"
+                        onClick={() => {
+                            onBack();
+                            setTimeout(() =>
+                                window.dispatchEvent(new Event('cu-controls-reopen-menu')), 120
+                            );
+                        }}
+                        aria-label={t('controls.openControls')}
+                        title={t('controls.openControls')}
+                    >
+                        <img src={cuListSvg} alt="" className="avatar-chat-hamburger-icon" draggable={false} />
+                    </button>
+                </>
             )}
             {!onBack && (
                 <button

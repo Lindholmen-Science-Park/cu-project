@@ -939,10 +939,6 @@ body[data-theme='dark'] .cu-controls-search-panel-title {
   }
 
   :root:not([data-theme='light']) .cu-seat-panel__input {
-    display: block;
-    width: 100%;
-    padding: 10px 12px;
-    border-radius: 12px;
     border: 1px solid rgba(216, 207, 255, 0.30) !important;
     background: var(--navy-20, #4B4364) !important;
     box-shadow: 0 4px 2px 0 rgba(0, 0, 0, 0.20) inset;
@@ -950,11 +946,6 @@ body[data-theme='dark'] .cu-controls-search-panel-title {
 
   :root:not([data-theme='light']) .cu-seat-panel__input::placeholder {
     color: #a89fc4 !important;
-    font-family: Lexend, system-ui, sans-serif;
-    font-size: 13px;
-    font-style: normal;
-    font-weight: 500;
-    line-height: 14px;
   }
 
   :root:not([data-theme='light']) .cu-seat-panel__title,
@@ -1055,10 +1046,6 @@ body[data-theme='dark'] .cu-seat-panel__btn--primary .cu-seat-panel__signpost-ic
 
 :root[data-theme='dark'] .cu-seat-panel__input,
 body[data-theme='dark'] .cu-seat-panel__input {
-  display: block;
-  width: 100%;
-  padding: 10px 12px;
-  border-radius: 12px;
   border: 1px solid rgba(216, 207, 255, 0.30) !important;
   background: var(--navy-20, #4B4364) !important;
   box-shadow: 0 4px 2px 0 rgba(0, 0, 0, 0.20) inset;
@@ -1067,11 +1054,6 @@ body[data-theme='dark'] .cu-seat-panel__input {
 :root[data-theme='dark'] .cu-seat-panel__input::placeholder,
 body[data-theme='dark'] .cu-seat-panel__input::placeholder {
   color: #a89fc4 !important;
-  font-family: Lexend, system-ui, sans-serif;
-  font-size: 13px;
-  font-style: normal;
-  font-weight: 500;
-  line-height: 14px;
 }
 
 :root[data-theme='dark'] .cu-seat-panel__mode-tab,
