@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef } from 'react';
-import type { AvatarChatMessage } from '../../ui/avatarChat/AvatarChatOverlay';
+import type { AvatarChatMessage } from '../overlays/avatarChat/AvatarChatOverlay';
 
 export interface ConversationStore {
     getMessages: (avatarId: string) => AvatarChatMessage[];

@@ -3,68 +3,19 @@
  * SPDX-License-Identifier: LicenseRef-NvidiaProprietary
  */
 
-export const LENS_PRESETS = [
-    { label: 'Wide', focalLength: 8 },
-    { label: 'Normal', focalLength: 24 },
-    { label: 'Zoom', focalLength: 50 },
-    { label: 'Tele', focalLength: 100 },
-] as const;
+export {
+    LENS_PRESETS,
+    ZOOM_STEP,
+    type CameraType,
+    type PhysicsState,
+    type ControlMode,
+    type InteractionBehavior,
+    type InteractionPointDef,
+    type NavigationSpot,
+    type RouteMeasure,
+} from '../../../streaming/types';
 
-export const ZOOM_STEP = 4;
-
-export type CameraType = 'first_person' | 'bird_eye';
-export type PhysicsState = 'disabled' | 'enabled';
-export type ControlMode = 'pointClick' | 'wasd' | 'joystick';
-
-/** A single behavior attached to an interaction point. */
-export interface InteractionBehavior {
-    type: string;
-    sound?: string;
-    message?: string;
-    ui?: Record<string, any>;
-    actions?: Record<string, any>;
-}
-
-/** An interaction point definition received from Kit via interactionPointsSync. */
-export interface InteractionPointDef {
-    id: string;
-    label?: string;
-    category?: string;
-    scene?: string;
-    position?: {
-        type: string;
-        primPath?: string;
-        coordinates?: number[];
-        latitude?: number;
-        longitude?: number;
-    };
-    trigger?: {
-        type: string;
-        radius?: number;
-        radiusMeters?: number;
-        xzOnly?: boolean;
-        oneShot?: boolean;
-        activation?: string;
-    };
-    behaviors?: InteractionBehavior[];
-}
-
-/** A named navigation destination in the scene (derived from Kit data). */
-export interface NavigationSpot {
-    id: string;
-    label: string;
-    icon: string;
-    primPath: string;
-}
-
-export interface RouteMeasure {
-    success: boolean;
-    error?: string;
-    distanceMetersBase: number;
-    estimatedTimeSecondsBase: number;
-    distanceMetersActual?: number;
-    estimatedTimeSecondsActual?: number;
-}
+import type { CameraType, PhysicsState, ControlMode, NavigationSpot, RouteMeasure } from '../../../streaming/types';
 
 export interface UIControlsProps {
     isViewer?: boolean;
@@ -180,7 +131,6 @@ export interface UIControlsProps {
     onUsdEditToggle?: () => void;
 }
 
-/** Shared callback type for submenus that close the menu after an action. */
 export interface MenuActions {
     closeMenu: () => void;
 }

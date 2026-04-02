@@ -1,5 +1,6 @@
 import React, { useState, useCallback } from 'react';
-import { PoiResult, PRESET_COST_VALUE } from '../streamConstants';
+import { PRESET_COST_VALUE } from '../messaging';
+import type { PoiResult } from '../types';
 import PoiRoutesWidget from './PoiRoutesWidget';
 
 const RESTROOM_FILTERS = [

@@ -1,6 +1,7 @@
 import { useState, useCallback, useRef, useMemo, useEffect } from 'react';
-import { sendMessage, RouteMeasure } from '../../streamConstants';
-import { NavigationSpot, InteractionPointDef } from '../../../ui/UIControls';
+import { sendMessage } from '../../messaging';
+import type { RouteMeasure } from '../../types';
+import { NavigationSpot, InteractionPointDef } from '../../types';
 import { beginViewTransition } from '../../viewTransition';
 
 export function useNavmeshCore(streamReady: boolean) {

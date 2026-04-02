@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
-import { sendMessage, OsmRouteInfo } from '../../streamConstants';
+import { sendMessage } from '../../messaging';
+import type { OsmRouteInfo } from '../../types';
 
 export function useOsmNavigation() {
     const [osmNavigateOpen, setOsmNavigateOpen] = useState(false);

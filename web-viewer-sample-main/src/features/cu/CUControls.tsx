@@ -2,9 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppMode } from '../../context/AppModeContext';
 import { CUControlsProps } from './types';
-import SettingsPanel from './components/SettingsPanel';
-import PeoplePanel from './components/PeoplePanel';
-import ControlsMenu from './components/ControlsMenu';
+import SettingsPanel from './controls/SettingsPanel';
+import PeoplePanel from './controls/PeoplePanel';
+import ControlsMenu from './controls/ControlsMenu';
 import listSvg from './List.svg';
 import './CUControls.css';
 import '../streaming/DarkMode.css';
@@ -37,7 +37,6 @@ const CUControls: React.FC<CUControlsProps> = ({
     const [isSettingsPanelOpen, setIsSettingsPanelOpen] = useState(false);
     const { setMode } = useAppMode();
 
-    // External event to toggle the menu (used by the seat route panel hamburger)
     useEffect(() => {
         if (typeof window === 'undefined') return;
         const onToggle = () => {

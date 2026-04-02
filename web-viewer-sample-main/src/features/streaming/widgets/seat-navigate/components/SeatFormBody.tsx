@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { RouteMeasure } from '../../../streamConstants';
+import type { RouteMeasure } from '../../../types';
 import SignpostIcon from '../icons/SignpostIcon';
 import RouteMeasureDisplay from './RouteMeasureDisplay';
 

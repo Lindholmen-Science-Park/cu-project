@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { PRESET_COST_VALUE } from '../../../streamConstants';
+import { PRESET_COST_VALUE } from '../../../messaging';
 
 interface AvoidanceTogglesProps {
     avoidCrowds: boolean;

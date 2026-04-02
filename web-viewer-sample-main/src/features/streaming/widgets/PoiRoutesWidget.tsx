@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { PoiResult } from '../streamConstants';
+import type { PoiResult } from '../types';
 
 export interface PoiRoutesWidgetProps {
     title: string;

@@ -1,5 +1,4 @@
-import { sendMessage } from '../../streamConstants';
-import { playTriggerSound } from '../../../ui/triggerSounds';
+import { sendMessage } from '../../messaging';
 import type { EventStateSetters } from './types';
 import { showTriggerNotification, scheduleSeatArrivalCelebration, revertWheelchairMode } from './helpers';
 
@@ -25,7 +24,6 @@ export function handleSeatEvents(event: any, s: EventStateSetters): void {
             s.setMovingToSeatId(null);
             s.lastSeatPositionRef.current = null;
             revertWheelchairMode(s);
-            playTriggerSound('arrival');
             showTriggerNotification(s, `Teleported to seat ${seatNum}`, 'navigation_arrival');
             scheduleSeatArrivalCelebration(s);
         } else if (event.payload?.success === false) {
@@ -40,7 +38,6 @@ export function handleSeatEvents(event: any, s: EventStateSetters): void {
         if (event.payload?.success) {
             const primPath = event.payload?.primPath || '';
             const label = primPath ? primPath.replace(/^.*\//, '') : 'location';
-            playTriggerSound('arrival');
             showTriggerNotification(s, `Teleported to ${label}`, 'navigation_arrival');
         }
         return;

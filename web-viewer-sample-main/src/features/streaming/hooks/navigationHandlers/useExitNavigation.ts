@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef } from 'react';
-import { sendMessage, ExitResult } from '../../streamConstants';
+import { sendMessage } from '../../messaging';
+import type { ExitResult } from '../../types';
 
 export function useExitNavigation() {
     const [activeExitRouteId, setActiveExitRouteId] = useState<string | null>(null);

@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { sendMessage } from '../../streaming/streamConstants';
+import { sendMessage } from '../../../streaming/messaging';
 import { LENS_PRESETS, ZOOM_STEP } from './types';
 import type { UIControlsProps } from './types';
 

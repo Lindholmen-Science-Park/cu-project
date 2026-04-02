@@ -1,6 +1,5 @@
-import { sendMessage } from '../../streamConstants';
-import { playTriggerSound } from '../../../ui/triggerSounds';
-import type { InteractionPointDef, InteractionBehavior } from '../../../ui/UIControls';
+import { sendMessage } from '../../messaging';
+import type { InteractionPointDef, InteractionBehavior } from '../../types';
 import type { EventStateSetters } from './types';
 import { showTriggerNotification } from './helpers';
 
@@ -77,8 +76,6 @@ export function handleInteractionEvents(event: any, s: EventStateSetters): void 
                 if (behType === 'notification') {
                     const soundName = String(beh.sound || 'info');
                     const message = String(beh.message || `Arrived at ${pointId}`);
-                    playTriggerSound(soundName);
-
                     showTriggerNotification(s, message, triggerType);
 
                     s.setInteractionPointDefs((defs) => {

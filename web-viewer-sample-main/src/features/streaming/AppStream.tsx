@@ -16,8 +16,8 @@ import StreamConfig from '../../config/stream.config.json';
 import { safeTerminateStream } from './streamUtils';
 // HTTP bridge removed - using AppStreamer.sendMessage() directly (Events 2.0 in Omniverse 109.0.2)
 // REMOVED: import MovementControls from './MovementControls';  // No longer needed - AppStreamer handles input automatically
-import InteractionButtons from '../ui/InteractionButtons';
-import ChatWidget from '../chat/ChatWidget';
+import InteractionButtons from './components/InteractionButtons';
+import ChatWidget from './components/ChatWidget';
 import './AppStream.css';
 import seatNavPlayIcon from './icons/figma-5706-play.svg';
 import seatNavPauseIcon from './icons/figma-april-pause.svg';
@@ -27,7 +27,7 @@ import speakerSimpleHighMutedSvg from './icons/speaker-simple-high-muted.svg';
 import clockSvg from './icons/clock.svg';
 import mapPinSimpleAreaSvg from './icons/map-pin-simple-area.svg';
 import seatArrivalCelebrationImg from './assets/seat-arrival-celebration.png';
-import type { RouteMeasure } from './streamConstants';
+import type { RouteMeasure } from './types';
 
 // /** Same formatting as SeatNavigateWidget route line */
 // function fmtRouteMeasure(n: number): string {

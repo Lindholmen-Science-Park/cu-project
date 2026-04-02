@@ -5,7 +5,7 @@ import './AvatarChatOverlay.css';
 import avatarChatMicSvg from './Microphone.svg';
 import avatarChatSendDarkSvg from './Send-dark.svg';
 import avatarChatCloseSvg from './X.svg';
-import cuListSvg from '../../cu/List.svg';
+import cuListSvg from '../../../cu/List.svg';
 import redAvatarImageUrl from '@kit-avatars/red_image.png';
 
 const MAX_WORD_LENGTH = 60;

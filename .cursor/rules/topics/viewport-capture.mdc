@@ -124,7 +124,7 @@ The popup uses a click-outside-to-close pattern:
 |------|---------|
 | `source/extensions/younite.viewport_capture_extension/younite/viewport_capture_extension/extension.py` | Kit extension — viewport capture, PIL encode, HTTP server, store |
 | `source/extensions/younite.viewport_capture_extension/config/extension.toml` | Extension config, depends on `omni.kit.viewport.utility` |
-| `web-viewer-sample-main/src/features/ui/UIControls.tsx` | Snapshot helper, rendered helper, Tools menu section, camera bar popup |
+| `web-viewer-sample-main/src/features/dev/controls/UIControls.tsx` | Snapshot helper, rendered helper, Tools menu section, camera bar popup |
 | `web-viewer-sample-main/src/features/streaming/hooks/useCustomEventHandler.ts` | Handles `viewportCaptureResult` events, constructs download URL |
 | `web-viewer-sample-main/src/features/streaming/StreamOnlyWindow.tsx` | `viewportCaptureStatus` state |
 | `source/extensions/younite.messaging_core_extension/younite/messaging_core_extension/extension.py` | `viewportCaptureResult` registered as outbound event |

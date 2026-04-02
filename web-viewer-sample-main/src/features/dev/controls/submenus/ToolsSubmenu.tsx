@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import { sendMessage } from '../../streaming/streamConstants';
+import { sendMessage } from '../../../streaming/messaging';
 import type { UIControlsProps, MenuActions } from './types';
 
 type Props = Pick<UIControlsProps,

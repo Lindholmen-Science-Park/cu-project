@@ -16,12 +16,12 @@ CU frontend localization via **i18next** + **react-i18next**. All CU UI strings 
 | `web-viewer-sample-main/src/i18n/index.ts` | i18next init, language detection config, resource registration |
 | `web-viewer-sample-main/src/i18n/locales/{en,sv,fr,es}.json` | Translation strings (~168 keys each) |
 | `web-viewer-sample-main/src/features/cu/constants.ts` | `SETTINGS_LANGUAGES` with `i18nCode` per language |
-| `web-viewer-sample-main/src/features/cu/components/SettingsPanel.tsx` | Language selector + `ai.agent.setLanguage` dispatch |
-| `web-viewer-sample-main/src/features/onboarding/OnboardingOverlay.tsx` | Onboarding language selector (same logic) |
+| `web-viewer-sample-main/src/features/cu/controls/SettingsPanel.tsx` | Language selector + `ai.agent.setLanguage` dispatch |
+| `web-viewer-sample-main/src/features/cu/overlays/onboarding/OnboardingOverlay.tsx` | Onboarding language selector (same logic) |
 | `kit-app-template-main/source/data/interactions.json` | Kit-side `title_sv`, `title_fr`, `title_es` on welcome avatar entries |
-| `web-viewer-sample-main/src/features/ui/interactionBoxes/InteractionBoxesOverlay.tsx` | `resolveLocalized()` — picks `title_{lang}` from Kit payloads |
+| `web-viewer-sample-main/src/features/streaming/overlays/interactionBoxes/InteractionBoxesOverlay.tsx` | `resolveLocalized()` — picks `title_{lang}` from Kit payloads |
 | `web-viewer-sample-main/src/features/streaming/StreamOnlyWindow.tsx` | `WELCOME_AVATAR_CHAT_CONFIG` — translated chat greeting + quick actions |
-| `web-viewer-sample-main/src/features/ui/avatarChat/AvatarChatOverlay.tsx` | Overrides first message with current translated greeting on language change |
+| `web-viewer-sample-main/src/features/streaming/overlays/avatarChat/AvatarChatOverlay.tsx` | Overrides first message with current translated greeting on language change |
 
 ## How it works
 

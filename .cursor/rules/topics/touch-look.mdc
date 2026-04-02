@@ -101,5 +101,5 @@ Placed cameras (`placed_cam_*`) use a separate message `placedCameraRotate` hand
 | `...player_core_extension/.../inputs/point_click/touch_look_handler.py` | Accumulates web deltas → yaw/pitch |
 | `...player_core_extension/.../inputs/player_input_controller.py` | Merges all look sources, writes camera rotation |
 | `...camera_placement_extension/.../extension.py` | Placed camera rotation handler |
-| `web-viewer-sample-main/src/features/ui/UIControls.tsx` | Dev mode toggle (Navigation → Touch Look Direction) |
+| `web-viewer-sample-main/src/features/dev/controls/UIControls.tsx` | Dev mode toggle (Navigation → Touch Look Direction) |
 | `web-viewer-sample-main/src/features/streaming/StreamOnlyWindow.tsx` | `invertTouchLook` state wiring |

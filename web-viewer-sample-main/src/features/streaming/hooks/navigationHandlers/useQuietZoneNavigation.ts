@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef } from 'react';
-import { sendMessage, PoiResult } from '../../streamConstants';
+import { sendMessage } from '../../messaging';
+import type { PoiResult } from '../../types';
 
 export function useQuietZoneNavigation() {
     const [quietZoneWidgetOpen, setQuietZoneWidgetOpen] = useState(false);

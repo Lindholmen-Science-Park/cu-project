@@ -2,7 +2,7 @@ import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import './NpcBubbleOverlay.css';
 import imageAvatarSvg from '../interactionBoxes/image-avatar.svg';
-import type { NearestNpcInfo } from '../../streaming/hooks/useControlHandlers';
+import type { NearestNpcInfo } from '../../hooks/useControlHandlers';
 
 function pickFemaleSpeechVoice(): SpeechSynthesisVoice | null {
     if (typeof window === 'undefined' || !window.speechSynthesis) return null;

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { JOYSTICK_INPUT_THROTTLE_MS, sendMessage } from '../streamConstants';
-import { ControlMode } from '../../ui/UIControls';
+import { JOYSTICK_INPUT_THROTTLE_MS, sendMessage } from '../messaging';
+import { ControlMode } from '../types';
 
 export function useJoystickHandlers(streamReady: boolean, controlMode: ControlMode) {
     // Movement joystick (left stick)

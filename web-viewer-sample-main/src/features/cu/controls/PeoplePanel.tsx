@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { CloudSunIcon, CloudRainIcon, CloudFogIcon } from '../WeatherIcons';
 import { WeatherOption } from '../types';
 import { MINUTES_PER_DAY, DEFAULT_TIME_OF_DAY_MINUTES, formatClockFromMinutes } from '../constants';
-import { sendMessage } from '../../streaming/streamConstants';
+import { sendMessage } from '../../streaming/messaging';
 import trackSvg from '../figma-export-icons/Track.svg';
 import sunHorizonSvg from '../figma-export-icons/SunHorizon.svg';
 import moonStarsSvg from '../figma-export-icons/MoonStars.svg';

@@ -1,9 +1,9 @@
 import { useState, useCallback, useRef } from 'react';
-import { sendMessage } from '../streamConstants';
-import { ControlMode } from '../../ui/UIControls';
-import { UiInteractionBoxesUpdate } from '../../ui/interactionBoxes/InteractionBoxesOverlay';
-import { AvatarChatConfig } from '../../ui/avatarChat/AvatarChatOverlay';
-import { VideoConfig } from '../../ui/videoPlayer/VideoPlayerOverlay';
+import { sendMessage } from '../messaging';
+import { ControlMode } from '../types';
+import { UiInteractionBoxesUpdate } from '../overlays/interactionBoxes/InteractionBoxesOverlay';
+import { AvatarChatConfig } from '../overlays/avatarChat/AvatarChatOverlay';
+import { VideoConfig } from '../overlays/videoPlayer/VideoPlayerOverlay';
 
 export interface NearestNpcInfo {
     id: string;

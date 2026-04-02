@@ -1,5 +1,5 @@
 import React from 'react';
-import type { UIControlsProps, NavigationSpot, RouteMeasure } from './types';
+import type { UIControlsProps, RouteMeasure } from './types';
 
 type Props = Pick<UIControlsProps,
     | 'navigationSpots' | 'activeSpotRouteId' | 'movingToSpotId'

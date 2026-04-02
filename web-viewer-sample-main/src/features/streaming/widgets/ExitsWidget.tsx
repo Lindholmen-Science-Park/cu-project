@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { ExitResult, PoiResult } from '../streamConstants';
+import type { ExitResult, PoiResult } from '../types';
 import PoiRoutesWidget from './PoiRoutesWidget';
 
 interface ExitsWidgetProps {

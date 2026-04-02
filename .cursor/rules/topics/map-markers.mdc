@@ -83,7 +83,7 @@ Images in `source/data/map_markers/` are served to the web frontend via Vite:
 | `source/data/scenes/sublayers/player_spawnpoints_layer.usda` | Spawn point Xform prims |
 | `InteractionBoxesOverlay.tsx` + `.css` | mapMarker style renderer + styling |
 | `vite.config.ts` | `@kit-map-markers` alias for image serving |
-| `streamConstants.ts` | `sendMessage` helper used for teleport |
+| `messaging.ts` | `sendMessage` helper used for teleport |
 
 ## Related
 

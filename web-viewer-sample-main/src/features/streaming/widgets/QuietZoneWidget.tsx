@@ -1,5 +1,5 @@
 import React from 'react';
-import { PoiResult } from '../streamConstants';
+import type { PoiResult } from '../types';
 import PoiRoutesWidget from './PoiRoutesWidget';
 
 interface QuietZoneWidgetProps {

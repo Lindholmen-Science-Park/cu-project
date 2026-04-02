@@ -731,7 +731,7 @@
     flex-direction: row;
     flex-wrap: nowrap;
     justify-content: center;
-    align-items: flex-start;
+    align-items: stretch;
     gap: 16px;
     align-self: center;
     width: 100%;

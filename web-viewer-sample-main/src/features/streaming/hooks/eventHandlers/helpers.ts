@@ -3,7 +3,7 @@
  * repeating the same timer-based notification / celebration patterns.
  */
 
-import { sendMessage } from '../../streamConstants';
+import { sendMessage } from '../../messaging';
 
 export function revertWheelchairMode(ctx: { setNavmeshMode: React.Dispatch<React.SetStateAction<'wheelchair' | 'walking'>> }): void {
     ctx.setNavmeshMode((prev) => {

@@ -11,16 +11,16 @@
  */
 
 import React, { useState, useCallback } from 'react';
-import { useAppMode } from '../../context/AppModeContext';
+import { useAppMode } from '../../../context/AppModeContext';
 import {
     CamerasSubmenu, SoundSubmenu, NavigationSubmenu, SceneSubmenu,
     MediaSubmenu, SimulationSubmenu, ToolsSubmenu,
     FixedCameraBar, QuickStatus, FloatingActions,
-} from './controls';
-import type { UIControlsProps, CameraType } from './controls';
+} from './submenus';
+import type { UIControlsProps, CameraType } from './submenus';
 import './UIControls.css';
 
-export type { CameraType, PhysicsState, ControlMode, InteractionBehavior, InteractionPointDef, NavigationSpot, UIControlsProps } from './controls';
+export type { CameraType, PhysicsState, ControlMode, InteractionBehavior, InteractionPointDef, NavigationSpot, UIControlsProps } from './submenus';
 
 const MENU_CATEGORIES = [
     { id: 'cameras', label: 'Cameras', icon: '📷' },

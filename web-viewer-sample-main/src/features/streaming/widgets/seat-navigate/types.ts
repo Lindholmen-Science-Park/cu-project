@@ -1,4 +1,4 @@
-import { RouteMeasure } from '../../streamConstants';
+import type { RouteMeasure } from '../../types';
 
 export interface SeatQuery {
     section: string;

@@ -5,7 +5,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import './ChatWidget.css';
-import { beginViewTransition } from '../streaming/viewTransition';
+import { beginViewTransition } from '../viewTransition';
 
 interface ChatMessage {
 	role: 'user' | 'assistant' | 'system';

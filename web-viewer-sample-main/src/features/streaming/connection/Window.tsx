@@ -11,12 +11,12 @@
  */
 import React, { useState, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import '../../app/App.css';
-import AppStream from './AppStream'; // Ensure .tsx extension if needed
+import '../../../app/App.css';
+import AppStream from '../AppStream';
 import { AppStreamer } from '@nvidia/omniverse-webrtc-streaming-library';
-import StreamConfig from '../../config/stream.config.json';
-import USDAsset from "../usd/USDAsset";
-import USDStage from "../usd/USDStage";
+import StreamConfig from '../../../config/stream.config.json';
+import USDAsset from "../../dev/usd/USDAsset";
+import USDStage from "../../dev/usd/USDStage";
 // Define headerHeight constant
 const headerHeight = 60;
 
@@ -492,5 +492,3 @@ const App: React.FC<AppProps> = (props) => {
 };
 
 export default App;
-
-

@@ -21,7 +21,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { safeTerminateStream } from '../features/streaming/streamUtils';
 import "./App.css";
 import StreamOnlyWindow from '../features/streaming/StreamOnlyWindow';
-import { Application, ServerURLsForm, ApplicationsForm, VersionsForm, ProfilesForm } from "../features/streaming/Forms"
+import { Application, ServerURLsForm, ApplicationsForm, VersionsForm, ProfilesForm } from "../features/streaming/connection/Forms"
 import StreamConfig from '../config/stream.config.json';
 import { AppModeProvider } from '../context/AppModeContext';
 import {
@@ -29,7 +29,7 @@ import {
     createStreamingSession,
     destroyStreamingSession,
     StreamItem
-} from '../features/streaming/Endpoints';
+} from '../features/streaming/connection/Endpoints';
 
 // Debug flag to control console filtering
 const ENABLE_CONSOLE_FILTERING = true; // Set to false to see all messages

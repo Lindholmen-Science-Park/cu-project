@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { sendMessage } from '../../streaming/streamConstants';
+import { sendMessage } from '../../messaging';
 import './VideoPlayerOverlay.css';
 
 export interface VideoConfig {

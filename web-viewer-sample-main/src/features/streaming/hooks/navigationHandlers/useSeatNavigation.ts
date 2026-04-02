@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef } from 'react';
-import { sendMessage, RouteMeasure } from '../../streamConstants';
+import { sendMessage } from '../../messaging';
+import type { RouteMeasure } from '../../types';
 import { SeatQuery } from '../../widgets/SeatNavigateWidget';
 
 export function useSeatNavigation(

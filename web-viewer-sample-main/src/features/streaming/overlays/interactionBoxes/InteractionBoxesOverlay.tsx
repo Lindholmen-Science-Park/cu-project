@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import './InteractionBoxesOverlay.css';
-import '../../streaming/DarkMode.css';
-import { sendMessage } from '../../streaming/streamConstants';
-import { beginViewTransition } from '../../streaming/viewTransition';
+import '../../DarkMode.css';
+import { sendMessage } from '../../messaging';
+import { beginViewTransition } from '../../viewTransition';
 import interactivePointerSvg from './interactive-pointer.svg';
 import imageAvatarSvg from './image-avatar.svg';
 

@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
-import { sendMessage } from '../streamConstants';
+import { sendMessage } from '../messaging';
 import StreamConfig from '../../../config/stream.config.json';
 
 export interface LoadingPhase {

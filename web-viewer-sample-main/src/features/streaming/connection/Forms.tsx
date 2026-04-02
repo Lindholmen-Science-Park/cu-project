@@ -385,5 +385,3 @@ export const ProfilesForm: React.FC<ProfilesProps> = ({ profiles, onNext, onBack
             </div>
         );
 };
-
-

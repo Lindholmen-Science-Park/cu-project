@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react';
-import { sendMessage } from '../../streamConstants';
-import { NavigationSpot } from '../../../ui/UIControls';
+import { sendMessage } from '../../messaging';
+import { NavigationSpot } from '../../types';
 
 export function useSpotNavigation(
     navigationSpots: NavigationSpot[],

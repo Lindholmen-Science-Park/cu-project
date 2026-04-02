@@ -1252,13 +1252,13 @@ body[data-theme='dark'] .cu-controls-menu-search-edge-btn.cu-controls-menu-searc
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .avatar-chat-mic-icon[src*='Microphone.svg'] {
-    content: url('/src/features/ui/avatarChat/Microphone-dark.svg') !important;
+    content: url('/src/features/streaming/overlays/avatarChat/Microphone-dark.svg') !important;
   }
 }
 
 :root[data-theme='dark'] .avatar-chat-mic-icon[src*='Microphone.svg'],
 body[data-theme='dark'] .avatar-chat-mic-icon[src*='Microphone.svg'] {
-  content: url('/src/features/ui/avatarChat/Microphone-dark.svg') !important;
+  content: url('/src/features/streaming/overlays/avatarChat/Microphone-dark.svg') !important;
 }
 
 @media (prefers-color-scheme: dark) {

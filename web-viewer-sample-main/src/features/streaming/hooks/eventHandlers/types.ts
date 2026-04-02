@@ -1,7 +1,7 @@
-import type { RouteMeasure, ExitResult, PoiResult, CameraDataStats, CameraDepthStatus, OsmRouteInfo } from '../../streamConstants';
-import type { InteractionPointDef, NavigationSpot, CameraType } from '../../../ui/UIControls';
-import type { UiInteractionBoxesUpdate } from '../../../ui/interactionBoxes/InteractionBoxesOverlay';
-import type { VideoConfig } from '../../../ui/videoPlayer/VideoPlayerOverlay';
+import type { RouteMeasure, ExitResult, PoiResult, CameraDataStats, CameraDepthStatus, OsmRouteInfo } from '../../types';
+import type { InteractionPointDef, NavigationSpot, CameraType } from '../../types';
+import type { UiInteractionBoxesUpdate } from '../../overlays/interactionBoxes/InteractionBoxesOverlay';
+import type { VideoConfig } from '../../overlays/videoPlayer/VideoPlayerOverlay';
 import type { NearestNpcInfo } from '../useControlHandlers';
 
 export interface EventStateSetters {

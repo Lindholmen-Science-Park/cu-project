@@ -1,5 +1,5 @@
 import { useCallback, useRef } from 'react';
-import { shouldLogEvent } from '../streamConstants';
+import { shouldLogEvent } from '../messaging';
 import {
     handleNavigationEvents,
     handleSeatEvents,

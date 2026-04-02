@@ -1,5 +1,5 @@
-import { sendMessage, type PoiResult } from '../../streamConstants';
-import { playTriggerSound } from '../../../ui/triggerSounds';
+import { sendMessage } from '../../messaging';
+import type { PoiResult } from '../../types';
 import type { EventStateSetters } from './types';
 import { showTriggerNotification, scheduleSeatArrivalCelebration, revertWheelchairMode } from './helpers';
 
@@ -184,7 +184,6 @@ function handleAutoMoveStatus(event: any, s: EventStateSetters): void {
                 s.setActiveSeatRouteId(null);
                 s.lastSeatPositionRef.current = null;
                 revertWheelchairMode(s);
-                playTriggerSound('arrival');
                 showTriggerNotification(s, 'You have arrived at seat', 'navigation_arrival');
                 scheduleSeatArrivalCelebration(s);
             } else {
@@ -235,7 +234,6 @@ function handleAutoMoveStatus(event: any, s: EventStateSetters): void {
                 s.setActiveRestroomRouteId(null);
                 const arrivedPath = s.lastRestroomPrimPathRef.current;
                 s.lastRestroomPrimPathRef.current = null;
-                playTriggerSound('arrival');
                 const restroomName = arrivedPath
                     ? arrivedPath.replace(/^.*\/toilet_/, '').replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase())
                     : 'restroom';
@@ -269,7 +267,6 @@ function handleAutoMoveStatus(event: any, s: EventStateSetters): void {
                 s.setActiveQuietZoneRouteId(null);
                 const arrivedPath = s.lastQuietZonePrimPathRef.current;
                 s.lastQuietZonePrimPathRef.current = null;
-                playTriggerSound('arrival');
                 const zoneName = arrivedPath
                     ? arrivedPath.replace(/^.*\/quiet_zone_/, 'Quiet zone ').replace(/_/g, ' ')
                     : 'quiet zone';
@@ -306,7 +303,6 @@ function handleRouteArrival(event: any, s: EventStateSetters): void {
             try { sendMessage('navmeshRouteStop', { routeId: 'player' }); } catch {}
             s.setSeatArrivalLabel(prev);
             revertWheelchairMode(s);
-            playTriggerSound('arrival');
             showTriggerNotification(s, 'You have arrived at seat', 'navigation_arrival');
             scheduleSeatArrivalCelebration(s);
             return null;
@@ -328,7 +324,6 @@ function handleRouteArrival(event: any, s: EventStateSetters): void {
         s.setActiveRestroomRouteId(null);
         s.setMovingToRestroomId(null);
         s.lastRestroomPrimPathRef.current = null;
-        playTriggerSound('arrival');
         const restroomName = arrivedPath
             ? arrivedPath.replace(/^.*\/toilet_/, '').replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase())
             : 'restroom';
@@ -341,7 +336,6 @@ function handleRouteArrival(event: any, s: EventStateSetters): void {
         s.setActiveQuietZoneRouteId(null);
         s.setMovingToQuietZoneId(null);
         s.lastQuietZonePrimPathRef.current = null;
-        playTriggerSound('arrival');
         const zoneName = arrivedPath
             ? arrivedPath.replace(/^.*\/quiet_zone_/, 'Quiet zone ').replace(/_/g, ' ')
             : 'quiet zone';

@@ -1,4 +1,4 @@
-import type { VideoConfig } from '../../../ui/videoPlayer/VideoPlayerOverlay';
+import type { VideoConfig } from '../../overlays/videoPlayer/VideoPlayerOverlay';
 import type { EventStateSetters } from './types';
 
 export function handleVideoEvents(event: any, s: EventStateSetters): void {

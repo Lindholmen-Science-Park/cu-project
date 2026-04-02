@@ -1,7 +1,8 @@
 import { useState, useCallback, useRef } from 'react';
-import { sendMessage, TRAFFIC_SLIDER_DEBOUNCE_MS, CameraDataStats, CameraDepthStatus } from '../streamConstants';
-import { CameraType, PhysicsState, ControlMode } from '../../ui/UIControls';
-import { WeatherData } from '../../environment/WeatherService';
+import { sendMessage, TRAFFIC_SLIDER_DEBOUNCE_MS } from '../messaging';
+import type { CameraDataStats, CameraDepthStatus } from '../types';
+import { CameraType, PhysicsState, ControlMode } from '../types';
+import { WeatherData } from '../../dev/environment/WeatherService';
 
 export function useEnvironmentHandlers(streamReady: boolean) {
     const [currentCamera, setCurrentCamera] = useState<CameraType>('bird_eye');

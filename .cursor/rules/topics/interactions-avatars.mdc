@@ -81,7 +81,7 @@ Dispatched from Kit via `"action": "avatarChat.open"` behavior in `interactions.
 
 When the chat is opened by clicking an NPC (`chatOpenSource === 'npc'`), a full-body character image is displayed behind the chat bubbles. This does **not** apply when the chat is opened from the search view.
 
-- **Assets**: `src/features/ui/avatarChat/backgrounds/` — co-located with the chat component
+- **Assets**: `src/features/streaming/overlays/avatarChat/backgrounds/` — co-located with the chat component
 - **Naming**: filename matches the `chatBackgroundImage` field in the config (e.g. `red.svg`)
 - **Resolution**: `import.meta.glob('./backgrounds/*.{png,jpg,webp,svg}')` discovers available images; `resolveChatBackgroundImage()` maps filename → Vite URL
 - **Rendering**: a `position: fixed; inset: 0` container with `z-index: 1995` (below the chat at 2001, above the backdrop at 1990); `object-fit: contain; object-position: bottom center` anchors the character to the bottom
@@ -92,7 +92,7 @@ When the chat is opened by clicking an NPC (`chatOpenSource === 'npc'`), a full-
 
 **SVG vs PNG**: prefer portrait-oriented SVGs (e.g. 328×731 viewBox) over square PNGs — the portrait aspect ratio fills mobile screens naturally with `object-fit: contain`. Note: Figma-exported SVGs with embedded raster images (`<pattern>` + `<image>`) don't scale better than PNG — the advantage is purely the aspect ratio.
 
-**Adding a background for a new NPC**: place the image in `src/features/ui/avatarChat/backgrounds/` and set `chatBackgroundImage` in the `interactions.json` payload (and `WELCOME_AVATAR_CHAT_CONFIG` if the NPC has a welcome config).
+**Adding a background for a new NPC**: place the image in `src/features/streaming/overlays/avatarChat/backgrounds/` and set `chatBackgroundImage` in the `interactions.json` payload (and `WELCOME_AVATAR_CHAT_CONFIG` if the NPC has a welcome config).
 
 ### Avatar image serving
 
@@ -132,7 +132,7 @@ Fully data-driven — no code changes needed:
    - Set `visibility = "invisible"`, apply `PhysicsCollisionAPI` + `PhysxCollisionAPI`
 3. **interactions.json**: add a single entry with `npcConfig` (see example below)
 4. **Portrait image**: place in `source/data/Assets/Avatars/` — frontend discovers it automatically via glob
-5. **Chat background** (optional): place SVG/PNG in `src/features/ui/avatarChat/backgrounds/`
+5. **Chat background** (optional): place SVG/PNG in `src/features/streaming/overlays/avatarChat/backgrounds/`
 
 ### Example interactions.json entry for an NPC
 
@@ -183,7 +183,7 @@ This is handled by `ApproachService` in the interactions extension — see `.cur
 |------|---------|
 | `AvatarChatOverlay.tsx` + `.css` | Chat panel UI component + styling |
 | `NpcBubbleOverlay.tsx` + `.css` | Nearest-NPC proximity bubble (fixed bottom sheet) |
-| `src/features/ui/avatarChat/backgrounds/` | Full-body character background images (`.svg`, `.png`) |
+| `src/features/streaming/overlays/avatarChat/backgrounds/` | Full-body character background images (`.svg`, `.png`) |
 | `avatars_layer.usda` | Avatar prim definitions + Collider children |
 | `source/data/Assets/Avatars/` | Avatar models (`.usda`) and portrait images |
 | `vite.config.ts` | `@kit-avatars` alias for image serving |
