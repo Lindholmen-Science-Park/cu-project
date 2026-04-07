@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState } from 'react';
 import { SettingsLanguageId } from '../types';
 import { SETTINGS_LANGUAGES, settingsLanguageLabel, settingsLanguageCode } from '../constants';
 import { useTranslation } from 'react-i18next';
@@ -45,32 +45,13 @@ interface LanguageDropdownProps {
 
 const LanguageDropdown: React.FC<LanguageDropdownProps> = ({ value, onChange }) => {
     const [open, setOpen] = useState(false);
-    const rootRef = useRef<HTMLDivElement>(null);
     const { t } = useTranslation();
-
-    useEffect(() => {
-        if (!open) return;
-        const onDocMouseDown = (e: MouseEvent) => {
-            if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
-                setOpen(false);
-            }
-        };
-        const onKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') setOpen(false);
-        };
-        document.addEventListener('mousedown', onDocMouseDown);
-        document.addEventListener('keydown', onKeyDown);
-        return () => {
-            document.removeEventListener('mousedown', onDocMouseDown);
-            document.removeEventListener('keydown', onKeyDown);
-        };
-    }, [open]);
 
     const listId = 'cu-settings-lang-listbox';
     const triggerId = 'cu-settings-lang-trigger';
 
     return (
-        <div className="Dropdown_Language_LIGHT" ref={rootRef}>
+        <div className="Dropdown_Language_LIGHT">
             <div
                 className={`cu-lang-dropdown-anchor${open ? ' cu-lang-dropdown-anchor--open' : ''}`}
             >
