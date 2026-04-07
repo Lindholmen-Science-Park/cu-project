@@ -25,8 +25,9 @@
         }
     }
     defaultPrim = "World"
-    endTimeCode = 378
+    endTimeCode = 3600
     metersPerUnit = 0.01
+    startTimeCode = 0
     subLayers = [
         @./main_scene.usda@
     ]

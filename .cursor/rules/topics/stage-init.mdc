@@ -1,5 +1,5 @@
 ---
-description: Stage initialization flow, loading phases, readyForPlayer, scene.loaded, default view type — read when working on stage load or UI loading states
+description: Stage initialization flow, loading phases, readyForPlayer, scene.loaded, default view type, USD stage time range — read when working on stage load, UI loading states, or timeline length
 ---
 
 # Stage initialization flow
@@ -36,6 +36,16 @@ The helper `get_default_view_type()` in `world_conventions.py` reads this settin
 - Before **readyForPlayer**: wait up to `SETTLE_FRAMES_BEFORE_PLAYER` (120) with progress.
 
 Constants and progress interval are in `stage_watcher.py`. Replace with event-driven steps when the SDK exposes a readiness signal.
+
+## USD stage time range (`startTimeCode` / `endTimeCode`)
+
+The **root scene** layer (e.g. `main_scene.usda`) sets **`startTimeCode`**, **`endTimeCode`**, and **`timeCodesPerSecond`**. Kit’s timeline advances time within that interval (subject to **`omni.timeline`** loop/stop defaults).
+
+- **Real-time duration** of one full pass from start to end: **`(endTimeCode - startTimeCode) / timeCodesPerSecond`** seconds. Example: **0–3600** at **60** tc/s → **60 seconds**.
+- **Time-sampled** USD (SkelAnimation, many effects, some sky/material clocks) evaluates at **current stage time**. If authored keys **do not cover** the full **[start, end]** range, content **holds** after the last key until time resets or loops.
+- **Streaming viewport** target rate is configured in **`younite.usd_viewer_streaming_base.kit`** (`viewport.defaults.tickRate`, typically **60**); the **web** streamer also requests **60 fps** in `AppStream.tsx`. That is **display/update** rate; **animation phase** still follows **USD time codes** and `timeCodesPerSecond`.
+
+For the **Red** player avatar clip length vs `endTimeCode`, see **`avatar-red-asset.mdc`**.
 
 ## Late-connecting or re-requesting client
 

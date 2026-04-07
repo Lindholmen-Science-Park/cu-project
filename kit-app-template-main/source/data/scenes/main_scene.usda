@@ -7,8 +7,8 @@
                 double radius = 500
             }
             dictionary Perspective = {
-                double3 position = (-12267.322716906652, 9329.721438234044, -17955.973671881937)
-                double3 target = (-9831.9505318454, 7680.1336684428725, -12901.127694426497)
+                double3 position = (-7005.428878552404, 6635.125378391665, -14839.106908525546)
+                double3 target = (-6920.7893957690585, 6577.7952271740005, -14663.429633525979)
             }
             dictionary Right = {
                 double3 position = (-50000, 0, 0)
@@ -111,8 +111,9 @@
         }
     }
     defaultPrim = "World"
-    endTimeCode = 378
+    endTimeCode = 3600
     metersPerUnit = 0.01
+    startTimeCode = 0
     subLayers = [
         @./sublayers/nav_waypoints_layer.usda@,
         @./sublayers/video_stream_trigger_layer.usda@,
@@ -156,105 +157,6 @@ def Xform "World"
             </World/City_tile_03/_0071_CU_DT_8km2_Terrain_Generation>,
             </World/City_tile_04/_0071_CU_DT_8km2_Terrain_Generation>,
         ]
-    }
-
-    def Scope "Looks"
-    {
-        token visibility = "inherited"
-
-        def Material "Water_Opaque"
-        {
-            token outputs:mdl:displacement.connect = </World/Looks/Water_Opaque/Shader.outputs:out>
-            token outputs:mdl:surface.connect = </World/Looks/Water_Opaque/Shader.outputs:out>
-            token outputs:mdl:volume.connect = </World/Looks/Water_Opaque/Shader.outputs:out>
-
-            def Shader "Shader"
-            {
-                uniform token info:implementationSource = "sourceAsset"
-                uniform asset info:mdl:sourceAsset = @https://omniverse-content-production.s3.us-west-2.amazonaws.com/Materials/2023_2_1/Base/Natural/Water_Opaque.mdl@
-                uniform token info:mdl:sourceAsset:subIdentifier = "Water_Opaque"
-                float inputs:texture_rotate = 90
-                float2 inputs:texture_scale = (0.25, 0.2)
-                token outputs:out (
-                    renderType = "material"
-                )
-            }
-        }
-    }
-
-    def OmniGraph "PushGraph"
-    {
-        token evaluationMode = "Automatic"
-        token evaluator:type = "push"
-        token fabricCacheBacking = "Shared"
-        int2 fileFormatVersion = (1, 9)
-        token pipelineStage = "pipelineStageSimulation"
-
-        def OmniGraphNode "ShaderCurveNode"
-        {
-            custom string inputs:IndividualOutputs
-            custom rel inputs:Prim = </World/Looks/Water_Opaque/Shader> (
-                customData = {
-                    dictionary omni = {
-                        dictionary graph = {
-                            string relType = "target"
-                        }
-                    }
-                }
-            )
-            uniform token inputs:texture_rotate:x:defaultTangentType = "auto"
-            uniform int64[] inputs:texture_rotate:x:inTangentTimes = [0, -2822400000]
-            uniform token[] inputs:texture_rotate:x:inTangentTypes = ["auto", "auto"]
-            uniform double[] inputs:texture_rotate:x:inTangentValues = [5e-324, 0]
-            uniform int64[] inputs:texture_rotate:x:outTangentTimes = [2822400000, 0]
-            uniform token[] inputs:texture_rotate:x:outTangentTypes = ["auto", "auto"]
-            uniform double[] inputs:texture_rotate:x:outTangentValues = [0, 0]
-            uniform token inputs:texture_rotate:x:postInfinityType = "constant"
-            uniform token inputs:texture_rotate:x:preInfinityType = "constant"
-            uniform bool[] inputs:texture_rotate:x:tangentBrokens = [0, 0]
-            uniform bool[] inputs:texture_rotate:x:tangentWeighteds = [0, 0]
-            uniform int64[] inputs:texture_rotate:x:times = [0, 8467200000]
-            uniform double[] inputs:texture_rotate:x:values = [0, 90]
-            uniform token inputs:texture_scale:x:defaultTangentType = "auto"
-            uniform int64[] inputs:texture_scale:x:inTangentTimes = [-2822400000]
-            uniform token[] inputs:texture_scale:x:inTangentTypes = ["auto"]
-            uniform double[] inputs:texture_scale:x:inTangentValues = [0]
-            uniform int64[] inputs:texture_scale:x:outTangentTimes = [0]
-            uniform token[] inputs:texture_scale:x:outTangentTypes = ["auto"]
-            uniform double[] inputs:texture_scale:x:outTangentValues = [0]
-            uniform token inputs:texture_scale:x:postInfinityType = "constant"
-            uniform token inputs:texture_scale:x:preInfinityType = "constant"
-            uniform bool[] inputs:texture_scale:x:tangentBrokens = [0]
-            uniform bool[] inputs:texture_scale:x:tangentWeighteds = [0]
-            uniform int64[] inputs:texture_scale:x:times = [8467200000]
-            uniform double[] inputs:texture_scale:x:values = [0.25]
-            uniform token inputs:texture_scale:y:defaultTangentType = "auto"
-            uniform int64[] inputs:texture_scale:y:inTangentTimes = [-2822400000]
-            uniform token[] inputs:texture_scale:y:inTangentTypes = ["auto"]
-            uniform double[] inputs:texture_scale:y:inTangentValues = [0]
-            uniform int64[] inputs:texture_scale:y:outTangentTimes = [0]
-            uniform token[] inputs:texture_scale:y:outTangentTypes = ["auto"]
-            uniform double[] inputs:texture_scale:y:outTangentValues = [0]
-            uniform token inputs:texture_scale:y:postInfinityType = "constant"
-            uniform token inputs:texture_scale:y:preInfinityType = "constant"
-            uniform bool[] inputs:texture_scale:y:tangentBrokens = [0]
-            uniform bool[] inputs:texture_scale:y:tangentWeighteds = [0]
-            uniform int64[] inputs:texture_scale:y:times = [8467200000]
-            uniform double[] inputs:texture_scale:y:values = [0.03999999910593033]
-            custom timecode inputs:Time
-            custom bool inputs:UseGlobalTime
-            token node:type = "omni.anim.curve.core.AnimCurve"
-            int node:typeVersion = 5
-            custom rel outputs_AnimFrame (
-                customData = {
-                    dictionary omni = {
-                        dictionary graph = {
-                            string relType = "bundle"
-                        }
-                    }
-                }
-            )
-        }
     }
 
     def "Skandinavium" (
