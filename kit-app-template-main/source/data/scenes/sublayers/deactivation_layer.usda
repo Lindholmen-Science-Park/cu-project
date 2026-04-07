@@ -163,6 +163,72 @@ over "World"
                     }
                 }
             }
+
+            over "_00090_CU_DT_8km2"
+            {
+                over "_00090_CU_DT_8km2_Buildings"
+                {
+                    over "_31" (
+                        active = false
+                    )
+                    {
+                        token visibility = "inherited"
+                    }
+
+                    over "A4141a1472" (
+                        active = false
+                    )
+                    {
+                    }
+                }
+            }
+
+            over "_00073_CU_DT_8km2"
+            {
+                over "_00073_CU_DT_8km2_Buildings"
+                {
+                    over "A4141a1472" (
+                        active = false
+                    )
+                    {
+                    }
+                }
+            }
+
+            over "_00089_CU_DT_8km2"
+            {
+                over "_00089_CU_DT_8km2_Buildings"
+                {
+                    over "A4141a1472" (
+                        active = false
+                    )
+                    {
+                    }
+                }
+            }
+
+            over "_00072_CU_DT_8km2"
+            {
+                over "_00072_CU_DT_8km2_Buildings"
+                {
+                    over "A4105a1986"
+                    {
+                        token visibility = "inherited"
+                    }
+                }
+            }
+        }
+    }
+
+    over "Symbolbyggnader"
+    {
+        over "Symbolobjekt"
+        {
+            over "x149000y6398000_SymbolicObjects_004" (
+                active = false
+            )
+            {
+            }
         }
     }
 }

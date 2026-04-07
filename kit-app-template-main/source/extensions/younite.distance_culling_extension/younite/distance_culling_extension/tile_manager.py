@@ -45,7 +45,6 @@ UNLOAD_COOLDOWN = 10.0
 
 TILE_PARENTS = [
     "/World/CU_DT_8km2_Project_Scene/Geometry",
-    "/World/legacy_buildings",
 ]
 EDITED_TILE_PREFIX = "/World/edited_tile_"
 NEVER_MANAGE = {

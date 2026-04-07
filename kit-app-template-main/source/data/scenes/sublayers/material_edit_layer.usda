@@ -3197,13 +3197,30 @@ over "World"
                 asset inputs:diffuse_texture = @../../Assets/Textures/scandinavium_map.jpg@ (
                     colorSpace = "sRGB"
                 )
-                bool inputs:enable_emission = 1
                 asset inputs:emissive_color_texture = @../../Assets/Textures/scandinavium_map.jpg@ (
                     colorSpace = "sRGB"
                 )
                 float inputs:emissive_intensity = 200
+                bool inputs:enable_emission = 1
                 float2 inputs:texture_scale = (1, 2)
                 float2 inputs:texture_translate = (0.2, 0.25)
+                token outputs:out (
+                    renderType = "material"
+                )
+            }
+        }
+
+        def Material "Mirror_Smoked_Dark"
+        {
+            token outputs:mdl:displacement.connect = </World/Looks/Mirror_Smoked_Dark/Shader.outputs:out>
+            token outputs:mdl:surface.connect = </World/Looks/Mirror_Smoked_Dark/Shader.outputs:out>
+            token outputs:mdl:volume.connect = </World/Looks/Mirror_Smoked_Dark/Shader.outputs:out>
+
+            def Shader "Shader"
+            {
+                uniform token info:implementationSource = "sourceAsset"
+                uniform asset info:mdl:sourceAsset = @https://omniverse-content-production.s3.us-west-2.amazonaws.com/Materials/vMaterials_2/Glass/Mirror.mdl@
+                uniform token info:mdl:sourceAsset:subIdentifier = "Mirror_Smoked_Dark"
                 token outputs:out (
                     renderType = "material"
                 )
@@ -5019,6 +5036,33 @@ over "World"
             rel material:binding = </World/Looks/Glass_Reflectors_Base_Clear_Thick_186> (
                 bindMaterialAs = "weakerThanDescendants"
             )
+        }
+    }
+
+    over "Symbolbyggnader"
+    {
+        over "Symbolobjekt"
+        {
+            over "x149000y6398000_SymbolicObjects_032"
+            {
+                over "Symbolbyggnader_Gothia_Towers_001"
+                {
+                    over "Symbolbyggnader_Gothia_Towers"
+                    {
+                        over "Mesh_033"
+                        {
+                            over "GLASS" (
+                                prepend apiSchemas = ["MaterialBindingAPI"]
+                            )
+                            {
+                                rel material:binding = </World/Looks/Mirror_Smoked_Dark> (
+                                    bindMaterialAs = "weakerThanDescendants"
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

@@ -414,12 +414,6 @@ over "World"
     {
     }
 
-    over "legacy_buildings" (
-        active = false
-    )
-    {
-    }
-
     over "edited_tile_3" (
         active = false
     )

@@ -7,8 +7,8 @@
                 double radius = 500
             }
             dictionary Perspective = {
-                double3 position = (-7005.428878552404, 6635.125378391665, -14839.106908525546)
-                double3 target = (-6920.7893957690585, 6577.7952271740005, -14663.429633525979)
+                double3 position = (-12267.322716906652, 9329.721438234044, -17955.973671881937)
+                double3 target = (-9831.9505318454, 7680.1336684428725, -12901.127694426497)
             }
             dictionary Right = {
                 double3 position = (-50000, 0, 0)
@@ -134,7 +134,8 @@
         @./sublayers/dynamic_sky_layer.usda@,
         @./sublayers/osm_layer.usda@,
         @./sublayers/player_spawnpoints_layer.usda@,
-        @./sublayers/lighting_layer.usda@
+        @./sublayers/lighting_layer.usda@,
+        @./sublayers/symbolic_buildings_layer.usda@
     ]
     timeCodesPerSecond = 60
     upAxis = "Y"
@@ -389,91 +390,6 @@ def Xform "World"
                     }
                 }
             }
-        }
-    }
-
-    def "legacy_buildings" (
-        prepend payload = @../environment/city/legacy_buildings.usda@
-    )
-    {
-        token visibility = "inherited"
-        float3 xformOp:rotateXYZ = (0, 0, 0)
-        float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-425733.7618266252, 1575.8428069143238, -221459.2247562082)
-        double3 xformOp:translate:pivot = (408751.91998806584, 7055.598505859375, 226174.7799880659)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "!invert!xformOp:translate:pivot"]
-
-        over "City_tile_11"
-        {
-            float3 xformOp:rotateXYZ = (0, 0, 0)
-            float3 xformOp:scale = (1, 1, 1)
-            double3 xformOp:translate = (291.14676582766697, 91.05228152307791, -0.000011934083886444569)
-            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-        }
-
-        over "City_tile_05"
-        {
-            over "Untitled_Bergakungen_001"
-            {
-                matrix4d xformOp:transform = ( (0.01, 0, 0, 0), (0, 0.01, 0, 0), (0, 0, 0.01, 0), (-486.69735065847635, 141.50554731456214, 122.9829022437334, 1) )
-                uniform token[] xformOpOrder = ["xformOp:transform"]
-            }
-
-            over "Untitled_Hotell_Opalen_001"
-            {
-                matrix4d xformOp:transform = ( (0.01, 0, 0, 0), (0, 0.01, 0, 0), (0, 0, 0.01, 0), (-441.703574642539, 3372.155210394082, 66.34572584182024, 1) )
-                uniform token[] xformOpOrder = ["xformOp:transform"]
-            }
-
-            over "Untitled_Phus_Skaanegatan_001"
-            {
-                matrix4d xformOp:transform = ( (0.01, 0, 0, 0), (0, 0.01, 0, 0), (0, 0, 0.01, 0), (-397.3352563306689, 233.98968111994327, 22.391883678734303, 1) )
-                uniform token[] xformOpOrder = ["xformOp:transform"]
-            }
-        }
-
-        over "City_tile_12"
-        {
-            over "Untitled_Temporaera_Pressbyraan_Korsvaegen_001"
-            {
-                matrix4d xformOp:transform = ( (0.01, 0, 0, 0), (0, 0.01, 0, 0), (0, 0, 0.01, 0), (-384.280335791409, 66.63207131616946, 93.9145916737616, 1) )
-                uniform token[] xformOpOrder = ["xformOp:transform"]
-            }
-
-            over "Untitled_Johannebergs_landeri_001"
-            {
-                matrix4d xformOp:transform = ( (0.01, 0, 0, 0), (0, 0.01, 0, 0), (0, 0, 0.01, 0), (-617.9309379085898, 2554.7791208248454, 0, 1) )
-                uniform token[] xformOpOrder = ["xformOp:transform"]
-            }
-        }
-
-        over "City_tile_13"
-        {
-            over "Untitled_Konstmuseet_001"
-            {
-                matrix4d xformOp:transform = ( (0.01, 0, 0, 0), (0, 0.01, 0, 0), (0, 0, 0.01, 0), (-431.7084058523178, 153.64395921019604, 177.18397070467472, 1) )
-                uniform token[] xformOpOrder = ["xformOp:transform"]
-            }
-
-            over "Untitled_Konstmuseets_trappa_001"
-            {
-                matrix4d xformOp:transform = ( (0.01, 0, 0, 0), (0, 0.01, 0, 0), (0, 0, 0.01, 0), (-431.7084060460329, 153.6439592022216, 177.18397063016891, 1) )
-                uniform token[] xformOpOrder = ["xformOp:transform"]
-            }
-
-            over "Untitled_Konsthallen_001"
-            {
-                matrix4d xformOp:transform = ( (0.01, 0, 0, 0), (0, 0.01, 0, 0), (0, 0, 0.01, 0), (-431.7084057703614, 153.64395919715753, 177.18397070094943, 1) )
-                uniform token[] xformOpOrder = ["xformOp:transform"]
-            }
-        }
-
-        over "City_tile_14"
-        {
-            float3 xformOp:rotateXYZ = (0, 0, 0)
-            float3 xformOp:scale = (1, 1, 1)
-            double3 xformOp:translate = (-431.8057776829228, 91.72137422121659, 131.41361088404665)
-            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
         }
     }
 
