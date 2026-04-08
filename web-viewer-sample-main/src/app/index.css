@@ -51,6 +51,13 @@
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+
+    /* Settings → Visual → Size (default 1 = 16px base in browser) */
+    --cu-app-font-scale: 1;
+}
+
+html {
+    font-size: calc(16px * var(--cu-app-font-scale, 1));
 }
 
 a {

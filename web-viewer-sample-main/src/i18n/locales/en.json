@@ -28,7 +28,20 @@
     "dark": "Dark",
     "light": "Light",
     "about": "About",
-    "version": "Version"
+    "version": "Version",
+    "tabGeneral": "General",
+    "tabPreferences": "Preferences",
+    "tabWorld3d": "3D world",
+    "visualSettings": "Visual settings",
+    "audioSettings": "Audio settings",
+    "textSize": "Size",
+    "fullScreenNarration": "Full screen narration",
+    "narrateTextByDefault": "Narrate text by default",
+    "playSound": "Play sound",
+    "environmentSounds": "Environment sounds",
+    "preferencesPlaceholder": "More preference options will appear here in a future update.",
+    "world3dDescription": "Open People / Groups to adjust crowd density, groups, and other world options.",
+    "openWorldSettings": "Open world settings"
   },
   "controls": {
     "openControls": "Open controls",

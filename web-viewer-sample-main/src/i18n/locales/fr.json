@@ -28,7 +28,20 @@
     "dark": "Sombre",
     "light": "Clair",
     "about": "À propos",
-    "version": "Version"
+    "version": "Version",
+    "tabGeneral": "Général",
+    "tabPreferences": "Préférences",
+    "tabWorld3d": "Monde 3D",
+    "visualSettings": "Paramètres visuels",
+    "audioSettings": "Paramètres audio",
+    "textSize": "Taille",
+    "fullScreenNarration": "Narration plein écran",
+    "narrateTextByDefault": "Narrer le texte par défaut",
+    "playSound": "Lecture du son",
+    "environmentSounds": "Sons d’ambiance",
+    "preferencesPlaceholder": "D’autres préférences seront ajoutées dans une prochaine mise à jour.",
+    "world3dDescription": "Ouvrez Personnes / Groupes pour la densité de foule, les groupes et d’autres options du monde.",
+    "openWorldSettings": "Ouvrir les paramètres du monde"
   },
   "controls": {
     "openControls": "Ouvrir les contrôles",

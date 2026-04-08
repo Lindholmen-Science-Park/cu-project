@@ -88,9 +88,17 @@ const CUControls: React.FC<CUControlsProps> = ({
         };
         window.addEventListener('cu-controls-toggle-menu', onToggle);
         window.addEventListener('cu-controls-reopen-menu', onReopen);
+        const onOpenWorldSettings = () => {
+            setIsSettingsPanelOpen(false);
+            setIsMenuOpen(false);
+            setMovementMenuOpen(false);
+            setIsPeopleOpen(true);
+        };
+        window.addEventListener('cu-open-3d-world-settings', onOpenWorldSettings);
         return () => {
             window.removeEventListener('cu-controls-toggle-menu', onToggle);
             window.removeEventListener('cu-controls-reopen-menu', onReopen);
+            window.removeEventListener('cu-open-3d-world-settings', onOpenWorldSettings);
         };
     }, []);
 

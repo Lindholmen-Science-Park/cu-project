@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { CU_SETTINGS_TEXT_SIZE_KEY, THEME_STORAGE_KEY } from '../cu/constants';
 import CUControls from '../cu/CUControls';
 import type { CUControlsSearchChipIntent } from '../cu/CUControls';
 import OnboardingOverlay from '../cu/overlays/onboarding/OnboardingOverlay';
@@ -55,6 +56,26 @@ const CuViewLayer: React.FC<CuViewLayerProps> = ({
     navmeshBaking,
     onNavmeshModeChange,
 }) => {
+    useLayoutEffect(() => {
+        if (typeof document === 'undefined') return;
+        try {
+            const raw = window.localStorage.getItem(CU_SETTINGS_TEXT_SIZE_KEY);
+            const n = raw != null ? Number(raw) : 100;
+            const pct = Number.isFinite(n) ? Math.min(115, Math.max(85, n)) : 100;
+            document.documentElement.style.setProperty('--cu-app-font-scale', String(pct / 100));
+        } catch {
+            document.documentElement.style.setProperty('--cu-app-font-scale', '1');
+        }
+        try {
+            const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+            if (saved === 'light' || saved === 'dark') {
+                document.documentElement.setAttribute('data-theme', saved);
+            }
+        } catch {
+            /* ignore */
+        }
+    }, []);
+
     const renderCuControls = (embeddedInSeatRoute: boolean) => (
         <CUControls
             embeddedInSeatRoute={embeddedInSeatRoute}
