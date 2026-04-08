@@ -7,7 +7,7 @@ import OnboardingOverlay from '../cu/overlays/onboarding/OnboardingOverlay';
 import type { AvatarChatConfig } from './overlays/avatarChat/AvatarChatOverlay';
 import type { useControlHandlers } from './hooks/useControlHandlers';
 import type { useConversationStore } from './hooks/useConversationStore';
-import type { NavmeshMovementMode } from '../cu/types';
+import type { useNavigationHandlers } from './hooks/navigationHandlers';
 
 interface CuViewLayerProps {
     isViewer: boolean;
@@ -28,9 +28,10 @@ interface CuViewLayerProps {
     lastAIResponseText?: string;
     lastAIResponseIsError?: boolean;
     sceneLoading: boolean;
-    navmeshMode: NavmeshMovementMode;
-    navmeshBaking: boolean;
-    onNavmeshModeChange: (mode: NavmeshMovementMode) => void;
+    nav: Pick<
+        ReturnType<typeof useNavigationHandlers>,
+        'navmeshMode' | 'navmeshBaking' | 'handleNavmeshModeChange'
+    >;
 }
 
 const CuViewLayer: React.FC<CuViewLayerProps> = ({
@@ -52,9 +53,7 @@ const CuViewLayer: React.FC<CuViewLayerProps> = ({
     lastAIResponseText,
     lastAIResponseIsError,
     sceneLoading,
-    navmeshMode,
-    navmeshBaking,
-    onNavmeshModeChange,
+    nav,
 }) => {
     useLayoutEffect(() => {
         if (typeof document === 'undefined') return;
@@ -83,10 +82,6 @@ const CuViewLayer: React.FC<CuViewLayerProps> = ({
             isViewer={isViewer}
             hideHamburgerButton={seatStreamOverlayActive}
             hidePeopleGroupsButton={seatStreamOverlayActive}
-            hideMovementModeButton={seatStreamOverlayActive}
-            navmeshMode={navmeshMode}
-            navmeshBaking={navmeshBaking}
-            onNavmeshModeChange={onNavmeshModeChange}
             onSearchChipNavigate={onSearchChipNavigate}
             hasActiveConversation={conversation.hasConversation(welcomeAvatarChatConfig.avatarId)}
             onOpenAssistantChat={onOpenAssistantChat}
@@ -94,6 +89,9 @@ const CuViewLayer: React.FC<CuViewLayerProps> = ({
             lastAIResponseText={lastAIResponseText}
             lastAIResponseIsError={lastAIResponseIsError}
             aiTyping={avatarAgentTyping}
+            navmeshMode={nav.navmeshMode}
+            navmeshBaking={nav.navmeshBaking}
+            onNavmeshModeChange={nav.handleNavmeshModeChange}
         />
     );
 
