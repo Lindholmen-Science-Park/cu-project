@@ -131,10 +131,24 @@ class NavigationOrchestratorService:
                     except Exception:
                         pass
                 if s.route_id != "player":
+                    old_route_id = s.route_id
                     s.route_id = "player"
                     try:
                         if self_ref._auto_mover and hasattr(self_ref._auto_mover, "on_navigation_state"):
                             self_ref._auto_mover.on_navigation_state({"routeId": "player"})
+                    except Exception:
+                        pass
+                    # Notify that the previous POI auto-move was interrupted by a
+                    # ground click.  The route extension will clear _auto_move_active
+                    # and recalc; the web UI will pause (show play button, keep route
+                    # visible with 5 s recalc) without overriding the new player route.
+                    try:
+                        from younite.messaging_core_extension.message_utils import dispatch_to_events2
+                        dispatch_to_events2("autoMoveStatus", {
+                            "routeId": old_route_id,
+                            "active": False,
+                            "reason": "interrupted",
+                        })
                     except Exception:
                         pass
 

@@ -302,7 +302,8 @@ The available seating layouts are queried from Kit at two points:
 2. **Arrival (auto-move)**: Kit sends `autoMoveStatus { routeId: 'seat_nav', reason: 'arrived' }` → route extension clears `_auto_move_active` → web sends `seatNavigate` stop (unhighlights seat, clears route), resets `activeSeatRouteId` and `movingToSeatId`.
 3. **Arrival (manual)**: If the user stops auto-move and walks to the seat manually, `navmeshRouteArrival` fires when the remaining polyline distance drops below 1 m → web clears state, plays arrival sound, shows toast.
 4. **Cancelled**: Kit sends `autoMoveStatus { routeId: 'seat_nav', reason: 'cancelled' }` → route extension clears `_auto_move_active` and triggers immediate recalc → web re-requests the seat route (highlight stays active). The route now recalculates every 5 s as the user moves freely.
-5. **Manual stop**: User clicks "Stop moving" → `handleSeatMoveStop()` disables auto-move, re-requests seat route, restores orchestrator to default `routeId: 'player'`.
+5. **Interrupted (ground click)**: If the user clicks on the ground during auto-move, the orchestrator's `_ensure_auto_move()` detects the route change from `seat_nav` to `player` and dispatches `autoMoveStatus { routeId: 'seat_nav', reason: 'interrupted' }`. The route extension clears `_auto_move_active` and recalculates; the web re-requests the seat route (highlight stays, route redraws every 5 s, play button shown) but does **not** send `navigationStateSet` back — the orchestrator already set up the player route for the ground click. The user can press play again to resume auto-move to the seat. This applies to all POI auto-move types (seat, exit, restroom, quiet zone, spots).
+6. **Manual stop**: User clicks "Stop moving" → `handleSeatMoveStop()` disables auto-move, re-requests seat route, restores orchestrator to default `routeId: 'player'`.
 
 ### Seat label formatting (`formatSeatLabel`)
 

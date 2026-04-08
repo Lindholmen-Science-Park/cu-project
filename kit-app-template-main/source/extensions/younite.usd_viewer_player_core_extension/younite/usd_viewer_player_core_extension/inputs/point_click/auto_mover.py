@@ -336,10 +336,12 @@ class PointClickAutoMover:
                         raw_target_yaw = math.degrees(math.atan2(-la_x, -la_z)) - parent_yaw
 
                         # Exponential smoothing (low-pass filter) on the target yaw.
-                        # Initialize from the camera's CURRENT heading so the first
-                        # path doesn't snap the view to the movement direction.
+                        # Seed from the look-ahead direction so the camera
+                        # immediately begins turning toward the route (matches
+                        # the concurrent face-direction turn on path start).
+                        # Rate limiting below keeps the transition smooth.
                         if self._smoothed_yaw is None:
-                            self._smoothed_yaw = cur_yaw
+                            self._smoothed_yaw = raw_target_yaw
                         else:
                             sm_delta = (raw_target_yaw - self._smoothed_yaw + 180.0) % 360.0 - 180.0
                             self._smoothed_yaw += sm_delta * self.YAW_SMOOTH_FACTOR

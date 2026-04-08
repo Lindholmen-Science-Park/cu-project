@@ -169,7 +169,9 @@ function handleAutoMoveStatus(event: any, s: EventStateSetters): void {
                 } catch {}
             }
         }
-        try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
+        if (reason !== 'interrupted') {
+            try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
+        }
         return null;
     });
 
@@ -192,7 +194,9 @@ function handleAutoMoveStatus(event: any, s: EventStateSetters): void {
                     try { sendMessage('seatNavigate', { seatNumber: prev }); } catch {}
                 }
             }
-            try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
+            if (reason !== 'interrupted') {
+                try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
+            }
             return null;
         });
     }
@@ -220,7 +224,9 @@ function handleAutoMoveStatus(event: any, s: EventStateSetters): void {
                     } catch {}
                 }
             }
-            try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
+            if (reason !== 'interrupted') {
+                try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
+            }
             return null;
         });
     }
@@ -253,7 +259,9 @@ function handleAutoMoveStatus(event: any, s: EventStateSetters): void {
                     } catch {}
                 }
             }
-            try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
+            if (reason !== 'interrupted') {
+                try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
+            }
             return null;
         });
     }
@@ -286,7 +294,9 @@ function handleAutoMoveStatus(event: any, s: EventStateSetters): void {
                     } catch {}
                 }
             }
-            try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
+            if (reason !== 'interrupted') {
+                try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
+            }
             return null;
         });
     }
