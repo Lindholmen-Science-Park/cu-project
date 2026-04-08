@@ -3,6 +3,19 @@ import type { PoiResult } from '../../types';
 import type { EventStateSetters } from './types';
 import { showTriggerNotification, scheduleSeatArrivalCelebration, revertWheelchairMode } from './helpers';
 
+/** Sync Kit PointClickAutoMover off — same payload as handleAutoMoveStatus (navmesh arrival can fire first). */
+function syncNavigationAutoMoveOff(): void {
+    try {
+        sendMessage('navigationStateSet', {
+            movementMode: 'pointClick',
+            autoMove: false,
+            routeId: 'player',
+            endPos: null,
+            endpointPath: null,
+        });
+    } catch {}
+}
+
 export function handleNavigationEvents(event: any, s: EventStateSetters): void {
     if (event.event_type === 'navmeshRouteStatus') {
         const rid = (event.payload && (event.payload.routeId || event.payload.route_id)) || 'default';
@@ -310,6 +323,7 @@ function handleRouteArrival(event: any, s: EventStateSetters): void {
         s.setMovingToSeatId(null);
         s.lastSeatPositionRef.current = null;
         s.setRouteMeasureByRouteId((prev) => { const next = { ...prev }; delete next['seat_nav']; return next; });
+        syncNavigationAutoMoveOff();
     }
 
     if (rid === 'exit_nav') {
@@ -317,6 +331,7 @@ function handleRouteArrival(event: any, s: EventStateSetters): void {
         s.setMovingToExitId(null);
         s.lastExitPrimPathRef.current = null;
         s.setRouteMeasureByRouteId((prev) => { const next = { ...prev }; delete next['exit_nav']; return next; });
+        syncNavigationAutoMoveOff();
     }
 
     if (rid === 'restroom_nav') {
@@ -329,6 +344,7 @@ function handleRouteArrival(event: any, s: EventStateSetters): void {
             : 'restroom';
         showTriggerNotification(s, `You have arrived at ${restroomName}`, 'navigation_arrival');
         s.setRouteMeasureByRouteId((prev) => { const next = { ...prev }; delete next['restroom_nav']; return next; });
+        syncNavigationAutoMoveOff();
     }
 
     if (rid === 'quiet_zone_nav') {
@@ -341,5 +357,6 @@ function handleRouteArrival(event: any, s: EventStateSetters): void {
             : 'quiet zone';
         showTriggerNotification(s, `You have arrived at ${zoneName}`, 'navigation_arrival');
         s.setRouteMeasureByRouteId((prev) => { const next = { ...prev }; delete next['quiet_zone_nav']; return next; });
+        syncNavigationAutoMoveOff();
     }
 }

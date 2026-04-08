@@ -134,6 +134,7 @@
     "dismissArrival": "Cerrar mensaje de llegada",
     "closeSeatRoute": "Cerrar ruta al asiento",
     "minutesLeft": "{{count}} min restantes",
+    "secondsLeft": "{{count}} s restantes",
     "metersLeft": "{{count}}m restantes",
     "pauseMovement": "Pausar movimiento",
     "moveTo": "Ir a {{label}}",

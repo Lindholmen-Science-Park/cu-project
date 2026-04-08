@@ -11,6 +11,7 @@
  */
 import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { AppStreamer, StreamEvent, StreamProps, DirectConfig, GFNConfig, StreamType } from '@nvidia/omniverse-webrtc-streaming-library';
 import StreamConfig from '../../config/stream.config.json';
 import { safeTerminateStream } from './streamUtils';
@@ -28,6 +29,15 @@ import clockSvg from './icons/clock.svg';
 import mapPinSimpleAreaSvg from './icons/map-pin-simple-area.svg';
 import seatArrivalCelebrationImg from './assets/seat-arrival-celebration.png';
 import type { RouteMeasure } from './types';
+
+/** Remaining walk ETA for the seat nav card (Kit *Actual* updates while moving; sub-minute routes must not read as "1 min"). */
+function formatSeatNavTimeRemainingLabel(totalSeconds: number, t: TFunction): string {
+    const s = Math.max(0, totalSeconds);
+    if (s < 60) {
+        return t('seat.secondsLeft', { count: Math.max(1, Math.round(s)) });
+    }
+    return t('seat.minutesLeft', { count: Math.max(1, Math.round(s / 60)) });
+}
 
 // /** Same formatting as SeatNavigateWidget route line */
 // function fmtRouteMeasure(n: number): string {
@@ -1015,13 +1025,15 @@ const AppStream: React.FC<AppStreamProps> = ({
                                                 (rm.distanceMetersBase > 0 ||
                                                     (rm.distanceMetersActual ?? 0) > 0);
                                             if (!hasMeasure || !rm) return null;
-                                            const minutesLeft = Math.max(
-                                                1,
-                                                Math.round(rm.estimatedTimeSecondsBase / 60),
-                                            );
+                                            const secondsLeft =
+                                                rm.estimatedTimeSecondsActual ??
+                                                rm.estimatedTimeSecondsBase;
                                             const metersLeft = Math.max(
                                                 1,
-                                                Math.round(rm.distanceMetersBase),
+                                                Math.round(
+                                                    rm.distanceMetersActual ??
+                                                        rm.distanceMetersBase,
+                                                ),
                                             );
                                             return (
                                                 <div className="cu-seat-panel__measure">
@@ -1036,7 +1048,10 @@ const AppStream: React.FC<AppStreamProps> = ({
                                                                 draggable={false}
                                                             />
                                                             <span className="stream-seat-nav-info__metric-text">
-                                                                {t('seat.minutesLeft', { count: minutesLeft })}
+                                                                {formatSeatNavTimeRemainingLabel(
+                                                                    secondsLeft,
+                                                                    t,
+                                                                )}
                                                             </span>
                                                         </div>
                                                         <div className="stream-seat-nav-info__metric-row">
