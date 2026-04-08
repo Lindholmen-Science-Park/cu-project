@@ -198,14 +198,28 @@ class NavigationOrchestratorService:
                     except Exception:
                         pass
 
+            def _on_face_world_xz(evt):
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                try:
+                    tx = float(payload.get("x"))
+                    tz = float(payload.get("z"))
+                except (TypeError, ValueError):
+                    return
+                self.face_toward_world_xz(tx, tz)
+
             _observe("younite.player.ready", _on_player_ready)
             _observe("navigationStateSet", _on_nav_state_set)
             # Prefer navigation.requestPoint (deterministic click routing). Keep legacy pick.response handler too.
             _observe("younite.navigation.requestPoint", _on_navigation_request_point)
             _observe("younite.pick.response", _on_pick_response)
             _observe("navmeshRouteWaypoints", _on_waypoints)
+            _observe("playerFaceWorldXZ", _on_face_world_xz)
         except Exception as e:
             print(f"[player_core] navigation orchestrator start failed: {e}")
+
+    def stop_face_turn_if_active(self) -> None:
+        """Cancel in-progress smooth yaw (e.g. after teleport set facing synchronously)."""
+        self._stop_face_turn()
 
     def stop(self) -> None:
         self._stop_face_turn()
@@ -373,6 +387,50 @@ class NavigationOrchestratorService:
             prev = p
             target = p
         return (target[0], target[1], target[2])
+
+    def face_toward_world_xz(self, target_x: float, target_z: float) -> None:
+        """Smoothly yaw the first-person camera to face a world XZ point (e.g. bowl center)."""
+        try:
+            import omni.usd
+            from pxr import UsdGeom, Usd, Gf
+
+            stage = omni.usd.get_context().get_stage()
+            if not stage:
+                return
+
+            player_path = self._get_player_path()
+            player_prim = stage.GetPrimAtPath(str(player_path))
+            if not (player_prim and player_prim.IsValid()):
+                return
+
+            xf = UsdGeom.Xformable(player_prim)
+            m = xf.ComputeLocalToWorldTransform(Usd.TimeCode.Default())
+            if hasattr(m, "ExtractTranslation"):
+                pos = m.ExtractTranslation()
+            else:
+                pos = Gf.Vec3d(m[3][0], m[3][1], m[3][2])
+            px, pz = float(pos[0]), float(pos[2])
+            dx = float(target_x) - px
+            dz = float(target_z) - pz
+            if dx * dx + dz * dz < 1e-6:
+                return
+
+            world_yaw = math.degrees(math.atan2(-dx, -dz))
+
+            parent_yaw = 0.0
+            p_xf = UsdGeom.Xformable(player_prim)
+            rot_op = p_xf.GetRotateXYZOp()
+            if rot_op and rot_op.Get():
+                parent_yaw = float(rot_op.Get()[1])
+            else:
+                rot_op = p_xf.GetRotateYXZOp()
+                if rot_op and rot_op.Get():
+                    parent_yaw = float(rot_op.Get()[0])
+
+            target_yaw = world_yaw - parent_yaw
+            self._start_face_turn(target_yaw)
+        except Exception:
+            pass
 
     def _face_route_direction(self, payload: Dict[str, Any]) -> None:
         """Smoothly rotate the camera to face the direction of a newly calculated route."""

@@ -37,9 +37,24 @@ export interface SeatCelebrationContext {
     seatArrivalCelebrationTimerRef: React.MutableRefObject<number | null>;
 }
 
-export function scheduleSeatArrivalCelebration(ctx: SeatCelebrationContext): void {
+/** Seat teleport sets facing on Kit; skip smooth turn to avoid double-rotation. */
+export interface SeatArrivalCelebrationOptions {
+    skipFaceTowardCenter?: boolean;
+}
+
+export function scheduleSeatArrivalCelebration(
+    ctx: SeatCelebrationContext,
+    options?: SeatArrivalCelebrationOptions,
+): void {
     if (ctx.seatArrivalCelebrationTimerRef.current) window.clearTimeout(ctx.seatArrivalCelebrationTimerRef.current);
     ctx.setSeatArrivalCelebrationVisible(true);
+    if (!options?.skipFaceTowardCenter) {
+        try {
+            sendMessage('playerFaceStadiumCenter', {});
+        } catch {
+            /* stream may not be ready */
+        }
+    }
     ctx.seatArrivalCelebrationTimerRef.current = window.setTimeout(() => {
         ctx.setSeatArrivalCelebrationVisible(false);
         ctx.seatArrivalCelebrationTimerRef.current = null;

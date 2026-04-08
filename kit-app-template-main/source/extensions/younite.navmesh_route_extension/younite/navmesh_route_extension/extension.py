@@ -539,7 +539,12 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 if not seat_number:
                     return
 
-                from .services.kit_services.seat_lookup import get_seat_position, is_seat_available
+                from .services.kit_services.seat_lookup import (
+                    get_seat_position,
+                    is_seat_available,
+                    get_seat_positions_bbox_center_xz,
+                    camera_local_yaw_to_face_world_xz,
+                )
                 pos = get_seat_position(seat_number)
                 if not pos:
                     print(f"[navmesh_route] Seat teleport: '{seat_number}' not found")
@@ -562,11 +567,42 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     return
 
                 teleported = False
+                camera_yaw = None
+                try:
+                    import omni.usd
+
+                    stage = omni.usd.get_context().get_stage()
+                    if stage:
+                        player_prim = stage.GetPrimAtPath("/World/PlayerCharacter")
+                        if player_prim and player_prim.IsValid():
+                            ctr = get_seat_positions_bbox_center_xz()
+                            if ctr:
+                                y_calc = camera_local_yaw_to_face_world_xz(
+                                    player_prim,
+                                    float(pos[0]),
+                                    float(pos[2]),
+                                    float(ctr[0]),
+                                    float(ctr[1]),
+                                )
+                                if y_calc is not None:
+                                    camera_yaw = y_calc
+                except Exception:
+                    camera_yaw = None
+
                 try:
                     from younite.usd_viewer_stage_core_extension.teleport_registry import get_teleport_service
+
                     tp = get_teleport_service()
                     if tp:
-                        teleported = tp.teleport_to_coordinates(float(pos[0]), float(pos[1]), float(pos[2]))
+                        if camera_yaw is not None:
+                            teleported = tp.teleport_to_coordinates(
+                                float(pos[0]),
+                                float(pos[1]),
+                                float(pos[2]),
+                                camera_local_yaw_deg=camera_yaw,
+                            )
+                        else:
+                            teleported = tp.teleport_to_coordinates(float(pos[0]), float(pos[1]), float(pos[2]))
                     else:
                         print("[navmesh_route] Seat teleport: TeleportService not available")
                 except Exception as e:
@@ -580,7 +616,11 @@ class NavMeshRouteExtension(omni.ext.IExt):
                         seat_highlight.unhighlight_seat()
                     except Exception:
                         pass
-                    print(f"[navmesh_route] Teleported to seat {seat_number} at ({pos[0]:.1f}, {pos[1]:.1f}, {pos[2]:.1f})")
+                    y_note = f", yaw={camera_yaw:.1f}" if camera_yaw is not None else ""
+                    print(
+                        f"[navmesh_route] Teleported to seat {seat_number} at "
+                        f"({pos[0]:.1f}, {pos[1]:.1f}, {pos[2]:.1f}){y_note}"
+                    )
 
                 try:
                     from younite.messaging_core_extension.message_utils import dispatch_to_events2
@@ -594,6 +634,21 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     _dispatch_view_transition_ready(False)
 
             _observe("seatTeleport", _on_seat_teleport)
+
+            def _on_player_face_stadium_center(_evt):
+                """Seat-arrival UI asks Kit to yaw toward seating bbox center (XZ)."""
+                try:
+                    from .services.kit_services import seat_lookup
+                    from younite.messaging_core_extension.message_utils import dispatch_to_events2
+
+                    c = seat_lookup.get_seat_positions_bbox_center_xz()
+                    if c is None:
+                        return
+                    dispatch_to_events2("playerFaceWorldXZ", {"x": float(c[0]), "z": float(c[1])})
+                except Exception:
+                    pass
+
+            _observe("playerFaceStadiumCenter", _on_player_face_stadium_center)
 
             # ── Seat layout variant switching ──
 

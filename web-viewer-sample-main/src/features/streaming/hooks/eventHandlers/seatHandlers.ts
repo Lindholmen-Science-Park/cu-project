@@ -25,7 +25,7 @@ export function handleSeatEvents(event: any, s: EventStateSetters): void {
             s.lastSeatPositionRef.current = null;
             revertWheelchairMode(s);
             showTriggerNotification(s, `Teleported to seat ${seatNum}`, 'navigation_arrival');
-            scheduleSeatArrivalCelebration(s);
+            scheduleSeatArrivalCelebration(s, { skipFaceTowardCenter: true });
         } else if (event.payload?.success === false) {
             const errorType = event.payload?.error === 'not_available' ? 'not_available' : 'not_found';
             s.setActiveSeatRouteId(`${errorType}:${seatNum}`);

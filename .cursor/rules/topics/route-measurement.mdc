@@ -131,6 +131,8 @@ When a non-player route (e.g. `exit_nav`, `seat_nav`, `restroom_nav`, `quiet_zon
 
 **Not triggered by**: periodic recalculations, cost/area updates, point-and-click player routes.
 
+**Seat-only post-arrival**: After **walking** to a seat (auto-move or manual arrival), the web celebration can send **`playerFaceStadiumCenter`** → Kit bridges to **`playerFaceWorldXZ`** → **`face_toward_world_xz`** (same smooth turn machinery). **Seat teleport** applies spawn yaw via **`teleport_to_coordinates(..., camera_local_yaw_deg=)`** and skips that web message. See `.cursor/rules/topics/seat-navigation.mdc`.
+
 ## Related
 
 - **Turn-by-turn UI guide** (events, constants, web pill): `.cursor/rules/topics/navigation-turn-by-turn.mdc`

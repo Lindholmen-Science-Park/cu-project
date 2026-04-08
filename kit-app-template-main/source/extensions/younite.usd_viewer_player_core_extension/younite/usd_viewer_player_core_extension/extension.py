@@ -114,6 +114,50 @@ class PlayerCoreExtension(omni.ext.IExt):
             self._nav_orchestrator = None
             print(f"[player_core] nav orchestrator init failed: {e}")
 
+        self._immediate_view_sub = None
+        try:
+            import carb
+            import carb.eventdispatcher
+            import omni.kit.app as kit_app
+            from younite.messaging_core_extension.message_utils import normalize_event_payload
+
+            def _on_immediate_view_angles(evt):
+                pl = normalize_event_payload(getattr(evt, "payload", None) or {})
+                try:
+                    yaw = float(pl.get("yaw", 0.0))
+                    pitch = float(pl.get("pitch", 0.0))
+                except (TypeError, ValueError):
+                    return
+                no = getattr(self, "_nav_orchestrator", None)
+                if no and hasattr(no, "stop_face_turn_if_active"):
+                    try:
+                        no.stop_face_turn_if_active()
+                    except Exception:
+                        pass
+                mc = getattr(self, "_movement_controller", None)
+                if mc and hasattr(mc, "set_view_angles"):
+                    try:
+                        mc.set_view_angles(yaw, pitch)
+                    except Exception:
+                        pass
+
+            _ed = carb.eventdispatcher.get_eventdispatcher()
+            try:
+                kit_app.register_event_alias(
+                    carb.events.type_from_string("younite.player.immediateViewAngles"),
+                    "younite.player.immediateViewAngles",
+                )
+            except Exception:
+                pass
+            self._immediate_view_sub = _ed.observe_event(
+                observer_name="younite.usd_viewer_player_core_extension/immediateViewAngles",
+                event_name="younite.player.immediateViewAngles",
+                on_event=_on_immediate_view_angles,
+                order=0,
+            )
+        except Exception as e:
+            print(f"[player_core] immediateViewAngles subscribe failed: {e}")
+
         # Player world-space location tracker
         try:
             self._player_location_service = PlayerLocationService(
@@ -431,6 +475,8 @@ class PlayerCoreExtension(omni.ext.IExt):
         except Exception:
             pass
         self._nav_orchestrator = None
+
+        self._immediate_view_sub = None
 
         try:
             if getattr(self, "_player_location_service", None):

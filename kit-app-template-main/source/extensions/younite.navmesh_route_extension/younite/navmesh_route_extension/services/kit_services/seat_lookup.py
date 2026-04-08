@@ -12,12 +12,13 @@ to filter which seats are navigable.
 
 import json
 import os
-from typing import Optional, Tuple, Dict, Set
+from typing import List, Optional, Tuple, Dict, Set
 
 _lookup: Optional[Dict[str, list]] = None
 _available: Optional[Set[str]] = None
 _active_variant: Optional[str] = None
 _variant_config: Optional[Dict[str, Optional[str]]] = None
+_bbox_center_xz: Optional[Tuple[float, float]] = None
 
 _CONFIG_DIR = os.path.normpath(os.path.join(
     os.path.dirname(__file__), "..", "..", "..", "..", "config"))
@@ -136,6 +137,65 @@ def get_seat_position(seat_number: str) -> Optional[Tuple[float, float, float]]:
     return None
 
 
+def camera_local_yaw_to_face_world_xz(
+    player_prim,
+    observer_x: float,
+    observer_z: float,
+    target_x: float,
+    target_z: float,
+) -> Optional[float]:
+    """Camera-local yaw (deg) for first_person_camera RotateXYZ so view faces target XZ from observer.
+
+    Matches NavigationOrchestratorService.face_toward_world_xz convention (world yaw from atan2, minus player root yaw).
+    """
+    import math
+
+    try:
+        from pxr import UsdGeom
+    except Exception:
+        return None
+
+    dx = float(target_x) - float(observer_x)
+    dz = float(target_z) - float(observer_z)
+    if dx * dx + dz * dz < 1e-12:
+        return None
+
+    world_yaw = math.degrees(math.atan2(-dx, -dz))
+
+    parent_yaw = 0.0
+    try:
+        p_xf = UsdGeom.Xformable(player_prim)
+        rot_op = p_xf.GetRotateXYZOp()
+        if rot_op and rot_op.Get():
+            parent_yaw = float(rot_op.Get()[1])
+        else:
+            rot_op = p_xf.GetRotateYXZOp()
+            if rot_op and rot_op.Get():
+                parent_yaw = float(rot_op.Get()[0])
+    except Exception:
+        pass
+
+    return float(world_yaw - parent_yaw)
+
+
+def get_seat_positions_bbox_center_xz() -> Optional[Tuple[float, float]]:
+    """Axis-aligned bbox center of all seat positions in XZ (bowl / stadium plan center)."""
+    global _bbox_center_xz
+    if _bbox_center_xz is not None:
+        return _bbox_center_xz
+    lookup = _ensure_loaded()
+    xs: List[float] = []
+    zs: List[float] = []
+    for pos in lookup.values():
+        if isinstance(pos, (list, tuple)) and len(pos) >= 3:
+            xs.append(float(pos[0]))
+            zs.append(float(pos[2]))
+    if not xs:
+        return None
+    _bbox_center_xz = ((min(xs) + max(xs)) * 0.5, (min(zs) + max(zs)) * 0.5)
+    return _bbox_center_xz
+
+
 def set_active_variant(variant_name: str):
     """Switch to a different seating variant. Reloads availability data."""
     global _active_variant, _available
@@ -160,10 +220,11 @@ def get_available_variants() -> Optional[Dict[str, Optional[str]]]:
 
 def reload():
     """Force reload of the lookup, availability, and variant config."""
-    global _lookup, _available, _variant_config
+    global _lookup, _available, _variant_config, _bbox_center_xz
     _lookup = None
     _available = None
     _variant_config = None
+    _bbox_center_xz = None
 
 
 def get_seat_count() -> int:
