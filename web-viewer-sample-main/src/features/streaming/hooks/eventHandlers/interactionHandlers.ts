@@ -62,6 +62,23 @@ export function handleInteractionEvents(event: any, s: EventStateSetters): void 
         return;
     }
 
+    if (event.event_type === 'iconNearestUpdate') {
+        try {
+            const p = event.payload || {};
+            const nearest = p.nearest;
+            if (nearest && typeof nearest === 'object' && nearest.iconConfig) {
+                s.setNearestIcon({
+                    id: String(nearest.id || ''),
+                    iconConfig: nearest.iconConfig,
+                    distanceMeters: Number(nearest.distanceMeters || 0),
+                });
+            } else {
+                s.setNearestIcon(null);
+            }
+        } catch {}
+        return;
+    }
+
     if (event.event_type === 'interactionPointTriggered') {
         try {
             const p = event.payload || {};

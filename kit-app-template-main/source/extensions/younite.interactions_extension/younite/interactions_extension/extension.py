@@ -190,6 +190,7 @@ class InteractionsExtension(omni.ext.IExt):
     POINT_TRIGGERED_EVENT = "interactionPointTriggered"
     POINTS_SYNC_EVENT = "interactionPointsSync"
     NPC_NEAREST_EVENT = "npcNearestUpdate"
+    ICON_NEAREST_EVENT = "iconNearestUpdate"
 
     def on_startup(self, ext_id: str):
         self._ext_id = ext_id
@@ -250,6 +251,10 @@ class InteractionsExtension(omni.ext.IExt):
         self._npc_registry: dict = {}           # id -> {prim_path, radius_meters, npc_config}
         self._last_nearest_npc_id: str = ""     # track changes to avoid redundant sends
 
+        # Icon registry for nearest-icon proximity system
+        self._icon_registry: dict = {}          # id -> {prim_path, radius_meters, icon_config}
+        self._last_nearest_icon_id: str = ""    # track changes to avoid redundant sends
+
         try:
             register_outbound_events([
                 self.UPDATE_EVENT,
@@ -257,6 +262,7 @@ class InteractionsExtension(omni.ext.IExt):
                 self.POINTS_SYNC_EVENT,
                 self.POINT_TRIGGERED_EVENT,
                 self.NPC_NEAREST_EVENT,
+                self.ICON_NEAREST_EVENT,
             ])
         except Exception:
             pass
@@ -475,6 +481,34 @@ class InteractionsExtension(omni.ext.IExt):
 
         return [pt, pointer_pt, click_pt]
 
+    @staticmethod
+    def _expand_icon_entry(pt: dict) -> list:
+        """Auto-expand an icon entry into pointer + proximity synthetic points."""
+        icon_cfg = pt.get("iconConfig")
+        if not isinstance(icon_cfg, dict):
+            return [pt]
+
+        _id = str(pt.get("id") or "").strip()
+        pos_cfg = pt.get("position") or {}
+        scene = pt.get("scene")
+        trigger_cfg = pt.get("trigger") or {}
+
+        pointer_pt = {
+            "id": f"{_id}__pointer",
+            "label": icon_cfg.get("iconName", _id),
+            "interactionType": "icon",
+            "category": "interactive",
+            "scene": scene,
+            "position": dict(pos_cfg),
+            "trigger": dict(trigger_cfg),
+            "_icon_pointer": True,
+            "behaviors": [
+                {"type": "projectable", "ui": {"style": "interactivePointer"}},
+            ],
+        }
+
+        return [pt, pointer_pt]
+
     def _load_v2(self, raw: dict, scene_candidates: set) -> None:
         def _scene_match(entry: dict) -> bool:
             s = entry.get("scene", None)
@@ -488,6 +522,7 @@ class InteractionsExtension(omni.ext.IExt):
         projectable = []
         click_by_path = {}
         npc_registry = {}
+        icon_registry = {}
 
         self._spatial_service.clear_all()
 
@@ -507,6 +542,8 @@ class InteractionsExtension(omni.ext.IExt):
                 continue
             if isinstance(pt.get("npcConfig"), dict):
                 expanded_points.extend(self._expand_npc_entry(pt))
+            elif isinstance(pt.get("iconConfig"), dict):
+                expanded_points.extend(self._expand_icon_entry(pt))
             else:
                 expanded_points.append(pt)
 
@@ -575,6 +612,17 @@ class InteractionsExtension(omni.ext.IExt):
                     "npc_config": dict(npc_cfg),
                 }
 
+            # Register icon entries for nearest-icon proximity tracking
+            icon_cfg = pt.get("iconConfig")
+            if isinstance(icon_cfg, dict):
+                icon_prim_path = _resolve_prim_path_from_config(pos_cfg)
+                radius_m = trigger_cfg.get("radiusMeters")
+                icon_registry[_id] = {
+                    "prim_path": icon_prim_path,
+                    "radius_meters": float(radius_m) if radius_m is not None else None,
+                    "icon_config": dict(icon_cfg),
+                }
+
             # Classify by trigger type
             if trigger_type == "click":
                 click_path = _resolve_prim_path_from_config(pos_cfg)
@@ -608,7 +656,8 @@ class InteractionsExtension(omni.ext.IExt):
                 )
 
             if "projectable" in behavior_types:
-                if str(pt.get("interactionType") or "") != "npc":
+                it = str(pt.get("interactionType") or "")
+                if it not in ("npc", "icon"):
                     projectable.append(pt)
 
         self._all_points = all_points
@@ -616,6 +665,8 @@ class InteractionsExtension(omni.ext.IExt):
         self._click_points_by_path = click_by_path
         self._npc_registry = npc_registry
         self._last_nearest_npc_id = ""
+        self._icon_registry = icon_registry
+        self._last_nearest_icon_id = ""
 
         npc_paths = []
         for pt in all_points:
@@ -634,7 +685,8 @@ class InteractionsExtension(omni.ext.IExt):
             print(
                 f"[interactions] v2 loaded: {len(all_points)} points "
                 f"(projectable={len(projectable)}, clickable={len(click_by_path)}, "
-                f"spatial={len(self._spatial_service._triggers)}, npc={len(npc_registry)})"
+                f"spatial={len(self._spatial_service._triggers)}, npc={len(npc_registry)}, "
+                f"icon={len(icon_registry)})"
             )
         except Exception:
             pass
@@ -993,6 +1045,8 @@ class InteractionsExtension(omni.ext.IExt):
                         self._click_points_by_path = {}
                         self._npc_registry = {}
                         self._last_nearest_npc_id = ""
+                        self._icon_registry = {}
+                        self._last_nearest_icon_id = ""
                         self._last_items_count = 0
                         self._cfg_mtime = 0
                         self._cfg_last_check_ms = 0
@@ -1124,6 +1178,77 @@ class InteractionsExtension(omni.ext.IExt):
         except Exception:
             pass
 
+    def _update_nearest_icon(self) -> None:
+        registry = getattr(self, "_icon_registry", None)
+        if not registry:
+            if getattr(self, "_last_nearest_icon_id", ""):
+                self._last_nearest_icon_id = ""
+                try:
+                    from younite.messaging_core_extension.message_utils import dispatch_to_events2
+                    dispatch_to_events2(self.ICON_NEAREST_EVENT, {"nearest": None})
+                except Exception:
+                    pass
+            return
+
+        player_pos = self._get_player_world_pos()
+        if player_pos is None:
+            return
+
+        try:
+            import omni.usd
+            stage = omni.usd.get_context().get_stage()
+        except Exception:
+            return
+        if not stage:
+            return
+
+        meters_per_unit = self._get_stage_meters_per_unit(stage)
+        nearest_id = ""
+        nearest_dist = float("inf")
+        nearest_cfg = None
+
+        for icon_id, entry in registry.items():
+            prim_path = entry.get("prim_path")
+            if not prim_path:
+                continue
+            icon_world = _resolve_prim_position(prim_path)
+            if icon_world is None:
+                continue
+            dx = float(icon_world[0]) - float(player_pos[0])
+            dy = float(icon_world[1]) - float(player_pos[1])
+            dz = float(icon_world[2]) - float(player_pos[2])
+            dist_units = (dx * dx + dy * dy + dz * dz) ** 0.5
+            dist_m = dist_units * meters_per_unit
+
+            radius_m = entry.get("radius_meters")
+            if radius_m is not None and dist_m > float(radius_m):
+                continue
+
+            if dist_m < nearest_dist:
+                nearest_dist = dist_m
+                nearest_id = icon_id
+                nearest_cfg = entry.get("icon_config")
+
+        if nearest_id == getattr(self, "_last_nearest_icon_id", ""):
+            return
+
+        self._last_nearest_icon_id = nearest_id
+
+        try:
+            from younite.messaging_core_extension.message_utils import dispatch_to_events2
+            if nearest_id and nearest_cfg:
+                dispatch_to_events2(self.ICON_NEAREST_EVENT, {
+                    "nearest": {
+                        "id": nearest_id,
+                        "iconConfig": dict(nearest_cfg),
+                        "distanceMeters": round(nearest_dist, 2),
+                    },
+                })
+            else:
+                dispatch_to_events2(self.ICON_NEAREST_EVENT, {"nearest": None})
+        except Exception:
+            pass
+
     def _on_update(self, _e=None):
         _tick_rotations()
 
@@ -1147,9 +1272,15 @@ class InteractionsExtension(omni.ext.IExt):
         except Exception:
             pass
 
-        # Nearest-NPC proximity: throttled, dispatches only on change
+        # Nearest-NPC proximity: dispatches only on change
         try:
             self._update_nearest_npc()
+        except Exception:
+            pass
+
+        # Nearest-icon proximity: dispatches only on change
+        try:
+            self._update_nearest_icon()
         except Exception:
             pass
 

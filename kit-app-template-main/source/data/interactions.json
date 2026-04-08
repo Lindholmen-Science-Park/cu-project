@@ -181,6 +181,45 @@
       }
     },
     {
+      "id": "icon_ipad",
+      "interactionType": "icon",
+      "scene": ["main_scene", "main_scene_light"],
+      "position": { "type": "xform", "primName": "ipad", "positionOffset": [0, 50, 0] },
+      "trigger": { "type": "proximity", "radiusMeters": 8, "activation": "always" },
+      "iconConfig": {
+        "iconId": "ipad",
+        "iconName": "Ipad",
+        "iconImage": "ipad_avatar.svg",
+        "greeting": "Take a look at the Video book"
+      }
+    },
+    {
+      "id": "icon_headphones",
+      "interactionType": "icon",
+      "scene": ["main_scene", "main_scene_light"],
+      "position": { "type": "xform", "primName": "headphones", "positionOffset": [0, 50, 0] },
+      "trigger": { "type": "proximity", "radiusMeters": 8, "activation": "always" },
+      "iconConfig": {
+        "iconId": "headphones",
+        "iconName": "Headphones",
+        "iconImage": "headphones_avatar.svg",
+        "greeting": "Listen to the audio guide"
+      }
+    },
+    {
+      "id": "icon_vr",
+      "interactionType": "icon",
+      "scene": ["main_scene", "main_scene_light"],
+      "position": { "type": "xform", "primName": "vr", "positionOffset": [0, 50, 0] },
+      "trigger": { "type": "proximity", "radiusMeters": 8, "activation": "always" },
+      "iconConfig": {
+        "iconId": "vr",
+        "iconName": "VR",
+        "iconImage": "vr_avatar.svg",
+        "greeting": "Experience the VR tour"
+      }
+    },
+    {
       "id": "video_trigger_01_card",
       "label": "Watch Video",
       "interactionType": "object",

@@ -11,6 +11,18 @@ export interface NearestNpcInfo {
     distanceMeters: number;
 }
 
+export interface NearestIconInfo {
+    id: string;
+    iconConfig: {
+        iconId: string;
+        iconName: string;
+        iconImage: string;
+        greeting: string;
+        [key: string]: any;
+    };
+    distanceMeters: number;
+}
+
 export function useControlHandlers() {
     const [controlMode, setControlMode] = useState<ControlMode>('pointClick');
     const [markerPlacementEnabled, setMarkerPlacementEnabled] = useState(false);
@@ -37,6 +49,7 @@ export function useControlHandlers() {
     const [cameraPlacementEnabled, setCameraPlacementEnabled] = useState(false);
     const [nextClickPlacesCamera, setNextClickPlacesCamera] = useState(false);
     const [nearestNpc, setNearestNpc] = useState<NearestNpcInfo | null>(null);
+    const [nearestIcon, setNearestIcon] = useState<NearestIconInfo | null>(null);
 
     const [usdEditMode, setUsdEditMode] = useState(false);
     const [usdEditSubMode, setUsdEditSubMode] = useState<'transform' | 'vertices' | 'markers'>('transform');
@@ -370,6 +383,7 @@ export function useControlHandlers() {
         videoList, setVideoList,
         cameraPlacementEnabled, nextClickPlacesCamera,
         nearestNpc, setNearestNpc,
+        nearestIcon, setNearestIcon,
         usdEditMode, usdEditSubMode, usdEditPhase, setUsdEditPhase,
         selectedVertexInfo, setSelectedVertexInfo,
         editingMeshPath, setEditingMeshPath,

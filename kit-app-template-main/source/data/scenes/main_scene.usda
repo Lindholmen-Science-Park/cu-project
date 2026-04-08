@@ -136,7 +136,8 @@
         @./sublayers/osm_layer.usda@,
         @./sublayers/player_spawnpoints_layer.usda@,
         @./sublayers/lighting_layer.usda@,
-        @./sublayers/symbolic_buildings_layer.usda@
+        @./sublayers/symbolic_buildings_layer.usda@,
+        @./sublayers/interactions_layer.usda@
     ]
     timeCodesPerSecond = 60
     upAxis = "Y"

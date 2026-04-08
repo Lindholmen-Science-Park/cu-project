@@ -1,6 +1,7 @@
 import React, { type ReactElement } from 'react';
 import { InteractionBoxesOverlay } from './overlays/interactionBoxes/InteractionBoxesOverlay';
 import NpcBubbleOverlay from './overlays/npcBubble/NpcBubbleOverlay';
+import IconBubbleOverlay from './overlays/iconBubble/IconBubbleOverlay';
 import AvatarChatOverlay from './overlays/avatarChat/AvatarChatOverlay';
 import VideoPlayerOverlay from './overlays/videoPlayer/VideoPlayerOverlay';
 import TriggerZoneToast from './components/TriggerZoneToast';
@@ -68,6 +69,13 @@ const SharedOverlayLayer: React.FC<SharedOverlayLayerProps> = ({
                     npc={ctrl.nearestNpc}
                     autoMoveActive={seatStreamOverlayActive}
                     onAction={(action, payload) => interactionActions.dispatch('overlay', action, payload)}
+                />
+            )}
+
+            {!ctrl.avatarChatOpen && !stream.sceneLoading && !ctrl.nearestNpc && ctrl.nearestIcon && (
+                <IconBubbleOverlay
+                    icon={ctrl.nearestIcon}
+                    autoMoveActive={seatStreamOverlayActive}
                 />
             )}
 

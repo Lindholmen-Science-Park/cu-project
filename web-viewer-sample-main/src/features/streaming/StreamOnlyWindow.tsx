@@ -325,6 +325,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         setMeasureResult: ctrl.setMeasureResult,
         setAvailableScenes,
         setNearestNpc: ctrl.setNearestNpc,
+        setNearestIcon: ctrl.setNearestIcon,
     });
 
     const combinedHandleCustomEvent = useMemo(

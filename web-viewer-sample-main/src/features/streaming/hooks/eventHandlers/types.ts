@@ -2,7 +2,7 @@ import type { RouteMeasure, ExitResult, PoiResult, CameraDataStats, CameraDepthS
 import type { InteractionPointDef, NavigationSpot, CameraType } from '../../types';
 import type { UiInteractionBoxesUpdate } from '../../overlays/interactionBoxes/InteractionBoxesOverlay';
 import type { VideoConfig } from '../../overlays/videoPlayer/VideoPlayerOverlay';
-import type { NearestNpcInfo } from '../useControlHandlers';
+import type { NearestNpcInfo, NearestIconInfo } from '../useControlHandlers';
 
 export interface EventStateSetters {
     setNavmeshActive: React.Dispatch<React.SetStateAction<boolean>>;
@@ -83,4 +83,5 @@ export interface EventStateSetters {
     setMeasureResult?: React.Dispatch<React.SetStateAction<number | null>>;
     setAvailableScenes: React.Dispatch<React.SetStateAction<{ id: string; label: string }[]>>;
     setNearestNpc: React.Dispatch<React.SetStateAction<NearestNpcInfo | null>>;
+    setNearestIcon: React.Dispatch<React.SetStateAction<NearestIconInfo | null>>;
 }
