@@ -143,13 +143,17 @@ const getEffectiveServer = (configServer: string): string => {
 };
 
 /** Format a seat key like "O-8-11" into "Section O, Row 8, Seat 11".
- *  Wheelchair rows (WC) omit the row: "Section C, Seat 3". */
+ *  Wheelchair rows (WC) omit the row: "Section C, Seat 1" (lookup id may be R1 — show ticket number only). */
 const formatSeatLabel = (key: string, t: (k: string, opts?: Record<string, any>) => string): string => {
     const parts = key.split('-');
     if (parts.length < 3) return key;
     const [section, row, ...seatParts] = parts;
-    const seat = seatParts.join('-');
-    if (row.toUpperCase() === 'WC') return t('seat.sectionSeatLabel', { section, seat });
+    let seat = seatParts.join('-');
+    if (row.toUpperCase() === 'WC') {
+        const wcNum = /^[rR](\d+)$/.exec(seat);
+        if (wcNum) seat = wcNum[1];
+        return t('seat.sectionSeatLabel', { section, seat });
+    }
     return t('seat.sectionRowSeatLabel', { section, row, seat });
 };
 

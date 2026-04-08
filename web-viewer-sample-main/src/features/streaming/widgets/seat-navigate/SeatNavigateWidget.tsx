@@ -27,10 +27,17 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
     const isCu = variant === 'cu';
     const { t } = useTranslation();
 
-    // Form field state
-    const [section, setSection] = useState(initialDraft?.section ?? '');
+    // Form field state (section is one letter; WC seat draft may be legacy "R1")
+    const [section, setSection] = useState(
+        () => (initialDraft?.section ?? '').replace(/[^\p{L}]/gu, '').slice(0, 1),
+    );
     const [row, setRow] = useState(initialDraft?.row ?? '');
-    const [seat, setSeat] = useState(initialDraft?.seat ?? '');
+    const [seat, setSeat] = useState(() => {
+        const s = initialDraft?.seat ?? '';
+        const t = s.trim();
+        if (/^[rR]\d+$/.test(t)) return t.slice(1);
+        return s;
+    });
     const [useWaypoints, setUseWaypoints] = useState(true);
 
     const clearFormFields = useCallback(() => {
@@ -54,7 +61,10 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
     const isWheelchair = meshModeForForm === 'wheelchair';
 
     const effectiveRow = isWheelchair ? 'WC' : row.trim();
-    const isComplete = section.trim() !== '' && effectiveRow !== '' && seat.trim() !== '';
+    /** Wheelchair tickets show only the number; lookup uses e.g. R1. */
+    const effectiveSeatForRoute = isWheelchair ? `R${seat.trim()}` : seat.trim();
+    const isComplete =
+        section.trim() !== '' && effectiveRow !== '' && seat.trim() !== '' && (!isWheelchair || /^\d+$/.test(seat.trim()));
     const isMoving = !!movingToSeatId;
     const hasValidRoute = !!activeSeatRouteId && !activeSeatRouteId.includes(':');
 
@@ -67,8 +77,19 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
         shouldAutoCollapse: isCu && hasValidRoute && routeConfirmed,
     });
 
-    // Input validation
-    const onSectionChange = (raw: string) => setSection(raw.replace(/[^\p{L}]/gu, ''));
+    // Input validation — section is a single letter in this venue
+    const onSectionChange = (raw: string) =>
+        setSection(raw.replace(/[^\p{L}]/gu, '').slice(0, 1));
+
+    // Migrate legacy wheelchair drafts like "R1" to digits-only display
+    useEffect(() => {
+        if (!isWheelchair) return;
+        setSeat((s) => {
+            const t = s.trim();
+            if (/^[rR]\d+$/.test(t)) return t.slice(1);
+            return s;
+        });
+    }, [isWheelchair]);
     const onDigitsOnlyChange = (raw: string, setter: (v: string) => void) => setter(raw.replace(/\D/g, ''));
 
     // Sync draft to parent
@@ -79,7 +100,7 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
     // Dismiss route when form changes and no longer matches
     useEffect(() => {
         if (!activeSeatRouteId || !onSeatRouteDismiss) return;
-        const formKey = `${section.trim()}-${effectiveRow}-${seat.trim()}`;
+        const formKey = `${section.trim()}-${effectiveRow}-${effectiveSeatForRoute}`;
         if (!activeSeatRouteId.includes(':')) {
             if (!isComplete || formKey !== activeSeatRouteId) {
                 onSeatRouteDismiss();
@@ -89,13 +110,13 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
         if (!isComplete) {
             onSeatRouteDismiss();
         }
-    }, [section, row, seat, effectiveRow, isComplete, activeSeatRouteId, onSeatRouteDismiss]);
+    }, [section, row, seat, effectiveRow, effectiveSeatForRoute, isComplete, activeSeatRouteId, onSeatRouteDismiss]);
 
     // Build query from current form state
     const buildQuery = (): SeatQuery => ({
         section: section.trim(),
         row: effectiveRow,
-        seat: seat.trim(),
+        seat: effectiveSeatForRoute,
         useWaypoints,
     });
 
@@ -161,10 +182,7 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
             seat={seat}
             onSectionChange={onSectionChange}
             onRowChange={(v) => onDigitsOnlyChange(v, setRow)}
-            onSeatChange={(v) => {
-                if (isWheelchair) setSeat(v.replace(/\s/g, ''));
-                else onDigitsOnlyChange(v, setSeat);
-            }}
+            onSeatChange={(v) => onDigitsOnlyChange(v, setSeat)}
             onEnterSubmit={handleGo}
             disabled={!!cuMode.cuInteractLocked}
             seatInputError={seatInputError}

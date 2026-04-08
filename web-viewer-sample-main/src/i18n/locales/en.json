@@ -140,7 +140,7 @@
     "seatLabel": "Seat",
     "sectionPlaceholder": "ex: L",
     "rowPlaceholder": "ex: 8",
-    "seatPlaceholderWheelchair": "ex: R1",
+    "seatPlaceholderWheelchair": "ex: 1",
     "seatPlaceholder": "ex: 14",
     "getDirections": "Get directions",
     "teleportTitle": "Teleport directly to this seat",

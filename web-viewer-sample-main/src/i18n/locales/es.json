@@ -140,7 +140,7 @@
     "seatLabel": "Asiento",
     "sectionPlaceholder": "ej: L",
     "rowPlaceholder": "ej: 8",
-    "seatPlaceholderWheelchair": "ej: R1",
+    "seatPlaceholderWheelchair": "ej: 1",
     "seatPlaceholder": "ej: 14",
     "getDirections": "Obtener indicaciones",
     "teleportTitle": "Teletransportarse directamente a este asiento",

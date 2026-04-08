@@ -45,7 +45,9 @@ interface SeatQuery {
 }
 ```
 
-**Wheelchair mode**: When the accessibility mode is set to `wheelchair`, the Row input is hidden and `row` is automatically set to `"WC"`. Only Section and Seat need to be filled. The Seat input switches from numeric-only (`inputMode="numeric"`, digits-only filter) to text input (`inputMode="text"`, alphanumeric) so wheelchair seat numbers like `"R1"` can be entered. Placeholder changes to `"ex: R1"`.
+**Section input**: One letter only (Unicode letter class, `maxLength={1}`). Longer pasted values are truncated client-side; initial draft is normalized on load.
+
+**Wheelchair mode**: When the accessibility mode is set to `wheelchair`, the Row input is hidden and `row` is automatically set to `"WC"`. Only Section and Seat need to be filled. The Seat field is **digits-only** in the UI (same as walking seat/row — ticket shows the number only). The widget prepends **`R`** when building `SeatQuery.seat` for messaging (e.g. user types `1` → payload `seat: "R1"` → Kit id `C-WC-R1`). `activeSeatRouteId` / form-dismiss matching use the full id including `R`. Placeholder copy uses a numeric example (e.g. `"ex: 1"`). Legacy drafts or pasted values like `R1` are normalized to digits in state when entering wheelchair mode.
 
 The backend's `_resolve_seat_number(payload)` helper builds the seat ID string (`"Section-Row-Seat"`) from the structured fields. It also supports legacy `seatNumber` string payloads for backward compatibility.
 
@@ -242,7 +244,7 @@ The `seat_nav` route goes through `set_route_for_id()` which creates a `_RouteIn
 
 **File**: `widgets/SeatNavigateWidget.tsx`
 
-The widget presents three labeled inputs: **Section**, **Row**, **Seat**. When the accessibility mode is `wheelchair`, the Row input is hidden and row defaults to `"WC"`.
+The widget presents **Section** (single letter), **Row**, **Seat** in walking mode; in **wheelchair** mode, Row is hidden and row defaults to `"WC"`, and Seat accepts digits only while the app sends `R` + digits to Kit.
 
 Two action buttons (both disabled until all fields are filled):
 - **Get directions** — calculates a NavMesh route (`seatNavigate` event)
@@ -314,9 +316,9 @@ The stream navigation overlay and arrival card display human-readable labels via
 | Key | Output |
 |---|---|
 | `"O-8-11"` | `"Section O, Row 8, Seat 11"` |
-| `"C-WC-R1"` | `"Section C, Seat R1"` |
+| `"C-WC-R1"` | `"Section C, Seat 1"` |
 
-Wheelchair rows (`row.toUpperCase() === 'WC'`) omit the "Row WC" segment since the wheelchair context is already implicit. The font uses `clamp(12px, 4.2vw, 17px)` with `white-space: nowrap` to stay on one line on narrow screens.
+Wheelchair rows (`row.toUpperCase() === 'WC'`) omit the "Row WC" segment since the wheelchair context is already implicit. For display, if the seat segment matches **`R` + digits** (internal lookup id, e.g. `R1`), only the **numeric** part is shown so the card matches ticket wording. Non-`R\d+` WC seat strings are shown unchanged. The font uses `clamp(12px, 4.2vw, 17px)` with `white-space: nowrap` to stay on one line on narrow screens.
 
 ### Arrival celebration overlay
 
@@ -425,7 +427,8 @@ The seat widget includes **"Avoid crowds"** and **"Avoid noise"** toggle buttons
 | **Player extension** | |
 | `navigation_orchestrator_service.py` | `_face_route_direction`, `face_toward_world_xz`, observes `playerFaceWorldXZ`; `stop_face_turn_if_active` |
 | **Web frontend** | |
-| `SeatNavigateWidget.tsx` | Section/Row/Seat inputs, Get directions + Teleport me there buttons, wheelchair mode, error display |
+| `SeatNavigateWidget.tsx` | Section (1 letter) / Row / Seat inputs; WC mode hides row, digits-only seat + `R` prefix on send; Get directions + Teleport; `SeatFormBody.tsx` |
+| `AppStream.tsx` | `formatSeatLabel` (WC + `R\d+` → show digits only); stream seat navigation overlay + arrival card labels |
 | `StreamOnlyWindow.tsx` | State, handlers, event routing for seat nav + auto-move + variant query |
 | `UIControls.tsx` | Floating move button, layout variant selector, route measure display |
 | `useNavigationHandlers.ts` / `useSeatNavigation.ts` | `handleSeatNavigate`, `handleSeatMoveStart/Stop` in composed nav hook; **`handleSeatTeleport`** lives in `useSeatNavigation.ts` (view transition + `seatTeleport`) |

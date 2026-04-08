@@ -116,9 +116,9 @@ This handler is type-agnostic — works for any Xform prim (exits, restrooms, ki
 
 **File**: `widgets/SeatNavigateWidget.tsx`
 
-"Take Me There" button appears below the seat input row. It reads directly from the input field — no route calculation needed. Sends `seatTeleport` with the seat number. Independent from the "Go" button (which calculates a NavMesh route).
+"Take Me There" appears below the seat inputs. It uses the same **`SeatQuery`** as Get directions (`buildQuery()`): structured `{ section, row, seat }` — in wheelchair mode `seat` includes the internal **`R` + digits** prefix for lookup. No route calculation needed. Sends `seatTeleport` after the view-transition fade-out. Independent from Get directions (NavMesh route).
 
-**Props**: `onSeatTeleport?: (seatNumber: string) => void`
+**Props**: `onSeatTeleport?: (query: SeatQuery) => void` — see `.cursor/rules/topics/seat-navigation.mdc` for input limits and WC behaviour.
 
 ### PoiRoutesWidget (shared list component)
 

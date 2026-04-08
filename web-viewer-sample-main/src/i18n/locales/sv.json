@@ -140,7 +140,7 @@
     "seatLabel": "Plats",
     "sectionPlaceholder": "t.ex: L",
     "rowPlaceholder": "t.ex: 8",
-    "seatPlaceholderWheelchair": "t.ex: R1",
+    "seatPlaceholderWheelchair": "t.ex: 1",
     "seatPlaceholder": "t.ex: 14",
     "getDirections": "Få vägbeskrivning",
     "teleportTitle": "Teleportera direkt till denna plats",
