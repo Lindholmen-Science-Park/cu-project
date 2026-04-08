@@ -153,7 +153,15 @@
     "moveToSeat": "\ud83d\udeb6 Ir al asiento {{id}}",
     "recalculate": "Recalcular",
     "crowdDelta": "multitud: +{{dist}} m, +{{time}} s",
-    "soundDelta": "sonido: +{{dist}} m, +{{time}} s"
+    "soundDelta": "sonido: +{{dist}} m, +{{time}} s",
+    "navNextTurnLeft": "En {{meters}} m, gire a la izquierda",
+    "navNextTurnRight": "En {{meters}} m, gire a la derecha",
+    "navContinueStraight": "Siga recto {{meters}} m",
+    "navApproachSeat": "{{meters}} m hasta su asiento",
+    "navApproachExit": "{{meters}} m hasta la salida",
+    "navApproachRestroom": "{{meters}} m hasta el aseo",
+    "navApproachQuietZone": "{{meters}} m hasta la zona tranquila",
+    "navApproachGeneric": "{{meters}} m hasta el destino"
   },
   "avatar": {
     "backToSearch": "Volver a la búsqueda",

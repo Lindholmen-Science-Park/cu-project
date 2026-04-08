@@ -117,6 +117,10 @@
     user-select: none;
 }
 
+.stream-seat-nav-info__turns-icon--mirror {
+    transform: scaleX(-1);
+}
+
 .stream-seat-nav-info__turns-text {
     flex: 1;
     min-width: 0;

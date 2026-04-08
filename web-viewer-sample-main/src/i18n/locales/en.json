@@ -153,7 +153,15 @@
     "moveToSeat": "\ud83d\udeb6 Move to seat {{id}}",
     "recalculate": "Recalculate",
     "crowdDelta": "crowd: +{{dist}} m, +{{time}} s",
-    "soundDelta": "sound: +{{dist}} m, +{{time}} s"
+    "soundDelta": "sound: +{{dist}} m, +{{time}} s",
+    "navNextTurnLeft": "In {{meters}} m, turn left",
+    "navNextTurnRight": "In {{meters}} m, turn right",
+    "navContinueStraight": "Continue {{meters}} m",
+    "navApproachSeat": "{{meters}} m to your seat",
+    "navApproachExit": "{{meters}} m to the exit",
+    "navApproachRestroom": "{{meters}} m to the restroom",
+    "navApproachQuietZone": "{{meters}} m to the quiet zone",
+    "navApproachGeneric": "{{meters}} m to destination"
   },
   "avatar": {
     "backToSearch": "Back to search",

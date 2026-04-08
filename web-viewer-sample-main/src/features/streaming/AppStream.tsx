@@ -27,6 +27,7 @@ import speakerSimpleHighMutedSvg from './icons/speaker-simple-high-muted.svg';
 // import arrowElbowUpRightSvg from './icons/arrow-elbow-up-right.svg';
 import clockSvg from './icons/clock.svg';
 import mapPinSimpleAreaSvg from './icons/map-pin-simple-area.svg';
+import arrowElbowUpRightSvg from './icons/arrow-elbow-up-right.svg';
 import seatArrivalCelebrationImg from './assets/seat-arrival-celebration.png';
 import type { RouteMeasure } from './types';
 
@@ -39,10 +40,45 @@ function formatSeatNavTimeRemainingLabel(totalSeconds: number, t: TFunction): st
     return t('seat.minutesLeft', { count: Math.max(1, Math.round(s / 60)) });
 }
 
-// /** Same formatting as SeatNavigateWidget route line */
-// function fmtRouteMeasure(n: number): string {
-//     return n < 10 ? n.toFixed(1) : Math.round(n).toString();
-// }
+function fmtNavMeters(n: number): string {
+    return n < 10 ? n.toFixed(1) : String(Math.round(n));
+}
+
+/** Turn-by-turn pill copy from Kit `navigation_guide` + live `navigationNext*` fields. */
+function seatNavigationPillText(rm: RouteMeasure | null | undefined, t: TFunction): string | null {
+    if (!rm?.navigationSteps?.length) return null;
+    const dest = rm.navigationDestinationKind || 'unknown';
+    if (
+        rm.navigationNextMeters != null &&
+        rm.navigationNextMeters > 0 &&
+        rm.navigationNextAction
+    ) {
+        const m = fmtNavMeters(rm.navigationNextMeters);
+        const act = rm.navigationNextAction;
+        if (act === 'turn_left') return t('seat.navNextTurnLeft', { meters: m });
+        if (act === 'turn_right') return t('seat.navNextTurnRight', { meters: m });
+        if (act === 'approach') {
+            if (dest === 'seat') return t('seat.navApproachSeat', { meters: m });
+            if (dest === 'exit') return t('seat.navApproachExit', { meters: m });
+            if (dest === 'restroom') return t('seat.navApproachRestroom', { meters: m });
+            if (dest === 'quiet_zone') return t('seat.navApproachQuietZone', { meters: m });
+            return t('seat.navApproachGeneric', { meters: m });
+        }
+    }
+    const first = rm.navigationSteps[0];
+    if (first?.action === 'straight' && first.distanceMeters != null && first.distanceMeters > 0) {
+        return t('seat.navContinueStraight', { meters: fmtNavMeters(first.distanceMeters) });
+    }
+    if (first?.action === 'approach' && first.distanceMeters != null && first.distanceMeters > 0) {
+        const m = fmtNavMeters(first.distanceMeters);
+        if (dest === 'seat') return t('seat.navApproachSeat', { meters: m });
+        if (dest === 'exit') return t('seat.navApproachExit', { meters: m });
+        if (dest === 'restroom') return t('seat.navApproachRestroom', { meters: m });
+        if (dest === 'quiet_zone') return t('seat.navApproachQuietZone', { meters: m });
+        return t('seat.navApproachGeneric', { meters: m });
+    }
+    return null;
+}
 
 /** Valid seat route (Find my seat) — top info card + bottom Play / Pause on #remote-video */
 export interface SeatNavigationOverlayProps {
@@ -54,11 +90,6 @@ export interface SeatNavigationOverlayProps {
     onDismiss: () => void;
     routeMeasure?: RouteMeasure | null;
     routeMeasureEnabled?: boolean;
-    /**
-     * Distance to next turn (m). When absent, route measure is used as a fallback
-     * (Kit may later provide a dedicated field).
-     */
-    metersToNextTurn?: number | null;
 }
 
 interface AppStreamProps {
@@ -1072,48 +1103,44 @@ const AppStream: React.FC<AppStreamProps> = ({
                                             );
                                         })()}
                                     </div>
-                                    {/* Next-turn hint — hidden until Kit provides real metersToNextTurn data.
-                                       Uncomment the block below to re-enable. */}
-                                    {/* (() => {
+                                    {(() => {
                                         const rmEnabled =
                                             seatNavigationOverlay.routeMeasureEnabled !== false;
                                         const rm = seatNavigationOverlay.routeMeasure;
-                                        const explicitTurn = seatNavigationOverlay.metersToNextTurn;
-                                        let turnM: number | null = null;
-                                        if (explicitTurn != null && explicitTurn > 0) {
-                                            turnM = explicitTurn;
-                                        } else if (
-                                            rmEnabled &&
-                                            rm?.success &&
-                                            (rm.distanceMetersBase > 0 || (rm.distanceMetersActual ?? 0) > 0)
-                                        ) {
-                                            turnM =
-                                                rm.distanceMetersBase > 0
-                                                    ? rm.distanceMetersBase
-                                                    : (rm.distanceMetersActual ?? 0);
-                                        }
-                                        if (turnM == null || turnM <= 0) return null;
+                                        if (!rmEnabled || !rm) return null;
+                                        const pillText = seatNavigationPillText(rm, t);
+                                        if (!pillText) return null;
+                                        const act = rm.navigationNextAction;
+                                        const firstStep = rm.navigationSteps?.[0];
+                                        const showPin =
+                                            act === 'approach' ||
+                                            (!act && firstStep?.action === 'approach');
+                                        const iconClass = showPin
+                                            ? 'stream-seat-nav-info__turns-icon'
+                                            : act === 'turn_left'
+                                              ? 'stream-seat-nav-info__turns-icon stream-seat-nav-info__turns-icon--mirror'
+                                              : 'stream-seat-nav-info__turns-icon';
                                         return (
                                             <div
                                                 className="stream-seat-nav-info__turns-hint"
                                                 aria-live="polite"
                                                 aria-atomic="true"
-                                                aria-label={`${fmtRouteMeasure(turnM)} meters to next turn`}
+                                                aria-label={pillText}
                                             >
                                                 <img
-                                                    src={arrowElbowUpRightSvg}
+                                                    src={showPin ? mapPinSimpleAreaSvg : arrowElbowUpRightSvg}
                                                     alt=""
-                                                    className="stream-seat-nav-info__turns-icon"
+                                                    className={iconClass}
                                                     width={24}
                                                     height={24}
                                                     draggable={false}
                                                 />
                                                 <span className="stream-seat-nav-info__turns-text">
-                                                    {fmtRouteMeasure(turnM)} m to next turn
+                                                    {pillText}
                                                 </span>
                                             </div>
                                         );
-                                    })() */}
+                                    })()}
                                     <div
                                         id="stream-seat-nav-cu-controls-root"
                                         className="stream-seat-nav-info__cu-slot"

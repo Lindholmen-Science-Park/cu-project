@@ -153,7 +153,15 @@
     "moveToSeat": "\ud83d\udeb6 Gå till plats {{id}}",
     "recalculate": "Beräkna om",
     "crowdDelta": "folkmassor: +{{dist}} m, +{{time}} s",
-    "soundDelta": "ljud: +{{dist}} m, +{{time}} s"
+    "soundDelta": "ljud: +{{dist}} m, +{{time}} s",
+    "navNextTurnLeft": "Om {{meters}} m, sväng vänster",
+    "navNextTurnRight": "Om {{meters}} m, sväng höger",
+    "navContinueStraight": "Fortsätt {{meters}} m",
+    "navApproachSeat": "{{meters}} m kvar till din plats",
+    "navApproachExit": "{{meters}} m kvar till utgången",
+    "navApproachRestroom": "{{meters}} m kvar till toaletten",
+    "navApproachQuietZone": "{{meters}} m kvar till tyst zonen",
+    "navApproachGeneric": "{{meters}} m kvar till målet"
   },
   "avatar": {
     "backToSearch": "Tillbaka till sökning",

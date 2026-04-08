@@ -1,6 +1,22 @@
 import { sendMessage } from '../../messaging';
-import type { PoiResult } from '../../types';
+import type { NavigationGuideAction, NavigationGuideStep, PoiResult } from '../../types';
 import type { EventStateSetters } from './types';
+
+function parseNavigationGuideSteps(raw: unknown): NavigationGuideStep[] | undefined {
+    if (!Array.isArray(raw)) return undefined;
+    const out: NavigationGuideStep[] = [];
+    for (const s of raw) {
+        if (!s || typeof s !== 'object') continue;
+        const action = String((s as { action?: string }).action || '') as NavigationGuideAction;
+        if (!action) continue;
+        const distanceMeters = (s as { distanceMeters?: unknown }).distanceMeters;
+        out.push({
+            action,
+            distanceMeters: distanceMeters != null && distanceMeters !== '' ? Number(distanceMeters) : undefined,
+        });
+    }
+    return out.length ? out : undefined;
+}
 import { showTriggerNotification, scheduleSeatArrivalCelebration, revertWheelchairMode } from './helpers';
 
 /** Sync Kit PointClickAutoMover off — same payload as handleAutoMoveStatus (navmesh arrival can fire first). */
@@ -75,6 +91,56 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
                     estimatedTimeSecondsCrowdDelta: p.estimatedTimeSecondsCrowdDelta != null ? Number(p.estimatedTimeSecondsCrowdDelta) : existing?.estimatedTimeSecondsCrowdDelta,
                     distanceMetersSoundDelta: p.distanceMetersSoundDelta != null ? Number(p.distanceMetersSoundDelta) : existing?.distanceMetersSoundDelta,
                     estimatedTimeSecondsSoundDelta: p.estimatedTimeSecondsSoundDelta != null ? Number(p.estimatedTimeSecondsSoundDelta) : existing?.estimatedTimeSecondsSoundDelta,
+                    navigationDestinationKind: existing?.navigationDestinationKind,
+                    navigationSteps: existing?.navigationSteps,
+                    navigationTotalMeters: existing?.navigationTotalMeters,
+                    navigationNextMeters:
+                        p.navigationNextMeters != null && p.navigationNextMeters !== ''
+                            ? Number(p.navigationNextMeters)
+                            : existing?.navigationNextMeters,
+                    navigationNextAction:
+                        p.navigationNextAction != null && p.navigationNextAction !== ''
+                            ? String(p.navigationNextAction)
+                            : existing?.navigationNextAction,
+                },
+            };
+        });
+        return;
+    }
+
+    if (event.event_type === 'navmeshRouteGuide') {
+        const p = event.payload || {};
+        const rid = String(p.routeId || '');
+        if (!rid) return;
+        s.setRouteMeasureByRouteId((prev) => {
+            const existing = prev[rid];
+            const steps = parseNavigationGuideSteps(p.steps);
+            const destRaw = p.destinationKind != null ? String(p.destinationKind) : existing?.navigationDestinationKind;
+            const dest =
+                destRaw === 'seat' || destRaw === 'exit' || destRaw === 'restroom' || destRaw === 'quiet_zone' || destRaw === 'unknown'
+                    ? destRaw
+                    : existing?.navigationDestinationKind;
+            return {
+                ...prev,
+                [rid]: {
+                    success: p.success !== false,
+                    error: p.error ?? existing?.error,
+                    distanceMetersBase: existing?.distanceMetersBase ?? 0,
+                    estimatedTimeSecondsBase: existing?.estimatedTimeSecondsBase ?? 0,
+                    distanceMetersActual: existing?.distanceMetersActual,
+                    estimatedTimeSecondsActual: existing?.estimatedTimeSecondsActual,
+                    distanceMetersCrowdDelta: existing?.distanceMetersCrowdDelta,
+                    estimatedTimeSecondsCrowdDelta: existing?.estimatedTimeSecondsCrowdDelta,
+                    distanceMetersSoundDelta: existing?.distanceMetersSoundDelta,
+                    estimatedTimeSecondsSoundDelta: existing?.estimatedTimeSecondsSoundDelta,
+                    navigationDestinationKind: dest,
+                    navigationSteps: steps ?? existing?.navigationSteps,
+                    navigationTotalMeters:
+                        p.totalDistanceMeters != null && p.totalDistanceMeters !== ''
+                            ? Number(p.totalDistanceMeters)
+                            : existing?.navigationTotalMeters,
+                    navigationNextMeters: existing?.navigationNextMeters,
+                    navigationNextAction: existing?.navigationNextAction,
                 },
             };
         });

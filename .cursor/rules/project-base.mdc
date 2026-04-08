@@ -16,6 +16,7 @@ alwaysApply: true
 - **Red player avatar USD (`Red.usda`), SkelAnimation time samples vs scene length** → `.cursor/rules/topics/avatar-red-asset.mdc`
 - **Lighting initialization, MDL race condition, session-layer visibility, MakeVisible pattern** → `.cursor/rules/topics/lighting-init.mdc`
 - **Route measurement (distance/time, move-to-x, routes to exits)** → `.cursor/rules/topics/route-measurement.mdc` — lives in `younite.navmesh_route_extension`; uses only same extension’s navmesh scripts; extension uses `younite.messaging_core_extension` for outbound events.
+- **Turn-by-turn navigation guide (polyline interpretation, `navmeshRouteGuide`, seat pill)** → `.cursor/rules/topics/navigation-turn-by-turn.mdc` — `navigation_guide.py` + `navmesh_route_service.py`; does not alter pathfinding; tunable RDP/angle/interval constants.
 - **NavMesh path refinement (point-and-click & shared routes)** → `.cursor/rules/topics/navmesh-path-refinement.mdc` — `query_shortest_path(straighten=True)`, validated XZ straightening (`STRAIGHTEN_LENGTH_RATIO`), `smooth_path_xz` in `navmesh_route_service`; threaded player pipeline with 1s timeout; ground snap on arrival; auto-mover height handling.
 - **Seat data pipeline, seat navigation, auto-move, highlighting, route measurement, seating layout variants** → `.cursor/rules/topics/seat-navigation.mdc`
 - **Maintenance bots, incident orchestrator, NavMesh travel time dispatch, deferred rebake** → `.cursor/rules/topics/maintenance-bots.mdc`
