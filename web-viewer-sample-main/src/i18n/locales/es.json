@@ -53,7 +53,10 @@
     "assistant": "Asistente",
     "continueConversation": "¿Continuamos nuestra conversación?",
     "openChatWithAssistant": "Abrir chat con el asistente",
-    "openChat": "Abrir chat"
+    "openChat": "Abrir chat",
+    "movementMode": "Modo de movimiento",
+    "walkingMode": "Caminar",
+    "closeMovementMenu": "Cerrar menú de movimiento"
   },
   "search": {
     "findSeat": "Encontrar mi asiento",

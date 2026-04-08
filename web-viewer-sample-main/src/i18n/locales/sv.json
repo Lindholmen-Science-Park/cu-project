@@ -53,7 +53,10 @@
     "assistant": "Assistent",
     "continueConversation": "Ska vi fortsätta vårt samtal?",
     "openChatWithAssistant": "Öppna chatt med assistent",
-    "openChat": "Öppna chatt"
+    "openChat": "Öppna chatt",
+    "movementMode": "Rörelseläge",
+    "walkingMode": "Gång",
+    "closeMovementMenu": "Stäng rörelsemeny"
   },
   "search": {
     "findSeat": "Hitta min plats",

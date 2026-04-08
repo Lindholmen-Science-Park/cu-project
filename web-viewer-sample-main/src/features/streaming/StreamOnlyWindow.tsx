@@ -712,6 +712,9 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                         lastAIResponseText={lastAIResponse?.text}
                         lastAIResponseIsError={lastAIResponse?.isError}
                         sceneLoading={stream.sceneLoading}
+                        navmeshMode={nav.navmeshMode}
+                        navmeshBaking={nav.navmeshBaking}
+                        onNavmeshModeChange={nav.handleNavmeshModeChange}
                     />
                 )}
             </div>
