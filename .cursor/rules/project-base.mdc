@@ -38,6 +38,7 @@ alwaysApply: true
 - **AI Agent extension, external API chat, per-avatar sessions, credentials, error handling** → `.cursor/rules/topics/ai-agent.mdc` — lives in `younite.ai_agent_extension`; HTTP Basic Auth to Citiverse API; per-avatar `SessionManager`; `.env` credentials; `AvatarChatOverlay` frontend; separate from Ollama-based `younite.ai_chat_extension`.
 - **Localization (i18n), translation files, language selector, AI API fallback, adding languages** → `.cursor/rules/topics/localization.mdc` — i18next + react-i18next; CU UI only; EN/SV/FR/ES; AI API falls back to EN for unsupported languages; Kit-side `title_{lang}` pattern; persistence disabled (ready to re-enable).
 - **Nucleus integration, pull-to-local sync, local wrappers, adding Nucleus sources** → `.cursor/rules/topics/nucleus-integration.mdc` — pull-to-local strategy via `pullnucleus.bat`; `nucleus_sync.json` config; local `.usda` wrappers for `defaultPrim` fix; `nucleus/` folder structure; gitignore conventions; future dev/prod split considerations.
+- **Platform restrictions, vGPU limitations, blocked features** → `.cursor/rules/topics/platform-restrictions.mdc` — CUDA interop blocked on vGPU (L40S-48Q); NuRec/Gaussian Splat rendering crashes; BAR1 memory exhaustion on complex scenes; general vGPU CUDA feature gaps; working alternatives.
 
 ---
 
