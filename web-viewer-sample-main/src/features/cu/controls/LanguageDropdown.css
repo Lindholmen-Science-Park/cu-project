@@ -36,7 +36,9 @@
 }
 
 .cu-lang-dropdown-anchor--open .cu-lang-dropdown-trigger:hover {
-    background: color-mix(in srgb, var(--Medium-Purple, #5421cc) 12%, #ffffff);
+    /* Match non-hover: no extra tint while list is open */
+    border-color: transparent;
+    background: transparent;
 }
 
 .cu-lang-dropdown-anchor--open .cu-lang-dropdown-trigger:focus-visible {
@@ -298,9 +300,13 @@
     color: var(--Off-white, #f6f6f6);
 }
 
-.cu-settings-frost--dark .cu-lang-dropdown-trigger:hover,
-.cu-settings-frost--dark .cu-lang-dropdown-anchor--open .cu-lang-dropdown-trigger:hover {
+.cu-settings-frost--dark .cu-lang-dropdown-trigger:hover {
     background: color-mix(in srgb, var(--Dark-Purple, #351a84) 78%, #ffffff);
+}
+
+.cu-settings-frost--dark .cu-lang-dropdown-anchor--open .cu-lang-dropdown-trigger:hover {
+    /* Same as closed default — no hover brightening while open */
+    background: color-mix(in srgb, var(--Dark-Purple, #351a84) 70%, #ffffff);
 }
 
 .cu-settings-frost--dark .cu-lang-dropdown-trigger:focus-visible {
