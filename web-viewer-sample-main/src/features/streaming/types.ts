@@ -56,6 +56,18 @@ export interface NavigationSpot {
     primPath: string;
 }
 
+/** Values from Kit `navigation_guide` / `navmeshRouteMeasure` navigation fields */
+export type NavigationGuideAction =
+    | 'straight'
+    | 'turn_left'
+    | 'turn_right'
+    | 'approach';
+
+export interface NavigationGuideStep {
+    action: NavigationGuideAction;
+    distanceMeters?: number;
+}
+
 export interface RouteMeasure {
     success: boolean;
     error?: string;
@@ -67,6 +79,14 @@ export interface RouteMeasure {
     estimatedTimeSecondsCrowdDelta?: number;
     distanceMetersSoundDelta?: number;
     estimatedTimeSecondsSoundDelta?: number;
+    /** Turn-by-turn plan from `navmeshRouteGuide` */
+    navigationDestinationKind?: 'seat' | 'exit' | 'restroom' | 'quiet_zone' | 'unknown';
+    navigationSteps?: NavigationGuideStep[];
+    navigationTotalMeters?: number;
+    /** Live: distance along path to next maneuver (`navmeshRouteMeasure`) */
+    navigationNextMeters?: number;
+    /** Live: `turn_left` | `turn_right` | `approach` */
+    navigationNextAction?: string;
 }
 
 export interface ExitResult {

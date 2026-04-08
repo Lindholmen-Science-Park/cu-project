@@ -60,7 +60,7 @@ When only one source is active, that source gets the full delta and the other is
 
 ## Lightweight remaining-distance updates
 
-Between full recalculations the periodic loop emits cheap updates every **1.5 s** (`LIGHTWEIGHT_MEASURE_INTERVAL_SEC`). `_emit_lightweight_measure()` resolves the player's position once, projects it onto the stored polyline via `_remaining_distance_along_path()`, and dispatches `navmeshRouteMeasure` with the remaining distance/time. No NavMesh re-query is performed.
+Between full recalculations the periodic loop emits cheap updates at **`LIGHTWEIGHT_MEASURE_INTERVAL_SEC`** in `navmesh_route_service.py` (tunable; historically **1.5 s**, project may use e.g. **0.5 s** for snappier UI). `_emit_lightweight_measure()` resolves the player's position once, projects it onto the stored polyline via `_remaining_distance_along_path()`, and dispatches `navmeshRouteMeasure` with the remaining distance/time (and **turn-by-turn** extras when active — see `.cursor/rules/topics/navigation-turn-by-turn.mdc`). No NavMesh re-query is performed.
 
 If the remaining distance drops below **1 m** (`ROUTE_ARRIVAL_THRESHOLD_CM = 100`), the route fires `navmeshRouteArrival` and stops — this handles manual (non-auto-move) arrival.
 
@@ -72,7 +72,8 @@ When auto-move is active (`_auto_move_active` flag on `_RouteInstance`), the per
 
 | Event | Direction | When |
 |---|---|---|
-| `navmeshRouteMeasure` | Kit → Web | Every 1.5 s (lightweight) or on full recalc |
+| `navmeshRouteMeasure` | Kit → Web | Every `LIGHTWEIGHT_MEASURE_INTERVAL_SEC` (lightweight) or on full recalc; may include `navigationNextMeters` / `navigationNextAction` for POI routes |
+| `navmeshRouteGuide` | Kit → Web | On full waypoint dispatch for `seat_nav` / `exit_nav` / `restroom_nav` / `quiet_zone_nav` (see navigation-turn-by-turn topic) |
 | `navmeshRouteArrival` | Kit → Web | Remaining polyline distance < 1 m (manual arrival) |
 | `autoMoveStatus` | Kit → Web | Auto-move completed/cancelled (clears `_auto_move_active`, triggers recalc) |
 
@@ -108,7 +109,8 @@ Three independent toggles control whether cost categories affect pathfinding. Al
 ## Events
 
 - **`navmeshRoutesToExitsRequest`** (inbound) — Web sends `{}` (empty payload = auto-discover exits) or `{ exitRefs: [...] }` for explicit list.
-- **`navmeshRouteMeasure`** (outbound) — Payload: `routeId`, `success`, `distanceMetersBase`, `estimatedTimeSecondsBase`, optional `distanceMetersActual`, `estimatedTimeSecondsActual`, optional `distanceMetersCrowdDelta`, `estimatedTimeSecondsCrowdDelta`, `distanceMetersSoundDelta`, `estimatedTimeSecondsSoundDelta`, `error`. Emitted every 1.5 s (lightweight) and on each full recalculation.
+- **`navmeshRouteMeasure`** (outbound) — Payload: `routeId`, `success`, `distanceMetersBase`, `estimatedTimeSecondsBase`, optional `distanceMetersActual`, `estimatedTimeSecondsActual`, optional crowd/sound delta fields, `error`. Emitted on the lightweight interval (`LIGHTWEIGHT_MEASURE_INTERVAL_SEC`) and on each full recalculation. For guided POI routes, optional **`navigationNextMeters`**, **`navigationNextAction`** (`turn_left` \| `turn_right` \| `approach`).
+- **`navmeshRouteGuide`** (outbound) — Full turn-by-turn **`steps`** and **`destinationKind`** for guided routes. See `.cursor/rules/topics/navigation-turn-by-turn.mdc`.
 - **`navmeshRouteArrival`** (outbound) — Payload: `routeId`. Fired when the player's remaining polyline distance drops below `ROUTE_ARRIVAL_THRESHOLD_CM` (1 m). Web handler clears route state, plays arrival sound, and shows toast. Handles manual (non-auto-move) arrival for `seat_nav`, `exit_nav`, `restroom_nav`, `quiet_zone_nav`.
 - **`navmeshRoutesToExitsResult`** (outbound) — Payload: `results` (list of exit measure dicts, max 5, sorted by quickest).
 - **`navmeshRouteCalculate`** (inbound) — Used with `routeId: 'exit_nav'` for individual exit route with drawn path. Includes `autoMove: bool` to signal whether auto-move is active (suppresses full recalcs during auto-move).
@@ -131,6 +133,7 @@ When a non-player route (e.g. `exit_nav`, `seat_nav`, `restroom_nav`, `quiet_zon
 
 ## Related
 
+- **Turn-by-turn UI guide** (events, constants, web pill): `.cursor/rules/topics/navigation-turn-by-turn.mdc`
 - NavMesh pathfinding and areas: `.cursor/rules/topics/navmesh-areas.mdc`
 - **Path refinement** (native straighten, validated XZ straightening, `smooth_path_xz`, threaded player pipeline): `.cursor/rules/topics/navmesh-path-refinement.mdc`
 - **Corridor `nav_waypoint_*` multi-segment routes**: `.cursor/rules/topics/waypoint-routing.mdc`

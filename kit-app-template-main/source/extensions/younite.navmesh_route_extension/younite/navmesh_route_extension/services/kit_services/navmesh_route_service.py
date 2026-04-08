@@ -19,6 +19,15 @@ from .route_measure_service import (
 )
 from younite.messaging_core_extension.message_utils import dispatch_to_events2
 
+# Routes that get a turn-by-turn guide for the web UI (same IDs as seat/exit/POI navigation).
+_NAV_GUIDE_ROUTE_IDS = frozenset({"seat_nav", "exit_nav", "restroom_nav", "quiet_zone_nav"})
+_NAV_GUIDE_DESTINATION_KIND = {
+    "seat_nav": "seat",
+    "exit_nav": "exit",
+    "restroom_nav": "restroom",
+    "quiet_zone_nav": "quiet_zone",
+}
+
 # Default camera area traffic costs: light=1.0, medium=5, heavy=10+
 DEFAULT_CAMERA_AREA_COSTS = {"cctv1_navmesh_area": 1.0}
 
@@ -31,7 +40,8 @@ PLAYER_PATH_CALC_TIMEOUT_SEC = 1.0
 
 # Between full recalcs, emit lightweight remaining-distance updates at this interval.
 # Only active for non-player routes with route measure enabled.
-LIGHTWEIGHT_MEASURE_INTERVAL_SEC = 1.5
+# 0.1s = high-rate UI test (more WebRTC traffic); production was 1.5s.
+LIGHTWEIGHT_MEASURE_INTERVAL_SEC = 0.5
 
 # XZ distance (cm) to the endpoint at which the route declares manual arrival.
 # Only checked for non-player routes during the periodic loop.
@@ -97,6 +107,11 @@ class _RouteInstance:
         # if a newer click arrived during the yield the old one is skipped.
         self._player_calc_gen: int = 0
 
+        # Turn-by-turn guide (navigation_guide.py); cleared when route recalculates or stops.
+        self._nav_milestones: List[Dict[str, Any]] = []
+        self._nav_total_cm: float = 0.0
+        self._nav_guide_public: Optional[Dict[str, Any]] = None
+
     @property
     def route_id(self) -> str:
         return self._cfg.route_id
@@ -124,6 +139,43 @@ class _RouteInstance:
 
     def get_last_path_points(self) -> List[Tuple[float, float, float]]:
         return list(self._last_path_points)
+
+    def clear_navigation_runtime(self) -> None:
+        self._nav_milestones = []
+        self._nav_total_cm = 0.0
+        self._nav_guide_public = None
+
+    def set_navigation_runtime(self, guide: Dict[str, Any]) -> None:
+        self._nav_milestones = list(guide.get("milestones") or [])
+        self._nav_total_cm = float(guide.get("totalCm") or 0.0)
+        self._nav_guide_public = {
+            "destinationKind": guide.get("destinationKind") or "unknown",
+            "steps": list(guide.get("steps") or []),
+            "totalDistanceMeters": guide.get("totalDistanceMeters"),
+        }
+
+    def navigation_measure_extras(self) -> Dict[str, Any]:
+        """Live distance/action to next maneuver for navmeshRouteMeasure."""
+        if not self._nav_milestones or len(self._last_path_points) < 2:
+            return {}
+        try:
+            ctx = omni.usd.get_context()
+            stage = ctx.get_stage() if ctx else None
+            if not stage:
+                return {}
+            start_pos = resolve_position(stage, self._cfg.start_ref, use_ground=self._cfg.start_use_ground)
+            player_pos = (float(start_pos[0]), float(start_pos[1]), float(start_pos[2]))
+            from .navigation_guide import next_maneuver_from_player
+
+            nxt = next_maneuver_from_player(player_pos, self._last_path_points, self._nav_milestones)
+            if nxt:
+                return {
+                    "navigationNextMeters": round(float(nxt["meters"]), 1),
+                    "navigationNextAction": str(nxt["action"]),
+                }
+        except Exception:
+            pass
+        return {}
 
     async def _wait_for_navmesh_ready(self, max_wait_frames: int = 300) -> bool:
         try:
@@ -621,14 +673,16 @@ class _RouteInstance:
             remaining_m = remaining_cm / 100.0
             remaining_s = remaining_m / DEFAULT_WALK_SPEED_M_PER_S if DEFAULT_WALK_SPEED_M_PER_S > 0 else 0.0
 
-            dispatch_to_events2("navmeshRouteMeasure", {
+            measure_payload: Dict[str, Any] = {
                 "routeId": self._cfg.route_id,
                 "success": True,
                 "distanceMetersBase": remaining_m,
                 "estimatedTimeSecondsBase": remaining_s,
                 "distanceMetersActual": remaining_m,
                 "estimatedTimeSecondsActual": remaining_s,
-            })
+            }
+            measure_payload.update(self.navigation_measure_extras())
+            dispatch_to_events2("navmeshRouteMeasure", measure_payload)
         except Exception:
             pass
         return False
@@ -1177,10 +1231,26 @@ class NavMeshRouteService:
         measure: Optional[RouteMeasure] = None,
     ) -> None:
         """Publish waypoints to Events2 so other extensions (NPC AI) can consume them; also emit measure for web UI."""
+        rid = str(route_id)
+        pts = points or []
+        route_inst = self._routes.get(rid)
+        if route_inst is not None:
+            route_inst.clear_navigation_runtime()
+            if success and len(pts) >= 2 and rid in _NAV_GUIDE_ROUTE_IDS:
+                try:
+                    from .navigation_guide import build_navigation_guide
+
+                    dest = _NAV_GUIDE_DESTINATION_KIND.get(rid, "unknown")
+                    guide = build_navigation_guide(pts, dest)
+                    if guide:
+                        route_inst.set_navigation_runtime(guide)
+                except Exception:
+                    pass
+
         payload: Dict[str, Any] = {
             "routeId": route_id,
             "success": bool(success),
-            "points": [[p[0], p[1], p[2]] for p in (points or [])],
+            "points": [[p[0], p[1], p[2]] for p in pts],
         }
         if error:
             payload["error"] = str(error)
@@ -1200,6 +1270,18 @@ class NavMeshRouteService:
             dispatch_to_events2("navmeshRouteWaypoints", payload)
         except Exception:
             pass
+
+        if route_inst is not None and route_inst._nav_guide_public and success:
+            try:
+                guide_payload: Dict[str, Any] = {
+                    "routeId": route_id,
+                    "success": True,
+                    **route_inst._nav_guide_public,
+                }
+                dispatch_to_events2("navmeshRouteGuide", guide_payload)
+            except Exception:
+                pass
+
         # Lightweight measure event for web UI (only when we have measure data; not for player/point-and-click)
         if measure is not None:
             try:
@@ -1223,6 +1305,8 @@ class NavMeshRouteService:
                     measure_payload["distanceMetersSoundDelta"] = measure.distance_meters_sound_delta
                 if measure.estimated_time_seconds_sound_delta is not None:
                     measure_payload["estimatedTimeSecondsSoundDelta"] = measure.estimated_time_seconds_sound_delta
+                if route_inst is not None:
+                    measure_payload.update(route_inst.navigation_measure_extras())
                 dispatch_to_events2("navmeshRouteMeasure", measure_payload)
             except Exception:
                 pass

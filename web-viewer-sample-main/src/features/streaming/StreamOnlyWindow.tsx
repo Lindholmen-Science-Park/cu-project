@@ -242,7 +242,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                 onFadeOutComplete: () => env.handleCameraChange(cameraType),
             });
         },
-        [env],
+        [env, t],
     );
 
     // ── Custom event handler (dispatches Kit events to all state setters) ──

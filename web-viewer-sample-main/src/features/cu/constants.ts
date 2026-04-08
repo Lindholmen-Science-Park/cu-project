@@ -41,6 +41,13 @@ export function formatClockFromMinutes(totalMinutes: number): string {
     return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
 }
 
+/** e.g. 12h00 — used for time-of-day slider ARIA and Figma-style tick labels */
+export function formatTimeOfDayLabelHh(totalMinutes: number): string {
+    const m = Math.max(0, Math.min(MINUTES_PER_DAY - 1, Math.round(totalMinutes)));
+    const h = Math.floor(m / 60);
+    return `${String(h).padStart(2, '0')}h00`;
+}
+
 export function getInitialLightMode(): boolean {
     // To persist theme choice across sessions, uncomment:
     // if (typeof window !== 'undefined') {
