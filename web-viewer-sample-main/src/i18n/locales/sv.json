@@ -134,6 +134,7 @@
     "dismissArrival": "Stäng ankomstmeddelande",
     "closeSeatRoute": "Stäng platsrutt",
     "minutesLeft": "{{count}} min kvar",
+    "secondsLeft": "{{count}} s kvar",
     "metersLeft": "{{count}}m kvar",
     "pauseMovement": "Pausa rörelse",
     "moveTo": "Gå till {{label}}",

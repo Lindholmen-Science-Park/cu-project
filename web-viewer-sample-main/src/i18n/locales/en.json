@@ -134,6 +134,7 @@
     "dismissArrival": "Dismiss arrival",
     "closeSeatRoute": "Close seat route",
     "minutesLeft": "{{count}} min left",
+    "secondsLeft": "{{count}} sec left",
     "metersLeft": "{{count}}m left",
     "pauseMovement": "Pause movement",
     "moveTo": "Move to {{label}}",
