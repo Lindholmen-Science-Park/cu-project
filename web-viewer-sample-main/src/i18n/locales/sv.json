@@ -53,7 +53,10 @@
     "assistant": "Assistent",
     "continueConversation": "Ska vi fortsätta vårt samtal?",
     "openChatWithAssistant": "Öppna chatt med assistent",
-    "openChat": "Öppna chatt"
+    "openChat": "Öppna chatt",
+    "movementMode": "Rörelseläge",
+    "walkingMode": "Gång",
+    "closeMovementMenu": "Stäng rörelsemeny"
   },
   "search": {
     "findSeat": "Hitta min plats",
@@ -61,6 +64,7 @@
     "findQuietArea": "Hitta närmaste lugna zon"
   },
   "people": {
+    "worldSettingsTitle": "3D-världsinställningar",
     "weather": "Väder",
     "sun": "Sol",
     "weatherSun": "Väder: Sol",
@@ -68,9 +72,23 @@
     "weatherRain": "Väder: Regn",
     "fog": "Dimma",
     "weatherFog": "Väder: Dimma",
+    "seasons": "Årstider",
+    "seasonSummer": "Sommar",
+    "seasonSpring": "Vår",
+    "seasonAutumn": "Höst",
+    "seasonWinter": "Vinter",
+    "seasonAriaSummer": "Årstid: sommar",
+    "seasonAriaSpring": "Årstid: vår",
+    "seasonAriaAutumn": "Årstid: höst",
+    "seasonAriaWinter": "Årstid: vinter",
     "closePanel": "Stäng panel",
     "timeOfDay": "Tid på dygnet",
-    "timeOfDayAria": "Tid på dygnet"
+    "timeOfDayAria": "Tid på dygnet",
+    "timeTick08": "08h00",
+    "timeTick12": "12h00",
+    "timeTick16": "16h00",
+    "timeTick19": "19h00",
+    "timeTick00": "00h00"
   },
   "streaming": {
     "spectatorMode": "Åskådarläge",

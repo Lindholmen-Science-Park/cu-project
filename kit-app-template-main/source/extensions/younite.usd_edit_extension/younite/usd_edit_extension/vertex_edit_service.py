@@ -313,8 +313,13 @@ class VertexEditService:
         try:
             session = stage.GetSessionLayer()
             with Usd.EditContext(stage, Usd.EditTarget(session)):
+                root_prim = stage.GetPrimAtPath(VERTEX_DOTS_ROOT)
+                if root_prim and root_prim.IsValid():
+                    UsdGeom.Imageable(root_prim).MakeInvisible()
+
                 prim = stage.GetPrimAtPath(INSTANCER_PATH)
                 if prim and prim.IsValid():
+                    UsdGeom.Imageable(prim).MakeInvisible()
                     inst = UsdGeom.PointInstancer(prim)
                     inst.GetPositionsAttr().Set(Vt.Vec3fArray())
                     inst.GetProtoIndicesAttr().Set(Vt.IntArray())

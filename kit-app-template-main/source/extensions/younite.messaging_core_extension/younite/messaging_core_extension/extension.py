@@ -36,6 +36,7 @@ class MessagingCoreExtension(omni.ext.IExt):
             "fixedCameraStatus",
             "physicsControlResponse",
             "movementSpeedChangeResponse",
+            "cameraHeightChangeResponse",
             "changeResolutionConfirmation",
             # AI chat (Ollama / dev)
             "ai.chat.response",

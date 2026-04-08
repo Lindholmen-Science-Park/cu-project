@@ -72,9 +72,15 @@ export interface EventStateSetters {
     setUsdEditSaveStatus?: React.Dispatch<React.SetStateAction<{ status: string; message?: string } | null>>;
     setSublayerList?: React.Dispatch<React.SetStateAction<{ identifier: string; displayName: string }[]>>;
     setMarkerPlacementArmed?: React.Dispatch<React.SetStateAction<boolean>>;
-    setSelectedMarkerInfo?: React.Dispatch<React.SetStateAction<{ primPath: string; primName: string; x: number; y: number; z: number; layerDisplayName?: string } | null>>;
+    setSelectedMarkerInfo?: React.Dispatch<React.SetStateAction<{ primPath: string; primName: string; x: number; y: number; z: number; rotX: number; rotY: number; rotZ: number; layerDisplayName?: string } | null>>;
     setNextClickSelectsVertex?: React.Dispatch<React.SetStateAction<boolean>>;
     setNextClickSelectsPrim?: React.Dispatch<React.SetStateAction<boolean>>;
+    measureModeRef?: React.MutableRefObject<'off' | 'pickFirst' | 'pickSecond'>;
+    measurePoint1Ref?: React.MutableRefObject<{ index: number; x: number; y: number; z: number } | null>;
+    setMeasureMode?: React.Dispatch<React.SetStateAction<'off' | 'pickFirst' | 'pickSecond'>>;
+    setMeasurePoint1?: React.Dispatch<React.SetStateAction<{ index: number; x: number; y: number; z: number } | null>>;
+    setMeasurePoint2?: React.Dispatch<React.SetStateAction<{ index: number; x: number; y: number; z: number } | null>>;
+    setMeasureResult?: React.Dispatch<React.SetStateAction<number | null>>;
     setAvailableScenes: React.Dispatch<React.SetStateAction<{ id: string; label: string }[]>>;
     setNearestNpc: React.Dispatch<React.SetStateAction<NearestNpcInfo | null>>;
 }

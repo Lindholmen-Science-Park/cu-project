@@ -1,12 +1,14 @@
 ---
-description: USD editing extension — dev-mode vertex nudging (button + drag-to-move), prim transform (move/rotate), marker create/edit/remove, persistent edit sublayer, session/hard reset
+description: USD editing extension — dev-mode vertex nudging (button + drag-to-move), prim transform (move/rotate), marker create/edit/remove, vertex distance measurement, persistent edit sublayer, session/hard reset
 globs:
   - kit-app-template-main/source/extensions/younite.usd_edit_extension/**
   - web-viewer-sample-main/src/features/dev/controls/UsdEditPanel.tsx
   - web-viewer-sample-main/src/features/streaming/AppStream.tsx
   - web-viewer-sample-main/src/features/streaming/hooks/useControlHandlers.ts
   - web-viewer-sample-main/src/features/streaming/hooks/useCustomEventHandler.ts
+  - web-viewer-sample-main/src/features/streaming/hooks/eventHandlers/usdEditHandlers.ts
   - web-viewer-sample-main/src/features/streaming/StreamOnlyWindow.tsx
+  - web-viewer-sample-main/src/features/streaming/DevViewLayer.tsx
   - web-viewer-sample-main/src/features/dev/controls/UIControls.tsx
 ---
 
@@ -31,10 +33,12 @@ Kit-side modules:
 
 Web-side:
   UsdEditPanel.tsx         – floating panel with Transform / Vertices / Markers tabs
-  useControlHandlers.ts    – state + message dispatch (usdEdit.*)
+  useControlHandlers.ts    – state + message dispatch (usdEdit.*), measure-distance state machine
   useCustomEventHandler.ts – incoming event routing
+  usdEditHandlers.ts       – measure-mode interception of vertex picks
   AppStream.tsx            – pick intent routing, vertex drag interception
-  StreamOnlyWindow.tsx     – panel mounting gate
+  StreamOnlyWindow.tsx     – panel mounting gate, measure refs wiring
+  DevViewLayer.tsx         – panel prop wiring
   UIControls.tsx           – hamburger menu toggle
 ```
 
@@ -90,6 +94,20 @@ Once a vertex is selected, a "Drag to Move" toggle appears in the panel. When en
   - Camera right vector is obtained from the viewport camera's world transform via `XformCache`; falls back to world X if lookup fails.
 - **Taps** (non-drag clicks) still navigate normally — only the drag gesture is intercepted.
 - State `vertexDragEnabled` resets on: exit edit mode, tab switch, session/hard reset.
+
+### Vertex distance measurement
+In Vertices mode, once a mesh is selected, the panel shows two side-by-side buttons: **Pick Vertex** and **Measure**. These are mutually exclusive — clicking one cancels the other.
+
+1. User clicks "Measure" → enters `pickFirst` state, next vertex click is auto-armed.
+2. First click picks point A, stores its world position, auto-arms the next click (`pickSecond`).
+3. Second click picks point B, computes Euclidean distance, displays result in cm.
+4. Result box shows `#indexA → #indexB` and the distance with a "Clear" button to dismiss.
+
+**State machine** (`measureMode` in `useControlHandlers`): `off` → `pickFirst` → `pickSecond` → `off` (result displayed). The mode uses refs (`measureModeRef`, `measurePoint1Ref`) so `usdEditHandlers.ts` can read the current state synchronously when a `usdEditVertexSelected` event arrives.
+
+**No Kit-side changes** — distance is calculated purely web-side from the world-space coordinates already returned by `select_closest_vertex()`.
+
+**Reset conditions**: measure state clears on sub-mode switch, exit edit mode, session/hard reset, clicking "Pick Vertex", or clicking "Clear".
 
 ### Markers mode
 
@@ -178,7 +196,7 @@ All transient edits use `Usd.EditContext(stage, Usd.EditTarget(session_layer))`.
 ### PointInstancer dots
 - **Vertex dots** (`/World/VertexEditDots`): `NormalDot` (blue, radius 3) and `SelectedDot` (red, radius 5) with `UsdPreviewSurface` materials. Positions are world-space (transformed via `XformCache`). After `reset_session`, dots are rebuilt from the reverted mesh points.
 - **Marker dots** (`/World/MarkerEditDots`): `NormalDot` (green, radius 5) and `SelectedDot` (red, radius 7). Positions come from each marker's `xformOp:translate`. Refreshed after create, nudge, or remove.
-- Cleanup uses `stage.RemovePrim(ROOT)` within session-layer context.
+- **Cleanup** calls `MakeInvisible()` on both the root prim and instancer prim **before** clearing positions and calling `stage.RemovePrim(ROOT)`. This forces Hydra to stop rendering cached geometry, avoiding the known PointInstancer ghost issue where dots remain visually after USD data is removed.
 
 ### Tab-switch cleanup
 Switching from Vertices sends `usdEdit.exitVertexDots`; switching from Markers sends `usdEdit.exitMarkerMode`. Both clean up their dots without dispatching `idle` phase, avoiding a race condition where a Kit-dispatched `idle` would hide the panel.

@@ -53,7 +53,10 @@
     "assistant": "Assistant",
     "continueConversation": "Should we continue our conversation?",
     "openChatWithAssistant": "Open chat with assistant",
-    "openChat": "Open Chat"
+    "openChat": "Open Chat",
+    "movementMode": "Movement mode",
+    "walkingMode": "Walking",
+    "closeMovementMenu": "Close movement menu"
   },
   "search": {
     "findSeat": "Find my seat",
@@ -61,6 +64,7 @@
     "findQuietArea": "Find nearest quiet area"
   },
   "people": {
+    "worldSettingsTitle": "3D world settings",
     "weather": "Weather",
     "sun": "Sun",
     "weatherSun": "Weather: Sun",
@@ -68,9 +72,23 @@
     "weatherRain": "Weather: Rain",
     "fog": "Fog",
     "weatherFog": "Weather: Fog",
+    "seasons": "Seasons",
+    "seasonSummer": "Summer",
+    "seasonSpring": "Spring",
+    "seasonAutumn": "Autumn",
+    "seasonWinter": "Winter",
+    "seasonAriaSummer": "Season: Summer",
+    "seasonAriaSpring": "Season: Spring",
+    "seasonAriaAutumn": "Season: Autumn",
+    "seasonAriaWinter": "Season: Winter",
     "closePanel": "Close panel",
     "timeOfDay": "Time of the day",
-    "timeOfDayAria": "Time of day"
+    "timeOfDayAria": "Time of day",
+    "timeTick08": "08h00",
+    "timeTick12": "12h00",
+    "timeTick16": "16h00",
+    "timeTick19": "19h00",
+    "timeTick00": "00h00"
   },
   "streaming": {
     "spectatorMode": "Spectator Mode",

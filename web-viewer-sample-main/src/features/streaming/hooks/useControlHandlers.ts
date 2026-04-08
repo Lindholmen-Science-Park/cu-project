@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import { sendMessage } from '../messaging';
 import { ControlMode } from '../types';
 import { UiInteractionBoxesUpdate } from '../overlays/interactionBoxes/InteractionBoxesOverlay';
@@ -50,12 +50,22 @@ export function useControlHandlers() {
     const [nextClickSelectsPrim, setNextClickSelectsPrim] = useState(false);
     const [vertexDragEnabled, setVertexDragEnabled] = useState(false);
 
+    const [measureMode, setMeasureMode] = useState<'off' | 'pickFirst' | 'pickSecond'>('off');
+    const [measurePoint1, setMeasurePoint1] = useState<{ index: number; x: number; y: number; z: number } | null>(null);
+    const [measurePoint2, setMeasurePoint2] = useState<{ index: number; x: number; y: number; z: number } | null>(null);
+    const [measureResult, setMeasureResult] = useState<number | null>(null);
+    const measureModeRef = useRef<'off' | 'pickFirst' | 'pickSecond'>('off');
+    const measurePoint1Ref = useRef<{ index: number; x: number; y: number; z: number } | null>(null);
+
+    useEffect(() => { measureModeRef.current = measureMode; }, [measureMode]);
+    useEffect(() => { measurePoint1Ref.current = measurePoint1; }, [measurePoint1]);
+
     const [sublayerList, setSublayerList] = useState<{ identifier: string; displayName: string }[]>([]);
     const [selectedSublayer, setSelectedSublayer] = useState<string>('');
     const [markerName, setMarkerName] = useState('');
     const [showMarkers, setShowMarkers] = useState(false);
     const [markerPlacementArmed, setMarkerPlacementArmed] = useState(false);
-    const [selectedMarkerInfo, setSelectedMarkerInfo] = useState<{ primPath: string; primName: string; x: number; y: number; z: number; layerDisplayName?: string } | null>(null);
+    const [selectedMarkerInfo, setSelectedMarkerInfo] = useState<{ primPath: string; primName: string; x: number; y: number; z: number; rotX: number; rotY: number; rotZ: number; layerDisplayName?: string } | null>(null);
     const [editOriginalLayer, setEditOriginalLayer] = useState(false);
 
     const handleControlModeChange = useCallback((mode: ControlMode) => {
@@ -162,6 +172,15 @@ export function useControlHandlers() {
     const handleAddCameraClick = useCallback(() => { setNextClickPlacesCamera(true); }, []);
     const handleCameraClickConsumed = useCallback(() => { setNextClickPlacesCamera(false); }, []);
 
+    const clearMeasureState = useCallback(() => {
+        setMeasureMode('off');
+        measureModeRef.current = 'off';
+        setMeasurePoint1(null);
+        measurePoint1Ref.current = null;
+        setMeasurePoint2(null);
+        setMeasureResult(null);
+    }, []);
+
     const handleUsdEditToggle = useCallback(() => {
         const newState = !usdEditMode;
         setUsdEditMode(newState);
@@ -182,9 +201,10 @@ export function useControlHandlers() {
             setNextClickSelectsVertex(false);
             setNextClickSelectsPrim(false);
             setVertexDragEnabled(false);
+            clearMeasureState();
             sendMessage('usdEdit.exitEditMode', {});
         }
-    }, [usdEditMode, usdEditSubMode]);
+    }, [usdEditMode, usdEditSubMode, clearMeasureState]);
 
     const handleUsdEditSubModeChange = useCallback((mode: 'transform' | 'vertices' | 'markers') => {
         if (mode === usdEditSubMode) return;
@@ -204,15 +224,34 @@ export function useControlHandlers() {
         setNextClickSelectsVertex(false);
         setNextClickSelectsPrim(false);
         setVertexDragEnabled(false);
+        clearMeasureState();
         if (mode === 'vertices') setUsdEditPhase('selectMesh');
         else if (mode === 'markers') {
             setUsdEditPhase('idle');
             sendMessage('usdEdit.requestSublayers', {});
         } else setUsdEditPhase('selectPrim');
-    }, [usdEditSubMode]);
+    }, [usdEditSubMode, clearMeasureState]);
 
-    const handleSelectVertexClick = useCallback(() => { setNextClickSelectsVertex(true); }, []);
+    const handleSelectVertexClick = useCallback(() => {
+        clearMeasureState();
+        setNextClickSelectsVertex(true);
+    }, [clearMeasureState]);
     const handleVertexSelectConsumed = useCallback(() => { setNextClickSelectsVertex(false); }, []);
+
+    const handleMeasureDistanceClick = useCallback(() => {
+        if (measureMode !== 'off') {
+            clearMeasureState();
+            return;
+        }
+        setNextClickSelectsVertex(false);
+        setMeasureMode('pickFirst');
+        measureModeRef.current = 'pickFirst';
+        setMeasurePoint1(null);
+        measurePoint1Ref.current = null;
+        setMeasurePoint2(null);
+        setMeasureResult(null);
+        setNextClickSelectsVertex(true);
+    }, [measureMode, clearMeasureState]);
     const handleSelectPrimClick = useCallback(() => { setNextClickSelectsPrim(true); }, []);
     const handlePrimSelectConsumed = useCallback(() => { setNextClickSelectsPrim(false); }, []);
 
@@ -251,6 +290,10 @@ export function useControlHandlers() {
         sendMessage('usdEdit.nudgeMarkerTranslate', { dx, dy, dz, editOriginal: editOriginalLayer });
     }, [editOriginalLayer]);
 
+    const handleMarkerNudgeRotate = useCallback((dx: number, dy: number, dz: number) => {
+        sendMessage('usdEdit.nudgeMarkerRotate', { dx, dy, dz, editOriginal: editOriginalLayer });
+    }, [editOriginalLayer]);
+
     const handleRemoveMarker = useCallback(() => {
         sendMessage('usdEdit.removeMarker', {});
     }, []);
@@ -265,7 +308,8 @@ export function useControlHandlers() {
         setTransformInfo(null);
         setSelectedMarkerInfo(null);
         setVertexDragEnabled(false);
-    }, []);
+        clearMeasureState();
+    }, [clearMeasureState]);
 
     const handleUsdEditHardReset = useCallback(() => {
         sendMessage('usdEdit.hardReset', {});
@@ -273,7 +317,8 @@ export function useControlHandlers() {
         setTransformInfo(null);
         setSelectedMarkerInfo(null);
         setVertexDragEnabled(false);
-    }, []);
+        clearMeasureState();
+    }, [clearMeasureState]);
 
     const handlePlayVideo = useCallback((video?: VideoConfig) => {
         const target = video || videoList[0];
@@ -340,6 +385,11 @@ export function useControlHandlers() {
         nextClickSelectsVertex, setNextClickSelectsVertex,
         nextClickSelectsPrim, setNextClickSelectsPrim,
         vertexDragEnabled, setVertexDragEnabled,
+        measureMode, setMeasureMode,
+        measurePoint1, setMeasurePoint1,
+        measurePoint2, setMeasurePoint2,
+        measureResult, setMeasureResult,
+        measureModeRef, measurePoint1Ref,
         // Handlers
         handleControlModeChange,
         handleMarkerPlacementToggle, handleIncidentPlacementToggle,
@@ -354,10 +404,10 @@ export function useControlHandlers() {
         handleNpcTestToggle, handleMaintenanceBotsToggle,
         handlePlayVideo, handleVideoClose, handleVideoComplete,
         handleUsdEditToggle, handleUsdEditSubModeChange,
-        handleSelectVertexClick, handleVertexSelectConsumed,
+        handleSelectVertexClick, handleVertexSelectConsumed, handleMeasureDistanceClick,
         handleSelectPrimClick, handlePrimSelectConsumed,
         handleVertexEditNudge, handleTransformNudgeTranslate, handleTransformNudgeRotate,
-        handleArmMarkerPlacement, handleShowMarkersToggle, handleMarkerNudgeTranslate, handleRemoveMarker,
+        handleArmMarkerPlacement, handleShowMarkersToggle, handleMarkerNudgeTranslate, handleMarkerNudgeRotate, handleRemoveMarker,
         handleUsdEditSave, handleUsdEditResetSession, handleUsdEditHardReset,
         usdEditSaveStatus, setUsdEditSaveStatus,
         cleanupTimers,

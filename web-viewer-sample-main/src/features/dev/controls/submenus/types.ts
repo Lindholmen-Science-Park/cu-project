@@ -129,6 +129,8 @@ export interface UIControlsProps {
     onInvertTouchLookToggle?: () => void;
     usdEditMode?: boolean;
     onUsdEditToggle?: () => void;
+    cameraHeight?: number;
+    onCameraHeightChange?: (heightCm: number) => void;
 }
 
 export interface MenuActions {

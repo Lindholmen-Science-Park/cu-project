@@ -1,5 +1,6 @@
 import React from 'react';
 import type { UIControlsProps, MenuActions } from './types';
+import CameraHeightSlider from './CameraHeightSlider';
 
 type Props = Pick<UIControlsProps,
     | 'currentCamera' | 'activeFixedCamera' | 'onFixedCameraChange'
@@ -10,6 +11,7 @@ type Props = Pick<UIControlsProps,
     | 'cameraAreaCubesVisible' | 'onCameraAreaCubesToggle'
     | 'cameraDataCalcActive' | 'cameraDataCalcBaking' | 'onCameraDataCalcToggle'
     | 'onOpenCameraPathfindingWidget'
+    | 'cameraHeight' | 'onCameraHeightChange'
 > & MenuActions & {
     onCameraChange: (cameraType: 'first_person' | 'bird_eye') => void;
 };
@@ -24,6 +26,8 @@ const CamerasSubmenu: React.FC<Props> = ({
     cameraAreaCubesVisible = false, onCameraAreaCubesToggle,
     cameraDataCalcActive = false, cameraDataCalcBaking = false, onCameraDataCalcToggle,
     onOpenCameraPathfindingWidget,
+    cameraHeight = 125,
+    onCameraHeightChange,
     closeMenu,
 }) => (
     <div className="controls-submenu">
@@ -39,6 +43,10 @@ const CamerasSubmenu: React.FC<Props> = ({
                 <div className="controls-button-icon">🦅</div><span>Bird's Eye</span>
             </button>
         </div>
+
+        {currentCamera === 'first_person' && (
+            <CameraHeightSlider value={cameraHeight} onHeightChange={onCameraHeightChange} />
+        )}
 
         <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Scene Cameras</h4>
         <div className="control-mode-toggle">

@@ -6,6 +6,7 @@ import OnboardingOverlay from '../cu/overlays/onboarding/OnboardingOverlay';
 import type { AvatarChatConfig } from './overlays/avatarChat/AvatarChatOverlay';
 import type { useControlHandlers } from './hooks/useControlHandlers';
 import type { useConversationStore } from './hooks/useConversationStore';
+import type { NavmeshMovementMode } from '../cu/types';
 
 interface CuViewLayerProps {
     isViewer: boolean;
@@ -26,6 +27,9 @@ interface CuViewLayerProps {
     lastAIResponseText?: string;
     lastAIResponseIsError?: boolean;
     sceneLoading: boolean;
+    navmeshMode: NavmeshMovementMode;
+    navmeshBaking: boolean;
+    onNavmeshModeChange: (mode: NavmeshMovementMode) => void;
 }
 
 const CuViewLayer: React.FC<CuViewLayerProps> = ({
@@ -47,6 +51,9 @@ const CuViewLayer: React.FC<CuViewLayerProps> = ({
     lastAIResponseText,
     lastAIResponseIsError,
     sceneLoading,
+    navmeshMode,
+    navmeshBaking,
+    onNavmeshModeChange,
 }) => {
     const renderCuControls = (embeddedInSeatRoute: boolean) => (
         <CUControls
@@ -55,6 +62,10 @@ const CuViewLayer: React.FC<CuViewLayerProps> = ({
             isViewer={isViewer}
             hideHamburgerButton={seatStreamOverlayActive}
             hidePeopleGroupsButton={seatStreamOverlayActive}
+            hideMovementModeButton={seatStreamOverlayActive}
+            navmeshMode={navmeshMode}
+            navmeshBaking={navmeshBaking}
+            onNavmeshModeChange={onNavmeshModeChange}
             onSearchChipNavigate={onSearchChipNavigate}
             hasActiveConversation={conversation.hasConversation(welcomeAvatarChatConfig.avatarId)}
             onOpenAssistantChat={onOpenAssistantChat}

@@ -6,6 +6,8 @@ export type SettingsLanguageId = 'english' | 'french' | 'castellano' | 'svenska'
 
 export type WeatherOption = 'sun' | 'rain' | 'fog';
 
+export type SeasonOption = 'summer' | 'spring' | 'autumn' | 'winter';
+
 export type ControlsMenuCardId = 'explore';
 
 export interface SettingsSwitchProps {
@@ -17,6 +19,8 @@ export interface SettingsSwitchProps {
     rightContent?: React.ReactNode;
 }
 
+export type NavmeshMovementMode = 'wheelchair' | 'walking';
+
 export interface CUControlsProps {
     isVisible: boolean;
     isViewer: boolean;
@@ -25,9 +29,14 @@ export interface CUControlsProps {
     onOpenAssistantChat?: () => void;
     hidePeopleGroupsButton?: boolean;
     hideHamburgerButton?: boolean;
+    hideMovementModeButton?: boolean;
     embeddedInSeatRoute?: boolean;
     onSendToAI?: (text: string) => void;
     lastAIResponseText?: string;
     lastAIResponseIsError?: boolean;
     aiTyping?: boolean;
+    /** NavMesh agent mode from Kit (`navmeshModeStatus`); omit to hide movement UI */
+    navmeshMode?: NavmeshMovementMode;
+    navmeshBaking?: boolean;
+    onNavmeshModeChange?: (mode: NavmeshMovementMode) => void;
 }

@@ -172,6 +172,17 @@ class UsdEditExtension(omni.ext.IExt):
                 if "error" not in result:
                     dispatch_to_events2("usdEditMarkerSelected", result)
 
+            def _on_nudge_marker_rotate(evt):
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                result = self._marker_svc.nudge_marker_rotate(
+                    float(payload.get("dx", 0)),
+                    float(payload.get("dy", 0)),
+                    float(payload.get("dz", 0)),
+                    edit_original=bool(payload.get("editOriginal", False)),
+                )
+                if "error" not in result:
+                    dispatch_to_events2("usdEditMarkerSelected", result)
+
             def _on_remove_marker(evt):
                 result = self._marker_svc.remove_marker()
                 if "error" not in result:
@@ -235,6 +246,7 @@ class UsdEditExtension(omni.ext.IExt):
             _observe("usdEdit.armMarkerPlacement", _on_arm_marker_placement)
             _observe("usdEdit.showMarkers", _on_show_markers)
             _observe("usdEdit.nudgeMarkerTranslate", _on_nudge_marker_translate)
+            _observe("usdEdit.nudgeMarkerRotate", _on_nudge_marker_rotate)
             _observe("usdEdit.removeMarker", _on_remove_marker)
             _observe("usdEdit.exitMarkerMode", _on_exit_marker_mode)
             _observe("usdEdit.save", _on_save)
