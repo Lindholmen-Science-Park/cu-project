@@ -101,7 +101,15 @@
     "timeTick12": "12h00",
     "timeTick16": "16h00",
     "timeTick19": "19h00",
-    "timeTick00": "00h00"
+    "timeTick00": "00h00",
+    "exploringMode": "Exploring mode",
+    "wheelchairModeLine1": "Wheelchair",
+    "wheelchairModeLine2": "mode",
+    "walkingModeLine1": "Walking",
+    "walkingModeLine2": "mode",
+    "ariaWheelchairMode": "Wheelchair mode",
+    "ariaWalkingMode": "Walking mode",
+    "navmeshRebakingHint": "Navigation mesh is updating, please wait"
   },
   "streaming": {
     "spectatorMode": "Spectator Mode",

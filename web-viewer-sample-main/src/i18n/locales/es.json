@@ -101,7 +101,15 @@
     "timeTick12": "12h00",
     "timeTick16": "16h00",
     "timeTick19": "19h00",
-    "timeTick00": "00h00"
+    "timeTick00": "00h00",
+    "exploringMode": "Modo de exploración",
+    "wheelchairModeLine1": "Silla",
+    "wheelchairModeLine2": "de ruedas",
+    "walkingModeLine1": "Caminando",
+    "walkingModeLine2": "modo",
+    "ariaWheelchairMode": "Modo silla de ruedas",
+    "ariaWalkingMode": "Modo a pie",
+    "navmeshRebakingHint": "La malla de navegación se está actualizando, espere"
   },
   "streaming": {
     "spectatorMode": "Modo espectador",

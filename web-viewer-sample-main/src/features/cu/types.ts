@@ -33,14 +33,12 @@ export interface CUControlsProps {
     onOpenAssistantChat?: () => void;
     hidePeopleGroupsButton?: boolean;
     hideHamburgerButton?: boolean;
-    hideMovementModeButton?: boolean;
     embeddedInSeatRoute?: boolean;
     onSendToAI?: (text: string) => void;
     lastAIResponseText?: string;
     lastAIResponseIsError?: boolean;
     aiTyping?: boolean;
-    /** NavMesh agent mode from Kit (`navmeshModeStatus`); omit to hide movement UI */
-    navmeshMode?: NavmeshMovementMode;
-    navmeshBaking?: boolean;
-    onNavmeshModeChange?: (mode: NavmeshMovementMode) => void;
+    navmeshMode: NavmeshMovementMode;
+    navmeshBaking: boolean;
+    onNavmeshModeChange: (mode: NavmeshMovementMode) => void;
 }

@@ -101,7 +101,15 @@
     "timeTick12": "12h00",
     "timeTick16": "16h00",
     "timeTick19": "19h00",
-    "timeTick00": "00h00"
+    "timeTick00": "00h00",
+    "exploringMode": "Utforskningsläge",
+    "wheelchairModeLine1": "Rullstol",
+    "wheelchairModeLine2": "läge",
+    "walkingModeLine1": "Gång",
+    "walkingModeLine2": "läge",
+    "ariaWheelchairMode": "Rullstolsläge",
+    "ariaWalkingMode": "Gångläge",
+    "navmeshRebakingHint": "Navigeringsnätet uppdateras, vänta"
   },
   "streaming": {
     "spectatorMode": "Åskådarläge",

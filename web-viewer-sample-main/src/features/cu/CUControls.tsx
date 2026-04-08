@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppMode } from '../../context/AppModeContext';
-import { CUControlsProps, NavmeshMovementMode } from './types';
+import { CUControlsProps } from './types';
 import SettingsPanel from './controls/SettingsPanel';
 import PeoplePanel from './controls/PeoplePanel';
 import ControlsMenu from './controls/ControlsMenu';
@@ -17,33 +17,6 @@ const PeopleIcon: React.FC = () => (
     </svg>
 );
 
-const WalkingPersonGlyph: React.FC<{ className?: string }> = ({ className }) => (
-    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden preserveAspectRatio="xMidYMid meet">
-        <circle cx="12" cy="5.5" r="2.2" stroke="currentColor" strokeWidth="1.4" />
-        <path
-            d="M12 8v3.5l-2.5 6M12 11.5l2.2 5.8M9.5 14L8 19.5M14.5 14l1.5 5.5"
-            stroke="currentColor"
-            strokeWidth="1.4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-        />
-    </svg>
-);
-
-const WheelchairGlyph: React.FC<{ className?: string }> = ({ className }) => (
-    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden preserveAspectRatio="xMidYMid meet">
-        <circle cx="9" cy="6.5" r="2" stroke="currentColor" strokeWidth="1.4" />
-        <path
-            d="M10.5 8.5l2 3.5h4.5M7 19.5a4 4 0 108.2-3.2M17 17.5h-3.5"
-            stroke="currentColor"
-            strokeWidth="1.4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-        />
-        <circle cx="17" cy="17.5" r="2.5" stroke="currentColor" strokeWidth="1.4" />
-    </svg>
-);
-
 const CUControls: React.FC<CUControlsProps> = ({
     isVisible,
     isViewer,
@@ -52,24 +25,20 @@ const CUControls: React.FC<CUControlsProps> = ({
     onOpenAssistantChat,
     hidePeopleGroupsButton = false,
     hideHamburgerButton = false,
-    hideMovementModeButton = false,
     embeddedInSeatRoute = false,
     onSendToAI,
     lastAIResponseText,
     lastAIResponseIsError = false,
     aiTyping = false,
-    navmeshMode = 'walking',
-    navmeshBaking = false,
+    navmeshMode,
+    navmeshBaking,
     onNavmeshModeChange,
 }) => {
     const { t } = useTranslation();
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isPeopleOpen, setIsPeopleOpen] = useState(false);
     const [isSettingsPanelOpen, setIsSettingsPanelOpen] = useState(false);
-    const [movementMenuOpen, setMovementMenuOpen] = useState(false);
     const { setMode } = useAppMode();
-
-    const showMovementUi = !hideMovementModeButton && typeof onNavmeshModeChange === 'function';
 
     useEffect(() => {
         if (typeof window === 'undefined') return;
@@ -77,13 +46,11 @@ const CUControls: React.FC<CUControlsProps> = ({
             setIsMenuOpen((prev) => !prev);
             setIsPeopleOpen(false);
             setIsSettingsPanelOpen(false);
-            setMovementMenuOpen(false);
         };
         const onReopen = () => {
             setIsMenuOpen(false);
             setIsPeopleOpen(false);
             setIsSettingsPanelOpen(false);
-            setMovementMenuOpen(false);
             requestAnimationFrame(() => setIsMenuOpen(true));
         };
         window.addEventListener('cu-controls-toggle-menu', onToggle);
@@ -91,7 +58,6 @@ const CUControls: React.FC<CUControlsProps> = ({
         const onOpenWorldSettings = () => {
             setIsSettingsPanelOpen(false);
             setIsMenuOpen(false);
-            setMovementMenuOpen(false);
             setIsPeopleOpen(true);
         };
         window.addEventListener('cu-open-3d-world-settings', onOpenWorldSettings);
@@ -108,20 +74,11 @@ const CUControls: React.FC<CUControlsProps> = ({
         setIsMenuOpen((prev) => !prev);
         if (isPeopleOpen) setIsPeopleOpen(false);
         setIsSettingsPanelOpen(false);
-        setMovementMenuOpen(false);
     };
 
     const togglePeople = () => {
         setIsPeopleOpen((prev) => !prev);
         if (isMenuOpen) setIsMenuOpen(false);
-        setIsSettingsPanelOpen(false);
-        setMovementMenuOpen(false);
-    };
-
-    const toggleMovementMenu = () => {
-        setMovementMenuOpen((prev) => !prev);
-        setIsMenuOpen(false);
-        setIsPeopleOpen(false);
         setIsSettingsPanelOpen(false);
     };
 
@@ -131,7 +88,6 @@ const CUControls: React.FC<CUControlsProps> = ({
         setIsPeopleOpen(false);
         setIsSettingsPanelOpen(true);
         setIsMenuOpen(false);
-        setMovementMenuOpen(false);
     };
 
     const closeSettingsPanel = () => setIsSettingsPanelOpen(false);
@@ -139,7 +95,6 @@ const CUControls: React.FC<CUControlsProps> = ({
     const closeSettingsAndOpenControlsMenu = () => {
         setIsSettingsPanelOpen(false);
         setIsPeopleOpen(false);
-        setMovementMenuOpen(false);
         setIsMenuOpen(true);
     };
 
@@ -147,13 +102,7 @@ const CUControls: React.FC<CUControlsProps> = ({
         setIsMenuOpen(false);
         setIsPeopleOpen(false);
         setIsSettingsPanelOpen(false);
-        setMovementMenuOpen(false);
         setMode('dev');
-    };
-
-    const pickMovementMode = (mode: NavmeshMovementMode) => {
-        if (navmeshBaking) return;
-        onNavmeshModeChange?.(mode);
     };
 
     return (
@@ -182,78 +131,13 @@ const CUControls: React.FC<CUControlsProps> = ({
                 </button>
             )}
 
-            {showMovementUi && (
-                <div className="cu-movement-mode-wrap">
-                    {movementMenuOpen && (
-                        <div
-                            className="cu-movement-mode-pill"
-                            role="group"
-                            aria-label={t('controls.movementMode')}
-                            id="cu-movement-mode-popover"
-                        >
-                            <button
-                                type="button"
-                                className={`cu-movement-mode-option${navmeshMode === 'wheelchair' ? ' cu-movement-mode-option--active' : ''}`}
-                                onClick={() => pickMovementMode('wheelchair')}
-                                disabled={navmeshBaking}
-                                aria-pressed={navmeshMode === 'wheelchair'}
-                            >
-                                <WheelchairGlyph className="cu-movement-mode-option-icon" />
-                                <span className="cu-movement-mode-option-label">{t('seat.wheelchair')}</span>
-                            </button>
-                            <button
-                                type="button"
-                                className={`cu-movement-mode-option${navmeshMode === 'walking' ? ' cu-movement-mode-option--active' : ''}`}
-                                onClick={() => pickMovementMode('walking')}
-                                disabled={navmeshBaking}
-                                aria-pressed={navmeshMode === 'walking'}
-                            >
-                                <WalkingPersonGlyph className="cu-movement-mode-option-icon" />
-                                <span className="cu-movement-mode-option-label">{t('controls.walkingMode')}</span>
-                            </button>
-                            <button
-                                type="button"
-                                className="cu-movement-mode-close"
-                                onClick={() => setMovementMenuOpen(false)}
-                                aria-label={t('controls.closeMovementMenu')}
-                            >
-                                <svg
-                                    className="cu-movement-mode-close-svg"
-                                    width="14"
-                                    height="14"
-                                    viewBox="0 0 14 14"
-                                    fill="none"
-                                    aria-hidden
-                                >
-                                    <path
-                                        d="M3 3l8 8M11 3l-8 8"
-                                        stroke="currentColor"
-                                        strokeWidth="1.35"
-                                        strokeLinecap="round"
-                                    />
-                                </svg>
-                            </button>
-                        </div>
-                    )}
-                    <button
-                        type="button"
-                        className={`cu-movement-mode-trigger ${movementMenuOpen || navmeshMode === 'walking' ? 'cu-movement-mode-trigger--lavender' : ''}`}
-                        onClick={toggleMovementMenu}
-                        title={t('controls.movementMode')}
-                        aria-expanded={movementMenuOpen}
-                        aria-controls="cu-movement-mode-popover"
-                    >
-                        {navmeshMode === 'wheelchair' ? (
-                            <WheelchairGlyph className="cu-movement-mode-trigger-icon" />
-                        ) : (
-                            <WalkingPersonGlyph className="cu-movement-mode-trigger-icon" />
-                        )}
-                    </button>
-                </div>
-            )}
-
             {!hidePeopleGroupsButton && isPeopleOpen && (
-                <PeoplePanel onClose={() => setIsPeopleOpen(false)} />
+                <PeoplePanel
+                    onClose={() => setIsPeopleOpen(false)}
+                    navmeshMode={navmeshMode}
+                    navmeshBaking={navmeshBaking}
+                    onNavmeshModeChange={onNavmeshModeChange}
+                />
             )}
 
             {isMenuOpen && (
