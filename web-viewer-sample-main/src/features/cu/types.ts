@@ -6,6 +6,8 @@ export type SettingsLanguageId = 'english' | 'french' | 'castellano' | 'svenska'
 
 export type WeatherOption = 'sun' | 'rain' | 'fog';
 
+export type SeasonOption = 'summer' | 'spring' | 'autumn' | 'winter';
+
 export type ControlsMenuCardId = 'explore';
 
 export interface SettingsSwitchProps {

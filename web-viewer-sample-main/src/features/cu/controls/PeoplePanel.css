@@ -47,12 +47,12 @@
     gap: 16px;
 }
 
-/* Panel + card — 358px column, padding 16, gap 24; glass fill + blur */
+/* Panel + card — 3D world settings; glass fill + blur */
 .cu-people-panel.cu-people-card {
     position: relative;
     display: flex;
     box-sizing: border-box;
-    width: 358px;
+    width: 380px;
     max-width: var(--page-max-width-gutter);
     padding: 16px;
     flex-direction: column;
@@ -61,11 +61,52 @@
     gap: 24px;
     border-radius: 24px;
     border: 1px solid rgba(33, 23, 64, 0.3);
-    background: rgba(234, 231, 229, 0.8);
+    background: rgba(255, 255, 255, 0.72);
     box-shadow: 0 3px 7px 0 rgba(0, 0, 0, 0.15);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
     color: var(--theme-text, #351a84);
+}
+
+.cu-world-settings-header {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+}
+
+.cu-world-settings-title {
+    margin: 0;
+    flex: 1 1 auto;
+    min-width: 0;
+    color: var(--Dark-Purple, #351a84);
+    font-family: Lexend, sans-serif;
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+}
+
+.cu-people-close-btn--round {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid rgba(53, 26, 132, 0.35);
+    background: rgba(255, 255, 255, 0.85);
+    box-shadow: 0 2px 6px rgba(33, 23, 64, 0.08);
+}
+
+.cu-people-close-btn--round .cu-people-close-x {
+    color: var(--Dark-Purple, #351a84);
+    font-size: 26px;
+    font-weight: 300;
 }
 
 /* Seat route embed: compact button row at bottom of route card */
@@ -83,36 +124,27 @@
     box-sizing: border-box;
 }
 
-/* Row: weather box (grows) + close */
-.cu-weather-header-row {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 12px;
-    width: 100%;
-}
-
-/* Two levels: 1) header row (Weather + X), 2) Time of the day */
+/* Two levels: title row, Weather / Seasons cards, Time of the day */
 .cu-weather-container {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 24px;
+    gap: 16px;
     width: 100%;
 }
 
-/* Weather: label + 3 round icon buttons */
-.cu-weather-box {
+/* Weather & Seasons: same full width + fixed height so both cards match */
+.cu-weather-box,
+.cu-seasons-box {
     display: flex;
     box-sizing: border-box;
-    min-height: 60px;
-    height: auto;
-    padding: 8px 16px 8px 14px;
-    flex: 1 1 0;
+    align-self: stretch;
+    width: 100%;
     min-width: 0;
-    max-width: 100%;
-    width: auto;
+    min-height: 64px;
+    height: 64px;
+    padding: 8px 16px 8px 14px;
+    flex: none;
     flex-direction: row;
     flex-wrap: nowrap;
     justify-content: flex-start;
@@ -125,7 +157,8 @@
 }
 
 /* Weather left, icons grouped right (space grows to right) */
-.cu-weather-box .cu-weather-label {
+.cu-weather-box .cu-weather-label,
+.cu-seasons-box .cu-weather-label {
     flex-shrink: 0;
     white-space: nowrap;
     display: inline-flex;
@@ -309,8 +342,8 @@
     align-items: center;
     justify-content: space-between;
     box-sizing: border-box;
-    width: 254px;
-    max-width: 100%;
+    width: 100%;
+    max-width: min(280px, 100%);
     margin-inline: auto;
     padding: 0;
     user-select: none;
@@ -356,6 +389,39 @@
     flex-shrink: 0;
     width: 20px;
     height: 20px;
+}
+
+/* Seasons: four buttons share row space; icons scale inside circle (avoid % min() on SVG — unreliable) */
+.cu-seasons-icons {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    justify-content: flex-end;
+    align-items: center;
+    gap: clamp(2px, 1.5vw, 8px);
+}
+
+.cu-seasons-icons .cu-weather-btn {
+    flex: 1 1 0;
+    flex-shrink: 1;
+    min-width: 20px;
+    max-width: 36px;
+    min-height: 20px;
+    max-height: 36px;
+    width: auto;
+    height: auto;
+    aspect-ratio: 1;
+    padding: 3px;
+    box-sizing: border-box;
+}
+
+.cu-seasons-icons .cu-weather-btn .cu-weather-btn-icon {
+    flex-shrink: 0;
+    display: block;
+    min-width: 0;
+    width: min(18px, 100%);
+    height: min(18px, 100%);
+    margin: auto;
 }
 
 .cu-weather-btn:hover {

@@ -61,6 +61,7 @@
     "findQuietArea": "Encontrar la zona tranquila más cercana"
   },
   "people": {
+    "worldSettingsTitle": "Ajustes del mundo 3D",
     "weather": "Clima",
     "sun": "Sol",
     "weatherSun": "Clima: Sol",
@@ -68,9 +69,23 @@
     "weatherRain": "Clima: Lluvia",
     "fog": "Niebla",
     "weatherFog": "Clima: Niebla",
+    "seasons": "Estaciones",
+    "seasonSummer": "Verano",
+    "seasonSpring": "Primavera",
+    "seasonAutumn": "Otoño",
+    "seasonWinter": "Invierno",
+    "seasonAriaSummer": "Estación: verano",
+    "seasonAriaSpring": "Estación: primavera",
+    "seasonAriaAutumn": "Estación: otoño",
+    "seasonAriaWinter": "Estación: invierno",
     "closePanel": "Cerrar panel",
     "timeOfDay": "Hora del día",
-    "timeOfDayAria": "Hora del día"
+    "timeOfDayAria": "Hora del día",
+    "timeTick08": "08h00",
+    "timeTick12": "12h00",
+    "timeTick16": "16h00",
+    "timeTick19": "19h00",
+    "timeTick00": "00h00"
   },
   "streaming": {
     "spectatorMode": "Modo espectador",
