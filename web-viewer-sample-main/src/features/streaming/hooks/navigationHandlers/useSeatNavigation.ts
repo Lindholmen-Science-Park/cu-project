@@ -2,6 +2,7 @@ import { useState, useCallback, useRef } from 'react';
 import { sendMessage } from '../../messaging';
 import type { RouteMeasure } from '../../types';
 import { SeatQuery } from '../../widgets/SeatNavigateWidget';
+import { beginViewTransition } from '../../viewTransition';
 
 export function useSeatNavigation(
     setRouteMeasureByRouteId: React.Dispatch<React.SetStateAction<Record<string, RouteMeasure>>>,
@@ -105,8 +106,19 @@ export function useSeatNavigation(
             setActiveSeatRouteId(null);
             lastSeatPositionRef.current = null;
         }
-        try { sendMessage('seatTeleport', { section: query.section, row: query.row, seat: query.seat }); } catch {}
-        console.log(`Seat teleport request sent: ${query.section}-${query.row}-${query.seat}`);
+        const seatPayload = { section: query.section, row: query.row, seat: query.seat };
+        beginViewTransition({
+            target: 'firstPerson',
+            message: 'Teleporting\u2026',
+            onFadeOutComplete: () => {
+                try {
+                    sendMessage('seatTeleport', seatPayload);
+                } catch {
+                    /* stream channel */
+                }
+                console.log(`Seat teleport request sent: ${query.section}-${query.row}-${query.seat}`);
+            },
+        });
     }, [activeSeatRouteId, movingToSeatId]);
 
     const handleRefreshSeatRouteMeasure = useCallback(() => {

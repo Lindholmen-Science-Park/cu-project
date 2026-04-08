@@ -28,7 +28,20 @@
     "dark": "Oscuro",
     "light": "Claro",
     "about": "Acerca de",
-    "version": "Versión"
+    "version": "Versión",
+    "tabGeneral": "General",
+    "tabPreferences": "Preferencias",
+    "tabWorld3d": "Mundo 3D",
+    "visualSettings": "Ajustes visuales",
+    "audioSettings": "Ajustes de audio",
+    "textSize": "Tamaño",
+    "fullScreenNarration": "Narración a pantalla completa",
+    "narrateTextByDefault": "Narrar texto por defecto",
+    "playSound": "Reproducir sonido",
+    "environmentSounds": "Sonidos del entorno",
+    "preferencesPlaceholder": "Habrá más opciones de preferencias en una próxima actualización.",
+    "world3dDescription": "Abre Personas / Grupos para densidad de multitud, grupos y otras opciones del mundo.",
+    "openWorldSettings": "Abrir ajustes del mundo"
   },
   "controls": {
     "openControls": "Abrir controles",
@@ -53,7 +66,10 @@
     "assistant": "Asistente",
     "continueConversation": "¿Continuamos nuestra conversación?",
     "openChatWithAssistant": "Abrir chat con el asistente",
-    "openChat": "Abrir chat"
+    "openChat": "Abrir chat",
+    "movementMode": "Modo de movimiento",
+    "walkingMode": "Caminar",
+    "closeMovementMenu": "Cerrar menú de movimiento"
   },
   "search": {
     "findSeat": "Encontrar mi asiento",
@@ -85,7 +101,15 @@
     "timeTick12": "12h00",
     "timeTick16": "16h00",
     "timeTick19": "19h00",
-    "timeTick00": "00h00"
+    "timeTick00": "00h00",
+    "exploringMode": "Modo de exploración",
+    "wheelchairModeLine1": "Silla",
+    "wheelchairModeLine2": "de ruedas",
+    "walkingModeLine1": "Caminando",
+    "walkingModeLine2": "modo",
+    "ariaWheelchairMode": "Modo silla de ruedas",
+    "ariaWalkingMode": "Modo a pie",
+    "navmeshRebakingHint": "La malla de navegación se está actualizando, espere"
   },
   "streaming": {
     "spectatorMode": "Modo espectador",
@@ -124,7 +148,7 @@
     "seatLabel": "Asiento",
     "sectionPlaceholder": "ej: L",
     "rowPlaceholder": "ej: 8",
-    "seatPlaceholderWheelchair": "ej: R1",
+    "seatPlaceholderWheelchair": "ej: 1",
     "seatPlaceholder": "ej: 14",
     "getDirections": "Obtener indicaciones",
     "teleportTitle": "Teletransportarse directamente a este asiento",

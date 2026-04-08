@@ -23,7 +23,7 @@ Instant teleport to any point of interest — seats, exits, restrooms, or future
 | **Seat teleport** | `seatTeleport` | `seat_lookup.json` (seat ID → world coords) | `SeatNavigateWidget` |
 | **POI teleport** | `poiTeleport` | USD stage prim transform (`ComputeLocalToWorldTransform`) | `PoiRoutesWidget` (exits, restrooms, quiet zones, any Xform-based POI) |
 
-Both ultimately call `TeleportService.teleport_to_coordinates(x, y, z)`.
+Both call `TeleportService.teleport_to_coordinates(...)`. **Seat** teleports may pass **`camera_local_yaw_deg=`** so the player spawns already facing the bowl center; **POI** teleports still use position-only `(x, y, z)` unless extended later.
 
 ## Architecture overview
 
@@ -36,8 +36,9 @@ Seat path:
                                        })
                                                  │ (after fade-out)
                                        [Kit: _on_seat_teleport]
-                                         seat_lookup → position
-                                         TeleportService.teleport_to_coordinates()
+                                         seat_lookup → position + optional yaw toward bbox center
+                                         TeleportService.teleport_to_coordinates(..., camera_local_yaw_deg=?)
+                                         dispatch younite.player.immediateViewAngles (sync input)
                                                  │
                                          dispatch('seatTeleportResult')
                                          dispatch('viewTransitionReady')
@@ -68,9 +69,16 @@ POI path (generic — exits, restrooms, quiet zones, future types):
 
 **File**: `stage_core_extension/services/kit_services/teleport_service.py`
 
-Sets the player's USD Xform translate op directly (no CCT dependency). Optionally syncs the PhysX CCT position if available, and calls the movement controller reset callback.
+**Signature**: `teleport_to_coordinates(x, y, z, *, camera_local_yaw_deg=None)`.
 
-The same singleton instance is used by camera switching (`teleport_to_spawn_point`) and direct teleport (`teleport_to_coordinates`). Accessed from other extensions via `teleport_registry.get_teleport_service()`.
+Sets the player's USD translate op and optionally syncs the PhysX CCT. If **`camera_local_yaw_deg`** is set (first-person **camera-local** yaw, degrees — matches `RotateXYZ` pitch/yaw order on `first_person_camera`):
+
+1. After position (and optional `movement_controller_reset_callback`), writes **`first_person_camera`** `RotateXYZ` to `(0, yaw, 0)`.
+2. Dispatches **`younite.player.immediateViewAngles`** `{ yaw, pitch: 0 }`.
+
+**Player core** (`extension.py`) observes that event: **`NavigationOrchestratorService.stop_face_turn_if_active()`** then **`PlayerInputController.set_view_angles`**, so internal yaw matches USD and no smooth-turn fights the teleport.
+
+The same singleton is used by camera switching and direct teleports. Access via `teleport_registry.get_teleport_service()`.
 
 ## Seat teleport (Kit backend)
 
@@ -81,9 +89,10 @@ The same singleton instance is used by camera switching (`teleport_to_spawn_poin
 Flow:
 1. Looks up seat position via `seat_lookup.get_seat_position(seatNumber)`
 2. Checks availability via `is_seat_available(seatNumber)`
-3. Calls `TeleportService.teleport_to_coordinates(x, y, z)`
-4. On success: stops active `seat_nav` route, unhighlights seat
-5. Dispatches `seatTeleportResult` + `viewTransitionReady`
+3. Optionally computes **`camera_local_yaw_deg`** toward `get_seat_positions_bbox_center_xz()` via **`camera_local_yaw_to_face_world_xz`** (player prim + seat XZ + center XZ)
+4. Calls `TeleportService.teleport_to_coordinates(x, y, z, camera_local_yaw_deg=...)` or position-only if yaw cannot be computed
+5. On success: stops active `seat_nav` route, unhighlights seat
+6. Dispatches `seatTeleportResult` + async settle → `viewTransitionReady`
 
 Seats use a separate event because their positions come from a lookup JSON (`seats_lookup.json`), not from a scene prim.
 
@@ -107,9 +116,9 @@ This handler is type-agnostic — works for any Xform prim (exits, restrooms, ki
 
 **File**: `widgets/SeatNavigateWidget.tsx`
 
-"Take Me There" button appears below the seat input row. It reads directly from the input field — no route calculation needed. Sends `seatTeleport` with the seat number. Independent from the "Go" button (which calculates a NavMesh route).
+"Take Me There" appears below the seat inputs. It uses the same **`SeatQuery`** as Get directions (`buildQuery()`): structured `{ section, row, seat }` — in wheelchair mode `seat` includes the internal **`R` + digits** prefix for lookup. No route calculation needed. Sends `seatTeleport` after the view-transition fade-out. Independent from Get directions (NavMesh route).
 
-**Props**: `onSeatTeleport?: (seatNumber: string) => void`
+**Props**: `onSeatTeleport?: (query: SeatQuery) => void` — see `.cursor/rules/topics/seat-navigation.mdc` for input limits and WC behaviour.
 
 ### PoiRoutesWidget (shared list component)
 
@@ -127,14 +136,16 @@ Widgets that use `PoiRoutesWidget` and inherit teleport:
 - `QuietZoneWidget` — passes `onTeleport` through; also sets `hideUnreachable={accessibilityMode === 'wheelchair'}`
 - Future POI widgets — just pass `onTeleport` to get teleport for free
 
-### useNavigationHandlers
+### Navigation hooks (where teleports are sent)
 
-| Handler | Sends | Purpose |
-|---|---|---|
-| `handleSeatTeleport(seatNumber)` | `seatTeleport` | Seat-specific (lookup-based) |
-| `handlePoiTeleport(primPath)` | `poiTeleport` | Generic (prim-path-based) |
+| Handler | Module | Sends | Purpose |
+|---|---|---|---|
+| `handleSeatTeleport(SeatQuery)` | **`useSeatNavigation.ts`** | `seatTeleport` (inside `beginViewTransition` `onFadeOutComplete`) | Seat lookup-based teleport + fade |
+| `handlePoiTeleport(primPath)` | **`useNavmeshCore.ts`** | `poiTeleport` (same transition pattern) | Generic prim-path teleport + fade |
 
-Both wrap the Kit command in `beginViewTransition({ onFadeOutComplete })` — the message is only sent once the overlay is fully black. The fade-in is triggered by `viewTransitionReady`.
+Both wrap the Kit command in **`beginViewTransition({ onFadeOutComplete })`** — the message is sent once the overlay is fully black. Fade-in is driven by **`viewTransitionReady`**.
+
+**Seat arrival celebration** (`helpers.ts`): **`scheduleSeatArrivalCelebration(ctx, { skipFaceTowardCenter: true })`** on **`seatTeleportResult`** so Kit-applied spawn yaw is not followed by a second smooth turn from **`playerFaceStadiumCenter`**. Walk arrivals omit the flag → **`playerFaceStadiumCenter`** → navmesh bridge → **`playerFaceWorldXZ`**. Details: `.cursor/rules/topics/seat-navigation.mdc`.
 
 ### useCustomEventHandler
 
@@ -159,17 +170,23 @@ For a non-prim-based POI (like seats, which use a lookup JSON), add a dedicated 
 
 | Event | Direction | Payload | Purpose |
 |---|---|---|---|
-| `seatTeleport` | Web → Kit | `{ seatNumber }` | Teleport to seat (lookup-based) |
+| `seatTeleport` | Web → Kit | `{ section, row, seat }` (or legacy `seatNumber`) | Teleport to seat (lookup-based) |
 | `seatTeleportResult` | Kit → Web | `{ seatNumber, success, position?, error? }` | Result payload |
 | `poiTeleport` | Web → Kit | `{ primPath }` | Teleport to any Xform prim |
 | `poiTeleportResult` | Kit → Web | `{ primPath, success, error? }` | Result payload |
 | `viewTransitionReady` | Kit → Web | `{ result }` | Unified fade-in trigger (dispatched after result events) |
+| `playerFaceStadiumCenter` | Web → Kit | `{}` | Seat walk celebration → navmesh bridges to `playerFaceWorldXZ` |
+| `playerFaceWorldXZ` | Kit internal | `{ x, z }` | Smooth yaw toward world point (orchestrator) |
+| `younite.player.immediateViewAngles` | Kit internal | `{ yaw, pitch }` | Sync input after `teleport_to_coordinates` sets camera yaw |
 
 ## Key files
 
 | File | Role |
 |---|---|
-| `teleport_service.py` | `teleport_to_coordinates()` — position-only player repositioning |
+| `teleport_service.py` | `teleport_to_coordinates(..., camera_local_yaw_deg=)` — position + optional spawn yaw |
+| `seat_lookup.py` | Bbox center XZ + `camera_local_yaw_to_face_world_xz` for seat teleport facing |
+| `player_core/extension.py` | Subscribes to `younite.player.immediateViewAngles` |
+| `navigation_orchestrator_service.py` | `face_toward_world_xz`, `playerFaceWorldXZ`, `stop_face_turn_if_active` |
 | `teleport_registry.py` | Singleton access for other extensions |
 | `navmesh_route_extension/extension.py` | `_on_seat_teleport`, `_on_poi_teleport` handlers |
 | `SeatNavigateWidget.tsx` | "Take Me There" button for seats |
@@ -177,7 +194,8 @@ For a non-prim-based POI (like seats, which use a lookup JSON), add a dedicated 
 | `ExitsWidget.tsx` | Passes `onTeleport` through to `PoiRoutesWidget` |
 | `RestroomWidget.tsx` | Passes `onTeleport` through to `PoiRoutesWidget` |
 | `QuietZoneWidget.tsx` | Passes `onTeleport` through to `PoiRoutesWidget`; sets `hideUnreachable` in wheelchair mode |
-| `useNavigationHandlers.ts` | `handleSeatTeleport`, `handlePoiTeleport` |
+| `useSeatNavigation.ts` | `handleSeatTeleport` |
+| `useNavmeshCore.ts` | `handlePoiTeleport` |
 | `useCustomEventHandler.ts` | `viewTransitionReady`, `seatTeleportResult`, `poiTeleportResult` handlers |
 
 ## Related

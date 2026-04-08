@@ -45,7 +45,9 @@ interface SeatQuery {
 }
 ```
 
-**Wheelchair mode**: When the accessibility mode is set to `wheelchair`, the Row input is hidden and `row` is automatically set to `"WC"`. Only Section and Seat need to be filled. The Seat input switches from numeric-only (`inputMode="numeric"`, digits-only filter) to text input (`inputMode="text"`, alphanumeric) so wheelchair seat numbers like `"R1"` can be entered. Placeholder changes to `"ex: R1"`.
+**Section input**: One letter only (Unicode letter class, `maxLength={1}`). Longer pasted values are truncated client-side; initial draft is normalized on load.
+
+**Wheelchair mode**: When the accessibility mode is set to `wheelchair`, the Row input is hidden and `row` is automatically set to `"WC"`. Only Section and Seat need to be filled. The Seat field is **digits-only** in the UI (same as walking seat/row — ticket shows the number only). The widget prepends **`R`** when building `SeatQuery.seat` for messaging (e.g. user types `1` → payload `seat: "R1"` → Kit id `C-WC-R1`). `activeSeatRouteId` / form-dismiss matching use the full id including `R`. Placeholder copy uses a numeric example (e.g. `"ex: 1"`). Legacy drafts or pasted values like `R1` are normalized to digits in state when entering wheelchair mode.
 
 The backend's `_resolve_seat_number(payload)` helper builds the seat ID string (`"Section-Row-Seat"`) from the structured fields. It also supports legacy `seatNumber` string payloads for backward compatibility.
 
@@ -223,9 +225,11 @@ When any route calculation fails (the async NavMesh path query returns no result
 ### Key module: `seat_lookup.py`
 - `get_seat_position(seat_number) → tuple | None`
 - `is_seat_available(seat_number) → bool | None`
+- `get_seat_positions_bbox_center_xz() → tuple | None` — axis-aligned bbox center of all seat positions in **XZ** (cached; cleared on `reload()`). Used as “bowl / stadium plan center” for facing.
+- `camera_local_yaw_to_face_world_xz(player_prim, observer_x, observer_z, target_x, target_z) → float | None` — camera-local yaw (deg) to look from a world XZ point toward a target XZ point; same convention as `NavigationOrchestratorService.face_toward_world_xz` (`atan2` + player root yaw).
 - `get_available_variants() → dict`
 - `set_active_variant(name)` / `get_active_variant()`
-- `reload()` — called on shutdown to reset state.
+- `reload()` — called on shutdown to reset state (also clears bbox cache).
 
 ### Route measurement integration
 The `seat_nav` route goes through `set_route_for_id()` which creates a `_RouteInstance`. Since `routeId != "player"`, the `route_measure_service` computes distance and estimated time (base + crowd-adjusted) automatically. The measure is dispatched as `navmeshRouteMeasure` with `routeId: "seat_nav"`.
@@ -240,7 +244,7 @@ The `seat_nav` route goes through `set_route_for_id()` which creates a `_RouteIn
 
 **File**: `widgets/SeatNavigateWidget.tsx`
 
-The widget presents three labeled inputs: **Section**, **Row**, **Seat**. When the accessibility mode is `wheelchair`, the Row input is hidden and row defaults to `"WC"`.
+The widget presents **Section** (single letter), **Row**, **Seat** in walking mode; in **wheelchair** mode, Row is hidden and row defaults to `"WC"`, and Seat accepts digits only while the app sends `R` + digits to Kit.
 
 Two action buttons (both disabled until all fields are filled):
 - **Get directions** — calculates a NavMesh route (`seatNavigate` event)
@@ -312,9 +316,9 @@ The stream navigation overlay and arrival card display human-readable labels via
 | Key | Output |
 |---|---|
 | `"O-8-11"` | `"Section O, Row 8, Seat 11"` |
-| `"C-WC-R1"` | `"Section C, Seat R1"` |
+| `"C-WC-R1"` | `"Section C, Seat 1"` |
 
-Wheelchair rows (`row.toUpperCase() === 'WC'`) omit the "Row WC" segment since the wheelchair context is already implicit. The font uses `clamp(12px, 4.2vw, 17px)` with `white-space: nowrap` to stay on one line on narrow screens.
+Wheelchair rows (`row.toUpperCase() === 'WC'`) omit the "Row WC" segment since the wheelchair context is already implicit. For display, if the seat segment matches **`R` + digits** (internal lookup id, e.g. `R1`), only the **numeric** part is shown so the card matches ticket wording. Non-`R\d+` WC seat strings are shown unchanged. The font uses `clamp(12px, 4.2vw, 17px)` with `white-space: nowrap` to stay on one line on narrow screens.
 
 ### Arrival celebration overlay
 
@@ -327,6 +331,24 @@ When the player arrives at their seat (via auto-move, manual walk, or teleport),
 **Data flow**: Arrival handlers (`navigationHandlers.ts`, `seatHandlers.ts`) store the seat key in `seatArrivalLabel` via `setSeatArrivalLabel(prev)` _before_ clearing `activeSeatRouteId`. `StreamOnlyWindow` passes `seatArrivalLabel` and `onArrivalDismiss` to `AppStream`. The label is auto-cleared when `seatArrivalCelebrationVisible` goes false.
 
 **Dismiss**: The X button on the arrival card calls `dismissArrivalCelebration()` which clears both celebration and label immediately, cancelling the 5 s timer.
+
+### Face toward bowl center (walk / auto-move / manual arrival only)
+
+**Not** used for restroom, exit, or quiet-zone arrival — only **seat** arrival UX.
+
+When the celebration starts, `scheduleSeatArrivalCelebration()` in `hooks/eventHandlers/helpers.ts` sends **`playerFaceStadiumCenter`** (unless `skipFaceTowardCenter: true` — see **seat teleport** below).
+
+**Kit bridge** (`navmesh_route_extension/extension.py`): observes `playerFaceStadiumCenter`, reads `get_seat_positions_bbox_center_xz()`, dispatches **`playerFaceWorldXZ`** `{ x, z }`.
+
+**Player core** (`navigation_orchestrator_service.py`): observes `playerFaceWorldXZ`, calls **`face_toward_world_xz`** → same smooth rate-limited yaw as route facing (`_start_face_turn`, 200°/s). **`NavigationOrchestratorService.stop_face_turn_if_active()`** cancels an in-progress smooth turn when a synchronous teleport applies yaw.
+
+### Seat teleport: view fade + spawn facing (no post-teleport smooth turn)
+
+**Web** (`useSeatNavigation.ts`): `handleSeatTeleport` wraps **`beginViewTransition`** (same pattern as `handlePoiTeleport` in `useNavmeshCore.ts`): fade out → `onFadeOutComplete` sends `seatTeleport` → Kit → `viewTransitionReady` → fade in.
+
+**Kit** (`_on_seat_teleport`): Computes camera-local yaw toward the seating bbox center via `camera_local_yaw_to_face_world_xz` + `get_seat_positions_bbox_center_xz`. Calls **`TeleportService.teleport_to_coordinates(x, y, z, camera_local_yaw_deg=...)`** when yaw is valid; otherwise position-only. See `.cursor/rules/topics/poi-teleport.mdc` and `.cursor/rules/topics/camera-teleport.mdc`.
+
+**Web** (`seatHandlers.ts`): On successful `seatTeleportResult`, **`scheduleSeatArrivalCelebration(s, { skipFaceTowardCenter: true })`** so the celebration does **not** send `playerFaceStadiumCenter` (avoids double-rotation after Kit already set yaw).
 
 ### Wheelchair mode auto-revert
 
@@ -374,6 +396,9 @@ The seat widget includes **"Avoid crowds"** and **"Avoid noise"** toggle buttons
 | `seatLayoutChanged` | Kit → Web | `{ variant, success, variants[] }` | Variant switch result |
 | `navmeshRouteArrival` | Kit → Web | `{ routeId }` | Manual arrival — remaining polyline distance < 1 m |
 | `navmeshRouteError` | Kit → Web | `{ routeId, error }` | Route calculation failure (generic, any route) |
+| `playerFaceStadiumCenter` | Web → Kit | `{}` | Seat celebration only — bridge to `playerFaceWorldXZ` (not sent on teleport success) |
+| `playerFaceWorldXZ` | Kit internal | `{ x, z }` | Smooth yaw toward world XZ point (orchestrator) |
+| `younite.player.immediateViewAngles` | Kit internal | `{ yaw, pitch }` | Sync `PlayerInputController` after teleport sets camera yaw (see `poi-teleport.mdc`) |
 
 ## Key files
 
@@ -400,12 +425,16 @@ The seat widget includes **"Avoid crowds"** and **"Avoid noise"** toggle buttons
 | `navmesh_route_extension/services/kit_services/seat_highlight.py` | Session-layer prototype swap for per-seat highlighting |
 | `navmesh_route_extension/services/kit_services/route_measure_service.py` | Distance + estimated time calculation (shared with spot routes) |
 | **Player extension** | |
-| `navigation_orchestrator_service.py` | `_face_route_direction()` — smooth camera turn toward route on initial calculation (`_start_face_turn` / `_on_face_turn_update`, rate-limited at `FACE_TURN_RATE` deg/s) |
+| `navigation_orchestrator_service.py` | `_face_route_direction`, `face_toward_world_xz`, observes `playerFaceWorldXZ`; `stop_face_turn_if_active` |
 | **Web frontend** | |
-| `SeatNavigateWidget.tsx` | Section/Row/Seat inputs, Get directions + Teleport me there buttons, wheelchair mode, error display |
+| `SeatNavigateWidget.tsx` | Section (1 letter) / Row / Seat inputs; WC mode hides row, digits-only seat + `R` prefix on send; Get directions + Teleport; `SeatFormBody.tsx` |
+| `AppStream.tsx` | `formatSeatLabel` (WC + `R\d+` → show digits only); stream seat navigation overlay + arrival card labels |
 | `StreamOnlyWindow.tsx` | State, handlers, event routing for seat nav + auto-move + variant query |
 | `UIControls.tsx` | Floating move button, layout variant selector, route measure display |
-| `useNavigationHandlers.ts` | `handleSeatNavigate(SeatQuery)`, `handleSeatTeleport(SeatQuery)`, `handleSeatMoveStart/Stop` |
+| `useNavigationHandlers.ts` / `useSeatNavigation.ts` | `handleSeatNavigate`, `handleSeatMoveStart/Stop` in composed nav hook; **`handleSeatTeleport`** lives in `useSeatNavigation.ts` (view transition + `seatTeleport`) |
+| `hooks/eventHandlers/helpers.ts` | `scheduleSeatArrivalCelebration(ctx, options?)` — optional **`skipFaceTowardCenter`** for teleport |
+| `hooks/eventHandlers/seatHandlers.ts` | `seatTeleportResult` → celebration with **`skipFaceTowardCenter: true`** |
+| `viewTransition/*` | `beginViewTransition`, `useViewTransitionController` — seat teleport fade (see `camera-teleport.mdc`) |
 | `useCustomEventHandler.ts` | `seatNavigateResult`, `seatTeleportResult`, `viewTransitionReady`, `navmeshRouteError`, `navmeshRouteMeasure`, `navmeshRouteArrival` handlers |
 
 ## Related

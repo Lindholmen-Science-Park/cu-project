@@ -4,6 +4,13 @@ import searchChipToiletPng from './search-suggestion-icons/search-chip-toilet.pn
 import searchChipQuietPng from './search-suggestion-icons/search-chip-quiet.png';
 
 export const THEME_STORAGE_KEY = 'cuThemeMode';
+
+/** General settings — persisted UI preferences */
+export const CU_SETTINGS_TEXT_SIZE_KEY = 'cu.settings.textSizePct';
+export const CU_SETTINGS_FULLSCREEN_NARRATION_KEY = 'cu.settings.fullScreenNarration';
+export const CU_SETTINGS_NARRATE_DEFAULT_KEY = 'cu.settings.narrateTextByDefault';
+export const CU_SETTINGS_PLAY_SOUND_KEY = 'cu.settings.playSound';
+export const CU_SETTINGS_ENV_VOLUME_KEY = 'cu.settings.environmentVolume';
 export const MINUTES_PER_DAY = 24 * 60;
 export const DEFAULT_TIME_OF_DAY_MINUTES = 12 * 60;
 
@@ -49,14 +56,15 @@ export function formatTimeOfDayLabelHh(totalMinutes: number): string {
 }
 
 export function getInitialLightMode(): boolean {
-    // To persist theme choice across sessions, uncomment:
-    // if (typeof window !== 'undefined') {
-    //     try {
-    //         const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
-    //         if (saved === 'light') return true;
-    //         if (saved === 'dark') return false;
-    //     } catch {}
-    // }
+    if (typeof window !== 'undefined') {
+        try {
+            const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+            if (saved === 'light') return true;
+            if (saved === 'dark') return false;
+        } catch {
+            /* ignore */
+        }
+    }
     return true;
 }
 

@@ -40,9 +40,11 @@
     opacity: 1;
 }
 
+/* Never capture hits while fading in: opacity hits 0 before transitionend in some cases,
+   leaving an invisible blocking layer if pointer-events stayed auto (see useViewTransitionController fallback). */
 .view-transition-layer--fadeIn {
     opacity: 0;
-    pointer-events: auto;
+    pointer-events: none;
     transition: opacity var(--vt-fade-in, 1s) ease;
 }
 

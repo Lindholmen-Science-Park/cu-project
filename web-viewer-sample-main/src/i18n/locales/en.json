@@ -28,7 +28,20 @@
     "dark": "Dark",
     "light": "Light",
     "about": "About",
-    "version": "Version"
+    "version": "Version",
+    "tabGeneral": "General",
+    "tabPreferences": "Preferences",
+    "tabWorld3d": "3D world",
+    "visualSettings": "Visual settings",
+    "audioSettings": "Audio settings",
+    "textSize": "Size",
+    "fullScreenNarration": "Full screen narration",
+    "narrateTextByDefault": "Narrate text by default",
+    "playSound": "Play sound",
+    "environmentSounds": "Environment sounds",
+    "preferencesPlaceholder": "More preference options will appear here in a future update.",
+    "world3dDescription": "Open People / Groups to adjust crowd density, groups, and other world options.",
+    "openWorldSettings": "Open world settings"
   },
   "controls": {
     "openControls": "Open controls",
@@ -53,7 +66,10 @@
     "assistant": "Assistant",
     "continueConversation": "Should we continue our conversation?",
     "openChatWithAssistant": "Open chat with assistant",
-    "openChat": "Open Chat"
+    "openChat": "Open Chat",
+    "movementMode": "Movement mode",
+    "walkingMode": "Walking",
+    "closeMovementMenu": "Close movement menu"
   },
   "search": {
     "findSeat": "Find my seat",
@@ -85,7 +101,15 @@
     "timeTick12": "12h00",
     "timeTick16": "16h00",
     "timeTick19": "19h00",
-    "timeTick00": "00h00"
+    "timeTick00": "00h00",
+    "exploringMode": "Exploring mode",
+    "wheelchairModeLine1": "Wheelchair",
+    "wheelchairModeLine2": "mode",
+    "walkingModeLine1": "Walking",
+    "walkingModeLine2": "mode",
+    "ariaWheelchairMode": "Wheelchair mode",
+    "ariaWalkingMode": "Walking mode",
+    "navmeshRebakingHint": "Navigation mesh is updating, please wait"
   },
   "streaming": {
     "spectatorMode": "Spectator Mode",
@@ -124,7 +148,7 @@
     "seatLabel": "Seat",
     "sectionPlaceholder": "ex: L",
     "rowPlaceholder": "ex: 8",
-    "seatPlaceholderWheelchair": "ex: R1",
+    "seatPlaceholderWheelchair": "ex: 1",
     "seatPlaceholder": "ex: 14",
     "getDirections": "Get directions",
     "teleportTitle": "Teleport directly to this seat",

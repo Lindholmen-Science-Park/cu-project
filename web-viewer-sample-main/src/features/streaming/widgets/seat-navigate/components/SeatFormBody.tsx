@@ -81,7 +81,8 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                     <input
                         type="text"
                         inputMode="text"
-                        autoCapitalize="none"
+                        maxLength={1}
+                        autoCapitalize="characters"
                         autoCorrect="off"
                         spellCheck={false}
                         autoComplete="off"
@@ -125,8 +126,8 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                     </div>
                     <input
                         type="text"
-                        inputMode={isWheelchair ? 'text' : 'numeric'}
-                        pattern={isWheelchair ? undefined : '[0-9]*'}
+                        inputMode="numeric"
+                        pattern="[0-9]*"
                         placeholder={isWheelchair ? t('seat.seatPlaceholderWheelchair') : t('seat.seatPlaceholder')}
                         value={seat}
                         onChange={(e) => onSeatChange(e.target.value)}

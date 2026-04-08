@@ -1,3 +1,5 @@
+from typing import Optional
+
 import carb
 from pxr import UsdGeom, Gf
 
@@ -174,8 +176,17 @@ class TeleportService:
             print(f"Error teleporting player to spawn point: {e}")
             return False
 
-    def teleport_to_coordinates(self, x: float, y: float, z: float) -> bool:
+    def teleport_to_coordinates(
+        self,
+        x: float,
+        y: float,
+        z: float,
+        *,
+        camera_local_yaw_deg: Optional[float] = None,
+    ) -> bool:
         try:
+            import omni.usd as _omni_usd
+
             player_path, player_prim = self._resolve_player_path()
             if not player_prim:
                 print("[TELEPORT] PlayerCharacter not found; cannot teleport")
@@ -201,6 +212,29 @@ class TeleportService:
             if self._movement_controller_reset_callback:
                 try:
                     self._movement_controller_reset_callback()
+                except Exception:
+                    pass
+
+            if camera_local_yaw_deg is not None:
+                try:
+                    stage = _omni_usd.get_context().get_stage()
+                    if stage:
+                        cam_path = f"{player_path}/first_person_camera"
+                        cam_prim = stage.GetPrimAtPath(cam_path)
+                        if cam_prim and cam_prim.IsValid():
+                            cam_xf = UsdGeom.Xformable(cam_prim)
+                            cam_rot = cam_xf.GetRotateXYZOp() or cam_xf.AddRotateXYZOp()
+                            yaw = float(camera_local_yaw_deg)
+                            cam_rot.Set(Gf.Vec3d(0.0, yaw, 0.0))
+                    try:
+                        from younite.messaging_core_extension.message_utils import dispatch_to_events2
+
+                        dispatch_to_events2(
+                            "younite.player.immediateViewAngles",
+                            {"yaw": float(camera_local_yaw_deg), "pitch": 0.0},
+                        )
+                    except Exception:
+                        pass
                 except Exception:
                     pass
 

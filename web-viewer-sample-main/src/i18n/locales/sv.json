@@ -28,7 +28,20 @@
     "dark": "Mörkt",
     "light": "Ljust",
     "about": "Om",
-    "version": "Version"
+    "version": "Version",
+    "tabGeneral": "Allmänt",
+    "tabPreferences": "Preferenser",
+    "tabWorld3d": "3D-värld",
+    "visualSettings": "Visuella inställningar",
+    "audioSettings": "Ljudinställningar",
+    "textSize": "Storlek",
+    "fullScreenNarration": "Helskärmsuppläsning",
+    "narrateTextByDefault": "Läs upp text som standard",
+    "playSound": "Spela ljud",
+    "environmentSounds": "Omgivningsljud",
+    "preferencesPlaceholder": "Fler preferensalternativ kommer i en framtida uppdatering.",
+    "world3dDescription": "Öppna Personer / Grupper för folkmängd, grupper och andra världsinställningar.",
+    "openWorldSettings": "Öppna världsinställningar"
   },
   "controls": {
     "openControls": "Öppna kontroller",
@@ -53,7 +66,10 @@
     "assistant": "Assistent",
     "continueConversation": "Ska vi fortsätta vårt samtal?",
     "openChatWithAssistant": "Öppna chatt med assistent",
-    "openChat": "Öppna chatt"
+    "openChat": "Öppna chatt",
+    "movementMode": "Rörelseläge",
+    "walkingMode": "Gång",
+    "closeMovementMenu": "Stäng rörelsemeny"
   },
   "search": {
     "findSeat": "Hitta min plats",
@@ -85,7 +101,15 @@
     "timeTick12": "12h00",
     "timeTick16": "16h00",
     "timeTick19": "19h00",
-    "timeTick00": "00h00"
+    "timeTick00": "00h00",
+    "exploringMode": "Utforskningsläge",
+    "wheelchairModeLine1": "Rullstol",
+    "wheelchairModeLine2": "läge",
+    "walkingModeLine1": "Gång",
+    "walkingModeLine2": "läge",
+    "ariaWheelchairMode": "Rullstolsläge",
+    "ariaWalkingMode": "Gångläge",
+    "navmeshRebakingHint": "Navigeringsnätet uppdateras, vänta"
   },
   "streaming": {
     "spectatorMode": "Åskådarläge",
@@ -124,7 +148,7 @@
     "seatLabel": "Plats",
     "sectionPlaceholder": "t.ex: L",
     "rowPlaceholder": "t.ex: 8",
-    "seatPlaceholderWheelchair": "t.ex: R1",
+    "seatPlaceholderWheelchair": "t.ex: 1",
     "seatPlaceholder": "t.ex: 14",
     "getDirections": "Få vägbeskrivning",
     "teleportTitle": "Teleportera direkt till denna plats",

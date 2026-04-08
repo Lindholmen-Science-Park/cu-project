@@ -28,7 +28,20 @@
     "dark": "Sombre",
     "light": "Clair",
     "about": "À propos",
-    "version": "Version"
+    "version": "Version",
+    "tabGeneral": "Général",
+    "tabPreferences": "Préférences",
+    "tabWorld3d": "Monde 3D",
+    "visualSettings": "Paramètres visuels",
+    "audioSettings": "Paramètres audio",
+    "textSize": "Taille",
+    "fullScreenNarration": "Narration plein écran",
+    "narrateTextByDefault": "Narrer le texte par défaut",
+    "playSound": "Lecture du son",
+    "environmentSounds": "Sons d’ambiance",
+    "preferencesPlaceholder": "D’autres préférences seront ajoutées dans une prochaine mise à jour.",
+    "world3dDescription": "Ouvrez Personnes / Groupes pour la densité de foule, les groupes et d’autres options du monde.",
+    "openWorldSettings": "Ouvrir les paramètres du monde"
   },
   "controls": {
     "openControls": "Ouvrir les contrôles",
@@ -53,7 +66,10 @@
     "assistant": "Assistant",
     "continueConversation": "Devons-nous poursuivre notre conversation ?",
     "openChatWithAssistant": "Ouvrir le chat avec l'assistant",
-    "openChat": "Ouvrir le chat"
+    "openChat": "Ouvrir le chat",
+    "movementMode": "Mode de déplacement",
+    "walkingMode": "Marche",
+    "closeMovementMenu": "Fermer le menu de déplacement"
   },
   "search": {
     "findSeat": "Trouver ma place",
@@ -85,7 +101,15 @@
     "timeTick12": "12h00",
     "timeTick16": "16h00",
     "timeTick19": "19h00",
-    "timeTick00": "00h00"
+    "timeTick00": "00h00",
+    "exploringMode": "Mode d'exploration",
+    "wheelchairModeLine1": "Fauteuil",
+    "wheelchairModeLine2": "roulant",
+    "walkingModeLine1": "Marche",
+    "walkingModeLine2": "à pied",
+    "ariaWheelchairMode": "Mode fauteuil roulant",
+    "ariaWalkingMode": "Mode marche",
+    "navmeshRebakingHint": "Maillage de navigation en cours de mise à jour, veuillez patienter"
   },
   "streaming": {
     "spectatorMode": "Mode spectateur",
@@ -124,7 +148,7 @@
     "seatLabel": "Place",
     "sectionPlaceholder": "ex : L",
     "rowPlaceholder": "ex : 8",
-    "seatPlaceholderWheelchair": "ex : R1",
+    "seatPlaceholderWheelchair": "ex : 1",
     "seatPlaceholder": "ex : 14",
     "getDirections": "Obtenir l'itinéraire",
     "teleportTitle": "Se téléporter directement à cette place",

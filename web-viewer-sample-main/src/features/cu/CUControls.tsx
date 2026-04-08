@@ -30,6 +30,9 @@ const CUControls: React.FC<CUControlsProps> = ({
     lastAIResponseText,
     lastAIResponseIsError = false,
     aiTyping = false,
+    navmeshMode,
+    navmeshBaking,
+    onNavmeshModeChange,
 }) => {
     const { t } = useTranslation();
     const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -52,9 +55,16 @@ const CUControls: React.FC<CUControlsProps> = ({
         };
         window.addEventListener('cu-controls-toggle-menu', onToggle);
         window.addEventListener('cu-controls-reopen-menu', onReopen);
+        const onOpenWorldSettings = () => {
+            setIsSettingsPanelOpen(false);
+            setIsMenuOpen(false);
+            setIsPeopleOpen(true);
+        };
+        window.addEventListener('cu-open-3d-world-settings', onOpenWorldSettings);
         return () => {
             window.removeEventListener('cu-controls-toggle-menu', onToggle);
             window.removeEventListener('cu-controls-reopen-menu', onReopen);
+            window.removeEventListener('cu-open-3d-world-settings', onOpenWorldSettings);
         };
     }, []);
 
@@ -122,7 +132,12 @@ const CUControls: React.FC<CUControlsProps> = ({
             )}
 
             {!hidePeopleGroupsButton && isPeopleOpen && (
-                <PeoplePanel onClose={() => setIsPeopleOpen(false)} />
+                <PeoplePanel
+                    onClose={() => setIsPeopleOpen(false)}
+                    navmeshMode={navmeshMode}
+                    navmeshBaking={navmeshBaking}
+                    onNavmeshModeChange={onNavmeshModeChange}
+                />
             )}
 
             {isMenuOpen && (

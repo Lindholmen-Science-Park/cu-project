@@ -43,6 +43,16 @@ export function useViewTransitionController(
         });
     }, []);
 
+    /** If opacity transitionend is skipped (browser / layer quirks), phase can stay 'fadeIn' forever and block new transitions. */
+    useEffect(() => {
+        if (phase !== 'fadeIn') return;
+        const ms = fadeInMs + 200;
+        const id = window.setTimeout(() => {
+            setPhase((p) => (p === 'fadeIn' ? 'idle' : p));
+        }, ms);
+        return () => window.clearTimeout(id);
+    }, [phase, fadeInMs]);
+
     useEffect(() => {
         if (phase !== 'solid') return;
         const cb = onFadeOutCompleteRef.current;

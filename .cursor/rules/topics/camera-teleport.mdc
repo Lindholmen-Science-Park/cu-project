@@ -67,6 +67,18 @@ The overlay shows a "Loading" label while the screen is solid black.
 - `beginViewTransition()` — imperative API callable from any component
 - `useViewTransitionController()` — React hook managing the state machine
 
+### Reliability (fade-in phase must return to `idle`)
+
+If the overlay stays in **`fadeIn`** without receiving **`transitionend`** on opacity (browser timing quirks), two issues appeared historically:
+
+1. **Invisible input blocker** — `.view-transition-layer--fadeIn` used **`pointer-events: auto`** while **`opacity: 0`**, so the full-screen layer ate all clicks/look even though it looked clear.
+2. **Stuck state** — `begin()` refuses to start unless `phase === 'idle'`, so a second teleport never began.
+
+**Fixes** (`ViewTransitionOverlay.css`, `useViewTransitionController.tsx`):
+
+- **`fadeIn`** uses **`pointer-events: none`** so input reaches the stream while fading in (and if stuck, the app stays usable).
+- **Fallback timeout** after entering **`fadeIn`** (`fadeInMs + 200`) forces **`idle`** if `transitionend` never fires.
+
 ## CameraService
 
 **File**: `stage_core_extension/services/kit_services/camera_service.py`
@@ -139,7 +151,7 @@ Handles the physical repositioning of `/World/PlayerCharacter`.
 4. Resets camera rotation to `(0, 0, 0)`
 5. Calls movement controller reset callback
 
-**`teleport_to_coordinates(x, y, z)`** — direct CCT teleport without spawn point lookup. Used by seat and POI teleports.
+**`teleport_to_coordinates(x, y, z, *, camera_local_yaw_deg=None)`** — direct CCT teleport without spawn point lookup. Used by seat and POI teleports. Optional **`camera_local_yaw_deg`** sets first-person camera yaw at spawn and dispatches **`younite.player.immediateViewAngles`** (see `.cursor/rules/topics/poi-teleport.mdc`). Seat teleport uses it for bowl-facing; POI teleport currently omits it.
 
 ## View-type propagation to player core
 
