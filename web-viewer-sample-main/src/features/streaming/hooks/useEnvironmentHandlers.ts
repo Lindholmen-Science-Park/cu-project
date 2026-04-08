@@ -104,6 +104,14 @@ export function useEnvironmentHandlers(streamReady: boolean) {
         sendMessage('movementSpeedChange', { speed });
     }, []);
 
+    const [cameraHeight, setCameraHeight] = useState(125);
+
+    const handleCameraHeightChange = useCallback((heightCm: number) => {
+        setCameraHeight(heightCm);
+        console.log(`Camera height changed to: ${heightCm} cm`);
+        sendMessage('cameraHeightChange', { height: heightCm });
+    }, []);
+
     const handleTimeOfDayChange = useCallback((time: number) => {
         console.log(`Time of day changed to: ${time}`);
         setTimeOfDay(time);
@@ -279,6 +287,7 @@ export function useEnvironmentHandlers(streamReady: boolean) {
         handleWeatherChange, handleWeatherToggle,
         handleEnvironmentalLightToggle,
         handleFogIntensityChange, handleSpeedChange,
+        cameraHeight, handleCameraHeightChange,
         handleTimeOfDayChange, handleDayOfYearChange, handleCloudCoverageChange, handleCumulusToggle, handleWeatherPresetChange,
         handleCctv1TrafficChange, handleCameraCostChange,
         handleCameraDataHeatmapToggle, handleCameraDataTrackerToggle,

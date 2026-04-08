@@ -50,6 +50,7 @@ class FeatureCommandsService:
             _observe("chat.moveToSpawnpoint", self._on_spawnpoint_teleport)
             _observe("chat.moveAccepted", self._on_spawnpoint_teleport)
             _observe("movementSpeedChange", self._on_movement_speed_change)
+            _observe("cameraHeightChange", self._on_camera_height_change)
             _observe("physicsControlRequest", self._on_physics_control_request)
         except Exception:
             pass
@@ -241,6 +242,49 @@ class FeatureCommandsService:
                 _ed.get_eventdispatcher().dispatch_event(
                     "movementSpeedChangeResponse",
                     {"result": "success", "speed": speed_value},
+                )
+            except Exception:
+                pass
+        except Exception:
+            pass
+
+    def _on_camera_height_change(self, event):
+        try:
+            # Only apply in first-person view
+            try:
+                view_type = self._settings.get("/younite/camera/viewType") if self._settings else None
+                if view_type and str(view_type).strip() != "firstPerson":
+                    return
+            except Exception:
+                pass
+
+            from younite.messaging_core_extension.message_utils import normalize_event_payload
+            payload = normalize_event_payload(getattr(event, "payload", None) or {})
+            height_cm = float(payload.get("height", 125))
+
+            from pxr import Gf
+            import omni.usd
+            from .world_conventions import PLAYER_FIRST_PERSON_CAMERA_PATH
+
+            stage = omni.usd.get_context().get_stage()
+            if not stage:
+                return
+            cam_prim = stage.GetPrimAtPath(PLAYER_FIRST_PERSON_CAMERA_PATH)
+            if not cam_prim or not cam_prim.IsValid():
+                return
+
+            from pxr import UsdGeom
+            cam_xf = UsdGeom.Xformable(cam_prim)
+            translate_op = cam_xf.GetTranslateOp()
+            if translate_op:
+                cur = translate_op.Get()
+                translate_op.Set(Gf.Vec3d(float(cur[0]), float(height_cm), float(cur[2])))
+
+            try:
+                import carb.eventdispatcher as _ed
+                _ed.get_eventdispatcher().dispatch_event(
+                    "cameraHeightChangeResponse",
+                    {"result": "success", "height": height_cm},
                 )
             except Exception:
                 pass

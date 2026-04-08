@@ -31,12 +31,35 @@ export function handleUsdEditEvents(event: any, s: EventStateSetters): void {
         const p = event.payload || {};
         s.setNextClickSelectsVertex?.(false);
         if (p.vertexIndex != null) {
-            s.setSelectedVertexInfo?.({
+            const info = {
                 index: Number(p.vertexIndex),
                 x: Number(p.x) || 0,
                 y: Number(p.y) || 0,
                 z: Number(p.z) || 0,
-            });
+            };
+            s.setSelectedVertexInfo?.(info);
+
+            const mode = s.measureModeRef?.current;
+            if (mode === 'pickFirst') {
+                s.setMeasurePoint1?.(info);
+                if (s.measurePoint1Ref) s.measurePoint1Ref.current = info;
+                s.setMeasurePoint2?.(null);
+                s.setMeasureResult?.(null);
+                s.setMeasureMode?.('pickSecond');
+                if (s.measureModeRef) s.measureModeRef.current = 'pickSecond';
+                s.setNextClickSelectsVertex?.(true);
+            } else if (mode === 'pickSecond') {
+                const p1 = s.measurePoint1Ref?.current;
+                s.setMeasurePoint2?.(info);
+                if (p1) {
+                    const dx = info.x - p1.x;
+                    const dy = info.y - p1.y;
+                    const dz = info.z - p1.z;
+                    s.setMeasureResult?.(Math.sqrt(dx * dx + dy * dy + dz * dz));
+                }
+                s.setMeasureMode?.('off');
+                if (s.measureModeRef) s.measureModeRef.current = 'off';
+            }
         }
         return;
     }
@@ -90,6 +113,9 @@ export function handleUsdEditEvents(event: any, s: EventStateSetters): void {
             x: Number(p.x) || 0,
             y: Number(p.y) || 0,
             z: Number(p.z) || 0,
+            rotX: Number(p.rotX) || 0,
+            rotY: Number(p.rotY) || 0,
+            rotZ: Number(p.rotZ) || 0,
             layerDisplayName: p.layerDisplayName ? String(p.layerDisplayName) : undefined,
         });
         s.setUsdEditPhase?.('markerSelected');

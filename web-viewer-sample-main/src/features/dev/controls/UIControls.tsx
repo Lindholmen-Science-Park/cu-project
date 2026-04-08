@@ -110,6 +110,8 @@ const UIControls: React.FC<UIControlsProps> = (props) => {
                                 cameraDataCalcBaking={props.cameraDataCalcBaking}
                                 onCameraDataCalcToggle={props.onCameraDataCalcToggle}
                                 onOpenCameraPathfindingWidget={props.onOpenCameraPathfindingWidget}
+                                cameraHeight={props.cameraHeight}
+                                onCameraHeightChange={props.onCameraHeightChange}
                                 closeMenu={closeMenu}
                             />
                         )}

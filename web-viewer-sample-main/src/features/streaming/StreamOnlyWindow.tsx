@@ -317,6 +317,12 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         setSublayerList: ctrl.setSublayerList,
         setMarkerPlacementArmed: ctrl.setMarkerPlacementArmed,
         setSelectedMarkerInfo: ctrl.setSelectedMarkerInfo,
+        measureModeRef: ctrl.measureModeRef,
+        measurePoint1Ref: ctrl.measurePoint1Ref,
+        setMeasureMode: ctrl.setMeasureMode,
+        setMeasurePoint1: ctrl.setMeasurePoint1,
+        setMeasurePoint2: ctrl.setMeasurePoint2,
+        setMeasureResult: ctrl.setMeasureResult,
         setAvailableScenes,
         setNearestNpc: ctrl.setNearestNpc,
     });

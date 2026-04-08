@@ -12,6 +12,7 @@ import os
 from .edit_layer_manager import EditLayerManager, _get_stage
 
 MARKER_DOTS_ROOT = "/World/MarkerEditDots"
+DIRECTION_LINE_PATH = "/World/MarkerDirectionLine"
 PROTO_NORMAL_PATH = f"{MARKER_DOTS_ROOT}/Prototypes/NormalDot"
 PROTO_SELECTED_PATH = f"{MARKER_DOTS_ROOT}/Prototypes/SelectedDot"
 MATERIAL_NORMAL_PATH = f"{MARKER_DOTS_ROOT}/Prototypes/NormalMat"
@@ -22,6 +23,9 @@ DOT_RADIUS_NORMAL = 5.0
 DOT_RADIUS_SELECTED = 7.0
 COLOR_NORMAL = (0.2, 0.9, 0.3)
 COLOR_SELECTED = (1.0, 0.2, 0.2)
+DIRECTION_LINE_LENGTH = 250.0  # 2.5 m
+DIRECTION_LINE_WIDTH = 4.0
+DIRECTION_LINE_COLOR = (1.0, 0.85, 0.0)  # gold/yellow
 
 
 def _make_dot_material(stage, mat_path, color):
@@ -191,12 +195,16 @@ class MarkerService:
 
             xformable = UsdGeom.Xformable(child)
             translate = Gf.Vec3d(0, 0, 0)
+            rotate = Gf.Vec3d(0, 0, 0)
             for op in xformable.GetOrderedXformOps():
-                if op.GetOpType() == UsdGeom.XformOp.TypeTranslate:
-                    val = op.Get()
-                    if val is not None:
-                        translate = Gf.Vec3d(val)
-                    break
+                op_type = op.GetOpType()
+                val = op.Get()
+                if val is None:
+                    continue
+                if op_type == UsdGeom.XformOp.TypeTranslate:
+                    translate = Gf.Vec3d(val)
+                elif op_type == UsdGeom.XformOp.TypeRotateXYZ:
+                    rotate = Gf.Vec3d(val)
 
             defining_layer = self._find_defining_layer(child)
             markers.append({
@@ -205,6 +213,9 @@ class MarkerService:
                 "x": float(translate[0]),
                 "y": float(translate[1]),
                 "z": float(translate[2]),
+                "rotX": float(rotate[0]),
+                "rotY": float(rotate[1]),
+                "rotZ": float(rotate[2]),
                 "layerIdentifier": defining_layer.identifier if defining_layer else "",
                 "layerDisplayName": self._layer_display_name(defining_layer),
             })
@@ -221,6 +232,7 @@ class MarkerService:
             self._create_dot_instancer(markers)
             return markers
         else:
+            self._clear_direction_line()
             self._remove_dots()
             self._selected_index = None
             self._selected_prim_path = None
@@ -254,15 +266,22 @@ class MarkerService:
         self._selected_index = best_idx
         self._selected_prim_path = self._leaf_markers[best_idx]["primPath"]
         self._update_highlight(best_idx)
+        self._show_direction_line(self._selected_prim_path)
 
         m = self._leaf_markers[best_idx]
         print(f"[usd_edit:marker] Selected marker '{m['name']}' (dist={best_dist:.1f}) layer={m.get('layerDisplayName','?')}")
+        return self._marker_response(m)
+
+    def _marker_response(self, m: dict) -> dict:
         return {
             "primPath": m["primPath"],
             "primName": m["name"],
             "x": m["x"],
             "y": m["y"],
             "z": m["z"],
+            "rotX": m.get("rotX", 0),
+            "rotY": m.get("rotY", 0),
+            "rotZ": m.get("rotZ", 0),
             "layerIdentifier": m.get("layerIdentifier", ""),
             "layerDisplayName": m.get("layerDisplayName", ""),
         }
@@ -325,17 +344,72 @@ class MarkerService:
             self._leaf_markers[idx]["z"] = float(new_pos[2])
 
         self._update_dot_positions()
+        if self._selected_prim_path:
+            self._show_direction_line(self._selected_prim_path)
 
-        m = self._leaf_markers[idx]
-        return {
-            "primPath": m["primPath"],
-            "primName": m["name"],
-            "x": m["x"],
-            "y": m["y"],
-            "z": m["z"],
-            "layerIdentifier": m.get("layerIdentifier", ""),
-            "layerDisplayName": m.get("layerDisplayName", ""),
-        }
+        return self._marker_response(self._leaf_markers[idx])
+
+    # ── Nudge marker rotate ──────────────────────────────────────────
+
+    def nudge_marker_rotate(self, dx: float, dy: float, dz: float, edit_original: bool = False) -> dict:
+        from pxr import Usd, UsdGeom, Gf
+
+        if self._selected_prim_path is None or self._selected_index is None:
+            return {"error": "no marker selected"}
+
+        stage = _get_stage()
+        if not stage:
+            return {"error": "no stage"}
+
+        prim = stage.GetPrimAtPath(self._selected_prim_path)
+        if not prim or not prim.IsValid():
+            return {"error": "marker prim gone"}
+
+        xformable = UsdGeom.Xformable(prim)
+        current = Gf.Vec3d(0, 0, 0)
+        for op in xformable.GetOrderedXformOps():
+            if op.GetOpType() == UsdGeom.XformOp.TypeRotateXYZ:
+                val = op.Get()
+                if val is not None:
+                    current = Gf.Vec3d(val)
+                break
+
+        new_rot = current + Gf.Vec3d(dx, dy, dz)
+
+        if edit_original:
+            defining_layer = self._find_defining_layer(prim)
+            if not defining_layer:
+                return {"error": "cannot determine defining layer"}
+            target_layer = defining_layer
+        else:
+            target_layer = self._layer_mgr.ensure_edit_layer()
+            if not target_layer:
+                return {"error": "cannot create edit layer"}
+
+        with Usd.EditContext(stage, Usd.EditTarget(target_layer)):
+            attr = prim.GetAttribute("xformOp:rotateXYZ")
+            if attr and attr.IsValid():
+                attr.Set(new_rot)
+            else:
+                xf = UsdGeom.Xformable(prim)
+                op = xf.AddRotateXYZOp()
+                op.Set(new_rot)
+
+        if edit_original:
+            target_layer.Save()
+        else:
+            self._edited_marker_paths.add(self._selected_prim_path)
+
+        idx = self._selected_index
+        if 0 <= idx < len(self._leaf_markers):
+            self._leaf_markers[idx]["rotX"] = float(new_rot[0])
+            self._leaf_markers[idx]["rotY"] = float(new_rot[1])
+            self._leaf_markers[idx]["rotZ"] = float(new_rot[2])
+
+        if self._selected_prim_path:
+            self._show_direction_line(self._selected_prim_path)
+
+        return self._marker_response(self._leaf_markers[idx])
 
     # ── Remove marker ────────────────────────────────────────────────
 
@@ -383,6 +457,7 @@ class MarkerService:
 
         self._edited_marker_paths.discard(prim_path)
 
+        self._clear_direction_line()
         self._selected_index = None
         self._selected_prim_path = None
 
@@ -444,6 +519,7 @@ class MarkerService:
 
     def exit_mode(self):
         was_active = self._show_active or self.is_armed
+        self._clear_direction_line()
         self._remove_dots()
         self._show_active = False
         self._selected_index = None
@@ -509,8 +585,13 @@ class MarkerService:
         try:
             session = stage.GetSessionLayer()
             with Usd.EditContext(stage, Usd.EditTarget(session)):
+                root_prim = stage.GetPrimAtPath(MARKER_DOTS_ROOT)
+                if root_prim and root_prim.IsValid():
+                    UsdGeom.Imageable(root_prim).MakeInvisible()
+
                 prim = stage.GetPrimAtPath(INSTANCER_PATH)
                 if prim and prim.IsValid():
+                    UsdGeom.Imageable(prim).MakeInvisible()
                     inst = UsdGeom.PointInstancer(prim)
                     inst.GetPositionsAttr().Set(Vt.Vec3fArray())
                     inst.GetProtoIndicesAttr().Set(Vt.IntArray())
@@ -555,3 +636,97 @@ class MarkerService:
                 for m in self._leaf_markers
             ])
             inst.GetPositionsAttr().Set(positions)
+
+    # ── Direction line helpers ────────────────────────────────────────
+
+    def _show_direction_line(self, prim_path: str):
+        """Draw a BasisCurves arrow from the marker in its forward direction."""
+        import math
+        from pxr import Usd, UsdGeom, Gf, Vt
+
+        stage = _get_stage()
+        if not stage:
+            return
+
+        prim = stage.GetPrimAtPath(prim_path)
+        if not prim or not prim.IsValid():
+            return
+
+        xformable = UsdGeom.Xformable(prim)
+        translate = Gf.Vec3d(0, 0, 0)
+        rotate = Gf.Vec3d(0, 0, 0)
+
+        for op in xformable.GetOrderedXformOps():
+            op_type = op.GetOpType()
+            val = op.Get()
+            if val is None:
+                continue
+            if op_type == UsdGeom.XformOp.TypeTranslate:
+                translate = Gf.Vec3d(val)
+            elif op_type == UsdGeom.XformOp.TypeRotateXYZ:
+                rotate = Gf.Vec3d(val)
+
+        rx = math.radians(rotate[0])
+        ry = math.radians(rotate[1])
+        rz = math.radians(rotate[2])
+
+        # USD default forward is -Z; apply rotateXYZ (X then Y then Z)
+        # Forward vector after rotation:
+        fwd_x = -math.sin(ry) * math.cos(rx)
+        fwd_y = math.sin(rx)
+        fwd_z = -math.cos(ry) * math.cos(rx)
+
+        length = DIRECTION_LINE_LENGTH
+        start = Gf.Vec3f(float(translate[0]), float(translate[1]), float(translate[2]))
+        end = Gf.Vec3f(
+            float(translate[0] + fwd_x * length),
+            float(translate[1] + fwd_y * length),
+            float(translate[2] + fwd_z * length),
+        )
+
+        # Arrowhead: two short segments angled inward
+        head_len = length * 0.18
+        head_spread = head_len * 0.45
+        fwd_norm = math.sqrt(fwd_x ** 2 + fwd_z ** 2) or 1.0
+        perp_x = -fwd_z / fwd_norm
+        perp_z = fwd_x / fwd_norm
+        back_x = -fwd_x
+        back_z = -fwd_z
+        back_norm = math.sqrt(back_x ** 2 + back_z ** 2) or 1.0
+        back_x /= back_norm
+        back_z /= back_norm
+
+        arrow_l = Gf.Vec3f(
+            float(end[0] + back_x * head_len + perp_x * head_spread),
+            float(end[1]),
+            float(end[2] + back_z * head_len + perp_z * head_spread),
+        )
+        arrow_r = Gf.Vec3f(
+            float(end[0] + back_x * head_len - perp_x * head_spread),
+            float(end[1]),
+            float(end[2] + back_z * head_len - perp_z * head_spread),
+        )
+
+        session = stage.GetSessionLayer()
+        with Usd.EditContext(stage, Usd.EditTarget(session)):
+            curves = UsdGeom.BasisCurves.Define(stage, DIRECTION_LINE_PATH)
+            curves.CreateTypeAttr("linear")
+            # Three curves: main shaft + two arrowhead wings
+            curves.CreateCurveVertexCountsAttr([2, 2, 2])
+            curves.CreatePointsAttr([start, end, end, arrow_l, end, arrow_r])
+            curves.CreateWidthsAttr([DIRECTION_LINE_WIDTH] * 6)
+            curves.GetDisplayColorAttr().Set([Gf.Vec3f(*DIRECTION_LINE_COLOR)])
+
+    def _clear_direction_line(self):
+        from pxr import Usd, UsdGeom
+
+        stage = _get_stage()
+        if not stage:
+            return
+
+        prim = stage.GetPrimAtPath(DIRECTION_LINE_PATH)
+        if prim and prim.IsValid():
+            session = stage.GetSessionLayer()
+            with Usd.EditContext(stage, Usd.EditTarget(session)):
+                UsdGeom.Imageable(prim).MakeInvisible()
+                stage.RemovePrim(DIRECTION_LINE_PATH)

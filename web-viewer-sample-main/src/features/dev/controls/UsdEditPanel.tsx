@@ -14,6 +14,7 @@ interface MarkerInfo {
     primPath: string;
     primName: string;
     x: number; y: number; z: number;
+    rotX: number; rotY: number; rotZ: number;
     layerDisplayName?: string;
 }
 
@@ -33,6 +34,11 @@ interface UsdEditPanelProps {
     nextClickSelectsVertex: boolean;
     vertexDragEnabled: boolean;
     onVertexDragToggle: () => void;
+    measureMode?: 'off' | 'pickFirst' | 'pickSecond';
+    measurePoint1?: { index: number; x: number; y: number; z: number } | null;
+    measurePoint2?: { index: number; x: number; y: number; z: number } | null;
+    measureResult?: number | null;
+    onMeasureDistanceClick?: () => void;
     onSelectPrimClick: () => void;
     nextClickSelectsPrim: boolean;
     onSave: () => void;
@@ -50,6 +56,7 @@ interface UsdEditPanelProps {
     onArmMarkerPlacement?: () => void;
     selectedMarkerInfo?: MarkerInfo | null;
     onMarkerNudgeTranslate?: (dx: number, dy: number, dz: number) => void;
+    onMarkerNudgeRotate?: (dx: number, dy: number, dz: number) => void;
     editOriginalLayer?: boolean;
     onEditOriginalLayerChange?: (value: boolean) => void;
     onRemoveMarker?: () => void;
@@ -156,13 +163,14 @@ const UsdEditPanel: React.FC<UsdEditPanelProps> = ({
     onVertexNudge, onTranslateNudge, onRotateNudge,
     onSelectVertexClick, nextClickSelectsVertex,
     vertexDragEnabled, onVertexDragToggle,
+    measureMode = 'off', measurePoint1, measurePoint2, measureResult, onMeasureDistanceClick,
     onSelectPrimClick, nextClickSelectsPrim,
     onSave, onResetSession, onHardReset, onExit,
     sublayerList = [], selectedSublayer = '', onSelectedSublayerChange,
     markerName = '', onMarkerNameChange,
     showMarkers = false, onShowMarkersToggle,
     markerPlacementArmed = false, onArmMarkerPlacement,
-    selectedMarkerInfo, onMarkerNudgeTranslate,
+    selectedMarkerInfo, onMarkerNudgeTranslate, onMarkerNudgeRotate,
     editOriginalLayer = false, onEditOriginalLayerChange,
     onRemoveMarker,
 }) => {
@@ -245,9 +253,56 @@ const UsdEditPanel: React.FC<UsdEditPanelProps> = ({
                                 {' '}&mdash; {vertexCount} vertices
                             </div>
 
-                            <button style={pickBtnStyle(nextClickSelectsVertex)} onClick={onSelectVertexClick}>
-                                {nextClickSelectsVertex ? 'Click a vertex dot\u2026' : 'Pick Vertex'}
-                            </button>
+                            <div style={{ display: 'flex', gap: 4, marginBottom: 6 }}>
+                                <button
+                                    style={{
+                                        ...btnBase, flex: 1, padding: '6px 0', fontSize: 12, textAlign: 'center',
+                                        backgroundColor: (nextClickSelectsVertex && measureMode === 'off') ? 'rgba(100,180,255,0.4)' : 'rgba(255,255,255,0.12)',
+                                        border: (nextClickSelectsVertex && measureMode === 'off') ? '1px solid rgba(100,180,255,0.7)' : '1px solid rgba(255,255,255,0.2)',
+                                    }}
+                                    onClick={onSelectVertexClick}
+                                >
+                                    {(nextClickSelectsVertex && measureMode === 'off') ? 'Click a vertex\u2026' : 'Pick Vertex'}
+                                </button>
+                                <button
+                                    style={{
+                                        ...btnBase, flex: 1, padding: '6px 0', fontSize: 12, textAlign: 'center',
+                                        backgroundColor: measureMode !== 'off' ? 'rgba(255,180,30,0.4)' : 'rgba(255,255,255,0.12)',
+                                        border: measureMode !== 'off' ? '1px solid rgba(255,200,50,0.7)' : '1px solid rgba(255,255,255,0.2)',
+                                    }}
+                                    onClick={onMeasureDistanceClick}
+                                >
+                                    {measureMode === 'pickFirst' ? 'Click 1st point\u2026'
+                                        : measureMode === 'pickSecond' ? 'Click 2nd point\u2026'
+                                        : 'Measure'}
+                                </button>
+                            </div>
+
+                            {measureResult != null && measurePoint1 && measurePoint2 && (
+                                <div style={{
+                                    marginBottom: 8, padding: '8px 10px',
+                                    backgroundColor: 'rgba(255,180,30,0.12)',
+                                    border: '1px solid rgba(255,200,50,0.3)',
+                                    borderRadius: 6, fontSize: 12, color: '#e6e6e6',
+                                }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                                        <span style={{ color: '#b3b3b3', fontSize: 11 }}>
+                                            #{measurePoint1.index} &rarr; #{measurePoint2.index}
+                                        </span>
+                                        <button
+                                            style={{
+                                                ...btnBase, padding: '2px 8px', fontSize: 10,
+                                                backgroundColor: 'rgba(255,255,255,0.08)',
+                                                border: '1px solid rgba(255,255,255,0.15)',
+                                            }}
+                                            onClick={onMeasureDistanceClick}
+                                        >Clear</button>
+                                    </div>
+                                    <div style={{ fontSize: 16, fontWeight: 700, color: '#ffcc44' }}>
+                                        {measureResult.toFixed(2)} cm
+                                    </div>
+                                </div>
+                            )}
 
                             {selectedVertex && (
                                 <div>
@@ -358,6 +413,10 @@ const UsdEditPanel: React.FC<UsdEditPanelProps> = ({
                             <AxisRow axis="x" value={selectedMarkerInfo.x} smallStep={POS_STEP} largeStep={POS_LARGE} onNudge={onMarkerNudgeTranslate ?? (() => {})} />
                             <AxisRow axis="y" value={selectedMarkerInfo.y} smallStep={POS_STEP} largeStep={POS_LARGE} onNudge={onMarkerNudgeTranslate ?? (() => {})} />
                             <AxisRow axis="z" value={selectedMarkerInfo.z} smallStep={POS_STEP} largeStep={POS_LARGE} onNudge={onMarkerNudgeTranslate ?? (() => {})} />
+
+                            <div style={{ marginTop: 8, marginBottom: 6, fontSize: 11, color: '#808080', textTransform: 'uppercase', letterSpacing: 1 }}>Rotation</div>
+                            <AxisRow axis="x" value={selectedMarkerInfo.rotX} smallStep={ROT_STEP} largeStep={ROT_LARGE} onNudge={onMarkerNudgeRotate ?? (() => {})} />
+                            <AxisRow axis="y" value={selectedMarkerInfo.rotY} smallStep={ROT_STEP} largeStep={ROT_LARGE} onNudge={onMarkerNudgeRotate ?? (() => {})} />
 
                             <div style={{ marginTop: 10 }}>
                                 <button
