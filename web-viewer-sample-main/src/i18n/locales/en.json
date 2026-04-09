@@ -53,7 +53,11 @@
     "prefsLoudNoises": "Loud noises",
     "prefsStrobeLights": "Strobe lights",
     "world3dDescription": "Open People / Groups to adjust crowd density, groups, and other world options.",
-    "openWorldSettings": "Open world settings"
+    "openWorldSettings": "Open world settings",
+    "world3dLook": "3D world look",
+    "cameraHeight": "Camera height",
+    "crowd": "Crowd",
+    "displayCrowd": "Display crowd"
   },
   "controls": {
     "openControls": "Open controls",

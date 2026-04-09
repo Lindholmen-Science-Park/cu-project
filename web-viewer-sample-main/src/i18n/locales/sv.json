@@ -53,7 +53,11 @@
     "prefsLoudNoises": "Höga ljud",
     "prefsStrobeLights": "Stroboskopljus",
     "world3dDescription": "Öppna Personer / Grupper för folkmängd, grupper och andra världsinställningar.",
-    "openWorldSettings": "Öppna världsinställningar"
+    "openWorldSettings": "Öppna världsinställningar",
+    "world3dLook": "3D-världens utseende",
+    "cameraHeight": "Kamerahöjd",
+    "crowd": "Publik",
+    "displayCrowd": "Visa publik"
   },
   "controls": {
     "openControls": "Öppna kontroller",

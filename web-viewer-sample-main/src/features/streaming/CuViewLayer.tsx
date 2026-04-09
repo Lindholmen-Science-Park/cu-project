@@ -8,6 +8,7 @@ import type { AvatarChatConfig } from './overlays/avatarChat/AvatarChatOverlay';
 import type { useControlHandlers } from './hooks/useControlHandlers';
 import type { useConversationStore } from './hooks/useConversationStore';
 import type { useNavigationHandlers } from './hooks/navigationHandlers';
+import type { useEnvironmentHandlers } from './hooks/useEnvironmentHandlers';
 
 interface CuViewLayerProps {
     isViewer: boolean;
@@ -32,6 +33,7 @@ interface CuViewLayerProps {
         ReturnType<typeof useNavigationHandlers>,
         'navmeshMode' | 'navmeshBaking' | 'handleNavmeshModeChange'
     >;
+    env: Pick<ReturnType<typeof useEnvironmentHandlers>, 'cameraHeight' | 'handleCameraHeightChange'>;
 }
 
 const CuViewLayer: React.FC<CuViewLayerProps> = ({
@@ -54,6 +56,7 @@ const CuViewLayer: React.FC<CuViewLayerProps> = ({
     lastAIResponseIsError,
     sceneLoading,
     nav,
+    env,
 }) => {
     useLayoutEffect(() => {
         if (typeof document === 'undefined') return;
@@ -92,6 +95,10 @@ const CuViewLayer: React.FC<CuViewLayerProps> = ({
             navmeshMode={nav.navmeshMode}
             navmeshBaking={nav.navmeshBaking}
             onNavmeshModeChange={nav.handleNavmeshModeChange}
+            cameraHeight={env.cameraHeight}
+            onCameraHeightChange={env.handleCameraHeightChange}
+            peopleVisible={ctrl.peopleVisible}
+            onPeopleToggle={ctrl.handlePeopleToggle}
         />
     );
 

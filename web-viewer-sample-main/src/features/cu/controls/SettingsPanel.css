@@ -13,6 +13,13 @@
     animation: cu-fadeIn 0.22s ease;
 }
 
+/* 3D world tab — Figma frame (390×884): solid beige + dev blur */
+.cu-settings-frost--world3d-tab {
+    background: var(--Beige, #eae7e5);
+    backdrop-filter: blur(12.5px);
+    -webkit-backdrop-filter: blur(12.5px);
+}
+
 /* Title row + tab row (stacked; tabs match Figma tablist layout) */
 .cu-settings-header-bar {
     position: fixed;
@@ -176,6 +183,10 @@
     flex: 1 1 auto;
     min-height: 0;
     box-sizing: border-box;
+}
+
+.cu-settings-stack--world3d {
+    max-width: 390px;
 }
 
 .cu-settings-sr-only {
@@ -876,6 +887,263 @@
     height: 8px;
     border-radius: 999px;
     background: color-mix(in srgb, var(--Medium-Purple, #5421cc) 18%, #ffffff);
+}
+
+/* —— 3D world tab (Figma: cards, icon rows, camera slider, crowd row) —— */
+.cu-settings-section--world3d {
+    width: 100%;
+    align-self: stretch;
+}
+
+.cu-settings-world3d {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: 100%;
+}
+
+.cu-settings-world3d-card {
+    width: 100%;
+    padding: 16px;
+    box-sizing: border-box;
+    border-radius: 24px;
+    background: #ffffff;
+    border: 1px solid rgba(33, 23, 64, 0.08);
+    box-shadow: 0 1px 0 rgba(33, 23, 64, 0.04);
+}
+
+.cu-settings-world3d-card-title {
+    margin: 0 0 14px;
+    font-family: Lexend, sans-serif;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+    color: var(--Dark-Purple, #351a84);
+    text-align: start;
+}
+
+.cu-settings-world3d-row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 0;
+    width: 100%;
+    padding: 12px 14px;
+    box-sizing: border-box;
+    border-radius: 16px;
+    background: #d9d4f9;
+}
+
+.cu-settings-world3d-row + .cu-settings-world3d-row {
+    margin-top: 10px;
+}
+
+.cu-settings-world3d-row-label {
+    flex-shrink: 0;
+    font-family: Lexend, sans-serif;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.2;
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-settings-world3d-icon-group {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.cu-settings-world3d-icon-group--seasons {
+    gap: 6px;
+}
+
+.cu-settings-world3d-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    cursor: pointer;
+    background: color-mix(in srgb, var(--Medium-Purple, #5421cc) 14%, #ffffff);
+    box-shadow: inset 0 0 0 1px rgba(33, 23, 64, 0.06);
+    -webkit-tap-highlight-color: transparent;
+    transition:
+        background 0.18s ease,
+        box-shadow 0.18s ease,
+        transform 0.1s ease;
+}
+
+.cu-settings-world3d-icon-btn:focus {
+    outline: none;
+}
+
+.cu-settings-world3d-icon-btn:focus-visible {
+    outline: 2px solid var(--Dark-Purple, #351a84);
+    outline-offset: 2px;
+}
+
+.cu-settings-world3d-icon-btn--active {
+    background: var(--Dark-Purple, #351a84);
+    box-shadow: inset 0 0 0 1px rgba(33, 23, 64, 0.15);
+}
+
+.cu-settings-world3d-icon-btn-img {
+    display: block;
+    object-fit: contain;
+    pointer-events: none;
+}
+
+.cu-settings-world3d-icon-btn--active .cu-settings-world3d-icon-btn-img {
+    filter: brightness(0) invert(1);
+}
+
+.cu-settings-world3d-slider-block {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+}
+
+.cu-settings-world3d-eye {
+    flex-shrink: 0;
+    display: block;
+    object-fit: contain;
+}
+
+.cu-settings-world3d-slider-rail {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 35px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.cu-settings-world3d-track-bg {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 100%;
+    max-width: 234px;
+    margin: 0 auto;
+    height: auto;
+    pointer-events: none;
+    user-select: none;
+}
+
+.cu-settings-world3d-range {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 234px;
+    margin: 0 auto;
+    height: 35px;
+    padding: 0;
+    background: transparent;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+}
+
+.cu-settings-world3d-range:focus {
+    outline: none;
+}
+
+.cu-settings-world3d-range:focus-visible {
+    outline: 2px solid var(--Dark-Purple, #351a84);
+    outline-offset: 4px;
+    border-radius: 8px;
+}
+
+.cu-settings-world3d-range::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 3px;
+    background: transparent;
+}
+
+.cu-settings-world3d-range::-webkit-slider-thumb {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 35px;
+    height: 35px;
+    margin-top: -14px;
+    border: none;
+    border-radius: 50%;
+    cursor: pointer;
+    background: url('../world3d-settings/camera-thumb.svg') center / contain no-repeat;
+    filter: drop-shadow(0 2px 4px rgba(33, 23, 64, 0.2));
+}
+
+.cu-settings-world3d-range::-moz-range-track {
+    height: 6px;
+    border-radius: 3px;
+    background: transparent;
+}
+
+.cu-settings-world3d-range::-moz-range-thumb {
+    width: 35px;
+    height: 35px;
+    border: none;
+    border-radius: 50%;
+    cursor: pointer;
+    background: url('../world3d-settings/camera-thumb.svg') center / contain no-repeat;
+    filter: drop-shadow(0 2px 4px rgba(33, 23, 64, 0.2));
+}
+
+.cu-settings-world3d-toggle-host {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    column-gap: 8px;
+    row-gap: 4px;
+    width: 100%;
+    min-width: 0;
+    padding: 14px 16px;
+    box-sizing: border-box;
+    border-radius: 16px;
+    background: #d9d4f9;
+    border: 1px solid rgba(33, 23, 64, 0.06);
+    transition:
+        background 0.18s ease,
+        border-color 0.18s ease;
+}
+
+.cu-settings-world3d-toggle-host:has(.cu-settings-track-switch--on) {
+    background: color-mix(in srgb, var(--Medium-Purple, #5421cc) 22%, #ffffff);
+    border-color: color-mix(in srgb, var(--Medium-Purple, #5421cc) 28%, #ffffff);
+}
+
+.cu-settings-world3d-toggle-label {
+    font-family: Lexend, sans-serif;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.25;
+    color: var(--Dark-Purple, #351a84);
+    text-align: start;
+}
+
+.cu-settings-world3d-toggle-state {
+    font-family: Lexend, sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: var(--Dark-Purple, #351a84);
+    flex-shrink: 0;
 }
 
 /* Preferences / 3D world placeholder */

@@ -724,6 +724,10 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                         lastAIResponseIsError={lastAIResponse?.isError}
                         sceneLoading={stream.sceneLoading}
                         nav={nav}
+                        env={{
+                            cameraHeight: env.cameraHeight,
+                            handleCameraHeightChange: env.handleCameraHeightChange,
+                        }}
                     />
                 )}
             </div>

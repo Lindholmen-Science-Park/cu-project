@@ -53,7 +53,11 @@
     "prefsLoudNoises": "Ruidos fuertes",
     "prefsStrobeLights": "Luces estroboscópicas",
     "world3dDescription": "Abre Personas / Grupos para densidad de multitud, grupos y otras opciones del mundo.",
-    "openWorldSettings": "Abrir ajustes del mundo"
+    "openWorldSettings": "Abrir ajustes del mundo",
+    "world3dLook": "Apariencia del mundo 3D",
+    "cameraHeight": "Altura de la cámara",
+    "crowd": "Multitud",
+    "displayCrowd": "Mostrar multitud"
   },
   "controls": {
     "openControls": "Abrir controles",

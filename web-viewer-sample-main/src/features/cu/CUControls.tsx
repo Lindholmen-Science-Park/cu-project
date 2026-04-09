@@ -33,6 +33,10 @@ const CUControls: React.FC<CUControlsProps> = ({
     navmeshMode,
     navmeshBaking,
     onNavmeshModeChange,
+    cameraHeight,
+    onCameraHeightChange,
+    peopleVisible,
+    onPeopleToggle,
 }) => {
     const { t } = useTranslation();
     const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -159,6 +163,10 @@ const CUControls: React.FC<CUControlsProps> = ({
                 <SettingsPanel
                     onClose={closeSettingsPanel}
                     onBackToMenu={closeSettingsAndOpenControlsMenu}
+                    cameraHeight={cameraHeight}
+                    onCameraHeightChange={onCameraHeightChange}
+                    peopleVisible={peopleVisible}
+                    onPeopleToggle={onPeopleToggle}
                 />
             )}
         </div>
