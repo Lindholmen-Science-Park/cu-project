@@ -31,7 +31,7 @@ interface CuViewLayerProps {
     sceneLoading: boolean;
     nav: Pick<
         ReturnType<typeof useNavigationHandlers>,
-        'navmeshMode' | 'navmeshBaking' | 'handleNavmeshModeChange'
+        'navmeshMode' | 'navmeshBaking' | 'handleNavmeshModeChange' | 'restroomWidgetOpen'
     >;
     env: Pick<ReturnType<typeof useEnvironmentHandlers>, 'cameraHeight' | 'handleCameraHeightChange'>;
 }
@@ -78,13 +78,15 @@ const CuViewLayer: React.FC<CuViewLayerProps> = ({
         }
     }, []);
 
+    const hideCuChrome = seatStreamOverlayActive || nav.restroomWidgetOpen;
+
     const renderCuControls = (embeddedInSeatRoute: boolean) => (
         <CUControls
             embeddedInSeatRoute={embeddedInSeatRoute}
             isVisible={streamReady}
             isViewer={isViewer}
-            hideHamburgerButton={seatStreamOverlayActive}
-            hidePeopleGroupsButton={seatStreamOverlayActive}
+            hideHamburgerButton={hideCuChrome}
+            hidePeopleGroupsButton={hideCuChrome}
             onSearchChipNavigate={onSearchChipNavigate}
             hasActiveConversation={conversation.hasConversation(welcomeAvatarChatConfig.avatarId)}
             onOpenAssistantChat={onOpenAssistantChat}

@@ -1,4 +1,4 @@
-/* Settings — full frost + cards */
+/* Settings — Figma 2026-APRIL-DEMO: frame 390×1081, token --Beige, blur 12.5px */
 .cu-settings-frost {
     position: fixed;
     inset: 0;
@@ -7,13 +7,13 @@
     display: flex;
     flex-direction: column;
     min-height: 100dvh;
-    background: #EAE7E5E5;
-    backdrop-filter: blur(25px);
-    -webkit-backdrop-filter: blur(25px);
+    background: var(--Beige, #eae7e5);
+    backdrop-filter: blur(12.5px);
+    -webkit-backdrop-filter: blur(12.5px);
     animation: cu-fadeIn 0.22s ease;
 }
 
-/* 3D world tab — Figma frame (390×884): solid beige + dev blur */
+/* 3D world tab — same shell; cards stay 390px max in stack */
 .cu-settings-frost--world3d-tab {
     background: var(--Beige, #eae7e5);
     backdrop-filter: blur(12.5px);
@@ -39,7 +39,7 @@
 .cu-settings-header-inner {
     pointer-events: auto;
     width: 100%;
-    max-width: min(560px, var(--page-max-width-gutter));
+    max-width: min(390px, var(--page-max-width-gutter));
     margin-left: auto;
     margin-right: 0;
     display: flex;
@@ -57,7 +57,7 @@
     flex-direction: column;
     align-items: stretch;
     width: 100%;
-    max-width: min(560px, var(--page-max-width-gutter));
+    max-width: min(390px, var(--page-max-width-gutter));
     margin: 8px 0 0 auto;
     padding: 0;
     box-sizing: border-box;
@@ -146,6 +146,7 @@
     top: auto;
     right: auto;
     flex-shrink: 0;
+    color: var(--Dark-Purple, #351a84);
 }
 
 .cu-settings-frost-body {
@@ -177,7 +178,7 @@
     align-items: flex-start;
     gap: 16px;
     width: 100%;
-    max-width: min(560px, var(--page-max-width-gutter));
+    max-width: min(390px, var(--page-max-width-gutter));
     margin-left: auto;
     margin-right: 0;
     flex: 1 1 auto;
@@ -817,7 +818,7 @@
     font-family: Lexend, sans-serif;
     font-size: 12px;
     font-weight: 600;
-    color: #8278b0;
+    color: var(--Dark-Purple, #351a84);
     flex-shrink: 0;
     line-height: 1;
 }
@@ -831,7 +832,58 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #8278b0;
+    color: var(--Dark-Purple, #351a84);
+}
+
+/* Figma 6604-20541: endpoint dots under track (Tick.svg) */
+.cu-settings-env-track-dot-wrap {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 8px;
+    color: var(--Dark-Purple, #351a84);
+}
+
+/* Row 1: end icons + track; row 2: dots span under track only (Size + Environment sounds) */
+.cu-settings-slider-rail--environment,
+.cu-settings-slider-rail--text-size {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    align-items: center;
+    column-gap: 10px;
+    row-gap: 6px;
+}
+
+.cu-settings-volume-icon--env-start,
+.cu-settings-slider-icon-a--track-start {
+    grid-column: 1;
+    grid-row: 1;
+}
+
+.cu-settings-range--environment,
+.cu-settings-range--text-size {
+    grid-column: 2;
+    grid-row: 1;
+    width: 100%;
+}
+
+.cu-settings-volume-icon--env-end,
+.cu-settings-slider-icon-a--track-end {
+    grid-column: 3;
+    grid-row: 1;
+}
+
+/* Row 2: dots only under the slider track (middle column), aligned with track ends */
+.cu-settings-env-track-dots {
+    grid-column: 2;
+    grid-row: 2;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    width: 100%;
+    min-width: 0;
 }
 
 .cu-settings-range {
@@ -1192,8 +1244,8 @@
 /* Settings Dark mode variant */
 .cu-settings-frost--dark {
     background: rgba(24, 17, 48, 0.62);
-    backdrop-filter: blur(24px);
-    -webkit-backdrop-filter: blur(24px);
+    backdrop-filter: blur(12.5px);
+    -webkit-backdrop-filter: blur(12.5px);
 }
 
 .cu-settings-frost--dark .cu-settings-page-title,
@@ -1311,9 +1363,14 @@
     color: var(--Dark-Purple, #351a84);
 }
 
+/* Lightened Dark Purple on dark gradient card (same family as switch host surfaces) */
 .cu-settings-frost--dark .cu-settings-slider-icon-a,
 .cu-settings-frost--dark .cu-settings-volume-icon {
-    color: #b8afe0;
+    color: color-mix(in srgb, var(--Dark-Purple, #351a84) 72%, #ffffff);
+}
+
+.cu-settings-frost--dark .cu-settings-env-track-dot-wrap {
+    color: color-mix(in srgb, var(--Dark-Purple, #351a84) 72%, #ffffff);
 }
 
 .cu-settings-frost--dark .cu-settings-range {

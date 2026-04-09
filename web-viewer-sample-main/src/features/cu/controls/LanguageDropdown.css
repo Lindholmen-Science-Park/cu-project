@@ -159,17 +159,17 @@
     color: var(--Off-white, #f6f6f6);
 }
 
-/* Closed: CaretUp inverted (180deg). Open: original CaretUp.svg. */
+/* Figma CaretDown: ∨ when closed, ∧ when open */
 .cu-lang-dropdown-caret {
     flex-shrink: 0;
     display: block;
     color: #4a2d95;
-    transform: rotate(180deg);
+    transform: rotate(0deg);
     transition: transform 0.2s ease;
 }
 
 .cu-lang-dropdown-caret--open {
-    transform: rotate(0deg);
+    transform: rotate(180deg);
 }
 
 /* List: closed = not rendered. Open: attached to trigger (anchor--open), no separate card */

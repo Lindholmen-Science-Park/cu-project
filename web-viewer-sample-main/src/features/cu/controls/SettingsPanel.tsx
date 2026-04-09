@@ -15,8 +15,14 @@ import SettingsTrackSwitch from './SettingsTrackSwitch';
 import LanguageDropdown from './LanguageDropdown';
 import PreferencesGrids from './PreferencesGrids';
 import { ThemeCloudSunIcon, ThemeMoonIcon } from '../ThemeAppearanceIcons';
-import listSvg from '../List.svg';
 import { useTranslation } from 'react-i18next';
+import {
+    SettingsAboutChevronIcon,
+    SettingsEnvTrackDotIcon,
+    SettingsMenuListIcon,
+    SettingsSpeakerHighIcon,
+    SettingsSpeakerLowIcon,
+} from './settings-icons/SettingsIcons';
 import World3dSettings from './World3dSettings';
 import './SettingsPanel.css';
 
@@ -189,7 +195,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                             onBackToMenu();
                         }}
                     >
-                        <img src={listSvg} alt="" className="cu-hamburger-icon" />
+                        <SettingsMenuListIcon />
                     </button>
                 </div>
                 <nav className="cu-settings-tabs-wrap" aria-label={t('settings.title')}>
@@ -271,13 +277,16 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                         <div className="cu-settings-slider-label-row">
                                             <span className="cu-settings-slider-label">{t('settings.textSize')}</span>
                                         </div>
-                                        <div className="cu-settings-slider-rail">
-                                            <span className="cu-settings-slider-icon-a" aria-hidden>
+                                        <div className="cu-settings-slider-rail cu-settings-slider-rail--text-size">
+                                            <span
+                                                className="cu-settings-slider-icon-a cu-settings-slider-icon-a--track-start"
+                                                aria-hidden
+                                            >
                                                 Aa
                                             </span>
                                             <input
                                                 type="range"
-                                                className="cu-settings-range"
+                                                className="cu-settings-range cu-settings-range--text-size"
                                                 min={85}
                                                 max={115}
                                                 step={1}
@@ -289,11 +298,19 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                                 aria-label={t('settings.textSize')}
                                             />
                                             <span
-                                                className="cu-settings-slider-icon-a cu-settings-slider-icon-a--lg"
+                                                className="cu-settings-slider-icon-a cu-settings-slider-icon-a--lg cu-settings-slider-icon-a--track-end"
                                                 aria-hidden
                                             >
                                                 Aa
                                             </span>
+                                            <div className="cu-settings-env-track-dots" aria-hidden="true">
+                                                <span className="cu-settings-env-track-dot-wrap">
+                                                    <SettingsEnvTrackDotIcon />
+                                                </span>
+                                                <span className="cu-settings-env-track-dot-wrap">
+                                                    <SettingsEnvTrackDotIcon />
+                                                </span>
+                                            </div>
                                         </div>
                                     </div>
                                     <div className="cu-settings-toggle-row">
@@ -348,18 +365,16 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                         <div className="cu-settings-slider-label-row">
                                             <span className="cu-settings-slider-label">{t('settings.environmentSounds')}</span>
                                         </div>
-                                        <div className="cu-settings-slider-rail">
-                                            <span className="cu-settings-volume-icon" aria-hidden>
-                                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                                    <path
-                                                        d="M4 10v4h3l4 3V7l-4 3H4zm13.5 2a4.5 4.5 0 00-2.5-4.03v8.05A4.5 4.5 0 0017.5 12z"
-                                                        fill="currentColor"
-                                                    />
-                                                </svg>
+                                        <div className="cu-settings-slider-rail cu-settings-slider-rail--environment">
+                                            <span
+                                                className="cu-settings-volume-icon cu-settings-volume-icon--env-start"
+                                                aria-hidden
+                                            >
+                                                <SettingsSpeakerLowIcon />
                                             </span>
                                             <input
                                                 type="range"
-                                                className="cu-settings-range"
+                                                className="cu-settings-range cu-settings-range--environment"
                                                 min={0}
                                                 max={100}
                                                 step={1}
@@ -370,14 +385,20 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                                 aria-valuenow={envVolume}
                                                 aria-label={t('settings.environmentSounds')}
                                             />
-                                            <span className="cu-settings-volume-icon" aria-hidden>
-                                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                                    <path
-                                                        d="M4 10v4h3l4 3V7l-4 3H4zm13.5 2a4.5 4.5 0 00-2.5-4.03v8.05A4.5 4.5 0 0017.5 12zm3-7.5v15l-1.5-1.5V6l1.5-1.5z"
-                                                        fill="currentColor"
-                                                    />
-                                                </svg>
+                                            <span
+                                                className="cu-settings-volume-icon cu-settings-volume-icon--env-end"
+                                                aria-hidden
+                                            >
+                                                <SettingsSpeakerHighIcon />
                                             </span>
+                                            <div className="cu-settings-env-track-dots" aria-hidden="true">
+                                                <span className="cu-settings-env-track-dot-wrap">
+                                                    <SettingsEnvTrackDotIcon />
+                                                </span>
+                                                <span className="cu-settings-env-track-dot-wrap">
+                                                    <SettingsEnvTrackDotIcon />
+                                                </span>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -393,23 +414,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                         onClick={() => setIsAboutExpanded((v) => !v)}
                                     >
                                         <span className="cu-settings-about-trigger-label">{t('settings.about')}</span>
-                                        <svg
-                                            className={`cu-settings-about-caret${isAboutExpanded ? ' cu-settings-about-caret--open' : ''}`}
-                                            width={20}
-                                            height={20}
-                                            viewBox="0 0 20 20"
-                                            fill="none"
-                                            xmlns="http://www.w3.org/2000/svg"
-                                            aria-hidden
-                                        >
-                                            <path
-                                                d="M5 7.5L10 12.5L15 7.5"
-                                                stroke="currentColor"
-                                                strokeWidth="1.8"
-                                                strokeLinecap="round"
-                                                strokeLinejoin="round"
-                                            />
-                                        </svg>
+                                        <SettingsAboutChevronIcon expanded={isAboutExpanded} />
                                     </button>
                                     {isAboutExpanded && (
                                         <div
