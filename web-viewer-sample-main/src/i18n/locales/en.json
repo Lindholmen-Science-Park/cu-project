@@ -163,6 +163,8 @@
     "row": "Row",
     "seatLabel": "Seat",
     "sectionPlaceholder": "ex: L",
+    "sectionSelectPlaceholder": "Select section",
+    "openSectionPicker": "Open section list",
     "rowPlaceholder": "ex: 8",
     "seatPlaceholderWheelchair": "ex: 1",
     "seatPlaceholder": "ex: 14",

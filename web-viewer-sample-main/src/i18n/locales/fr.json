@@ -163,6 +163,8 @@
     "row": "Rangée",
     "seatLabel": "Place",
     "sectionPlaceholder": "ex : L",
+    "sectionSelectPlaceholder": "Choisir la tribune",
+    "openSectionPicker": "Ouvrir la liste des sections",
     "rowPlaceholder": "ex : 8",
     "seatPlaceholderWheelchair": "ex : 1",
     "seatPlaceholder": "ex : 14",

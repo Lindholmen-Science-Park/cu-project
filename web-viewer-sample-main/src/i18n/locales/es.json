@@ -163,6 +163,8 @@
     "row": "Fila",
     "seatLabel": "Asiento",
     "sectionPlaceholder": "ej: L",
+    "sectionSelectPlaceholder": "Elegir sección",
+    "openSectionPicker": "Abrir lista de secciones",
     "rowPlaceholder": "ej: 8",
     "seatPlaceholderWheelchair": "ej: 1",
     "seatPlaceholder": "ej: 14",

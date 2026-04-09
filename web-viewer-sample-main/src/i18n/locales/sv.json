@@ -163,6 +163,8 @@
     "row": "Rad",
     "seatLabel": "Plats",
     "sectionPlaceholder": "t.ex: L",
+    "sectionSelectPlaceholder": "Välj sektion",
+    "openSectionPicker": "Öppna sektionslistan",
     "rowPlaceholder": "t.ex: 8",
     "seatPlaceholderWheelchair": "t.ex: 1",
     "seatPlaceholder": "t.ex: 14",
