@@ -13,6 +13,7 @@ import {
 import SettingsSwitch from './SettingsSwitch';
 import SettingsTrackSwitch from './SettingsTrackSwitch';
 import LanguageDropdown from './LanguageDropdown';
+import PreferencesGrids from './PreferencesGrids';
 import { ThemeCloudSunIcon, ThemeMoonIcon } from '../ThemeAppearanceIcons';
 import listSvg from '../List.svg';
 import { useTranslation } from 'react-i18next';
@@ -417,13 +418,11 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({ onClose, onBackToMenu }) 
                     )}
 
                     {activeTab === 'preferences' && (
-                        <section className="cu-settings-section" aria-labelledby="cu-settings-prefs-heading">
-                            <div className="cu-settings-switch-host cu-settings-placeholder-card">
-                                <h2 className="cu-settings-card-title" id="cu-settings-prefs-heading">
-                                    {t('settings.tabPreferences')}
-                                </h2>
-                                <p className="cu-settings-placeholder-text">{t('settings.preferencesPlaceholder')}</p>
-                            </div>
+                        <section className="cu-settings-section cu-settings-section--prefs" aria-labelledby="cu-settings-prefs-heading">
+                            <h2 className="cu-settings-sr-only" id="cu-settings-prefs-heading">
+                                {t('settings.tabPreferences')}
+                            </h2>
+                            <PreferencesGrids />
                         </section>
                     )}
 
