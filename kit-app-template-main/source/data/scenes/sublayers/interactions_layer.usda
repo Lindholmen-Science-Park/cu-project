@@ -8,18 +8,18 @@ over "World"
     {
         float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (2076.239501953125, 2452.4664108312036, -2329.83154296875)
+        double3 xformOp:translate = (2009.689501953125, 2452.4664108312036, -2298.38154296875)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 
-        over "VR_head_003"
+        def Cube "Collider" (
+            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI"]
+        )
         {
-            over "Cube_008"
-            {
-                float3 xformOp:rotateXYZ = (0, 0, 0)
-                float3 xformOp:scale = (1, 1, 1)
-                double3 xformOp:translate = (-0.6655252150055233, -0.31451100911682417, -4.187807078892547e-8)
-                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-            }
+            float3 xformOp:scale = (20, 30, 20)
+            double3 xformOp:translate = (0, 30, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            token visibility = "invisible"
+            bool physics:collisionEnabled = 1
         }
     }
 
@@ -31,6 +31,17 @@ over "World"
         float3 xformOp:scale = (1, 1, 1)
         double3 xformOp:translate = (1050.982330972944, 2433.8932496660896, -3283.96142578125)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+
+        def Cube "Collider" (
+            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI"]
+        )
+        {
+            float3 xformOp:scale = (20, 30, 20)
+            double3 xformOp:translate = (0, 30, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            token visibility = "invisible"
+            bool physics:collisionEnabled = 1
+        }
     }
 
     def "ipad" (
@@ -41,5 +52,16 @@ over "World"
         float3 xformOp:scale = (1, 1, 1)
         double3 xformOp:translate = (2568.2810000402915, 2460.0306797947032, -824.7920836704492)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+
+        def Cube "Collider" (
+            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI"]
+        )
+        {
+            float3 xformOp:scale = (20, 30, 20)
+            double3 xformOp:translate = (0, 30, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            token visibility = "invisible"
+            bool physics:collisionEnabled = 1
+        }
     }
 }

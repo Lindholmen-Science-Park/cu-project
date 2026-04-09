@@ -1,0 +1,296 @@
+/* VideoBook — fullscreen frosted overlay */
+.vbook-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10051;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    animation: vbook-fade-in 0.22s ease;
+}
+
+@keyframes vbook-fade-in {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+}
+
+.vbook-backdrop {
+    position: absolute;
+    inset: 0;
+    background: #EAE7E599;
+    backdrop-filter: blur(40px);
+    -webkit-backdrop-filter: blur(40px);
+}
+
+/* Back button — lemon pill, top-left */
+.vbook-back-btn {
+    position: fixed;
+    top: 40px;
+    left: var(--page-edge-left);
+    z-index: 10052;
+    width: 48px;
+    height: 48px;
+    border-radius: 80px;
+    border: none;
+    background: #DCFF7D;
+    color: #1e1b4b;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 1px 5px 0 rgba(0, 0, 0, 0.25);
+    transition: background 0.15s ease, transform 0.1s ease;
+    padding: 10px;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.vbook-back-btn:hover {
+    background: #d0f060;
+}
+
+.vbook-back-btn:active {
+    transform: scale(0.93);
+}
+
+.vbook-back-btn:focus-visible {
+    outline: 2px solid var(--Dark-Purple, #351a84);
+    outline-offset: 2px;
+}
+
+/* Close button — off-white circle, top-right */
+.vbook-close-btn {
+    position: fixed;
+    top: 40px;
+    right: var(--page-edge-right);
+    z-index: 10052;
+    width: 40px;
+    height: 40px;
+    border-radius: 80px;
+    border: none;
+    background: rgba(246, 246, 246, 0.85);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+    transition: background 0.15s ease, transform 0.1s ease;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.vbook-close-btn:hover {
+    background: rgba(246, 246, 246, 1);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+    transform: scale(1.05);
+}
+
+.vbook-close-btn:active {
+    transform: scale(0.93);
+}
+
+.vbook-close-btn:focus-visible {
+    outline: 2px solid var(--Dark-Purple, #351a84);
+    outline-offset: 2px;
+}
+
+.vbook-close-x {
+    font-size: 24px;
+    line-height: 1;
+    font-weight: 300;
+    color: #1a1a1a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    user-select: none;
+}
+
+/* Content area */
+.vbook-content {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    max-width: min(420px, var(--page-max-width-gutter, 100%));
+    padding: 100px var(--page-edge-right, 16px) 40px var(--page-edge-left, 16px);
+    box-sizing: border-box;
+    gap: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+/* Hero icon */
+.vbook-hero {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 16px;
+}
+
+.vbook-hero-icon {
+    width: 48px;
+    height: 48px;
+    color: var(--Dark-Purple, #351a84);
+}
+
+/* Title */
+.vbook-title {
+    margin: 0 0 8px;
+    font-family: Lexend, sans-serif;
+    font-weight: 600;
+    font-size: 32px;
+    line-height: 110%;
+    text-align: center;
+    color: var(--Dark-Purple, #351a84);
+    letter-spacing: -0.01em;
+}
+
+/* Subtitle */
+.vbook-subtitle {
+    margin: 0 0 32px;
+    font-family: Lexend, sans-serif;
+    font-weight: 400;
+    font-size: 16px;
+    line-height: 130%;
+    text-align: center;
+    color: var(--Dark-Purple, #351a84);
+    opacity: 0.7;
+    max-width: 320px;
+}
+
+/* Chapter buttons */
+.vbook-chapters {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    max-width: 358px;
+    margin-bottom: 32px;
+}
+
+.vbook-chapter-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    max-width: 358px;
+    height: 45px;
+    padding: 14px 16px;
+    border-radius: 32px;
+    border: 1px solid rgba(33, 23, 64, 0.3);
+    background: transparent;
+    color: var(--Dark-Purple, #351a84);
+    font-family: Lexend, sans-serif;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.2;
+    cursor: pointer;
+    box-sizing: border-box;
+    transition: background 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .vbook-chapter-btn:hover {
+        background: rgba(53, 26, 132, 0.06);
+        border-color: rgba(33, 23, 64, 0.45);
+    }
+}
+
+.vbook-chapter-btn:active {
+    background: var(--Lemon, #dcff7d);
+    border-color: rgba(33, 23, 64, 0.3);
+    transform: scale(0.98);
+}
+
+.vbook-chapter-btn:focus-visible {
+    outline: 2px solid var(--Dark-Purple, #351a84);
+    outline-offset: 2px;
+}
+
+/* Bottom action buttons (Autoplay + Settings) */
+.vbook-bottom-actions {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    width: 100%;
+    max-width: 358px;
+}
+
+.vbook-action-btn {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    flex: 1 1 0;
+    max-width: 171px;
+    height: 56px;
+    padding: 16px 18px;
+    border-radius: 32px;
+    border: none;
+    background: var(--Off-white, #f6f6f6);
+    color: var(--Dark-Purple, #351a84);
+    box-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.15);
+    font-family: Lexend, sans-serif;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.2;
+    cursor: pointer;
+    box-sizing: border-box;
+    transition: background 0.18s ease, box-shadow 0.18s ease, transform 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .vbook-action-btn:hover {
+        background: #fff;
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+        transform: translateY(-1px);
+    }
+}
+
+.vbook-action-btn:active {
+    background: var(--Lemon, #dcff7d);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+    transform: scale(0.98);
+}
+
+.vbook-action-btn:focus-visible {
+    outline: 2px solid var(--Dark-Purple, #351a84);
+    outline-offset: 2px;
+}
+
+.vbook-action-icon {
+    flex-shrink: 0;
+    display: block;
+    pointer-events: none;
+}
+
+/* Responsive — landscape / short viewports */
+@media (max-height: 600px) {
+    .vbook-content {
+        padding-top: 64px;
+        justify-content: flex-start;
+    }
+
+    .vbook-title {
+        font-size: 24px;
+    }
+
+    .vbook-subtitle {
+        font-size: 14px;
+        margin-bottom: 20px;
+    }
+
+    .vbook-chapters {
+        margin-bottom: 20px;
+    }
+}

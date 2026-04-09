@@ -150,6 +150,16 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         return () => { interactionActions.unregister('avatarChat.open'); };
     }, [interactionActions, ctrl.setAvatarChatConfig, ctrl.setAvatarChatOpen, WELCOME_AVATAR_CHAT_CONFIG]);
 
+    useEffect(() => {
+        interactionActions.register('videobook.open', (_interactableId: string, payload: any) => {
+            const iconId = String(payload.iconId || '');
+            if (!iconId) return;
+            ctrl.setVideobookIconId(iconId);
+            ctrl.setVideobookOpen(true);
+        });
+        return () => { interactionActions.unregister('videobook.open'); };
+    }, [interactionActions, ctrl.setVideobookIconId, ctrl.setVideobookOpen]);
+
     // ── Avatar agent chat — per-avatar conversation store ──
     const conversation = useConversationStore();
     const [avatarAgentTyping, setAvatarAgentTyping] = useState(false);

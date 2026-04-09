@@ -305,8 +305,8 @@ class InteractionsExtension(omni.ext.IExt):
             get_meters_per_unit=_safe_mpu,
         )
 
-        from .npc_marker_service import NpcMarkerService
-        self._marker_service = NpcMarkerService()
+        from .interaction_marker_service import InteractionMarkerService
+        self._marker_service = InteractionMarkerService()
 
         self._subscribe_events()
         self._start_update_loop()
@@ -483,7 +483,7 @@ class InteractionsExtension(omni.ext.IExt):
 
     @staticmethod
     def _expand_icon_entry(pt: dict) -> list:
-        """Auto-expand an icon entry into pointer + proximity synthetic points."""
+        """Auto-expand an icon entry into pointer + click synthetic points."""
         icon_cfg = pt.get("iconConfig")
         if not isinstance(icon_cfg, dict):
             return [pt]
@@ -507,7 +507,31 @@ class InteractionsExtension(omni.ext.IExt):
             ],
         }
 
-        return [pt, pointer_pt]
+        click_pt = {
+            "id": f"{_id}__click",
+            "label": f"{icon_cfg.get('iconName', _id)} Click",
+            "interactionType": "icon",
+            "category": "interactive",
+            "scene": scene,
+            "position": {k: v for k, v in pos_cfg.items() if k != "positionOffset"},
+            "trigger": {"type": "click", "activation": "always"},
+            "behaviors": [
+                {
+                    "type": "action",
+                    "actions": {
+                        "onClick": [
+                            {
+                                "target": "web",
+                                "action": "videobook.open",
+                                "payload": {"iconId": icon_cfg.get("iconId", _id)},
+                            }
+                        ]
+                    },
+                }
+            ],
+        }
+
+        return [pt, pointer_pt, click_pt]
 
     def _load_v2(self, raw: dict, scene_candidates: set) -> None:
         def _scene_match(entry: dict) -> bool:
@@ -669,17 +693,27 @@ class InteractionsExtension(omni.ext.IExt):
         self._last_nearest_icon_id = ""
 
         npc_paths = []
+        icon_paths = []
         for pt in all_points:
-            if str(pt.get("interactionType") or "") == "npc":
-                pos_cfg = pt.get("position") or {}
-                pp = _resolve_prim_path_from_config(pos_cfg)
-                if pp and pp not in npc_paths:
-                    npc_paths.append(pp)
+            it = str(pt.get("interactionType") or "")
+            pos_cfg = pt.get("position") or {}
+            pp = _resolve_prim_path_from_config(pos_cfg)
+            if not pp:
+                continue
+            if it == "npc" and pp not in npc_paths:
+                npc_paths.append(pp)
+            elif it == "icon" and isinstance(pt.get("iconConfig"), dict) and pp not in icon_paths:
+                icon_paths.append(pp)
         if npc_paths:
             try:
-                self._marker_service.create_markers(npc_paths)
+                self._marker_service.create_markers(npc_paths, mode="npc")
             except Exception as e:
-                print(f"[interactions] 3D marker error: {e}")
+                print(f"[interactions] NPC marker error: {e}")
+        if icon_paths:
+            try:
+                self._marker_service.create_markers(icon_paths, mode="icon")
+            except Exception as e:
+                print(f"[interactions] Icon marker error: {e}")
 
         try:
             print(

@@ -21,7 +21,7 @@ interface IconBubbleOverlayProps {
     onAction?: (action: string, payload: Record<string, any>) => void;
 }
 
-const IconBubbleOverlay: React.FC<IconBubbleOverlayProps> = ({ icon, autoMoveActive }) => {
+const IconBubbleOverlay: React.FC<IconBubbleOverlayProps> = ({ icon, autoMoveActive, onAction }) => {
     const { i18n } = useTranslation();
     const cfg = icon.iconConfig;
 
@@ -39,8 +39,19 @@ const IconBubbleOverlay: React.FC<IconBubbleOverlayProps> = ({ icon, autoMoveAct
         [cfg.iconImage],
     );
 
+    const handleClick = () => {
+        onAction?.('videobook.open', { iconId: cfg.iconId });
+    };
+
     return (
-        <div className={`icon-bubble-wrap${autoMoveActive ? ' icon-bubble-wrap--automove' : ''}`}>
+        <div
+            className={`icon-bubble-wrap${autoMoveActive ? ' icon-bubble-wrap--automove' : ''}`}
+            onClick={handleClick}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleClick(); }}
+            style={{ cursor: 'pointer' }}
+        >
             <span className="icon-bubble-avatar-wrap" aria-hidden>
                 {iconSrc ? (
                     <img src={iconSrc} alt="" draggable={false} />

@@ -4,6 +4,7 @@ import NpcBubbleOverlay from './overlays/npcBubble/NpcBubbleOverlay';
 import IconBubbleOverlay from './overlays/iconBubble/IconBubbleOverlay';
 import AvatarChatOverlay from './overlays/avatarChat/AvatarChatOverlay';
 import VideoPlayerOverlay from './overlays/videoPlayer/VideoPlayerOverlay';
+import VideoBookOverlay from '../cu/videobook/VideoBookOverlay';
 import TriggerZoneToast from './components/TriggerZoneToast';
 import SceneLoadingOverlay from './components/SceneLoadingOverlay';
 import type { useControlHandlers } from './hooks/useControlHandlers';
@@ -72,10 +73,30 @@ const SharedOverlayLayer: React.FC<SharedOverlayLayerProps> = ({
                 />
             )}
 
-            {!ctrl.avatarChatOpen && !stream.sceneLoading && !ctrl.nearestNpc && ctrl.nearestIcon && (
+            {!ctrl.avatarChatOpen && !stream.sceneLoading && !ctrl.nearestNpc && ctrl.nearestIcon && !ctrl.videobookOpen && (
                 <IconBubbleOverlay
                     icon={ctrl.nearestIcon}
                     autoMoveActive={seatStreamOverlayActive}
+                    onAction={(action, payload) => {
+                        if (action === 'videobook.open' && payload?.iconId) {
+                            ctrl.setVideobookIconId(payload.iconId);
+                            ctrl.setVideobookOpen(true);
+                        }
+                    }}
+                />
+            )}
+
+            {ctrl.videobookOpen && ctrl.videobookIconId && (
+                <VideoBookOverlay
+                    iconId={ctrl.videobookIconId}
+                    onBack={() => {
+                        ctrl.setVideobookOpen(false);
+                        ctrl.setVideobookIconId(null);
+                    }}
+                    onClose={() => {
+                        ctrl.setVideobookOpen(false);
+                        ctrl.setVideobookIconId(null);
+                    }}
                 />
             )}
 

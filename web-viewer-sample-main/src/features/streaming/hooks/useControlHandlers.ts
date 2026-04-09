@@ -50,6 +50,8 @@ export function useControlHandlers() {
     const [nextClickPlacesCamera, setNextClickPlacesCamera] = useState(false);
     const [nearestNpc, setNearestNpc] = useState<NearestNpcInfo | null>(null);
     const [nearestIcon, setNearestIcon] = useState<NearestIconInfo | null>(null);
+    const [videobookOpen, setVideobookOpen] = useState(false);
+    const [videobookIconId, setVideobookIconId] = useState<string | null>(null);
 
     const [usdEditMode, setUsdEditMode] = useState(false);
     const [usdEditSubMode, setUsdEditSubMode] = useState<'transform' | 'vertices' | 'markers'>('transform');
@@ -384,6 +386,8 @@ export function useControlHandlers() {
         cameraPlacementEnabled, nextClickPlacesCamera,
         nearestNpc, setNearestNpc,
         nearestIcon, setNearestIcon,
+        videobookOpen, setVideobookOpen,
+        videobookIconId, setVideobookIconId,
         usdEditMode, usdEditSubMode, usdEditPhase, setUsdEditPhase,
         selectedVertexInfo, setSelectedVertexInfo,
         editingMeshPath, setEditingMeshPath,
