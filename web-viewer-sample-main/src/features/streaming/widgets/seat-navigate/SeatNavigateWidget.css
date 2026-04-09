@@ -493,12 +493,14 @@
     justify-content: center;
     gap: 8px;
     min-height: 48px;
+    min-width: 0;
     padding: 12px 16px;
     border-radius: 999px;
     font-family: Lexend, system-ui, sans-serif;
     font-size: 15px;
     font-weight: 600;
     line-height: 1.15;
+    white-space: nowrap;
     cursor: pointer;
     border: 1px solid rgba(33, 23, 64, 0.3);
     transition:
@@ -512,8 +514,8 @@
 }
 
 .cu-seat-panel__btn-label {
-    min-width: 0;
     text-align: center;
+    white-space: nowrap;
 }
 
 .cu-seat-panel__signpost-icon {
@@ -521,7 +523,7 @@
     display: block;
     width: 20px;
     height: 20px;
-    color: var(--Lemon, #dcff7d);
+    color: currentColor;
 }
 
 .cu-seat-panel__btn:focus {
@@ -533,17 +535,22 @@
     outline-offset: 2px;
 }
 
+.cu-seat-panel__btn--teleport:focus-visible {
+    outline-color: var(--Medium-Purple, #5421cc);
+}
+
+/* Figma: solid medium purple + lemon/lime label & icon */
 .cu-seat-panel__btn--primary {
     background: var(--Medium-Purple, #5421cc);
     color: var(--Lemon, #dcff7d);
-    border-color: rgba(33, 23, 64, 0.35);
-    box-shadow: 0 2px 6px rgba(33, 23, 64, 0.22);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 2px 8px rgba(84, 33, 204, 0.35);
 }
 
 .cu-seat-panel__btn--primary:not(:disabled):hover {
-    background: #4a1db8;
-    border-color: rgba(33, 23, 64, 0.45);
-    box-shadow: 0 4px 10px rgba(33, 23, 64, 0.28);
+    background: #4b1eb8;
+    border-color: rgba(255, 255, 255, 0.2);
+    box-shadow: 0 4px 12px rgba(84, 33, 204, 0.42);
 }
 
 .cu-seat-panel__btn--primary:not(:disabled):active {
@@ -553,14 +560,10 @@
 .cu-seat-panel__btn--primary:disabled {
     opacity: 1;
     cursor: not-allowed;
-    background: rgba(84, 33, 204, 0.22);
-    color: rgba(220, 255, 125, 0.75);
-    border-color: rgba(33, 23, 64, 0.18);
+    background: rgba(84, 33, 204, 0.28);
+    color: rgba(220, 255, 125, 0.55);
+    border-color: rgba(84, 33, 204, 0.35);
     box-shadow: none;
-}
-
-.cu-seat-panel__btn--primary:disabled .cu-seat-panel__signpost-icon {
-    color: rgba(220, 255, 125, 0.65);
 }
 
 .cu-seat-panel__btn--stop {
@@ -580,28 +583,31 @@
     pointer-events: none;
 }
 
+/* Figma: transparent fill, medium purple outline + label */
 .cu-seat-panel__btn--teleport {
     background: transparent;
-    color: var(--Dark-Purple, #351a84);
-    border-color: rgba(33, 23, 64, 0.3);
+    color: var(--Medium-Purple, #5421cc);
+    border: 1px solid var(--Medium-Purple, #5421cc);
     box-shadow: none;
 }
 
 .cu-seat-panel__btn--teleport:not(:disabled):hover {
-    background: rgba(33, 23, 64, 0.05);
-    border-color: rgba(33, 23, 64, 0.42);
+    background: rgba(84, 33, 204, 0.08);
+    border-color: var(--Medium-Purple, #5421cc);
+    color: var(--Medium-Purple, #5421cc);
 }
 
 .cu-seat-panel__btn--teleport:not(:disabled):active {
     transform: scale(0.98);
+    background: rgba(84, 33, 204, 0.12);
 }
 
 .cu-seat-panel__btn--teleport:disabled {
     opacity: 1;
     cursor: not-allowed;
     background: transparent;
-    color: #9a8ab8;
-    border-color: rgba(33, 23, 64, 0.14);
+    color: rgba(84, 33, 204, 0.42);
+    border-color: rgba(84, 33, 204, 0.35);
     box-shadow: none;
 }
 
