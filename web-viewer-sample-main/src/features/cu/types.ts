@@ -41,4 +41,8 @@ export interface CUControlsProps {
     navmeshMode: NavmeshMovementMode;
     navmeshBaking: boolean;
     onNavmeshModeChange: (mode: NavmeshMovementMode) => void;
+    cameraHeight: number;
+    onCameraHeightChange: (heightCm: number) => void;
+    peopleVisible: boolean;
+    onPeopleToggle: () => void;
 }

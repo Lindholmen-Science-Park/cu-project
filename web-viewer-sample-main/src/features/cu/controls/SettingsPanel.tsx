@@ -13,14 +13,20 @@ import {
 import SettingsSwitch from './SettingsSwitch';
 import SettingsTrackSwitch from './SettingsTrackSwitch';
 import LanguageDropdown from './LanguageDropdown';
+import PreferencesGrids from './PreferencesGrids';
 import { ThemeCloudSunIcon, ThemeMoonIcon } from '../ThemeAppearanceIcons';
 import listSvg from '../List.svg';
 import { useTranslation } from 'react-i18next';
+import World3dSettings from './World3dSettings';
 import './SettingsPanel.css';
 
 interface SettingsPanelProps {
     onClose: () => void;
     onBackToMenu: () => void;
+    cameraHeight: number;
+    onCameraHeightChange: (heightCm: number) => void;
+    peopleVisible: boolean;
+    onPeopleToggle: () => void;
 }
 
 type SettingsTab = 'general' | 'preferences' | 'world3d';
@@ -57,7 +63,14 @@ function persist(key: string, value: string) {
     }
 }
 
-const SettingsPanel: React.FC<SettingsPanelProps> = ({ onClose, onBackToMenu }) => {
+const SettingsPanel: React.FC<SettingsPanelProps> = ({
+    onClose,
+    onBackToMenu,
+    cameraHeight,
+    onCameraHeightChange,
+    peopleVisible,
+    onPeopleToggle,
+}) => {
     const { t, i18n } = useTranslation();
     const [activeTab, setActiveTab] = useState<SettingsTab>('general');
     const [settingsLightMode, setSettingsLightMode] = useState(getInitialLightMode);
@@ -147,14 +160,14 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({ onClose, onBackToMenu }) 
         if (Number.isFinite(v)) setEnvVolume(Math.min(100, Math.max(0, v)));
     };
 
-    const openWorldSettings = () => {
-        window.dispatchEvent(new CustomEvent('cu-open-3d-world-settings'));
-    };
+    const useDarkFrost = !isSettingsLightMode && activeTab !== 'world3d';
 
     return (
         <div
             id="cu-settings-dialog"
-            className={`cu-settings-frost${isSettingsLightMode ? '' : ' cu-settings-frost--dark'}`}
+            className={`cu-settings-frost${useDarkFrost ? ' cu-settings-frost--dark' : ''}${
+                activeTab === 'world3d' ? ' cu-settings-frost--world3d-tab' : ''
+            }`}
             role="dialog"
             aria-modal="true"
             aria-labelledby="cu-settings-panel-title"
@@ -213,7 +226,9 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({ onClose, onBackToMenu }) 
             </header>
 
             <div className="cu-settings-frost-body" onClick={(e) => e.stopPropagation()}>
-                <div className="cu-settings-stack">
+                <div
+                    className={`cu-settings-stack${activeTab === 'world3d' ? ' cu-settings-stack--world3d' : ''}`}
+                >
                     {activeTab === 'general' && (
                         <>
                             <section className="cu-settings-section" aria-labelledby="cu-settings-grp-global">
@@ -417,27 +432,25 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({ onClose, onBackToMenu }) 
                     )}
 
                     {activeTab === 'preferences' && (
-                        <section className="cu-settings-section" aria-labelledby="cu-settings-prefs-heading">
-                            <div className="cu-settings-switch-host cu-settings-placeholder-card">
-                                <h2 className="cu-settings-card-title" id="cu-settings-prefs-heading">
-                                    {t('settings.tabPreferences')}
-                                </h2>
-                                <p className="cu-settings-placeholder-text">{t('settings.preferencesPlaceholder')}</p>
-                            </div>
+                        <section className="cu-settings-section cu-settings-section--prefs" aria-labelledby="cu-settings-prefs-heading">
+                            <h2 className="cu-settings-sr-only" id="cu-settings-prefs-heading">
+                                {t('settings.tabPreferences')}
+                            </h2>
+                            <PreferencesGrids />
                         </section>
                     )}
 
                     {activeTab === 'world3d' && (
-                        <section className="cu-settings-section" aria-labelledby="cu-settings-world-heading">
-                            <div className="cu-settings-switch-host cu-settings-placeholder-card">
-                                <h2 className="cu-settings-card-title" id="cu-settings-world-heading">
-                                    {t('settings.tabWorld3d')}
-                                </h2>
-                                <p className="cu-settings-placeholder-text">{t('settings.world3dDescription')}</p>
-                                <button type="button" className="cu-settings-world3d-cta" onClick={openWorldSettings}>
-                                    {t('settings.openWorldSettings')}
-                                </button>
-                            </div>
+                        <section className="cu-settings-section cu-settings-section--world3d" aria-labelledby="cu-settings-world-heading">
+                            <h2 className="cu-settings-sr-only" id="cu-settings-world-heading">
+                                {t('settings.tabWorld3d')}
+                            </h2>
+                            <World3dSettings
+                                cameraHeight={cameraHeight}
+                                onCameraHeightChange={onCameraHeightChange}
+                                peopleVisible={peopleVisible}
+                                onPeopleToggle={onPeopleToggle}
+                            />
                         </section>
                     )}
                 </div>
