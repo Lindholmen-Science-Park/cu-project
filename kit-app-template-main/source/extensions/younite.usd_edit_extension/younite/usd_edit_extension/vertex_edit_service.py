@@ -6,6 +6,7 @@ find closest vertex to a world hit, select/highlight, and nudge positions.
 from .edit_layer_manager import EditLayerManager, _get_stage
 
 VERTEX_DOTS_ROOT = "/World/VertexEditDots"
+MEASURE_LINE_PATH = "/World/VertexMeasureLine"
 PROTO_NORMAL_PATH = f"{VERTEX_DOTS_ROOT}/Prototypes/NormalDot"
 PROTO_SELECTED_PATH = f"{VERTEX_DOTS_ROOT}/Prototypes/SelectedDot"
 MATERIAL_NORMAL_PATH = f"{VERTEX_DOTS_ROOT}/Prototypes/NormalMat"
@@ -337,6 +338,7 @@ class VertexEditService:
 
     def exit_edit_mode(self):
         was_active = self._active_mesh_path is not None
+        self.clear_measure_line()
         self._exit_dots_only()
         if was_active:
             print("[usd_edit:vertex] Exited edit mode")
@@ -402,3 +404,52 @@ class VertexEditService:
             inst = UsdGeom.PointInstancer(prim)
             positions = Vt.Vec3fArray([Gf.Vec3f(float(wp[0]), float(wp[1]), float(wp[2])) for wp in self._world_points])
             inst.GetPositionsAttr().Set(positions)
+
+    # ── Measure helpers ──────────────────────────────────────────────
+
+    def highlight_multiple(self, indices: list):
+        from pxr import Usd, UsdGeom, Vt
+        stage = _get_stage()
+        if not stage or not self._world_points:
+            return
+        session = stage.GetSessionLayer()
+        with Usd.EditContext(stage, Usd.EditTarget(session)):
+            prim = stage.GetPrimAtPath(INSTANCER_PATH)
+            if not prim or not prim.IsValid():
+                return
+            inst = UsdGeom.PointInstancer(prim)
+            proto = [0] * len(self._world_points)
+            for idx in indices:
+                if 0 <= idx < len(proto):
+                    proto[idx] = 1
+            inst.GetProtoIndicesAttr().Set(Vt.IntArray(proto))
+
+    def draw_measure_line(self, x1, y1, z1, x2, y2, z2):
+        from pxr import Usd, UsdGeom, Gf, Vt
+        stage = _get_stage()
+        if not stage:
+            return
+        self.clear_measure_line()
+        session = stage.GetSessionLayer()
+        with Usd.EditContext(stage, Usd.EditTarget(session)):
+            curves = UsdGeom.BasisCurves.Define(stage, MEASURE_LINE_PATH)
+            curves.CreateTypeAttr("linear")
+            curves.CreateCurveVertexCountsAttr([2])
+            curves.CreatePointsAttr([
+                Gf.Vec3f(float(x1), float(y1), float(z1)),
+                Gf.Vec3f(float(x2), float(y2), float(z2)),
+            ])
+            curves.CreateWidthsAttr([3.0, 3.0])
+            curves.GetDisplayColorAttr().Set([Gf.Vec3f(1.0, 0.85, 0.0)])
+
+    def clear_measure_line(self):
+        from pxr import Usd, UsdGeom
+        stage = _get_stage()
+        if not stage:
+            return
+        prim = stage.GetPrimAtPath(MEASURE_LINE_PATH)
+        if prim and prim.IsValid():
+            session = stage.GetSessionLayer()
+            with Usd.EditContext(stage, Usd.EditTarget(session)):
+                UsdGeom.Imageable(prim).MakeInvisible()
+                stage.RemovePrim(MEASURE_LINE_PATH)

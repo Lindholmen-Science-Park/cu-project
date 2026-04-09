@@ -194,6 +194,7 @@ export function useControlHandlers() {
         measurePoint1Ref.current = null;
         setMeasurePoint2(null);
         setMeasureResult(null);
+        try { sendMessage('usdEdit.clearMeasureLine', {}); } catch {}
     }, []);
 
     const handleUsdEditToggle = useCallback(() => {
@@ -254,7 +255,7 @@ export function useControlHandlers() {
     const handleVertexSelectConsumed = useCallback(() => { setNextClickSelectsVertex(false); }, []);
 
     const handleMeasureDistanceClick = useCallback(() => {
-        if (measureMode !== 'off') {
+        if (measureMode !== 'off' || measureResult != null) {
             clearMeasureState();
             return;
         }
@@ -266,7 +267,7 @@ export function useControlHandlers() {
         setMeasurePoint2(null);
         setMeasureResult(null);
         setNextClickSelectsVertex(true);
-    }, [measureMode, clearMeasureState]);
+    }, [measureMode, measureResult, clearMeasureState]);
     const handleSelectPrimClick = useCallback(() => { setNextClickSelectsPrim(true); }, []);
     const handlePrimSelectConsumed = useCallback(() => { setNextClickSelectsPrim(false); }, []);
 

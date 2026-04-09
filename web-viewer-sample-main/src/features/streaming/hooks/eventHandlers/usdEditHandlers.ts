@@ -1,3 +1,4 @@
+import { sendMessage } from '../../messaging';
 import type { EventStateSetters } from './types';
 
 export function handleUsdEditEvents(event: any, s: EventStateSetters): void {
@@ -56,6 +57,13 @@ export function handleUsdEditEvents(event: any, s: EventStateSetters): void {
                     const dy = info.y - p1.y;
                     const dz = info.z - p1.z;
                     s.setMeasureResult?.(Math.sqrt(dx * dx + dy * dy + dz * dz));
+                    try {
+                        sendMessage('usdEdit.highlightVertices', { indices: [p1.index, info.index] });
+                        sendMessage('usdEdit.drawMeasureLine', {
+                            x1: p1.x, y1: p1.y, z1: p1.z,
+                            x2: info.x, y2: info.y, z2: info.z,
+                        });
+                    } catch {}
                 }
                 s.setMeasureMode?.('off');
                 if (s.measureModeRef) s.measureModeRef.current = 'off';

@@ -120,6 +120,25 @@ class UsdEditExtension(omni.ext.IExt):
                 if "error" not in result:
                     dispatch_to_events2("usdEditVertexSelected", result)
 
+            # ── Measure messages ─────────────────────────────────
+
+            def _on_highlight_vertices(evt):
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                indices = payload.get("indices", [])
+                if isinstance(indices, list):
+                    self._vertex_svc.highlight_multiple([int(i) for i in indices])
+
+            def _on_draw_measure_line(evt):
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                self._vertex_svc.draw_measure_line(
+                    float(payload.get("x1", 0)), float(payload.get("y1", 0)), float(payload.get("z1", 0)),
+                    float(payload.get("x2", 0)), float(payload.get("y2", 0)), float(payload.get("z2", 0)),
+                )
+
+            def _on_clear_measure_line(evt):
+                self._vertex_svc.clear_measure_line()
+                self._vertex_svc.highlight_multiple([])
+
             # ── Transform messages ───────────────────────────────
 
             def _on_nudge_translate(evt):
@@ -238,6 +257,9 @@ class UsdEditExtension(omni.ext.IExt):
             _observe("usdEdit.moveVertex", _on_move_vertex)
             _observe("usdEdit.setVertex", _on_set_vertex)
             _observe("usdEdit.dragVertex", _on_drag_vertex)
+            _observe("usdEdit.highlightVertices", _on_highlight_vertices)
+            _observe("usdEdit.drawMeasureLine", _on_draw_measure_line)
+            _observe("usdEdit.clearMeasureLine", _on_clear_measure_line)
             _observe("usdEdit.nudgeTranslate", _on_nudge_translate)
             _observe("usdEdit.nudgeRotate", _on_nudge_rotate)
             _observe("usdEdit.exitEditMode", _on_exit_edit_mode)
