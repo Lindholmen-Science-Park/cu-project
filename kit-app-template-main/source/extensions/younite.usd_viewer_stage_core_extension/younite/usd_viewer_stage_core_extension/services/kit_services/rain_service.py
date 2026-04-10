@@ -355,12 +355,15 @@ def stop_rain():
                     inst.GetPositionsAttr().Set(Vt.Vec3fArray())
                     inst.GetProtoIndicesAttr().Set(Vt.IntArray())
                     inst.GetScalesAttr().Set(Vt.Vec3fArray())
-
-            rain_spec = session.GetPrimAtPath(RAIN_ROOT)
-            if rain_spec:
-                parent_spec = session.GetPrimAtPath(Sdf.Path(RAIN_ROOT).GetParentPath())
-                if parent_spec:
-                    parent_spec.nameChildren.remove(rain_spec)
+                try:
+                    stage.RemovePrim(Sdf.Path(RAIN_ROOT))
+                except Exception:
+                    try:
+                        edit = Sdf.BatchNamespaceEdit()
+                        edit.Add(Sdf.Path(RAIN_ROOT), Sdf.Path.emptyPath)
+                        session.Apply(edit)
+                    except Exception:
+                        pass
         except Exception as e:
             print(f"[rain] cleanup error: {e}")
 
