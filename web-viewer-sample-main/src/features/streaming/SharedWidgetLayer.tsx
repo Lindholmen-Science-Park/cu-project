@@ -18,6 +18,8 @@ interface SharedWidgetLayerProps {
     seatPanelStickyOpen: boolean;
     closeSeatPanel: () => void;
     seatStreamOverlayActive: boolean;
+    /** Hide RestroomWidget while the stream shows the same nav chrome as Find my seat */
+    restroomStreamOverlayActive: boolean;
     seatForceExpandSignal: number;
     seatPanelDraft: { section: string; row: string; seat: string };
     onSeatPanelDraftChange: (draft: { section: string; row: string; seat: string }) => void;
@@ -31,6 +33,7 @@ const SharedWidgetLayer: React.FC<SharedWidgetLayerProps> = ({
     seatPanelStickyOpen,
     closeSeatPanel,
     seatStreamOverlayActive,
+    restroomStreamOverlayActive,
     seatForceExpandSignal,
     seatPanelDraft,
     onSeatPanelDraftChange,
@@ -53,7 +56,7 @@ const SharedWidgetLayer: React.FC<SharedWidgetLayerProps> = ({
                 />
             )}
 
-            {nav.restroomWidgetOpen && (
+            {nav.restroomWidgetOpen && !restroomStreamOverlayActive && (
                 <RestroomWidget
                     results={nav.restroomResults}
                     activeRouteId={nav.activeRestroomRouteId}

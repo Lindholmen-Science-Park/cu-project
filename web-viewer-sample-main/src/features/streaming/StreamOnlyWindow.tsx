@@ -490,15 +490,81 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         !!nav.activeSeatRouteId &&
         !nav.activeSeatRouteId.includes(':');
 
+    /** Same video chrome as Find my seat: top card, CU slot, bottom play/pause — while a toilet route is active */
+    const restroomStreamOverlayActive =
+        !isViewer &&
+        stream.streamReady &&
+        nav.restroomWidgetOpen &&
+        !!nav.activeRestroomRouteId;
+
+    const streamNavOverlayActive = seatStreamOverlayActive || restroomStreamOverlayActive;
+
     const [seatRouteCuPortalEl, setSeatRouteCuPortalEl] = useState<HTMLElement | null>(null);
     useLayoutEffect(() => {
-        if (!seatStreamOverlayActive) {
+        if (!streamNavOverlayActive) {
             setSeatRouteCuPortalEl(null);
             return;
         }
         const el = document.getElementById('stream-seat-nav-cu-controls-root');
         setSeatRouteCuPortalEl(el);
-    }, [seatStreamOverlayActive, stream.streamReady]);
+    }, [streamNavOverlayActive, stream.streamReady]);
+
+    const seatNavigationOverlayProps = useMemo(() => {
+        if (seatStreamOverlayActive) {
+            return {
+                isMoving: !!nav.movingToSeatId,
+                seatLabel: nav.activeSeatRouteId!,
+                onPlay: nav.handleSeatMoveStart,
+                onStop: nav.handleSeatMoveStop,
+                onDismiss: nav.handleSeatRouteDismiss,
+                routeMeasure: nav.routeMeasureByRouteId['seat_nav'],
+                routeMeasureEnabled: nav.routeMeasureEnabled,
+            };
+        }
+        if (restroomStreamOverlayActive) {
+            let displayLabel = t('search.findToilet');
+            const aid = nav.activeRestroomRouteId;
+            if (aid) {
+                for (let i = 0; i < nav.restroomResults.length; i++) {
+                    const r = nav.restroomResults[i];
+                    const primPath = typeof r.poiRef === 'string' ? r.poiRef : '';
+                    const key = (r.poiId || primPath || `poi_${i}`) as string;
+                    if (key === aid) {
+                        displayLabel = t('search.toiletSection', { n: i + 1 });
+                        break;
+                    }
+                }
+            }
+            return {
+                isMoving: !!nav.movingToRestroomId,
+                seatLabel: aid || 'restroom',
+                displayLabel,
+                onPlay: nav.handleRestroomMoveStart,
+                onStop: nav.handleRestroomMoveStop,
+                onDismiss: nav.handleRestroomWidgetClose,
+                routeMeasure: nav.routeMeasureByRouteId['restroom_nav'],
+                routeMeasureEnabled: nav.routeMeasureEnabled,
+            };
+        }
+        return null;
+    }, [
+        seatStreamOverlayActive,
+        restroomStreamOverlayActive,
+        t,
+        nav.movingToSeatId,
+        nav.activeSeatRouteId,
+        nav.handleSeatMoveStart,
+        nav.handleSeatMoveStop,
+        nav.handleSeatRouteDismiss,
+        nav.routeMeasureByRouteId,
+        nav.routeMeasureEnabled,
+        nav.movingToRestroomId,
+        nav.activeRestroomRouteId,
+        nav.restroomResults,
+        nav.handleRestroomMoveStart,
+        nav.handleRestroomMoveStop,
+        nav.handleRestroomWidgetClose,
+    ]);
 
     const closeSeatPanel = useCallback(() => {
         setSeatPanelStickyOpen(false);
@@ -614,6 +680,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     seatPanelStickyOpen={seatPanelStickyOpen}
                     closeSeatPanel={closeSeatPanel}
                     seatStreamOverlayActive={seatStreamOverlayActive}
+                    restroomStreamOverlayActive={restroomStreamOverlayActive}
                     seatForceExpandSignal={seatForceExpandSignal}
                     seatPanelDraft={seatPanelDraft}
                     onSeatPanelDraftChange={setSeatPanelDraft}
@@ -632,7 +699,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     onChatQuickAction={handleChatQuickAction}
                     onChatUserMessage={handleChatUserMessage}
                     avatarAgentTyping={avatarAgentTyping}
-                    seatStreamOverlayActive={seatStreamOverlayActive}
+                    seatStreamOverlayActive={seatStreamOverlayActive || restroomStreamOverlayActive}
                     seatArrivalCelebrationVisible={seatArrivalCelebrationVisible}
                     viewTransitionOverlay={!seatArrivalCelebrationVisible && stream.streamReady ? viewTransitionCtrl.overlay : null}
                 />
@@ -689,19 +756,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                     pointClickEnabled={ctrl.controlMode === 'pointClick'}
                     activeFixedCamera={env.activeFixedCamera}
                     onLoadingStatus={stream.setLoadingText}
-                    seatNavigationOverlay={
-                        seatStreamOverlayActive
-                            ? {
-                                  isMoving: !!nav.movingToSeatId,
-                                  seatLabel: nav.activeSeatRouteId!,
-                                  onPlay: nav.handleSeatMoveStart,
-                                  onStop: nav.handleSeatMoveStop,
-                                  onDismiss: nav.handleSeatRouteDismiss,
-                                  routeMeasure: nav.routeMeasureByRouteId['seat_nav'],
-                                  routeMeasureEnabled: nav.routeMeasureEnabled,
-                              }
-                            : null
-                    }
+                    seatNavigationOverlay={seatNavigationOverlayProps}
                     seatArrivalCelebrationVisible={seatArrivalCelebrationVisible}
                     seatArrivalLabel={seatArrivalLabel}
                     onArrivalDismiss={dismissArrivalCelebration}
@@ -725,7 +780,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                         onboardingVisible={onboardingVisible}
                         onOnboardingDone={handleOnboardingDone}
                         seatArrivalCelebrationVisible={seatArrivalCelebrationVisible}
-                        seatStreamOverlayActive={seatStreamOverlayActive}
+                        seatStreamOverlayActive={streamNavOverlayActive}
                         seatRouteCuPortalEl={seatRouteCuPortalEl}
                         chatOpenSource={chatOpenSource}
                         avatarAgentTyping={avatarAgentTyping}
