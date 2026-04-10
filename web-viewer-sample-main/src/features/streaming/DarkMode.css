@@ -764,51 +764,49 @@ body[data-theme='dark'] .cu-time-slider-ticks span {
   color: var(--Off-white, #f6f6f6) !important;
 }
 
-/* Dark mode fix: close (X) button in weather/people panel */
+/* Dark mode fix: shared close (X) button */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .cu-people-close-btn {
-    border-radius: 999px !important;
+  :root:not([data-theme='light']) .cu-panel-close-btn {
     border: 1px solid rgba(168, 190, 255, 0.28) !important;
     background: rgba(33, 23, 64, 0.92) !important;
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25) !important;
   }
 
-  :root:not([data-theme='light']) .cu-people-close-btn .cu-people-close-x {
-    color: var(--Off-white, #f6f6f6) !important;
+  :root:not([data-theme='light']) .cu-panel-close-btn svg path {
+    fill: var(--Off-white, #f6f6f6) !important;
   }
 
-  :root:not([data-theme='light']) .cu-people-close-btn:hover {
+  :root:not([data-theme='light']) .cu-panel-close-btn:hover {
     background: rgba(48, 34, 88, 0.95) !important;
     transform: scale(1.03);
   }
 
-  :root:not([data-theme='light']) .cu-people-close-btn:focus-visible {
+  :root:not([data-theme='light']) .cu-panel-close-btn:focus-visible {
     outline: 2px solid rgba(216, 207, 255, 0.65) !important;
     outline-offset: 2px;
   }
 }
 
-:root[data-theme='dark'] .cu-people-close-btn,
-body[data-theme='dark'] .cu-people-close-btn {
-  border-radius: 999px !important;
+:root[data-theme='dark'] .cu-panel-close-btn,
+body[data-theme='dark'] .cu-panel-close-btn {
   border: 1px solid rgba(168, 190, 255, 0.28) !important;
   background: rgba(33, 23, 64, 0.92) !important;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25) !important;
 }
 
-:root[data-theme='dark'] .cu-people-close-btn .cu-people-close-x,
-body[data-theme='dark'] .cu-people-close-btn .cu-people-close-x {
-  color: var(--Off-white, #f6f6f6) !important;
+:root[data-theme='dark'] .cu-panel-close-btn svg path,
+body[data-theme='dark'] .cu-panel-close-btn svg path {
+  fill: var(--Off-white, #f6f6f6) !important;
 }
 
-:root[data-theme='dark'] .cu-people-close-btn:hover,
-body[data-theme='dark'] .cu-people-close-btn:hover {
+:root[data-theme='dark'] .cu-panel-close-btn:hover,
+body[data-theme='dark'] .cu-panel-close-btn:hover {
   background: rgba(48, 34, 88, 0.95) !important;
   transform: scale(1.03);
 }
 
-:root[data-theme='dark'] .cu-people-close-btn:focus-visible,
-body[data-theme='dark'] .cu-people-close-btn:focus-visible {
+:root[data-theme='dark'] .cu-panel-close-btn:focus-visible,
+body[data-theme='dark'] .cu-panel-close-btn:focus-visible {
   outline: 2px solid rgba(216, 207, 255, 0.65) !important;
   outline-offset: 2px;
 }

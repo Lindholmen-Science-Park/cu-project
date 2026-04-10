@@ -144,26 +144,7 @@
   position: fixed;
   top: 40px;
   right: var(--page-edge-right);
-  width: 40px;
-  height: 40px;
-  border: none;
-  border-radius: 50%;
-  background: rgba(246, 246, 246, 0.92);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
   z-index: 2010;
-  box-shadow: 0 1px 6px 0 rgba(0, 0, 0, 0.3);
-  padding: 0;
-  -webkit-tap-highlight-color: transparent;
-  transition: background 0.15s ease, transform 0.1s ease;
-}
-
-.avatar-chat-close-btn:hover {
-  background: rgba(246, 246, 246, 1);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
-  transform: scale(1.05);
 }
 
 .avatar-chat-hamburger-btn {
@@ -201,23 +182,6 @@
   width: 23px;
   height: 23px;
   object-fit: contain;
-  pointer-events: none;
-  user-select: none;
-}
-
-.avatar-chat-close-btn:active {
-  transform: scale(0.93);
-}
-
-.avatar-chat-close-btn:focus-visible {
-  outline: 2px solid var(--Dark-Purple, #351a84);
-  outline-offset: 2px;
-}
-
-.avatar-chat-close-icon {
-  width: 20px;
-  height: 20px;
-  display: block;
   pointer-events: none;
   user-select: none;
 }

@@ -1,14 +1,5 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-    CloudSunIcon,
-    CloudRainIcon,
-    CloudFogIcon,
-    SeasonSummerIcon,
-    SeasonSpringIcon,
-    SeasonAutumnIcon,
-    SeasonWinterIcon,
-} from '../WeatherIcons';
 import { WeatherOption, SeasonOption, NavmeshMovementMode } from '../types';
 import {
     MINUTES_PER_DAY,
@@ -16,6 +7,8 @@ import {
     formatTimeOfDayLabelHh,
 } from '../constants';
 import { sendMessage } from '../../streaming/messaging';
+import WeatherSeasonPicker from './WeatherSeasonPicker';
+import PanelCloseButton from './PanelCloseButton';
 import trackSvg from '../figma-export-icons/Track.svg';
 import sunHorizonSvg from '../figma-export-icons/SunHorizon.svg';
 import moonStarsSvg from '../figma-export-icons/MoonStars.svg';
@@ -71,57 +64,24 @@ interface PeoplePanelProps {
     navmeshMode: NavmeshMovementMode;
     navmeshBaking: boolean;
     onNavmeshModeChange: (mode: NavmeshMovementMode) => void;
+    weather: WeatherOption;
+    onWeatherChange: (w: WeatherOption) => void;
+    season: SeasonOption;
+    onSeasonChange: (s: SeasonOption) => void;
 }
-
-const WEATHER_PRESET: Record<WeatherOption, string> = {
-    sun: 'partlyCloudy',
-    rain: 'rainy',
-    fog: 'foggy',
-};
-
-const SEASON_DAY_OF_YEAR: Record<SeasonOption, number> = {
-    summer: 172,
-    spring: 80,
-    autumn: 266,
-    winter: 355,
-};
-
-const SEASON_ORDER: SeasonOption[] = ['summer', 'spring', 'autumn', 'winter'];
-
-const SeasonIcon: Record<SeasonOption, React.FC> = {
-    summer: SeasonSummerIcon,
-    spring: SeasonSpringIcon,
-    autumn: SeasonAutumnIcon,
-    winter: SeasonWinterIcon,
-};
-
-const SEASON_I18N: Record<SeasonOption, { title: string; aria: string }> = {
-    summer: { title: 'people.seasonSummer', aria: 'people.seasonAriaSummer' },
-    spring: { title: 'people.seasonSpring', aria: 'people.seasonAriaSpring' },
-    autumn: { title: 'people.seasonAutumn', aria: 'people.seasonAriaAutumn' },
-    winter: { title: 'people.seasonWinter', aria: 'people.seasonAriaWinter' },
-};
 
 const PeoplePanel: React.FC<PeoplePanelProps> = ({
     onClose,
     navmeshMode,
     navmeshBaking,
     onNavmeshModeChange,
+    weather,
+    onWeatherChange,
+    season,
+    onSeasonChange,
 }) => {
-    const [selectedWeather, setSelectedWeather] = useState<WeatherOption>('sun');
-    const [selectedSeason, setSelectedSeason] = useState<SeasonOption>('summer');
     const [timeOfDayMinutes, setTimeOfDayMinutes] = useState(DEFAULT_TIME_OF_DAY_MINUTES);
     const { t } = useTranslation();
-
-    const applyWeather = useCallback((w: WeatherOption) => {
-        setSelectedWeather(w);
-        sendMessage('skyControlRequest', { weatherPreset: WEATHER_PRESET[w] });
-    }, []);
-
-    const applySeason = useCallback((s: SeasonOption) => {
-        setSelectedSeason(s);
-        sendMessage('skyControlRequest', { dayOfYear: SEASON_DAY_OF_YEAR[s] });
-    }, []);
 
     return (
         <div
@@ -136,86 +96,15 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({
                         <h2 className="cu-world-settings-title" id="cu-world-settings-title">
                             {t('people.worldSettingsTitle')}
                         </h2>
-                        <button
-                            type="button"
-                            className="cu-people-close-btn cu-people-close-btn--round"
-                            onClick={onClose}
-                            aria-label={t('people.closePanel')}
-                        >
-                            <span className="cu-people-close-x" aria-hidden>
-                                ×
-                            </span>
-                        </button>
+                        <PanelCloseButton onClick={onClose} />
                     </div>
 
-                    <div
-                        className="cu-weather-box cu-env-toggle-row"
-                        role="group"
-                        aria-labelledby="cu-weather-panel-title"
-                    >
-                        <span className="cu-weather-label" id="cu-weather-panel-title">
-                            {t('people.weather')}
-                        </span>
-                        <button
-                            type="button"
-                            className={`cu-weather-btn ${selectedWeather === 'sun' ? 'active' : ''}`}
-                            title={t('people.sun')}
-                            aria-label={t('people.weatherSun')}
-                            aria-pressed={selectedWeather === 'sun'}
-                            onClick={() => applyWeather('sun')}
-                        >
-                            <CloudSunIcon />
-                        </button>
-                        <button
-                            type="button"
-                            className={`cu-weather-btn ${selectedWeather === 'rain' ? 'active' : ''}`}
-                            title={t('people.rain')}
-                            aria-label={t('people.weatherRain')}
-                            aria-pressed={selectedWeather === 'rain'}
-                            onClick={() => applyWeather('rain')}
-                        >
-                            <CloudRainIcon />
-                        </button>
-                        <button
-                            type="button"
-                            className={`cu-weather-btn ${selectedWeather === 'fog' ? 'active' : ''}`}
-                            title={t('people.fog')}
-                            aria-label={t('people.weatherFog')}
-                            aria-pressed={selectedWeather === 'fog'}
-                            onClick={() => applyWeather('fog')}
-                        >
-                            <CloudFogIcon />
-                        </button>
-                    </div>
-
-                    <div
-                        className="cu-seasons-box cu-env-toggle-row"
-                        role="group"
-                        aria-labelledby="cu-seasons-panel-title"
-                    >
-                        <span className="cu-weather-label" id="cu-seasons-panel-title">
-                            {t('people.seasons')}
-                        </span>
-                        <div className="cu-seasons-icons">
-                            {SEASON_ORDER.map((season) => {
-                                const Icon = SeasonIcon[season];
-                                const keys = SEASON_I18N[season];
-                                return (
-                                    <button
-                                        key={season}
-                                        type="button"
-                                        className={`cu-weather-btn ${selectedSeason === season ? 'active' : ''}`}
-                                        title={t(keys.title)}
-                                        aria-label={t(keys.aria)}
-                                        aria-pressed={selectedSeason === season}
-                                        onClick={() => applySeason(season)}
-                                    >
-                                        <Icon />
-                                    </button>
-                                );
-                            })}
-                        </div>
-                    </div>
+                    <WeatherSeasonPicker
+                        weather={weather}
+                        onWeatherChange={onWeatherChange}
+                        season={season}
+                        onSeasonChange={onSeasonChange}
+                    />
 
                     <div className="cu-weather-time-block">
                         <span className="cu-weather-sublabel" id="cu-time-of-day-label">

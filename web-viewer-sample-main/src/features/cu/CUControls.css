@@ -44,9 +44,7 @@
 
 /* Round buttons — square + 50% = full circle */
 .cu-hamburger,
-.cu-icon-btn,
-.cu-controls-menu-x,
-.cu-people-close-btn {
+.cu-icon-btn {
     display: flex;
     width: 48px;
     height: 48px;

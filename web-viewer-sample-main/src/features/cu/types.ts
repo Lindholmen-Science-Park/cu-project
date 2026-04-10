@@ -45,4 +45,8 @@ export interface CUControlsProps {
     onCameraHeightChange: (heightCm: number) => void;
     peopleVisible: boolean;
     onPeopleToggle: () => void;
+    weather: WeatherOption;
+    onWeatherChange: (w: WeatherOption) => void;
+    season: SeasonOption;
+    onSeasonChange: (s: SeasonOption) => void;
 }

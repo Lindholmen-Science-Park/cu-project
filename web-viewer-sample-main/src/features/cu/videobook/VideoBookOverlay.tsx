@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import videobookData from './videobook-data.json';
+import PanelCloseButton from '../controls/PanelCloseButton';
 import './VideoBookOverlay.css';
 
 export interface VideoBookEntry {
@@ -70,15 +71,10 @@ const VideoBookOverlay: React.FC<VideoBookOverlayProps> = ({ iconId, onBack, onC
                 </svg>
             </button>
 
-            <button
-                type="button"
+            <PanelCloseButton
                 className="vbook-close-btn"
                 onClick={onClose}
-                aria-label="Close"
-                title="Close"
-            >
-                <span className="vbook-close-x" aria-hidden>×</span>
-            </button>
+            />
 
             <div className="vbook-content" onClick={(e) => e.stopPropagation()}>
                 <div className="vbook-hero">

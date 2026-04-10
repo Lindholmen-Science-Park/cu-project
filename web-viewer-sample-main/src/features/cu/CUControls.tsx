@@ -37,6 +37,10 @@ const CUControls: React.FC<CUControlsProps> = ({
     onCameraHeightChange,
     peopleVisible,
     onPeopleToggle,
+    weather,
+    onWeatherChange,
+    season,
+    onSeasonChange,
 }) => {
     const { t } = useTranslation();
     const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -141,6 +145,10 @@ const CUControls: React.FC<CUControlsProps> = ({
                     navmeshMode={navmeshMode}
                     navmeshBaking={navmeshBaking}
                     onNavmeshModeChange={onNavmeshModeChange}
+                    weather={weather}
+                    onWeatherChange={onWeatherChange}
+                    season={season}
+                    onSeasonChange={onSeasonChange}
                 />
             )}
 
