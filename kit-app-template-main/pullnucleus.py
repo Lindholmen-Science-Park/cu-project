@@ -15,6 +15,37 @@ import os
 import sys
 
 
+def _load_repo_dotenv() -> None:
+    """Merge repo-root .env into os.environ if Nucleus vars are missing.
+
+    pullnucleus.bat sets variables in cmd.exe, but kit.exe may not pass them to
+    the embedded Python — loading the file here keeps sync working when .env exists.
+    """
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    env_path = os.path.normpath(os.path.join(script_dir, "..", ".env"))
+    if not os.path.isfile(env_path):
+        return
+    keys_needed = ("NUCLEUS_SERVER", "NUCLEUS_USERNAME", "NUCLEUS_PASSWORD")
+    try:
+        with open(env_path, encoding="utf-8-sig") as f:
+            for raw in f:
+                line = raw.strip()
+                if not line or line.startswith("#"):
+                    continue
+                if "=" not in line:
+                    continue
+                key, _, val = line.partition("=")
+                key = key.strip()
+                val = val.strip().strip('"').strip("'")
+                if key not in keys_needed:
+                    continue
+                # Prefer non-empty values from .env (Kit may pass empty env vars)
+                if val:
+                    os.environ[key] = val
+    except OSError as e:
+        print(f"[pullnucleus] WARNING: could not read {env_path}: {e}")
+
+
 def _ensure_local_dir(path: str):
     """Create local directory tree if it doesn't exist."""
     os.makedirs(path, exist_ok=True)
@@ -90,6 +121,8 @@ async def _run_sync():
     # Wait a few frames for all extensions to finish loading
     for _ in range(10):
         await app.next_update_async()
+
+    _load_repo_dotenv()
 
     server = os.environ.get("NUCLEUS_SERVER", "").strip()
     username = os.environ.get("NUCLEUS_USERNAME", "").strip()
