@@ -39,6 +39,7 @@ const SeatNavigateWidget: React.FC = () => {
     const onNavmeshModeChange = appMode === 'cu' ? nav.handleNavmeshModeChange : undefined;
     const navmeshBaking = nav.navmeshBaking;
     const hideRouteMeasureInPanel = appUI.seatStreamOverlayActive;
+    const hideBottomSheetHandlebar = appUI.seatStreamOverlayActive || appUI.restroomStreamOverlayActive;
     const forceExpandSignal = appMode === 'cu' ? appUI.seatForceExpandSignal : 0;
     const initialDraft = appUI.seatPanelDraft;
     const onDraftChange = appUI.setSeatPanelDraft;
@@ -88,12 +89,35 @@ const SeatNavigateWidget: React.FC = () => {
 
     // Bottom sheet hook (CU variant)
     const routeConfirmed = Boolean(routeMeasure?.success) || Boolean(movingToSeatId);
-    const bottomSheet = useBottomSheet({
+    /** Peek-collapse uses handlebar height; hiding the bar would leave a useless sliver — skip collapse while stream overlay is up */
+    const shouldAutoCollapseSheet =
+        isCu && hasValidRoute && routeConfirmed && !hideBottomSheetHandlebar;
+    const {
+        sheetShellRef,
+        handlebarHitRef,
+        sheetExiting,
+        sheetEnterDone,
+        sheetCollapsed,
+        cuSheetShellStyle,
+        requestClose,
+        expandFromPeek,
+        onSheetShellAnimationEnd,
+        onHandlePointerDown,
+        onHandlePointerMove,
+        finishHandlePull,
+        onHandlePointerCancel,
+        onHandleKeyDown,
+    } = useBottomSheet({
         onClose,
         isCu,
         forceExpandSignal,
-        shouldAutoCollapse: isCu && hasValidRoute && routeConfirmed,
+        shouldAutoCollapse: shouldAutoCollapseSheet,
     });
+
+    useEffect(() => {
+        if (!isCu || !hideBottomSheetHandlebar) return;
+        expandFromPeek();
+    }, [isCu, hideBottomSheetHandlebar, expandFromPeek]);
 
     // Input validation — section is a single letter in this venue
     const onSectionChange = (raw: string) =>
@@ -221,30 +245,33 @@ const SeatNavigateWidget: React.FC = () => {
     );
 
     if (appUI.seatArrivalCelebrationVisible) return null;
+    if (nav.restroomWidgetOpen) return null;
+    if (appUI.seatStreamOverlayActive) return null;
     if (!nav.seatWidgetOpen && !appUI.seatPanelStickyOpen) return null;
 
     if (isCu) {
         return (
             <CuBottomSheet
-                sheetShellRef={bottomSheet.sheetShellRef}
-                handlebarHitRef={bottomSheet.handlebarHitRef}
-                sheetExiting={bottomSheet.sheetExiting}
-                sheetEnterDone={bottomSheet.sheetEnterDone}
-                sheetCollapsed={bottomSheet.sheetCollapsed}
-                cuSheetShellStyle={bottomSheet.cuSheetShellStyle}
-                requestClose={bottomSheet.requestClose}
-                onSheetShellAnimationEnd={bottomSheet.onSheetShellAnimationEnd}
-                onHandlePointerDown={bottomSheet.onHandlePointerDown}
-                onHandlePointerMove={bottomSheet.onHandlePointerMove}
-                finishHandlePull={bottomSheet.finishHandlePull}
-                onHandlePointerCancel={bottomSheet.onHandlePointerCancel}
-                onHandleKeyDown={bottomSheet.onHandleKeyDown}
+                sheetShellRef={sheetShellRef}
+                handlebarHitRef={handlebarHitRef}
+                sheetExiting={sheetExiting}
+                sheetEnterDone={sheetEnterDone}
+                sheetCollapsed={sheetCollapsed}
+                cuSheetShellStyle={cuSheetShellStyle}
+                requestClose={requestClose}
+                onSheetShellAnimationEnd={onSheetShellAnimationEnd}
+                onHandlePointerDown={onHandlePointerDown}
+                onHandlePointerMove={onHandlePointerMove}
+                finishHandlePull={finishHandlePull}
+                onHandlePointerCancel={onHandlePointerCancel}
+                onHandleKeyDown={onHandleKeyDown}
                 onNavmeshModeChange={onNavmeshModeChange}
                 cuTabMode={cuMode.cuTabMode}
                 navmeshBaking={navmeshBaking}
                 cuModeSwitchBusy={cuMode.cuModeSwitchBusy}
                 selectNavmeshTab={cuMode.selectNavmeshTab}
                 cuInteractLocked={cuMode.cuInteractLocked}
+                hideHandlebar={hideBottomSheetHandlebar}
             >
                 {formBody}
             </CuBottomSheet>

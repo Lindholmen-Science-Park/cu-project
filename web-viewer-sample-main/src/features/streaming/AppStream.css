@@ -466,7 +466,7 @@ body[data-theme='dark'] .stream-seat-nav-info__metrics-block .cu-seat-panel__mea
     gap: 8px;
 }
 
-/* Figma — bottom sheet strip for Play/Stop control (390px wide, centered) */
+/* Bottom strip for Play/Stop — same for seat + restroom stream nav; sit closer to home indicator */
 .stream-seat-nav-overlay {
     position: absolute;
     left: 50%;
@@ -479,14 +479,14 @@ body[data-theme='dark'] .stream-seat-nav-info__metrics-block .cu-seat-panel__mea
     flex-direction: column;
     align-items: center;
     gap: 8px;
-    padding: 0 var(--page-edge-right) calc(56px + env(safe-area-inset-bottom, 0px)) var(--page-edge-left);
+    padding: 0 var(--page-edge-right) calc(20px + env(safe-area-inset-bottom, 0px)) var(--page-edge-left);
     box-sizing: border-box;
     pointer-events: none;
     z-index: 48;
 }
 
+/* Figma — 64px circle, Off-white fill (node 5706-9205) */
 .stream-seat-nav-overlay__btn {
-    pointer-events: auto;
     display: flex;
     width: 64px;
     height: 64px;
@@ -495,11 +495,11 @@ body[data-theme='dark'] .stream-seat-nav-info__metrics-block .cu-seat-panel__mea
     align-items: center;
     gap: 10px;
     aspect-ratio: 1 / 1;
+    border-radius: 80px;
+    background: var(--Off-white, #F6F6F6);
     flex-shrink: 0;
     border: none;
-    border-radius: 80px;
-    background: var(--Off-white, #f6f6f6);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+    pointer-events: auto;
     cursor: pointer;
     transition:
         background 0.2s ease,
@@ -515,7 +515,7 @@ body[data-theme='dark'] .stream-seat-nav-info__metrics-block .cu-seat-panel__mea
 
 .stream-seat-nav-overlay__btn:hover {
     background: #f0f0f0;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 
 .stream-seat-nav-overlay__btn:active {
