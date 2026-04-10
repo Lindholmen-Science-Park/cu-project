@@ -27,6 +27,8 @@ interface CuBottomSheetProps {
     cuModeSwitchBusy: boolean;
     selectNavmeshTab: (mode: 'walking' | 'wheelchair') => void;
     cuInteractLocked: boolean;
+    /** While stream overlay shows route controls — hide the pill handlebar */
+    hideHandlebar?: boolean;
 }
 
 const CuBottomSheet: React.FC<CuBottomSheetProps> = ({
@@ -50,6 +52,7 @@ const CuBottomSheet: React.FC<CuBottomSheetProps> = ({
     cuModeSwitchBusy,
     selectNavmeshTab,
     cuInteractLocked,
+    hideHandlebar = false,
 }) => {
     const { t } = useTranslation();
     return (
@@ -68,16 +71,17 @@ const CuBottomSheet: React.FC<CuBottomSheetProps> = ({
             >
                 <div
                     ref={handlebarHitRef}
+                    hidden={hideHandlebar}
                     className={`cu-seat-panel__handlebar-hit${sheetEnterDone ? '' : ' cu-seat-panel__handlebar-hit--inactive'}`}
                     role="button"
-                    tabIndex={sheetEnterDone ? 0 : -1}
+                    tabIndex={hideHandlebar ? -1 : sheetEnterDone ? 0 : -1}
                     aria-expanded={!sheetCollapsed}
                     aria-label={sheetCollapsed ? t('seat.expandPanel') : t('seat.collapsePanel')}
-                    onPointerDown={onHandlePointerDown}
-                    onPointerMove={onHandlePointerMove}
-                    onPointerUp={finishHandlePull}
-                    onPointerCancel={onHandlePointerCancel}
-                    onKeyDown={onHandleKeyDown}
+                    onPointerDown={hideHandlebar ? undefined : onHandlePointerDown}
+                    onPointerMove={hideHandlebar ? undefined : onHandlePointerMove}
+                    onPointerUp={hideHandlebar ? undefined : finishHandlePull}
+                    onPointerCancel={hideHandlebar ? undefined : onHandlePointerCancel}
+                    onKeyDown={hideHandlebar ? undefined : onHandleKeyDown}
                 >
                     <span className="cu-seat-panel__handlebar-pill" aria-hidden="true" />
                 </div>

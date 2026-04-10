@@ -97,15 +97,17 @@ export function AppUIProvider({ isViewer, children }: {
 
     const handleSearchChipNavigate = useCallback((intent: 'seat' | 'restroom' | 'quiet') => {
         if (intent === 'seat') {
+            if (nav.restroomWidgetOpen) nav.handleRestroomWidgetClose();
             setSeatForceExpandSignal((s) => s + 1);
             setSeatPanelStickyOpen(true);
             nav.setSeatWidgetOpen(true);
         } else if (intent === 'restroom') {
+            closeSeatPanel();
             nav.handleOpenRestroomWidget();
         } else if (intent === 'quiet') {
             nav.handlePreferQuietAreas();
         }
-    }, [nav]);
+    }, [nav, closeSeatPanel]);
 
     // Sync effects
     useEffect(() => {
