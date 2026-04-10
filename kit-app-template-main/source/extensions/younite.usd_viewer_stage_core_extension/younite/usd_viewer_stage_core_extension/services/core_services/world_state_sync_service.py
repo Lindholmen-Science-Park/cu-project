@@ -27,6 +27,7 @@ _DEFAULTS = {
     "peopleVisible": False,
     "navmeshMode": "walking",
     "navmeshBaking": False,
+    "season": "summer",
 }
 
 
@@ -88,6 +89,7 @@ class WorldStateSyncService:
             _observe("worldStateSync.request", self._on_sync_request)
             _observe("peopleToggleStatus", self._on_people_toggle_status)
             _observe("navmeshModeStatus", self._on_navmesh_mode_status)
+            _observe("seasonStatus", self._on_season_status)
 
         except Exception:
             pass
@@ -121,6 +123,22 @@ class WorldStateSyncService:
             )
             if "enabled" in payload:
                 self._state["peopleVisible"] = bool(payload["enabled"])
+        except Exception:
+            pass
+
+    def _on_season_status(self, event) -> None:
+        try:
+            from younite.messaging_core_extension.message_utils import (
+                normalize_event_payload,
+            )
+
+            payload = normalize_event_payload(
+                getattr(event, "payload", None) or {}
+            )
+            season = payload.get("season")
+            if season:
+                self._state["season"] = str(season)
+                self._dispatch()
         except Exception:
             pass
 

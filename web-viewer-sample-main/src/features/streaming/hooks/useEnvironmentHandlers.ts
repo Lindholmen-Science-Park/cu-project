@@ -122,7 +122,6 @@ export function useEnvironmentHandlers(streamReady: boolean) {
 
     const WEATHER_PRESET: Record<WeatherOption, string> = { sun: 'partlyCloudy', rain: 'rainy', fog: 'foggy', snow: 'snowy' };
     const SEASON_DAY: Record<SeasonOption, number> = { summer: 172, spring: 80, autumn: 266, winter: 355 };
-
     const applyWeather = useCallback((w: WeatherOption) => {
         setWeather(w);
         sendMessage('skyControlRequest', { weatherPreset: WEATHER_PRESET[w] });
@@ -130,6 +129,7 @@ export function useEnvironmentHandlers(streamReady: boolean) {
 
     const applySeason = useCallback((s: SeasonOption) => {
         setSeason(s);
+        sendMessage('seasonChangeRequest', { season: s });
         sendMessage('skyControlRequest', { dayOfYear: SEASON_DAY[s] });
     }, []);
 
