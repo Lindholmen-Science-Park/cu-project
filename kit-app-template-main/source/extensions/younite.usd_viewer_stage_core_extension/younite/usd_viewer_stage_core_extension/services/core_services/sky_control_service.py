@@ -4,10 +4,11 @@ class SkyControlService:
     MAX_RETRIES = 5
     RETRY_DELAYS = (1.0, 2.0, 4.0, 8.0, 15.0)
 
-    def __init__(self, *, stage_manager, stage_readiness, track_task_cb):
+    def __init__(self, *, stage_manager, stage_readiness, track_task_cb, world_state=None):
         self._stage_manager = stage_manager
         self._stage_readiness = stage_readiness
         self._track_task = track_task_cb or (lambda t: t)
+        self._world_state = world_state
         self._subs = []
 
     def start(self):
@@ -64,6 +65,51 @@ class SkyControlService:
                     pass
             elif result in ("no_env", "no_light"):
                 print(f"[sky_control] {result} — all {self.MAX_RETRIES} retries exhausted")
+            elif result == "ok":
+                self._publish_resolved_state(payload)
+        except Exception:
+            pass
+
+    def _publish_resolved_state(self, payload):
+        """Push resolved applied sky state to the world state registry."""
+        if not self._world_state:
+            return
+        try:
+            from ..kit_services.sky_service import WEATHER_PRESETS
+
+            updates = {}
+            if "timeOfDay" in payload:
+                try:
+                    updates["timeOfDay"] = float(payload["timeOfDay"])
+                except (TypeError, ValueError):
+                    pass
+            if "dayOfYear" in payload:
+                try:
+                    updates["dayOfYear"] = int(float(payload["dayOfYear"]))
+                except (TypeError, ValueError):
+                    pass
+            if "cloudCoverage" in payload:
+                try:
+                    updates["cloudCoverage"] = float(payload["cloudCoverage"])
+                except (TypeError, ValueError):
+                    pass
+            if "cumulusEnabled" in payload:
+                updates["cumulusEnabled"] = bool(payload["cumulusEnabled"])
+
+            if "weatherPreset" in payload:
+                preset_key = str(payload["weatherPreset"])
+                updates["weatherPreset"] = preset_key
+                preset = WEATHER_PRESETS.get(preset_key)
+                if preset:
+                    updates["cloudCoverage"] = preset["cloud_coverage"] + 0.5
+                    updates["cumulusEnabled"] = preset["cumulus"]
+                    rain = preset.get("rain", 0.0)
+                    fog = preset.get("fog", 0.0)
+                    updates["fogEnabled"] = fog > 0
+                    updates["fogIntensity"] = fog
+
+            if updates:
+                self._world_state.set_many(updates)
         except Exception:
             pass
 

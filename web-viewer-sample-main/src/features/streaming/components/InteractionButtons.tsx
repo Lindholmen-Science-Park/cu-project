@@ -11,7 +11,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { AppStreamer } from '@nvidia/omniverse-webrtc-streaming-library';
+import { sendMessage } from '../messaging';
 import './InteractionButtons.css';
 
 interface InteractionButtonsProps {
@@ -25,24 +25,11 @@ const InteractionButtons: React.FC<InteractionButtonsProps> = ({ isActive, onCus
     const [showWeather, setShowWeather] = useState(false);
     const [cameraMode, setCameraMode] = useState('first-person');
 
-    // Send custom messages via AppStreamer (Events 2.0 in Omniverse 109.0.2)
-    const sendCustomMessage = (eventType: string, payload: any) => {
-        try {
-            if ((window as any).sendCustomMessage) {
-                ((window as any).sendCustomMessage as any)(eventType, payload);
-            } else {
-                console.warn('sendCustomMessage is not available');
-            }
-        } catch (error) {
-            console.warn('Failed to send custom message:', error);
-        }
-    };
-
     const toggleWeather = () => {
         const newWeatherState = !showWeather;
         setShowWeather(newWeatherState);
         
-        sendCustomMessage('weather_toggle', {
+        sendMessage('weather_toggle', {
             enabled: newWeatherState
         });
     };
@@ -51,7 +38,7 @@ const InteractionButtons: React.FC<InteractionButtonsProps> = ({ isActive, onCus
         const newCameraMode = cameraMode === 'first-person' ? 'third-person' : 'first-person';
         setCameraMode(newCameraMode);
         
-        sendCustomMessage('camera_switch', {
+        sendMessage('camera_switch', {
             mode: newCameraMode
         });
     };
@@ -101,24 +88,10 @@ const InteractionButtons: React.FC<InteractionButtonsProps> = ({ isActive, onCus
     }, [onCustomEvent]);
 
     const handleTestButtonClick = () => {
-        try {
-            // Send message back to the USD scene
-            const message = {
-                event_type: 'ui_interaction',
-                action: 'test_button_clicked',
-                payload: {
-                    message: 'Test button clicked from web UI',
-                    timestamp: Date.now()
-                }
-            };
-            
-            if ((window as any).sendCustomMessage) {
-                ((window as any).sendCustomMessage as any)(message.event_type, message.payload);
-            }
-            console.log('Test button clicked, message sent to USD scene');
-        } catch (error) {
-            console.error('Error sending test button click message:', error);
-        }
+        sendMessage('ui_interaction', {
+            message: 'Test button clicked from web UI',
+            timestamp: Date.now()
+        });
     };
 
     if (!isActive || !showTestButton) {

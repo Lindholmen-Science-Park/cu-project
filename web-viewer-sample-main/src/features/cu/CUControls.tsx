@@ -44,6 +44,8 @@ const CUControls: React.FC<CUControlsProps> = ({
     onWeatherChange,
     season,
     onSeasonChange,
+    timeOfDayMinutes,
+    onTimeOfDayChange,
 }) => {
     const { t } = useTranslation();
     const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -165,6 +167,8 @@ const CUControls: React.FC<CUControlsProps> = ({
                     onWeatherChange={onWeatherChange}
                     season={season}
                     onSeasonChange={onSeasonChange}
+                    timeOfDayMinutes={timeOfDayMinutes}
+                    onTimeOfDayChange={onTimeOfDayChange}
                 />
             )}
 

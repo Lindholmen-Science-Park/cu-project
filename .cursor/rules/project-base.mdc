@@ -41,6 +41,7 @@ alwaysApply: true
 - **Localization (i18n), translation files, language selector, AI API fallback, adding languages** → `.cursor/rules/topics/localization.mdc` — i18next + react-i18next; CU UI only; EN/SV/FR/ES; AI API falls back to EN for unsupported languages; Kit-side `title_{lang}` pattern; persistence disabled (ready to re-enable).
 - **Nucleus integration, pull-to-local sync, local wrappers, adding Nucleus sources** → `.cursor/rules/topics/nucleus-integration.mdc` — pull-to-local strategy via `pullnucleus.bat`; `nucleus_sync.json` config; local `.usda` wrappers for `defaultPrim` fix; `nucleus/` folder structure; gitignore conventions; future dev/prod split considerations.
 - **Platform restrictions, vGPU limitations, blocked features** → `.cursor/rules/topics/platform-restrictions.mdc` — CUDA interop blocked on vGPU (L40S-48Q); NuRec/Gaussian Splat rendering crashes; BAR1 memory exhaustion on complex scenes; general vGPU CUDA feature gaps; working alternatives.
+- **World state sync, Kit-side registry, reconnect snapshot, `worldStateSync` event** → `.cursor/rules/topics/world-state-sync.mdc` — `WorldStateSyncService` in `stage_core`; centralised dict of resolved world settings; pushes full snapshot on `ui.ready`; web handler maps Kit values to React state; no `localStorage` for world state.
 - **Snow effect (PointInstancer, snowflake USD, exclusivity with rain, ground linger)** → `.cursor/rules/topics/snow-effect.mdc` — `snow_service.py`, `source/data/Assets/Snowflake/snowflake.usd`, session white material, Events 2.0 update loop, weather presets `snowy` / `lightSnow` / `heavySnow`.
 
 ---
@@ -56,6 +57,7 @@ alwaysApply: true
 - **OSM city navigation**: `younite.osm_navigation_extension` — `OsmGraphService` (Dijkstra shortest path over OSM road graph), `osm_route_drawer` (BasisCurves route line). Reusable for any city-scale pathfinding. See `.cursor/rules/topics/osm-navigation.mdc`.
 
 - **Interactions** (proximity triggers, NPC chat, click actions): `younite.interactions_extension` — data-driven via `interactions.json`; supports `primName` / `primPath` resolution, speech bubbles, avatar chat overlays, Collider convention for click targets. Add new NPCs/interactive objects via config only — no code changes needed. See `.cursor/rules/topics/interactions.mdc`.
+- **World state sync** (reconnect-safe world settings): `WorldStateSyncService` in `younite.usd_viewer_stage_core_extension/.../world_state_sync_service.py` — centralised registry of resolved world state (weather, time, camera, navmesh, etc.); pushes snapshot to web on `ui.ready`; stage_core services update via `set()` / `set_many()`; external extensions observed for `peopleToggleStatus` / `navmeshModeStatus`. See `.cursor/rules/topics/world-state-sync.mdc`. **All new world-affecting features must publish their state to this service** — never rely solely on browser-side `useState` for world state persistence.
 
 Wire new features to these; never reimplement them.
 

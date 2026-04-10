@@ -1,12 +1,10 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { WeatherOption, SeasonOption, NavmeshMovementMode } from '../types';
 import {
     MINUTES_PER_DAY,
-    DEFAULT_TIME_OF_DAY_MINUTES,
     formatTimeOfDayLabelHh,
 } from '../constants';
-import { sendMessage } from '../../streaming/messaging';
 import WeatherSeasonPicker from './WeatherSeasonPicker';
 import PanelCloseButton from './PanelCloseButton';
 import trackSvg from '../figma-export-icons/Track.svg';
@@ -68,6 +66,8 @@ interface PeoplePanelProps {
     onWeatherChange: (w: WeatherOption) => void;
     season: SeasonOption;
     onSeasonChange: (s: SeasonOption) => void;
+    timeOfDayMinutes: number;
+    onTimeOfDayChange: (mins: number) => void;
 }
 
 const PeoplePanel: React.FC<PeoplePanelProps> = ({
@@ -79,8 +79,9 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({
     onWeatherChange,
     season,
     onSeasonChange,
+    timeOfDayMinutes,
+    onTimeOfDayChange,
 }) => {
-    const [timeOfDayMinutes, setTimeOfDayMinutes] = useState(DEFAULT_TIME_OF_DAY_MINUTES);
     const { t } = useTranslation();
 
     return (
@@ -145,9 +146,7 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({
                                             step={60}
                                             value={timeOfDayMinutes}
                                             onChange={(e) => {
-                                                const mins = Number(e.target.value);
-                                                setTimeOfDayMinutes(mins);
-                                                sendMessage('skyControlRequest', { timeOfDay: mins / 60 });
+                                                onTimeOfDayChange(Number(e.target.value));
                                             }}
                                             aria-label={t('people.timeOfDayAria')}
                                             aria-valuemin={0}

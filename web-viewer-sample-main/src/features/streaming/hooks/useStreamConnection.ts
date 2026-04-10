@@ -46,9 +46,6 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
         }
 
         try { sendMessage('ui.ready', {}); } catch {}
-
-        sendMessage('skyControlRequest', { cumulusEnabled: true, timeOfDay: 12, dayOfYear: 187 });
-        console.log('Cumulus and default time/day sent on stream start');
     }, [userId, isViewer]);
 
     const handleStreamFailed = useCallback(() => {

@@ -97,6 +97,8 @@ class MessagingCoreExtension(omni.ext.IExt):
             "viewportCaptureResult",
             # Stadium LOD
             "stadiumLodResponse",
+            # World state sync (full snapshot on connect + incremental on change)
+            "worldStateSync",
         ]
         try:
             register_outbound_events(outbound_events)

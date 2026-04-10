@@ -6,6 +6,7 @@ import avatarChatMicSvg from './Microphone.svg';
 import avatarChatSendDarkSvg from './Send-dark.svg';
 import cuListSvg from '../../../cu/List.svg';
 import PanelCloseButton from '../../../cu/controls/PanelCloseButton';
+import { sendMessage } from '../../messaging';
 import redAvatarImageUrl from '@kit-avatars/red_image.png';
 
 const MAX_WORD_LENGTH = 60;
@@ -327,13 +328,9 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
             }
             inputRef.current?.focus();
         });
-        if ((window as any).sendCustomMessage) {
-            (window as any).sendCustomMessage('movementInputControl', { enabled: false });
-        }
+        sendMessage('movementInputControl', { enabled: false });
         return () => {
-            if ((window as any).sendCustomMessage) {
-                (window as any).sendCustomMessage('movementInputControl', { enabled: true });
-            }
+            sendMessage('movementInputControl', { enabled: true });
         };
     }, []);
 

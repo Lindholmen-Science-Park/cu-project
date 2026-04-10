@@ -19,10 +19,11 @@ class UiStageService:
     _WD_THRESHOLD = 5
     _WD_WINDOW_SEC = 30.0
 
-    def __init__(self, *, stage_manager, stage_readiness, track_task_cb=None):
+    def __init__(self, *, stage_manager, stage_readiness, track_task_cb=None, world_state=None):
         self._stage_manager = stage_manager
         self._stage_readiness = stage_readiness
         self._track_task = track_task_cb or (lambda t: t)
+        self._world_state = world_state
         self._subs = []
 
         # health-monitor state
@@ -113,6 +114,13 @@ class UiStageService:
             current_vt = str(_carb.settings.get_settings().get("/younite/camera/viewType") or "firstPerson")
             ed.dispatch_event("scene.loaded", {"scene": scene_path, "success": True, "viewType": current_vt})
             print(f"[ui_stage] ui.ready received — dispatched scene.loaded (viewType={current_vt})")
+
+            if self._world_state:
+                try:
+                    self._world_state.push_snapshot()
+                    print("[ui_stage] ui.ready — pushed worldStateSync snapshot")
+                except Exception:
+                    pass
         except Exception:
             pass
 

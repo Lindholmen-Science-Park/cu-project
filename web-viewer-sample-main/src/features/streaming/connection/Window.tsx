@@ -13,8 +13,8 @@ import React, { useState, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import '../../../app/App.css';
 import AppStream from '../AppStream';
-import { AppStreamer } from '@nvidia/omniverse-webrtc-streaming-library';
 import StreamConfig from '../../../config/stream.config.json';
+import { sendMessage } from '../messaging';
 import USDAsset from "../../dev/usd/USDAsset";
 import USDStage from "../../dev/usd/USDStage";
 // Define headerHeight constant
@@ -88,7 +88,7 @@ const App: React.FC<AppProps> = (props) => {
             event_type: "loadingStateQuery",
             payload: {}
         };
-        (window as any).sendCustomMessage?.(message.event_type, message.payload);
+        sendMessage(message.event_type, message.payload);
     }, []);
 
     /**
@@ -170,7 +170,7 @@ const App: React.FC<AppProps> = (props) => {
                 url: selectedUSDAsset.url
             }
         };
-        (window as any).sendCustomMessage?.(message.event_type, message.payload);
+        sendMessage(message.event_type, message.payload);
     }, [selectedUSDAsset]);
 
     /**
@@ -200,7 +200,7 @@ const App: React.FC<AppProps> = (props) => {
                 filters     : ['USDGeom']
             }
         };
-        (window as any).sendCustomMessage?.(message.event_type, message.payload);
+        sendMessage(message.event_type, message.payload);
     }, []);
 
     /**
@@ -218,7 +218,7 @@ const App: React.FC<AppProps> = (props) => {
                 paths   : paths,
             }
         };
-        (window as any).sendCustomMessage?.(message.event_type, message.payload);
+        sendMessage(message.event_type, message.payload);
     }, []);
 
     /**
@@ -237,7 +237,7 @@ const App: React.FC<AppProps> = (props) => {
                 paths: paths
             }
         };
-        (window as any).sendCustomMessage?.(message.event_type, message.payload);
+        sendMessage(message.event_type, message.payload);
 
         selectedUsdPrims.forEach(usdPrim => {onFillUSDPrim(usdPrim)});
     }, []);
@@ -255,13 +255,13 @@ const App: React.FC<AppProps> = (props) => {
                 paths: []
             }
         };
-        (window as any).sendCustomMessage?.(selection_message.event_type, selection_message.payload);
+        sendMessage(selection_message.event_type, selection_message.payload);
 
         const reset_message: AppStreamMessageType = {
             event_type: "resetStage",
             payload: {}
         };
-        (window as any).sendCustomMessage?.(reset_message.event_type, reset_message.payload);
+        sendMessage(reset_message.event_type, reset_message.payload);
     }, []);
 
     /**

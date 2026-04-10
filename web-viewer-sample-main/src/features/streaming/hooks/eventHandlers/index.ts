@@ -6,3 +6,4 @@ export { handleInteractionEvents } from './interactionHandlers';
 export { handleUsdEditEvents } from './usdEditHandlers';
 export { handleSceneEvents } from './sceneHandlers';
 export { handleVideoEvents } from './videoHandlers';
+export { handleWorldStateEvents } from './worldStateHandlers';

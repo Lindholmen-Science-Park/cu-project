@@ -49,4 +49,6 @@ export interface CUControlsProps {
     onWeatherChange: (w: WeatherOption) => void;
     season: SeasonOption;
     onSeasonChange: (s: SeasonOption) => void;
+    timeOfDayMinutes: number;
+    onTimeOfDayChange: (mins: number) => void;
 }

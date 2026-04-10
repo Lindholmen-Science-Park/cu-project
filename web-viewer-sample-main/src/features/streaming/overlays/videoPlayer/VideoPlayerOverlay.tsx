@@ -49,15 +49,11 @@ const VideoPlayerOverlay: React.FC<VideoPlayerOverlayProps> = ({
     const resolvedSource = resolveVideoSource(config.source);
 
     useEffect(() => {
-        if ((window as any).sendCustomMessage) {
-            (window as any).sendCustomMessage('movementInputControl', { enabled: false });
-        }
+        sendMessage('movementInputControl', { enabled: false });
         sendMessage('videoPlaybackEvent', { videoId: config.id, action: 'opened' });
 
         return () => {
-            if ((window as any).sendCustomMessage) {
-                (window as any).sendCustomMessage('movementInputControl', { enabled: true });
-            }
+            sendMessage('movementInputControl', { enabled: true });
         };
     }, [config.id]);
 

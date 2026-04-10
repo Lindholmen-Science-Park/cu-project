@@ -17,6 +17,7 @@ from .services.core_services.resolution_service import ResolutionService
 from .services.core_services.player_ready_service import PlayerReadyService
 from .services.core_services.cesium_tile_orchestrator import CesiumTileOrchestrator
 from .services.core_services.geo_coordinate_service import GeoCoordinateService
+from .services.core_services.world_state_sync_service import WorldStateSyncService
 
 
 class StageCoreExtension(omni.ext.IExt):
@@ -84,15 +85,21 @@ class StageCoreExtension(omni.ext.IExt):
             pass
         self._camera = CameraService(self._stage_manager, teleport_service=self._teleport)
 
+        # World state sync (central registry — must be created before services that write to it)
+        self._world_state_sync = WorldStateSyncService()
+
         # Core services (split out of this extension)
         self._ui_stage_service = UiStageService(
-            stage_manager=self._stage_manager, stage_readiness=stage_readiness, track_task_cb=self._track_task
+            stage_manager=self._stage_manager, stage_readiness=stage_readiness, track_task_cb=self._track_task,
+            world_state=self._world_state_sync,
         )
         self._sky_control_service = SkyControlService(
-            stage_manager=self._stage_manager, stage_readiness=stage_readiness, track_task_cb=self._track_task
+            stage_manager=self._stage_manager, stage_readiness=stage_readiness, track_task_cb=self._track_task,
+            world_state=self._world_state_sync,
         )
         self._feature_commands_service = FeatureCommandsService(
-            settings=self._settings, fog=self._fog, camera=self._camera, stage_manager=self._stage_manager
+            settings=self._settings, fog=self._fog, camera=self._camera, stage_manager=self._stage_manager,
+            world_state=self._world_state_sync,
         )
         self._resolution_service = ResolutionService(settings=self._settings)
         self._player_ready_service = PlayerReadyService(
@@ -129,6 +136,10 @@ class StageCoreExtension(omni.ext.IExt):
         self._watcher.start()
 
         # Start always-on services
+        try:
+            self._world_state_sync.start()
+        except Exception:
+            pass
         try:
             self._ui_stage_service.start()
         except Exception:
@@ -384,6 +395,13 @@ class StageCoreExtension(omni.ext.IExt):
         except Exception:
             pass
         self._initial_stage_open_service = None
+
+        try:
+            if getattr(self, "_world_state_sync", None):
+                self._world_state_sync.stop()
+        except Exception:
+            pass
+        self._world_state_sync = None
 
         # Cancel tasks
         try:

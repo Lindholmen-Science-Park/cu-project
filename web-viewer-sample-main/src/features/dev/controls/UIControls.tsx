@@ -144,6 +144,7 @@ const UIControls: React.FC<UIControlsProps> = (props) => {
                                 onOpenOsmNavigateWidget={props.onOpenOsmNavigateWidget}
                                 controlMode={props.controlMode}
                                 onControlModeChange={props.onControlModeChange}
+                                movementSpeed={props.movementSpeed}
                                 onSpeedChange={props.onSpeedChange}
                                 invertTouchLook={props.invertTouchLook}
                                 onInvertTouchLookToggle={props.onInvertTouchLookToggle}

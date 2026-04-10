@@ -17,6 +17,8 @@ import './DarkMode.css';
 import { AppProps } from './connection/Window';
 import StreamConfig from '../../config/stream.config.json';
 import type { CameraType } from './types';
+import type { WeatherOption, SeasonOption } from '../cu/types';
+import { DEFAULT_TIME_OF_DAY_MINUTES } from '../cu/constants';
 
 import { FIXED_CAMERAS, sendMessage } from './messaging';
 import { registerViewTransitionBegin, useViewTransitionController, beginViewTransition } from './viewTransition';
@@ -40,12 +42,6 @@ import SharedOverlayLayer from './SharedOverlayLayer';
 import DevViewLayer from './DevViewLayer';
 import CuViewLayer from './CuViewLayer';
 
-declare global {
-    interface Window {
-        AppStreamer?: any;
-    }
-}
-
 const WELCOME_AVATAR_CHAT_BASE = {
     avatarId: 'red' as const,
     avatarName: 'Red',
@@ -53,9 +49,6 @@ const WELCOME_AVATAR_CHAT_BASE = {
     primPath: '/World/Red',
     chatBackgroundImage: 'red.svg',
 };
-
-let lastSeatPanelStickyOpen = false;
-let lastSeatPanelDraft: { section: string; row: string; seat: string } = { section: '', row: '', seat: '' };
 
 const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const isViewer = props.isViewer ?? false;
@@ -188,9 +181,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         const avatarId = WELCOME_AVATAR_CHAT_CONFIG.avatarId;
         conversation.addMessage(avatarId, { role: 'user', text });
         setSentFromSearchView(true);
-        if ((window as any).sendCustomMessage) {
-            (window as any).sendCustomMessage('ai.agent.request', { text, avatarId });
-        }
+        sendMessage('ai.agent.request', { text, avatarId });
     }, [conversation]);
 
     const welcomeMessages = conversation.getMessages(WELCOME_AVATAR_CHAT_CONFIG.avatarId);
@@ -234,8 +225,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const seatArrivalCelebrationTimerRef = useRef<number | null>(null);
     const [seatArrivalLabel, setSeatArrivalLabel] = useState<string | null>(null);
     const [seatForceExpandSignal, setSeatForceExpandSignal] = useState(0);
-    const [seatPanelStickyOpen, setSeatPanelStickyOpen] = useState(lastSeatPanelStickyOpen);
-    const [seatPanelDraft, setSeatPanelDraft] = useState(lastSeatPanelDraft);
+    const [seatPanelStickyOpen, setSeatPanelStickyOpen] = useState(false);
+    const [seatPanelDraft, setSeatPanelDraft] = useState<{ section: string; row: string; seat: string }>({ section: '', row: '', seat: '' });
 
     const viewTransitionCtrl = useViewTransitionController();
 
@@ -254,6 +245,29 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         },
         [env, t],
     );
+
+    // ── World-settings state (lifted here so the event handler can sync from Kit) ──
+    const [weather, setWeather] = useState<WeatherOption>('sun');
+    const [season, setSeason] = useState<SeasonOption>('summer');
+    const [timeOfDayMinutes, setTimeOfDayMinutes] = useState(DEFAULT_TIME_OF_DAY_MINUTES);
+
+    const WEATHER_PRESET: Record<WeatherOption, string> = { sun: 'partlyCloudy', rain: 'rainy', fog: 'foggy', snow: 'snowy' };
+    const SEASON_DAY: Record<SeasonOption, number> = { summer: 172, spring: 80, autumn: 266, winter: 355 };
+
+    const applyWeather = useCallback((w: WeatherOption) => {
+        setWeather(w);
+        sendMessage('skyControlRequest', { weatherPreset: WEATHER_PRESET[w] });
+    }, []);
+
+    const applySeason = useCallback((s: SeasonOption) => {
+        setSeason(s);
+        sendMessage('skyControlRequest', { dayOfYear: SEASON_DAY[s] });
+    }, []);
+
+    const applyTimeOfDay = useCallback((mins: number) => {
+        setTimeOfDayMinutes(mins);
+        sendMessage('skyControlRequest', { timeOfDay: mins / 60 });
+    }, []);
 
     // ── Custom event handler (dispatches Kit events to all state setters) ──
     const events = useCustomEventHandler({
@@ -336,6 +350,19 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         setAvailableScenes,
         setNearestNpc: ctrl.setNearestNpc,
         setNearestIcon: ctrl.setNearestIcon,
+        // World state sync setters
+        setWeather,
+        setSeason,
+        setTimeOfDayMinutes,
+        setCameraHeight: env.setCameraHeight,
+        setFogIntensity: env.setFogIntensity,
+        setTimeOfDay: env.setTimeOfDay,
+        setDayOfYear: env.setDayOfYear,
+        setCloudCoverage: env.setCloudCoverage,
+        setCumulusEnabled: env.setCumulusEnabled,
+        setWeatherPreset: env.setWeatherPreset,
+        setCurrentPhysics: env.setCurrentPhysics,
+        setMovementSpeed: env.setMovementSpeed,
     });
 
     const combinedHandleCustomEvent = useMemo(
@@ -480,14 +507,6 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     }, [nav.setSeatWidgetOpen]);
 
     useEffect(() => {
-        lastSeatPanelStickyOpen = seatPanelStickyOpen;
-    }, [seatPanelStickyOpen]);
-
-    useEffect(() => {
-        lastSeatPanelDraft = seatPanelDraft;
-    }, [seatPanelDraft]);
-
-    useEffect(() => {
         if (!seatPanelStickyOpen) return;
         if (nav.seatWidgetOpen) return;
         nav.setSeatWidgetOpen(true);
@@ -523,23 +542,19 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     );
 
     const handleChatSend = useCallback((text: string) => {
-        if ((window as any).sendCustomMessage) {
-            (window as any).sendCustomMessage('ai.agent.request', {
-                text,
-                avatarId: ctrl.avatarChatConfig!.avatarId,
-            });
-        }
+        sendMessage('ai.agent.request', {
+            text,
+            avatarId: ctrl.avatarChatConfig!.avatarId,
+        });
     }, [ctrl.avatarChatConfig]);
 
     const handleChatQuickAction = useCallback((actionId: string) => {
         const action = ctrl.avatarChatConfig!.quickActions?.find(a => a.id === actionId);
-        if ((window as any).sendCustomMessage) {
-            (window as any).sendCustomMessage('ai.agent.request', {
-                text: action?.label ?? actionId,
-                avatarId: ctrl.avatarChatConfig!.avatarId,
-                quickActionId: actionId,
-            });
-        }
+        sendMessage('ai.agent.request', {
+            text: action?.label ?? actionId,
+            avatarId: ctrl.avatarChatConfig!.avatarId,
+            quickActionId: actionId,
+        });
     }, [ctrl.avatarChatConfig]);
 
     const handleChatUserMessage = useCallback((msg: AvatarChatMessage) => {
@@ -728,6 +743,12 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
                             cameraHeight: env.cameraHeight,
                             handleCameraHeightChange: env.handleCameraHeightChange,
                         }}
+                        weather={weather}
+                        onWeatherChange={applyWeather}
+                        season={season}
+                        onSeasonChange={applySeason}
+                        timeOfDayMinutes={timeOfDayMinutes}
+                        onTimeOfDayChange={applyTimeOfDay}
                     />
                 )}
             </div>

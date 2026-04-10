@@ -8,11 +8,12 @@ class FeatureCommandsService:
     _VIEW_TRANSITION_GEOMETRY_DEADLINE_SEC = 15.0
     _STREAM_SETTLE_FRAMES = 4
 
-    def __init__(self, *, settings, fog, camera, stage_manager):
+    def __init__(self, *, settings, fog, camera, stage_manager, world_state=None):
         self._settings = settings
         self._fog = fog
         self._camera = camera
         self._stage_manager = stage_manager
+        self._world_state = world_state
         self._subs = []
         self._fp_enter_lock = asyncio.Lock()
 
@@ -90,6 +91,8 @@ class FeatureCommandsService:
             enabled = bool(payload.get("enabled", True))
             intensity = float(payload.get("intensity", 1.0))
             self._fog.set_fog(enabled=enabled, intensity=intensity)
+            if self._world_state:
+                self._world_state.set_many({"fogEnabled": enabled, "fogIntensity": intensity})
         except Exception:
             pass
 
@@ -101,6 +104,8 @@ class FeatureCommandsService:
 
             payload = normalize_event_payload(getattr(event, "payload", None) or {})
             view_type = str(payload.get("viewType", "firstPerson")).strip()
+            if self._world_state:
+                self._world_state.set("cameraViewType", view_type)
             if view_type == "firstPerson":
                 asyncio.ensure_future(self._async_first_person_enter(""))
             else:
@@ -237,6 +242,9 @@ class FeatureCommandsService:
             except Exception:
                 pass
 
+            if self._world_state:
+                self._world_state.set("movementSpeed", speed_value)
+
             try:
                 import carb.eventdispatcher as _ed
                 _ed.get_eventdispatcher().dispatch_event(
@@ -280,6 +288,9 @@ class FeatureCommandsService:
                 cur = translate_op.Get()
                 translate_op.Set(Gf.Vec3d(float(cur[0]), float(height_cm), float(cur[2])))
 
+            if self._world_state:
+                self._world_state.set("cameraHeight", height_cm)
+
             try:
                 import carb.eventdispatcher as _ed
                 _ed.get_eventdispatcher().dispatch_event(
@@ -319,6 +330,8 @@ class FeatureCommandsService:
                     self._settings.set("/app/runLoops/mainLoop/simulationEnabled", action != "stop")
             except Exception:
                 pass
+            if self._world_state:
+                self._world_state.set("physicsState", "enabled" if action != "stop" else "disabled")
             try:
                 import carb.eventdispatcher as _ed
                 _ed.get_eventdispatcher().dispatch_event("physicsControlResponse", {"result": "success", "action": action})

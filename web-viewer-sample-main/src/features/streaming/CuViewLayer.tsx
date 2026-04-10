@@ -1,10 +1,9 @@
-import React, { useState, useCallback, useLayoutEffect } from 'react';
+import React, { useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { CU_SETTINGS_TEXT_SIZE_KEY, THEME_STORAGE_KEY } from '../cu/constants';
 import CUControls from '../cu/CUControls';
 import type { CUControlsSearchChipIntent } from '../cu/CUControls';
 import type { WeatherOption, SeasonOption } from '../cu/types';
-import { sendMessage } from '../streaming/messaging';
 import OnboardingOverlay from '../cu/overlays/onboarding/OnboardingOverlay';
 import type { AvatarChatConfig } from './overlays/avatarChat/AvatarChatOverlay';
 import type { useControlHandlers } from './hooks/useControlHandlers';
@@ -36,6 +35,12 @@ interface CuViewLayerProps {
         'navmeshMode' | 'navmeshBaking' | 'handleNavmeshModeChange' | 'restroomWidgetOpen'
     >;
     env: Pick<ReturnType<typeof useEnvironmentHandlers>, 'cameraHeight' | 'handleCameraHeightChange'>;
+    weather: WeatherOption;
+    onWeatherChange: (w: WeatherOption) => void;
+    season: SeasonOption;
+    onSeasonChange: (s: SeasonOption) => void;
+    timeOfDayMinutes: number;
+    onTimeOfDayChange: (mins: number) => void;
 }
 
 const CuViewLayer: React.FC<CuViewLayerProps> = ({
@@ -59,6 +64,12 @@ const CuViewLayer: React.FC<CuViewLayerProps> = ({
     sceneLoading,
     nav,
     env,
+    weather,
+    onWeatherChange,
+    season,
+    onSeasonChange,
+    timeOfDayMinutes,
+    onTimeOfDayChange,
 }) => {
     useLayoutEffect(() => {
         if (typeof document === 'undefined') return;
@@ -78,27 +89,6 @@ const CuViewLayer: React.FC<CuViewLayerProps> = ({
         } catch {
             /* ignore */
         }
-    }, []);
-
-    const [weather, setWeather] = useState<WeatherOption>('sun');
-    const [season, setSeason] = useState<SeasonOption>('summer');
-
-    const WEATHER_PRESET: Record<WeatherOption, string> = {
-        sun: 'partlyCloudy',
-        rain: 'rainy',
-        fog: 'foggy',
-        snow: 'snowy',
-    };
-    const SEASON_DAY: Record<SeasonOption, number> = { summer: 172, spring: 80, autumn: 266, winter: 355 };
-
-    const applyWeather = useCallback((w: WeatherOption) => {
-        setWeather(w);
-        sendMessage('skyControlRequest', { weatherPreset: WEATHER_PRESET[w] });
-    }, []);
-
-    const applySeason = useCallback((s: SeasonOption) => {
-        setSeason(s);
-        sendMessage('skyControlRequest', { dayOfYear: SEASON_DAY[s] });
     }, []);
 
     const hideCuChrome = seatStreamOverlayActive || nav.restroomWidgetOpen;
@@ -125,9 +115,11 @@ const CuViewLayer: React.FC<CuViewLayerProps> = ({
             peopleVisible={ctrl.peopleVisible}
             onPeopleToggle={ctrl.handlePeopleToggle}
             weather={weather}
-            onWeatherChange={applyWeather}
+            onWeatherChange={onWeatherChange}
             season={season}
-            onSeasonChange={applySeason}
+            onSeasonChange={onSeasonChange}
+            timeOfDayMinutes={timeOfDayMinutes}
+            onTimeOfDayChange={onTimeOfDayChange}
         />
     );
 
