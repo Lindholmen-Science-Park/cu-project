@@ -3,7 +3,7 @@
 Uses the enriched DXF-based seat data (with row heights from the 3D model)
 instead of the old chairs_data.json.  Key differences from generate_instancer.py:
 
-  * Source: extracted_seats_with_rows.json  (id, section, row, x, y, z, rotation)
+  * Source: extracted_seats_with_rows.json  (raw CAD x,y,z; tier pivot in instancer)
   * seatId primvar: full IDs like "A-4-15" (not numeric "00")
   * Rotation is explicit → no mirrored prototypes needed (2 protos: chair + highlight)
   * Wheelchair seats: separate invisible Xforms (position markers, no mesh)
@@ -22,6 +22,8 @@ import argparse
 import json
 import math
 import os
+
+from seat_pivot_offset import visual_seat_xy_mm
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 SEATS_DIR = os.path.normpath(os.path.join(SCRIPT_DIR, ".."))
@@ -292,7 +294,8 @@ def build_instance_arrays(seats):
     """Build PointInstancer arrays from seat dicts (non-wheelchair only)."""
     pos, ori, scl, idx, ids = [], [], [], [], []
     for s in seats:
-        pos.append(Gf.Vec3f(s["x"], s["y"], s["z"]))
+        vx, vy = visual_seat_xy_mm(s)
+        pos.append(Gf.Vec3f(vx, vy, s["z"]))
         ori.append(compute_quaternion_z(s.get("rotation", 0) + ROTATION_OFFSET))
         scl.append(Gf.Vec3f(PROTO_SCALE, PROTO_SCALE, PROTO_SCALE))
         proto = 1 if s.get("tier", "upper") in LOWER_TIERS else 0

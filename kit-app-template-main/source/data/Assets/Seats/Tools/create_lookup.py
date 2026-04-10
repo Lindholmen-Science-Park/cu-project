@@ -6,6 +6,15 @@ composed main_scene.usda.  Seat IDs use the full format (e.g. "A-4-15").
 This ensures the lookup always contains every seat so the Kit extension can
 distinguish "not found" from "not available" at runtime.
 
+Re-run this script after editing Skandinavium ``seats_instanced`` (or ancestor)
+transforms in USD (e.g. ``scandinavium_project_overrides.usda``) so
+``seats_lookup.json`` matches the composed ``SeatInstancer`` world matrix.
+
+Local XY matches ``generate_instancer.py`` (``visual_seat_xy_mm`` from
+``seat_pivot_offset.py``) so navigation targets align with PointInstancer
+instance origins. Z stays from seat JSON. Prototype-only mesh tweaks under
+``Prototypes/*`` are still not applied here.
+
 Wheelchair spots are included (they share the same parent transform).
 Companion (MEDFÖLJARE) seats are excluded — they are visual-only and not
 navigable.
@@ -16,6 +25,8 @@ Requires: pxr (OpenUSD)
 import json
 import os
 from pxr import Usd, UsdGeom, Gf
+
+from seat_pivot_offset import visual_seat_xy_mm
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 SEATS_DIR = os.path.normpath(os.path.join(SCRIPT_DIR, ".."))
@@ -68,7 +79,8 @@ def main():
 
     lookup = {}
     for s in navigable:
-        local_pos = Gf.Vec3d(s["x"], s["y"], s.get("z", 0.0))
+        lx, ly = visual_seat_xy_mm(s)
+        local_pos = Gf.Vec3d(lx, ly, s.get("z", 0.0))
         world_pos = world_mtx.Transform(local_pos)
         lookup[s["id"]] = [round(world_pos[0], 1),
                            round(world_pos[1], 1),

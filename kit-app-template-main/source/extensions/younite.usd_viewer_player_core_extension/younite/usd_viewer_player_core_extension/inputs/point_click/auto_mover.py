@@ -110,8 +110,14 @@ class PointClickAutoMover:
             if rid != str(self._route_id):
                 return
             if not bool(payload.get("success", False)):
-                # Clear stale waypoints so a failed/timed-out click does not block the next good hit.
-                self.stop(_reason="route_failed")
+                err = str(payload.get("error") or "")
+                # Remaining polyline distance < threshold (see navmesh route periodic measure);
+                # not the same as reaching the last navmesh vertex — seat snap must still run.
+                if err == "lightweight_arrival":
+                    self.stop(_reason="arrived")
+                else:
+                    # Failed click, recalculating, manual stop ("stopped"), etc.
+                    self.stop(_reason="route_failed")
                 return
             pts = payload.get("points")
             if not isinstance(pts, list) or len(pts) < 2:
@@ -236,6 +242,15 @@ class PointClickAutoMover:
                 pos_z = self._waypoints[idx][2]
                 idx += 1
             if idx >= len(self._waypoints):
+                # Move prim to the reached polyline end before on_complete; otherwise we can
+                # "arrive" within threshold while the player is still short (especially on
+                # the final segment), and the seat snap fights stale transforms.
+                if self._waypoints:
+                    lw = self._waypoints[-1]
+                    tr_op = xf.GetTranslateOp()
+                    if not tr_op:
+                        tr_op = xf.AddTranslateOp()
+                    tr_op.Set(Gf.Vec3d(float(pos_x), float(lw[1]), float(pos_z)))
                 self.stop(_reason="arrived")
                 return True
 
@@ -270,10 +285,11 @@ class PointClickAutoMover:
             self._wp_idx = idx
 
             if idx >= len(self._waypoints):
-                # Arrived at final waypoint
-                last = self._waypoints[-1]
-                pos_x, pos_z = last[0], last[2]
+                # Arrived at final waypoint. Do not apply tr_op.Set below: on_complete
+                # (e.g. seat_nav) snaps to lookup/teleport XYZ; polyline last point
+                # differs by approach and would overwrite that snap.
                 self.stop(_reason="arrived")
+                return True
 
             # Determine the current target waypoint for height and camera
             cam_target_idx = min(idx, len(self._waypoints) - 1)

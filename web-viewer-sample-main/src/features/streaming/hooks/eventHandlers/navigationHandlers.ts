@@ -379,26 +379,64 @@ function handleAutoMoveStatus(event: any, s: EventStateSetters): void {
             return null;
         });
     }
+
+    // Ground point-and-click (Kit routeId "player"): clear path measure and sync auto-move when walk finishes.
+    if (rid === 'player' && reason === 'arrived') {
+        try {
+            sendMessage('navmeshRouteStop', { routeId: 'player' });
+        } catch {
+            /* stream */
+        }
+        s.setRouteMeasureByRouteId((prev) => {
+            const next = { ...prev };
+            delete next.player;
+            delete next.default;
+            return next;
+        });
+        syncNavigationAutoMoveOff();
+    }
 }
 
 function handleRouteArrival(event: any, s: EventStateSetters): void {
-    const rid = String((event.payload || {}).routeId || '');
+    const p = event.payload || {};
+    const rid = String(p.routeId || '');
+    // Reserved: Kit does not send proximityOnly today; kept for backward compatibility.
+    if (p.proximityOnly === true) {
+        return;
+    }
     console.log(`[navmeshRouteArrival] Route "${rid}" — player reached destination`);
 
     if (rid === 'seat_nav') {
+        // manualNearDestination: free point-and-click near seat (autoMove off). Same CU as auto-walk
+        // completion (autoMoveStatus): celebration overlay, seat label, arena face — not a dev-only toast.
         s.setActiveSeatRouteId((prev) => {
             if (!prev || prev.includes(':')) return prev;
-            try { sendMessage('seatNavigate', { seatNumber: prev, action: 'stop' }); } catch {}
-            try { sendMessage('navmeshRouteStop', { routeId: 'player' }); } catch {}
+            try {
+                sendMessage('seatNavigate', { seatNumber: prev, action: 'stop' });
+            } catch {
+                /* stream */
+            }
+            try {
+                sendMessage('navmeshRouteStop', { routeId: 'player' });
+            } catch {
+                /* stream */
+            }
             s.setSeatArrivalLabel(prev);
             revertWheelchairMode(s);
             showTriggerNotification(s, 'You have arrived at seat', 'navigation_arrival');
-            scheduleSeatArrivalCelebration(s);
+            scheduleSeatArrivalCelebration(
+                s,
+                p.manualNearDestination === true ? { skipFaceTowardCenter: true } : undefined,
+            );
             return null;
         });
         s.setMovingToSeatId(null);
         s.lastSeatPositionRef.current = null;
-        s.setRouteMeasureByRouteId((prev) => { const next = { ...prev }; delete next['seat_nav']; return next; });
+        s.setRouteMeasureByRouteId((prev) => {
+            const next = { ...prev };
+            delete next.seat_nav;
+            return next;
+        });
         syncNavigationAutoMoveOff();
     }
 
@@ -410,6 +448,9 @@ function handleRouteArrival(event: any, s: EventStateSetters): void {
         syncNavigationAutoMoveOff();
     }
 
+    // restroom_nav / quiet_zone_nav: today = toast + measure clear only. Future CU (celebration overlay,
+    // optional manualNearDestination from Kit) can mirror seat_nav: threshold map in _emit_lightweight_measure,
+    // then scheduleSeatArrivalCelebration-style helper — see .cursor/rules/topics/seat-navigation.mdc.
     if (rid === 'restroom_nav') {
         const arrivedPath = s.lastRestroomPrimPathRef.current;
         s.setActiveRestroomRouteId(null);

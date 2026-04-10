@@ -1,0 +1,126 @@
+---
+description: Snow effect — PointInstancer flakes, snowflake USD prototype, simple white material, exclusivity with rain, ground linger, weather presets. Read when working on snow, winter weather, or sky presets.
+---
+
+# Snow effect
+
+## Overview
+
+3D snow is rendered with a single `UsdGeom.PointInstancer` on the **session layer**. Each instance is real geometry (naturally occluded by RTX). Flakes fall more slowly than rain, with lateral drift and flutter; on hitting a PhysX collider they **linger** on the ground briefly, then **respawn** aloft in the same slot (one instancer, no separate ground copies).
+
+## Architecture
+
+```
+Frontend (weatherPreset) → skyControlRequest → sky_control_service.py
+  → sky_service.py (applies sky + rain/snow orchestration)
+    → snow_service.start_snow(intensity) / stop_snow()
+```
+
+### Files
+
+| File | Role |
+|------|------|
+| `sky_service.py` | `WEATHER_PRESETS` entries include a `"snow"` scalar (0.0–1.0). After sky edits, starts or stops snow and enforces **mutual exclusion with rain** (snow wins if both were ever set; presets keep them disjoint). |
+| `snow_service.py` | Resolves `snowflake.usd`, builds prototype + instancer, per-frame motion, floor raycasts, ground linger, cleanup. |
+
+Paths: `younite.usd_viewer_stage_core_extension` → `services/kit_services/`.
+
+### Rain vs snow
+
+Only one particle effect runs at a time. If `snow_intensity > 0`, `stop_rain()` then `start_snow()`. If `rain_intensity > 0` and no snow, `stop_snow()` then `start_rain()`. If both intensities are zero, both stop.
+
+## Prototype geometry
+
+### Preferred: `source/data/Assets/Snowflake/snowflake.usd`
+
+- Session prim `/World/SnowSystem/Prototypes/Snowflake` is an **Xform** with uniform scale  
+  `(FLAKE_RADIUS / SNOWFLAKE_ASSET_HALF_EXTENT) * SNOWFLAKE_SIZE_SCALE`  
+  so the authored asset (composed `/World` bound ≈ ±121 units) matches the historical **0.78** sphere calibration, then the visual size multiplier.
+- Child `Ref` prim references **`/World`** from that file.
+- A **simple white** `UsdPreviewSurface` is defined at `/World/SnowSystem/Prototypes/SnowMaterial` and **bound to every `Mesh`** under the prototype in-session, overriding the file’s MDL/textured look.
+
+### Path resolution (`_resolve_snowflake_usd_path`)
+
+Order of attempts (first existing file wins):
+
+1. Next to the stage core extension: `../../data/Assets/Snowflake/snowflake.usd` from `get_extension_path("younite.usd_viewer_stage_core_extension")`.
+2. Walk **up** from the stage **root layer** directory until a folder named `data` is found, then `Assets/Snowflake/snowflake.usd`.
+3. Same filename beside the root layer and one directory up (same idea as player reference resolution).
+
+If no file loads or reference fails, logs and falls back to the **procedural** six-point star mesh (also uses the white material).
+
+### Asset folder notes
+
+- Keep `textures/snowflake/` (`snowflake.usd` + `Material_BaseColor.png`) for correct loading of the source asset in tools that do not apply the session material override.
+- Interchange **FBX** copies under `Assets/Snowflake` are not referenced by runtime USD and can be omitted from the repo (they were removed as duplicates).
+
+## Instancer setup
+
+Under `/World/SnowSystem` on the session layer:
+
+- **Prototype** (see above).
+- **Instancer** at `/World/SnowSystem/Instancer`: `positions`, `scales`, `protoIndices`; attribute `primvars:doNotCastShadows = true`.
+- Per-instance **scales** vary slightly in X/Y/Z for size variety (same pattern as earlier sphere flakes).
+
+Spawn volume is a **camera-aligned** box: half-extents `VOLUME_HALF_FWD` / `VOLUME_HALF_SIDE`, height `VOLUME_HEIGHT`, with `FORWARD_BIAS` shifting the center along camera forward so flakes fill the view ahead of the player.
+
+## Floor detection and ground linger
+
+On spawn/respawn, a **downward PhysX raycast** (`raycast_closest`) from the flake stores `_hit_floors[i]`. If nothing hits, `player_y - FALLBACK_FLOOR_OFFSET` is used.
+
+While falling, Y decreases with speed; X/Z get wind + flutter. When `y` reaches the floor:
+
+- Flake Y is clamped to the floor.
+- `_ground_linger` is set to a random value in `[GROUND_LINGER_MIN, GROUND_LINGER_MAX]` seconds.
+- While lingering, the flake stays on the floor; when the timer expires, `_respawn_flake_i` moves it back to the top of the volume (same instance index).
+
+## Per-frame update (Events 2.0)
+
+Snow subscribes with **`carb.eventdispatcher`** to **`omni.kit.app.GLOBAL_EVENT_UPDATE`** (not `get_update_event_stream()`). The subscription is removed when snow stops.
+
+`dt` is taken from the event payload when present; otherwise defaults to `1/60` s.
+
+## Cleanup (`stop_snow`)
+
+1. Clear the update observer and internal arrays.
+2. Empty instancer arrays for an immediate visual cut.
+3. Remove the `/World/SnowSystem` prim spec from the **session** layer (same pattern as rain).
+
+## Weather presets (snow)
+
+| Preset key | Typical snow | Notes |
+|------------|----------------|------|
+| `snowy` | 0.5 | Same sky numbers as `rainy`; snow instead of rain. |
+| `lightSnow` | 0.5 | Lighter sky than `snowy`. |
+| `heavySnow` | 1.0 | Denser flakes (upper end of count range). |
+| Others | 0.0 | `clearSky`, `rainy`, `darkStorm`, etc. use `snow: 0.0` unless changed. |
+
+Flake count: `MIN_FLAKE + intensity * (MAX_FLAKE - MIN_FLAKE)`.
+
+## Frontend (CU)
+
+- Weather type `snow` maps to Kit preset `'snowy'` (see `CuViewLayer.tsx`).
+- Picker / i18n: `WeatherSeasonPicker.tsx`, `WeatherIcons.tsx`, `people.snow` / `people.weatherSnow` in locale files.
+
+## Tuning constants (`snow_service.py`)
+
+| Constant | Role |
+|----------|------|
+| `FLAKE_RADIUS` | Baseline size (matches old sphere radius before scale multiplier). |
+| `SNOWFLAKE_SIZE_SCALE` | Extra uniform scale on USD prototype and procedural mesh (e.g. `2.0` to double). |
+| `SNOWFLAKE_ASSET_HALF_EXTENT` | Authoring half-extent used to normalize referenced `/World` (~`121.25`); change if the mesh asset changes. |
+| `SNOWFLAKE_MESH_RADIAL_SCALE` / `SNOWFLAKE_VALLEY_FRAC` | Procedural star only. |
+| `MIN_FLAKE` / `MAX_FLAKE` | Instance count range vs intensity. |
+| `MIN_SPEED` / `MAX_SPEED` | Fall speed (slower than rain). |
+| `WIND_DRIFT` / `FLUTTER_STRENGTH` | Lateral motion and wobble. |
+| `GROUND_LINGER_MIN` / `MAX` | Seconds resting on ground before respawn. |
+| `VOLUME_HALF_FWD` / `VOLUME_HALF_SIDE` / `VOLUME_HEIGHT` | Spawn volume. |
+| `FORWARD_BIAS` | Shift volume along camera forward. |
+| `FALLBACK_FLOOR_OFFSET` / `RAYCAST_MAX_DIST` | Raycast fallback and max ray length. |
+
+Performance is driven mainly by **instance count** and mesh complexity of the prototype.
+
+## Related
+
+- Rain (drops, splash, faster fall): `.cursor/rules/topics/rain-effect.mdc`
+- Kit Events 2.0: `.cursor/rules/topics/events-api.mdc`

@@ -4,7 +4,7 @@ export type CUControlsSearchChipIntent = 'seat' | 'restroom' | 'quiet';
 
 export type SettingsLanguageId = 'english' | 'french' | 'castellano' | 'svenska';
 
-export type WeatherOption = 'sun' | 'rain' | 'fog';
+export type WeatherOption = 'sun' | 'rain' | 'fog' | 'snow';
 
 export type SeasonOption = 'summer' | 'spring' | 'autumn' | 'winter';
 

@@ -1,7 +1,9 @@
 """Seat position lookup: maps seat ID -> world coordinates.
 
-Loads seats_lookup.json (compact: {"A-4-15":[x,y,z], ...}) and variant-aware
-availability from the extension's own config/ directory.
+Loads ``seats_lookup.json`` (compact: ``{"A-4-15":[x,y,z], ...}``), produced by
+``data/Assets/Seats/Tools/create_lookup.py``. Regenerate after USD seat-group
+transform changes or after changing ``seat_pivot_offset.py`` (lookup XY matches
+PointInstancer instance origins).
 
 Variant config is stored in seating_variants.json:
     {"all_seats": null, "half_capacity": "availability_half_capacity.json"}

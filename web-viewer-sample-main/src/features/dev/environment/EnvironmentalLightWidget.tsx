@@ -18,6 +18,8 @@ const WEATHER_PRESET_OPTIONS = [
     { value: 'partlyCloudy', label: 'Partly Cloudy' },
     { value: 'cloudy', label: 'Cloudy' },
     { value: 'overcast', label: 'Overcast' },
+    { value: 'lightSnow', label: 'Light Snow' },
+    { value: 'heavySnow', label: 'Heavy Snow' },
     { value: 'rainy', label: 'Rainy' },
     { value: 'darkStorm', label: 'Dark Storm' },
 ];

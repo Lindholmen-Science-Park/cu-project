@@ -9,6 +9,9 @@ const PRESET_TO_WEATHER: Record<string, WeatherOption> = {
     rainy: 'rain',
     darkStorm: 'rain',
     foggy: 'fog',
+    snowy: 'snow',
+    lightSnow: 'snow',
+    heavySnow: 'snow',
 };
 
 function dayOfYearToSeason(day: number): SeasonOption {

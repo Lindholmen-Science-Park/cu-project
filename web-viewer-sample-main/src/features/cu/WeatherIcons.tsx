@@ -27,6 +27,20 @@ export const CloudFogIcon: React.FC = () => (
     </svg>
 );
 
+export const CloudSnowIcon: React.FC = () => (
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" className={iconClass} aria-hidden>
+        <path
+            d="M17.8 8.1c-.2-1.4-.9-2.7-2-3.6-1.1-.9-2.5-1.3-3.9-1.1-.3-1.3-1.1-2.4-2.2-3.1-1.1-.7-2.5-.8-3.7-.3-1.2.5-2.1 1.5-2.5 2.8-.9-.4-1.9-.5-2.9-.2-1 .3-1.8 1-2.3 1.9-.6.9-.7 2-.4 3C1.5 7 1.2 8 1.4 9c.2 1 .8 1.9 1.6 2.5.8.6 1.8.9 2.8.8h11.2c1.2 0 2.3-.5 3.1-1.4.8-.9 1.2-2.1 1-3.3-.1-.6-.3-1.1-.6-1.6z"
+            fill="currentColor"
+            opacity="0.92"
+        />
+        <circle cx="6.2" cy="14.2" r="0.85" fill="currentColor" />
+        <circle cx="9.5" cy="15.6" r="0.75" fill="currentColor" />
+        <circle cx="13.1" cy="14.4" r="0.9" fill="currentColor" />
+        <circle cx="11.2" cy="17.1" r="0.65" fill="currentColor" />
+    </svg>
+);
+
 /** Summer — sun (compact); viewBox padded so strokes are not clipped when scaled */
 export const SeasonSummerIcon: React.FC = () => (
     <svg

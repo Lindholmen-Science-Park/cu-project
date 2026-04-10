@@ -124,6 +124,8 @@
     "weatherRain": "Weather: Rain",
     "fog": "Fog",
     "weatherFog": "Weather: Fog",
+    "snow": "Snow",
+    "weatherSnow": "Weather: Snow",
     "seasons": "Seasons",
     "seasonSummer": "Summer",
     "seasonSpring": "Spring",

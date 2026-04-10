@@ -124,6 +124,8 @@
     "weatherRain": "Clima: Lluvia",
     "fog": "Niebla",
     "weatherFog": "Clima: Niebla",
+    "snow": "Nieve",
+    "weatherSnow": "Clima: Nieve",
     "seasons": "Estaciones",
     "seasonSummer": "Verano",
     "seasonSpring": "Primavera",

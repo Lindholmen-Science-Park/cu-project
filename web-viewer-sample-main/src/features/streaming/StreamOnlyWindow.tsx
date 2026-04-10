@@ -251,7 +251,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const [season, setSeason] = useState<SeasonOption>('summer');
     const [timeOfDayMinutes, setTimeOfDayMinutes] = useState(DEFAULT_TIME_OF_DAY_MINUTES);
 
-    const WEATHER_PRESET: Record<WeatherOption, string> = { sun: 'partlyCloudy', rain: 'rainy', fog: 'foggy' };
+    const WEATHER_PRESET: Record<WeatherOption, string> = { sun: 'partlyCloudy', rain: 'rainy', fog: 'foggy', snow: 'snowy' };
     const SEASON_DAY: Record<SeasonOption, number> = { summer: 172, spring: 80, autumn: 266, winter: 355 };
 
     const applyWeather = useCallback((w: WeatherOption) => {

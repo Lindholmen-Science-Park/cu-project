@@ -6,13 +6,16 @@ Enforces minimum light intensities so the scene is never pitch black (references
 # Weather presets: cloud_coverage (-0.5 blue sky to 0.5 overcast),
 # sun/dome intensity, sun color (RGB — warm white for clear, cool blue-gray for storms)
 WEATHER_PRESETS = {
-    "clearSky":      {"cloud_coverage": -0.5, "cumulus": True,  "distant": 5000, "dome": 0.9,  "sun_color": (1.0, 0.98, 0.95), "rain": 0.0},
-    "partlyCloudy":  {"cloud_coverage":  0.0, "cumulus": True,  "distant": 4500, "dome": 0.85, "sun_color": (0.95, 0.95, 0.95), "rain": 0.0},
-    "cloudy":        {"cloud_coverage":  0.3, "cumulus": True,  "distant": 3500, "dome": 0.7,  "sun_color": (0.85, 0.87, 0.92), "rain": 0.0},
-    "overcast":      {"cloud_coverage":  0.5, "cumulus": True,  "distant": 2500, "dome": 0.55, "sun_color": (0.75, 0.78, 0.85), "rain": 0.0},
-    "foggy":         {"cloud_coverage":  0.5, "cumulus": True,  "distant": 1500, "dome": 0.35, "sun_color": (0.6, 0.63, 0.72),  "rain": 0.0, "fog": 0.5},
-    "rainy":         {"cloud_coverage":  0.5, "cumulus": True,  "distant": 1500, "dome": 0.35, "sun_color": (0.6, 0.63, 0.72),  "rain": 0.5},
-    "darkStorm":     {"cloud_coverage":  0.5, "cumulus": True,  "distant":  800, "dome": 0.2,  "sun_color": (0.45, 0.48, 0.58), "rain": 1.0},
+    "clearSky":      {"cloud_coverage": -0.5, "cumulus": True,  "distant": 5000, "dome": 0.9,  "sun_color": (1.0, 0.98, 0.95), "rain": 0.0, "snow": 0.0},
+    "partlyCloudy":  {"cloud_coverage":  0.0, "cumulus": True,  "distant": 4500, "dome": 0.85, "sun_color": (0.95, 0.95, 0.95), "rain": 0.0, "snow": 0.0},
+    "cloudy":        {"cloud_coverage":  0.3, "cumulus": True,  "distant": 3500, "dome": 0.7,  "sun_color": (0.85, 0.87, 0.92), "rain": 0.0, "snow": 0.0},
+    "overcast":      {"cloud_coverage":  0.5, "cumulus": True,  "distant": 2500, "dome": 0.55, "sun_color": (0.75, 0.78, 0.85), "rain": 0.0, "snow": 0.0},
+    "foggy":         {"cloud_coverage":  0.5, "cumulus": True,  "distant": 1500, "dome": 0.35, "sun_color": (0.6, 0.63, 0.72),  "rain": 0.0, "snow": 0.0, "fog": 0.5},
+    "rainy":         {"cloud_coverage":  0.5, "cumulus": True,  "distant": 1500, "dome": 0.35, "sun_color": (0.6, 0.63, 0.72),  "rain": 0.5, "snow": 0.0},
+    "snowy":         {"cloud_coverage":  0.5, "cumulus": True,  "distant": 1500, "dome": 0.35, "sun_color": (0.6, 0.63, 0.72),  "rain": 0.0, "snow": 0.5},
+    "darkStorm":     {"cloud_coverage":  0.5, "cumulus": True,  "distant":  800, "dome": 0.2,  "sun_color": (0.45, 0.48, 0.58), "rain": 1.0, "snow": 0.0},
+    "lightSnow":     {"cloud_coverage":  0.35, "cumulus": True, "distant": 3500, "dome": 0.65, "sun_color": (0.88, 0.9, 0.95),   "rain": 0.0, "snow": 0.5},
+    "heavySnow":     {"cloud_coverage":  0.5, "cumulus": True,  "distant": 2200, "dome": 0.45, "sun_color": (0.72, 0.76, 0.88),  "rain": 0.0, "snow": 1.0},
 }
 
 
@@ -384,11 +387,18 @@ def apply_sky_control(raw_payload):
                         set_attribute(dome_light_prim, "inputs:intensity", preset["dome"], float)
                     try:
                         from .rain_service import start_rain, stop_rain
-                        rain_intensity = preset.get("rain", 0.0)
-                        if rain_intensity > 0:
+                        from .snow_service import start_snow, stop_snow
+                        rain_intensity = float(preset.get("rain", 0.0))
+                        snow_intensity = float(preset.get("snow", 0.0))
+                        if snow_intensity > 0:
+                            stop_rain()
+                            start_snow(snow_intensity)
+                        elif rain_intensity > 0:
+                            stop_snow()
                             start_rain(rain_intensity)
                         else:
                             stop_rain()
+                            stop_snow()
                     except Exception:
                         pass
                     try:
