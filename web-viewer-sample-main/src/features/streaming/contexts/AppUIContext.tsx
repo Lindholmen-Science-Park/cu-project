@@ -25,6 +25,8 @@ export interface AppUIContextType {
     seatPanelDraft: { section: string; row: string; seat: string };
     setSeatPanelDraft: React.Dispatch<React.SetStateAction<{ section: string; row: string; seat: string }>>;
     seatStreamOverlayActive: boolean;
+    restroomStreamOverlayActive: boolean;
+    streamNavOverlayActive: boolean;
     seatRouteCuPortalEl: HTMLElement | null;
     closeSeatPanel: () => void;
     dismissArrivalCelebration: () => void;
@@ -63,12 +65,20 @@ export function AppUIProvider({ isViewer, children }: {
         !!nav.activeSeatRouteId &&
         !nav.activeSeatRouteId.includes(':');
 
+    const restroomStreamOverlayActive =
+        !isViewer &&
+        stream.streamReady &&
+        nav.restroomWidgetOpen &&
+        !!nav.activeRestroomRouteId;
+
+    const streamNavOverlayActive = seatStreamOverlayActive || restroomStreamOverlayActive;
+
     const [seatRouteCuPortalEl, setSeatRouteCuPortalEl] = useState<HTMLElement | null>(null);
     useLayoutEffect(() => {
-        if (!seatStreamOverlayActive) { setSeatRouteCuPortalEl(null); return; }
+        if (!streamNavOverlayActive) { setSeatRouteCuPortalEl(null); return; }
         const el = document.getElementById('stream-seat-nav-cu-controls-root');
         setSeatRouteCuPortalEl(el);
-    }, [seatStreamOverlayActive, stream.streamReady]);
+    }, [streamNavOverlayActive, stream.streamReady]);
 
     const closeSeatPanel = useCallback(() => {
         setSeatPanelStickyOpen(false);
@@ -140,7 +150,8 @@ export function AppUIProvider({ isViewer, children }: {
         seatForceExpandSignal, setSeatForceExpandSignal,
         seatPanelStickyOpen, setSeatPanelStickyOpen,
         seatPanelDraft, setSeatPanelDraft,
-        seatStreamOverlayActive, seatRouteCuPortalEl,
+        seatStreamOverlayActive, restroomStreamOverlayActive, streamNavOverlayActive,
+        seatRouteCuPortalEl,
         closeSeatPanel, dismissArrivalCelebration,
         handleSearchChipNavigate,
     }), [
@@ -150,7 +161,8 @@ export function AppUIProvider({ isViewer, children }: {
         availableScenes, viewportCaptureStatus,
         seatArrivalCelebrationVisible, seatArrivalLabel,
         seatForceExpandSignal, seatPanelStickyOpen, seatPanelDraft,
-        seatStreamOverlayActive, seatRouteCuPortalEl,
+        seatStreamOverlayActive, restroomStreamOverlayActive, streamNavOverlayActive,
+        seatRouteCuPortalEl,
         closeSeatPanel, dismissArrivalCelebration,
         handleSearchChipNavigate,
     ]);

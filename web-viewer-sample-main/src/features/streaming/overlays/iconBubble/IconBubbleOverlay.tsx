@@ -43,7 +43,7 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
 
     return (
         <div
-            className={`icon-bubble-wrap${appUI.seatStreamOverlayActive ? ' icon-bubble-wrap--automove' : ''}`}
+            className={`icon-bubble-wrap${appUI.streamNavOverlayActive ? ' icon-bubble-wrap--automove' : ''}`}
             onClick={handleClick}
             role="button"
             tabIndex={0}

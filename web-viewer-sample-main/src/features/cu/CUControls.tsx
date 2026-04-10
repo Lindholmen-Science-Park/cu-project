@@ -30,7 +30,7 @@ const CUControls: React.FC = () => {
     const [isPeopleOpen, setIsPeopleOpen] = useState(false);
     const [isSettingsPanelOpen, setIsSettingsPanelOpen] = useState(false);
 
-    const hideCuChrome = appUI.seatStreamOverlayActive || nav.restroomWidgetOpen;
+    const hideCuChrome = appUI.streamNavOverlayActive || nav.restroomWidgetOpen;
 
     useEffect(() => {
         if (typeof window === 'undefined') return;
@@ -106,7 +106,7 @@ const CUControls: React.FC = () => {
     };
 
     return (
-        <div className={`cu-controls${appUI.seatStreamOverlayActive ? ' cu-controls--seat-route-embed' : ''}`}>
+        <div className={`cu-controls${appUI.streamNavOverlayActive ? ' cu-controls--seat-route-embed' : ''}`}>
             {!hideCuChrome && (
                 <button
                     className={`cu-hamburger ${isMenuOpen ? 'open' : ''}`}

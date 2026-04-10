@@ -116,6 +116,7 @@ const RestroomWidget: React.FC = () => {
 
     if (appUI.seatArrivalCelebrationVisible) return null;
     if (!nav.restroomWidgetOpen) return null;
+    if (appUI.restroomStreamOverlayActive) return null;
 
     return (
         <div

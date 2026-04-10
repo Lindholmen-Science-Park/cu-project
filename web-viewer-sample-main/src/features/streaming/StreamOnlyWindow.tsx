@@ -268,6 +268,63 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
+    const seatNavigationOverlayProps = useMemo(() => {
+        if (appUI.seatStreamOverlayActive) {
+            return {
+                isMoving: !!nav.movingToSeatId,
+                seatLabel: nav.activeSeatRouteId!,
+                onPlay: nav.handleSeatMoveStart,
+                onStop: nav.handleSeatMoveStop,
+                onDismiss: nav.handleSeatRouteDismiss,
+                routeMeasure: nav.routeMeasureByRouteId['seat_nav'],
+                routeMeasureEnabled: nav.routeMeasureEnabled,
+            };
+        }
+        if (appUI.restroomStreamOverlayActive) {
+            let displayLabel = t('search.findToilet');
+            const aid = nav.activeRestroomRouteId;
+            if (aid) {
+                for (let i = 0; i < nav.restroomResults.length; i++) {
+                    const r = nav.restroomResults[i];
+                    const primPath = typeof r.poiRef === 'string' ? r.poiRef : '';
+                    const key = (r.poiId || primPath || `poi_${i}`) as string;
+                    if (key === aid) {
+                        displayLabel = t('search.toiletSection', { n: i + 1 });
+                        break;
+                    }
+                }
+            }
+            return {
+                isMoving: !!nav.movingToRestroomId,
+                seatLabel: aid || 'restroom',
+                displayLabel,
+                onPlay: nav.handleRestroomMoveStart,
+                onStop: nav.handleRestroomMoveStop,
+                onDismiss: nav.handleRestroomWidgetClose,
+                routeMeasure: nav.routeMeasureByRouteId['restroom_nav'],
+                routeMeasureEnabled: nav.routeMeasureEnabled,
+            };
+        }
+        return null;
+    }, [
+        appUI.seatStreamOverlayActive,
+        appUI.restroomStreamOverlayActive,
+        t,
+        nav.movingToSeatId,
+        nav.activeSeatRouteId,
+        nav.handleSeatMoveStart,
+        nav.handleSeatMoveStop,
+        nav.handleSeatRouteDismiss,
+        nav.routeMeasureByRouteId,
+        nav.routeMeasureEnabled,
+        nav.movingToRestroomId,
+        nav.activeRestroomRouteId,
+        nav.restroomResults,
+        nav.handleRestroomMoveStart,
+        nav.handleRestroomMoveStop,
+        nav.handleRestroomWidgetClose,
+    ]);
+
     return (
         <div style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', padding: 0, margin: 0, overflow: 'hidden' }}>
             <LoadingOverlay />
@@ -313,19 +370,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
                     pointClickEnabled={ctrl.controlMode === 'pointClick'}
                     activeFixedCamera={env.activeFixedCamera}
                     onLoadingStatus={stream.setLoadingText}
-                    seatNavigationOverlay={
-                        appUI.seatStreamOverlayActive
-                            ? {
-                                  isMoving: !!nav.movingToSeatId,
-                                  seatLabel: nav.activeSeatRouteId!,
-                                  onPlay: nav.handleSeatMoveStart,
-                                  onStop: nav.handleSeatMoveStop,
-                                  onDismiss: nav.handleSeatRouteDismiss,
-                                  routeMeasure: nav.routeMeasureByRouteId['seat_nav'],
-                                  routeMeasureEnabled: nav.routeMeasureEnabled,
-                              }
-                            : null
-                    }
+                    seatNavigationOverlay={seatNavigationOverlayProps}
                     seatArrivalCelebrationVisible={appUI.seatArrivalCelebrationVisible}
                     seatArrivalLabel={appUI.seatArrivalLabel}
                     onArrivalDismiss={appUI.dismissArrivalCelebration}

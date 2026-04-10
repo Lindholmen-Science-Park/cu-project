@@ -513,12 +513,15 @@ def stop_snow():
                     inst.GetPositionsAttr().Set(Vt.Vec3fArray())
                     inst.GetProtoIndicesAttr().Set(Vt.IntArray())
                     inst.GetScalesAttr().Set(Vt.Vec3fArray())
-
-            snow_spec = session.GetPrimAtPath(SNOW_ROOT)
-            if snow_spec:
-                parent_spec = session.GetPrimAtPath(Sdf.Path(SNOW_ROOT).GetParentPath())
-                if parent_spec:
-                    parent_spec.nameChildren.remove(snow_spec)
+                try:
+                    stage.RemovePrim(Sdf.Path(SNOW_ROOT))
+                except Exception:
+                    try:
+                        edit = Sdf.BatchNamespaceEdit()
+                        edit.Add(Sdf.Path(SNOW_ROOT), Sdf.Path.emptyPath)
+                        session.Apply(edit)
+                    except Exception:
+                        pass
         except Exception as e:
             print(f"[snow] cleanup error: {e}")
 

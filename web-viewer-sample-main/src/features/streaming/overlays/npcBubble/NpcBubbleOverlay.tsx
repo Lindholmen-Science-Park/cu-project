@@ -114,7 +114,7 @@ const NpcBubbleOverlayInner: React.FC<{ npc: NearestNpcInfo }> = ({ npc }) => {
     }, [chat.interactionActions, cfg]);
 
     return (
-        <div className={`npc-bubble-wrap${appUI.seatStreamOverlayActive ? ' npc-bubble-wrap--automove' : ''}`}>
+        <div className={`npc-bubble-wrap${appUI.streamNavOverlayActive ? ' npc-bubble-wrap--automove' : ''}`}>
             <span className="npc-bubble-avatar-wrap" aria-hidden>
                 <img src={imageAvatarSvg} alt="" draggable={false} />
             </span>

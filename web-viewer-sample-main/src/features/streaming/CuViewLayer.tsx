@@ -34,9 +34,9 @@ const CuViewLayer: React.FC = () => {
     return (
         <>
             {!appUI.seatArrivalCelebrationVisible && !appUI.onboardingVisible && (!ctrl.avatarChatOpen || chat.chatOpenSource === 'search') && (
-                appUI.seatStreamOverlayActive && appUI.seatRouteCuPortalEl
+                appUI.streamNavOverlayActive && appUI.seatRouteCuPortalEl
                     ? createPortal(<CUControls />, appUI.seatRouteCuPortalEl)
-                    : !appUI.seatStreamOverlayActive
+                    : !appUI.streamNavOverlayActive
                       ? <CUControls />
                       : null
             )}

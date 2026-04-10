@@ -256,7 +256,7 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
     ],
     [env.currentCamera, ctrl.avatarChatOpen],
   );
-  const autoMoveActive = appUI.seatStreamOverlayActive;
+  const autoMoveActive = appUI.streamNavOverlayActive;
   const onMapMarkerTeleport = useCallback(() => {
     env.setCurrentCamera('first_person');
   }, [env]);

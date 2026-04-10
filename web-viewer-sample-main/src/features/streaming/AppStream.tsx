@@ -84,6 +84,8 @@ function seatNavigationPillText(rm: RouteMeasure | null | undefined, t: TFunctio
 export interface SeatNavigationOverlayProps {
     isMoving: boolean;
     seatLabel: string;
+    /** Shown in header and play tooltips instead of `formatSeatLabel(seatLabel)` (e.g. restroom “Toilets — section n”) */
+    displayLabel?: string;
     onPlay: () => void;
     onStop: () => void;
     /** Dismiss the seat route entirely (same as SeatNavigateWidget dismiss) */
@@ -991,7 +993,8 @@ const AppStream: React.FC<AppStreamProps> = ({
                                 <div className="stream-seat-nav-info__route-row">
                                     <div className="stream-seat-nav-info__header-row">
                                         <div className="cu-seat-panel__status">
-                                            {formatSeatLabel(seatNavigationOverlay.seatLabel, t)}
+                                            {seatNavigationOverlay.displayLabel ??
+                                                formatSeatLabel(seatNavigationOverlay.seatLabel, t)}
                                         </div>
                                         <div className="stream-seat-nav-info__actions">
                                             <button
@@ -1163,12 +1166,20 @@ const AppStream: React.FC<AppStreamProps> = ({
                                 title={
                                     seatNavigationOverlay.isMoving
                                         ? t('seat.pauseMovement')
-                                        : t('seat.moveTo', { label: formatSeatLabel(seatNavigationOverlay.seatLabel, t) })
+                                        : t('seat.moveTo', {
+                                              label:
+                                                  seatNavigationOverlay.displayLabel ??
+                                                  formatSeatLabel(seatNavigationOverlay.seatLabel, t),
+                                          })
                                 }
                                 aria-label={
                                     seatNavigationOverlay.isMoving
-                                        ? 'Pause moving to seat'
-                                        : t('seat.playMoveTo', { label: formatSeatLabel(seatNavigationOverlay.seatLabel, t) })
+                                        ? 'Pause navigation'
+                                        : t('seat.playMoveTo', {
+                                              label:
+                                                  seatNavigationOverlay.displayLabel ??
+                                                  formatSeatLabel(seatNavigationOverlay.seatLabel, t),
+                                          })
                                 }
                             >
                                 <img
