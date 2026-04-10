@@ -25,30 +25,3 @@ export interface SettingsSwitchProps {
 
 export type NavmeshMovementMode = 'wheelchair' | 'walking';
 
-export interface CUControlsProps {
-    isVisible: boolean;
-    isViewer: boolean;
-    onSearchChipNavigate?: (intent: CUControlsSearchChipIntent) => void;
-    hasActiveConversation?: boolean;
-    onOpenAssistantChat?: () => void;
-    hidePeopleGroupsButton?: boolean;
-    hideHamburgerButton?: boolean;
-    embeddedInSeatRoute?: boolean;
-    onSendToAI?: (text: string) => void;
-    lastAIResponseText?: string;
-    lastAIResponseIsError?: boolean;
-    aiTyping?: boolean;
-    navmeshMode: NavmeshMovementMode;
-    navmeshBaking: boolean;
-    onNavmeshModeChange: (mode: NavmeshMovementMode) => void;
-    cameraHeight: number;
-    onCameraHeightChange: (heightCm: number) => void;
-    peopleVisible: boolean;
-    onPeopleToggle: () => void;
-    weather: WeatherOption;
-    onWeatherChange: (w: WeatherOption) => void;
-    season: SeasonOption;
-    onSeasonChange: (s: SeasonOption) => void;
-    timeOfDayMinutes: number;
-    onTimeOfDayChange: (mins: number) => void;
-}

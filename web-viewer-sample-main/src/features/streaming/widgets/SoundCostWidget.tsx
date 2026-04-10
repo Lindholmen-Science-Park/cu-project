@@ -1,13 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-
-interface SoundCostWidgetProps {
-    onClose: () => void;
-    soundCosts: Record<string, number>;
-    onSoundCostChange: (areaName: string, cost: number) => void;
-    soundDataCalcActive: boolean;
-    soundDataCalcBaking: boolean;
-    onSoundDataCalcToggle: () => void;
-}
+import { useEnvironment, useAppUI } from '../contexts';
 
 const AREAS = [
     { area: 'sound_location_01_area', label: 'Sound Location 1' },
@@ -16,10 +8,20 @@ const AREAS = [
     { area: 'sound_location_04_area', label: 'Sound Location 4' },
 ] as const;
 
-const SoundCostWidget: React.FC<SoundCostWidgetProps> = ({
-    onClose, soundCosts, onSoundCostChange,
-    soundDataCalcActive, soundDataCalcBaking, onSoundDataCalcToggle,
-}) => {
+const SoundCostWidget: React.FC = () => {
+    const env = useEnvironment();
+    const appUI = useAppUI();
+    const {
+        soundCostWidgetOpen,
+        soundAreasVisible,
+        setSoundCostWidgetOpen,
+        soundCosts,
+        handleSoundCostChange: onSoundCostChange,
+        soundDataCalcActive,
+        soundDataCalcBaking,
+        handleSoundDataCalcToggle: onSoundDataCalcToggle,
+    } = env;
+
     const [pos, setPos] = useState({ x: 320, y: 320 });
     const [dragging, setDragging] = useState(false);
     const dragStartRef = useRef({ mouseX: 0, mouseY: 0, posX: 0, posY: 0 });
@@ -36,6 +38,11 @@ const SoundCostWidget: React.FC<SoundCostWidgetProps> = ({
         window.addEventListener('pointercancel', onUp);
         return () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp); };
     }, [dragging]);
+
+    if (appUI.seatArrivalCelebrationVisible) return null;
+    if (!soundCostWidgetOpen || (!soundAreasVisible && !soundDataCalcActive)) return null;
+
+    const onClose = () => setSoundCostWidgetOpen(false);
 
     const onHeaderPointerDown = (e: React.PointerEvent) => {
         if ((e.target as HTMLElement).closest('button') || (e.target as HTMLElement).closest('input')) return;

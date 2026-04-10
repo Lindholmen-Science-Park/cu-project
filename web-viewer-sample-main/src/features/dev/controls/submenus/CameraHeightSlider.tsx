@@ -1,4 +1,5 @@
 import React, { useCallback } from 'react';
+import { useEnvironment } from '../../../streaming/contexts';
 
 const DEFAULT_HEIGHT = 125;
 const MIN_HEIGHT = 90;
@@ -14,12 +15,11 @@ function heightLabel(cm: number): string {
     return 'Very tall';
 }
 
-interface CameraHeightSliderProps {
-    value: number;
-    onHeightChange?: (heightCm: number) => void;
-}
+const CameraHeightSlider: React.FC = () => {
+    const env = useEnvironment();
+    const value = env.cameraHeight;
+    const onHeightChange = env.handleCameraHeightChange;
 
-const CameraHeightSlider: React.FC<CameraHeightSliderProps> = ({ value, onHeightChange }) => {
     const handleReset = useCallback(() => {
         onHeightChange?.(DEFAULT_HEIGHT);
     }, [onHeightChange]);

@@ -1,6 +1,5 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { WeatherOption, SeasonOption, NavmeshMovementMode } from '../types';
 import {
     MINUTES_PER_DAY,
     formatTimeOfDayLabelHh,
@@ -10,6 +9,8 @@ import PanelCloseButton from './PanelCloseButton';
 import trackSvg from '../figma-export-icons/Track.svg';
 import sunHorizonSvg from '../figma-export-icons/SunHorizon.svg';
 import moonStarsSvg from '../figma-export-icons/MoonStars.svg';
+import { useEnvironment } from '../../streaming/contexts';
+import { useNavigation } from '../../streaming/contexts';
 import './PeoplePanel.css';
 
 const WheelchairModeIcon: React.FC = () => (
@@ -59,29 +60,11 @@ const WalkingModeIcon: React.FC = () => (
 
 interface PeoplePanelProps {
     onClose: () => void;
-    navmeshMode: NavmeshMovementMode;
-    navmeshBaking: boolean;
-    onNavmeshModeChange: (mode: NavmeshMovementMode) => void;
-    weather: WeatherOption;
-    onWeatherChange: (w: WeatherOption) => void;
-    season: SeasonOption;
-    onSeasonChange: (s: SeasonOption) => void;
-    timeOfDayMinutes: number;
-    onTimeOfDayChange: (mins: number) => void;
 }
 
-const PeoplePanel: React.FC<PeoplePanelProps> = ({
-    onClose,
-    navmeshMode,
-    navmeshBaking,
-    onNavmeshModeChange,
-    weather,
-    onWeatherChange,
-    season,
-    onSeasonChange,
-    timeOfDayMinutes,
-    onTimeOfDayChange,
-}) => {
+const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose }) => {
+    const { timeOfDayMinutes, applyTimeOfDay } = useEnvironment();
+    const { navmeshMode, navmeshBaking, handleNavmeshModeChange } = useNavigation();
     const { t } = useTranslation();
 
     return (
@@ -100,12 +83,7 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({
                         <PanelCloseButton onClick={onClose} />
                     </div>
 
-                    <WeatherSeasonPicker
-                        weather={weather}
-                        onWeatherChange={onWeatherChange}
-                        season={season}
-                        onSeasonChange={onSeasonChange}
-                    />
+                    <WeatherSeasonPicker />
 
                     <div className="cu-weather-time-block">
                         <span className="cu-weather-sublabel" id="cu-time-of-day-label">
@@ -146,7 +124,7 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({
                                             step={60}
                                             value={timeOfDayMinutes}
                                             onChange={(e) => {
-                                                onTimeOfDayChange(Number(e.target.value));
+                                                applyTimeOfDay(Number(e.target.value));
                                             }}
                                             aria-label={t('people.timeOfDayAria')}
                                             aria-valuemin={0}
@@ -192,7 +170,7 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({
                                 aria-label={t('people.ariaWheelchairMode')}
                                 disabled={navmeshBaking}
                                 title={navmeshBaking ? t('people.navmeshRebakingHint') : undefined}
-                                onClick={() => onNavmeshModeChange('wheelchair')}
+                                onClick={() => handleNavmeshModeChange('wheelchair')}
                             >
                                 <WheelchairModeIcon />
                                 <span className="cu-exploring-mode-btn-text">
@@ -207,7 +185,7 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({
                                 aria-label={t('people.ariaWalkingMode')}
                                 disabled={navmeshBaking}
                                 title={navmeshBaking ? t('people.navmeshRebakingHint') : undefined}
-                                onClick={() => onNavmeshModeChange('walking')}
+                                onClick={() => handleNavmeshModeChange('walking')}
                             >
                                 <WalkingModeIcon />
                                 <span className="cu-exploring-mode-btn-text">

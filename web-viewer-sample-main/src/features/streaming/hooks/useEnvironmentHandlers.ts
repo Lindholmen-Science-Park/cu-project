@@ -3,6 +3,8 @@ import { sendMessage, TRAFFIC_SLIDER_DEBOUNCE_MS } from '../messaging';
 import type { CameraDataStats, CameraDepthStatus } from '../types';
 import { CameraType, PhysicsState, ControlMode } from '../types';
 import { WeatherData } from '../../dev/environment/WeatherService';
+import type { WeatherOption, SeasonOption } from '../../cu/types';
+import { DEFAULT_TIME_OF_DAY_MINUTES } from '../../cu/constants';
 
 export function useEnvironmentHandlers(streamReady: boolean) {
     const [currentCamera, setCurrentCamera] = useState<CameraType>('bird_eye');
@@ -110,8 +112,30 @@ export function useEnvironmentHandlers(streamReady: boolean) {
 
     const handleCameraHeightChange = useCallback((heightCm: number) => {
         setCameraHeight(heightCm);
-        console.log(`Camera height changed to: ${heightCm} cm`);
         sendMessage('cameraHeightChange', { height: heightCm });
+    }, []);
+
+    // CU-facing world-settings (simplified weather/season/time pickers)
+    const [weather, setWeather] = useState<WeatherOption>('sun');
+    const [season, setSeason] = useState<SeasonOption>('summer');
+    const [timeOfDayMinutes, setTimeOfDayMinutes] = useState(DEFAULT_TIME_OF_DAY_MINUTES);
+
+    const WEATHER_PRESET: Record<WeatherOption, string> = { sun: 'partlyCloudy', rain: 'rainy', fog: 'foggy', snow: 'snowy' };
+    const SEASON_DAY: Record<SeasonOption, number> = { summer: 172, spring: 80, autumn: 266, winter: 355 };
+
+    const applyWeather = useCallback((w: WeatherOption) => {
+        setWeather(w);
+        sendMessage('skyControlRequest', { weatherPreset: WEATHER_PRESET[w] });
+    }, []);
+
+    const applySeason = useCallback((s: SeasonOption) => {
+        setSeason(s);
+        sendMessage('skyControlRequest', { dayOfYear: SEASON_DAY[s] });
+    }, []);
+
+    const applyTimeOfDay = useCallback((mins: number) => {
+        setTimeOfDayMinutes(mins);
+        sendMessage('skyControlRequest', { timeOfDay: mins / 60 });
     }, []);
 
     const handleTimeOfDayChange = useCallback((time: number) => {
@@ -305,5 +329,9 @@ export function useEnvironmentHandlers(streamReady: boolean) {
         handleCameraDepthCapture, handleCameraDepthDetectObstacles,
         handleCameraDepthClear, handleCameraDepthTogglePoints, handleCameraDepthToggleAreas,
         cleanupDebounces,
+        // CU-facing world-settings
+        weather, setWeather, applyWeather,
+        season, setSeason, applySeason,
+        timeOfDayMinutes, setTimeOfDayMinutes, applyTimeOfDay,
     };
 }

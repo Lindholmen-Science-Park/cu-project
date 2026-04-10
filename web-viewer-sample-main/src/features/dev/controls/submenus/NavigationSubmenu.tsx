@@ -1,28 +1,31 @@
-import React from 'react';
-import type { UIControlsProps, MenuActions } from './types';
+import React, { useCallback } from 'react';
+import { useEnvironment, useNavigation, useControl, useAppUI } from '../../../streaming/contexts';
 
-type Props = Pick<UIControlsProps,
-    | 'navmeshMode' | 'navmeshBaking' | 'onNavmeshModeChange'
-    | 'routeMeasureEnabled' | 'onRouteMeasureToggle'
-    | 'pointClickCostsActive' | 'onPointClickCostsToggle'
-    | 'onCalculateRoutesToExits' | 'onOpenRestroomWidget' | 'onOpenQuietZoneWidget'
-    | 'onOpenSeatWidget' | 'onOpenOsmNavigateWidget'
-    | 'controlMode' | 'onControlModeChange'
-    | 'movementSpeed' | 'onSpeedChange'
-    | 'invertTouchLook' | 'onInvertTouchLookToggle'
-> & MenuActions;
+interface Props {
+    closeMenu: () => void;
+}
 
-const NavigationSubmenu: React.FC<Props> = ({
-    navmeshMode, navmeshBaking, onNavmeshModeChange,
-    routeMeasureEnabled = true, onRouteMeasureToggle,
-    pointClickCostsActive = false, onPointClickCostsToggle,
-    onCalculateRoutesToExits, onOpenRestroomWidget, onOpenQuietZoneWidget,
-    onOpenSeatWidget, onOpenOsmNavigateWidget,
-    controlMode, onControlModeChange,
-    movementSpeed = 1.0, onSpeedChange,
-    invertTouchLook = false, onInvertTouchLookToggle,
-    closeMenu,
-}) => {
+const NavigationSubmenu: React.FC<Props> = ({ closeMenu }) => {
+    const appUI = useAppUI();
+    const env = useEnvironment();
+    const nav = useNavigation();
+    const ctrl = useControl();
+
+    const navmeshMode = nav.navmeshMode;
+    const navmeshBaking = nav.navmeshBaking;
+    const onNavmeshModeChange = nav.handleNavmeshModeChange;
+    const routeMeasureEnabled = nav.routeMeasureEnabled;
+    const onRouteMeasureToggle = nav.handleRouteMeasureToggle;
+    const pointClickCostsActive = nav.pointClickCostsActive;
+    const onPointClickCostsToggle = nav.handlePointClickCostsToggle;
+    const onCalculateRoutesToExits = nav.handleCalculateRoutesToExits;
+    const onOpenRestroomWidget = nav.handleOpenRestroomWidget;
+    const onOpenQuietZoneWidget = nav.handleOpenQuietZoneWidget;
+    const onOpenOsmNavigateWidget = useCallback(() => nav.setOsmNavigateOpen(true), [nav.setOsmNavigateOpen]);
+    const controlMode = ctrl.controlMode;
+    const onControlModeChange = ctrl.handleControlModeChange;
+    const movementSpeed = env.movementSpeed;
+    const onSpeedChange = env.handleSpeedChange;
 
     return (
         <div className="controls-submenu">
@@ -63,11 +66,9 @@ const NavigationSubmenu: React.FC<Props> = ({
                         <div className="controls-button-icon">🧘</div><span>Find quiet zones</span>
                     </button>
                 )}
-                {onOpenSeatWidget != null && (
-                    <button className="controls-menu-button" onClick={() => { onOpenSeatWidget(); closeMenu(); }}>
-                        <div className="controls-button-icon">💺</div><span>Navigate to seat</span>
-                    </button>
-                )}
+                <button className="controls-menu-button" onClick={() => { appUI.setSeatPanelStickyOpen(true); nav.setSeatWidgetOpen(true); closeMenu(); }}>
+                    <div className="controls-button-icon">💺</div><span>Navigate to seat</span>
+                </button>
                 {onOpenOsmNavigateWidget != null && (
                     <button className="controls-menu-button" onClick={() => { onOpenOsmNavigateWidget(); closeMenu(); }}>
                         <div className="controls-button-icon">🗺️</div><span>City navigate</span>
@@ -95,14 +96,12 @@ const NavigationSubmenu: React.FC<Props> = ({
                 </div>
             </div>
 
-            {onInvertTouchLookToggle && (<>
-                <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Touch Look Direction</h4>
-                <div className="control-mode-toggle">
-                    <button className={`control-mode-btn ${!invertTouchLook ? 'active' : ''}`} onClick={() => { if (invertTouchLook) onInvertTouchLookToggle(); }}>Direct</button>
-                    <button className={`control-mode-btn ${invertTouchLook ? 'active' : ''}`} onClick={() => { if (!invertTouchLook) onInvertTouchLookToggle(); }}>Inverted (mobile)</button>
-                </div>
-                <p className="controls-menu-hint">Inverted: swipe right to look left (natural mobile scrolling).</p>
-            </>)}
+            <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Touch Look Direction</h4>
+            <div className="control-mode-toggle">
+                <button className={`control-mode-btn ${!appUI.invertTouchLook ? 'active' : ''}`} onClick={() => { if (appUI.invertTouchLook) appUI.handleInvertTouchLookToggle(); }}>Direct</button>
+                <button className={`control-mode-btn ${appUI.invertTouchLook ? 'active' : ''}`} onClick={() => { if (!appUI.invertTouchLook) appUI.handleInvertTouchLookToggle(); }}>Inverted (mobile)</button>
+            </div>
+            <p className="controls-menu-hint">Inverted: swipe right to look left (natural mobile scrolling).</p>
         </div>
     );
 };

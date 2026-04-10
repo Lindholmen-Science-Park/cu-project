@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SeatQuery, SeatNavigateWidgetProps } from './types';
+import { useAppMode } from '../../../../context/AppModeContext';
+import { useNavigation, useAppUI } from '../../contexts';
+import { SeatQuery } from './types';
 import { useBottomSheet } from './hooks/useBottomSheet';
 import { useCuModeSwitching } from './hooks/useCuModeSwitching';
 import SeatFormBody from './components/SeatFormBody';
@@ -11,20 +13,36 @@ import './SeatNavigateWidget.css';
 
 export type { SeatQuery } from './types';
 
-const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
-    onClose, onSeatNavigate, onSeatRouteDismiss, activeSeatRouteId, movingToSeatId,
-    onSeatMoveStart, onSeatMoveStop, onSeatTeleport, accessibilityMode,
-    routeMeasure, routeMeasureEnabled,
-    onRefreshRouteMeasure, avoidCrowds, avoidNoise, onAvoidCrowdsToggle, onAvoidNoiseToggle,
-    variant = 'default',
-    onNavmeshModeChange,
-    navmeshBaking = false,
-    hideRouteMeasureInPanel = false,
-    forceExpandSignal = 0,
-    initialDraft,
-    onDraftChange,
-}) => {
+const SeatNavigateWidget: React.FC = () => {
+    const nav = useNavigation();
+    const appUI = useAppUI();
+    const { mode: appMode } = useAppMode();
+
+    const variant = appMode === 'cu' ? 'cu' : 'default';
     const isCu = variant === 'cu';
+    const onClose = appUI.closeSeatPanel;
+    const onSeatNavigate = nav.handleSeatNavigate;
+    const onSeatRouteDismiss = nav.handleSeatRouteDismiss;
+    const activeSeatRouteId = nav.activeSeatRouteId;
+    const movingToSeatId = nav.movingToSeatId;
+    const onSeatMoveStart = nav.handleSeatMoveStart;
+    const onSeatMoveStop = nav.handleSeatMoveStop;
+    const onSeatTeleport = nav.handleSeatTeleport;
+    const accessibilityMode = nav.navmeshMode;
+    const routeMeasure = nav.routeMeasureByRouteId['seat_nav'];
+    const routeMeasureEnabled = nav.routeMeasureEnabled;
+    const onRefreshRouteMeasure = nav.handleRefreshSeatRouteMeasure;
+    const avoidCrowds = nav.avoidCrowds;
+    const avoidNoise = nav.avoidNoise;
+    const onAvoidCrowdsToggle = nav.handleAvoidCrowdsToggle;
+    const onAvoidNoiseToggle = nav.handleAvoidNoiseToggle;
+    const onNavmeshModeChange = appMode === 'cu' ? nav.handleNavmeshModeChange : undefined;
+    const navmeshBaking = nav.navmeshBaking;
+    const hideRouteMeasureInPanel = appUI.seatStreamOverlayActive;
+    const forceExpandSignal = appMode === 'cu' ? appUI.seatForceExpandSignal : 0;
+    const initialDraft = appUI.seatPanelDraft;
+    const onDraftChange = appUI.setSeatPanelDraft;
+
     const { t } = useTranslation();
 
     // Form field state (section is one letter; WC seat draft may be legacy "R1")
@@ -99,6 +117,7 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
 
     // Dismiss route when form changes and no longer matches
     useEffect(() => {
+        if (!nav.seatWidgetOpen && !appUI.seatPanelStickyOpen) return;
         if (!activeSeatRouteId || !onSeatRouteDismiss) return;
         const formKey = `${section.trim()}-${effectiveRow}-${effectiveSeatForRoute}`;
         if (!activeSeatRouteId.includes(':')) {
@@ -110,7 +129,7 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
         if (!isComplete) {
             onSeatRouteDismiss();
         }
-    }, [section, row, seat, effectiveRow, effectiveSeatForRoute, isComplete, activeSeatRouteId, onSeatRouteDismiss]);
+    }, [nav.seatWidgetOpen, appUI.seatPanelStickyOpen, section, row, seat, effectiveRow, effectiveSeatForRoute, isComplete, activeSeatRouteId, onSeatRouteDismiss]);
 
     // Build query from current form state
     const buildQuery = (): SeatQuery => ({
@@ -200,6 +219,9 @@ const SeatNavigateWidget: React.FC<SeatNavigateWidgetProps> = ({
             onArmCooldown={cuMode.armCooldown}
         />
     );
+
+    if (appUI.seatArrivalCelebrationVisible) return null;
+    if (!nav.seatWidgetOpen && !appUI.seatPanelStickyOpen) return null;
 
     if (isCu) {
         return (

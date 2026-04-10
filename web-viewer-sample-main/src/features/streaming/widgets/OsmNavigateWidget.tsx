@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useNavigation, useAppUI } from '../contexts';
 
 const POIS = [
     { id: 'skandinavium', label: 'Skandinavium' },
@@ -6,22 +7,6 @@ const POIS = [
     { id: 'museum_of_art', label: 'Museum of Art' },
     { id: 'poseidon_statue', label: 'Poseidon Statue' },
 ];
-
-interface OsmRouteInfo {
-    distanceMeters: number;
-    estimatedTimeSeconds: number;
-    poiId: string;
-}
-
-interface OsmNavigateWidgetProps {
-    selectedPoiId: string | null;
-    routeInfo: OsmRouteInfo | null;
-    mapVisible: boolean;
-    onPoiSelect: (poiId: string) => void;
-    onClear: () => void;
-    onClose: () => void;
-    onToggleMap: () => void;
-}
 
 function formatDistance(m: number): string {
     return m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`;
@@ -34,15 +19,19 @@ function formatTime(s: number): string {
     return secs > 0 ? `${mins} min ${secs} sec` : `${mins} min`;
 }
 
-const OsmNavigateWidget: React.FC<OsmNavigateWidgetProps> = ({
-    selectedPoiId,
-    routeInfo,
-    mapVisible,
-    onPoiSelect,
-    onClear,
-    onClose,
-    onToggleMap,
-}) => {
+const OsmNavigateWidget: React.FC = () => {
+    const nav = useNavigation();
+    const appUI = useAppUI();
+    const {
+        osmSelectedPoiId: selectedPoiId,
+        osmRouteInfo: routeInfo,
+        osmMapVisible: mapVisible,
+        handleOsmPoiSelect: onPoiSelect,
+        handleOsmClear: onClear,
+        handleOsmNavigateClose: onClose,
+        handleOsmToggleMap: onToggleMap,
+    } = nav;
+
     const [pos, setPos] = useState({ x: -1, y: 80 });
     const [dragging, setDragging] = useState(false);
     const dragStartRef = useRef({ mouseX: 0, mouseY: 0, posX: 0, posY: 0 });
@@ -59,6 +48,9 @@ const OsmNavigateWidget: React.FC<OsmNavigateWidgetProps> = ({
         window.addEventListener('pointercancel', onUp);
         return () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp); };
     }, [dragging]);
+
+    if (appUI.seatArrivalCelebrationVisible) return null;
+    if (!nav.osmNavigateOpen) return null;
 
     const onHeaderPointerDown = (e: React.PointerEvent) => {
         if ((e.target as HTMLElement).closest('button') || (e.target as HTMLElement).closest('select')) return;

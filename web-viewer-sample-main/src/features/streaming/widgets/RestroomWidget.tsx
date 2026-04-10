@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PoiResult } from '../types';
+import { useNavigation, useAppUI } from '../contexts';
 import closeXUrl from './restroom-icons/close-x.svg';
 import toiletsPublicUrl from './restroom-icons/toilets-public.svg';
 import wheelchairGlyphUrl from './restroom-icons/wheelchair-glyph.svg';
@@ -28,32 +29,22 @@ function formatDistanceMeters(d: number): string {
     return `${Math.round(d)} m`;
 }
 
-interface RestroomWidgetProps {
-    results: PoiResult[];
-    activeRouteId: string | null;
-    movingToId: string | null;
-    onClose: () => void;
-    onRefresh: (filters: string[]) => void;
-    onItemClick: (primPath: string, itemKey: string) => void;
-    onMoveStart: () => void;
-    onMoveStop: () => void;
-    onTeleport?: (primPath: string, itemKey: string) => void;
-    onFilterChange: (filters: string[]) => void;
-}
-
-const RestroomWidget: React.FC<RestroomWidgetProps> = ({
-    results,
-    activeRouteId,
-    movingToId,
-    onClose,
-    onRefresh: _onRefresh,
-    onItemClick,
-    onMoveStart,
-    onMoveStop,
-    onTeleport,
-    onFilterChange,
-}) => {
+const RestroomWidget: React.FC = () => {
+    const nav = useNavigation();
+    const appUI = useAppUI();
     const { t } = useTranslation();
+
+    const {
+        restroomResults: results,
+        activeRestroomRouteId: activeRouteId,
+        movingToRestroomId: movingToId,
+        handleRestroomWidgetClose: onClose,
+        handleRestroomClick: onItemClick,
+        handleRestroomMoveStart: onMoveStart,
+        handleRestroomMoveStop: onMoveStop,
+        handlePoiTeleport: onTeleport,
+        handleRestroomFilterChange: onFilterChange,
+    } = nav;
     const [tab, setTab] = useState<'standard' | 'wheelchair'>('standard');
     const [emptyResolved, setEmptyResolved] = useState(false);
     useEffect(() => {
@@ -122,6 +113,9 @@ const RestroomWidget: React.FC<RestroomWidgetProps> = ({
 
     const showSkeleton = sortedResults.length === 0 && !emptyResolved;
     const skeletonGlyph = tab === 'wheelchair' ? wheelchairGlyphUrl : toiletsPublicUrl;
+
+    if (appUI.seatArrivalCelebrationVisible) return null;
+    if (!nav.restroomWidgetOpen) return null;
 
     return (
         <div
@@ -316,11 +310,11 @@ const RestroomWidget: React.FC<RestroomWidgetProps> = ({
                                 )}
                                 {isMoving ? t('common.stop') : t('search.toiletGetDirections')}
                             </button>
-                            {onTeleport && activePrimPath ? (
+                            {activePrimPath ? (
                                 <button
                                     type="button"
                                     className="cu-restroom-widget__btn cu-restroom-widget__btn--tele"
-                                    onClick={() => onTeleport(activePrimPath, activeRouteId)}
+                                    onClick={() => onTeleport(activePrimPath)}
                                 >
                                     {t('search.toiletTeleportThere')}
                                 </button>

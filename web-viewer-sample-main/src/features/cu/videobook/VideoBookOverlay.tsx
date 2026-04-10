@@ -1,6 +1,7 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import videobookData from './videobook-data.json';
 import PanelCloseButton from '../controls/PanelCloseButton';
+import { useControl } from '../../streaming/contexts';
 import './VideoBookOverlay.css';
 
 export interface VideoBookEntry {
@@ -10,12 +11,6 @@ export interface VideoBookEntry {
     subtitle: string;
     videoUrl: string;
     chapters: Array<{ id: string; label: string; timestampSeconds: number }>;
-}
-
-interface VideoBookOverlayProps {
-    iconId: string;
-    onBack: () => void;
-    onClose: () => void;
 }
 
 function PlayIcon() {
@@ -45,7 +40,14 @@ function AutoplayIcon() {
     );
 }
 
-const VideoBookOverlay: React.FC<VideoBookOverlayProps> = ({ iconId, onBack, onClose }) => {
+const VideoBookOverlayInner: React.FC = () => {
+    const ctrl = useControl();
+    const iconId = ctrl.videobookIconId!;
+    const dismiss = useCallback(() => {
+        ctrl.setVideobookOpen(false);
+        ctrl.setVideobookIconId(null);
+    }, [ctrl]);
+
     const entry: VideoBookEntry | null = useMemo(() => {
         const match = (videobookData as { videobooks: VideoBookEntry[] }).videobooks.find(
             (v) => v.iconId === iconId,
@@ -57,12 +59,12 @@ const VideoBookOverlay: React.FC<VideoBookOverlayProps> = ({ iconId, onBack, onC
 
     return (
         <div className="vbook-overlay" role="dialog" aria-modal="true" aria-label={entry.title}>
-            <div className="vbook-backdrop" onClick={onClose} />
+            <div className="vbook-backdrop" onClick={dismiss} />
 
             <button
                 type="button"
                 className="vbook-back-btn"
-                onClick={onBack}
+                onClick={dismiss}
                 aria-label="Back"
                 title="Back"
             >
@@ -73,7 +75,7 @@ const VideoBookOverlay: React.FC<VideoBookOverlayProps> = ({ iconId, onBack, onC
 
             <PanelCloseButton
                 className="vbook-close-btn"
-                onClick={onClose}
+                onClick={dismiss}
             />
 
             <div className="vbook-content" onClick={(e) => e.stopPropagation()}>
@@ -112,6 +114,12 @@ const VideoBookOverlay: React.FC<VideoBookOverlayProps> = ({ iconId, onBack, onC
             </div>
         </div>
     );
+};
+
+const VideoBookOverlay: React.FC = () => {
+    const ctrl = useControl();
+    if (!ctrl.videobookOpen || !ctrl.videobookIconId) return null;
+    return <VideoBookOverlayInner />;
 };
 
 export default VideoBookOverlay;

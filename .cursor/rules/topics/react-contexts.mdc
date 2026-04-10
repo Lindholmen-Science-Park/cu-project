@@ -1,0 +1,133 @@
+---
+description: React Context architecture — centralized state management, provider hierarchy, adding new state
+globs: web-viewer-sample-main/src/features/**/*.tsx,web-viewer-sample-main/src/features/**/*.ts
+---
+
+# React Context Architecture
+
+All shared web-side state lives in **6 domain-specific React Contexts** under
+`web-viewer-sample-main/src/features/streaming/contexts/`.
+
+## Provider Hierarchy
+
+Providers are nested in `StreamOnlyWindow` in this order (outer → inner):
+
+```
+StreamProvider          → stream connection, loading phases
+  EnvironmentProvider   → cameras, weather, sound, fog, sky
+    NavigationProvider  → navmesh, seats, exits, restrooms, routes, OSM
+      ControlProvider   → control mode, markers, incidents, USD edit, video
+        ChatProvider    → conversation store, AI chat, interaction actions
+          AppUIProvider → isViewer, onboarding, scenes, viewport, seat ceremony
+```
+
+Each provider **calls its hook internally** (e.g. `EnvironmentProvider` calls
+`useEnvironmentHandlers()` and reads `streamReady` from `useStream()`).
+No props are needed on providers except `StreamProvider` (needs `userId`,
+`onStreamFailed`, `isViewer` from route props) and `AppUIProvider` (needs
+`isViewer`).
+
+## Consuming State
+
+Any component inside the provider tree calls the matching hook:
+
+```tsx
+const env = useEnvironment();
+const nav = useNavigation();
+const ctrl = useControl();
+const chat = useChat();
+const appUI = useAppUI();
+const stream = useStream();
+```
+
+**Never pass context-available values as props.** Components read what they need
+directly. The only props that should exist are:
+
+- **Instance-specific** — e.g. `JoystickWidget` needs `position="left"|"right"`
+  because two instances exist with different handlers.
+- **Parent-owned UI routing** — e.g. `closeMenu`, `onClose`, `onOpenSettings`
+  where a parent manages local menu/dialog open state.
+- **Composition / children** — React `children`, render props.
+
+## Context Files
+
+Each context file in `contexts/` exports three things:
+
+| Export | Purpose |
+|--------|---------|
+| `FooProvider` | Provider component (wraps hook, renders `Context.Provider`) |
+| `useFoo()` | Consumer hook (throws if used outside provider) |
+| `FooContextType` | TypeScript type (auto-derived from the hook return) |
+
+Barrel file: `contexts/index.ts` re-exports everything.
+
+## The 6 Contexts
+
+### `StreamContext` — connection lifecycle
+- `streamReady`, `sceneLoading`, `loadingText`, `loadingPhase`
+- `handleStreamStarted`, `handleStreamFailed`, `retryConnection`
+- `handleSceneSwitch`, `processSceneEvent`, `appStreamKey`
+- Hook: `useStreamConnection(userId, onStreamFailed, isViewer)`
+
+### `EnvironmentContext` — world environment
+- Camera: `currentCamera`, `handleCameraChange`, `activeFixedCamera`, `placedCameras`
+- Weather/sky: `timeOfDay`, `dayOfYear`, `cloudCoverage`, `weatherPreset`, `fogIntensity`
+- CU weather: `weather`, `season`, `timeOfDayMinutes` + `apply*` handlers
+- Sound: `soundAreasVisible`, `soundCosts`, `soundCostWidgetOpen`
+- Camera data: heatmap, tracker, depth capture, pathfinding widget
+- Hook: `useEnvironmentHandlers(streamReady)`
+
+### `NavigationContext` — pathfinding & routes
+- NavMesh: `navmeshActive`, `navmeshMode`, `navmeshBaking`
+- Spots/exits/restrooms/quiet zones: results, routes, move handlers
+- Seats: `seatWidgetOpen`, `activeSeatRouteId`, navigate/teleport/measure
+- OSM: `osmNavigateOpen`, `osmSelectedPoiId`, route info
+- Hook: `useNavigationHandlers(streamReady)`
+
+### `ControlContext` — UI control state
+- Mode: `controlMode` (pointClick/wasd/joystick)
+- Markers/incidents/cameras: placement flags, click handlers
+- People/NPCs: `peopleVisible`, `nearestNpc`, `nearestIcon`
+- USD edit: mode, sub-mode, phase, vertex/prim selection, save
+- Video: `videoPlayerOpen`, `videoPlayerConfig`, play/close
+- Videobook: `videobookOpen`, `videobookIconId`
+- Hook: `useControlHandlers()`
+
+### `ChatContext` — conversation & AI
+- `conversation` (per-avatar message store)
+- `interactionActions` (dispatch registry for overlays/NPCs/video)
+- `chatOpenSource` ('npc' | 'search' | null)
+- `avatarAgentTyping`, `welcomeAvatarChatConfig`
+- `lastAIResponseText`, `lastAIResponseIsError`
+- All chat handlers: `handleChatClose/Send/Back/QuickAction/UserMessage`
+- `handleSearchSendToAI`, `handleOpenAssistantChat`
+
+### `AppUIContext` — app-level & seat ceremony
+- `isViewer`, `onboardingVisible`, `handleOnboardingDone`
+- `invertTouchLook`, `handleInvertTouchLookToggle`
+- `availableScenes`, `viewportCaptureStatus`
+- Seat ceremony: `seatArrivalCelebrationVisible`, `seatStreamOverlayActive`,
+  `seatRouteCuPortalEl`, `closeSeatPanel`, `dismissArrivalCelebration`
+- `seatPanelDraft`, `seatForceExpandSignal`, `seatPanelStickyOpen`
+- `handleSearchChipNavigate` (opens seat/restroom/quiet widgets from CU search)
+
+## Adding New State
+
+1. **Identify the domain** — which of the 6 contexts does it belong to?
+2. **Add to the hook** — e.g. add a `useState` to `useEnvironmentHandlers`.
+   The context type updates automatically (`ReturnType<typeof hook>`).
+3. **Consume** — any component calls `useEnvironment()` and sees the new field.
+
+If the new state doesn't fit any existing domain, create a new context file
+following the same pattern (Provider + hook + type export) and nest it in the
+provider stack in `StreamOnlyWindow`.
+
+## Kit → React Event Bridge
+
+`useCustomEventHandler` in `StreamOnlyWindowInner` wires Kit events to context
+setters. It receives setters from all 6 contexts and maps incoming event types
+to state updates. When adding a new Kit event:
+
+1. Add a setter to the appropriate hook (e.g. `useControlHandlers`)
+2. Add the mapping in `useCustomEventHandler`'s `EventStateSetters` type
+3. Handle the event in the relevant handler file under `hooks/eventHandlers/`

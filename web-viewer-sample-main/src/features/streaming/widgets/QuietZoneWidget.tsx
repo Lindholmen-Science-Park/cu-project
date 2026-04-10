@@ -1,19 +1,7 @@
 import React from 'react';
 import type { PoiResult } from '../types';
+import { useNavigation, useAppUI } from '../contexts';
 import PoiRoutesWidget from './PoiRoutesWidget';
-
-interface QuietZoneWidgetProps {
-    results: PoiResult[];
-    activeRouteId: string | null;
-    movingToId: string | null;
-    onClose: () => void;
-    onRefresh: () => void;
-    onItemClick: (primPath: string, itemKey: string) => void;
-    onMoveStart: () => void;
-    onMoveStop: () => void;
-    onTeleport?: (primPath: string, itemKey: string) => void;
-    accessibilityMode?: 'wheelchair' | 'walking';
-}
 
 function quietZoneLabel(r: PoiResult, i: number): string {
     const ref = typeof r.poiRef === 'string' ? r.poiRef : '';
@@ -26,27 +14,29 @@ function quietZoneLabel(r: PoiResult, i: number): string {
 
 const quietZoneIcon = (_r: PoiResult, i: number) => (i === 0 ? '\uD83D\uDFE2' : '\uD83E\uDDD8');
 
-const QuietZoneWidget: React.FC<QuietZoneWidgetProps> = ({
-    results, activeRouteId, movingToId,
-    onClose, onRefresh, onItemClick, onMoveStart, onMoveStop, onTeleport,
-    accessibilityMode = 'walking',
-}) => {
+const QuietZoneWidget: React.FC = () => {
+    const nav = useNavigation();
+    const appUI = useAppUI();
+
+    if (appUI.seatArrivalCelebrationVisible) return null;
+    if (!nav.quietZoneWidgetOpen) return null;
+
     return (
         <PoiRoutesWidget
             title="Quiet zones"
-            results={results}
-            activeRouteId={activeRouteId}
-            movingToId={movingToId}
-            onClose={onClose}
-            onRefresh={onRefresh}
-            onItemClick={onItemClick}
-            onMoveStart={onMoveStart}
-            onMoveStop={onMoveStop}
-            onTeleport={onTeleport}
+            results={nav.quietZoneResults}
+            activeRouteId={nav.activeQuietZoneRouteId}
+            movingToId={nav.movingToQuietZoneId}
+            onClose={nav.handleQuietZoneWidgetClose}
+            onRefresh={nav.handleQuietZoneWidgetRefresh}
+            onItemClick={nav.handleQuietZoneClick}
+            onMoveStart={nav.handleQuietZoneMoveStart}
+            onMoveStop={nav.handleQuietZoneMoveStop}
+            onTeleport={nav.handlePoiTeleport}
             itemIcon={quietZoneIcon}
             itemLabel={quietZoneLabel}
             emptyText="No quiet zones found. Calculating\u2026"
-            hideUnreachable={accessibilityMode === 'wheelchair'}
+            hideUnreachable={nav.navmeshMode === 'wheelchair'}
         />
     );
 };

@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useAppUI, useControl, useStream } from '../../contexts';
 import './IconBubbleOverlay.css';
 import type { NearestIconInfo } from '../../hooks/useControlHandlers';
 
@@ -15,14 +16,10 @@ function resolveIconImage(filename: string): string | null {
     return null;
 }
 
-interface IconBubbleOverlayProps {
-    icon: NearestIconInfo;
-    autoMoveActive?: boolean;
-    onAction?: (action: string, payload: Record<string, any>) => void;
-}
-
-const IconBubbleOverlay: React.FC<IconBubbleOverlayProps> = ({ icon, autoMoveActive, onAction }) => {
+const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) => {
     const { i18n } = useTranslation();
+    const appUI = useAppUI();
+    const ctrl = useControl();
     const cfg = icon.iconConfig;
 
     const greeting = useMemo(() => {
@@ -40,12 +37,13 @@ const IconBubbleOverlay: React.FC<IconBubbleOverlayProps> = ({ icon, autoMoveAct
     );
 
     const handleClick = () => {
-        onAction?.('videobook.open', { iconId: cfg.iconId });
+        ctrl.setVideobookIconId(cfg.iconId);
+        ctrl.setVideobookOpen(true);
     };
 
     return (
         <div
-            className={`icon-bubble-wrap${autoMoveActive ? ' icon-bubble-wrap--automove' : ''}`}
+            className={`icon-bubble-wrap${appUI.seatStreamOverlayActive ? ' icon-bubble-wrap--automove' : ''}`}
             onClick={handleClick}
             role="button"
             tabIndex={0}
@@ -64,6 +62,21 @@ const IconBubbleOverlay: React.FC<IconBubbleOverlayProps> = ({ icon, autoMoveAct
             </div>
         </div>
     );
+};
+
+const IconBubbleOverlay: React.FC = () => {
+    const ctrl = useControl();
+    const stream = useStream();
+    if (
+        ctrl.avatarChatOpen ||
+        stream.sceneLoading ||
+        ctrl.nearestNpc ||
+        !ctrl.nearestIcon ||
+        ctrl.videobookOpen
+    ) {
+        return null;
+    }
+    return <IconBubbleOverlayInner icon={ctrl.nearestIcon} />;
 };
 
 export default IconBubbleOverlay;

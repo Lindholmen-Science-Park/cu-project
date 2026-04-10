@@ -17,8 +17,6 @@ export type {
     InteractionPointDef,
     NavigationSpot,
     RouteMeasure,
-    UIControlsProps,
-    MenuActions,
 } from './types';
 
 export { LENS_PRESETS, ZOOM_STEP } from './types';

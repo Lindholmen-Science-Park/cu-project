@@ -1,14 +1,17 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import { useStream } from '../contexts';
 
-interface SceneLoadingOverlayProps {
-    message: string;
-    phase: string;
-    onRerequestStatus: () => void;
-}
-
-const SceneLoadingOverlay: React.FC<SceneLoadingOverlayProps> = ({ message, phase, onRerequestStatus }) => {
+const SceneLoadingOverlay: React.FC = () => {
+    const stream = useStream();
     const { t } = useTranslation();
+
+    if (!stream.sceneLoading) return null;
+
+    const message = stream.loadingPhase.message;
+    const phase = stream.loadingPhase.phase;
+    const onRerequestStatus = stream.handleRerequestSceneStatus;
+
     return (
     <div style={{
         position: 'absolute',

@@ -56,7 +56,6 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive, onCustomEvent }) => {
 				const chatEventTypes = ['ai.chat.typing', 'ai.chat.done', 'ai.chat.response', 'ai.action.suggestion'];
 				if (!chatEventTypes.includes(evt.event_type)) return;
 
-				console.log('ChatWidget received custom event:', evt.event_type, evt);
 				
 				if (evt.event_type === 'ai.chat.typing') {
 					setTyping(true);
@@ -66,7 +65,6 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive, onCustomEvent }) => {
 					setTyping(false);
 					const text = evt.payload?.text ?? evt.text ?? '';
 					if (!text) return;
-					console.log('Adding assistant message:', text);
 					const poiId = evt.payload?.poiId ?? evt.poiId;
 					const spawnpointName = evt.payload?.spawnpointName ?? evt.spawnpointName;
 					const suggestedAction = evt.payload?.suggestedAction ?? evt.suggestedAction;
@@ -76,7 +74,6 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive, onCustomEvent }) => {
 					const actionId = evt.payload?.actionId ?? evt.actionId;
 					const tool = evt.payload?.tool ?? evt.tool;
 					const args = evt.payload?.arguments ?? evt.arguments;
-					console.log('Adding action suggestion:', { text, actionId, tool, args });
 					setMessages(prev => [...prev, { role: 'assistant', text, action: { actionId, tool, arguments: args } }]);
 				}
 			} catch (error) {
@@ -288,10 +285,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive, onCustomEvent }) => {
 							ref={inputRef}
 							type="text"
 							value={input}
-							onChange={(e) => {
-								console.log('Input onChange:', e.target.value);
-								setInput(e.target.value);
-							}}
+							onChange={(e) => setInput(e.target.value)}
 							placeholder="Ask me to guide you... (Press Enter to send)"
 							onKeyDownCapture={(_e) => {
 								// Stop at native level first if available
@@ -299,10 +293,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive, onCustomEvent }) => {
 								_e.nativeEvent?.stopImmediatePropagation?.();
 								_e.stopPropagation();
 							}}
-							onClick={() => {
-								console.log('Input clicked, focusing...');
-								inputRef.current?.focus();
-							}}
+							onClick={() => inputRef.current?.focus()}
 							onKeyUpCapture={(_e) => {
 								// @ts-ignore
 								_e.nativeEvent?.stopImmediatePropagation?.();

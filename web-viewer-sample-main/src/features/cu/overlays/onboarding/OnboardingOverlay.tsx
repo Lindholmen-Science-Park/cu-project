@@ -5,6 +5,7 @@ import LanguageDropdown from '../../controls/LanguageDropdown';
 import aLetterSvg from '../../figma-export-icons/a_letter.svg';
 import { useTranslation } from 'react-i18next';
 import { sendMessage } from '../../../streaming/messaging';
+import { useAppUI } from '../../../streaming/contexts';
 import './OnboardingOverlay.css';
 
 import screen1Url from '../../../streaming/overlays/avatarChat/backgrounds/screen1.png';
@@ -20,11 +21,9 @@ const SLIDE_AVATARS: { src: string; mirrored?: boolean }[] = [
 const SLIDE_COUNT = 3;
 const SWIPE_THRESHOLD = 50;
 
-interface OnboardingOverlayProps {
-    onDone: () => void;
-}
-
-const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({ onDone }) => {
+const OnboardingOverlay: React.FC = () => {
+    const appUI = useAppUI();
+    const onDone = appUI.handleOnboardingDone;
     const { t, i18n } = useTranslation();
     const [slide, setSlide] = useState(0);
     const [language, setLanguage] = useState<SettingsLanguageId>(

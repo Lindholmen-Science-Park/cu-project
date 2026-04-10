@@ -1,21 +1,31 @@
-import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { sendMessage } from '../../../streaming/messaging';
+import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
+import { sendMessage, FIXED_CAMERAS } from '../../../streaming/messaging';
+import { useEnvironment, useControl, useAppUI } from '../../../streaming/contexts';
 import { LENS_PRESETS, ZOOM_STEP } from './types';
-import type { UIControlsProps } from './types';
 
-type Props = Pick<UIControlsProps,
-    | 'activeFixedCamera' | 'onFixedCameraChange' | 'fixedCameras'
-    | 'cameraAreaCubesVisible' | 'onCameraAreaCubesToggle'
-    | 'placedCameras' | 'onRemovePlacedCamera'
-    | 'viewportCaptureStatus'
->;
+interface Props {
+    fixedCameras?: { id: string; label: string }[];
+}
 
-const FixedCameraBar: React.FC<Props> = ({
-    activeFixedCamera, onFixedCameraChange, fixedCameras = [],
-    cameraAreaCubesVisible = false, onCameraAreaCubesToggle,
-    placedCameras = [], onRemovePlacedCamera,
-    viewportCaptureStatus = 'idle',
-}) => {
+const FixedCameraBar: React.FC<Props> = ({ fixedCameras: fixedCamerasProp }) => {
+    const env = useEnvironment();
+    const ctrl = useControl();
+    const appUI = useAppUI();
+    const viewportCaptureStatus = appUI.viewportCaptureStatus;
+    const computedFixedCameras = useMemo(() => [...FIXED_CAMERAS, ...env.placedCameras], [env.placedCameras]);
+    const fixedCameras = fixedCamerasProp ?? computedFixedCameras;
+
+    const activeFixedCamera = env.activeFixedCamera;
+    const placedCameras = env.placedCameras ?? [];
+    const onRemovePlacedCamera = env.handleRemovePlacedCamera;
+    const cameraAreaCubesVisible = env.cameraAreaCubesVisible;
+    const onCameraAreaCubesToggle = env.handleCameraAreaCubesToggle;
+
+    const onFixedCameraChange = useCallback(
+        (cameraId: string | null) => env.handleFixedCameraChange(cameraId, ctrl.controlMode),
+        [env.handleFixedCameraChange, ctrl.controlMode],
+    );
+
     const isPlacedCamera = !!(activeFixedCamera && activeFixedCamera.startsWith('placed_cam_'));
     const [capturePopupOpen, setCapturePopupOpen] = useState(false);
     const [currentFocalLength, setCurrentFocalLength] = useState(12);

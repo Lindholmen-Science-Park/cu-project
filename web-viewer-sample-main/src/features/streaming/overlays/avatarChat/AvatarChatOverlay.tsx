@@ -6,6 +6,7 @@ import avatarChatMicSvg from './Microphone.svg';
 import avatarChatSendDarkSvg from './Send-dark.svg';
 import cuListSvg from '../../../cu/List.svg';
 import PanelCloseButton from '../../../cu/controls/PanelCloseButton';
+import { useChat, useControl } from '../../contexts';
 import { sendMessage } from '../../messaging';
 import redAvatarImageUrl from '@kit-avatars/red_image.png';
 
@@ -163,35 +164,19 @@ export interface AvatarChatConfig {
     chatBackgroundImage?: string;
 }
 
-interface AvatarChatOverlayProps {
-    config: AvatarChatConfig;
-    onClose: () => void;
-    onBack?: () => void;
-    onSend?: (text: string) => void;
-    onQuickAction?: (actionId: string) => void;
-    /** Full message list managed by the parent conversation store. */
-    messages?: AvatarChatMessage[];
-    /** Called when the user adds a message (typed or quick action). */
-    onUserMessage?: (msg: AvatarChatMessage) => void;
-    typing?: boolean;
-    /** When true, the frosted backdrop is not rendered (parent already provides one). */
-    hideBackdrop?: boolean;
-    /** When true, show the full-body character image (config.chatBackgroundImage) behind the chat. */
-    showCharacterBackground?: boolean;
-}
-
-const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
-    config,
-    onClose,
-    onBack,
-    onSend,
-    onQuickAction,
-    messages: externalMessages,
-    onUserMessage,
-    hideBackdrop = false,
-    typing = false,
-    showCharacterBackground = false,
-}) => {
+const AvatarChatOverlayInner: React.FC = () => {
+    const ctrl = useControl();
+    const chat = useChat();
+    const config = ctrl.avatarChatConfig!;
+    const onClose = chat.handleChatClose;
+    const onBack = chat.handleChatBack;
+    const onSend = chat.handleChatSend;
+    const onQuickAction = chat.handleChatQuickAction;
+    const externalMessages = chat.conversation.getMessages(config.avatarId);
+    const onUserMessage = chat.handleChatUserMessage;
+    const typing = chat.avatarAgentTyping;
+    const hideBackdrop = chat.chatOpenSource === 'search';
+    const showCharacterBackground = chat.chatOpenSource === 'npc';
     const { t } = useTranslation();
     const [input, setInput] = useState('');
     const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -796,6 +781,12 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
             </div>
         </>
     );
+};
+
+const AvatarChatOverlay: React.FC = () => {
+    const ctrl = useControl();
+    if (!ctrl.avatarChatOpen || !ctrl.avatarChatConfig) return null;
+    return <AvatarChatOverlayInner />;
 };
 
 export default AvatarChatOverlay;

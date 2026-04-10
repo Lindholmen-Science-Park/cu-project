@@ -1,0 +1,167 @@
+import React, { createContext, useContext, useState, useCallback, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
+import { useNavigation } from './NavigationContext';
+import { useStream } from './StreamContext';
+
+export interface AppUIContextType {
+    isViewer: boolean;
+    onboardingVisible: boolean;
+    handleOnboardingDone: () => void;
+    invertTouchLook: boolean;
+    handleInvertTouchLookToggle: () => void;
+    availableScenes: Array<{ id: string; label: string }>;
+    setAvailableScenes: React.Dispatch<React.SetStateAction<Array<{ id: string; label: string }>>>;
+    viewportCaptureStatus: 'idle' | 'capturing';
+    setViewportCaptureStatus: React.Dispatch<React.SetStateAction<'idle' | 'capturing'>>;
+    // Seat ceremony
+    seatArrivalCelebrationVisible: boolean;
+    setSeatArrivalCelebrationVisible: React.Dispatch<React.SetStateAction<boolean>>;
+    seatArrivalCelebrationTimerRef: React.MutableRefObject<number | null>;
+    seatArrivalLabel: string | null;
+    setSeatArrivalLabel: React.Dispatch<React.SetStateAction<string | null>>;
+    seatForceExpandSignal: number;
+    setSeatForceExpandSignal: React.Dispatch<React.SetStateAction<number>>;
+    seatPanelStickyOpen: boolean;
+    setSeatPanelStickyOpen: React.Dispatch<React.SetStateAction<boolean>>;
+    seatPanelDraft: { section: string; row: string; seat: string };
+    setSeatPanelDraft: React.Dispatch<React.SetStateAction<{ section: string; row: string; seat: string }>>;
+    seatStreamOverlayActive: boolean;
+    seatRouteCuPortalEl: HTMLElement | null;
+    closeSeatPanel: () => void;
+    dismissArrivalCelebration: () => void;
+    handleSearchChipNavigate: (intent: 'seat' | 'restroom' | 'quiet') => void;
+}
+
+const AppUIContext = createContext<AppUIContextType | null>(null);
+
+export function AppUIProvider({ isViewer, children }: {
+    isViewer: boolean;
+    children: React.ReactNode;
+}) {
+    const nav = useNavigation();
+    const stream = useStream();
+
+    const [onboardingVisible, setOnboardingVisible] = useState(true);
+    const handleOnboardingDone = useCallback(() => setOnboardingVisible(false), []);
+
+    const [invertTouchLook, setInvertTouchLook] = useState(true);
+    const handleInvertTouchLookToggle = useCallback(() => setInvertTouchLook(prev => !prev), []);
+
+    const [availableScenes, setAvailableScenes] = useState<{ id: string; label: string }[]>([]);
+    const [viewportCaptureStatus, setViewportCaptureStatus] = useState<'idle' | 'capturing'>('idle');
+
+    // Seat ceremony state
+    const [seatArrivalCelebrationVisible, setSeatArrivalCelebrationVisible] = useState(false);
+    const seatArrivalCelebrationTimerRef = useRef<number | null>(null);
+    const [seatArrivalLabel, setSeatArrivalLabel] = useState<string | null>(null);
+    const [seatForceExpandSignal, setSeatForceExpandSignal] = useState(0);
+    const [seatPanelStickyOpen, setSeatPanelStickyOpen] = useState(false);
+    const [seatPanelDraft, setSeatPanelDraft] = useState<{ section: string; row: string; seat: string }>({ section: '', row: '', seat: '' });
+
+    const seatStreamOverlayActive =
+        !isViewer &&
+        stream.streamReady &&
+        !!nav.activeSeatRouteId &&
+        !nav.activeSeatRouteId.includes(':');
+
+    const [seatRouteCuPortalEl, setSeatRouteCuPortalEl] = useState<HTMLElement | null>(null);
+    useLayoutEffect(() => {
+        if (!seatStreamOverlayActive) { setSeatRouteCuPortalEl(null); return; }
+        const el = document.getElementById('stream-seat-nav-cu-controls-root');
+        setSeatRouteCuPortalEl(el);
+    }, [seatStreamOverlayActive, stream.streamReady]);
+
+    const closeSeatPanel = useCallback(() => {
+        setSeatPanelStickyOpen(false);
+        nav.setSeatWidgetOpen(false);
+        setSeatPanelDraft({ section: '', row: '', seat: '' });
+    }, [nav.setSeatWidgetOpen]);
+
+    const dismissArrivalCelebration = useCallback(() => {
+        setSeatArrivalCelebrationVisible(false);
+        setSeatArrivalLabel(null);
+        if (seatArrivalCelebrationTimerRef.current) {
+            window.clearTimeout(seatArrivalCelebrationTimerRef.current);
+            seatArrivalCelebrationTimerRef.current = null;
+        }
+    }, []);
+
+    const handleSearchChipNavigate = useCallback((intent: 'seat' | 'restroom' | 'quiet') => {
+        if (intent === 'seat') {
+            setSeatForceExpandSignal((s) => s + 1);
+            setSeatPanelStickyOpen(true);
+            nav.setSeatWidgetOpen(true);
+        } else if (intent === 'restroom') {
+            nav.handleOpenRestroomWidget();
+        } else if (intent === 'quiet') {
+            nav.handlePreferQuietAreas();
+        }
+    }, [nav]);
+
+    // Sync effects
+    useEffect(() => {
+        if (!seatPanelStickyOpen) return;
+        if (nav.seatWidgetOpen) return;
+        nav.setSeatWidgetOpen(true);
+    }, [seatPanelStickyOpen, nav.seatWidgetOpen, nav.setSeatWidgetOpen]);
+
+    useEffect(() => {
+        if (!seatArrivalCelebrationVisible) return;
+        closeSeatPanel();
+    }, [seatArrivalCelebrationVisible, closeSeatPanel]);
+
+    useEffect(() => {
+        if (!seatArrivalCelebrationVisible) setSeatArrivalLabel(null);
+    }, [seatArrivalCelebrationVisible]);
+
+    useEffect(() => {
+        if (!nav.movingToSeatId) return;
+        setSeatArrivalCelebrationVisible(false);
+        if (seatArrivalCelebrationTimerRef.current) {
+            window.clearTimeout(seatArrivalCelebrationTimerRef.current);
+            seatArrivalCelebrationTimerRef.current = null;
+        }
+    }, [nav.movingToSeatId]);
+
+    useEffect(() => {
+        return () => {
+            if (seatArrivalCelebrationTimerRef.current) window.clearTimeout(seatArrivalCelebrationTimerRef.current);
+        };
+    }, []);
+
+    const value = useMemo<AppUIContextType>(() => ({
+        isViewer,
+        onboardingVisible, handleOnboardingDone,
+        invertTouchLook, handleInvertTouchLookToggle,
+        availableScenes, setAvailableScenes,
+        viewportCaptureStatus, setViewportCaptureStatus,
+        seatArrivalCelebrationVisible, setSeatArrivalCelebrationVisible,
+        seatArrivalCelebrationTimerRef,
+        seatArrivalLabel, setSeatArrivalLabel,
+        seatForceExpandSignal, setSeatForceExpandSignal,
+        seatPanelStickyOpen, setSeatPanelStickyOpen,
+        seatPanelDraft, setSeatPanelDraft,
+        seatStreamOverlayActive, seatRouteCuPortalEl,
+        closeSeatPanel, dismissArrivalCelebration,
+        handleSearchChipNavigate,
+    }), [
+        isViewer,
+        onboardingVisible, handleOnboardingDone,
+        invertTouchLook, handleInvertTouchLookToggle,
+        availableScenes, viewportCaptureStatus,
+        seatArrivalCelebrationVisible, seatArrivalLabel,
+        seatForceExpandSignal, seatPanelStickyOpen, seatPanelDraft,
+        seatStreamOverlayActive, seatRouteCuPortalEl,
+        closeSeatPanel, dismissArrivalCelebration,
+        handleSearchChipNavigate,
+    ]);
+
+    return <AppUIContext.Provider value={value}>{children}</AppUIContext.Provider>;
+}
+
+export function useAppUI(): AppUIContextType {
+    const ctx = useContext(AppUIContext);
+    if (!ctx) throw new Error('useAppUI must be used within AppUIProvider');
+    return ctx;
+}
+
+export { AppUIContext };

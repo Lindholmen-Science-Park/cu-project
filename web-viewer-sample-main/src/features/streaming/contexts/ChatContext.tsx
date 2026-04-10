@@ -1,0 +1,225 @@
+import React, { createContext, useContext, useState, useCallback, useMemo, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+import { sendMessage } from '../messaging';
+import { useConversationStore } from '../hooks/useConversationStore';
+import { useInteractionActions } from '../hooks/useInteractionActions';
+import type { AvatarChatConfig, AvatarChatMessage } from '../overlays/avatarChat/AvatarChatOverlay';
+import { useControl } from './ControlContext';
+import { useStream } from './StreamContext';
+
+const WELCOME_AVATAR_CHAT_BASE = {
+    avatarId: 'red' as const,
+    avatarName: 'Red',
+    avatarImage: 'red_image.png',
+    primPath: '/World/Red',
+    chatBackgroundImage: 'red.svg',
+};
+
+export interface ChatContextType {
+    conversation: ReturnType<typeof useConversationStore>;
+    interactionActions: ReturnType<typeof useInteractionActions>;
+    chatOpenSource: 'npc' | 'search' | null;
+    setChatOpenSource: React.Dispatch<React.SetStateAction<'npc' | 'search' | null>>;
+    avatarAgentTyping: boolean;
+    welcomeAvatarChatConfig: AvatarChatConfig;
+    lastAIResponseText?: string;
+    lastAIResponseIsError?: boolean;
+    handleChatClose: () => void;
+    handleChatBack: (() => void) | undefined;
+    handleChatSend: (text: string) => void;
+    handleChatQuickAction: (actionId: string) => void;
+    handleChatUserMessage: (msg: AvatarChatMessage) => void;
+    handleSearchSendToAI: (text: string) => void;
+    handleOpenAssistantChat: () => void;
+    setAvatarAgentTyping: React.Dispatch<React.SetStateAction<boolean>>;
+}
+
+const ChatContext = createContext<ChatContextType | null>(null);
+
+export function ChatProvider({ children }: { children: React.ReactNode }) {
+    const { t } = useTranslation();
+    const ctrl = useControl();
+    const stream = useStream();
+
+    const welcomeAvatarChatConfig = useMemo<AvatarChatConfig>(() => ({
+        ...WELCOME_AVATAR_CHAT_BASE,
+        greeting: t('streaming.welcomeGreeting'),
+        quickActions: [
+            { id: 'navigate_help', label: t('streaming.quickActionNavigate') },
+            { id: 'horseshow_info', label: t('streaming.quickActionHorseshow') },
+        ],
+    }), [t]);
+
+    const interactionActions = useInteractionActions();
+    const conversation = useConversationStore();
+
+    const [avatarAgentTyping, setAvatarAgentTyping] = useState(false);
+    const [chatOpenSource, setChatOpenSource] = useState<'npc' | 'search' | null>(null);
+    const [sentFromSearchView, setSentFromSearchView] = useState(false);
+
+    // Register avatarChat.open interaction
+    useEffect(() => {
+        interactionActions.register('avatarChat.open', (_interactableId: string, payload: any) => {
+            const avatarId = String(payload.avatarId || '');
+
+            if (avatarId === WELCOME_AVATAR_CHAT_BASE.avatarId) {
+                ctrl.setAvatarChatConfig(welcomeAvatarChatConfig);
+                ctrl.setAvatarChatOpen(true);
+                setChatOpenSource('npc');
+                return;
+            }
+
+            const name = String(payload.avatarName || t('streaming.defaultAvatarName'));
+            const config: AvatarChatConfig = {
+                avatarId,
+                avatarName: name,
+                avatarImage: payload.avatarImage,
+                greeting: String(payload.greeting || t('streaming.defaultGreeting')),
+                quickActions: Array.isArray(payload.quickActions) ? payload.quickActions : [],
+                primPath: payload.primPath || `/World/${name}`,
+                chatBackgroundImage: payload.chatBackgroundImage,
+            };
+            ctrl.setAvatarChatConfig(config);
+            ctrl.setAvatarChatOpen(true);
+            setChatOpenSource('npc');
+        });
+        return () => { interactionActions.unregister('avatarChat.open'); };
+    }, [interactionActions, ctrl.setAvatarChatConfig, ctrl.setAvatarChatOpen, welcomeAvatarChatConfig, t]);
+
+    // Register videobook.open interaction
+    useEffect(() => {
+        interactionActions.register('videobook.open', (_interactableId: string, payload: any) => {
+            const iconId = String(payload.iconId || '');
+            if (!iconId) return;
+            ctrl.setVideobookIconId(iconId);
+            ctrl.setVideobookOpen(true);
+        });
+        return () => { interactionActions.unregister('videobook.open'); };
+    }, [interactionActions, ctrl.setVideobookIconId, ctrl.setVideobookOpen]);
+
+    // Register video.open interaction
+    useEffect(() => {
+        if (!stream.streamReady || stream.sceneLoading) return;
+        sendMessage('videoListRequest', {});
+    }, [stream.streamReady, stream.sceneLoading]);
+
+    useEffect(() => {
+        interactionActions.register('video.open', (_interactableId: string, payload: any) => {
+            ctrl.handlePlayVideo({
+                id: String(payload.videoId || payload.id || ''),
+                title: String(payload.title || t('streaming.defaultVideoTitle')),
+                description: payload.description ? String(payload.description) : undefined,
+                source: String(payload.source || ''),
+                durationSeconds: payload.durationSeconds ? Number(payload.durationSeconds) : undefined,
+                onCompleteAction: payload.onCompleteAction || undefined,
+            });
+        });
+        return () => { interactionActions.unregister('video.open'); };
+    }, [interactionActions, ctrl.handlePlayVideo, t]);
+
+    // Hide/show avatar prim when chat opens/closes
+    useEffect(() => {
+        if (!stream.streamReady || chatOpenSource !== 'npc') return;
+        const primPath = ctrl.avatarChatConfig?.primPath;
+        if (!primPath || !ctrl.avatarChatOpen) return;
+        sendMessage('avatarPrim.hide', { primPath });
+        return () => {
+            sendMessage('avatarPrim.show', { primPath });
+        };
+    }, [ctrl.avatarChatOpen, chatOpenSource, ctrl.avatarChatConfig?.primPath, stream.streamReady]);
+
+    useEffect(() => {
+        if (!stream.streamReady || !ctrl.avatarChatOpen) return;
+        sendMessage('npcMarkers.hide', {});
+        return () => { sendMessage('npcMarkers.show', {}); };
+    }, [ctrl.avatarChatOpen, stream.streamReady]);
+
+    // AI response tracking for search view
+    const welcomeMessages = conversation.getMessages(welcomeAvatarChatConfig.avatarId);
+    const lastAIResponse = useMemo(() => {
+        if (!sentFromSearchView) return undefined;
+        for (let i = welcomeMessages.length - 1; i >= 0; i--) {
+            if (welcomeMessages[i].role === 'assistant') return welcomeMessages[i];
+        }
+        return undefined;
+    }, [welcomeMessages, sentFromSearchView]);
+
+    // Chat handlers
+    const handleChatClose = useCallback(() => {
+        ctrl.setAvatarChatOpen(false);
+        setChatOpenSource(null);
+    }, [ctrl.setAvatarChatOpen]);
+
+    const handleChatBack = useMemo(
+        () => chatOpenSource === 'search' ? handleChatClose : undefined,
+        [chatOpenSource, handleChatClose],
+    );
+
+    const handleChatSend = useCallback((text: string) => {
+        sendMessage('ai.agent.request', {
+            text,
+            avatarId: ctrl.avatarChatConfig!.avatarId,
+        });
+    }, [ctrl.avatarChatConfig]);
+
+    const handleChatQuickAction = useCallback((actionId: string) => {
+        const action = ctrl.avatarChatConfig!.quickActions?.find(a => a.id === actionId);
+        sendMessage('ai.agent.request', {
+            text: action?.label ?? actionId,
+            avatarId: ctrl.avatarChatConfig!.avatarId,
+            quickActionId: actionId,
+        });
+    }, [ctrl.avatarChatConfig]);
+
+    const handleChatUserMessage = useCallback((msg: AvatarChatMessage) => {
+        conversation.addMessage(ctrl.avatarChatConfig!.avatarId, msg);
+    }, [conversation, ctrl.avatarChatConfig]);
+
+    const handleSearchSendToAI = useCallback((text: string) => {
+        const avatarId = welcomeAvatarChatConfig.avatarId;
+        conversation.addMessage(avatarId, { role: 'user', text });
+        setSentFromSearchView(true);
+        sendMessage('ai.agent.request', { text, avatarId });
+    }, [conversation, welcomeAvatarChatConfig.avatarId]);
+
+    const handleOpenAssistantChat = useCallback(() => {
+        ctrl.setAvatarChatConfig(welcomeAvatarChatConfig);
+        ctrl.setAvatarChatOpen(true);
+        setChatOpenSource('search');
+        setSentFromSearchView(false);
+    }, [ctrl.setAvatarChatConfig, ctrl.setAvatarChatOpen, welcomeAvatarChatConfig]);
+
+    const value = useMemo<ChatContextType>(() => ({
+        conversation,
+        interactionActions,
+        chatOpenSource,
+        setChatOpenSource,
+        avatarAgentTyping,
+        welcomeAvatarChatConfig,
+        lastAIResponseText: lastAIResponse?.text,
+        lastAIResponseIsError: lastAIResponse?.isError,
+        handleChatClose,
+        handleChatBack,
+        handleChatSend,
+        handleChatQuickAction,
+        handleChatUserMessage,
+        handleSearchSendToAI,
+        handleOpenAssistantChat,
+        setAvatarAgentTyping,
+    }), [
+        conversation, interactionActions, chatOpenSource, avatarAgentTyping,
+        welcomeAvatarChatConfig, lastAIResponse,
+        handleChatClose, handleChatBack, handleChatSend, handleChatQuickAction,
+        handleChatUserMessage, handleSearchSendToAI, handleOpenAssistantChat,
+    ]);
+
+    return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;
+}
+
+export function useChat(): ChatContextType {
+    const ctx = useContext(ChatContext);
+    if (!ctx) throw new Error('useChat must be used within ChatProvider');
+    return ctx;
+}
+
+export { ChatContext };

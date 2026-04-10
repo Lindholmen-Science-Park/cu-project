@@ -1,12 +1,15 @@
 import React from 'react';
+import { useControl } from '../contexts';
 
-interface TriggerZoneToastProps {
-    message: string;
-    zoneType: string;
-    onDismiss: () => void;
-}
+const TriggerZoneToast: React.FC = () => {
+    const ctrl = useControl();
+    const n = ctrl.triggerZoneNotification;
+    if (!n) return null;
 
-const TriggerZoneToast: React.FC<TriggerZoneToastProps> = ({ message, zoneType, onDismiss }) => (
+    const { message, zoneType } = n;
+    const onDismiss = () => ctrl.setTriggerZoneNotification(null);
+
+    return (
     <>
         <div style={{
             position: 'absolute',
@@ -54,6 +57,7 @@ const TriggerZoneToast: React.FC<TriggerZoneToastProps> = ({ message, zoneType, 
             }
         `}</style>
     </>
-);
+    );
+};
 
 export default TriggerZoneToast;

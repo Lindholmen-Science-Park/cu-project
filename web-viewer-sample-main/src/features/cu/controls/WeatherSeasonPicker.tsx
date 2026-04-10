@@ -11,6 +11,7 @@ import {
     SeasonWinterIcon,
 } from '../WeatherIcons';
 import { WeatherOption, SeasonOption } from '../types';
+import { useEnvironment } from '../../streaming/contexts';
 
 const WEATHER_ORDER: WeatherOption[] = ['sun', 'rain', 'fog', 'snow'];
 const SEASON_ORDER: SeasonOption[] = ['summer', 'spring', 'autumn', 'winter'];
@@ -43,19 +44,8 @@ const SEASON_I18N: Record<SeasonOption, { title: string; aria: string }> = {
     winter: { title: 'people.seasonWinter', aria: 'people.seasonAriaWinter' },
 };
 
-export interface WeatherSeasonPickerProps {
-    weather: WeatherOption;
-    onWeatherChange: (w: WeatherOption) => void;
-    season: SeasonOption;
-    onSeasonChange: (s: SeasonOption) => void;
-}
-
-const WeatherSeasonPicker: React.FC<WeatherSeasonPickerProps> = ({
-    weather,
-    onWeatherChange,
-    season,
-    onSeasonChange,
-}) => {
+const WeatherSeasonPicker: React.FC = () => {
+    const { weather, applyWeather, season, applySeason } = useEnvironment();
     const { t } = useTranslation();
 
     return (
@@ -79,7 +69,7 @@ const WeatherSeasonPicker: React.FC<WeatherSeasonPickerProps> = ({
                             title={t(keys.title)}
                             aria-label={t(keys.aria)}
                             aria-pressed={weather === w}
-                            onClick={() => onWeatherChange(w)}
+                            onClick={() => applyWeather(w)}
                         >
                             <Icon />
                         </button>
@@ -107,7 +97,7 @@ const WeatherSeasonPicker: React.FC<WeatherSeasonPickerProps> = ({
                                 title={t(keys.title)}
                                 aria-label={t(keys.aria)}
                                 aria-pressed={season === s}
-                                onClick={() => onSeasonChange(s)}
+                                onClick={() => applySeason(s)}
                             >
                                 <Icon />
                             </button>

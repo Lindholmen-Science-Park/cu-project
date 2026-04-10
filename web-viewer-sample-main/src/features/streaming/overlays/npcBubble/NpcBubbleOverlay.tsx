@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useAppUI, useChat, useControl, useStream } from '../../contexts';
 import './NpcBubbleOverlay.css';
 import imageAvatarSvg from '../interactionBoxes/image-avatar.svg';
 import type { NearestNpcInfo } from '../../hooks/useControlHandlers';
@@ -38,14 +39,10 @@ function SpeakerIcon() {
     );
 }
 
-interface NpcBubbleOverlayProps {
-    npc: NearestNpcInfo;
-    autoMoveActive?: boolean;
-    onAction?: (action: string, payload: Record<string, any>) => void;
-}
-
-const NpcBubbleOverlay: React.FC<NpcBubbleOverlayProps> = ({ npc, autoMoveActive, onAction }) => {
+const NpcBubbleOverlayInner: React.FC<{ npc: NearestNpcInfo }> = ({ npc }) => {
     const { i18n } = useTranslation();
+    const appUI = useAppUI();
+    const chat = useChat();
     const [ttsPlaying, setTtsPlaying] = useState(false);
     const ttsVoiceRef = useRef<SpeechSynthesisVoice | null>(null);
 
@@ -113,11 +110,11 @@ const NpcBubbleOverlay: React.FC<NpcBubbleOverlayProps> = ({ npc, autoMoveActive
     }, [greeting, ttsPlaying]);
 
     const handleClick = useCallback(() => {
-        onAction?.('avatarChat.open', cfg as Record<string, any>);
-    }, [onAction, cfg]);
+        chat.interactionActions.dispatch('overlay', 'avatarChat.open', cfg as Record<string, any>);
+    }, [chat.interactionActions, cfg]);
 
     return (
-        <div className={`npc-bubble-wrap${autoMoveActive ? ' npc-bubble-wrap--automove' : ''}`}>
+        <div className={`npc-bubble-wrap${appUI.seatStreamOverlayActive ? ' npc-bubble-wrap--automove' : ''}`}>
             <span className="npc-bubble-avatar-wrap" aria-hidden>
                 <img src={imageAvatarSvg} alt="" draggable={false} />
             </span>
@@ -136,6 +133,13 @@ const NpcBubbleOverlay: React.FC<NpcBubbleOverlayProps> = ({ npc, autoMoveActive
             </div>
         </div>
     );
+};
+
+const NpcBubbleOverlay: React.FC = () => {
+    const ctrl = useControl();
+    const stream = useStream();
+    if (ctrl.avatarChatOpen || stream.sceneLoading || !ctrl.nearestNpc) return null;
+    return <NpcBubbleOverlayInner npc={ctrl.nearestNpc} />;
 };
 
 export default NpcBubbleOverlay;

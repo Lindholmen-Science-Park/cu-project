@@ -1,14 +1,6 @@
 import React from 'react';
-import type { UIControlsProps, RouteMeasure } from './types';
-
-type Props = Pick<UIControlsProps,
-    | 'navigationSpots' | 'activeSpotRouteId' | 'movingToSpotId'
-    | 'onSpotMoveStart' | 'onSpotMoveStop'
-    | 'activeSeatRouteId' | 'movingToSeatId'
-    | 'onSeatMoveStart' | 'onSeatMoveStop'
-    | 'routeMeasureEnabled' | 'routeMeasureByRouteId'
-    | 'onRefreshRouteMeasure'
->;
+import { useNavigation } from '../../../streaming/contexts';
+import type { RouteMeasure } from './types';
 
 const fmt = (n: number) => (n < 10 ? n.toFixed(1) : Math.round(n).toString());
 
@@ -37,14 +29,22 @@ const DistanceBadge: React.FC<{
     );
 };
 
-const FloatingActions: React.FC<Props> = ({
-    navigationSpots, activeSpotRouteId, movingToSpotId,
-    onSpotMoveStart, onSpotMoveStop,
-    activeSeatRouteId = null, movingToSeatId = null,
-    onSeatMoveStart, onSeatMoveStop,
-    routeMeasureEnabled = true, routeMeasureByRouteId = {},
-    onRefreshRouteMeasure,
-}) => {
+const FloatingActions: React.FC = () => {
+    const nav = useNavigation();
+
+    const navigationSpots = nav.navigationSpots;
+    const activeSpotRouteId = nav.activeSpotRouteId;
+    const movingToSpotId = nav.movingToSpotId;
+    const onSpotMoveStart = nav.handleSpotMoveStart;
+    const onSpotMoveStop = nav.handleSpotMoveStop;
+    const activeSeatRouteId = nav.activeSeatRouteId ?? null;
+    const movingToSeatId = nav.movingToSeatId ?? null;
+    const onSeatMoveStart = nav.handleSeatMoveStart;
+    const onSeatMoveStop = nav.handleSeatMoveStop;
+    const routeMeasureEnabled = nav.routeMeasureEnabled;
+    const routeMeasureByRouteId = nav.routeMeasureByRouteId ?? {};
+    const onRefreshRouteMeasure = nav.handleRefreshRouteMeasure;
+
     const activeSpot = activeSpotRouteId
         ? navigationSpots.find(s => s.id === activeSpotRouteId) ?? null
         : null;

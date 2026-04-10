@@ -1,31 +1,31 @@
 import React from 'react';
-
-interface PlacementButtonsProps {
-    markerPlacementEnabled: boolean;
-    nextClickPlacesMarker: boolean;
-    onAddMarkerClick: () => void;
-    incidentPlacementEnabled: boolean;
-    nextClickPlacesIncident: boolean;
-    onAddIncidentClick: () => void;
-    incidentSizePreset: '1x1' | '2x2' | '2x1';
-    onIncidentSizePresetChange: (preset: '1x1' | '2x2' | '2x1') => void;
-    incidentShape: 'cube' | 'cone' | 'torus';
-    onIncidentShapeChange: (shape: 'cube' | 'cone' | 'torus') => void;
-    cameraPlacementEnabled?: boolean;
-    nextClickPlacesCamera?: boolean;
-    onAddCameraClick?: () => void;
-}
+import { useControl, useAppUI } from '../contexts';
 
 const INCIDENT_SIZES = [['1x1', '1\u00D71m'], ['2x2', '2\u00D72m'], ['2x1', '2\u00D71m']] as const;
 const INCIDENT_SHAPES = [['cube', '\u25A0 Cube'], ['cone', '\u25B2 Cone'], ['torus', '\u25CB Torus']] as const;
 
-const PlacementButtons: React.FC<PlacementButtonsProps> = ({
-    markerPlacementEnabled, nextClickPlacesMarker, onAddMarkerClick,
-    incidentPlacementEnabled, nextClickPlacesIncident, onAddIncidentClick,
-    incidentSizePreset, onIncidentSizePresetChange,
-    incidentShape, onIncidentShapeChange,
-    cameraPlacementEnabled = false, nextClickPlacesCamera = false, onAddCameraClick,
-}) => {
+const PlacementButtons: React.FC = () => {
+    const appUI = useAppUI();
+    const ctrl = useControl();
+
+    if (appUI.isViewer || appUI.seatArrivalCelebrationVisible) return null;
+
+    const {
+        markerPlacementEnabled,
+        nextClickPlacesMarker,
+        handleAddMarkerClick,
+        incidentPlacementEnabled,
+        nextClickPlacesIncident,
+        handleAddIncidentClick,
+        incidentSizePreset,
+        setIncidentSizePreset,
+        incidentShape,
+        setIncidentShape,
+        cameraPlacementEnabled = false,
+        nextClickPlacesCamera = false,
+        handleAddCameraClick,
+    } = ctrl;
+
     if (!markerPlacementEnabled && !incidentPlacementEnabled && !cameraPlacementEnabled) return null;
 
     return (
@@ -42,7 +42,7 @@ const PlacementButtons: React.FC<PlacementButtonsProps> = ({
             {markerPlacementEnabled && (
                 <button
                     type="button"
-                    onClick={onAddMarkerClick}
+                    onClick={handleAddMarkerClick}
                     style={{
                         padding: '10px 18px',
                         fontSize: 14,
@@ -64,7 +64,7 @@ const PlacementButtons: React.FC<PlacementButtonsProps> = ({
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                     <button
                         type="button"
-                        onClick={onAddIncidentClick}
+                        onClick={handleAddIncidentClick}
                         style={{
                             padding: '10px 18px',
                             fontSize: 14,
@@ -86,7 +86,7 @@ const PlacementButtons: React.FC<PlacementButtonsProps> = ({
                             <button
                                 key={key}
                                 type="button"
-                                onClick={() => onIncidentShapeChange(key as 'cube' | 'cone' | 'torus')}
+                                onClick={() => setIncidentShape(key as 'cube' | 'cone' | 'torus')}
                                 style={{
                                     flex: 1,
                                     padding: '5px 0',
@@ -109,7 +109,7 @@ const PlacementButtons: React.FC<PlacementButtonsProps> = ({
                             <button
                                 key={key}
                                 type="button"
-                                onClick={() => onIncidentSizePresetChange(key as '1x1' | '2x2' | '2x1')}
+                                onClick={() => setIncidentSizePreset(key as '1x1' | '2x2' | '2x1')}
                                 style={{
                                     flex: 1,
                                     padding: '5px 0',
@@ -129,10 +129,10 @@ const PlacementButtons: React.FC<PlacementButtonsProps> = ({
                     </div>
                 </div>
             )}
-            {cameraPlacementEnabled && onAddCameraClick && (
+            {cameraPlacementEnabled && handleAddCameraClick && (
                 <button
                     type="button"
-                    onClick={onAddCameraClick}
+                    onClick={handleAddCameraClick}
                     style={{
                         padding: '10px 18px',
                         fontSize: 14,

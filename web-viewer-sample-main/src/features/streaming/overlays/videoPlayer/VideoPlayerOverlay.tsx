@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useControl } from '../../contexts';
 import { sendMessage } from '../../messaging';
 import './VideoPlayerOverlay.css';
 
@@ -9,12 +10,6 @@ export interface VideoConfig {
     source: string;
     durationSeconds?: number;
     onCompleteAction?: { type: string; payload: Record<string, any> };
-}
-
-interface VideoPlayerOverlayProps {
-    config: VideoConfig;
-    onClose: () => void;
-    onComplete?: (config: VideoConfig) => void;
 }
 
 const videoModules: Record<string, string> = {};
@@ -34,11 +29,11 @@ function resolveVideoSource(source: string): string {
     return videoModules[source] || source;
 }
 
-const VideoPlayerOverlay: React.FC<VideoPlayerOverlayProps> = ({
-    config,
-    onClose,
-    onComplete,
-}) => {
+const VideoPlayerOverlayInner: React.FC = () => {
+    const ctrl = useControl();
+    const config = ctrl.videoPlayerConfig!;
+    const onClose = ctrl.handleVideoClose;
+    const onComplete = ctrl.handleVideoComplete;
     const videoRef = useRef<HTMLVideoElement>(null);
     const [isPlaying, setIsPlaying] = useState(false);
     const [currentTime, setCurrentTime] = useState(0);
@@ -203,6 +198,12 @@ const VideoPlayerOverlay: React.FC<VideoPlayerOverlayProps> = ({
             </div>
         </div>
     );
+};
+
+const VideoPlayerOverlay: React.FC = () => {
+    const ctrl = useControl();
+    if (!ctrl.videoPlayerOpen || !ctrl.videoPlayerConfig) return null;
+    return <VideoPlayerOverlayInner />;
 };
 
 export default VideoPlayerOverlay;

@@ -17,33 +17,30 @@ import searchBarMicSvg from '../search-bar-icons/Microphone.svg';
 import searchBarSearchSvg from '../search-bar-icons/Search.svg';
 import listSvg from '../List.svg';
 import PanelCloseButton from './PanelCloseButton';
+import { useChat, useAppUI } from '../../streaming/contexts';
 import './ControlsMenu.css';
 
 interface ControlsMenuProps {
     onClose: () => void;
-    onSearchChipNavigate?: (intent: CUControlsSearchChipIntent) => void;
     onOpenSettings: () => void;
     onSwitchToDevMode: () => void;
-    onSendToAI?: (text: string) => void;
-    hasActiveConversation?: boolean;
-    onOpenAssistantChat?: () => void;
-    lastAIResponseText?: string;
-    lastAIResponseIsError?: boolean;
-    aiTyping?: boolean;
 }
 
 const ControlsMenu: React.FC<ControlsMenuProps> = ({
     onClose,
-    onSearchChipNavigate,
     onOpenSettings,
     onSwitchToDevMode,
-    onSendToAI,
-    hasActiveConversation = false,
-    onOpenAssistantChat,
-    lastAIResponseText,
-    lastAIResponseIsError = false,
-    aiTyping = false,
 }) => {
+    const chat = useChat();
+    const appUI = useAppUI();
+
+    const onSearchChipNavigate = appUI.handleSearchChipNavigate;
+    const onSendToAI = chat.handleSearchSendToAI;
+    const hasActiveConversation = chat.conversation.hasConversation(chat.welcomeAvatarChatConfig.avatarId);
+    const onOpenAssistantChat = chat.handleOpenAssistantChat;
+    const lastAIResponseText = chat.lastAIResponseText;
+    const lastAIResponseIsError = chat.lastAIResponseIsError ?? false;
+    const aiTyping = chat.avatarAgentTyping;
     const { t } = useTranslation();
     const [searchText, setSearchText] = useState('');
     const [isSearchOverlayOpen, setIsSearchOverlayOpen] = useState(false);
@@ -301,7 +298,7 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                                                 {lastAIResponseText || t('controls.continueConversation')}
                                             </p>
                                         )}
-                                        {onOpenAssistantChat && !aiTyping ? (
+                                        {!aiTyping ? (
                                             <button
                                                 type="button"
                                                 className="cu-controls-search-assistant-open-chat"

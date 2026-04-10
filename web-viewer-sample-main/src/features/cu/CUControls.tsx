@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppMode } from '../../context/AppModeContext';
-import { CUControlsProps } from './types';
 import SettingsPanel from './controls/SettingsPanel';
 import PeoplePanel from './controls/PeoplePanel';
 import ControlsMenu from './controls/ControlsMenu';
@@ -9,7 +8,7 @@ import { SettingsMenuListIcon } from './controls/settings-icons/SettingsIcons';
 import './CUControls.css';
 import '../streaming/DarkMode.css';
 
-export type { CUControlsSearchChipIntent } from './types';
+import { useStream, useNavigation, useAppUI } from '../streaming/contexts';
 
 const PeopleIcon: React.FC = () => (
     <svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 23 23" fill="none" className="cu-icon-btn-svg" aria-hidden>
@@ -20,38 +19,18 @@ const PeopleIcon: React.FC = () => (
     </svg>
 );
 
-const CUControls: React.FC<CUControlsProps> = ({
-    isVisible,
-    isViewer,
-    onSearchChipNavigate,
-    hasActiveConversation = false,
-    onOpenAssistantChat,
-    hidePeopleGroupsButton = false,
-    hideHamburgerButton = false,
-    embeddedInSeatRoute = false,
-    onSendToAI,
-    lastAIResponseText,
-    lastAIResponseIsError = false,
-    aiTyping = false,
-    navmeshMode,
-    navmeshBaking,
-    onNavmeshModeChange,
-    cameraHeight,
-    onCameraHeightChange,
-    peopleVisible,
-    onPeopleToggle,
-    weather,
-    onWeatherChange,
-    season,
-    onSeasonChange,
-    timeOfDayMinutes,
-    onTimeOfDayChange,
-}) => {
+const CUControls: React.FC = () => {
     const { t } = useTranslation();
+    const { setMode } = useAppMode();
+    const stream = useStream();
+    const nav = useNavigation();
+    const appUI = useAppUI();
+
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isPeopleOpen, setIsPeopleOpen] = useState(false);
     const [isSettingsPanelOpen, setIsSettingsPanelOpen] = useState(false);
-    const { setMode } = useAppMode();
+
+    const hideCuChrome = appUI.seatStreamOverlayActive || nav.restroomWidgetOpen;
 
     useEffect(() => {
         if (typeof window === 'undefined') return;
@@ -82,19 +61,14 @@ const CUControls: React.FC<CUControlsProps> = ({
     }, []);
 
     useEffect(() => {
-        if (hideHamburgerButton) {
+        if (hideCuChrome) {
             setIsMenuOpen(false);
             setIsSettingsPanelOpen(false);
-        }
-    }, [hideHamburgerButton]);
-
-    useEffect(() => {
-        if (hidePeopleGroupsButton) {
             setIsPeopleOpen(false);
         }
-    }, [hidePeopleGroupsButton]);
+    }, [hideCuChrome]);
 
-    if (!isVisible || isViewer) return null;
+    if (!stream.streamReady || appUI.isViewer) return null;
 
     const toggleMenu = () => {
         setIsMenuOpen((prev) => !prev);
@@ -132,8 +106,8 @@ const CUControls: React.FC<CUControlsProps> = ({
     };
 
     return (
-        <div className={`cu-controls${embeddedInSeatRoute ? ' cu-controls--seat-route-embed' : ''}`}>
-            {!hideHamburgerButton && (
+        <div className={`cu-controls${appUI.seatStreamOverlayActive ? ' cu-controls--seat-route-embed' : ''}`}>
+            {!hideCuChrome && (
                 <button
                     className={`cu-hamburger ${isMenuOpen ? 'open' : ''}`}
                     onClick={toggleMenu}
@@ -146,7 +120,7 @@ const CUControls: React.FC<CUControlsProps> = ({
                 </button>
             )}
 
-            {!hidePeopleGroupsButton && (
+            {!hideCuChrome && (
                 <button
                     type="button"
                     className={`cu-icon-btn ${isPeopleOpen ? 'active' : ''}`}
@@ -157,33 +131,15 @@ const CUControls: React.FC<CUControlsProps> = ({
                 </button>
             )}
 
-            {!hidePeopleGroupsButton && isPeopleOpen && (
-                <PeoplePanel
-                    onClose={() => setIsPeopleOpen(false)}
-                    navmeshMode={navmeshMode}
-                    navmeshBaking={navmeshBaking}
-                    onNavmeshModeChange={onNavmeshModeChange}
-                    weather={weather}
-                    onWeatherChange={onWeatherChange}
-                    season={season}
-                    onSeasonChange={onSeasonChange}
-                    timeOfDayMinutes={timeOfDayMinutes}
-                    onTimeOfDayChange={onTimeOfDayChange}
-                />
+            {!hideCuChrome && isPeopleOpen && (
+                <PeoplePanel onClose={() => setIsPeopleOpen(false)} />
             )}
 
             {isMenuOpen && (
                 <ControlsMenu
                     onClose={closeMenu}
-                    onSearchChipNavigate={onSearchChipNavigate}
                     onOpenSettings={openSettingsPanel}
                     onSwitchToDevMode={switchToDevMode}
-                    onSendToAI={onSendToAI}
-                    hasActiveConversation={hasActiveConversation}
-                    onOpenAssistantChat={onOpenAssistantChat}
-                    lastAIResponseText={lastAIResponseText}
-                    lastAIResponseIsError={lastAIResponseIsError}
-                    aiTyping={aiTyping}
                 />
             )}
 
@@ -191,10 +147,6 @@ const CUControls: React.FC<CUControlsProps> = ({
                 <SettingsPanel
                     onClose={closeSettingsPanel}
                     onBackToMenu={closeSettingsAndOpenControlsMenu}
-                    cameraHeight={cameraHeight}
-                    onCameraHeightChange={onCameraHeightChange}
-                    peopleVisible={peopleVisible}
-                    onPeopleToggle={onPeopleToggle}
                 />
             )}
         </div>
@@ -202,3 +154,4 @@ const CUControls: React.FC<CUControlsProps> = ({
 };
 
 export default CUControls;
+export type { CUControlsSearchChipIntent } from './types';

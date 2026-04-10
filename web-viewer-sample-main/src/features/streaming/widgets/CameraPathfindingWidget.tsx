@@ -1,15 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-
-interface CameraPathfindingWidgetProps {
-    onClose: () => void;
-    cctv1TrafficValue: number;
-    onCctv1TrafficChange: (value: number) => void;
-    cameraCosts: Record<string, number>;
-    onCameraCostChange: (areaName: string, cost: number) => void;
-    cameraDataCalcActive: boolean;
-    cameraDataCalcBaking: boolean;
-    onCameraDataCalcToggle: () => void;
-}
+import { useEnvironment, useAppUI } from '../contexts';
 
 const AREAS = [
     { area: 'cctv1_navmesh_area', label: 'CCTV1 Area Traffic' },
@@ -18,11 +8,21 @@ const AREAS = [
     { area: 'camera_main_entrance_entry_area', label: 'Main Entry' },
 ] as const;
 
-const CameraPathfindingWidget: React.FC<CameraPathfindingWidgetProps> = ({
-    onClose, cctv1TrafficValue, onCctv1TrafficChange,
-    cameraCosts, onCameraCostChange,
-    cameraDataCalcActive, cameraDataCalcBaking, onCameraDataCalcToggle,
-}) => {
+const CameraPathfindingWidget: React.FC = () => {
+    const env = useEnvironment();
+    const appUI = useAppUI();
+    const {
+        cameraPathfindingWidgetOpen,
+        setCameraPathfindingWidgetOpen,
+        cctv1TrafficValue,
+        handleCctv1TrafficChange: onCctv1TrafficChange,
+        cameraCosts,
+        handleCameraCostChange: onCameraCostChange,
+        cameraDataCalcActive,
+        cameraDataCalcBaking,
+        handleCameraDataCalcToggle: onCameraDataCalcToggle,
+    } = env;
+
     const [pos, setPos] = useState({ x: 320, y: 60 });
     const [dragging, setDragging] = useState(false);
     const dragStartRef = useRef({ mouseX: 0, mouseY: 0, posX: 0, posY: 0 });
@@ -39,6 +39,11 @@ const CameraPathfindingWidget: React.FC<CameraPathfindingWidgetProps> = ({
         window.addEventListener('pointercancel', onUp);
         return () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp); };
     }, [dragging]);
+
+    if (appUI.seatArrivalCelebrationVisible) return null;
+    if (!cameraPathfindingWidgetOpen) return null;
+
+    const onClose = () => setCameraPathfindingWidgetOpen(false);
 
     const onHeaderPointerDown = (e: React.PointerEvent) => {
         if ((e.target as HTMLElement).closest('button') || (e.target as HTMLElement).closest('input')) return;

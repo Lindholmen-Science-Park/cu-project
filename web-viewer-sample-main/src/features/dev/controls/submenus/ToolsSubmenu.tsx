@@ -1,31 +1,36 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback } from 'react';
 import { sendMessage } from '../../../streaming/messaging';
-import type { UIControlsProps, MenuActions } from './types';
+import { useEnvironment, useControl, useAppUI } from '../../../streaming/contexts';
 
-type Props = Pick<UIControlsProps,
-    | 'markerPlacementEnabled' | 'onMarkerPlacementToggle'
-    | 'incidentPlacementEnabled' | 'onIncidentPlacementToggle'
-    | 'poiMarkersVisible' | 'onPoiMarkersToggle'
-    | 'usdEditMode' | 'onUsdEditToggle'
-    | 'viewportCaptureStatus'
-    | 'cameraDepthStatus' | 'cameraDepthPointCount' | 'cameraDepthObstacleCount'
-    | 'cameraDepthPointsVisible' | 'cameraDepthAreasVisible'
-    | 'onCameraDepthCapture' | 'onCameraDepthDetectObstacles' | 'onCameraDepthClear'
-    | 'onCameraDepthTogglePoints' | 'onCameraDepthToggleAreas'
-> & MenuActions;
+interface Props {
+    closeMenu: () => void;
+}
 
-const ToolsSubmenu: React.FC<Props> = ({
-    markerPlacementEnabled, onMarkerPlacementToggle,
-    incidentPlacementEnabled = false, onIncidentPlacementToggle,
-    poiMarkersVisible, onPoiMarkersToggle,
-    usdEditMode = false, onUsdEditToggle,
-    viewportCaptureStatus = 'idle',
-    cameraDepthStatus = 'idle', cameraDepthPointCount = 0, cameraDepthObstacleCount = 0,
-    cameraDepthPointsVisible = true, cameraDepthAreasVisible = true,
-    onCameraDepthCapture, onCameraDepthDetectObstacles, onCameraDepthClear,
-    onCameraDepthTogglePoints, onCameraDepthToggleAreas,
-    closeMenu,
-}) => {
+const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
+    const appUI = useAppUI();
+    const viewportCaptureStatus = appUI.viewportCaptureStatus;
+    const env = useEnvironment();
+    const ctrl = useControl();
+
+    const markerPlacementEnabled = ctrl.markerPlacementEnabled;
+    const onMarkerPlacementToggle = ctrl.handleMarkerPlacementToggle;
+    const incidentPlacementEnabled = ctrl.incidentPlacementEnabled;
+    const onIncidentPlacementToggle = ctrl.handleIncidentPlacementToggle;
+    const poiMarkersVisible = ctrl.poiMarkersVisible;
+    const onPoiMarkersToggle = ctrl.handlePoiMarkersToggle;
+    const usdEditMode = ctrl.usdEditMode;
+    const onUsdEditToggle = ctrl.handleUsdEditToggle;
+    const cameraDepthStatus = env.cameraDepthStatus;
+    const cameraDepthPointCount = env.cameraDepthPointCount;
+    const cameraDepthObstacleCount = env.cameraDepthObstacleCount;
+    const cameraDepthPointsVisible = env.cameraDepthPointsVisible;
+    const cameraDepthAreasVisible = env.cameraDepthAreasVisible;
+    const onCameraDepthCapture = env.handleCameraDepthCapture;
+    const onCameraDepthDetectObstacles = env.handleCameraDepthDetectObstacles;
+    const onCameraDepthClear = env.handleCameraDepthClear;
+    const onCameraDepthTogglePoints = env.handleCameraDepthTogglePoints;
+    const onCameraDepthToggleAreas = env.handleCameraDepthToggleAreas;
+
     const [isChatOpen, setIsChatOpen] = useState(false);
 
     const doSnapshotCapture = useCallback((filePrefix = 'snapshot') => {

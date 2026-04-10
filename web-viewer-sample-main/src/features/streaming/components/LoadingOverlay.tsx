@@ -1,14 +1,16 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import { useStream } from '../contexts';
 
-interface LoadingOverlayProps {
-    loadingText: string;
-    showRetry: boolean;
-    onRetry: () => void;
-}
-
-const LoadingOverlay: React.FC<LoadingOverlayProps> = ({ loadingText, showRetry, onRetry }) => {
+const LoadingOverlay: React.FC = () => {
+    const stream = useStream();
     const { t } = useTranslation();
+
+    if (stream.streamReady) return null;
+
+    const showRetry = stream.loadingText.includes('timeout') || stream.loadingText.includes('failed');
+    const onRetry = () => stream.retryConnection();
+
     return (
     <div style={{
         position: 'absolute',
@@ -36,7 +38,7 @@ const LoadingOverlay: React.FC<LoadingOverlayProps> = ({ loadingText, showRetry,
             textAlign: 'center',
             marginBottom: '20px',
         }}>
-            {loadingText}
+            {stream.loadingText}
         </div>
         {showRetry && (
             <button

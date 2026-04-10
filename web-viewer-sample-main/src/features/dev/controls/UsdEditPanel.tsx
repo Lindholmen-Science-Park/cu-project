@@ -1,66 +1,5 @@
 import React, { useEffect, useState } from 'react';
-
-type SubMode = 'transform' | 'vertices' | 'markers';
-type Phase = 'idle' | 'selectMesh' | 'selectVertex' | 'selectPrim' | 'primSelected' | 'markerCreated' | 'markerSelected';
-
-interface TransformInfo {
-    primPath: string;
-    primName: string;
-    x: number; y: number; z: number;
-    rotX: number; rotY: number; rotZ: number;
-}
-
-interface MarkerInfo {
-    primPath: string;
-    primName: string;
-    x: number; y: number; z: number;
-    rotX: number; rotY: number; rotZ: number;
-    layerDisplayName?: string;
-}
-
-interface UsdEditPanelProps {
-    subMode: SubMode;
-    phase: Phase;
-    onSubModeChange: (mode: SubMode) => void;
-    meshPath?: string | null;
-    vertexCount?: number;
-    selectedVertex?: { index: number; x: number; y: number; z: number } | null;
-    transformInfo?: TransformInfo | null;
-    saveStatus?: { status: string; message?: string } | null;
-    onVertexNudge: (dx: number, dy: number, dz: number) => void;
-    onTranslateNudge: (dx: number, dy: number, dz: number) => void;
-    onRotateNudge: (dx: number, dy: number, dz: number) => void;
-    onSelectVertexClick: () => void;
-    nextClickSelectsVertex: boolean;
-    vertexDragEnabled: boolean;
-    onVertexDragToggle: () => void;
-    measureMode?: 'off' | 'pickFirst' | 'pickSecond';
-    measurePoint1?: { index: number; x: number; y: number; z: number } | null;
-    measurePoint2?: { index: number; x: number; y: number; z: number } | null;
-    measureResult?: number | null;
-    onMeasureDistanceClick?: () => void;
-    onSelectPrimClick: () => void;
-    nextClickSelectsPrim: boolean;
-    onSave: () => void;
-    onResetSession: () => void;
-    onHardReset: () => void;
-    onExit: () => void;
-    sublayerList?: { identifier: string; displayName: string }[];
-    selectedSublayer?: string;
-    onSelectedSublayerChange?: (identifier: string) => void;
-    markerName?: string;
-    onMarkerNameChange?: (name: string) => void;
-    showMarkers?: boolean;
-    onShowMarkersToggle?: () => void;
-    markerPlacementArmed?: boolean;
-    onArmMarkerPlacement?: () => void;
-    selectedMarkerInfo?: MarkerInfo | null;
-    onMarkerNudgeTranslate?: (dx: number, dy: number, dz: number) => void;
-    onMarkerNudgeRotate?: (dx: number, dy: number, dz: number) => void;
-    editOriginalLayer?: boolean;
-    onEditOriginalLayerChange?: (value: boolean) => void;
-    onRemoveMarker?: () => void;
-}
+import { useControl } from '../../streaming/contexts';
 
 const POS_STEP = 1.0;
 const POS_LARGE = 10.0;
@@ -156,24 +95,51 @@ const pickBtnStyle = (armed: boolean): React.CSSProperties => ({
     border: armed ? '1px solid rgba(100,180,255,0.7)' : '1px solid rgba(255,255,255,0.2)',
 });
 
-const UsdEditPanel: React.FC<UsdEditPanelProps> = ({
-    subMode, phase, onSubModeChange,
-    meshPath, vertexCount = 0, selectedVertex,
-    transformInfo, saveStatus,
-    onVertexNudge, onTranslateNudge, onRotateNudge,
-    onSelectVertexClick, nextClickSelectsVertex,
-    vertexDragEnabled, onVertexDragToggle,
-    measureMode = 'off', measurePoint1, measurePoint2, measureResult, onMeasureDistanceClick,
-    onSelectPrimClick, nextClickSelectsPrim,
-    onSave, onResetSession, onHardReset, onExit,
-    sublayerList = [], selectedSublayer = '', onSelectedSublayerChange,
-    markerName = '', onMarkerNameChange,
-    showMarkers = false, onShowMarkersToggle,
-    markerPlacementArmed = false, onArmMarkerPlacement,
-    selectedMarkerInfo, onMarkerNudgeTranslate, onMarkerNudgeRotate,
-    editOriginalLayer = false, onEditOriginalLayerChange,
-    onRemoveMarker,
-}) => {
+const UsdEditPanel: React.FC = () => {
+    const ctrl = useControl();
+
+    const subMode = ctrl.usdEditSubMode;
+    const phase = ctrl.usdEditPhase;
+    const onSubModeChange = ctrl.handleUsdEditSubModeChange;
+    const meshPath = ctrl.editingMeshPath;
+    const vertexCount = ctrl.editingVertexCount ?? 0;
+    const selectedVertex = ctrl.selectedVertexInfo;
+    const transformInfo = ctrl.transformInfo;
+    const saveStatus = ctrl.usdEditSaveStatus;
+    const onVertexNudge = ctrl.handleVertexEditNudge;
+    const onTranslateNudge = ctrl.handleTransformNudgeTranslate;
+    const onRotateNudge = ctrl.handleTransformNudgeRotate;
+    const onSelectVertexClick = ctrl.handleSelectVertexClick;
+    const nextClickSelectsVertex = ctrl.nextClickSelectsVertex;
+    const vertexDragEnabled = ctrl.vertexDragEnabled;
+    const onVertexDragToggle = () => ctrl.setVertexDragEnabled(v => !v);
+    const measureMode = ctrl.measureMode ?? 'off';
+    const measurePoint1 = ctrl.measurePoint1;
+    const measurePoint2 = ctrl.measurePoint2;
+    const measureResult = ctrl.measureResult;
+    const onMeasureDistanceClick = ctrl.handleMeasureDistanceClick;
+    const onSelectPrimClick = ctrl.handleSelectPrimClick;
+    const nextClickSelectsPrim = ctrl.nextClickSelectsPrim;
+    const onSave = ctrl.handleUsdEditSave;
+    const onResetSession = ctrl.handleUsdEditResetSession;
+    const onHardReset = ctrl.handleUsdEditHardReset;
+    const onExit = ctrl.handleUsdEditToggle;
+    const sublayerList = ctrl.sublayerList ?? [];
+    const selectedSublayer = ctrl.selectedSublayer ?? '';
+    const onSelectedSublayerChange = ctrl.setSelectedSublayer;
+    const markerName = ctrl.markerName ?? '';
+    const onMarkerNameChange = ctrl.setMarkerName;
+    const showMarkers = ctrl.showMarkers ?? false;
+    const onShowMarkersToggle = ctrl.handleShowMarkersToggle;
+    const markerPlacementArmed = ctrl.markerPlacementArmed ?? false;
+    const onArmMarkerPlacement = ctrl.handleArmMarkerPlacement;
+    const selectedMarkerInfo = ctrl.selectedMarkerInfo;
+    const onMarkerNudgeTranslate = ctrl.handleMarkerNudgeTranslate;
+    const onMarkerNudgeRotate = ctrl.handleMarkerNudgeRotate;
+    const editOriginalLayer = ctrl.editOriginalLayer ?? false;
+    const onEditOriginalLayerChange = ctrl.setEditOriginalLayer;
+    const onRemoveMarker = ctrl.handleRemoveMarker;
+
     const [statusMessage, setStatusMessage] = useState<string | null>(null);
     const [confirmingRemove, setConfirmingRemove] = useState(false);
 

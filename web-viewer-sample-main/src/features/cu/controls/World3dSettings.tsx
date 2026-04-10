@@ -4,28 +4,20 @@ import SettingsTrackSwitch from './SettingsTrackSwitch';
 import eyeLeft from '../world3d-settings/eye-left.svg';
 import eyeRight from '../world3d-settings/eye-right.svg';
 import cameraTrack from '../world3d-settings/camera-track.svg';
+import { useEnvironment } from '../../streaming/contexts';
+import { useControl } from '../../streaming/contexts';
 
 const CAMERA_HEIGHT_MIN = 80;
 const CAMERA_HEIGHT_MAX = 200;
 
-export interface World3dSettingsProps {
-    cameraHeight: number;
-    onCameraHeightChange: (heightCm: number) => void;
-    peopleVisible: boolean;
-    onPeopleToggle: () => void;
-}
-
-const World3dSettings: React.FC<World3dSettingsProps> = ({
-    cameraHeight,
-    onCameraHeightChange,
-    peopleVisible,
-    onPeopleToggle,
-}) => {
+const World3dSettings: React.FC = () => {
+    const { cameraHeight, handleCameraHeightChange } = useEnvironment();
+    const { peopleVisible, handlePeopleToggle } = useControl();
     const { t } = useTranslation();
 
     const onHeightInput = (e: React.ChangeEvent<HTMLInputElement>) => {
         const v = Number(e.target.value);
-        if (Number.isFinite(v)) onCameraHeightChange(Math.min(CAMERA_HEIGHT_MAX, Math.max(CAMERA_HEIGHT_MIN, v)));
+        if (Number.isFinite(v)) handleCameraHeightChange(Math.min(CAMERA_HEIGHT_MAX, Math.max(CAMERA_HEIGHT_MIN, v)));
     };
 
     return (
@@ -72,7 +64,7 @@ const World3dSettings: React.FC<World3dSettingsProps> = ({
                         label={t('settings.displayCrowd')}
                         checked={peopleVisible}
                         onChange={(next) => {
-                            if (next !== peopleVisible) onPeopleToggle();
+                            if (next !== peopleVisible) handlePeopleToggle();
                         }}
                     />
                 </div>

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next';
 import './InteractionBoxesOverlay.css';
 import '../../DarkMode.css';
+import { useAppUI, useChat, useControl, useEnvironment, useStream } from '../../contexts';
 import { sendMessage } from '../../messaging';
 import { beginViewTransition } from '../../viewTransition';
 import interactivePointerSvg from './interactive-pointer.svg';
@@ -236,14 +237,36 @@ const STYLE_RENDERERS: Record<string, (c: CardData) => JSX.Element> = {
 
 const AUTOMOVE_BOTTOM_EXCLUSION_PX = 220;
 
-export const InteractionBoxesOverlay: React.FC<{
-  update: UiInteractionBoxesUpdate | null;
-  videoElementId?: string;
-  hiddenStyles?: string[];
-  autoMoveActive?: boolean;
-  onMapMarkerTeleport?: (spawnPoint: string) => void;
-  onAction?: (action: string, payload: Record<string, any>) => void;
-}> = ({ update, videoElementId = 'remote-video', hiddenStyles, autoMoveActive, onMapMarkerTeleport, onAction }) => {
+export type InteractionBoxesOverlayProps = { videoElementId?: string };
+
+export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = ({
+  videoElementId = 'remote-video',
+}) => {
+  const stream = useStream();
+  const ctrl = useControl();
+  const env = useEnvironment();
+  const chat = useChat();
+  const appUI = useAppUI();
+
+  const update: UiInteractionBoxesUpdate | null = stream.sceneLoading ? null : ctrl.uiInteractionBoxes;
+  const hiddenStyles = useMemo(
+    () => [
+      ...(env.currentCamera !== 'bird_eye' ? ['mapMarker'] : []),
+      ...(ctrl.avatarChatOpen ? ['interactivePointer'] : []),
+    ],
+    [env.currentCamera, ctrl.avatarChatOpen],
+  );
+  const autoMoveActive = appUI.seatStreamOverlayActive;
+  const onMapMarkerTeleport = useCallback(() => {
+    env.setCurrentCamera('first_person');
+  }, [env]);
+  const onAction = useCallback(
+    (action: string, payload: Record<string, any>) => {
+      chat.interactionActions.dispatch('overlay', action, payload);
+    },
+    [chat.interactionActions],
+  );
+
   const { i18n } = useTranslation();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [contentRect, setContentRect] = useState<ContentRect | null>(null);
@@ -394,7 +417,7 @@ export const InteractionBoxesOverlay: React.FC<{
           severity,
           style,
           ui,
-          onTeleport: style === 'mapMarker' ? () => onMapMarkerTeleport?.(ui.spawnPoint || '') : undefined,
+          onTeleport: style === 'mapMarker' ? onMapMarkerTeleport : undefined,
           onAction,
           onSpeak: style === 'speechBubbleBottom' ? () => handleSpeakToggle(it.id, localTitle) : undefined,
           ttsPlaying: style === 'speechBubbleBottom' ? ttsPlayingCardKey === it.id : false,

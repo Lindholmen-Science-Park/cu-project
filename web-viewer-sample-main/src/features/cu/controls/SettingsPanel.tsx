@@ -30,10 +30,6 @@ import './SettingsPanel.css';
 interface SettingsPanelProps {
     onClose: () => void;
     onBackToMenu: () => void;
-    cameraHeight: number;
-    onCameraHeightChange: (heightCm: number) => void;
-    peopleVisible: boolean;
-    onPeopleToggle: () => void;
 }
 
 type SettingsTab = 'general' | 'preferences' | 'world3d';
@@ -73,10 +69,6 @@ function persist(key: string, value: string) {
 const SettingsPanel: React.FC<SettingsPanelProps> = ({
     onClose,
     onBackToMenu,
-    cameraHeight,
-    onCameraHeightChange,
-    peopleVisible,
-    onPeopleToggle,
 }) => {
     const { t, i18n } = useTranslation();
     const [activeTab, setActiveTab] = useState<SettingsTab>('general');
@@ -450,12 +442,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                             <h2 className="cu-settings-sr-only" id="cu-settings-world-heading">
                                 {t('settings.tabWorld3d')}
                             </h2>
-                            <World3dSettings
-                                cameraHeight={cameraHeight}
-                                onCameraHeightChange={onCameraHeightChange}
-                                peopleVisible={peopleVisible}
-                                onPeopleToggle={onPeopleToggle}
-                            />
+                            <World3dSettings />
                         </section>
                     )}
                 </div>
