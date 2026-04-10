@@ -99,8 +99,10 @@ export function useEnvironmentHandlers(streamReady: boolean) {
         sendMessage('fogControlRequest', { enabled: intensity > 0, intensity });
     }, []);
 
+    const [movementSpeed, setMovementSpeed] = useState(1.0);
+
     const handleSpeedChange = useCallback((speed: number) => {
-        console.log(`Movement speed changed to: ${speed}x`);
+        setMovementSpeed(speed);
         sendMessage('movementSpeedChange', { speed });
     }, []);
 
@@ -257,11 +259,17 @@ export function useEnvironmentHandlers(streamReady: boolean) {
 
     return {
         // State
-        currentCamera, setCurrentCamera, currentPhysics,
+        currentCamera, setCurrentCamera, currentPhysics, setCurrentPhysics,
         showWeather, showEnvironmentalLight,
-        fogIntensity, timeOfDay, dayOfYear, cloudCoverage, cumulusEnabled, weatherPreset,
+        fogIntensity, setFogIntensity,
+        timeOfDay, setTimeOfDay,
+        dayOfYear, setDayOfYear,
+        cloudCoverage, setCloudCoverage,
+        cumulusEnabled, setCumulusEnabled,
+        weatherPreset, setWeatherPreset,
         activeFixedCamera, setActiveFixedCamera,
         placedCameras, setPlacedCameras,
+        setCameraHeight,
         cameraDataHeatmapActive, setCameraDataHeatmapActive,
         cameraDataTrackerActive, setCameraDataTrackerActive,
         cameraDataStats, setCameraDataStats,
@@ -286,7 +294,7 @@ export function useEnvironmentHandlers(streamReady: boolean) {
         handlePhysicsChange,
         handleWeatherChange, handleWeatherToggle,
         handleEnvironmentalLightToggle,
-        handleFogIntensityChange, handleSpeedChange,
+        handleFogIntensityChange, handleSpeedChange, movementSpeed, setMovementSpeed,
         cameraHeight, handleCameraHeightChange,
         handleTimeOfDayChange, handleDayOfYearChange, handleCloudCoverageChange, handleCumulusToggle, handleWeatherPresetChange,
         handleCctv1TrafficChange, handleCameraCostChange,

@@ -28,6 +28,7 @@ export interface UIControlsProps {
     onWeatherToggle: () => void;
     fogIntensity: number;
     onFogIntensityChange: (intensity: number) => void;
+    movementSpeed?: number;
     onSpeedChange?: (speed: number) => void;
     showEnvironmentalLight: boolean;
     onEnvironmentalLightToggle: () => void;

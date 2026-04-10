@@ -5,6 +5,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import './ChatWidget.css';
+import { sendMessage } from '../messaging';
 import { beginViewTransition } from '../viewTransition';
 
 interface ChatMessage {
@@ -98,14 +99,10 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive, onCustomEvent }) => {
 		if (open && inputRef.current) {
 			setTimeout(() => {
 				inputRef.current?.focus();
-				// Send message to pause movement input
-				if ((window as any).sendCustomMessage) {
-					((window as any).sendCustomMessage as any)('movementInputControl', { enabled: false });
-				}
+				sendMessage('movementInputControl', { enabled: false });
 			}, 100);
-		} else if (!open && (window as any).sendCustomMessage) {
-			// Send message to resume movement input when chat closes
-			((window as any).sendCustomMessage as any)('movementInputControl', { enabled: true });
+		} else if (!open) {
+			sendMessage('movementInputControl', { enabled: true });
 		}
 	}, [open]);
 
@@ -123,72 +120,38 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive, onCustomEvent }) => {
 	}, [messages, typing, open]);
 
 	const send = () => {
-		console.log('🟢 send() function called!');
 		const text = input.trim();
-		console.log('🟢 Input value:', input, 'Trimmed:', text);
-		if (!text) {
-			console.log('⚠️ Send called but text is empty');
-			return;
-		}
-		
-		console.log('=== SENDING CHAT MESSAGE ===');
-		console.log('Text:', text);
-		console.log('SessionId:', sessionIdRef.current);
-		
+		if (!text) return;
+
 		setMessages(prev => [...prev, { role: 'user', text }]);
-		// Immediately show typing indicator for better UX
 		setTyping(true);
 		setInput('');
+
+		sendMessage('ai.chat.request', { text, sessionId: sessionIdRef.current });
 		
-		// Send chat request message via HTTP bridge (window.sendCustomMessage)
-		try {
-			if ((window as any).sendCustomMessage) {
-				// Use sendCustomMessage wrapper
-				((window as any).sendCustomMessage as any)('ai.chat.request', { 
-					text, 
-					sessionId: sessionIdRef.current 
-				});
-			} else {
-				console.error('✗ sendCustomMessage is not available!');
-			}
-		} catch (error) {
-			console.error('✗ Error sending message:', error);
-		}
-		
-		// Keep focus on input after sending (movement stays paused)
 		setTimeout(() => {
 			inputRef.current?.focus();
-			// Re-pause movement input after refocusing
-			if ((window as any).sendCustomMessage) {
-				((window as any).sendCustomMessage as any)('movementInputControl', { enabled: false });
-			}
+			sendMessage('movementInputControl', { enabled: false });
 		}, 50);
 	};
 
 	const handleInputFocus = () => {
 		isInputFocusedRef.current = true;
-		// Pause movement input when input gets focus
-		if ((window as any).sendCustomMessage) {
-			((window as any).sendCustomMessage as any)('movementInputControl', { enabled: false });
-		}
+		sendMessage('movementInputControl', { enabled: false });
 	};
 
 	const handleInputBlur = () => {
 		isInputFocusedRef.current = false;
-		// Resume movement input when input loses focus (unless chat is closing)
-		if (open && (window as any).sendCustomMessage) {
-			((window as any).sendCustomMessage as any)('movementInputControl', { enabled: true });
-		}
+		if (open) sendMessage('movementInputControl', { enabled: true });
 	};
 
 	const confirm = (actionId?: string) => {
-		if (!actionId || !(window as any).sendCustomMessage) return;
-		((window as any).sendCustomMessage as any)('ai.action.confirm', { actionId, sessionId: sessionIdRef.current });
+		if (!actionId) return;
+		sendMessage('ai.action.confirm', { actionId, sessionId: sessionIdRef.current });
 	};
 
 	const cancel = (actionId?: string) => {
-		if (!(window as any).sendCustomMessage) return;
-		((window as any).sendCustomMessage as any)('ai.action.cancel', { actionId, sessionId: sessionIdRef.current });
+		sendMessage('ai.action.cancel', { actionId: actionId ?? '', sessionId: sessionIdRef.current });
 	};
 
 	// Handle CTA (Yes/No) to avoid repeating prompts
@@ -205,27 +168,15 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive, onCustomEvent }) => {
 		// Notify backend that user accepted navigation and then request teleport
 		try {
 			const fallbackSpawn = m.spawnpointName || (m.poiId ? `spawnpoint_${m.poiId}` : undefined);
-			console.log('[Chat] YES clicked → sending acceptance + teleport', { poiId: m.poiId, spawnpointName: m.spawnpointName, fallbackSpawn });
-			if ((window as any).sendCustomMessage) {
-				beginViewTransition({
-					target: 'firstPerson',
-					message: 'Teleporting\u2026',
-					onFadeOutComplete: () => {
-						((window as any).sendCustomMessage as any)('chat.moveAccepted', {
-							poiId: m.poiId,
-							spawnpointName: fallbackSpawn,
-						});
-						((window as any).sendCustomMessage as any)('chat.moveToSpawnpoint', {
-							spawnpointName: fallbackSpawn,
-							poiId: m.poiId,
-						});
-						((window as any).sendCustomMessage as any)('teleportToSpawnpoint', {
-							spawnpointName: fallbackSpawn,
-							poiId: m.poiId,
-						});
-					},
-				});
-			}
+			beginViewTransition({
+				target: 'firstPerson',
+				message: 'Teleporting\u2026',
+				onFadeOutComplete: () => {
+					sendMessage('chat.moveAccepted', { poiId: m.poiId, spawnpointName: fallbackSpawn });
+					sendMessage('chat.moveToSpawnpoint', { spawnpointName: fallbackSpawn, poiId: m.poiId });
+					sendMessage('teleportToSpawnpoint', { spawnpointName: fallbackSpawn, poiId: m.poiId });
+				},
+			});
 		} catch (e) {
 			console.warn('Failed to emit move acceptance/teleport', e);
 		}

@@ -8,6 +8,7 @@ import {
     handleUsdEditEvents,
     handleSceneEvents,
     handleVideoEvents,
+    handleWorldStateEvents,
 } from './eventHandlers';
 import type { EventStateSetters } from './eventHandlers';
 
@@ -36,6 +37,7 @@ export function useCustomEventHandler(setters: EventStateSetters) {
         handleInteractionEvents(event, s);
         handleUsdEditEvents(event, s);
         handleVideoEvents(event, s);
+        handleWorldStateEvents(event, s);
     }, []);
 
     /** Register a child event handler (e.g. ChatWidget). Deduped by identity. */

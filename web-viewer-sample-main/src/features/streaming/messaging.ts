@@ -9,8 +9,14 @@ export const FIXED_CAMERAS = [
     { id: 'camera_main_entrance_entry', label: 'Main Entry' },
 ];
 
+let _messageSender: ((eventType: string, payload: Record<string, any>) => void) | null = null;
+
+export function setMessageSender(fn: ((eventType: string, payload: Record<string, any>) => void) | null): void {
+    _messageSender = fn;
+}
+
 export function sendMessage(eventType: string, payload: Record<string, any> = {}): void {
-    (window as any).sendCustomMessage?.(eventType, payload);
+    _messageSender?.(eventType, payload);
 }
 
 export function shouldLogEvent(event: any): boolean {

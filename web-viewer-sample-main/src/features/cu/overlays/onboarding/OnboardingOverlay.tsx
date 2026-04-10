@@ -4,6 +4,7 @@ import { SETTINGS_LANGUAGES } from '../../constants';
 import LanguageDropdown from '../../controls/LanguageDropdown';
 import aLetterSvg from '../../figma-export-icons/a_letter.svg';
 import { useTranslation } from 'react-i18next';
+import { sendMessage } from '../../../streaming/messaging';
 import './OnboardingOverlay.css';
 
 import screen1Url from '../../../streaming/overlays/avatarChat/backgrounds/screen1.png';
@@ -39,8 +40,7 @@ const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({ onDone }) => {
         const lang = SETTINGS_LANGUAGES.find((o) => o.id === id);
         const AI_SUPPORTED_LANGS = ['en', 'sv'];
         const aiLang = lang?.i18nCode && AI_SUPPORTED_LANGS.includes(lang.i18nCode) ? lang.code.toLowerCase() : 'en';
-        const fn = (window as any).sendCustomMessage;
-        if (fn) fn('ai.agent.setLanguage', { language: aiLang });
+        sendMessage('ai.agent.setLanguage', { language: aiLang });
         if (lang?.i18nCode) i18n.changeLanguage(lang.i18nCode);
     }, [i18n]);
 

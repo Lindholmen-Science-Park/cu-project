@@ -16,6 +16,7 @@ import LanguageDropdown from './LanguageDropdown';
 import PreferencesGrids from './PreferencesGrids';
 import { ThemeCloudSunIcon, ThemeMoonIcon } from '../ThemeAppearanceIcons';
 import { useTranslation } from 'react-i18next';
+import { sendMessage } from '../../streaming/messaging';
 import {
     SettingsAboutChevronIcon,
     SettingsEnvTrackDotIcon,
@@ -107,8 +108,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
             const AI_SUPPORTED_LANGS = ['en', 'sv'];
             const aiLang =
                 lang?.i18nCode && AI_SUPPORTED_LANGS.includes(lang.i18nCode) ? lang.code.toLowerCase() : 'en';
-            const fn = (window as any).sendCustomMessage;
-            if (fn) fn('ai.agent.setLanguage', { language: aiLang });
+            sendMessage('ai.agent.setLanguage', { language: aiLang });
             if (lang?.i18nCode) i18n.changeLanguage(lang.i18nCode);
         },
         [i18n],

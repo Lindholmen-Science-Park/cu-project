@@ -59,6 +59,7 @@ const DevViewLayer: React.FC<DevViewLayerProps> = ({
             onWeatherToggle={env.handleWeatherToggle}
             fogIntensity={env.fogIntensity}
             onFogIntensityChange={env.handleFogIntensityChange}
+            movementSpeed={env.movementSpeed}
             onSpeedChange={env.handleSpeedChange}
             cameraHeight={env.cameraHeight}
             onCameraHeightChange={env.handleCameraHeightChange}

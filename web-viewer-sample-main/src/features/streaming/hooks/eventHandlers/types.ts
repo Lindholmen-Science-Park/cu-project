@@ -3,6 +3,7 @@ import type { InteractionPointDef, NavigationSpot, CameraType } from '../../type
 import type { UiInteractionBoxesUpdate } from '../../overlays/interactionBoxes/InteractionBoxesOverlay';
 import type { VideoConfig } from '../../overlays/videoPlayer/VideoPlayerOverlay';
 import type { NearestNpcInfo, NearestIconInfo } from '../useControlHandlers';
+import type { WeatherOption, SeasonOption } from '../../../cu/types';
 
 export interface EventStateSetters {
     setNavmeshActive: React.Dispatch<React.SetStateAction<boolean>>;
@@ -84,4 +85,17 @@ export interface EventStateSetters {
     setAvailableScenes: React.Dispatch<React.SetStateAction<{ id: string; label: string }[]>>;
     setNearestNpc: React.Dispatch<React.SetStateAction<NearestNpcInfo | null>>;
     setNearestIcon: React.Dispatch<React.SetStateAction<NearestIconInfo | null>>;
+    // World state sync setters (optional — only wired in streaming window)
+    setWeather?: React.Dispatch<React.SetStateAction<WeatherOption>>;
+    setSeason?: React.Dispatch<React.SetStateAction<SeasonOption>>;
+    setTimeOfDayMinutes?: React.Dispatch<React.SetStateAction<number>>;
+    setCameraHeight?: React.Dispatch<React.SetStateAction<number>>;
+    setFogIntensity?: React.Dispatch<React.SetStateAction<number>>;
+    setTimeOfDay?: React.Dispatch<React.SetStateAction<number>>;
+    setDayOfYear?: React.Dispatch<React.SetStateAction<number>>;
+    setCloudCoverage?: React.Dispatch<React.SetStateAction<number>>;
+    setCumulusEnabled?: React.Dispatch<React.SetStateAction<boolean>>;
+    setWeatherPreset?: React.Dispatch<React.SetStateAction<string>>;
+    setCurrentPhysics?: React.Dispatch<React.SetStateAction<import('../../types').PhysicsState>>;
+    setMovementSpeed?: React.Dispatch<React.SetStateAction<number>>;
 }

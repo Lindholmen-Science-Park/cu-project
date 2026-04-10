@@ -15,7 +15,7 @@ import type { TFunction } from 'i18next';
 import { AppStreamer, StreamEvent, StreamProps, DirectConfig, GFNConfig, StreamType } from '@nvidia/omniverse-webrtc-streaming-library';
 import StreamConfig from '../../config/stream.config.json';
 import { safeTerminateStream } from './streamUtils';
-// HTTP bridge removed - using AppStreamer.sendMessage() directly (Events 2.0 in Omniverse 109.0.2)
+import { setMessageSender } from './messaging';
 // REMOVED: import MovementControls from './MovementControls';  // No longer needed - AppStreamer handles input automatically
 import InteractionButtons from './components/InteractionButtons';
 import ChatWidget from './components/ChatWidget';
@@ -483,7 +483,6 @@ const AppStream: React.FC<AppStreamProps> = ({
         if (message.action === 'start' && message.status === 'success') {
             console.info('streamReady');
             setStreamReady(true);
-            (window as any).AppStreamer = AppStreamer;
         }
 
         if (message.status === "error" && StreamConfig.source === "stream")
@@ -533,9 +532,9 @@ const AppStream: React.FC<AppStreamProps> = ({
         }
     };
 
-    // Make sendCustomMessage available globally for other components
     useEffect(() => {
-        (window as any).sendCustomMessage = sendCustomMessage;
+        setMessageSender(sendCustomMessage);
+        return () => setMessageSender(null);
     }, [streamReady]);
 
     // Pointer gesture handler: tap = pick request, hold+drag = touch look (camera rotation).

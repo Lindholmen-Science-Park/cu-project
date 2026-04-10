@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React from 'react';
 import type { UIControlsProps, MenuActions } from './types';
 
 type Props = Pick<UIControlsProps,
@@ -8,7 +8,7 @@ type Props = Pick<UIControlsProps,
     | 'onCalculateRoutesToExits' | 'onOpenRestroomWidget' | 'onOpenQuietZoneWidget'
     | 'onOpenSeatWidget' | 'onOpenOsmNavigateWidget'
     | 'controlMode' | 'onControlModeChange'
-    | 'onSpeedChange'
+    | 'movementSpeed' | 'onSpeedChange'
     | 'invertTouchLook' | 'onInvertTouchLookToggle'
 > & MenuActions;
 
@@ -19,16 +19,10 @@ const NavigationSubmenu: React.FC<Props> = ({
     onCalculateRoutesToExits, onOpenRestroomWidget, onOpenQuietZoneWidget,
     onOpenSeatWidget, onOpenOsmNavigateWidget,
     controlMode, onControlModeChange,
-    onSpeedChange,
+    movementSpeed = 1.0, onSpeedChange,
     invertTouchLook = false, onInvertTouchLookToggle,
     closeMenu,
 }) => {
-    const [movementSpeed, setMovementSpeed] = useState(1.0);
-
-    const handleSpeedChange = useCallback((newSpeed: number) => {
-        setMovementSpeed(newSpeed);
-        onSpeedChange?.(newSpeed);
-    }, [onSpeedChange]);
 
     return (
         <div className="controls-submenu">
@@ -91,7 +85,7 @@ const NavigationSubmenu: React.FC<Props> = ({
             <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Movement Speed</h4>
             <div className="speed-control">
                 <div className="speed-slider-container">
-                    <input type="range" min="0.1" max="10.0" step="0.1" value={movementSpeed} onChange={(e) => handleSpeedChange(parseFloat(e.target.value))} className="speed-slider" />
+                    <input type="range" min="0.1" max="10.0" step="0.1" value={movementSpeed} onChange={(e) => onSpeedChange?.(parseFloat(e.target.value))} className="speed-slider" />
                     <div className="speed-display">
                         <span className="speed-value">{movementSpeed.toFixed(1)}x</span>
                         <span className="speed-label">
