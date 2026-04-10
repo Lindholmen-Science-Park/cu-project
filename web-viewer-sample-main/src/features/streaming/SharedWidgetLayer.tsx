@@ -65,10 +65,6 @@ const SharedWidgetLayer: React.FC<SharedWidgetLayerProps> = ({
                     onMoveStop={nav.handleRestroomMoveStop}
                     onTeleport={nav.handlePoiTeleport}
                     onFilterChange={nav.handleRestroomFilterChange}
-                    avoidCrowds={nav.avoidCrowds}
-                    avoidNoise={nav.avoidNoise}
-                    onAvoidCrowdsToggle={nav.handleAvoidCrowdsToggle}
-                    onAvoidNoiseToggle={nav.handleAvoidNoiseToggle}
                 />
             )}
 

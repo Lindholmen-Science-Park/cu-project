@@ -57,51 +57,12 @@
     outline-offset: 2px;
 }
 
-/* Close button — off-white circle, top-right */
+/* Close button — position override (base styles from shared PanelCloseButton) */
 .vbook-close-btn {
     position: fixed;
     top: 40px;
     right: var(--page-edge-right);
     z-index: 10052;
-    width: 40px;
-    height: 40px;
-    border-radius: 80px;
-    border: none;
-    background: rgba(246, 246, 246, 0.85);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
-    transition: background 0.15s ease, transform 0.1s ease;
-    padding: 0;
-    -webkit-tap-highlight-color: transparent;
-}
-
-.vbook-close-btn:hover {
-    background: rgba(246, 246, 246, 1);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
-    transform: scale(1.05);
-}
-
-.vbook-close-btn:active {
-    transform: scale(0.93);
-}
-
-.vbook-close-btn:focus-visible {
-    outline: 2px solid var(--Dark-Purple, #351a84);
-    outline-offset: 2px;
-}
-
-.vbook-close-x {
-    font-size: 24px;
-    line-height: 1;
-    font-weight: 300;
-    color: #1a1a1a;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    pointer-events: none;
     user-select: none;
 }
 

@@ -1,8 +1,10 @@
-import React, { useLayoutEffect } from 'react';
+import React, { useState, useCallback, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { CU_SETTINGS_TEXT_SIZE_KEY, THEME_STORAGE_KEY } from '../cu/constants';
 import CUControls from '../cu/CUControls';
 import type { CUControlsSearchChipIntent } from '../cu/CUControls';
+import type { WeatherOption, SeasonOption } from '../cu/types';
+import { sendMessage } from '../streaming/messaging';
 import OnboardingOverlay from '../cu/overlays/onboarding/OnboardingOverlay';
 import type { AvatarChatConfig } from './overlays/avatarChat/AvatarChatOverlay';
 import type { useControlHandlers } from './hooks/useControlHandlers';
@@ -31,7 +33,7 @@ interface CuViewLayerProps {
     sceneLoading: boolean;
     nav: Pick<
         ReturnType<typeof useNavigationHandlers>,
-        'navmeshMode' | 'navmeshBaking' | 'handleNavmeshModeChange'
+        'navmeshMode' | 'navmeshBaking' | 'handleNavmeshModeChange' | 'restroomWidgetOpen'
     >;
     env: Pick<ReturnType<typeof useEnvironmentHandlers>, 'cameraHeight' | 'handleCameraHeightChange'>;
 }
@@ -78,13 +80,31 @@ const CuViewLayer: React.FC<CuViewLayerProps> = ({
         }
     }, []);
 
+    const [weather, setWeather] = useState<WeatherOption>('sun');
+    const [season, setSeason] = useState<SeasonOption>('summer');
+
+    const WEATHER_PRESET: Record<WeatherOption, string> = { sun: 'partlyCloudy', rain: 'rainy', fog: 'foggy' };
+    const SEASON_DAY: Record<SeasonOption, number> = { summer: 172, spring: 80, autumn: 266, winter: 355 };
+
+    const applyWeather = useCallback((w: WeatherOption) => {
+        setWeather(w);
+        sendMessage('skyControlRequest', { weatherPreset: WEATHER_PRESET[w] });
+    }, []);
+
+    const applySeason = useCallback((s: SeasonOption) => {
+        setSeason(s);
+        sendMessage('skyControlRequest', { dayOfYear: SEASON_DAY[s] });
+    }, []);
+
+    const hideCuChrome = seatStreamOverlayActive || nav.restroomWidgetOpen;
+
     const renderCuControls = (embeddedInSeatRoute: boolean) => (
         <CUControls
             embeddedInSeatRoute={embeddedInSeatRoute}
             isVisible={streamReady}
             isViewer={isViewer}
-            hideHamburgerButton={seatStreamOverlayActive}
-            hidePeopleGroupsButton={seatStreamOverlayActive}
+            hideHamburgerButton={hideCuChrome}
+            hidePeopleGroupsButton={hideCuChrome}
             onSearchChipNavigate={onSearchChipNavigate}
             hasActiveConversation={conversation.hasConversation(welcomeAvatarChatConfig.avatarId)}
             onOpenAssistantChat={onOpenAssistantChat}
@@ -99,6 +119,10 @@ const CuViewLayer: React.FC<CuViewLayerProps> = ({
             onCameraHeightChange={env.handleCameraHeightChange}
             peopleVisible={ctrl.peopleVisible}
             onPeopleToggle={ctrl.handlePeopleToggle}
+            weather={weather}
+            onWeatherChange={applyWeather}
+            season={season}
+            onSeasonChange={applySeason}
         />
     );
 

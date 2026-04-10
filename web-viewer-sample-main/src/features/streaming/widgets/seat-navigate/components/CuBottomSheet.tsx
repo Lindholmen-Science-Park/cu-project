@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import cuSeatPanelCloseSvg from '../../cu-seat-panel-close.svg';
+import PanelCloseButton from '../../../../cu/controls/PanelCloseButton';
 import modeWalkIcon from '../../PersonSimpleWalk.svg';
 import modeWheelchairIcon from '../../Wheelchair.svg';
 
@@ -83,21 +83,10 @@ const CuBottomSheet: React.FC<CuBottomSheetProps> = ({
                 </div>
                 <div className="cu-seat-panel__header">
                     <h2 className="cu-seat-panel__title">{t('seat.findMySeat')}</h2>
-                    <button
-                        type="button"
-                        onClick={requestClose}
+                    <PanelCloseButton
                         className="cu-seat-panel__close"
-                        aria-label={t('common.close')}
-                    >
-                        <img
-                            src={cuSeatPanelCloseSvg}
-                            alt=""
-                            className="cu-seat-panel__close-icon"
-                            width={23}
-                            height={23}
-                            draggable={false}
-                        />
-                    </button>
+                        onClick={requestClose}
+                    />
                 </div>
                 {onNavmeshModeChange && (
                     <div

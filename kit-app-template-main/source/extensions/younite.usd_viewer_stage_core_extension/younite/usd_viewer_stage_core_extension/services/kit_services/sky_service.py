@@ -10,7 +10,8 @@ WEATHER_PRESETS = {
     "partlyCloudy":  {"cloud_coverage":  0.0, "cumulus": True,  "distant": 4500, "dome": 0.85, "sun_color": (0.95, 0.95, 0.95), "rain": 0.0},
     "cloudy":        {"cloud_coverage":  0.3, "cumulus": True,  "distant": 3500, "dome": 0.7,  "sun_color": (0.85, 0.87, 0.92), "rain": 0.0},
     "overcast":      {"cloud_coverage":  0.5, "cumulus": True,  "distant": 2500, "dome": 0.55, "sun_color": (0.75, 0.78, 0.85), "rain": 0.0},
-    "stormy":        {"cloud_coverage":  0.5, "cumulus": True,  "distant": 1500, "dome": 0.35, "sun_color": (0.6, 0.63, 0.72),  "rain": 0.5},
+    "foggy":         {"cloud_coverage":  0.5, "cumulus": True,  "distant": 1500, "dome": 0.35, "sun_color": (0.6, 0.63, 0.72),  "rain": 0.0, "fog": 0.5},
+    "rainy":         {"cloud_coverage":  0.5, "cumulus": True,  "distant": 1500, "dome": 0.35, "sun_color": (0.6, 0.63, 0.72),  "rain": 0.5},
     "darkStorm":     {"cloud_coverage":  0.5, "cumulus": True,  "distant":  800, "dome": 0.2,  "sun_color": (0.45, 0.48, 0.58), "rain": 1.0},
 }
 
@@ -388,6 +389,12 @@ def apply_sky_control(raw_payload):
                             start_rain(rain_intensity)
                         else:
                             stop_rain()
+                    except Exception:
+                        pass
+                    try:
+                        from .fog_service import FogService
+                        fog_intensity = preset.get("fog", 0.0)
+                        FogService().set_fog(enabled=fog_intensity > 0, intensity=fog_intensity)
                     except Exception:
                         pass
                     print(f"[sky] Weather preset applied: {preset_key}")

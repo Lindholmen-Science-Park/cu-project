@@ -89,26 +89,6 @@
     letter-spacing: -0.02em;
 }
 
-.cu-people-close-btn--round {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 40px;
-    height: 40px;
-    min-width: 40px;
-    padding: 0;
-    border-radius: 50%;
-    border: 1px solid rgba(53, 26, 132, 0.35);
-    background: rgba(255, 255, 255, 0.85);
-    box-shadow: 0 2px 6px rgba(33, 23, 64, 0.08);
-}
-
-.cu-people-close-btn--round .cu-people-close-x {
-    color: var(--Dark-Purple, #351a84);
-    font-size: 26px;
-    font-weight: 300;
-}
-
 /* Seat route embed: compact button row at bottom of route card */
 .cu-controls.cu-controls--seat-route-embed .cu-people-panel.cu-people-card {
     flex-basis: 100%;
@@ -443,40 +423,6 @@
 
 .cu-weather-btn:active {
     transform: scale(0.98);
-}
-
-/* X button (header row, next to weather box) */
-.cu-people-close-btn {
-    position: static;
-    flex-shrink: 0;
-    z-index: 10;
-    cursor: pointer;
-    transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
-}
-
-.cu-people-close-btn:hover {
-    background: #f0f0f0;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
-    transform: scale(1.05);
-}
-
-.cu-people-close-btn:active {
-    transform: scale(0.98);
-}
-
-.cu-people-close-x {
-    width: 26px;
-    height: 26px;
-    flex-shrink: 0;
-    aspect-ratio: 1 / 1;
-    font-size: 30px;
-    line-height: 1;
-    color: #1a1a1a;
-    font-weight: 300;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transform: translateY(-2px);
 }
 
 .cu-people-card-title {

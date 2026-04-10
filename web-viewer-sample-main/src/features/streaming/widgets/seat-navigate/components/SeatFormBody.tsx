@@ -1,8 +1,10 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RouteMeasure } from '../../../types';
+import { CU_STADIUM_SECTION_LETTERS } from '../constants';
 import SignpostIcon from '../icons/SignpostIcon';
 import RouteMeasureDisplay from './RouteMeasureDisplay';
+import SectionLetterDropdown from './SectionLetterDropdown';
 
 interface SeatFormBodyProps {
     isCu: boolean;
@@ -64,6 +66,16 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
         if (e.key === 'Enter') onEnterSubmit();
     };
 
+    const sectionGlyph = section ? section.trim().slice(0, 1) : '';
+    const asciiSection =
+        sectionGlyph && /^[A-Za-z]$/.test(sectionGlyph) ? sectionGlyph.toUpperCase() : '';
+    const sectionInPresetList = asciiSection !== '' && CU_STADIUM_SECTION_LETTERS.includes(asciiSection);
+    const sectionSelectValue = !sectionGlyph ? '' : sectionInPresetList ? asciiSection : sectionGlyph;
+
+    const sectionDisplayText = sectionSelectValue
+        ? sectionSelectValue
+        : t('seat.sectionSelectPlaceholder');
+
     return (
         <div className={bodyClass}>
             <div className={fieldsRowClass}>
@@ -74,26 +86,46 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                             : fieldWrapClass
                     }
                 >
-                    <div className={isCu ? 'cu-seat-panel__field-label' : 'seat-panel-default__field-label'}>
-                        {t('seat.section')}
-                        {isCu && seatInputError ? <span className="cu-seat-panel__field-error-mark" aria-hidden="true">!</span> : null}
-                    </div>
-                    <input
-                        type="text"
-                        inputMode="text"
-                        maxLength={1}
-                        autoCapitalize="characters"
-                        autoCorrect="off"
-                        spellCheck={false}
-                        autoComplete="off"
-                        name="cu-seat-section"
-                        placeholder={t('seat.sectionPlaceholder')}
-                        value={section}
-                        onChange={(e) => onSectionChange(e.target.value)}
-                        onKeyDown={handleKeyDown}
-                        disabled={disabled}
-                        className={isCu ? `cu-seat-panel__input${seatInputError ? ' cu-seat-panel__input--error' : ''}` : 'seat-panel-default__input'}
-                    />
+                    {isCu ? (
+                        <label className="cu-seat-panel__field-label" htmlFor="cu-seat-section">
+                            {t('seat.section')}
+                            {seatInputError ? <span className="cu-seat-panel__field-error-mark" aria-hidden="true">!</span> : null}
+                        </label>
+                    ) : (
+                        <div className="seat-panel-default__field-label">
+                            {t('seat.section')}
+                        </div>
+                    )}
+                    {isCu ? (
+                        <SectionLetterDropdown
+                            value={sectionSelectValue}
+                            displayText={sectionDisplayText}
+                            sectionGlyph={sectionGlyph}
+                            sectionInPresetList={sectionInPresetList}
+                            onChange={onSectionChange}
+                            onKeyDown={handleKeyDown}
+                            disabled={disabled}
+                            error={seatInputError}
+                        />
+                    ) : (
+                        <input
+                            type="text"
+                            inputMode="text"
+                            maxLength={1}
+                            autoCapitalize="characters"
+                            autoCorrect="off"
+                            spellCheck={false}
+                            autoComplete="off"
+                            id="cu-seat-section-default"
+                            name="cu-seat-section"
+                            placeholder={t('seat.sectionPlaceholder')}
+                            value={section}
+                            onChange={(e) => onSectionChange(e.target.value)}
+                            onKeyDown={handleKeyDown}
+                            disabled={disabled}
+                            className="seat-panel-default__input"
+                        />
+                    )}
                 </div>
                 {!isWheelchair && (
                     <div className={fieldWrapClass}>

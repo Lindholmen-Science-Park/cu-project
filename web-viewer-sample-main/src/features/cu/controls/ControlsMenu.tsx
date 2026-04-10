@@ -16,6 +16,7 @@ import chatsSvg from '../figma-export-icons/Chats.svg';
 import searchBarMicSvg from '../search-bar-icons/Microphone.svg';
 import searchBarSearchSvg from '../search-bar-icons/Search.svg';
 import listSvg from '../List.svg';
+import PanelCloseButton from './PanelCloseButton';
 import './ControlsMenu.css';
 
 interface ControlsMenuProps {
@@ -166,19 +167,13 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                     <img src={listSvg} alt="" className="cu-hamburger-icon" />
                 </button>
             ) : (
-                <button
-                    type="button"
+                <PanelCloseButton
                     className="cu-controls-menu-x"
                     onClick={(e) => {
                         e.stopPropagation();
                         closeMenu();
                     }}
-                    aria-label={t('common.close')}
-                >
-                    <span className="cu-controls-menu-x-char" aria-hidden>
-                        ×
-                    </span>
-                </button>
+                />
             )}
 
             {!isSearchOverlayOpen && (

@@ -4,8 +4,8 @@ import { flushSync } from 'react-dom';
 import './AvatarChatOverlay.css';
 import avatarChatMicSvg from './Microphone.svg';
 import avatarChatSendDarkSvg from './Send-dark.svg';
-import avatarChatCloseSvg from './X.svg';
 import cuListSvg from '../../../cu/List.svg';
+import PanelCloseButton from '../../../cu/controls/PanelCloseButton';
 import redAvatarImageUrl from '@kit-avatars/red_image.png';
 
 const MAX_WORD_LENGTH = 60;
@@ -584,20 +584,10 @@ const AvatarChatOverlay: React.FC<AvatarChatOverlayProps> = ({
                 </>
             )}
             {!onBack && (
-                <button
-                    type="button"
+                <PanelCloseButton
                     className="avatar-chat-close-btn"
                     onClick={onClose}
-                    aria-label={t('common.close')}
-                    title={t('common.close')}
-                >
-                    <img
-                        src={avatarChatCloseSvg}
-                        alt=""
-                        className="avatar-chat-close-icon"
-                        draggable={false}
-                    />
-                </button>
+                />
             )}
             <div className={`avatar-chat-container${hideBackdrop ? ' avatar-chat-container--above-controls' : ''}`} onClick={handleBackdropClick}>
                 <div

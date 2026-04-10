@@ -114,6 +114,11 @@
         transform: translate3d(0, calc(100% + 32px), 0);
         opacity: 0;
     }
+
+    .cu-seat-panel__section-lang-dropdown .cu-lang-dropdown-trigger,
+    .cu-seat-panel__section-lang-dropdown .cu-lang-dropdown-anchor--open {
+        transition: none;
+    }
 }
 
 .cu-seat-panel__dock .cu-seat-panel__header {
@@ -284,54 +289,7 @@
     color: var(--Dark-Purple, #351a84);
 }
 
-.cu-seat-panel__close {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    width: 44px;
-    height: 44px;
-    margin: 0;
-    padding: 0;
-    border: none;
-    border-radius: 50%;
-    background: var(--Off-white, #f6f6f6);
-    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.25);
-    cursor: pointer;
-    transition:
-        background 0.2s ease,
-        box-shadow 0.2s ease,
-        transform 0.2s ease;
-    -webkit-tap-highlight-color: transparent;
-}
-
-.cu-seat-panel__close:hover {
-    background: #f0f0f0;
-    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.28);
-    transform: scale(1.05);
-}
-
-.cu-seat-panel__close:active {
-    transform: scale(0.98);
-}
-
-.cu-seat-panel__close:focus {
-    outline: none;
-}
-
-.cu-seat-panel__close:focus-visible {
-    outline: 2px solid var(--Dark-Purple, #351a84);
-    outline-offset: 2px;
-}
-
-.cu-seat-panel__close-icon {
-    display: block;
-    flex-shrink: 0;
-    width: 23px;
-    height: 23px;
-    object-fit: contain;
-    pointer-events: none;
-    user-select: none;
+/* cu-seat-panel__close — base styles from shared PanelCloseButton */
 }
 
 .cu-seat-panel__body {
@@ -388,7 +346,7 @@
     box-sizing: border-box;
     width: 100%;
     padding: 16px;
-    border-radius: 12px;
+    border-radius: 8px;
     border: 1px solid rgba(33, 23, 64, 0.22);
     background: var(--Off-white, #f6f6f6);
     box-shadow: inset 0 4px 2px rgba(0, 0, 0, 0.20);
@@ -433,6 +391,47 @@
     box-shadow: inset 0 4px 2px rgba(0, 0, 0, 0.20), 0 0 0 3px rgba(180, 35, 24, 0.18);
 }
 
+/* Section dropdown — same list/trigger system as settings language (LanguageDropdown.css) */
+.cu-seat-panel__section-lang-dropdown {
+    align-self: stretch;
+    width: 100%;
+    position: relative;
+    z-index: 1;
+}
+
+.cu-seat-panel__section-lang-dropdown .cu-lang-dropdown-anchor--open {
+    z-index: 10060;
+}
+
+.cu-seat-panel__section-lang-trigger-main {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.cu-seat-panel__section-lang-placeholder {
+    font-weight: 500;
+    color: rgba(53, 26, 132, 0.52);
+}
+
+.cu-seat-panel__section-lang-dropdown--error .cu-lang-dropdown-trigger:not(:disabled) {
+    border-color: rgba(180, 35, 24, 0.55);
+    box-shadow: 0 0 0 2px rgba(180, 35, 24, 0.12);
+}
+
+.cu-seat-panel__section-lang-dropdown--error .cu-lang-dropdown-anchor--open {
+    border-color: rgba(180, 35, 24, 0.55);
+    box-shadow: 0 0 0 2px rgba(180, 35, 24, 0.12);
+}
+
+.cu-seat-panel__section-lang-dropdown--error .cu-lang-dropdown-trigger:focus-visible:not(:disabled) {
+    outline-color: rgba(180, 35, 24, 0.85);
+}
+
+.cu-seat-panel__section-lang-dropdown--disabled .cu-lang-dropdown-trigger:disabled {
+    opacity: 0.72;
+    cursor: not-allowed;
+}
+
 .cu-seat-panel__btn-row {
     display: flex;
     gap: 10px;
@@ -445,14 +444,16 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    min-height: 44px;
+    gap: 8px;
+    min-height: 48px;
+    min-width: 0;
     padding: 12px 16px;
-    border-radius: 32px;
+    border-radius: 999px;
     font-family: Lexend, system-ui, sans-serif;
     font-size: 15px;
     font-weight: 600;
-    line-height: 1.1;
+    line-height: 1.15;
+    white-space: nowrap;
     cursor: pointer;
     border: 1px solid rgba(33, 23, 64, 0.3);
     transition:
@@ -466,8 +467,8 @@
 }
 
 .cu-seat-panel__btn-label {
-    min-width: 0;
     text-align: center;
+    white-space: nowrap;
 }
 
 .cu-seat-panel__signpost-icon {
@@ -475,7 +476,7 @@
     display: block;
     width: 20px;
     height: 20px;
-    color: var(--Lemon, #dcff7d);
+    color: currentColor;
 }
 
 .cu-seat-panel__btn:focus {
@@ -487,17 +488,22 @@
     outline-offset: 2px;
 }
 
+.cu-seat-panel__btn--teleport:focus-visible {
+    outline-color: var(--Medium-Purple, #5421cc);
+}
+
+/* Figma: solid medium purple + lemon/lime label & icon */
 .cu-seat-panel__btn--primary {
-    background: var(--Dark-Purple, #351a84);
+    background: var(--Medium-Purple, #5421cc);
     color: var(--Lemon, #dcff7d);
-    border-color: rgba(33, 23, 64, 0.55);
-    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.25);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 2px 8px rgba(84, 33, 204, 0.35);
 }
 
 .cu-seat-panel__btn--primary:not(:disabled):hover {
-    background: #2d156e;
-    border-color: rgba(33, 23, 64, 0.65);
-    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.30);
+    background: #4b1eb8;
+    border-color: rgba(255, 255, 255, 0.2);
+    box-shadow: 0 4px 12px rgba(84, 33, 204, 0.42);
 }
 
 .cu-seat-panel__btn--primary:not(:disabled):active {
@@ -507,14 +513,10 @@
 .cu-seat-panel__btn--primary:disabled {
     opacity: 1;
     cursor: not-allowed;
-    background: rgba(53, 26, 132, 0.28);
-    color: #c5db6a;
-    border-color: rgba(53, 26, 132, 0.22);
+    background: rgba(84, 33, 204, 0.28);
+    color: rgba(220, 255, 125, 0.55);
+    border-color: rgba(84, 33, 204, 0.35);
     box-shadow: none;
-}
-
-.cu-seat-panel__btn--primary:disabled .cu-seat-panel__signpost-icon {
-    color: #b8cf62;
 }
 
 .cu-seat-panel__btn--stop {
@@ -534,29 +536,31 @@
     pointer-events: none;
 }
 
+/* Figma: transparent fill, medium purple outline + label */
 .cu-seat-panel__btn--teleport {
-    background: #fff;
-    color: var(--Dark-Purple, #351a84);
-    border-color: rgba(33, 23, 64, 0.22);
-    box-shadow: 0 1px 3px rgba(33, 23, 64, 0.08);
+    background: transparent;
+    color: var(--Medium-Purple, #5421cc);
+    border: 1px solid var(--Medium-Purple, #5421cc);
+    box-shadow: none;
 }
 
 .cu-seat-panel__btn--teleport:not(:disabled):hover {
-    background: #fafafa;
-    border-color: rgba(33, 23, 64, 0.32);
-    box-shadow: 0 2px 6px rgba(33, 23, 64, 0.1);
+    background: rgba(84, 33, 204, 0.08);
+    border-color: var(--Medium-Purple, #5421cc);
+    color: var(--Medium-Purple, #5421cc);
 }
 
 .cu-seat-panel__btn--teleport:not(:disabled):active {
     transform: scale(0.98);
+    background: rgba(84, 33, 204, 0.12);
 }
 
 .cu-seat-panel__btn--teleport:disabled {
     opacity: 1;
     cursor: not-allowed;
-    background: #f2f0f7;
-    color: #9a8ab8;
-    border-color: rgba(33, 23, 64, 0.12);
+    background: transparent;
+    color: rgba(84, 33, 204, 0.42);
+    border-color: rgba(84, 33, 204, 0.35);
     box-shadow: none;
 }
 

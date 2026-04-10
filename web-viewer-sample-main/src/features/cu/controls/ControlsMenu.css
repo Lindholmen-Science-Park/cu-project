@@ -19,9 +19,6 @@
     top: 40px;
     right: var(--page-edge-right);
     z-index: 10052;
-    flex-shrink: 0;
-    cursor: pointer;
-    transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 /* Hamburger same slot as X — search overlay (same 3-bar control as Settings header) */
@@ -30,29 +27,6 @@
     top: 40px;
     right: var(--page-edge-right);
     z-index: 10052;
-}
-
-.cu-controls-menu-x:hover {
-    background: #f0f0f0;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
-    transform: scale(1.05);
-}
-
-.cu-controls-menu-x:active {
-    transform: scale(0.98);
-}
-
-.cu-controls-menu-x-char {
-    font-size: 38px;
-    line-height: 1;
-    font-weight: 300;
-    color: #1a1a1a;
-    transform: translateY(-3px);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    pointer-events: none;
-    user-select: none;
 }
 
 .cu-controls-menu-body {
