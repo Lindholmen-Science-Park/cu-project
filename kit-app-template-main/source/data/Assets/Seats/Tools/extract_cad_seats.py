@@ -1003,6 +1003,9 @@ def main():
     else:
         print(f"  WARNING: {ROW_HEIGHTS_PATH} not found, z values not set")
 
+    # Seat mesh vs CAD label offset is applied in generate_instancer.py only;
+    # this JSON stays raw CAD (navigation uses these coordinates).
+
     with open(OUTPUT_PATH, "w", encoding="utf-8") as f:
         json.dump(results, f, indent=2, ensure_ascii=False)
     print(f"\n  Saved to {OUTPUT_PATH}")

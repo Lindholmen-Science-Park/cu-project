@@ -50,11 +50,11 @@ def Xform "Root"
     )
     {
         double xformOp:rotateX:unitsResolve = -90
-        float3 xformOp:rotateXYZ = (0, -0.4, 0)
+        float3 xformOp:rotateXYZ = (0, 0, 0)
         float3 xformOp:scale = (1, 1, 1)
         double3 xformOp:scale:unitsResolve = (0.1, 0.1, 0.1)
         double3 xformOp:translate = (-117075.48014147727, -80227.20119547844, -16920.547191656187)
-        double3 xformOp:translate:pivot = (116881.2017416656, 81818.18949061558, 17149.900255553424)
+        double3 xformOp:translate:pivot = (116887.50174175948, 81818.1012191847, 17155.2002556324)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:rotateX:unitsResolve", "xformOp:scale:unitsResolve", "!invert!xformOp:translate:pivot"]
     }
 }

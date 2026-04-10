@@ -9,28 +9,30 @@ Navigate to any seat by section, row, and seat number. The route is calculated v
 ## Architecture overview
 
 ```
-[Web: SeatNavigateWidget]  ──seatNavigate { section, row, seat }──▸  [Kit: _on_seat_navigate]
-                                                                           │
-                                                                    _resolve_seat_number()
-                                                                    → "Section-Row-Seat"
-                                                                           │
-                                                                    seat_lookup.py  ──▸  set_route_for_id("seat_nav", pos, face_direction=True)
-                                                                           │                         │
-                                                                           ▼                         ▼
-                                                                     seat_highlight.py    route_measure_service.py
-                                                                     (session layer)      (distance + time)
-                                                                           │                         │
-                                                              navmeshRouteWaypoints { faceDirection: true }
-                                                                           │
-                                                              NavigationOrchestratorService._face_route_direction()
-                                                              → player camera turns to face route
-                                                                           │
-[Web: handleSeatMoveStart]  ──navigationStateSet──▸  [Kit: orchestrator]  ──▸  auto-mover follows waypoints
-                                                                                                     │
-[Kit: autoMoveStatus(seat_nav)]  ────────────────────────────────────────────▸  [Web: clear state + unhighlight]
+[Web: SeatNavigateWidget]  ──seatNavigate──▸  [Kit: _on_seat_navigate]
+                      │                              │
+                      │                    seat_nav_target_bridge: seat id + snap_world cache
+                      │                    (cleared on stop / teleport / non-seat route)
+                      │                              │
+                      │                    set_route_for_id("seat_nav", pos, face_direction=True)
+                      │                              │
+                      ▼                              ▼
+              seat_highlight              navmeshRouteWaypoints + measures (lightweight polyline projection)
+                      │                              │
+[Web: navigationStateSet autoMove] ──▸  PointClickAutoMover ── polyline end ── stop(arrived)
+                      │                              │
+                      │                    [player_core _on_auto_move_complete]
+                      │                    seat_nav: TeleportService → seats_lookup XYZ (before autoMoveStatus)
+                      │                    non-seat: gentle ground snap only
+                      │                              │
+                      └────────── autoMoveStatus(seat_nav) ──▸ Web: celebration, seatNavigate stop, unhighlight
 
-Route failure path:
-[Kit: navmeshRouteWaypoints { routeId: "seat_nav", success: false }]  ──▸  navmeshRouteError  ──▸  [Web: "unreachable" error]
+Manual seat (autoMove off): _emit_lightweight_measure sees remaining < ROUTE_SEAT_MANUAL_NEAR_THRESHOLD_CM
+  → navmeshRouteArrival { manualNearDestination: true } → stop(lightweight_arrival) → same celebration path
+  (skipFaceTowardCenter: no arena yaw — user approached from free walk)
+
+Route failure:
+  navmeshRouteWaypoints { success: false } → navmeshRouteError → Web "unreachable"
 ```
 
 ## Structured seat input (SeatQuery)
@@ -198,6 +200,10 @@ Runtime per-seat highlight using PointInstancer prototype swapping.
 
 ## Kit backend (younite.navmesh_route_extension)
 
+### `seat_nav_target_bridge.py`
+
+Small process-wide bridge so **player core** can read the same **seat id** and optional **cached snap `[x,y,z]`** that navigation set when the user requested directions. Populated in `extension.py` when a seat route is calculated (`set_seat_nav_target_seat_id(seat_number, pos)`); cleared on seat stop, seat teleport, and other route teardown paths. Player core uses it in `_on_auto_move_complete` to snap via `TeleportService` (fallback: `get_seat_position` if cache empty) **before** dispatching `autoMoveStatus`, so the celebration runs at the exact seat pose.
+
 ### Payload parsing: `_resolve_seat_number(payload)`
 
 Shared helper used by both `_on_seat_navigate` and `_on_seat_teleport`. Builds the seat ID from structured or legacy payloads:
@@ -234,9 +240,16 @@ When any route calculation fails (the async NavMesh path query returns no result
 ### Route measurement integration
 The `seat_nav` route goes through `set_route_for_id()` which creates a `_RouteInstance`. Since `routeId != "player"`, the `route_measure_service` computes distance and estimated time (base + crowd-adjusted) automatically. The measure is dispatched as `navmeshRouteMeasure` with `routeId: "seat_nav"`.
 
-**Update cadence**: Between full recalcs, lightweight remaining-distance updates are emitted every **1.5 s** by projecting the player onto the stored polyline (no NavMesh re-query). During auto-move, full recalcs are suppressed entirely — only lightweight measures fire. When auto-move stops, a full recalc triggers immediately. See `.cursor/rules/topics/route-measurement.mdc` for details.
+**Update cadence**: Between full recalcs, lightweight remaining-distance updates use **`LIGHTWEIGHT_MEASURE_INTERVAL_SEC`** in `navmesh_route_service.py` (project player onto stored polyline; no NavMesh re-query). During auto-move, full recalcs are suppressed — only lightweight measures fire. When auto-move stops, a full recalc runs immediately. See `.cursor/rules/topics/route-measurement.mdc`.
 
-**Manual arrival detection**: If the remaining polyline distance drops below **1 m** (`ROUTE_ARRIVAL_THRESHOLD_CM`), the route dispatches `navmeshRouteArrival` and stops. The web handler clears state, plays the arrival sound, and shows a toast — same UX as auto-move arrival, but for manual (point-and-click) navigation.
+**Arrival logic (`_emit_lightweight_measure`)** — seat-specific:
+
+| Mode | When Kit stops / notifies |
+|------|---------------------------|
+| **Auto-move on** | Under **1 m** along polyline (`ROUTE_ARRIVAL_THRESHOLD_CM`): route **stays active** (log once); completion is polyline end → auto-mover `stop(arrived)` → player core seat snap → `autoMoveStatus` → web celebration. |
+| **Auto-move off** | Under **2.5 m** (`ROUTE_SEAT_MANUAL_NEAR_THRESHOLD_CM`): `navmeshRouteArrival` with **`manualNearDestination: true`**, `stop(waypoint_error="lightweight_arrival")` — web runs the **same** celebration as auto-walk but passes **`skipFaceTowardCenter`** so the user is not rotated toward bowl center after free walk. |
+
+Other POIs still use the **1 m** threshold for manual `navmeshRouteArrival`.
 
 ## Web frontend (SeatNavigateWidget + StreamOnlyWindow.tsx + UIControls.tsx)
 
@@ -302,9 +315,9 @@ The available seating layouts are queried from Kit at two points:
 7. If the NavMesh path query fails, `navmeshRouteError` is received → `activeSeatRouteId` set to `unreachable:X`.
 
 ### Auto-move flow (mirrors spot auto-move)
-1. **Start**: User clicks "Move to seat X" → `handleSeatMoveStart()` sends `navigationStateSet` with `{ autoMove: true, routeId: 'seat_nav', endPos: [x,y,z] }`. The orchestrator triggers `navmeshRouteCalculate` (with `autoMove: true`) → waypoints → `PointClickAutoMover` moves the player. During auto-move, `_auto_move_active` is `true` on the route instance, suppressing full NavMesh re-queries. Only lightweight remaining-distance updates fire every 1.5 s.
-2. **Arrival (auto-move)**: Kit sends `autoMoveStatus { routeId: 'seat_nav', reason: 'arrived' }` → route extension clears `_auto_move_active` → web sends `seatNavigate` stop (unhighlights seat, clears route), resets `activeSeatRouteId` and `movingToSeatId`.
-3. **Arrival (manual)**: If the user stops auto-move and walks to the seat manually, `navmeshRouteArrival` fires when the remaining polyline distance drops below 1 m → web clears state, plays arrival sound, shows toast.
+1. **Start**: User clicks "Move to seat X" → `handleSeatMoveStart()` sends `navigationStateSet` with `{ autoMove: true, routeId: 'seat_nav', endPos: [x,y,z] }`. The orchestrator triggers `navmeshRouteCalculate` (with `autoMove: true`) → waypoints → `PointClickAutoMover` moves the player. During auto-move, `_auto_move_active` is `true` on the route instance, suppressing full NavMesh re-queries. Lightweight remaining-distance updates use `LIGHTWEIGHT_MEASURE_INTERVAL_SEC`.
+2. **Arrival (auto-move)**: Polyline end → auto-mover `stop(arrived)` (final translate applied before stop so seat snap is not overwritten) → player core snaps to `seats_lookup` → `autoMoveStatus` / `navmeshRouteStop` → web sends `seatNavigate` stop, celebration overlay, `activeSeatRouteId` / `movingToSeatId` cleared.
+3. **Arrival (manual, auto-move off)**: User walks along the drawn route; when remaining polyline distance drops below **2.5 m**, Kit fires `navmeshRouteArrival` with **`manualNearDestination: true`** → web same celebration as (2) with **`skipFaceTowardCenter: true`** (no arena yaw). Not the old 1 m seat threshold.
 4. **Cancelled**: Kit sends `autoMoveStatus { routeId: 'seat_nav', reason: 'cancelled' }` → route extension clears `_auto_move_active` and triggers immediate recalc → web re-requests the seat route (highlight stays active). The route now recalculates every 5 s as the user moves freely.
 5. **Interrupted (ground click)**: If the user clicks on the ground during auto-move, the orchestrator's `_ensure_auto_move()` detects the route change from `seat_nav` to `player` and dispatches `autoMoveStatus { routeId: 'seat_nav', reason: 'interrupted' }`. The route extension clears `_auto_move_active` and recalculates; the web re-requests the seat route (highlight stays, route redraws every 5 s, play button shown) but does **not** send `navigationStateSet` back — the orchestrator already set up the player route for the ground click. The user can press play again to resume auto-move to the seat. This applies to all POI auto-move types (seat, exit, restroom, quiet zone, spots).
 6. **Manual stop**: User clicks "Stop moving" → `handleSeatMoveStop()` disables auto-move, re-requests seat route, restores orchestrator to default `routeId: 'player'`.
@@ -336,7 +349,7 @@ When the player arrives at their seat (via auto-move, manual walk, or teleport),
 
 **Not** used for restroom, exit, or quiet-zone arrival — only **seat** arrival UX.
 
-When the celebration starts, `scheduleSeatArrivalCelebration()` in `hooks/eventHandlers/helpers.ts` sends **`playerFaceStadiumCenter`** (unless `skipFaceTowardCenter: true` — see **seat teleport** below).
+When the celebration starts, `scheduleSeatArrivalCelebration()` in `hooks/eventHandlers/helpers.ts` sends **`playerFaceStadiumCenter`** unless **`skipFaceTowardCenter: true`**: set for **seat teleport** (Kit already set yaw) and for **manual walk to seat** (`manualNearDestination` from Kit — user approached from an arbitrary direction).
 
 **Kit bridge** (`navmesh_route_extension/extension.py`): observes `playerFaceStadiumCenter`, reads `get_seat_positions_bbox_center_xz()`, dispatches **`playerFaceWorldXZ`** `{ x, z }`.
 
@@ -394,7 +407,7 @@ The seat widget includes **"Avoid crowds"** and **"Avoid noise"** toggle buttons
 | `viewTransitionReady` | Kit → Web | `{ result }` | Unified fade-in trigger (dispatched after `seatTeleportResult`) |
 | `seatLayoutChange` | Web → Kit | `{ variant }` | Switch seating variant |
 | `seatLayoutChanged` | Kit → Web | `{ variant, success, variants[] }` | Variant switch result |
-| `navmeshRouteArrival` | Kit → Web | `{ routeId }` | Manual arrival — remaining polyline distance < 1 m |
+| `navmeshRouteArrival` | Kit → Web | `{ routeId, manualNearDestination? }` | Seat manual walk: under `ROUTE_SEAT_MANUAL_NEAR_THRESHOLD_CM` + `manualNearDestination`; other POIs: under `ROUTE_ARRIVAL_THRESHOLD_CM` |
 | `navmeshRouteError` | Kit → Web | `{ routeId, error }` | Route calculation failure (generic, any route) |
 | `playerFaceStadiumCenter` | Web → Kit | `{}` | Seat celebration only — bridge to `playerFaceWorldXZ` (not sent on teleport success) |
 | `playerFaceWorldXZ` | Kit internal | `{ x, z }` | Smooth yaw toward world XZ point (orchestrator) |
@@ -421,10 +434,14 @@ The seat widget includes **"Avoid crowds"** and **"Avoid noise"** toggle buttons
 | `navmesh_route_extension/config/availability_*.json` | Per-variant availability sets |
 | **Kit extension** | |
 | `navmesh_route_extension/extension.py` | `_on_seat_navigate`, `_on_seat_teleport`, `_on_seat_layout_change`, `_on_route_waypoints` handlers |
+| `navmesh_route_extension/seat_nav_target_bridge.py` | Seat id + snap world cache for player-core arrival snap |
+| `navmesh_route_extension/services/kit_services/navmesh_route_service.py` | `_RouteInstance._emit_lightweight_measure` — seat manual/auto thresholds, `lightweight_arrival` stop |
 | `navmesh_route_extension/services/kit_services/seat_lookup.py` | Position lookup, availability, variant management |
 | `navmesh_route_extension/services/kit_services/seat_highlight.py` | Session-layer prototype swap for per-seat highlighting |
 | `navmesh_route_extension/services/kit_services/route_measure_service.py` | Distance + estimated time calculation (shared with spot routes) |
 | **Player extension** | |
+| `usd_viewer_player_core_extension/extension.py` | `_on_auto_move_complete` — `seat_nav` TeleportService snap before `autoMoveStatus`; gentle ground snap for other routes |
+| `inputs/point_click/auto_mover.py` | `PointClickAutoMover` — `lightweight_arrival` → `arrived`; no final translate after `stop(arrived)` |
 | `navigation_orchestrator_service.py` | `_face_route_direction`, `face_toward_world_xz`, observes `playerFaceWorldXZ`; `stop_face_turn_if_active` |
 | **Web frontend** | |
 | `SeatNavigateWidget.tsx` | Section (1 letter) / Row / Seat inputs; WC mode hides row, digits-only seat + `R` prefix on send; Get directions + Teleport; `SeatFormBody.tsx` |
@@ -432,10 +449,14 @@ The seat widget includes **"Avoid crowds"** and **"Avoid noise"** toggle buttons
 | `StreamOnlyWindow.tsx` | State, handlers, event routing for seat nav + auto-move + variant query |
 | `UIControls.tsx` | Floating move button, layout variant selector, route measure display |
 | `useNavigationHandlers.ts` / `useSeatNavigation.ts` | `handleSeatNavigate`, `handleSeatMoveStart/Stop` in composed nav hook; **`handleSeatTeleport`** lives in `useSeatNavigation.ts` (view transition + `seatTeleport`) |
-| `hooks/eventHandlers/helpers.ts` | `scheduleSeatArrivalCelebration(ctx, options?)` — optional **`skipFaceTowardCenter`** for teleport |
+| `hooks/eventHandlers/helpers.ts` | `scheduleSeatArrivalCelebration(ctx, options?)` — **`skipFaceTowardCenter`** for teleport + manual seat (`manualNearDestination`) |
 | `hooks/eventHandlers/seatHandlers.ts` | `seatTeleportResult` → celebration with **`skipFaceTowardCenter: true`** |
 | `viewTransition/*` | `beginViewTransition`, `useViewTransitionController` — seat teleport fade (see `camera-teleport.mdc`) |
 | `useCustomEventHandler.ts` | `seatNavigateResult`, `seatTeleportResult`, `viewTransitionReady`, `navmeshRouteError`, `navmeshRouteMeasure`, `navmeshRouteArrival` handlers |
+
+## Future: restroom / quiet-zone “celebration unit” (CU)
+
+Today, **`restroom_nav`** and **`quiet_zone_nav`** manual arrival use **`navmeshRouteArrival`** for toast + route cleanup only (no full-screen celebration). To align with seat UX later: (1) add optional **per-route manual threshold** and payload flags in `_emit_lightweight_measure` (same pattern as `ROUTE_SEAT_MANUAL_NEAR_THRESHOLD_CM` / `manualNearDestination`), (2) introduce a small **`schedulePoiArrivalCelebration`** or reuse celebration primitives with **destination-specific** labels/assets, (3) decide per POI whether **`skipFaceTowardCenter`** applies. Web hook point: `navigationHandlers.ts` (`handleRouteArrival` branches). Kit constants live next to `ROUTE_ARRIVAL_THRESHOLD_CM` in `navmesh_route_service.py`.
 
 ## Related
 

@@ -43,9 +43,11 @@ PLAYER_PATH_CALC_TIMEOUT_SEC = 1.0
 # 0.1s = high-rate UI test (more WebRTC traffic); production was 1.5s.
 LIGHTWEIGHT_MEASURE_INTERVAL_SEC = 0.5
 
-# XZ distance (cm) to the endpoint at which the route declares manual arrival.
-# Only checked for non-player routes during the periodic loop.
+# Remaining path length (cm) along the route polyline for lightweight arrival (POI routes).
 ROUTE_ARRIVAL_THRESHOLD_CM = 100.0
+# seat_nav with autoMove off: user walks with point-and-click — use a larger radius so arrival
+# (CU celebration) fires in the aisle / approach, not only when standing on the seat.
+ROUTE_SEAT_MANUAL_NEAR_THRESHOLD_CM = 250.0
 
 Vec3Ref = Union[str, Sequence[float]]
 
@@ -111,6 +113,8 @@ class _RouteInstance:
         self._nav_milestones: List[Dict[str, Any]] = []
         self._nav_total_cm: float = 0.0
         self._nav_guide_public: Optional[Dict[str, Any]] = None
+        # seat_nav + auto_move: log once within ROUTE_ARRIVAL_THRESHOLD_CM; route stays until polyline end.
+        self._seat_proximity_toast_sent: bool = False
 
     @property
     def route_id(self) -> str:
@@ -664,11 +668,40 @@ class _RouteInstance:
 
             remaining_cm = self._remaining_distance_along_path(player_pos, self._last_path_points)
 
+            rid = str(self._cfg.route_id)
+
+            # seat_nav + directions only: wider threshold + arrival (same CU as auto-walk on web).
+            if rid == "seat_nav" and not self._auto_move_active:
+                if remaining_cm < ROUTE_SEAT_MANUAL_NEAR_THRESHOLD_CM:
+                    print(
+                        f"[NAVMESH_ROUTE:{rid}] ✅ Near seat ({remaining_cm:.0f} cm < "
+                        f"{ROUTE_SEAT_MANUAL_NEAR_THRESHOLD_CM:.0f} cm), auto-move off — manual arrival"
+                    )
+                    dispatch_to_events2(
+                        "navmeshRouteArrival",
+                        {"routeId": rid, "manualNearDestination": True},
+                    )
+                    self.stop(waypoint_error="lightweight_arrival")
+                    return True
+
             if remaining_cm < ROUTE_ARRIVAL_THRESHOLD_CM:
-                print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] ✅ Arrival detected ({remaining_cm:.0f} cm remaining < {ROUTE_ARRIVAL_THRESHOLD_CM:.0f})")
-                dispatch_to_events2("navmeshRouteArrival", {"routeId": self._cfg.route_id})
-                self.stop()
-                return True
+                # seat_nav + auto-walk: keep route until polyline end → snap → autoMoveStatus.
+                if rid == "seat_nav":
+                    if self._auto_move_active:
+                        if not self._seat_proximity_toast_sent:
+                            self._seat_proximity_toast_sent = True
+                            print(
+                                f"[NAVMESH_ROUTE:{rid}] 📍 Within threshold ({remaining_cm:.0f} cm), auto-move on — "
+                                f"continuing to path end; UI uses measures until autoMoveStatus arrived"
+                            )
+                else:
+                    print(
+                        f"[NAVMESH_ROUTE:{rid}] ✅ Arrival detected ({remaining_cm:.0f} cm remaining "
+                        f"< {ROUTE_ARRIVAL_THRESHOLD_CM:.0f})"
+                    )
+                    dispatch_to_events2("navmeshRouteArrival", {"routeId": rid})
+                    self.stop(waypoint_error="lightweight_arrival")
+                    return True
 
             remaining_m = remaining_cm / 100.0
             remaining_s = remaining_m / DEFAULT_WALK_SPEED_M_PER_S if DEFAULT_WALK_SPEED_M_PER_S > 0 else 0.0
@@ -774,7 +807,7 @@ class _RouteInstance:
         if self._cfg.enable_periodic_recalc:
             self._recalculation_task = asyncio.ensure_future(self._periodic_loop())
 
-    def stop(self) -> None:
+    def stop(self, waypoint_error: Optional[str] = None) -> None:
         was_active = self._is_active
         self._is_active = False
         try:
@@ -803,7 +836,8 @@ class _RouteInstance:
         self._last_path_points = []
         self._dirty = True
         if was_active:
-            self._dispatch_waypoints(self._cfg.route_id, False, [], "stopped", None)
+            err = waypoint_error if waypoint_error is not None else "stopped"
+            self._dispatch_waypoints(self._cfg.route_id, False, [], err, None)
 
 
 class NavMeshRouteService:
@@ -1235,6 +1269,8 @@ class NavMeshRouteService:
         pts = points or []
         route_inst = self._routes.get(rid)
         if route_inst is not None:
+            if rid == "seat_nav" and success and len(pts) >= 2:
+                route_inst._seat_proximity_toast_sent = False
             route_inst.clear_navigation_runtime()
             if success and len(pts) >= 2 and rid in _NAV_GUIDE_ROUTE_IDS:
                 try:

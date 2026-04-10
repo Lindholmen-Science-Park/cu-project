@@ -227,11 +227,19 @@ class NavMeshRouteExtension(omni.ext.IExt):
             def _on_stop(evt):
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
                 if bool(payload.get("all")):
+                    from .seat_nav_target_bridge import set_seat_nav_target_seat_id
+
+                    set_seat_nav_target_seat_id(None)
                     self._svc.stop_all_routes()
                     return
                 route_id = payload.get("routeId") or payload.get("route_id")
                 if route_id:
-                    self._svc.stop_route(str(route_id))
+                    rid = str(route_id)
+                    if rid == "seat_nav":
+                        from .seat_nav_target_bridge import set_seat_nav_target_seat_id
+
+                        set_seat_nav_target_seat_id(None)
+                    self._svc.stop_route(rid)
                 else:
                     self._svc.stop_route_calculation()
 
@@ -429,6 +437,9 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 route_id = "seat_nav"
 
                 if action == "stop":
+                    from .seat_nav_target_bridge import set_seat_nav_target_seat_id
+
+                    set_seat_nav_target_seat_id(None)
                     self._svc.stop_route(route_id)
                     self._svc.stop_route("player")
                     try:
@@ -494,6 +505,9 @@ class NavMeshRouteExtension(omni.ext.IExt):
                         via_points = []
 
                 print(f"[navmesh_route] Navigating to seat {seat_number} at ({pos[0]:.1f}, {pos[1]:.1f}, {pos[2]:.1f}), via {len(via_points)} waypoints (useWaypoints={use_waypoints})")
+                from .seat_nav_target_bridge import set_seat_nav_target_seat_id
+
+                set_seat_nav_target_seat_id(seat_number, pos)
                 self._svc.set_route_for_id(
                     route_id,
                     "/World/PlayerCharacter",
@@ -538,6 +552,10 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 seat_number = _resolve_seat_number(payload)
                 if not seat_number:
                     return
+
+                from .seat_nav_target_bridge import set_seat_nav_target_seat_id
+
+                set_seat_nav_target_seat_id(None)
 
                 from .services.kit_services.seat_lookup import (
                     get_seat_position,

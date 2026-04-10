@@ -272,6 +272,34 @@ class PlayerCoreExtension(omni.ext.IExt):
 
     def _on_auto_move_complete(self, route_id: str, reason: str):
         """Notify web UI when auto-move stops (arrival or cancellation). Clear path spheres when arrived so point-click trail is removed and does not linger when user then requests e.g. path to seats."""
+        # Same world XYZ as ``get_seat_position`` / teleport — read before navmeshRouteStop clears seat target.
+        seat_snap_world = None
+        if reason == "arrived" and route_id == "seat_nav":
+            try:
+                from younite.navmesh_route_extension.seat_nav_target_bridge import (
+                    get_seat_nav_snap_world_position,
+                    get_seat_nav_target_seat_id,
+                )
+                from younite.navmesh_route_extension.services.kit_services.seat_lookup import (
+                    get_seat_position,
+                )
+
+                seat_snap_world = get_seat_nav_snap_world_position()
+                if not seat_snap_world:
+                    sid = get_seat_nav_target_seat_id()
+                    if sid:
+                        seat_snap_world = get_seat_position(sid)
+            except Exception:
+                seat_snap_world = None
+
+        # seat_nav: snap to exact seats_lookup (same as teleport) before notifying web so
+        # celebration / playerFaceStadiumCenter runs at the final seat pose.
+        if reason == "arrived" and route_id == "seat_nav":
+            if seat_snap_world and len(seat_snap_world) >= 3:
+                self._snap_player_to_seat_lookup_exact(seat_snap_world)
+            else:
+                print("[player_core] seat_nav arrived but no seats_lookup position; exact snap skipped")
+
         try:
             from younite.messaging_core_extension.message_utils import dispatch_to_events2
             dispatch_to_events2("autoMoveStatus", {
@@ -284,8 +312,38 @@ class PlayerCoreExtension(omni.ext.IExt):
         except Exception as e:
             print(f"[player_core] autoMoveStatus dispatch failed: {e}")
 
-        if reason == "arrived":
+        if reason == "arrived" and route_id != "seat_nav":
             self._snap_player_to_ground_after_arrival()
+
+    def _snap_player_to_seat_lookup_exact(self, pos) -> None:
+        """Identical placement to seat teleport: TeleportService.teleport_to_coordinates."""
+        try:
+            ex, ey, ez = float(pos[0]), float(pos[1]), float(pos[2])
+            from younite.usd_viewer_stage_core_extension.teleport_registry import get_teleport_service
+
+            tp = get_teleport_service()
+            if tp and tp.teleport_to_coordinates(ex, ey, ez):
+                return
+        except Exception as e:
+            print(f"[player_core] seat snap TeleportService failed: {e}")
+        try:
+            import omni.usd as _omni_usd
+            from pxr import UsdGeom, Gf
+
+            stage = _omni_usd.get_context().get_stage()
+            if not stage:
+                return
+            player_path = getattr(self, "_player_character_path", None) or "/World/PlayerCharacter"
+            player_prim = stage.GetPrimAtPath(player_path)
+            if not player_prim or not player_prim.IsValid():
+                return
+            xform = UsdGeom.Xformable(player_prim)
+            tr_op = xform.GetTranslateOp()
+            if not tr_op:
+                tr_op = xform.AddTranslateOp()
+            tr_op.Set(Gf.Vec3d(ex, ey, ez))
+        except Exception as e:
+            print(f"[player_core] seat lookup translate fallback failed: {e}")
 
     def _snap_player_to_ground_after_arrival(self):
         """After point-and-click arrival, correct small Y drift without falling through floors."""
