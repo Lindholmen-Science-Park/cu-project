@@ -94,28 +94,10 @@ const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({ onDone }) => {
                 onPointerUp={onPointerUp}
                 onPointerCancel={onPointerUp}
             >
-                {/* Slide 1: Welcome */}
+                {/* Slide 1: Language */}
                 <div className="onboarding-slide">
                     <div className="onboarding-avatar-bg" aria-hidden="true">
                         <img className="onboarding-avatar-img" src={SLIDE_AVATARS[0].src} alt="" draggable={false} />
-                    </div>
-                    <div className="onboarding-panel">
-                        <div className="onboarding-panel-content">
-                            <h2 className="onboarding-heading">
-                                {t('onboarding.welcomeHeading')}
-                            </h2>
-                            <p className="onboarding-body">
-                                {t('onboarding.welcomeBody')}
-                            </p>
-                        </div>
-                        <Dots current={slide} onDotClick={goTo} />
-                    </div>
-                </div>
-
-                {/* Slide 2: Language */}
-                <div className="onboarding-slide">
-                    <div className="onboarding-avatar-bg" aria-hidden="true">
-                        <img className="onboarding-avatar-img" src={SLIDE_AVATARS[1].src} alt="" draggable={false} />
                     </div>
                     <div className="onboarding-panel">
                         <div className="onboarding-panel-content">
@@ -126,6 +108,24 @@ const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({ onDone }) => {
                                     onChange={handleLanguageChange}
                                 />
                             </div>
+                        </div>
+                        <Dots current={slide} onDotClick={goTo} />
+                    </div>
+                </div>
+
+                {/* Slide 2: Welcome */}
+                <div className="onboarding-slide">
+                    <div className="onboarding-avatar-bg" aria-hidden="true">
+                        <img className="onboarding-avatar-img" src={SLIDE_AVATARS[1].src} alt="" draggable={false} />
+                    </div>
+                    <div className="onboarding-panel">
+                        <div className="onboarding-panel-content">
+                            <h2 className="onboarding-heading">
+                                {t('onboarding.welcomeHeading')}
+                            </h2>
+                            <p className="onboarding-body">
+                                {t('onboarding.welcomeBody')}
+                            </p>
                         </div>
                         <Dots current={slide} onDotClick={goTo} />
                     </div>
