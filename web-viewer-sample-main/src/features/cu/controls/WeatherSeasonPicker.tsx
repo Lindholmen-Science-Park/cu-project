@@ -4,6 +4,7 @@ import {
     CloudSunIcon,
     CloudRainIcon,
     CloudFogIcon,
+    CloudSnowIcon,
     SeasonSummerIcon,
     SeasonSpringIcon,
     SeasonAutumnIcon,
@@ -11,19 +12,21 @@ import {
 } from '../WeatherIcons';
 import { WeatherOption, SeasonOption } from '../types';
 
-const WEATHER_ORDER: WeatherOption[] = ['sun', 'rain', 'fog'];
+const WEATHER_ORDER: WeatherOption[] = ['sun', 'rain', 'fog', 'snow'];
 const SEASON_ORDER: SeasonOption[] = ['summer', 'spring', 'autumn', 'winter'];
 
 const WeatherIcon: Record<WeatherOption, React.FC> = {
     sun: CloudSunIcon,
     rain: CloudRainIcon,
     fog: CloudFogIcon,
+    snow: CloudSnowIcon,
 };
 
 const WEATHER_I18N: Record<WeatherOption, { title: string; aria: string }> = {
     sun: { title: 'people.sun', aria: 'people.weatherSun' },
     rain: { title: 'people.rain', aria: 'people.weatherRain' },
     fog: { title: 'people.fog', aria: 'people.weatherFog' },
+    snow: { title: 'people.snow', aria: 'people.weatherSnow' },
 };
 
 const SeasonIcon: Record<SeasonOption, React.FC> = {

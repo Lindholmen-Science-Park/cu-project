@@ -83,7 +83,12 @@ const CuViewLayer: React.FC<CuViewLayerProps> = ({
     const [weather, setWeather] = useState<WeatherOption>('sun');
     const [season, setSeason] = useState<SeasonOption>('summer');
 
-    const WEATHER_PRESET: Record<WeatherOption, string> = { sun: 'partlyCloudy', rain: 'rainy', fog: 'foggy' };
+    const WEATHER_PRESET: Record<WeatherOption, string> = {
+        sun: 'partlyCloudy',
+        rain: 'rainy',
+        fog: 'foggy',
+        snow: 'snowy',
+    };
     const SEASON_DAY: Record<SeasonOption, number> = { summer: 172, spring: 80, autumn: 266, winter: 355 };
 
     const applyWeather = useCallback((w: WeatherOption) => {
