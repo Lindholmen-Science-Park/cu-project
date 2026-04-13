@@ -7,9 +7,7 @@
   display: flex;
   justify-content: center;
   align-items: flex-end;
-  gap: 6px;
   width: auto;
-  max-width: none;
   box-sizing: border-box;
   pointer-events: none;
   animation: icon-bubble-fade-in 0.28s ease-out;
@@ -24,17 +22,58 @@
   to   { opacity: 1; transform: translateY(0); }
 }
 
+.icon-bubble-btn {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: min(324px, calc(100% - 32px));
+  padding: 16px 18px;
+  border-radius: 32px;
+  border: none;
+  background: var(--Lemon, #DCFF7D);
+  color: var(--Dark-Purple, #351A84);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15), 0 2px 8px rgba(0, 0, 0, 0.1);
+  cursor: pointer;
+  pointer-events: auto;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .icon-bubble-btn:hover {
+    background: #d0f060;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18), 0 3px 10px rgba(0, 0, 0, 0.12);
+    transform: translateY(-1px);
+  }
+}
+
+.icon-bubble-btn:active {
+  transform: scale(0.97);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+}
+
+.icon-bubble-btn:focus-visible {
+  outline: 2px solid var(--Dark-Purple, #351A84);
+  outline-offset: 3px;
+}
+
 .icon-bubble-avatar-wrap {
   flex-shrink: 0;
-  width: 32px;
-  height: 32px;
+  width: 24px;
+  height: 24px;
   line-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .icon-bubble-avatar-wrap img {
   display: block;
-  width: 32px;
-  height: 32px;
+  width: 24px;
+  height: 24px;
   margin: 0;
   padding: 0;
   border: none;
@@ -44,44 +83,21 @@
 
 .icon-bubble-avatar-placeholder {
   display: block;
-  width: 32px;
-  height: 32px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
-  background: #e0e0e0;
-}
-
-.icon-bubble-body {
-  position: relative;
-  display: flex;
-  flex: 1 1 auto;
-  min-width: 0;
-  max-width: min(360px, 100%);
-  width: auto;
-  padding: 10px;
-  flex-direction: column;
-  white-space: normal;
-  align-items: flex-start;
-  gap: 0;
-  border-radius: 12px;
-  border: 1px solid rgba(33, 23, 64, 0.30);
-  background: var(--Off-white, #F6F6F6);
-  color: #1e1b4b;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15), 0 2px 8px rgba(0, 0, 0, 0.1);
-  box-sizing: border-box;
-  pointer-events: auto;
+  background: rgba(53, 26, 132, 0.2);
 }
 
 .icon-bubble-text {
-  flex: 0 1 auto;
-  width: 100%;
-  min-width: 0;
   margin: 0;
   color: var(--Dark-Purple, #351A84);
   font-family: Lexend, sans-serif;
-  font-size: 14px;
-  font-style: normal;
-  font-weight: 500;
-  line-height: 130%;
-  white-space: pre-line;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 100%;
   letter-spacing: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

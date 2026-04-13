@@ -1,7 +1,7 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import videobookData from './videobook-data.json';
-import PanelCloseButton from '../controls/PanelCloseButton';
 import { useControl } from '../../streaming/contexts';
+import VideoBookPlayer from './VideoBookPlayer';
 import './VideoBookOverlay.css';
 
 export interface VideoBookEntry {
@@ -10,6 +10,7 @@ export interface VideoBookEntry {
     title: string;
     subtitle: string;
     videoUrl: string;
+    captionsUrl?: string;
     chapters: Array<{ id: string; label: string; timestampSeconds: number }>;
 }
 
@@ -43,6 +44,9 @@ function AutoplayIcon() {
 const VideoBookOverlayInner: React.FC = () => {
     const ctrl = useControl();
     const iconId = ctrl.videobookIconId!;
+    const [activeView, setActiveView] = useState<'menu' | 'playing'>('menu');
+    const [startAtSeconds, setStartAtSeconds] = useState(0);
+
     const dismiss = useCallback(() => {
         ctrl.setVideobookOpen(false);
         ctrl.setVideobookIconId(null);
@@ -55,7 +59,32 @@ const VideoBookOverlayInner: React.FC = () => {
         return match ?? null;
     }, [iconId]);
 
+    const handleChapterClick = useCallback((timestampSeconds: number) => {
+        setStartAtSeconds(timestampSeconds);
+        setActiveView('playing');
+    }, []);
+
+    const handleAutoplay = useCallback(() => {
+        setStartAtSeconds(0);
+        setActiveView('playing');
+    }, []);
+
+    const handlePlayerBack = useCallback(() => {
+        setActiveView('menu');
+    }, []);
+
     if (!entry) return null;
+
+    if (activeView === 'playing') {
+        return (
+            <VideoBookPlayer
+                entry={entry}
+                startAtSeconds={startAtSeconds}
+                onBack={handlePlayerBack}
+                onClose={dismiss}
+            />
+        );
+    }
 
     return (
         <div className="vbook-overlay" role="dialog" aria-modal="true" aria-label={entry.title}>
@@ -73,11 +102,6 @@ const VideoBookOverlayInner: React.FC = () => {
                 </svg>
             </button>
 
-            <PanelCloseButton
-                className="vbook-close-btn"
-                onClick={dismiss}
-            />
-
             <div className="vbook-content" onClick={(e) => e.stopPropagation()}>
                 <div className="vbook-hero">
                     <PlayIcon />
@@ -92,9 +116,7 @@ const VideoBookOverlayInner: React.FC = () => {
                             key={ch.id}
                             type="button"
                             className="vbook-chapter-btn"
-                            onClick={() => {
-                                /* chapter click — will dispatch playback in future */
-                            }}
+                            onClick={() => handleChapterClick(ch.timestampSeconds)}
                         >
                             {ch.label}
                         </button>
@@ -102,7 +124,7 @@ const VideoBookOverlayInner: React.FC = () => {
                 </div>
 
                 <div className="vbook-bottom-actions">
-                    <button type="button" className="vbook-action-btn" onClick={() => {}}>
+                    <button type="button" className="vbook-action-btn" onClick={handleAutoplay}>
                         <AutoplayIcon />
                         <span>Autoplay</span>
                     </button>

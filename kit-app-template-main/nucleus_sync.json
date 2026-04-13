@@ -29,6 +29,12 @@
       "remote_path": "/Projects/CU/Symbolic Buildings/",
       "local_path": "source/data/nucleus/symbolic_buildings/",
       "recursive": true
+    },
+    {
+      "name": "Videos (CU)",
+      "remote_path": "/Projects/CU/Videos/",
+      "local_path": "source/data/nucleus/videos/",
+      "recursive": true
     }
   ]
 }
