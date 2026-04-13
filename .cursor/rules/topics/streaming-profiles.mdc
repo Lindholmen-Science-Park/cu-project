@@ -28,15 +28,27 @@ The dev kit carries a `[settings.app.exts] folders.'++' = [...]` block with exte
 
 Both build Kit automatically via `repo.bat build` inside `start_streaming.bat` / `start_streaming_prod.bat`.
 
-## Adding a New Extension
+## Creating a New Extension
 
-**Default: dev only.** Every new extension is added to `younite.usd_viewer_streaming_dev.kit` first.
+All five steps required — missing any = extension silently won't load:
 
-1. Add `"younite.<name>" = { order = 1200 }` to `[dependencies]` in **`younite.usd_viewer_streaming_dev.kit`** (the dev thin layer).
-2. Do **not** add to `younite.usd_viewer_streaming_base.kit` at this point.
-3. After the extension is confirmed working, **ask the user** whether to promote it to production. Only then add it to `younite.usd_viewer_streaming_base.kit` `[dependencies]` (and remove it from the dev kit, since it is now inherited from base).
+1. **Folder**: `source/extensions/younite.<name>/` with `younite/<name>/` Python package.
+2. **`premake5.lua`** in extension root:
+   ```lua
+   local ext = get_current_extension_info()
+   project_ext (ext)
+   repo_build.prebuild_link {
+       { "younite", ext.target_dir.."/younite" },
+   }
+   ```
+3. **`__init__.py`** in `younite/<name>/` — MUST import the extension class:
+   ```python
+   from .extension import MyExtension
+   ```
+4. **`config/extension.toml`**: needs `[package]`, `[dependencies]`, `[[python.module]]`, `[build]`.
+5. **`.kit` app file** — add to `younite.usd_viewer_streaming_dev.kit` `[dependencies]` with `order` (core ≤ 1000, feature = 1200).
 
-**Never add an extension directly to base without explicit user confirmation.**
+**Default: dev only.** Every new extension goes into the dev kit first. After it's confirmed working, **ask the user** whether to promote to production. Never add directly to base without explicit user confirmation.
 
 ## Promoting an Extension to Production
 
