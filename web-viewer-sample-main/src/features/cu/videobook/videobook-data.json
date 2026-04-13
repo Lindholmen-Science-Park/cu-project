@@ -30,7 +30,7 @@
       "iconId": "vr",
       "title": "VR Experience",
       "subtitle": "Explore immersive virtual reality content for the venue.",
-      "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
+      "videoUrl": "1_horseshow360_entre.mp4",
       "chapters": [
         { "id": "intro", "label": "Introduction", "timestampSeconds": 1 },
         { "id": "tour_360", "label": "360° Tour", "timestampSeconds": 5 },

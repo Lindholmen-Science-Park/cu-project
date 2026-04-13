@@ -57,15 +57,6 @@
     outline-offset: 2px;
 }
 
-/* Close button — position override (base styles from shared PanelCloseButton) */
-.vbook-close-btn {
-    position: fixed;
-    top: 40px;
-    right: var(--page-edge-right);
-    z-index: 10052;
-    user-select: none;
-}
-
 /* Content area */
 .vbook-content {
     position: relative;

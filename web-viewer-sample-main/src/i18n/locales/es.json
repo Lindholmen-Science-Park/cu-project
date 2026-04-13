@@ -93,6 +93,7 @@
     "findQuietArea": "Encontrar la zona tranquila más cercana",
     "toiletTabStandard": "Todos los baños",
     "toiletTabWheelchair": "Silla de ruedas",
+    "toiletFilterBy": "Filtrar por",
     "toiletEmpty": "No se encontraron baños. Calculando\u2026",
     "toiletUnreachable": "No hay ruta a este baño.",
     "toiletSection": "Baño — sección {{n}}",

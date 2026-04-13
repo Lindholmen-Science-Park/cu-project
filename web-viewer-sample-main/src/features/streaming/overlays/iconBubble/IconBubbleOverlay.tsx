@@ -42,24 +42,22 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
     };
 
     return (
-        <div
-            className={`icon-bubble-wrap${appUI.streamNavOverlayActive ? ' icon-bubble-wrap--automove' : ''}`}
-            onClick={handleClick}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleClick(); }}
-            style={{ cursor: 'pointer' }}
-        >
-            <span className="icon-bubble-avatar-wrap" aria-hidden>
-                {iconSrc ? (
-                    <img src={iconSrc} alt="" draggable={false} />
-                ) : (
-                    <span className="icon-bubble-avatar-placeholder" />
-                )}
-            </span>
-            <div className="icon-bubble-body">
-                <p className="icon-bubble-text">{greeting}</p>
-            </div>
+        <div className={`icon-bubble-wrap${appUI.streamNavOverlayActive ? ' icon-bubble-wrap--automove' : ''}`}>
+            <button
+                type="button"
+                className="icon-bubble-btn"
+                onClick={handleClick}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleClick(); }}
+            >
+                <span className="icon-bubble-avatar-wrap" aria-hidden>
+                    {iconSrc ? (
+                        <img src={iconSrc} alt="" draggable={false} />
+                    ) : (
+                        <span className="icon-bubble-avatar-placeholder" />
+                    )}
+                </span>
+                <span className="icon-bubble-text">{greeting}</span>
+            </button>
         </div>
     );
 };
