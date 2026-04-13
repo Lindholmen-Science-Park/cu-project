@@ -181,7 +181,8 @@
     "waitingForStream": "Esperando a que se inicialice la transmisión",
     "waitingForStreamBegin": "Esperando a que comience la transmisión",
     "loadingAsset": "Cargando recurso...",
-    "assetLoaded": "Recurso cargado"
+    "assetLoaded": "Recurso cargado",
+    "changingSeason": "Cambiando de estación\u2026"
   },
   "seat": {
     "section": "Sección",

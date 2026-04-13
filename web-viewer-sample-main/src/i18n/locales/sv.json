@@ -181,7 +181,8 @@
     "waitingForStream": "Väntar på att strömmen ska starta",
     "waitingForStreamBegin": "Väntar på att strömmen ska börja",
     "loadingAsset": "Laddar tillgång...",
-    "assetLoaded": "Tillgång laddad"
+    "assetLoaded": "Tillgång laddad",
+    "changingSeason": "Byter årstid\u2026"
   },
   "seat": {
     "section": "Sektion",

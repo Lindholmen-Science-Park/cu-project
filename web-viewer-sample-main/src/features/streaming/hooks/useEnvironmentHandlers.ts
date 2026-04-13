@@ -1,12 +1,15 @@
 import { useState, useCallback, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { sendMessage, TRAFFIC_SLIDER_DEBOUNCE_MS } from '../messaging';
 import type { CameraDataStats, CameraDepthStatus } from '../types';
 import { CameraType, PhysicsState, ControlMode } from '../types';
 import { WeatherData } from '../../dev/environment/WeatherService';
 import type { WeatherOption, SeasonOption } from '../../cu/types';
 import { DEFAULT_TIME_OF_DAY_MINUTES } from '../../cu/constants';
+import { beginViewTransition } from '../viewTransition';
 
 export function useEnvironmentHandlers(streamReady: boolean) {
+    const { t } = useTranslation();
     const [currentCamera, setCurrentCamera] = useState<CameraType>('bird_eye');
     const [currentPhysics, setCurrentPhysics] = useState<PhysicsState>('disabled');
     const [showWeather, setShowWeather] = useState(false);
@@ -129,9 +132,14 @@ export function useEnvironmentHandlers(streamReady: boolean) {
 
     const applySeason = useCallback((s: SeasonOption) => {
         setSeason(s);
-        sendMessage('seasonChangeRequest', { season: s });
-        sendMessage('skyControlRequest', { dayOfYear: SEASON_DAY[s] });
-    }, []);
+        beginViewTransition({
+            message: t('loading.changingSeason'),
+            onFadeOutComplete: () => {
+                sendMessage('seasonChangeRequest', { season: s });
+                sendMessage('skyControlRequest', { dayOfYear: SEASON_DAY[s] });
+            },
+        });
+    }, [t]);
 
     const applyTimeOfDay = useCallback((mins: number) => {
         setTimeOfDayMinutes(mins);

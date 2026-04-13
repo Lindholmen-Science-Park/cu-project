@@ -8,7 +8,8 @@ Texture layout (4096x4096 RGBA):
   Left half  (x < 2048)  — bark / trunk  (keep untouched)
   Right half (x >= 2048) — leaf branch sprites on transparent bg
 
-Fall  → hue-shift leaf pixels toward orange/red
+Spring → same green as summer but with partial leaf removal (budding)
+Fall   → per-block color mix (yellow/orange/green) + partial leaf removal
 Winter → zero the alpha on leaf region so leaves disappear
 
 Usage:
@@ -22,8 +23,6 @@ import numpy as np
 from PIL import Image
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-# SCRIPT_DIR = .../source/data/Assets/Tools/
-# Go up two levels to reach .../source/data/
 DATA_DIR = os.path.normpath(os.path.join(SCRIPT_DIR, "..", ".."))
 NUCLEUS_ASSETS = os.path.join(
     DATA_DIR, "nucleus", "city_tiles", "References", "Assets"
@@ -33,6 +32,13 @@ OUT_DIR = os.path.join(NUCLEUS_ASSETS, "seasonal_textures")
 TEX_NAME_IN_USDZ = "SubUSDs/textures/Maple_Red_Field_Color_dark.png"
 
 SPLIT_X = 2048  # left = bark, right = leaves
+FALL_LEAF_REMOVE_FRACTION = 0.25
+FALL_LEAF_SEED = 42
+BLOCK_SIZE = 64  # spatial grid block size in pixels
+
+FALL_COLOR_GREEN = 0.10
+FALL_COLOR_ORANGE = 0.10
+FALL_COLOR_YELLOW = 0.80
 
 
 def extract_texture() -> np.ndarray:
@@ -48,35 +54,132 @@ def extract_texture() -> np.ndarray:
     return np.array(img.convert("RGBA"))
 
 
+def _apply_yellow(r, g, b):
+    """Golden yellow — warm, high green retention."""
+    return (
+        np.clip(r * 1.15 + 30, 0, 255),
+        np.clip(g * 0.90 + 5, 0, 255),
+        np.clip(b * 0.25, 0, 255),
+    )
+
+def _apply_orange(r, g, b):
+    """Deep orange/red — the original autumn palette."""
+    return (
+        np.clip(r * 1.25 + 20, 0, 255),
+        np.clip(g * 0.55 - 5, 0, 255),
+        np.clip(b * 0.30, 0, 255),
+    )
+
+
+SPRING_LEAF_REMOVE_FRACTION = FALL_LEAF_REMOVE_FRACTION
+SPRING_LEAF_SEED = 7
+
+
+def _leaf_block_coords(right: np.ndarray) -> list[tuple[int, int, int, int]]:
+    """Return (y0, y1, x0, x1) for every BLOCK_SIZE block with opaque pixels."""
+    h, w = right.shape[:2]
+    coords = []
+    for br in range((h + BLOCK_SIZE - 1) // BLOCK_SIZE):
+        for bc in range((w + BLOCK_SIZE - 1) // BLOCK_SIZE):
+            y0, y1 = br * BLOCK_SIZE, min((br + 1) * BLOCK_SIZE, h)
+            x0, x1 = bc * BLOCK_SIZE, min((bc + 1) * BLOCK_SIZE, w)
+            if np.any(right[y0:y1, x0:x1, 3] > 0):
+                coords.append((y0, y1, x0, x1))
+    return coords
+
+
+def make_spring(arr: np.ndarray) -> np.ndarray:
+    """Original green colour with the same block-grid leaf removal as fall."""
+    out = arr.copy()
+    right = out[:, SPLIT_X:]
+
+    rng = np.random.default_rng(SPRING_LEAF_SEED)
+    coords = _leaf_block_coords(right)
+    rolls = rng.random(len(coords))
+
+    removed = 0
+    for i, (y0, y1, x0, x1) in enumerate(coords):
+        if rolls[i] < SPRING_LEAF_REMOVE_FRACTION:
+            blk = right[y0:y1, x0:x1]
+            blk[blk[:, :, 3] > 0] = 0
+            removed += 1
+
+    print(f"  Blocks: {len(coords)} with leaves — {removed} removed")
+
+    transparent = right[:, :, 3] == 0
+    right[transparent, :3] = 0
+
+    out[:, SPLIT_X:] = right
+    return out
+
+
 def make_fall(arr: np.ndarray) -> np.ndarray:
     """
-    Hue-shift the leaf region to autumn orange / red.
-    Only touches pixels on the right half that have alpha > 0.
+    Block-grid autumn treatment: divide the leaf region into BLOCK_SIZE x BLOCK_SIZE
+    blocks. Each block with opaque pixels is randomly assigned a role:
+    remove (25%), green (7.5%), orange (7.5%), or yellow (60%).
     """
     out = arr.copy()
     right = out[:, SPLIT_X:]
-    alpha = right[:, :, 3]
-    mask = alpha > 0
+    h, w = right.shape[:2]
 
-    rgb_region = right[:, :, :3].astype(np.float32)
-    r, g, b = rgb_region[:, :, 0], rgb_region[:, :, 1], rgb_region[:, :, 2]
+    rgb_f = right[:, :, :3].astype(np.float32)
+    r, g, b = rgb_f[:, :, 0], rgb_f[:, :, 1], rgb_f[:, :, 2]
+    yr, yg, yb = _apply_yellow(r, g, b)
+    orr, og, ob = _apply_orange(r, g, b)
 
-    r_new = np.clip(r * 1.25 + 20, 0, 255)
-    g_new = np.clip(g * 0.65 - 5, 0, 255)
-    b_new = np.clip(b * 0.45, 0, 255)
+    rng = np.random.default_rng(FALL_LEAF_SEED)
+    block_coords = _leaf_block_coords(right)
+    leaf_blocks = len(block_coords)
 
-    right[:, :, 0] = np.where(mask, r_new, right[:, :, 0]).astype(np.uint8)
-    right[:, :, 1] = np.where(mask, g_new, right[:, :, 1]).astype(np.uint8)
-    right[:, :, 2] = np.where(mask, b_new, right[:, :, 2]).astype(np.uint8)
+    stats = {'remove': 0, 'green': 0, 'orange': 0, 'yellow': 0}
+
+    rolls = rng.random(leaf_blocks)
+    remove_thresh = FALL_LEAF_REMOVE_FRACTION
+    keep_frac = 1.0 - FALL_LEAF_REMOVE_FRACTION
+    green_thresh = remove_thresh + keep_frac * FALL_COLOR_GREEN
+    orange_thresh = green_thresh + keep_frac * FALL_COLOR_ORANGE
+
+    for i, (y0, y1, x0, x1) in enumerate(block_coords):
+        roll = rolls[i]
+        if roll < remove_thresh:
+            role = 'remove'
+        elif roll < green_thresh:
+            role = 'green'
+        elif roll < orange_thresh:
+            role = 'orange'
+        else:
+            role = 'yellow'
+        stats[role] += 1
+
+        blk = right[y0:y1, x0:x1]
+        opaque = blk[:, :, 3] > 0
+
+        if role == 'remove':
+            blk[opaque] = 0
+        elif role == 'yellow':
+            blk[opaque, 0] = yr[y0:y1, x0:x1][opaque].astype(np.uint8)
+            blk[opaque, 1] = yg[y0:y1, x0:x1][opaque].astype(np.uint8)
+            blk[opaque, 2] = yb[y0:y1, x0:x1][opaque].astype(np.uint8)
+        elif role == 'orange':
+            blk[opaque, 0] = orr[y0:y1, x0:x1][opaque].astype(np.uint8)
+            blk[opaque, 1] = og[y0:y1, x0:x1][opaque].astype(np.uint8)
+            blk[opaque, 2] = ob[y0:y1, x0:x1][opaque].astype(np.uint8)
+
+    print(f"  Blocks: {leaf_blocks} with leaves — {stats['remove']} removed, "
+          f"{stats['green']} green, {stats['yellow']} yellow, {stats['orange']} orange")
+
+    transparent = right[:, :, 3] == 0
+    right[transparent, :3] = 0
 
     out[:, SPLIT_X:] = right
     return out
 
 
 def make_winter(arr: np.ndarray) -> np.ndarray:
-    """Zero the alpha on the right half so leaf geometry disappears."""
+    """Zero all RGBA on the right half so leaf geometry disappears cleanly at all mip levels."""
     out = arr.copy()
-    out[:, SPLIT_X:, 3] = 0
+    out[:, SPLIT_X:, :] = 0
     return out
 
 
@@ -93,6 +196,10 @@ def main():
     print("Extracting texture from USDZ …")
     original = extract_texture()
     print(f"  Shape: {original.shape}, dtype: {original.dtype}")
+
+    print("Generating spring variant …")
+    spring = make_spring(original)
+    save(spring, "Maple_Red_Field_Color_dark_spring.png")
 
     print("Generating fall variant …")
     fall = make_fall(original)

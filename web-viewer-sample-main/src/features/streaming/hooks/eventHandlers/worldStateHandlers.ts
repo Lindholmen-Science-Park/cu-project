@@ -1,5 +1,6 @@
 import type { EventStateSetters } from './types';
 import type { WeatherOption, SeasonOption } from '../../../cu/types';
+import { notifyViewTransitionKitReady } from '../../viewTransition';
 
 const PRESET_TO_WEATHER: Record<string, WeatherOption> = {
     partlyCloudy: 'sun',
@@ -22,6 +23,14 @@ function dayOfYearToSeason(day: number): SeasonOption {
 }
 
 export function handleWorldStateEvents(event: any, s: EventStateSetters): boolean {
+    if (event.event_type === 'seasonChangeStarted') {
+        return true;
+    }
+    if (event.event_type === 'seasonChangeCompleted') {
+        notifyViewTransitionKitReady();
+        return true;
+    }
+
     if (event.event_type !== 'worldStateSync') return false;
 
     const p = event.payload ?? {};

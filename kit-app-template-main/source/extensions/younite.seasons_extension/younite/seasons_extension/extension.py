@@ -7,7 +7,7 @@ _VALID_SEASONS = ("summer", "spring", "fall", "autumn", "winter")
 
 _SEASON_TO_TEXTURE = {
     "summer": "summer",
-    "spring": "summer",
+    "spring": "spring",
     "fall": "fall",
     "autumn": "fall",
     "winter": "winter",
@@ -18,6 +18,7 @@ _SEASONAL_TEXTURES_DIR = os.path.join(
 )
 
 _TEXTURE_FILES = {
+    "spring": "Maple_Red_Field_Color_dark_spring.png",
     "fall": "Maple_Red_Field_Color_dark_fall.png",
     "winter": "Maple_Red_Field_Color_dark_winter.png",
 }
@@ -25,6 +26,8 @@ _TEXTURE_FILES = {
 _TREE_SHADER_SUFFIX = (
     "VEG_10500_Traed_genericTree/_materials/Tree_material/Image_Texture"
 )
+
+_SETTLE_FRAMES = 3
 
 
 class SeasonsExtension(omni.ext.IExt):
@@ -63,7 +66,11 @@ class SeasonsExtension(omni.ext.IExt):
             from younite.messaging_core_extension.message_utils import (
                 register_outbound_events,
             )
-            register_outbound_events(["seasonStatus"])
+            register_outbound_events([
+                "seasonStatus",
+                "seasonChangeStarted",
+                "seasonChangeCompleted",
+            ])
 
             print("[seasons] extension started")
         except Exception as exc:
@@ -81,7 +88,6 @@ class SeasonsExtension(omni.ext.IExt):
         try:
             from younite.messaging_core_extension.message_utils import (
                 normalize_event_payload,
-                dispatch_to_events2,
             )
 
             raw = getattr(event, "payload", None)
@@ -93,17 +99,18 @@ class SeasonsExtension(omni.ext.IExt):
                 print(f"[seasons] unknown season '{season}', ignoring")
                 return
 
-            texture_season = _SEASON_TO_TEXTURE[season]
-            self._apply_season(texture_season)
-            self._current_season = season
-            dispatch_to_events2("seasonStatus", {"season": season})
+            import asyncio
+            asyncio.ensure_future(self._apply_season_async(season))
         except Exception as exc:
             print(f"[seasons] error handling season change: {exc}")
 
     # ------------------------------------------------------------------
 
-    def _apply_season(self, season: str):
+    async def _apply_season_async(self, season: str):
+        """Batched, async season swap with frame gap for Hydra to settle."""
+        from younite.messaging_core_extension.message_utils import dispatch_to_events2
         import omni.usd
+        import omni.kit.app as kit_app
         from pxr import Usd, Sdf
 
         ctx = omni.usd.get_context()
@@ -119,31 +126,48 @@ class SeasonsExtension(omni.ext.IExt):
             print("[seasons] no tree shaders found in stage")
             return
 
-        session_layer = stage.GetSessionLayer()
+        texture_season = _SEASON_TO_TEXTURE[season]
 
-        if season == "summer":
-            with Usd.EditContext(stage, session_layer):
-                for prim_path in self._shader_paths:
-                    prim = stage.GetPrimAtPath(prim_path)
-                    if prim:
-                        attr = prim.GetAttribute("inputs:file")
-                        if attr:
-                            attr.Clear()
-            print(f"[seasons] applied summer (cleared overrides on {len(self._shader_paths)} shaders)")
-        else:
-            tex_path = self._resolve_texture_path(stage, season)
+        if texture_season != "summer":
+            tex_path = self._resolve_texture_path(stage, texture_season)
             if not tex_path:
-                print(f"[seasons] could not resolve texture path for '{season}'")
+                print(f"[seasons] could not resolve texture path for '{texture_season}'")
                 return
 
-            with Usd.EditContext(stage, session_layer):
-                for prim_path in self._shader_paths:
-                    prim = stage.GetPrimAtPath(prim_path)
-                    if prim:
+        dispatch_to_events2("seasonChangeStarted", {"season": season})
+        app = kit_app.get_app()
+
+        try:
+            session_layer = stage.GetSessionLayer()
+
+            with Sdf.ChangeBlock():
+                with Usd.EditContext(stage, session_layer):
+                    for prim_path in self._shader_paths:
+                        prim = stage.GetPrimAtPath(prim_path)
+                        if not prim:
+                            continue
                         attr = prim.GetAttribute("inputs:file")
-                        if attr:
+                        if not attr:
+                            continue
+                        if texture_season == "summer":
+                            attr.Clear()
+                        else:
                             attr.Set(Sdf.AssetPath(tex_path))
-            print(f"[seasons] applied {season} texture on {len(self._shader_paths)} shaders")
+
+            if texture_season == "summer":
+                print(f"[seasons] applied summer (cleared overrides on {len(self._shader_paths)} shaders)")
+            else:
+                print(f"[seasons] applied {texture_season} texture on {len(self._shader_paths)} shaders")
+
+            for _ in range(_SETTLE_FRAMES):
+                await app.next_update_async()
+
+            self._current_season = season
+            dispatch_to_events2("seasonStatus", {"season": season})
+        except Exception as exc:
+            print(f"[seasons] error during season swap: {exc}")
+        finally:
+            dispatch_to_events2("seasonChangeCompleted", {"season": season})
 
     # ------------------------------------------------------------------
 

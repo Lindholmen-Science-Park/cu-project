@@ -181,7 +181,8 @@
     "waitingForStream": "Waiting for stream to initialize",
     "waitingForStreamBegin": "Waiting for stream to begin",
     "loadingAsset": "Loading Asset...",
-    "assetLoaded": "Asset loaded"
+    "assetLoaded": "Asset loaded",
+    "changingSeason": "Changing season\u2026"
   },
   "seat": {
     "section": "Section",
