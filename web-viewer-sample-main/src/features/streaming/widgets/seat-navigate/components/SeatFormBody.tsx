@@ -59,7 +59,7 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
 }) => {
     const { t } = useTranslation();
     const bodyClass = isCu ? 'cu-seat-panel__body' : 'seat-panel-default__body';
-    const fieldsRowClass = isCu ? 'cu-seat-panel__row' : 'seat-panel-default__row';
+    const fieldsRowClass = 'seat-panel-default__row';
     const fieldWrapClass = isCu ? 'cu-seat-panel__field' : 'seat-panel-default__field';
 
     const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -78,36 +78,88 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
 
     return (
         <div className={bodyClass}>
-            <div className={fieldsRowClass}>
-                <div
-                    className={
-                        isCu
-                            ? `cu-seat-panel__field${seatInputError ? ' cu-seat-panel__field--error' : ''}`
-                            : fieldWrapClass
-                    }
-                >
-                    {isCu ? (
+            {isCu ? (
+                <div className="cu-seat-panel__fields">
+                    <div
+                        className={`cu-seat-panel__field-row${seatInputError ? ' cu-seat-panel__field-row--error' : ''}`}
+                    >
                         <label className="cu-seat-panel__field-label" htmlFor="cu-seat-section">
                             {t('seat.section')}
-                            {seatInputError ? <span className="cu-seat-panel__field-error-mark" aria-hidden="true">!</span> : null}
+                            {seatInputError ? (
+                                <span className="cu-seat-panel__field-error-mark" aria-hidden="true">
+                                    !
+                                </span>
+                            ) : null}
                         </label>
-                    ) : (
-                        <div className="seat-panel-default__field-label">
-                            {t('seat.section')}
+                        <div className="cu-seat-panel__field-control">
+                            <SectionLetterDropdown
+                                value={sectionSelectValue}
+                                displayText={sectionDisplayText}
+                                sectionGlyph={sectionGlyph}
+                                sectionInPresetList={sectionInPresetList}
+                                onChange={onSectionChange}
+                                onKeyDown={handleKeyDown}
+                                disabled={disabled}
+                                error={seatInputError}
+                            />
+                        </div>
+                    </div>
+                    {!isWheelchair && (
+                        <div className="cu-seat-panel__field-row">
+                            <label className="cu-seat-panel__field-label" htmlFor="cu-seat-row">
+                                {t('seat.row')}
+                            </label>
+                            <div className="cu-seat-panel__field-control">
+                                <input
+                                    id="cu-seat-row"
+                                    type="text"
+                                    inputMode="numeric"
+                                    pattern="[0-9]*"
+                                    name="cu-seat-row"
+                                    placeholder={t('seat.rowPlaceholder')}
+                                    value={row}
+                                    onChange={(e) => onRowChange(e.target.value)}
+                                    onKeyDown={handleKeyDown}
+                                    disabled={disabled}
+                                    className="cu-seat-panel__input"
+                                />
+                            </div>
                         </div>
                     )}
-                    {isCu ? (
-                        <SectionLetterDropdown
-                            value={sectionSelectValue}
-                            displayText={sectionDisplayText}
-                            sectionGlyph={sectionGlyph}
-                            sectionInPresetList={sectionInPresetList}
-                            onChange={onSectionChange}
-                            onKeyDown={handleKeyDown}
-                            disabled={disabled}
-                            error={seatInputError}
-                        />
-                    ) : (
+                    <div
+                        className={`cu-seat-panel__field-row${seatInputError ? ' cu-seat-panel__field-row--error' : ''}`}
+                    >
+                        <label className="cu-seat-panel__field-label" htmlFor="cu-seat-number">
+                            {t('seat.seatLabel')}
+                            {seatInputError ? (
+                                <span className="cu-seat-panel__field-error-mark" aria-hidden="true">
+                                    !
+                                </span>
+                            ) : null}
+                        </label>
+                        <div className="cu-seat-panel__field-control">
+                            <input
+                                id="cu-seat-number"
+                                type="text"
+                                inputMode="numeric"
+                                pattern="[0-9]*"
+                                name="cu-seat-number"
+                                placeholder={
+                                    isWheelchair ? t('seat.seatPlaceholderWheelchair') : t('seat.seatPlaceholder')
+                                }
+                                value={seat}
+                                onChange={(e) => onSeatChange(e.target.value)}
+                                onKeyDown={handleKeyDown}
+                                disabled={disabled}
+                                className={`cu-seat-panel__input${seatInputError ? ' cu-seat-panel__input--error' : ''}`}
+                            />
+                        </div>
+                    </div>
+                </div>
+            ) : (
+                <div className={fieldsRowClass}>
+                    <div className={fieldWrapClass}>
+                        <div className="seat-panel-default__field-label">{t('seat.section')}</div>
                         <input
                             type="text"
                             inputMode="text"
@@ -125,50 +177,41 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                             disabled={disabled}
                             className="seat-panel-default__input"
                         />
-                    )}
-                </div>
-                {!isWheelchair && (
-                    <div className={fieldWrapClass}>
-                        <div className={isCu ? 'cu-seat-panel__field-label' : 'seat-panel-default__field-label'}>
-                            {t('seat.row')}
+                    </div>
+                    {!isWheelchair && (
+                        <div className={fieldWrapClass}>
+                            <div className="seat-panel-default__field-label">{t('seat.row')}</div>
+                            <input
+                                type="text"
+                                inputMode="numeric"
+                                pattern="[0-9]*"
+                                placeholder={t('seat.rowPlaceholder')}
+                                value={row}
+                                onChange={(e) => onRowChange(e.target.value)}
+                                onKeyDown={handleKeyDown}
+                                disabled={disabled}
+                                className="seat-panel-default__input"
+                            />
                         </div>
+                    )}
+                    <div className={fieldWrapClass}>
+                        <div className="seat-panel-default__field-label">{t('seat.seatLabel')}</div>
                         <input
                             type="text"
                             inputMode="numeric"
                             pattern="[0-9]*"
-                            placeholder={t('seat.rowPlaceholder')}
-                            value={row}
-                            onChange={(e) => onRowChange(e.target.value)}
+                            placeholder={
+                                isWheelchair ? t('seat.seatPlaceholderWheelchair') : t('seat.seatPlaceholder')
+                            }
+                            value={seat}
+                            onChange={(e) => onSeatChange(e.target.value)}
                             onKeyDown={handleKeyDown}
                             disabled={disabled}
-                            className={isCu ? 'cu-seat-panel__input' : 'seat-panel-default__input'}
+                            className="seat-panel-default__input"
                         />
                     </div>
-                )}
-                <div
-                    className={
-                        isCu
-                            ? `cu-seat-panel__field${seatInputError ? ' cu-seat-panel__field--error' : ''}`
-                            : fieldWrapClass
-                    }
-                >
-                    <div className={isCu ? 'cu-seat-panel__field-label' : 'seat-panel-default__field-label'}>
-                        {t('seat.seatLabel')}
-                        {isCu && seatInputError ? <span className="cu-seat-panel__field-error-mark" aria-hidden="true">!</span> : null}
-                    </div>
-                    <input
-                        type="text"
-                        inputMode="numeric"
-                        pattern="[0-9]*"
-                        placeholder={isWheelchair ? t('seat.seatPlaceholderWheelchair') : t('seat.seatPlaceholder')}
-                        value={seat}
-                        onChange={(e) => onSeatChange(e.target.value)}
-                        onKeyDown={handleKeyDown}
-                        disabled={disabled}
-                        className={isCu ? `cu-seat-panel__input${seatInputError ? ' cu-seat-panel__input--error' : ''}` : 'seat-panel-default__input'}
-                    />
                 </div>
-            </div>
+            )}
 
             {isCu && activeSeatRouteId && activeSeatRouteId.includes(':') && (
                 <div className="cu-seat-panel__status cu-seat-panel__status--error cu-seat-panel__status--inline">

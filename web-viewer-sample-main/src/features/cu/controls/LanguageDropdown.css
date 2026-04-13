@@ -356,3 +356,10 @@
     color: var(--Off-white, #f6f6f6);
     border-color: rgba(84, 33, 204, 0.5);
 }
+
+/* Seat sheet: do not use generic open-anchor tint / transparent trigger (SeatNavigateWidget.css owns fills) */
+.cu-seat-panel__section-lang-dropdown .cu-lang-dropdown-anchor--open {
+    background: transparent !important;
+    filter: none !important;
+    box-shadow: none !important;
+}
