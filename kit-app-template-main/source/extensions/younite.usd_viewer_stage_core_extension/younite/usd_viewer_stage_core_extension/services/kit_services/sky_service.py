@@ -22,11 +22,12 @@ WEATHER_PRESETS = {
 def apply_sky_control(raw_payload):
     """Apply sky/environment controls to the current USD stage.
 
-    Kept as a Kit-facing service because it mutates the live USD stage and is driven
-    via messaging events (skyControlRequest).
+    Sets Environment-prim properties, shader inputs, AND axis rotations
+    (AxisSHA, AxisDeclination, AxisAzimuth, AxisElevation) to position the
+    DistantLight consistently with the DomeLight sky texture.
 
     Returns:
-        "ok" if environment and DistantLight were found and time-of-day/sun direction applied.
+        "ok" if environment and DistantLight were found and time-of-day applied.
         "no_env" if /World/Environment was missing.
         "no_light" if Environment existed but DistantLight was not found.
     """
@@ -46,7 +47,6 @@ def apply_sky_control(raw_payload):
             print("[sky] No USD stage available for sky control")
             return "no_env"
 
-        # Canonical convention: environment prim is under /World.
         env_prim = stage.GetPrimAtPath("/World/Environment")
 
         if not env_prim or not env_prim.IsValid():
@@ -113,7 +113,7 @@ def apply_sky_control(raw_payload):
                     return False
 
             def calculate_solar_angles(time_of_day, day_of_year, latitude=51.426):
-                sha_degrees = 15.0 * (12.0 - time_of_day)
+                sha_degrees = 15.0 * (time_of_day - 12.0)
                 declination_rad = math.radians(360.0 * (284.0 + day_of_year) / 365.0)
                 declination_degrees = 23.45 * math.sin(declination_rad)
 
@@ -190,6 +190,24 @@ def apply_sky_control(raw_payload):
             if recalculate_sun:
                 solar_angles = calculate_solar_angles(time_of_day, day_of_year, latitude)
 
+            def _set_axis_rotation(axis_prim, component, value):
+                """Set one component (0=X, 1=Y, 2=Z in rotateZYX vec) on an axis prim."""
+                if not axis_prim:
+                    return
+                rot_attr = axis_prim.GetAttribute("xformOp:rotateZYX")
+                if rot_attr:
+                    cur = rot_attr.Get()
+                    vals = list(cur) if cur else [0.0, 0.0, 0.0]
+                    vals[component] = value
+                    rot_attr.Set(Gf.Vec3d(*vals))
+                else:
+                    xf = UsdGeom.Xformable(axis_prim)
+                    op = xf.AddRotateZYXOp()
+                    if op:
+                        vals = [0.0, 0.0, 0.0]
+                        vals[component] = value
+                        op.Set(Gf.Vec3d(*vals))
+
             if "timeOfDay" in payload:
                 time_of_day = _to_float(payload["timeOfDay"], time_of_day)
                 if env_prim:
@@ -198,65 +216,16 @@ def apply_sky_control(raw_payload):
                     set_attribute(sky_shader_prim, "inputs:TimeOfDay", time_of_day, float)
                     if recalculate_sun and solar_angles:
                         set_attribute(sky_shader_prim, "inputs:SHA", solar_angles["sha"], float)
+                        set_attribute(sky_shader_prim, "inputs:Elevation", solar_angles["elevation"], float)
+                        set_attribute(sky_shader_prim, "inputs:Azimuth", solar_angles["azimuth"], float)
 
-                if recalculate_sun and solar_angles and axis_sha_prim:
-                    sha_rotation_x = 180.0 - solar_angles["sha"]
-                    rot_attr = axis_sha_prim.GetAttribute("xformOp:rotateZYX")
-                    if rot_attr:
-                        current_rot = rot_attr.Get()
-                        new_rot = Gf.Vec3d(
-                            sha_rotation_x,
-                            current_rot[1] if current_rot else 0.0,
-                            current_rot[2] if current_rot else 0.0,
-                        )
-                        rot_attr.Set(new_rot)
-                    else:
-                        xformable = UsdGeom.Xformable(axis_sha_prim)
-                        op = xformable.AddRotateZYXOp()
-                        if op:
-                            op.Set(Gf.Vec3d(sha_rotation_x, 0.0, 0.0))
-
-                if recalculate_sun and solar_angles and axis_azimuth_prim:
-                    azimuth_rotation_y = solar_angles["azimuth"]
-                    rot_attr = axis_azimuth_prim.GetAttribute("xformOp:rotateZYX")
-                    if rot_attr:
-                        current_rot = rot_attr.Get()
-                        new_rot = Gf.Vec3d(
-                            current_rot[0] if current_rot else 0.0,
-                            azimuth_rotation_y,
-                            current_rot[2] if current_rot else 0.0,
-                        )
-                        rot_attr.Set(new_rot)
-                    else:
-                        xformable = UsdGeom.Xformable(axis_azimuth_prim)
-                        op = xformable.AddRotateZYXOp()
-                        if op:
-                            op.Set(Gf.Vec3d(0.0, azimuth_rotation_y, 0.0))
-
-                if recalculate_sun and solar_angles and axis_elevation_prim and sky_shader_prim:
-                    set_attribute(sky_shader_prim, "inputs:Elevation", solar_angles["elevation"], float)
-                    elevation_rotation_z = solar_angles["elevation"]
-                    rot_attr = axis_elevation_prim.GetAttribute("xformOp:rotateZYX")
-                    if rot_attr:
-                        current_rot = rot_attr.Get()
-                        new_rot = Gf.Vec3d(
-                            current_rot[0] if current_rot else 0.0,
-                            current_rot[1] if current_rot else 0.0,
-                            elevation_rotation_z,
-                        )
-                        rot_attr.Set(new_rot)
-                    else:
-                        xformable = UsdGeom.Xformable(axis_elevation_prim)
-                        op = xformable.AddRotateZYXOp()
-                        if op:
-                            op.Set(Gf.Vec3d(0.0, 0.0, elevation_rotation_z))
-
-                if recalculate_sun and solar_angles and sky_shader_prim:
-                    set_attribute(sky_shader_prim, "inputs:Azimuth", solar_angles["azimuth"], float)
+                if recalculate_sun and solar_angles:
+                    _set_axis_rotation(axis_sha_prim, 0, 180.0 - solar_angles["sha"])
+                    _set_axis_rotation(axis_azimuth_prim, 1, solar_angles["azimuth"])
+                    _set_axis_rotation(axis_elevation_prim, 2, solar_angles["elevation"])
 
             if "cloudCoverage" in payload:
                 raw_coverage = _to_float(payload["cloudCoverage"], 0.5)
-                # Frontend sends 0-1; Composer/RTX uses -0.5 to 0.5
                 cloud_coverage = raw_coverage - 0.5
                 if env_prim:
                     set_attribute(env_prim, "weather:cloud_coverage", cloud_coverage, float)
@@ -269,22 +238,7 @@ def apply_sky_control(raw_payload):
                     set_attribute(sky_shader_prim, "inputs:DayOfYear", day_of_year, float)
                 if recalculate_sun:
                     solar_angles = calculate_solar_angles(time_of_day, day_of_year, latitude)
-                    if axis_declination_prim:
-                        declination_rotation_z = solar_angles["declination"]
-                        rot_attr = axis_declination_prim.GetAttribute("xformOp:rotateZYX")
-                        if rot_attr:
-                            current_rot = rot_attr.Get()
-                            new_rot = Gf.Vec3d(
-                                current_rot[0] if current_rot else 0.0,
-                                current_rot[1] if current_rot else 0.0,
-                                declination_rotation_z,
-                            )
-                            rot_attr.Set(new_rot)
-                        else:
-                            xformable = UsdGeom.Xformable(axis_declination_prim)
-                            op = xformable.AddRotateZYXOp()
-                            if op:
-                                op.Set(Gf.Vec3d(0.0, 0.0, declination_rotation_z))
+                    _set_axis_rotation(axis_declination_prim, 2, solar_angles["declination"])
                     if sky_shader_prim:
                         set_attribute(sky_shader_prim, "inputs:Declination", solar_angles["declination"], float)
                         set_attribute(sky_shader_prim, "inputs:Elevation", solar_angles["elevation"], float)
@@ -297,50 +251,10 @@ def apply_sky_control(raw_payload):
                 if sky_shader_prim:
                     set_attribute(sky_shader_prim, "inputs:Latitude", latitude, float)
                 solar_angles = calculate_solar_angles(time_of_day, day_of_year, latitude)
-                if axis_sha_prim:
-                    sha_rotation_x = 180.0 - solar_angles["sha"]
-                    rot_attr = axis_sha_prim.GetAttribute("xformOp:rotateZYX")
-                    if rot_attr:
-                        current_rot = rot_attr.Get()
-                        new_rot = Gf.Vec3d(
-                            sha_rotation_x,
-                            current_rot[1] if current_rot else 0.0,
-                            current_rot[2] if current_rot else 0.0,
-                        )
-                        rot_attr.Set(new_rot)
-                if axis_declination_prim:
-                    declination_rotation_z = solar_angles["declination"]
-                    rot_attr = axis_declination_prim.GetAttribute("xformOp:rotateZYX")
-                    if rot_attr:
-                        current_rot = rot_attr.Get()
-                        new_rot = Gf.Vec3d(
-                            current_rot[0] if current_rot else 0.0,
-                            current_rot[1] if current_rot else 0.0,
-                            declination_rotation_z,
-                        )
-                        rot_attr.Set(new_rot)
-                if axis_azimuth_prim:
-                    azimuth_rotation_y = solar_angles["azimuth"]
-                    rot_attr = axis_azimuth_prim.GetAttribute("xformOp:rotateZYX")
-                    if rot_attr:
-                        current_rot = rot_attr.Get()
-                        new_rot = Gf.Vec3d(
-                            current_rot[0] if current_rot else 0.0,
-                            azimuth_rotation_y,
-                            current_rot[2] if current_rot else 0.0,
-                        )
-                        rot_attr.Set(new_rot)
-                if axis_elevation_prim:
-                    elevation_rotation_z = solar_angles["elevation"]
-                    rot_attr = axis_elevation_prim.GetAttribute("xformOp:rotateZYX")
-                    if rot_attr:
-                        current_rot = rot_attr.Get()
-                        new_rot = Gf.Vec3d(
-                            current_rot[0] if current_rot else 0.0,
-                            current_rot[1] if current_rot else 0.0,
-                            elevation_rotation_z,
-                        )
-                        rot_attr.Set(new_rot)
+                _set_axis_rotation(axis_sha_prim, 0, 180.0 - solar_angles["sha"])
+                _set_axis_rotation(axis_declination_prim, 2, solar_angles["declination"])
+                _set_axis_rotation(axis_azimuth_prim, 1, solar_angles["azimuth"])
+                _set_axis_rotation(axis_elevation_prim, 2, solar_angles["elevation"])
                 if sky_shader_prim:
                     set_attribute(sky_shader_prim, "inputs:SHA", solar_angles["sha"], float)
                     set_attribute(sky_shader_prim, "inputs:Declination", solar_angles["declination"], float)
@@ -411,7 +325,6 @@ def apply_sky_control(raw_payload):
                 else:
                     print(f"[sky] Unknown weather preset: {preset_key}")
 
-            # When no preset was applied, enforce minimum light intensities
             if "weatherPreset" not in payload:
                 MIN_DOME_INTENSITY = 0.5
                 MIN_DISTANT_INTENSITY = 3000.0
@@ -449,7 +362,7 @@ def apply_sky_control(raw_payload):
 
         if not distant_light_prim:
             return "no_light"
-        print("[sky] Sky control applied (time-of-day + minimum light intensities)")
+        print("[sky] Sky control applied")
         return "ok"
 
     except Exception as e:

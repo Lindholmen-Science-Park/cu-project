@@ -86,6 +86,7 @@ class SeasonsExtension(omni.ext.IExt):
         try:
             from younite.messaging_core_extension.message_utils import (
                 normalize_event_payload,
+                dispatch_to_events2,
             )
 
             raw = getattr(event, "payload", None)
@@ -101,6 +102,10 @@ class SeasonsExtension(omni.ext.IExt):
             asyncio.ensure_future(self._apply_season_async(season))
         except Exception as exc:
             print(f"[seasons] error handling season change: {exc}")
+            try:
+                dispatch_to_events2("seasonChangeCompleted", {})
+            except Exception:
+                pass
 
     # ------------------------------------------------------------------
 
@@ -111,34 +116,32 @@ class SeasonsExtension(omni.ext.IExt):
         import omni.kit.app as kit_app
         from pxr import Usd, Sdf
 
-        ctx = omni.usd.get_context()
-        stage = ctx.get_stage()
-        if not stage:
-            print("[seasons] no stage available")
-            return
-
-        if self._shader_paths is None:
-            self._discover_tree_shaders(stage)
-
-        if not self._shader_paths:
-            print("[seasons] no tree shaders found in stage")
-            return
-
-        texture_season = _SEASON_TO_TEXTURE[season]
-        tex_path = None
-
-        if texture_season != "summer":
-            tex_path = self._resolve_texture_path(stage, texture_season)
-            if not tex_path:
-                print(f"[seasons] texture missing for '{texture_season}' — keeping current appearance")
-                dispatch_to_events2("seasonChangeStarted", {"season": season})
-                dispatch_to_events2("seasonChangeCompleted", {"season": season})
+        try:
+            ctx = omni.usd.get_context()
+            stage = ctx.get_stage()
+            if not stage:
+                print("[seasons] no stage available")
                 return
 
-        dispatch_to_events2("seasonChangeStarted", {"season": season})
-        app = kit_app.get_app()
+            if self._shader_paths is None:
+                self._discover_tree_shaders(stage)
 
-        try:
+            if not self._shader_paths:
+                print("[seasons] no tree shaders found in stage")
+                return
+
+            texture_season = _SEASON_TO_TEXTURE[season]
+            tex_path = None
+
+            if texture_season != "summer":
+                tex_path = self._resolve_texture_path(stage, texture_season)
+                if not tex_path:
+                    print(f"[seasons] texture missing for '{texture_season}' — keeping current appearance")
+                    return
+
+            dispatch_to_events2("seasonChangeStarted", {"season": season})
+            app = kit_app.get_app()
+
             session_layer = stage.GetSessionLayer()
 
             with Sdf.ChangeBlock():

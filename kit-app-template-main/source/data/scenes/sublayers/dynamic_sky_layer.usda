@@ -28,7 +28,7 @@ over "World"
 
                 over "AxisLatitude"
                 {
-                    double3 xformOp:rotateZYX = (0, 0, 51.426)
+                    double3 xformOp:rotateZYX = (0, 0, 57.7089)
                     float3 xformOp:scale = (1, 1, 1)
                     double3 xformOp:translate = (0, 0, 0)
                     uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZYX", "xformOp:scale"]
@@ -72,9 +72,12 @@ over "World"
                 }
             }
 
-            over "DomeLight"
+            over "DomeLight" (
+                prepend apiSchemas = ["ShadowAPI"]
+            )
             {
-                float inputs:intensity = 0.9
+                float inputs:intensity = 1.5
+                bool inputs:shadow:enable = false
                 float3 xformOp:rotateZYX = (270, 0, 0)
                 float3 xformOp:scale = (1, 1, 1)
                 float3 xformOp:translate = (0, 0, 0)
@@ -93,7 +96,7 @@ over "World"
                         float inputs:DayOfYear = 100
                         float inputs:Declination = 7.9998345
                         float inputs:Elevation = 40.139137
-                        float inputs:Latitude = 51.426
+                        float inputs:Latitude = 57.7089
                         float inputs:Longitude = -0.985
                         float inputs:NorthOrientation = 0
                         float inputs:SHA = 29.793592

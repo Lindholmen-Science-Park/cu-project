@@ -54,7 +54,7 @@ Extensions that create prims at runtime target specific sublayers via helper fun
 | `camera_tracker_layer.usda` | Camera tracker sphere prims |
 | `collider_layer.usda` | PhysX collision geometry |
 | `deactivation_layer.usda` | Deactivated/hidden prims |
-| `dynamic_sky_layer.usda` | DomeLight, sky, environmental lighting |
+| `dynamic_sky_layer.usda` | DomeLight (shadow disabled, intensity 1.5), DistantLight, CumulusLight sky, axis hierarchy for sun positioning |
 | `exit_points_layer.usda` | Exit point Xforms for route-to-exit |
 | `heatmap_layer.usda` | Heatmap visualization prims |
 | `maintenance_bot_layer.usda` | Maintenance bot prims |

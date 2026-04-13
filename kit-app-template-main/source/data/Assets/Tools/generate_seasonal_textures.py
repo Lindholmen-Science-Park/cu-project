@@ -13,8 +13,11 @@ Fall   → per-block color mix (yellow/orange/green) + partial leaf removal
 Winter → zero the alpha on leaf region so leaves disappear
 
 Usage:
+    pip install -r requirements.txt
     python generate_seasonal_textures.py
 """
+
+from __future__ import annotations
 
 import os
 import sys

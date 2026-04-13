@@ -136,10 +136,10 @@ export function useEnvironmentHandlers(streamReady: boolean) {
             message: t('loading.changingSeason'),
             onFadeOutComplete: () => {
                 sendMessage('seasonChangeRequest', { season: s });
-                sendMessage('skyControlRequest', { dayOfYear: SEASON_DAY[s] });
+                sendMessage('skyControlRequest', { dayOfYear: SEASON_DAY[s], timeOfDay: timeOfDayMinutes / 60 });
             },
         });
-    }, [t]);
+    }, [t, timeOfDayMinutes]);
 
     const applyTimeOfDay = useCallback((mins: number) => {
         setTimeOfDayMinutes(mins);
