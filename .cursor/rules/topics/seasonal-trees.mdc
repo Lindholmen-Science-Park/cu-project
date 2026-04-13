@@ -46,7 +46,7 @@ WeatherSeasonPicker (web UI button click)
     → maps UI season to texture season (spring→spring, autumn→fall)
     → dispatches seasonChangeStarted
     → overrides inputs:file on all tree shader prims (session layer, batched in Sdf.ChangeBlock)
-    → waits _SETTLE_FRAMES for Hydra to settle
+    → waits _SETTLE_FRAMES (15) for Hydra to load textures + re-render
     → dispatches seasonStatus { season: s }
     → dispatches seasonChangeCompleted
   → worldStateHandlers.ts receives seasonChangeCompleted
@@ -72,7 +72,9 @@ The extension lazily scans the composed stage on first request, matching prims e
 | File | Role |
 |------|------|
 | `data/Assets/Tools/generate_seasonal_textures.py` | One-time offline script (git-tracked): extracts texture from USDZ, generates spring + fall + winter variants |
-| `data/nucleus/city_tiles/References/Assets/seasonal_textures/` | Output directory for generated PNGs (gitignored, regenerated locally) |
+| `data/Assets/SeasonalTextures/` | Output directory for generated PNGs (gitignored via `*.png`, `.gitkeep` tracked) |
+
+The output directory deliberately lives outside the Nucleus sync tree (`data/nucleus/`). This means a `pullnucleus.bat` run — even a full clean + re-pull — will never destroy the generated textures. The source USDZ is still read from `data/nucleus/` (where it belongs as Nucleus-synced content).
 
 **Setup for new developers**: after running `pullnucleus.bat`, run `python source/data/Assets/Tools/generate_seasonal_textures.py`. Requires `Pillow` and `numpy`.
 
@@ -99,7 +101,7 @@ Key constants in the script:
 
 **Mipmap bleed prevention**: transparent pixels must have all four channels (RGBA) set to zero, not just alpha. Otherwise, at distance the GPU averages coloured-but-transparent texels into visible mip levels, causing "ghost" green hazes around winter/fall trees.
 
-**Missing textures fallback**: if the generated PNGs are absent (script not yet run), the extension logs `[seasons] texture not found … run generate_seasonal_textures.py to create them` and skips the override. Trees remain in their default summer appearance — no crash, no visual glitch.
+**Missing textures fallback**: if the generated PNGs are absent (script not yet run), the extension logs `[seasons] texture missing for '<season>' — keeping current appearance`, dispatches both `seasonChangeStarted` and `seasonChangeCompleted` (so the view transition overlay fades back in immediately), and returns without modifying any shaders. Trees remain in their current appearance — no crash, no stuck overlay.
 
 ### Web frontend
 
@@ -147,7 +149,7 @@ The extension overrides `inputs:file` on each tile's tree `Image_Texture` shader
 
 All overrides are batched in a single `Sdf.ChangeBlock` for performance (one Hydra notice instead of one per shader).
 
-Texture path is resolved from the stage root layer: `<root_layer_dir>/../nucleus/city_tiles/References/Assets/seasonal_textures/<file>.png`.
+Texture path is resolved from the stage root layer: `<root_layer_dir>/../Assets/SeasonalTextures/<file>.png`.
 
 ## Adapting to a different tree prototype
 
@@ -160,6 +162,7 @@ If the tree USDZ file name, texture name, or atlas layout changes, update these 
 | `USDZ_PATH` | `…/VEG_10500_Traed_genericTree.usdz` | Point to the new USDZ file |
 | `TEX_NAME_IN_USDZ` | `SubUSDs/textures/Maple_Red_Field_Color_dark.png` | Path of the texture **inside** the USDZ zip archive (inspect with `zipfile.namelist()`) |
 | `SPLIT_X` | `2048` | If the new atlas has a different bark/leaf split boundary |
+| `OUT_DIR` | `data/Assets/SeasonalTextures` | Directory for generated PNGs (outside Nucleus sync tree) |
 | Output filenames in `main()` | `Maple_Red_Field_Color_dark_*.png` | Must match `_TEXTURE_FILES` in the extension |
 
 ### In `extension.py`

@@ -13,9 +13,7 @@ _SEASON_TO_TEXTURE = {
     "winter": "winter",
 }
 
-_SEASONAL_TEXTURES_DIR = os.path.join(
-    "nucleus", "city_tiles", "References", "Assets", "seasonal_textures"
-)
+_SEASONAL_TEXTURES_DIR = os.path.join("Assets", "SeasonalTextures")
 
 _TEXTURE_FILES = {
     "spring": "Maple_Red_Field_Color_dark_spring.png",
@@ -27,7 +25,7 @@ _TREE_SHADER_SUFFIX = (
     "VEG_10500_Traed_genericTree/_materials/Tree_material/Image_Texture"
 )
 
-_SETTLE_FRAMES = 3
+_SETTLE_FRAMES = 15
 
 
 class SeasonsExtension(omni.ext.IExt):
@@ -127,11 +125,14 @@ class SeasonsExtension(omni.ext.IExt):
             return
 
         texture_season = _SEASON_TO_TEXTURE[season]
+        tex_path = None
 
         if texture_season != "summer":
             tex_path = self._resolve_texture_path(stage, texture_season)
             if not tex_path:
-                print(f"[seasons] could not resolve texture path for '{texture_season}'")
+                print(f"[seasons] texture missing for '{texture_season}' — keeping current appearance")
+                dispatch_to_events2("seasonChangeStarted", {"season": season})
+                dispatch_to_events2("seasonChangeCompleted", {"season": season})
                 return
 
         dispatch_to_events2("seasonChangeStarted", {"season": season})
@@ -189,7 +190,7 @@ class SeasonsExtension(omni.ext.IExt):
             root_layer = stage.GetRootLayer()
             root_dir = os.path.dirname(root_layer.realPath)
             # root_dir = .../source/data/scenes/
-            # seasonal textures = .../source/data/nucleus/city_tiles/.../seasonal_textures/
+            # seasonal textures = .../source/data/Assets/SeasonalTextures/
             data_dir = os.path.normpath(os.path.join(root_dir, ".."))
             self._seasonal_dir = os.path.normpath(
                 os.path.join(data_dir, _SEASONAL_TEXTURES_DIR)

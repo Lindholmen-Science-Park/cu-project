@@ -28,7 +28,7 @@ NUCLEUS_ASSETS = os.path.join(
     DATA_DIR, "nucleus", "city_tiles", "References", "Assets"
 )
 USDZ_PATH = os.path.join(NUCLEUS_ASSETS, "VEG_10500_Traed_genericTree.usdz")
-OUT_DIR = os.path.join(NUCLEUS_ASSETS, "seasonal_textures")
+OUT_DIR = os.path.join(DATA_DIR, "Assets", "SeasonalTextures")
 TEX_NAME_IN_USDZ = "SubUSDs/textures/Maple_Red_Field_Color_dark.png"
 
 SPLIT_X = 2048  # left = bark, right = leaves
