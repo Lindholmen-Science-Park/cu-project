@@ -30,7 +30,14 @@ const SectionLetterDropdown: React.FC<SectionLetterDropdownProps> = ({
 }) => {
     const [open, setOpen] = useState(false);
     const anchorRef = useRef<HTMLDivElement>(null);
+    const listRef = useRef<HTMLDivElement>(null);
     const { t } = useTranslation();
+
+    useEffect(() => {
+        if (!open) return;
+        const el = listRef.current;
+        if (el) el.scrollTop = 0;
+    }, [open]);
 
     useEffect(() => {
         if (!open) return;
@@ -88,23 +95,12 @@ const SectionLetterDropdown: React.FC<SectionLetterDropdownProps> = ({
                 </button>
                 {open ? (
                     <div
+                        ref={listRef}
                         id={LIST_ID}
                         role="listbox"
                         className="cu-lang-dropdown-list"
                         aria-label={t('seat.section')}
                     >
-                        <button
-                            type="button"
-                            role="option"
-                            aria-selected={value === ''}
-                            className={`cu-lang-dropdown-option${value === '' ? ' cu-lang-dropdown-option--selected' : ''}`}
-                            onClick={() => {
-                                onChange('');
-                                setOpen(false);
-                            }}
-                        >
-                            <span className="cu-lang-dropdown-option-name">{t('seat.sectionSelectPlaceholder')}</span>
-                        </button>
                         {sectionGlyph && !sectionInPresetList ? (
                             <button
                                 type="button"
