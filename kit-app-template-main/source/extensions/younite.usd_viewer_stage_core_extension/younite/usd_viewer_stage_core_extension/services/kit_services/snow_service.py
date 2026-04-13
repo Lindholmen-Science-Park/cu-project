@@ -19,8 +19,11 @@ _winds_x = None
 _winds_z = None
 _hit_floors = None
 _scales = None
+_scales_target = None
 _flutter_phases = None
 _ground_linger = None
+_birth_times = None
+_elapsed = 0.0
 _intensity = 0.0
 _flake_count = 0
 _active = False
@@ -36,8 +39,7 @@ SNOWFLAKE_USD_REL = os.path.join("Assets", "Snowflake", "snowflake.usd")
 # Composed /World bound from authoring file ≈ ±121 units; scale = FLAKE_RADIUS / half_extent.
 SNOWFLAKE_ASSET_HALF_EXTENT = 121.25
 
-VOLUME_HALF_FWD = 360.0
-VOLUME_HALF_SIDE = 460.0
+VOLUME_RADIUS = 1500.0
 VOLUME_HEIGHT = 2000.0
 # Same as old sphere: UsdGeomSphere used GetRadiusAttr(FLAKE_RADIUS).
 FLAKE_RADIUS = 0.78
@@ -46,8 +48,8 @@ SNOWFLAKE_SIZE_SCALE = 2.0
 # Procedural fallback only: star tip radius = FLAKE_RADIUS × this × SNOWFLAKE_SIZE_SCALE.
 SNOWFLAKE_MESH_RADIAL_SCALE = 1.2
 SNOWFLAKE_VALLEY_FRAC = 0.42
-MIN_FLAKE = 700
-MAX_FLAKE = 1800
+MIN_FLAKE = 2500
+MAX_FLAKE = 6000
 MIN_SPEED = 6.0
 MAX_SPEED = 16.0
 WIND_DRIFT = 7.0
@@ -59,7 +61,7 @@ GROUND_LINGER_MAX = 5.0
 FALLBACK_FLOOR_OFFSET = 200.0
 RAYCAST_MAX_DIST = 8000.0
 
-FORWARD_BIAS = 900.0
+RAMP_DURATION = 5.0
 
 
 def _get_stage():
@@ -267,18 +269,22 @@ def _create_procedural_snowflake_prototype(stage):
     UsdShade.MaterialBindingAPI.Apply(mesh.GetPrim()).Bind(UsdShade.Material(mat_prim))
 
 
-def _rand_pos(cx, cy, cz, fwd_x=0.0, fwd_z=1.0):
-    right_x = -fwd_z
-    right_z = fwd_x
-    fwd_off = (random.random() - 0.5) * 2.0 * VOLUME_HALF_FWD
-    side_off = (random.random() - 0.5) * 2.0 * VOLUME_HALF_SIDE
-    x = cx + fwd_x * fwd_off + right_x * side_off
+def _rand_pos(cx, cy, cz):
+    angle = random.random() * math.tau
+    dist = math.sqrt(random.random()) * VOLUME_RADIUS
+    x = cx + math.cos(angle) * dist
     y = cy + random.random() * VOLUME_HEIGHT
-    z = cz + fwd_z * fwd_off + right_z * side_off
+    z = cz + math.sin(angle) * dist
     return (x, y, z)
 
 
-def _create_snow_prims(stage, count, center):
+def _create_snow_prims(stage, count):
+    """Create prototype + instancer on the session layer.
+
+    Positions and scales are written from the already-staggered module-level
+    ``_positions`` / ``_scales`` arrays (set by ``_init_flake_data`` before this
+    call) so the very first rendered frame matches the gentle steady-state.
+    """
     from pxr import Usd, UsdGeom, Sdf, Vt, Gf
 
     session = stage.GetSessionLayer()
@@ -296,18 +302,9 @@ def _create_snow_prims(stage, count, center):
             print("[snow] snowflake.usd not found; using procedural prototype")
             _create_procedural_snowflake_prototype(stage)
 
-        cx, cy, cz = center
-        fwd_x, fwd_z = _get_camera_forward_xz()
-        positions = []
-        scales = []
-        indices = []
-        for _ in range(count):
-            positions.append(Gf.Vec3f(*_rand_pos(cx, cy, cz, fwd_x, fwd_z)))
-            sx = 1.15 + random.random() * 0.45
-            sy = 0.88 + random.random() * 0.28
-            sz = 1.15 + random.random() * 0.45
-            scales.append(Gf.Vec3f(sx, sy, sz))
-            indices.append(0)
+        positions = [Gf.Vec3f(p[0], p[1], p[2]) for p in _positions]
+        scales = [Gf.Vec3f(s[0], s[1], s[2]) for s in _scales]
+        indices = [0] * count
 
         inst = UsdGeom.PointInstancer.Define(stage, INSTANCER_PATH)
         inst.GetPrim().CreateAttribute("primvars:doNotCastShadows", Sdf.ValueTypeNames.Bool).Set(True)
@@ -320,34 +317,50 @@ def _create_snow_prims(stage, count, center):
 
 
 def _init_flake_data(count, center):
-    global _positions, _speeds, _winds_x, _winds_z, _hit_floors, _scales, _flutter_phases, _ground_linger
+    global _positions, _speeds, _winds_x, _winds_z, _hit_floors
+    global _scales, _scales_target, _flutter_phases, _ground_linger
+    global _birth_times, _elapsed
+
     cx, cy, cz = center
-    fwd_x, fwd_z = _get_camera_forward_xz()
     fallback_y = cy - FALLBACK_FLOOR_OFFSET
-    _positions = [list(_rand_pos(cx, cy, cz, fwd_x, fwd_z)) for _ in range(count)]
+    _positions = [list(_rand_pos(cx, cy, cz)) for _ in range(count)]
     _speeds = [MIN_SPEED + random.random() * (MAX_SPEED - MIN_SPEED) for _ in range(count)]
     _winds_x = [(random.random() - 0.5) * WIND_DRIFT for _ in range(count)]
     _winds_z = [(random.random() - 0.5) * WIND_DRIFT for _ in range(count)]
     _hit_floors = [_raycast_floor_y(p[0], p[1], p[2], fallback_y) for p in _positions]
-    _scales = []
+    _scales_target = []
     for _ in range(count):
         sx = 1.15 + random.random() * 0.45
         sy = 0.88 + random.random() * 0.28
         sz = 1.15 + random.random() * 0.45
-        _scales.append([sx, sy, sz])
+        _scales_target.append([sx, sy, sz])
     _flutter_phases = [random.random() * math.tau for _ in range(count)]
     _ground_linger = [0.0] * count
 
+    # Each flake gets a random birth time within [0, RAMP_DURATION].
+    # Before its birth time the flake is invisible (scale 0).
+    _birth_times = [random.random() * RAMP_DURATION for _ in range(count)]
+    _elapsed = 0.0
 
-def _respawn_flake_i(
-    i, biased_cx, biased_cz, top_y, fwd_x, fwd_z, right_x, right_z, fallback_y
-):
+    # All flakes start hidden; _on_update reveals them as _elapsed passes
+    # their birth time.
+    _scales = [[0.0, 0.0, 0.0] for _ in range(count)]
+
+    # Stagger vertical positions so that when a flake is born it is already
+    # at a natural height instead of always starting from the ceiling.
+    for i in range(count):
+        floor_y = _hit_floors[i]
+        top_y = cy + VOLUME_HEIGHT
+        _positions[i][1] = floor_y + random.random() * (top_y - floor_y)
+
+
+def _respawn_flake_i(i, cx, cz, top_y, fallback_y):
     p = _positions[i]
-    fwd_off = (random.random() - 0.5) * 2.0 * VOLUME_HALF_FWD
-    side_off = (random.random() - 0.5) * 2.0 * VOLUME_HALF_SIDE
-    p[0] = biased_cx + fwd_x * fwd_off + right_x * side_off
+    angle = random.random() * math.tau
+    dist = math.sqrt(random.random()) * VOLUME_RADIUS
+    p[0] = cx + math.cos(angle) * dist
     p[1] = top_y + random.random() * 400.0
-    p[2] = biased_cz + fwd_z * fwd_off + right_z * side_off
+    p[2] = cz + math.sin(angle) * dist
     _speeds[i] = MIN_SPEED + random.random() * (MAX_SPEED - MIN_SPEED)
     _winds_x[i] = (random.random() - 0.5) * WIND_DRIFT
     _winds_z[i] = (random.random() - 0.5) * WIND_DRIFT
@@ -355,14 +368,13 @@ def _respawn_flake_i(
     sx = 1.15 + random.random() * 0.45
     sy = 0.88 + random.random() * 0.28
     sz = 1.15 + random.random() * 0.45
-    _scales[i][0] = sx
-    _scales[i][1] = sy
-    _scales[i][2] = sz
+    _scales_target[i] = [sx, sy, sz]
+    _scales[i] = [sx, sy, sz]
     _hit_floors[i] = _raycast_floor_y(p[0], p[1], p[2], fallback_y)
 
 
 def _on_update(_event):
-    global _positions, _winds_x, _winds_z, _flutter_phases
+    global _positions, _winds_x, _winds_z, _flutter_phases, _elapsed
     if not _active or _positions is None or _ground_linger is None:
         return
 
@@ -389,16 +401,21 @@ def _on_update(_event):
             dt = 1.0
             dt_seconds = 1.0 / 60.0
 
-        fwd_x, fwd_z = _get_camera_forward_xz()
-        biased_cx = cx + fwd_x * FORWARD_BIAS
-        biased_cz = cz + fwd_z * FORWARD_BIAS
-        right_x = -fwd_z
-        right_z = fwd_x
+        _elapsed += dt_seconds
+        ramping = _elapsed < RAMP_DURATION
 
         fallback_y = cy - FALLBACK_FLOOR_OFFSET
         top_y = cy + VOLUME_HEIGHT
 
         for i in range(len(_positions)):
+            if ramping and _elapsed < _birth_times[i]:
+                continue
+
+            if _scales[i][0] == 0.0 and _scales[i][1] == 0.0 and _scales[i][2] == 0.0:
+                _scales[i][0] = _scales_target[i][0]
+                _scales[i][1] = _scales_target[i][1]
+                _scales[i][2] = _scales_target[i][2]
+
             p = _positions[i]
             _flutter_phases[i] += dt_seconds * 2.2
 
@@ -407,9 +424,7 @@ def _on_update(_event):
                 p[1] = _hit_floors[i]
                 if _ground_linger[i] <= 0.0:
                     _ground_linger[i] = 0.0
-                    _respawn_flake_i(
-                        i, biased_cx, biased_cz, top_y, fwd_x, fwd_z, right_x, right_z, fallback_y
-                    )
+                    _respawn_flake_i(i, cx, cz, top_y, fallback_y)
                 continue
 
             wx = _winds_x[i] + math.sin(_flutter_phases[i] + i * 0.31) * FLUTTER_STRENGTH * 0.35
@@ -466,11 +481,10 @@ def start_snow(intensity: float):
     _intensity = intensity
     _flake_count = new_count
     px, py, pz = _get_player_pos()
-    fwd_x, fwd_z = _get_camera_forward_xz()
-    center = (px + fwd_x * FORWARD_BIAS, py, pz + fwd_z * FORWARD_BIAS)
+    center = (px, py, pz)
 
-    _instancer_prim = _create_snow_prims(stage, _flake_count, center)
     _init_flake_data(_flake_count, center)
+    _instancer_prim = _create_snow_prims(stage, _flake_count)
     _active = True
 
     try:
@@ -493,7 +507,8 @@ def start_snow(intensity: float):
 
 def stop_snow():
     global _instancer_prim, _update_sub, _positions, _speeds, _winds_x, _winds_z
-    global _hit_floors, _scales, _flutter_phases, _ground_linger, _intensity, _flake_count, _active
+    global _hit_floors, _scales, _scales_target, _flutter_phases, _ground_linger
+    global _birth_times, _elapsed, _intensity, _flake_count, _active
 
     was_active = _active
     _active = False
@@ -535,7 +550,10 @@ def stop_snow():
     _winds_z = None
     _hit_floors = None
     _scales = None
+    _scales_target = None
     _flutter_phases = None
     _ground_linger = None
+    _birth_times = None
+    _elapsed = 0.0
     _intensity = 0.0
     _flake_count = 0
