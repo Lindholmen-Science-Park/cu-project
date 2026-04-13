@@ -76,7 +76,7 @@ The extension lazily scans the composed stage on first request, matching prims e
 
 The output directory deliberately lives outside the Nucleus sync tree (`data/nucleus/`). This means a `pullnucleus.bat` run — even a full clean + re-pull — will never destroy the generated textures. The source USDZ is still read from `data/nucleus/` (where it belongs as Nucleus-synced content).
 
-**Setup for new developers**: after running `pullnucleus.bat`, run `python source/data/Assets/Tools/generate_seasonal_textures.py`. Requires `Pillow` and `numpy`.
+**Setup for new developers**: run `preinstall.bat` (pulls Nucleus content + generates textures automatically). Alternatively, run `pullnucleus.bat` and `runscripts.bat` separately. To regenerate textures only: `runscripts.bat`. Requires `Pillow` and `numpy` (`pip install -r kit-app-template-main/source/data/Assets/Tools/requirements.txt`).
 
 #### Texture generation details
 

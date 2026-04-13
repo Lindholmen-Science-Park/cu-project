@@ -29,7 +29,9 @@ Pulled content (gitignored)
 
 | File | Role |
 |------|------|
-| `pullnucleus.bat` | Entry point — loads `.env` creds, builds Kit, runs `pullnucleus.py` via Kit |
+| `preinstall.bat` | Full setup — checks `.env`, calls `pullnucleus.bat` (skips if no creds), then calls `runscripts.bat` |
+| `pullnucleus.bat` | Nucleus sync only — loads `.env` creds, builds Kit, runs `pullnucleus.py` via Kit |
+| `runscripts.bat` | Post-processing scripts (e.g. seasonal texture generation) — can run standalone |
 | `kit-app-template-main/pullnucleus.py` | Python sync script using `omni.client` (runs inside Kit for API access) |
 | `kit-app-template-main/nucleus_sync.json` | Declarative mapping of remote Nucleus paths → local destinations |
 | `.env` | `NUCLEUS_SERVER`, `NUCLEUS_USERNAME`, `NUCLEUS_PASSWORD` |
@@ -88,9 +90,11 @@ Each rule maps a remote Nucleus path to a local destination:
 
 ## Workflow
 
-1. **Pull**: Run `./pullnucleus` from project root — syncs changed files from Nucleus
-2. **Launch**: Run `./startstream` or `./startcomposer` as normal — uses local files
-3. **Verify**: If pulled content breaks the scene, the old local files were overwritten (no automatic rollback yet)
+1. **First-time setup**: Run `preinstall.bat` — pulls Nucleus content + runs post-processing scripts (e.g. texture generation). Skips Nucleus gracefully if `.env` is missing.
+2. **Refresh content**: Run `pullnucleus.bat` to re-sync from Nucleus, then `runscripts.bat` to regenerate derived assets. Or just `preinstall.bat` again.
+3. **Regenerate only**: Run `runscripts.bat` standalone to re-run post-processing without pulling from Nucleus.
+4. **Launch**: Run `./startstream` or `./startcomposer` as normal — uses local files
+5. **Verify**: If pulled content breaks the scene, the old local files were overwritten (no automatic rollback yet)
 
 ## Adding New Nucleus Sources
 
