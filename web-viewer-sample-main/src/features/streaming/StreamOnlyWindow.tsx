@@ -305,10 +305,43 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
                 routeMeasureEnabled: nav.routeMeasureEnabled,
             };
         }
+        if (appUI.quietStreamOverlayActive) {
+            let displayLabel = t('search.findQuietArea');
+            const qid = nav.activeQuietZoneRouteId;
+            if (qid) {
+                for (let i = 0; i < nav.quietZoneResults.length; i++) {
+                    const r = nav.quietZoneResults[i];
+                    const primPath = typeof r.poiRef === 'string' ? r.poiRef : '';
+                    const key = (r.poiId || primPath || `poi_${i}`) as string;
+                    if (key === qid) {
+                        const ref = typeof r.poiRef === 'string' ? r.poiRef : '';
+                        const raw = ref ? ref.replace(/^.*\//, '') : (r.poiId || '');
+                        if (raw) {
+                            const spaced = raw.replace(/_/g, ' ').trim();
+                            displayLabel = spaced.replace(/^quiet zone\s*/i, '').trim() || spaced;
+                        } else {
+                            displayLabel = t('search.quietAreaPlaceholder', { n: i + 1 });
+                        }
+                        break;
+                    }
+                }
+            }
+            return {
+                isMoving: !!nav.movingToQuietZoneId,
+                seatLabel: qid || 'quiet_zone',
+                displayLabel,
+                onPlay: nav.handleQuietZoneMoveStart,
+                onStop: nav.handleQuietZoneMoveStop,
+                onDismiss: nav.handleQuietZoneWidgetClose,
+                routeMeasure: nav.routeMeasureByRouteId['quiet_zone_nav'],
+                routeMeasureEnabled: nav.routeMeasureEnabled,
+            };
+        }
         return null;
     }, [
         appUI.seatStreamOverlayActive,
         appUI.restroomStreamOverlayActive,
+        appUI.quietStreamOverlayActive,
         t,
         nav.movingToSeatId,
         nav.activeSeatRouteId,
@@ -323,6 +356,12 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         nav.handleRestroomMoveStart,
         nav.handleRestroomMoveStop,
         nav.handleRestroomWidgetClose,
+        nav.movingToQuietZoneId,
+        nav.activeQuietZoneRouteId,
+        nav.quietZoneResults,
+        nav.handleQuietZoneMoveStart,
+        nav.handleQuietZoneMoveStop,
+        nav.handleQuietZoneWidgetClose,
     ]);
 
     return (

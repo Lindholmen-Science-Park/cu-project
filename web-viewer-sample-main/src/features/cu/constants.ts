@@ -28,7 +28,7 @@ export const SEARCH_SUGGESTION_CHIPS: ReadonlyArray<{
 }> = [
     { labelKey: SEARCH_CHIP_FIND_SEAT, intent: 'seat', icon: searchChipSeatPng },
     { labelKey: SEARCH_CHIP_FIND_TOILET, intent: 'restroom', icon: searchChipToiletPng },
-    { labelKey: SEARCH_CHIP_FIND_QUIET, intent: 'quiet', icon: searchChipQuietPng, comingSoon: true },
+    { labelKey: SEARCH_CHIP_FIND_QUIET, intent: 'quiet', icon: searchChipQuietPng },
 ];
 
 export const SETTINGS_LANGUAGES: ReadonlyArray<{

@@ -39,7 +39,8 @@ const SeatNavigateWidget: React.FC = () => {
     const onNavmeshModeChange = appMode === 'cu' ? nav.handleNavmeshModeChange : undefined;
     const navmeshBaking = nav.navmeshBaking;
     const hideRouteMeasureInPanel = appUI.seatStreamOverlayActive;
-    const hideBottomSheetHandlebar = appUI.seatStreamOverlayActive || appUI.restroomStreamOverlayActive;
+    const hideBottomSheetHandlebar =
+        appUI.seatStreamOverlayActive || appUI.restroomStreamOverlayActive || appUI.quietStreamOverlayActive;
     const forceExpandSignal = appMode === 'cu' ? appUI.seatForceExpandSignal : 0;
     const initialDraft = appUI.seatPanelDraft;
     const onDraftChange = appUI.setSeatPanelDraft;
@@ -246,6 +247,7 @@ const SeatNavigateWidget: React.FC = () => {
 
     if (appUI.seatArrivalCelebrationVisible) return null;
     if (nav.restroomWidgetOpen) return null;
+    if (nav.quietZoneWidgetOpen) return null;
     if (appUI.seatStreamOverlayActive) return null;
     if (!nav.seatWidgetOpen && !appUI.seatPanelStickyOpen) return null;
 
