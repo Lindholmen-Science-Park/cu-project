@@ -30,7 +30,8 @@ const CUControls: React.FC = () => {
     const [isPeopleOpen, setIsPeopleOpen] = useState(false);
     const [isSettingsPanelOpen, setIsSettingsPanelOpen] = useState(false);
 
-    const hideCuChrome = appUI.streamNavOverlayActive || nav.restroomWidgetOpen;
+    const hideCuChrome =
+        appUI.streamNavOverlayActive || nav.restroomWidgetOpen || nav.quietZoneWidgetOpen;
 
     useEffect(() => {
         if (typeof window === 'undefined') return;
@@ -135,7 +136,7 @@ const CUControls: React.FC = () => {
                 <PeoplePanel onClose={() => setIsPeopleOpen(false)} />
             )}
 
-            {isMenuOpen && (
+            {isMenuOpen && !hideCuChrome && (
                 <ControlsMenu
                     onClose={closeMenu}
                     onOpenSettings={openSettingsPanel}
@@ -143,7 +144,7 @@ const CUControls: React.FC = () => {
                 />
             )}
 
-            {isSettingsPanelOpen && (
+            {isSettingsPanelOpen && !hideCuChrome && (
                 <SettingsPanel
                     onClose={closeSettingsPanel}
                     onBackToMenu={closeSettingsAndOpenControlsMenu}
