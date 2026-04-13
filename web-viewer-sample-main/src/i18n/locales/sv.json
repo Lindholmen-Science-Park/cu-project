@@ -93,6 +93,7 @@
     "findQuietArea": "Hitta närmaste lugna zon",
     "toiletTabStandard": "Alla toaletter",
     "toiletTabWheelchair": "Rullstol",
+    "toiletFilterBy": "Filtrera efter",
     "toiletEmpty": "Inga toaletter hittades. Beräknar\u2026",
     "toiletUnreachable": "Ingen väg till denna toalett.",
     "toiletSection": "Toalett sektion {{n}}",

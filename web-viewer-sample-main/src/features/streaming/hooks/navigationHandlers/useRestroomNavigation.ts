@@ -4,14 +4,21 @@ import type { PoiResult } from '../../types';
 
 export function useRestroomNavigation() {
     const [restroomWidgetOpen, setRestroomWidgetOpen] = useState(false);
+    /** When true, full-screen list/sheet is hidden so the stream tracking overlay is visible. */
+    const [restroomTrackingScreen, setRestroomTrackingScreen] = useState(false);
     const [restroomResults, setRestroomResults] = useState<PoiResult[]>([]);
     const [activeRestroomRouteId, setActiveRestroomRouteId] = useState<string | null>(null);
     const [movingToRestroomId, setMovingToRestroomId] = useState<string | null>(null);
     const lastRestroomPrimPathRef = useRef<string | null>(null);
     const [activeRestroomFilters, setActiveRestroomFilters] = useState<string[]>([]);
 
+    const enterRestroomTrackingScreen = useCallback(() => {
+        setRestroomTrackingScreen(true);
+    }, []);
+
     const handleOpenRestroomWidget = useCallback(() => {
         setRestroomWidgetOpen(true);
+        setRestroomTrackingScreen(false);
         setRestroomResults([]);
         setActiveRestroomFilters([]);
         try { sendMessage('navmeshRoutesToPoisRequest', { poiType: 'restroom' }); } catch {}
@@ -78,6 +85,7 @@ export function useRestroomNavigation() {
             lastRestroomPrimPathRef.current = null;
         }
         setRestroomWidgetOpen(false);
+        setRestroomTrackingScreen(false);
     }, [movingToRestroomId, activeRestroomRouteId]);
 
     const handleRestroomWidgetRefresh = useCallback((filters: string[]) => {
@@ -119,6 +127,8 @@ export function useRestroomNavigation() {
 
     return {
         restroomWidgetOpen, setRestroomWidgetOpen,
+        restroomTrackingScreen,
+        enterRestroomTrackingScreen,
         restroomResults, setRestroomResults,
         activeRestroomRouteId, setActiveRestroomRouteId,
         movingToRestroomId, setMovingToRestroomId,
