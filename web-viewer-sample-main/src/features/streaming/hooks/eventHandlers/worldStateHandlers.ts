@@ -34,7 +34,10 @@ export function handleWorldStateEvents(event: any, s: EventStateSetters): boolea
         const mapped = PRESET_TO_WEATHER[p.weatherPreset];
         if (mapped) s.setWeather(mapped);
     }
-    if (p.dayOfYear != null && s.setSeason) {
+    if (p.season != null && s.setSeason) {
+        const valid: SeasonOption[] = ['summer', 'spring', 'autumn', 'winter'];
+        if (valid.includes(p.season as SeasonOption)) s.setSeason(p.season as SeasonOption);
+    } else if (p.dayOfYear != null && s.setSeason) {
         s.setSeason(dayOfYearToSeason(Number(p.dayOfYear)));
     }
     if (p.timeOfDay != null && s.setTimeOfDayMinutes) {

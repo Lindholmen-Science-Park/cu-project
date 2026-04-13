@@ -1,0 +1,116 @@
+---
+description: Seasonal tree textures — fall/winter texture swap via session-layer overrides on PointInstancer prototypes, texture generation, season event flow. Read when working on seasons, tree appearance, or seasonal effects.
+---
+
+# Seasonal Tree Textures
+
+## Overview
+
+City tile trees (`VEG_10500_Traed_genericTree.usdz`) change appearance by season. A Kit extension swaps the tree material's texture file on the **session layer** at runtime — no original assets are modified.
+
+| Season (UI) | Season (Kit) | Texture | Visual |
+|-------------|-------------|---------|--------|
+| Summer | summer | Original USDZ texture | Green leaves |
+| Spring | spring (→ summer texture) | Original USDZ texture | Green leaves |
+| Autumn | autumn (→ fall texture) | `Maple_Red_Field_Color_dark_fall.png` | Orange/red leaves |
+| Winter | winter | `Maple_Red_Field_Color_dark_winter.png` | No leaves (trunk only) |
+
+## Tree model structure
+
+- **Single mesh** (`Tree_mesh`): 9,911 vertices, 10,594 triangles
+- **Single material** (`Tree_material`): `UsdPreviewSurface` with `UsdUVTexture`
+- **Single texture atlas** (4096×4096 RGBA): left half = bark/trunk, right half = leaf branch sprites (alpha-masked)
+- **UV-based separation**: U < 0.5 → trunk faces (2,958), U >= 0.5 → leaf faces (7,612)
+- Opacity comes from the texture alpha channel (`opacityThreshold = 0.05`)
+
+The tree is instanced via `PointInstancer` in each of the 128 city tiles. Each tile's prototype lives at:
+```
+/World/CU_DT_8km2_Project_Scene/Geometry/_XXXXX_CU_DT_8km2/_XXXXX_CU_DT_8km2_VEG/
+  Prototypes/VEG/VEG_10500_Traed_genericTree
+```
+
+## Architecture
+
+```
+WeatherSeasonPicker (web UI button click)
+  → applySeason(s) in useEnvironmentHandlers.ts
+    → sendMessage('seasonChangeRequest', { season: s })   ← sent FIRST
+    → sendMessage('skyControlRequest', { dayOfYear: ... })
+  → SeasonsExtension._on_season_change()
+    → maps UI season to texture season (spring→summer, autumn→fall)
+    → overrides inputs:file on all tree shader prims (session layer)
+    → dispatches seasonStatus { season: s }
+      → WorldStateSyncService stores it + dispatches worldStateSync
+      → web restores button state on reconnect
+```
+
+**Important**: `seasonChangeRequest` must be sent **before** `skyControlRequest` to avoid a race condition where the sky control dispatch pushes a stale `season` value to the web and resets the button state.
+
+## Files
+
+### Kit extension
+
+| File | Role |
+|------|------|
+| `extensions/younite.seasons_extension/config/extension.toml` | Package metadata, depends on `omni.usd` |
+| `extensions/younite.seasons_extension/younite/seasons_extension/extension.py` | `SeasonsExtension` — discovers tree shaders, swaps `inputs:file` on session layer |
+
+The extension lazily scans the composed stage on first request, matching prims ending with `VEG_10500_Traed_genericTree/_materials/Tree_material/Image_Texture`.
+
+### Texture generation
+
+| File | Role |
+|------|------|
+| `data/Assets/Tools/generate_seasonal_textures.py` | One-time offline script (git-tracked): extracts texture from USDZ, generates fall + winter variants |
+| `data/nucleus/city_tiles/References/Assets/seasonal_textures/` | Output directory for generated PNGs (gitignored, regenerated locally) |
+
+**Setup for new developers**: after running `pullnucleus.bat`, run `python source/data/Assets/Tools/generate_seasonal_textures.py` to generate the seasonal textures. Requires `Pillow` and `numpy`.
+
+**Fall variant**: right-half leaf pixels hue-shifted to orange/red (R boosted, G reduced, B reduced). Bark (left half) untouched.
+**Winter variant**: right-half alpha zeroed out entirely. Leaf geometry becomes invisible via alpha cutout.
+
+**Missing textures fallback**: if the generated PNGs are absent (script not yet run), the extension logs `[seasons] texture not found … run generate_seasonal_textures.py to create them` and skips the override. Trees remain in their default summer appearance — no crash, no visual glitch.
+
+### Web frontend
+
+| File | Change |
+|------|--------|
+| `useEnvironmentHandlers.ts` | `applySeason` sends `seasonChangeRequest` with the raw UI season string |
+| `worldStateHandlers.ts` | Handles `season` key from `worldStateSync` for reconnect state restore |
+
+### WorldStateSyncService
+
+| File | Change |
+|------|--------|
+| `world_state_sync_service.py` | `"season": "summer"` in defaults; observes `seasonStatus` event and dispatches immediately |
+
+## Event contract
+
+| Event | Direction | Payload |
+|-------|-----------|---------|
+| `seasonChangeRequest` | web → Kit | `{ season: "summer" \| "spring" \| "autumn" \| "winter" }` |
+| `seasonStatus` | Kit → web (outbound) | `{ season: "summer" \| "spring" \| "autumn" \| "winter" }` |
+| `worldStateSync` | Kit → web | Includes `season` key for reconnect restore |
+
+## Session-layer override pattern
+
+The extension overrides `inputs:file` on each tile's tree `Image_Texture` shader:
+
+- **Fall/winter**: `Usd.EditContext(stage, session_layer)` → `attr.Set(Sdf.AssetPath(absolute_path))`
+- **Summer**: `attr.Clear()` removes the session-layer opinion → original USDZ texture reappears
+
+Texture path is resolved from the stage root layer: `<root_layer_dir>/../nucleus/city_tiles/References/Assets/seasonal_textures/<file>.png`.
+
+## Adding a new season texture
+
+1. Edit `generate_seasonal_textures.py` to create the new variant (only process the right half of the texture — leaf sprites)
+2. Run the script to generate the PNG
+3. Add the filename to `_TEXTURE_FILES` in `extension.py`
+4. Add the UI season → texture season mapping to `_SEASON_TO_TEXTURE`
+
+## Related
+
+- Weather presets (sky, rain, snow): `sky_service.py` in `younite.usd_viewer_stage_core_extension`
+- Snow effect: `.cursor/rules/topics/snow-effect.mdc`
+- Rain effect: `.cursor/rules/topics/rain-effect.mdc`
+- World state sync: `.cursor/rules/topics/world-state-sync.mdc`

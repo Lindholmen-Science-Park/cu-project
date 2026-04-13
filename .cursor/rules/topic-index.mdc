@@ -38,6 +38,7 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 
 - **Rain effect** (PointInstancer rain, per-drop collider, weather presets) → `rain-effect.mdc`
 - **Snow effect** (PointInstancer flakes, snowflake USD, exclusivity with rain, ground linger) → `snow-effect.mdc`
+- **Seasonal tree textures** (fall/winter texture swap, session-layer overrides, season event flow) → `seasonal-trees.mdc`
 
 ## Player & Movement
 

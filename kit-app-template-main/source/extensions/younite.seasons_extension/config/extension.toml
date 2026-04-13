@@ -1,0 +1,12 @@
+[package]
+title = "Younite Seasons Extension"
+description = "Seasonal tree appearance: swaps tree leaf texture for fall/winter variants via session-layer overrides"
+version = "0.1.0"
+authors = ["Younite"]
+category = "Feature"
+
+[dependencies]
+"omni.usd" = {}
+
+[[python.module]]
+name = "younite.seasons_extension"
