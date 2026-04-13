@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { sendMessage } from '../../streaming/messaging';
 import type { VideoBookEntry } from './VideoBookOverlay';
+import PanelCloseButton from '../../cu/controls/PanelCloseButton';
 import arrowClockwiseSvg from '../../cu/figma-export-icons/ArrowClockwise.svg';
 import closedCaptioningSvg from '../../cu/figma-export-icons/ClosedCaptioning.svg';
 import './VideoBookPlayer.css';
@@ -236,17 +237,18 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({ entry, startAtSeconds
 
             {/* Top bar */}
             <div className={`vbp-top-bar ${showControls ? 'vbp-visible' : ''}`}>
-                <button type="button" className="vbp-back-btn" onClick={(e) => { e.stopPropagation(); onBack(); }} aria-label="Back to chapters">
-                    <svg width={18} height={18} viewBox="0 0 18 18" fill="none" aria-hidden>
-                        <path d="M11.25 4.5L6.75 9L11.25 13.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                </button>
-                <button type="button" className="vbp-chapters-btn" onClick={(e) => { e.stopPropagation(); onBack(); }} aria-label="Show chapters">
-                    <svg viewBox="0 0 48 48" width="20" height="20" fill="none" aria-hidden>
-                        <rect x="8" y="4" width="32" height="40" rx="4" stroke="currentColor" strokeWidth="3" fill="none" />
-                        <path d="M20 17L30 24L20 31Z" fill="currentColor" />
-                    </svg>
-                </button>
+                <div className="vbp-top-bar-right">
+                    <PanelCloseButton
+                        className="vbp-close-btn"
+                        onClick={(e) => { e.stopPropagation(); onClose(); }}
+                    />
+                    <button type="button" className="vbp-chapters-btn" onClick={(e) => { e.stopPropagation(); onBack(); }} aria-label="Show chapters">
+                        <svg viewBox="0 0 48 48" width="20" height="20" fill="none" aria-hidden>
+                            <rect x="8" y="4" width="32" height="40" rx="4" stroke="currentColor" strokeWidth="3" fill="none" />
+                            <path d="M20 17L30 24L20 31Z" fill="currentColor" />
+                        </svg>
+                    </button>
+                </div>
             </div>
 
             {/* Bottom controls */}

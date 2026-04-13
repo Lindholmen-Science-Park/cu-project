@@ -53,7 +53,7 @@
     z-index: 10052;
     display: flex;
     align-items: flex-start;
-    justify-content: space-between;
+    justify-content: flex-end;
     padding: 40px var(--page-edge-right, 16px) 0 var(--page-edge-left, 16px);
     pointer-events: none;
     opacity: 0;
@@ -64,33 +64,17 @@
     opacity: 1;
 }
 
-.vbp-top-bar > * {
+.vbp-top-bar-right {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
     pointer-events: auto;
 }
 
-.vbp-back-btn {
+.vbp-close-btn {
     width: 48px;
     height: 48px;
-    border-radius: 80px;
-    border: none;
-    background: #DCFF7D;
-    color: #1e1b4b;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    box-shadow: 0 1px 5px 0 rgba(0, 0, 0, 0.25);
-    transition: background 0.15s ease, transform 0.1s ease;
-    padding: 0;
-    -webkit-tap-highlight-color: transparent;
-}
-
-.vbp-back-btn:hover {
-    background: #d0f060;
-}
-
-.vbp-back-btn:active {
-    transform: scale(0.93);
 }
 
 .vbp-chapters-btn {
@@ -98,20 +82,22 @@
     height: 48px;
     border-radius: 50%;
     border: none;
-    background: var(--Dark-Purple, #351a84);
-    color: #fff;
+    background: rgba(246, 246, 246, 0.92);
+    color: var(--Dark-Purple, #351a84);
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    box-shadow: 0 1px 5px 0 rgba(0, 0, 0, 0.25);
-    transition: background 0.15s ease, transform 0.1s ease;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+    transition: background 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
     padding: 0;
     -webkit-tap-highlight-color: transparent;
 }
 
 .vbp-chapters-btn:hover {
-    background: #42209e;
+    background: rgba(246, 246, 246, 1);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+    transform: scale(1.05);
 }
 
 .vbp-chapters-btn:active {
@@ -347,7 +333,6 @@
 
 /* Focus-visible for all buttons */
 .vbp-ctrl-btn:focus-visible,
-.vbp-back-btn:focus-visible,
 .vbp-chapters-btn:focus-visible {
     outline: 2px solid #DCFF7D;
     outline-offset: 2px;
