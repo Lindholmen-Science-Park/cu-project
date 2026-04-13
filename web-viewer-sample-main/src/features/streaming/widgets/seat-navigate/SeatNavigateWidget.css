@@ -4,14 +4,15 @@
  */
 
 /* Fixed to bottom edge, full width */
+/* Above cu-controls-menu-frost (10051) so “Find my seat” sheet stacks on top while search stays open behind */
 .cu-seat-panel__dock {
     position: fixed;
     left: 0;
     right: 0;
     bottom: 0;
-    z-index: 10048;
+    z-index: 10060;
     display: flex;
-    justify-content: center;
+    justify-content: flex-start;
     align-items: flex-end;
     box-sizing: border-box;
     padding: 0 env(safe-area-inset-left, 0) 0 env(safe-area-inset-right, 0);
@@ -23,11 +24,14 @@
 .cu-seat-panel__sheet-shell {
     box-sizing: border-box;
     width: 100%;
+    min-width: 0;
     max-width: none;
+    align-self: stretch;
     pointer-events: auto;
     transform-origin: bottom center;
     will-change: transform;
     animation: cu-seat-sheet-in 0.48s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+    overflow: visible;
 }
 
 .cu-seat-panel__dock .cu-seat-panel__card {
@@ -35,14 +39,19 @@
     width: 100%;
 }
 
-/* Handlebar — iOS-style pill, larger touch target */
+/* Handlebar — 363px strip; pill centered horizontally */
 .cu-seat-panel__handlebar-hit {
     display: flex;
-    justify-content: center;
+    flex-direction: column;
     align-items: center;
+    gap: 23px;
+    justify-content: flex-start;
     box-sizing: border-box;
-    width: 100%;
-    padding: 12px 16px 8px;
+    width: 363px;
+    max-width: 100%;
+    align-self: center;
+    margin: 0;
+    padding: 0;
     touch-action: none;
     cursor: grab;
     flex-shrink: 0;
@@ -126,8 +135,33 @@
     padding-top: 10px;
 }
 
+.cu-seat-panel__card--sheet .cu-seat-panel__header {
+    padding: 0 0 12px;
+}
+
+.cu-seat-panel__card--sheet .cu-seat-panel__mode-tabs {
+    margin-left: 0;
+    margin-right: 0;
+}
+
+/* Header + mode tabs: 16px between title and tabs */
+.cu-seat-panel__header-tabs {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    align-self: stretch;
+    width: 100%;
+    box-sizing: border-box;
+    margin-bottom: 0;
+}
+
+.cu-seat-panel__header-tabs .cu-seat-panel__mode-tabs {
+    align-self: stretch;
+}
+
 /* Title + text tabs (single underline, no double border) */
-.cu-seat-panel__card--with-navmesh-tabs .cu-seat-panel__header {
+.cu-seat-panel__card--with-navmesh-tabs .cu-seat-panel__header-tabs .cu-seat-panel__header {
     border-bottom: none;
     padding-bottom: 4px;
 }
@@ -139,12 +173,13 @@
     justify-content: flex-start;
     width: 100%;
     box-sizing: border-box;
-    margin: 0 16px 12px;
+    margin: 0 16px 0;
     padding: 0;
     gap: 14px;
     border-bottom: none;
 }
 
+/* Medium-Default / Text CTA small — 15; inactive = muted purple, no bar (Figma) */
 .cu-seat-panel__mode-tab {
     flex: 0 0 auto;
     position: relative;
@@ -156,17 +191,24 @@
     box-sizing: border-box;
     border: none;
     background: transparent;
-    color: #9488b8;
+    color: rgba(53, 26, 132, 0.55);
     font-family: Lexend, system-ui, sans-serif;
     font-size: 15px;
+    font-style: normal;
     font-weight: 500;
-    line-height: 1.1;
+    line-height: 110%;
     letter-spacing: 0;
     text-align: right;
     cursor: pointer;
     touch-action: manipulation;
-    transition: color 0.18s ease;
+    transition:
+        color 0.18s ease,
+        opacity 0.18s ease;
     -webkit-tap-highlight-color: transparent;
+}
+
+.cu-seat-panel__mode-tab:not(.cu-seat-panel__mode-tab--active) .cu-seat-panel__mode-tab-icon {
+    opacity: 0.55;
 }
 
 .cu-seat-panel__mode-tab::after {
@@ -187,12 +229,7 @@
     width: 20px;
     height: 20px;
     object-fit: contain;
-    opacity: 0.45;
     transition: opacity 0.18s ease;
-}
-
-.cu-seat-panel__mode-tab--active .cu-seat-panel__mode-tab-icon {
-    opacity: 1;
 }
 
 .cu-seat-panel__mode-tab:disabled {
@@ -200,6 +237,10 @@
     color: #b0a8cc;
     cursor: not-allowed;
     pointer-events: none;
+}
+
+.cu-seat-panel__mode-tab:disabled .cu-seat-panel__mode-tab-icon {
+    opacity: 0.5;
 }
 
 /* Body wrapper (not fieldset — avoids WebKit layout issues) */
@@ -216,8 +257,12 @@
     pointer-events: none;
 }
 
-.cu-seat-panel__mode-tab:hover {
-    color: #6b5699;
+.cu-seat-panel__mode-tab:hover:not(:disabled):not(.cu-seat-panel__mode-tab--active) {
+    color: rgba(53, 26, 132, 0.72);
+}
+
+.cu-seat-panel__mode-tab:hover:not(:disabled):not(.cu-seat-panel__mode-tab--active) .cu-seat-panel__mode-tab-icon {
+    opacity: 0.72;
 }
 
 .cu-seat-panel__mode-tab:focus {
@@ -231,15 +276,23 @@
 
 .cu-seat-panel__mode-tab--active {
     color: var(--Dark-Purple, #351a84);
-    font-weight: 600;
+    font-weight: 500;
+}
+
+.cu-seat-panel__mode-tab--active .cu-seat-panel__mode-tab-icon {
+    opacity: 1;
 }
 
 .cu-seat-panel__mode-tab--active::after {
-    background: #5421CC;
+    background: var(--Medium-Purple, #5421cc);
 }
 
-.cu-seat-panel__mode-tab--active:hover {
-    color: var(--Dark-Purple, #351a84);
+.cu-seat-panel__mode-tab--active:hover:not(:disabled) {
+    color: #2e1868;
+}
+
+.cu-seat-panel__mode-tab--active:hover:not(:disabled) .cu-seat-panel__mode-tab-icon {
+    opacity: 1;
 }
 
 .cu-seat-panel__dock .cu-seat-panel__header:active {
@@ -260,19 +313,45 @@
     font-family: Lexend, system-ui, sans-serif;
 }
 
-/* Bottom sheet: flat bottom corners */
+/* Bottom sheet: full-bleed width; inner padding keeps Figma rhythm */
 .cu-seat-panel__card.cu-seat-panel__card--sheet {
-    border-radius: 24px 24px 0 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 12px 16px 32px 16px;
+    border: none;
+    border-radius: 32px 32px 0 0;
+    background: rgba(234, 231, 229, 0.9);
+    box-shadow: 0 -3px 15px 0 rgba(0, 0, 0, 0.15);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    /* Base .cu-seat-panel__card is overflow:hidden — allow section drop-up to extend above the card */
+    overflow: visible;
+}
+
+.cu-seat-panel__card--sheet > .cu-seat-panel__header-tabs,
+.cu-seat-panel__card--sheet > .cu-seat-panel__body-wrap {
+    align-self: stretch;
+    width: 100%;
+    min-width: 0;
 }
 
 .cu-seat-panel__header {
     display: flex;
-    justify-content: space-between;
     align-items: center;
+    align-self: stretch;
+    justify-content: space-between;
+    gap: 24px;
     padding: 14px 16px 12px;
     border-bottom: 1px solid rgba(33, 23, 64, 0.1);
     cursor: grab;
     user-select: none;
+    box-sizing: border-box;
 }
 
 .cu-seat-panel__header:active {
@@ -281,6 +360,8 @@
 
 .cu-seat-panel__title {
     margin: 0;
+    flex: 1;
+    min-width: 0;
     font-family: Lexend, system-ui, sans-serif;
     font-size: 20px;
     font-weight: 500;
@@ -290,18 +371,83 @@
 }
 
 /* cu-seat-panel__close — base styles from shared PanelCloseButton */
-}
 
 .cu-seat-panel__body {
-    padding: 16px 18px max(18px, env(safe-area-inset-bottom, 0px));
+    padding: 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
     box-sizing: border-box;
     text-transform: none;
 }
 
-.cu-seat-panel__row {
+/* Section / Row / Seat: label left, control right (Figma 444) */
+.cu-seat-panel__fields {
     display: flex;
-    gap: 10px;
-    margin-bottom: 20px;
+    flex-direction: column;
+    gap: 14px;
+    margin-bottom: 24px;
+    width: 100%;
+    min-width: 0;
+}
+
+.cu-seat-panel__field-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    column-gap: 8px;
+    align-self: stretch;
+    width: 100%;
+    min-width: 0;
+}
+
+/* Medium-Default / H4 — 17; fixed label column (Figma) */
+.cu-seat-panel__field-row .cu-seat-panel__field-label {
+    flex: 0 0 72px;
+    width: 72px;
+    min-width: 72px;
+    max-width: 72px;
+    margin: 0;
+    box-sizing: border-box;
+    text-align: left;
+    color: var(--Dark-Purple, #351a84);
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 17px;
+    font-style: normal;
+    font-weight: 500;
+    line-height: 20px;
+}
+
+.cu-seat-panel__field-control {
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto;
+    margin: 0;
+    padding: 0;
+}
+
+.cu-seat-panel__field-row--error .cu-seat-panel__field-label {
+    color: #b42318;
+}
+
+@media (max-width: 360px) {
+    .cu-seat-panel__field-row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+    }
+
+    .cu-seat-panel__field-row .cu-seat-panel__field-label {
+        flex: 0 0 auto;
+        width: auto;
+        min-width: 0;
+        max-width: none;
+        margin-bottom: 2px;
+        text-align: left;
+    }
+
+    .cu-seat-panel__field-row .cu-seat-panel__field-control {
+        flex: 1 1 auto;
+        width: 100%;
+    }
 }
 
 .cu-seat-panel__field {
@@ -314,16 +460,13 @@
     display: block;
     font-family: Lexend, system-ui, sans-serif;
     font-size: 17px;
+    font-style: normal;
     font-weight: 500;
     letter-spacing: 0;
     line-height: 20px;
     text-transform: none;
     color: var(--Dark-Purple, #351a84);
     margin-bottom: 6px;
-}
-
-.cu-seat-panel__field--error .cu-seat-panel__field-label {
-    color: #b42318;
 }
 
 .cu-seat-panel__field-error-mark {
@@ -348,8 +491,8 @@
     padding: 16px;
     border-radius: 8px;
     border: 1px solid rgba(33, 23, 64, 0.22);
-    background: var(--Off-white, #f6f6f6);
-    box-shadow: inset 0 4px 2px rgba(0, 0, 0, 0.20);
+    background: #ffffff;
+    box-shadow: inset 0 4px 2px rgba(0, 0, 0, 0.12);
     color: var(--Dark-Purple, #351a84);
     font-family: Lexend, system-ui, sans-serif;
     font-size: 17px;
@@ -391,7 +534,7 @@
     box-shadow: inset 0 4px 2px rgba(0, 0, 0, 0.20), 0 0 0 3px rgba(180, 35, 24, 0.18);
 }
 
-/* Section dropdown — same list/trigger system as settings language (LanguageDropdown.css) */
+/* Section dropdown — same list/trigger system as settings language (LanguageDropdown.css); Figma trigger chrome */
 .cu-seat-panel__section-lang-dropdown {
     align-self: stretch;
     width: 100%;
@@ -399,8 +542,154 @@
     z-index: 1;
 }
 
+.cu-seat-panel__section-lang-dropdown .cu-lang-dropdown-anchor {
+    position: relative;
+    align-self: stretch;
+}
+
+.cu-seat-panel__section-lang-dropdown .cu-lang-dropdown-trigger {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex: 1 0 0;
+    align-self: stretch;
+    width: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: 16px 12px;
+    box-sizing: border-box;
+    border-radius: 8px;
+    border: 1px solid rgba(33, 23, 64, 0.3);
+    background: #d8cfff;
+    box-shadow: none;
+}
+
+.cu-seat-panel__section-lang-dropdown .cu-lang-dropdown-trigger:hover {
+    border-color: rgba(33, 23, 64, 0.42);
+    background: color-mix(in srgb, var(--Lighter-Purple, #d8cfff) 88%, var(--Dark-Purple, #351a84));
+}
+
+/* Open: list is a drop-up, flush with trigger — one card (list + trigger), no layout push */
 .cu-seat-panel__section-lang-dropdown .cu-lang-dropdown-anchor--open {
     z-index: 10060;
+    display: block;
+    overflow: visible;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+    /* No filter: drop-shadow — it tints the whole control darker than closed */
+    filter: none;
+}
+
+/* Figma: full width matches trigger, 16/12 padding, gap 24, #D8CFFF; top half of unified shell */
+.cu-seat-panel__section-lang-dropdown .cu-lang-dropdown-anchor--open .cu-lang-dropdown-list {
+    position: absolute;
+    z-index: 10061;
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    top: auto;
+    display: flex;
+    width: 100%;
+    max-width: none;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: flex-start;
+    gap: 24px;
+    padding: 16px 12px;
+    box-sizing: border-box;
+    border-radius: 8px 8px 0 0;
+    border: 1px solid rgba(33, 23, 64, 0.3);
+    border-bottom: none;
+    background: #d8cfff;
+    /* Light outer shadow only on the panel — avoids darkening the trigger fill */
+    box-shadow: 0 4px 16px rgba(33, 23, 64, 0.08);
+    max-height: min(300px, 45vh);
+    overflow-x: hidden;
+    overflow-y: auto;
+    flex: none;
+    min-height: 0;
+    margin: 0;
+    -webkit-overflow-scrolling: touch;
+}
+
+/* Section letters: row layout, label left; border Dark Purple (Figma) */
+.cu-seat-panel__section-lang-dropdown .cu-lang-dropdown-list .cu-lang-dropdown-option {
+    display: flex;
+    align-self: stretch;
+    width: 100%;
+    margin: 0;
+    padding: 10px;
+    box-sizing: border-box;
+    border-radius: 6px;
+    border: 1px solid var(--Dark-Purple, #351a84);
+    background: #d8cfff;
+    color: #351a84;
+    font-weight: 600;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.cu-seat-panel__section-lang-dropdown .cu-lang-dropdown-list .cu-lang-dropdown-option-name {
+    text-align: left;
+    flex: 0 1 auto;
+    min-width: 0;
+    width: auto;
+}
+
+.cu-seat-panel__section-lang-dropdown .cu-lang-dropdown-list .cu-lang-dropdown-option:hover:not(.cu-lang-dropdown-option--selected) {
+    background: color-mix(in srgb, #d8cfff 82%, #351a84);
+    color: #351a84;
+}
+
+.cu-seat-panel__section-lang-dropdown .cu-lang-dropdown-list .cu-lang-dropdown-option:focus-visible:not(.cu-lang-dropdown-option--selected) {
+    background: color-mix(in srgb, #d8cfff 78%, #351a84);
+    box-shadow: inset 0 0 0 2px #351a84;
+}
+
+.cu-seat-panel__section-lang-dropdown .cu-lang-dropdown-list .cu-lang-dropdown-option--selected {
+    border: 1px solid var(--Dark-Purple, #351a84);
+    border-radius: 6px;
+    background: var(--Dark-Purple, #351a84);
+    color: #f6f6f6;
+    box-shadow: 0 1px 4px rgba(33, 23, 64, 0.2);
+}
+
+.cu-seat-panel__section-lang-dropdown .cu-lang-dropdown-list .cu-lang-dropdown-option--selected:hover {
+    background: color-mix(in srgb, #351a84 92%, #f6f6f6);
+    color: #f6f6f6;
+}
+
+.cu-seat-panel__section-lang-dropdown .cu-lang-dropdown-list .cu-lang-dropdown-option--selected:focus-visible {
+    box-shadow:
+        0 1px 4px rgba(33, 23, 64, 0.2),
+        inset 0 0 0 2px rgba(246, 246, 246, 0.65);
+}
+
+/* Bottom half of unified shell — seams to list (no top border / no inner gap) */
+.cu-seat-panel__section-lang-dropdown .cu-lang-dropdown-anchor--open .cu-lang-dropdown-trigger {
+    position: relative;
+    z-index: 10062;
+    border: 1px solid rgba(33, 23, 64, 0.3);
+    border-top: none;
+    border-radius: 0 0 8px 8px;
+    background: #d8cfff;
+    box-shadow: none;
+    padding: 16px 12px;
+}
+
+/* Same Lighter Purple as closed — no color-mix darkening while open */
+.cu-seat-panel__section-lang-dropdown .cu-lang-dropdown-anchor--open .cu-lang-dropdown-trigger:hover {
+    border-color: rgba(33, 23, 64, 0.3);
+    background: #d8cfff;
+}
+
+.cu-seat-panel__section-lang-dropdown .cu-lang-dropdown-caret {
+    width: 24px;
+    height: auto;
+    flex-shrink: 0;
 }
 
 .cu-seat-panel__section-lang-trigger-main {
@@ -408,9 +697,29 @@
     min-width: 0;
 }
 
-.cu-seat-panel__section-lang-placeholder {
-    font-weight: 500;
-    color: rgba(53, 26, 132, 0.52);
+/* Match list rows: label left, full row width */
+.cu-seat-panel__section-lang-dropdown .cu-lang-dropdown-value-row {
+    justify-content: flex-start;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+}
+
+.cu-seat-panel__section-lang-dropdown .cu-lang-dropdown-value:not(.cu-seat-panel__section-lang-placeholder) {
+    text-align: left;
+    color: var(--Dark-Purple, #351a84);
+    font-weight: 600;
+}
+
+/* Text CTA small — 15 (placeholder) */
+.cu-seat-panel__section-lang-dropdown .cu-lang-dropdown-value.cu-seat-panel__section-lang-placeholder {
+    color: var(--Dark-Purple, #351a84);
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 15px;
+    font-style: normal;
+    font-weight: 600;
+    line-height: 110%;
+    opacity: 0.6;
 }
 
 .cu-seat-panel__section-lang-dropdown--error .cu-lang-dropdown-trigger:not(:disabled) {
@@ -419,8 +728,11 @@
 }
 
 .cu-seat-panel__section-lang-dropdown--error .cu-lang-dropdown-anchor--open {
+    filter: none;
+}
+
+.cu-seat-panel__section-lang-dropdown--error .cu-lang-dropdown-anchor--open .cu-lang-dropdown-list {
     border-color: rgba(180, 35, 24, 0.55);
-    box-shadow: 0 0 0 2px rgba(180, 35, 24, 0.12);
 }
 
 .cu-seat-panel__section-lang-dropdown--error .cu-lang-dropdown-trigger:focus-visible:not(:disabled) {
@@ -435,7 +747,7 @@
 .cu-seat-panel__btn-row {
     display: flex;
     gap: 10px;
-    margin-bottom: 12px;
+    margin-bottom: 0;
 }
 
 .cu-seat-panel__btn {
@@ -536,9 +848,9 @@
     pointer-events: none;
 }
 
-/* Figma: transparent fill, medium purple outline + label */
+/* Secondary: white fill, medium purple outline (Figma 444) */
 .cu-seat-panel__btn--teleport {
-    background: transparent;
+    background: #ffffff;
     color: var(--Medium-Purple, #5421cc);
     border: 1px solid var(--Medium-Purple, #5421cc);
     box-shadow: none;
@@ -558,7 +870,7 @@
 .cu-seat-panel__btn--teleport:disabled {
     opacity: 1;
     cursor: not-allowed;
-    background: transparent;
+    background: #ffffff;
     color: rgba(84, 33, 204, 0.42);
     border-color: rgba(84, 33, 204, 0.35);
     box-shadow: none;

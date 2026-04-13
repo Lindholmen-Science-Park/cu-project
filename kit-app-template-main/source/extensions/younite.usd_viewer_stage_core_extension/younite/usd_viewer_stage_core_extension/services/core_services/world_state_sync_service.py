@@ -12,7 +12,7 @@ observed through their existing outbound events so they need no changes.
 
 
 _DEFAULTS = {
-    "timeOfDay": 9.0,
+    "timeOfDay": 12.0,
     "dayOfYear": 187,
     "cumulusEnabled": True,
     "cloudCoverage": 0.0,

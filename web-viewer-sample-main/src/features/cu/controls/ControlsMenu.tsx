@@ -17,7 +17,7 @@ import searchBarMicSvg from '../search-bar-icons/Microphone.svg';
 import searchBarSearchSvg from '../search-bar-icons/Search.svg';
 import listSvg from '../List.svg';
 import PanelCloseButton from './PanelCloseButton';
-import { useChat, useAppUI } from '../../streaming/contexts';
+import { useChat, useAppUI, useNavigation } from '../../streaming/contexts';
 import './ControlsMenu.css';
 
 interface ControlsMenuProps {
@@ -33,6 +33,7 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
 }) => {
     const chat = useChat();
     const appUI = useAppUI();
+    const nav = useNavigation();
 
     const onSearchChipNavigate = appUI.handleSearchChipNavigate;
     const onSendToAI = chat.handleSearchSendToAI;
@@ -44,6 +45,9 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
     const { t } = useTranslation();
     const [searchText, setSearchText] = useState('');
     const [isSearchOverlayOpen, setIsSearchOverlayOpen] = useState(false);
+    /** Stays set after chip click until menu closes, another chip is chosen, or seat sheet closes (seat intent). */
+    const [activeSearchChipIntent, setActiveSearchChipIntent] = useState<CUControlsSearchChipIntent | null>(null);
+    const prevSeatWidgetOpenRef = useRef(false);
     const [pressedCard, setPressedCard] = useState<ControlsMenuCardId | null>(null);
     const [explorePressedFlash, setExplorePressedFlash] = useState(false);
     const explorePressedFlashTimerRef = useRef<number | null>(null);
@@ -82,6 +86,18 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
         };
     }, []);
 
+    useEffect(() => {
+        const open = nav.seatWidgetOpen;
+        if (
+            activeSearchChipIntent === 'seat' &&
+            prevSeatWidgetOpenRef.current &&
+            !open
+        ) {
+            setActiveSearchChipIntent(null);
+        }
+        prevSeatWidgetOpenRef.current = open;
+    }, [nav.seatWidgetOpen, activeSearchChipIntent]);
+
     const filteredChips = useMemo(() => {
         const q = searchText.trim().toLowerCase();
         if (!q) return SEARCH_SUGGESTION_CHIPS;
@@ -91,15 +107,26 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
     const closeMenu = () => {
         setSearchText('');
         setIsSearchOverlayOpen(false);
+        setActiveSearchChipIntent(null);
         setPressedCard(null);
         onClose();
     };
 
     const handleSearchChipClick = (chipLabelKey: string, intent: CUControlsSearchChipIntent) => {
-        setSearchText(t(chipLabelKey));
-        if (!onSearchChipNavigate) return;
-        setIsSearchOverlayOpen(false);
+        if (!onSearchChipNavigate) {
+            setSearchText(t(chipLabelKey));
+            return;
+        }
+        // Do not mirror the chip label into `searchText` — pressed styling uses `activeSearchChipIntent` + filter match.
+        setSearchText('');
         setPressedCard(null);
+        setActiveSearchChipIntent(intent);
+        if (intent === 'seat') {
+            // Keep search + frosted controls visible; seat bottom sheet stacks above (see SeatNavigateWidget.css z-index).
+            onSearchChipNavigate(intent);
+            return;
+        }
+        setIsSearchOverlayOpen(false);
         onClose();
         onSearchChipNavigate(intent);
     };
@@ -333,21 +360,27 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                         </div>
                     )}
 
-                    <div className="cu-controls-search-panel-inner">
-                        <section
-                            className="cu-controls-search-section"
-                            aria-label={t('controls.searchSuggestions')}
-                        >
-                            <div className="cu-controls-search-chips" role="group">
-                                {filteredChips.length === 0 ? (
-                                    <p className="cu-controls-search-chips-empty" role="status">
-                                        {t('controls.noMatchingSuggestions')}
-                                    </p>
-                                ) : (
-                                    filteredChips.map((chip) => (
+                    <section
+                        className="cu-controls-search-section"
+                        aria-label={t('controls.searchSuggestions')}
+                    >
+                        <div className="cu-controls-search-chips" role="group">
+                            {filteredChips.length === 0 ? (
+                                <p className="cu-controls-search-chips-empty" role="status">
+                                    {t('controls.noMatchingSuggestions')}
+                                </p>
+                            ) : (
+                                filteredChips.map((chip) => {
+                                    const filterMatchesChip =
+                                        searchText.trim().toLowerCase() ===
+                                        t(chip.labelKey).trim().toLowerCase();
+                                    const chipPressed =
+                                        filterMatchesChip || activeSearchChipIntent === chip.intent;
+                                    return (
                                         <button
                                             key={chip.labelKey}
                                             type="button"
+                                            aria-pressed={chipPressed}
                                             className={`cu-controls-search-chip${
                                                 chip.labelKey === SEARCH_CHIP_FIND_SEAT
                                                     ? ' cu-controls-search-chip--find-seat'
@@ -356,11 +389,9 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                                                         : chip.labelKey === SEARCH_CHIP_FIND_QUIET
                                                             ? ' cu-controls-search-chip--quiet'
                                                             : ''
-                                            }${
-                                                searchText.trim().toLowerCase() === t(chip.labelKey).trim().toLowerCase()
-                                                    ? ' cu-controls-search-chip--pressed'
-                                                    : ''
-                                            }${chip.comingSoon ? ' cu-controls-search-chip--coming-soon' : ''}`}
+                                            }${chipPressed ? ' cu-controls-search-chip--pressed' : ''}${
+                                                chip.comingSoon ? ' cu-controls-search-chip--coming-soon' : ''
+                                            }`}
                                             disabled={chip.comingSoon}
                                             onClick={() => handleSearchChipClick(chip.labelKey, chip.intent)}
                                         >
@@ -371,11 +402,11 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                                             />
                                             <span className="cu-controls-search-chip-label">{t(chip.labelKey)}</span>
                                         </button>
-                                    ))
-                                )}
-                            </div>
-                        </section>
-                    </div>
+                                    );
+                                })
+                            )}
+                        </div>
+                    </section>
                 </div>
             )}
 

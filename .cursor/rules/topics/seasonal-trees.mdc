@@ -1,29 +1,32 @@
 ---
-description: Seasonal tree textures — fall/winter texture swap via session-layer overrides on PointInstancer prototypes, texture generation, season event flow. Read when working on seasons, tree appearance, or seasonal effects.
+description: Seasonal tree textures — spring/fall/winter texture swap via session-layer overrides, block-grid texture generation, view-transition loading screen, localized label, adapting to different tree prototypes. Read when working on seasons, tree appearance, seasonal effects, or changing the tree model.
 ---
 
 # Seasonal Tree Textures
 
 ## Overview
 
-City tile trees (`VEG_10500_Traed_genericTree.usdz`) change appearance by season. A Kit extension swaps the tree material's texture file on the **session layer** at runtime — no original assets are modified.
+City tile trees change appearance by season. A Kit extension swaps the tree material's texture file on the **session layer** at runtime — no original assets are modified.
 
-| Season (UI) | Season (Kit) | Texture | Visual |
-|-------------|-------------|---------|--------|
-| Summer | summer | Original USDZ texture | Green leaves |
-| Spring | spring (→ summer texture) | Original USDZ texture | Green leaves |
-| Autumn | autumn (→ fall texture) | `Maple_Red_Field_Color_dark_fall.png` | Orange/red leaves |
+| Season (UI) | Season (Kit) | Texture file | Visual |
+|-------------|-------------|--------------|--------|
+| Summer | summer | Original USDZ texture (override cleared) | Full green canopy |
+| Spring | spring | `Maple_Red_Field_Color_dark_spring.png` | Green with ~25 % leaf gaps |
+| Autumn | autumn → fall | `Maple_Red_Field_Color_dark_fall.png` | Yellow/orange/green mix, ~25 % leaf gaps |
 | Winter | winter | `Maple_Red_Field_Color_dark_winter.png` | No leaves (trunk only) |
 
 ## Tree model structure
 
-- **Single mesh** (`Tree_mesh`): 9,911 vertices, 10,594 triangles
+Source USDZ: `VEG_10500_Traed_genericTree.usdz`
+
+- **Single mesh** (`Tree_mesh`): 9 911 vertices, 10 594 triangles
 - **Single material** (`Tree_material`): `UsdPreviewSurface` with `UsdUVTexture`
 - **Single texture atlas** (4096×4096 RGBA): left half = bark/trunk, right half = leaf branch sprites (alpha-masked)
-- **UV-based separation**: U < 0.5 → trunk faces (2,958), U >= 0.5 → leaf faces (7,612)
-- Opacity comes from the texture alpha channel (`opacityThreshold = 0.05`)
+- **UV-based separation**: U < 0.5 → trunk faces (2 958), U >= 0.5 → leaf faces (7 612)
+- Opacity from the texture alpha channel (`opacityThreshold = 0.05`)
 
 The tree is instanced via `PointInstancer` in each of the 128 city tiles. Each tile's prototype lives at:
+
 ```
 /World/CU_DT_8km2_Project_Scene/Geometry/_XXXXX_CU_DT_8km2/_XXXXX_CU_DT_8km2_VEG/
   Prototypes/VEG/VEG_10500_Traed_genericTree
@@ -34,14 +37,21 @@ The tree is instanced via `PointInstancer` in each of the 128 city tiles. Each t
 ```
 WeatherSeasonPicker (web UI button click)
   → applySeason(s) in useEnvironmentHandlers.ts
-    → sendMessage('seasonChangeRequest', { season: s })   ← sent FIRST
-    → sendMessage('skyControlRequest', { dayOfYear: ... })
+    → beginViewTransition({ message: t('loading.changingSeason'), onFadeOutComplete })
+      → screen fades to black (ViewTransitionOverlay)
+      → onFadeOutComplete:
+          sendMessage('seasonChangeRequest', { season: s })   ← sent FIRST
+          sendMessage('skyControlRequest', { dayOfYear: ... })
   → SeasonsExtension._on_season_change()
-    → maps UI season to texture season (spring→summer, autumn→fall)
-    → overrides inputs:file on all tree shader prims (session layer)
+    → maps UI season to texture season (spring→spring, autumn→fall)
+    → dispatches seasonChangeStarted
+    → overrides inputs:file on all tree shader prims (session layer, batched in Sdf.ChangeBlock)
+    → waits _SETTLE_FRAMES (15) for Hydra to load textures + re-render
     → dispatches seasonStatus { season: s }
-      → WorldStateSyncService stores it + dispatches worldStateSync
-      → web restores button state on reconnect
+    → dispatches seasonChangeCompleted
+  → worldStateHandlers.ts receives seasonChangeCompleted
+    → calls notifyViewTransitionKitReady()
+    → screen fades back in
 ```
 
 **Important**: `seasonChangeRequest` must be sent **before** `skyControlRequest` to avoid a race condition where the sky control dispatch pushes a stale `season` value to the web and resets the button state.
@@ -55,28 +65,64 @@ WeatherSeasonPicker (web UI button click)
 | `extensions/younite.seasons_extension/config/extension.toml` | Package metadata, depends on `omni.usd` |
 | `extensions/younite.seasons_extension/younite/seasons_extension/extension.py` | `SeasonsExtension` — discovers tree shaders, swaps `inputs:file` on session layer |
 
-The extension lazily scans the composed stage on first request, matching prims ending with `VEG_10500_Traed_genericTree/_materials/Tree_material/Image_Texture`.
+The extension lazily scans the composed stage on first request, matching prims ending with `_TREE_SHADER_SUFFIX`.
 
 ### Texture generation
 
 | File | Role |
 |------|------|
-| `data/Assets/Tools/generate_seasonal_textures.py` | One-time offline script (git-tracked): extracts texture from USDZ, generates fall + winter variants |
-| `data/nucleus/city_tiles/References/Assets/seasonal_textures/` | Output directory for generated PNGs (gitignored, regenerated locally) |
+| `data/Assets/Tools/generate_seasonal_textures.py` | One-time offline script (git-tracked): extracts texture from USDZ, generates spring + fall + winter variants |
+| `data/Assets/SeasonalTextures/` | Output directory for generated PNGs (gitignored via `*.png`, `.gitkeep` tracked) |
 
-**Setup for new developers**: after running `pullnucleus.bat`, run `python source/data/Assets/Tools/generate_seasonal_textures.py` to generate the seasonal textures. Requires `Pillow` and `numpy`.
+The output directory deliberately lives outside the Nucleus sync tree (`data/nucleus/`). This means a `pullnucleus.bat` run — even a full clean + re-pull — will never destroy the generated textures. The source USDZ is still read from `data/nucleus/` (where it belongs as Nucleus-synced content).
 
-**Fall variant**: right-half leaf pixels hue-shifted to orange/red (R boosted, G reduced, B reduced). Bark (left half) untouched.
-**Winter variant**: right-half alpha zeroed out entirely. Leaf geometry becomes invisible via alpha cutout.
+**Setup for new developers**: after running `pullnucleus.bat`, run `python source/data/Assets/Tools/generate_seasonal_textures.py`. Requires `Pillow` and `numpy`.
 
-**Missing textures fallback**: if the generated PNGs are absent (script not yet run), the extension logs `[seasons] texture not found … run generate_seasonal_textures.py to create them` and skips the override. Trees remain in their default summer appearance — no crash, no visual glitch.
+#### Texture generation details
+
+The script extracts the 4096×4096 RGBA atlas from the USDZ and processes only the **right half** (x ≥ 2048 — the leaf sprites). The left half (bark/trunk) is always kept untouched.
+
+| Variant | Technique |
+|---------|-----------|
+| **Spring** | Block-grid removal: divide leaf region into 64×64 px blocks; randomly remove 25 % of blocks (zero RGBA). Keeps original green colour. Different random seed from fall so the gap pattern differs. |
+| **Fall** | Block-grid removal + colour mix: each 64×64 block is randomly assigned a role — remove (25 %), stay green (7.5 %), turn orange (7.5 %), or turn golden yellow (60 %). Transparent pixels have RGB zeroed to prevent mipmap bleed. |
+| **Winter** | All RGBA channels zeroed on the right half. Leaf geometry becomes invisible via alpha cutout. |
+
+Key constants in the script:
+
+| Constant | Value | Purpose |
+|----------|-------|---------|
+| `SPLIT_X` | 2048 | Left/right boundary in the atlas |
+| `BLOCK_SIZE` | 64 | Spatial grid block size (px) |
+| `FALL_LEAF_REMOVE_FRACTION` | 0.25 | Fraction of leaf blocks removed |
+| `FALL_COLOR_YELLOW` | 0.80 | Dominant autumn colour |
+| `FALL_COLOR_GREEN` | 0.10 | Untouched green blocks |
+| `FALL_COLOR_ORANGE` | 0.10 | Deep orange blocks |
+
+**Mipmap bleed prevention**: transparent pixels must have all four channels (RGBA) set to zero, not just alpha. Otherwise, at distance the GPU averages coloured-but-transparent texels into visible mip levels, causing "ghost" green hazes around winter/fall trees.
+
+**Missing textures fallback**: if the generated PNGs are absent (script not yet run), the extension logs `[seasons] texture missing for '<season>' — keeping current appearance`, dispatches both `seasonChangeStarted` and `seasonChangeCompleted` (so the view transition overlay fades back in immediately), and returns without modifying any shaders. Trees remain in their current appearance — no crash, no stuck overlay.
 
 ### Web frontend
 
-| File | Change |
-|------|--------|
-| `useEnvironmentHandlers.ts` | `applySeason` sends `seasonChangeRequest` with the raw UI season string |
-| `worldStateHandlers.ts` | Handles `season` key from `worldStateSync` for reconnect state restore |
+| File | Role |
+|------|------|
+| `useEnvironmentHandlers.ts` | `applySeason` wraps the season change in `beginViewTransition` and sends `seasonChangeRequest` once the screen is fully black |
+| `worldStateHandlers.ts` | Handles `seasonChangeStarted` (no-op) and `seasonChangeCompleted` (triggers `notifyViewTransitionKitReady` to fade back in); also handles `season` key from `worldStateSync` for reconnect state restore |
+| `WeatherSeasonPicker.tsx` | Season button row, calls `applySeason(s)` |
+
+### Loading screen
+
+The season change uses the **shared `ViewTransitionOverlay`** — the same fade-in/fade-out mechanism used by seat teleportation, POI teleport, and view switches.
+
+The label is localized via `loading.changingSeason`:
+
+| Language | Key | Value |
+|----------|-----|-------|
+| English | `loading.changingSeason` | Changing season… |
+| Swedish | `loading.changingSeason` | Byter årstid… |
+| French | `loading.changingSeason` | Changement de saison… |
+| Spanish | `loading.changingSeason` | Cambiando de estación… |
 
 ### WorldStateSyncService
 
@@ -89,28 +135,64 @@ The extension lazily scans the composed stage on first request, matching prims e
 | Event | Direction | Payload |
 |-------|-----------|---------|
 | `seasonChangeRequest` | web → Kit | `{ season: "summer" \| "spring" \| "autumn" \| "winter" }` |
-| `seasonStatus` | Kit → web (outbound) | `{ season: "summer" \| "spring" \| "autumn" \| "winter" }` |
+| `seasonChangeStarted` | Kit → web (outbound) | `{ season }` — screen is already black |
+| `seasonChangeCompleted` | Kit → web (outbound) | `{ season }` — triggers fade-in |
+| `seasonStatus` | Kit → web (outbound) | `{ season }` — used by WorldStateSyncService for reconnect |
 | `worldStateSync` | Kit → web | Includes `season` key for reconnect restore |
 
 ## Session-layer override pattern
 
 The extension overrides `inputs:file` on each tile's tree `Image_Texture` shader:
 
-- **Fall/winter**: `Usd.EditContext(stage, session_layer)` → `attr.Set(Sdf.AssetPath(absolute_path))`
+- **Spring/fall/winter**: `Usd.EditContext(stage, session_layer)` → `attr.Set(Sdf.AssetPath(absolute_path))`
 - **Summer**: `attr.Clear()` removes the session-layer opinion → original USDZ texture reappears
 
-Texture path is resolved from the stage root layer: `<root_layer_dir>/../nucleus/city_tiles/References/Assets/seasonal_textures/<file>.png`.
+All overrides are batched in a single `Sdf.ChangeBlock` for performance (one Hydra notice instead of one per shader).
+
+Texture path is resolved from the stage root layer: `<root_layer_dir>/../Assets/SeasonalTextures/<file>.png`.
+
+## Adapting to a different tree prototype
+
+If the tree USDZ file name, texture name, or atlas layout changes, update these constants:
+
+### In `generate_seasonal_textures.py`
+
+| Constant | Current value | What to change |
+|----------|--------------|----------------|
+| `USDZ_PATH` | `…/VEG_10500_Traed_genericTree.usdz` | Point to the new USDZ file |
+| `TEX_NAME_IN_USDZ` | `SubUSDs/textures/Maple_Red_Field_Color_dark.png` | Path of the texture **inside** the USDZ zip archive (inspect with `zipfile.namelist()`) |
+| `SPLIT_X` | `2048` | If the new atlas has a different bark/leaf split boundary |
+| `OUT_DIR` | `data/Assets/SeasonalTextures` | Directory for generated PNGs (outside Nucleus sync tree) |
+| Output filenames in `main()` | `Maple_Red_Field_Color_dark_*.png` | Must match `_TEXTURE_FILES` in the extension |
+
+### In `extension.py`
+
+| Constant | Current value | What to change |
+|----------|--------------|----------------|
+| `_TREE_SHADER_SUFFIX` | `VEG_10500_Traed_genericTree/_materials/Tree_material/Image_Texture` | Prim path suffix that identifies the tree shader in the composed stage |
+| `_TEXTURE_FILES` | `Maple_Red_Field_Color_dark_*.png` | Must match the output filenames from the script |
+
+### Checklist for a tree swap
+
+1. Inspect the new USDZ: `python -c "import zipfile; print(zipfile.ZipFile('new_tree.usdz').namelist())"` to find the texture path inside
+2. Open the texture to verify the bark/leaf split column (`SPLIT_X`) and confirm alpha masking
+3. Update the five constants listed above
+4. Re-run `generate_seasonal_textures.py`
+5. In a Kit session, verify shader paths: `print([str(p.GetPath()) for p in stage.Traverse() if str(p.GetPath()).endswith('Image_Texture')])`
 
 ## Adding a new season texture
 
-1. Edit `generate_seasonal_textures.py` to create the new variant (only process the right half of the texture — leaf sprites)
-2. Run the script to generate the PNG
-3. Add the filename to `_TEXTURE_FILES` in `extension.py`
-4. Add the UI season → texture season mapping to `_SEASON_TO_TEXTURE`
+1. Add a `make_<season>` function in `generate_seasonal_textures.py` (only process the right half — leaf sprites)
+2. Add the `save()` call in `main()`
+3. Run the script to generate the PNG
+4. Add the filename to `_TEXTURE_FILES` in `extension.py`
+5. Add the UI season → texture season mapping to `_SEASON_TO_TEXTURE`
+6. Add a localized label in `src/i18n/locales/*.json` if the loading message should differ
 
 ## Related
 
 - Weather presets (sky, rain, snow): `sky_service.py` in `younite.usd_viewer_stage_core_extension`
 - Snow effect: `.cursor/rules/topics/snow-effect.mdc`
 - Rain effect: `.cursor/rules/topics/rain-effect.mdc`
-- World state sync: `.cursor/rules/topics/world-state-sync.mdc`
+- View transition overlay: `.cursor/rules/topics/view-transition.mdc` (if it exists)
+- Localization: `.cursor/rules/topics/localization.mdc`

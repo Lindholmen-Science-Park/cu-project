@@ -196,7 +196,7 @@ class StageCoreExtension(omni.ext.IExt):
                 _kit_app.register_event_alias(_carb.events.type_from_string("skyControlRequest"), "skyControlRequest")
             except Exception:
                 pass
-            default_payload = {"timeOfDay": 9.0, "dayOfYear": 187, "cumulusEnabled": True}
+            default_payload = {"timeOfDay": 12.0, "dayOfYear": 187, "cumulusEnabled": True}
             ed.dispatch_event("skyControlRequest", default_payload)
         except Exception as e:
             print(f"[stage_core] could not dispatch default sky control: {e}")

@@ -181,7 +181,8 @@
     "waitingForStream": "En attente de l'initialisation du flux",
     "waitingForStreamBegin": "En attente du début du flux",
     "loadingAsset": "Chargement de la ressource...",
-    "assetLoaded": "Ressource chargée"
+    "assetLoaded": "Ressource chargée",
+    "changingSeason": "Changement de saison\u2026"
   },
   "seat": {
     "section": "Section",
@@ -191,7 +192,7 @@
     "sectionSelectPlaceholder": "Choisir la tribune",
     "openSectionPicker": "Ouvrir la liste des sections",
     "rowPlaceholder": "ex : 8",
-    "seatPlaceholderWheelchair": "ex : 1",
+    "seatPlaceholderWheelchair": "ex : 14",
     "seatPlaceholder": "ex : 14",
     "getDirections": "Obtenir l'itinéraire",
     "teleportTitle": "Se téléporter directement à cette place",
@@ -202,6 +203,7 @@
     "collapsePanel": "Réduire le panneau",
     "navViewMode": "Mode de vue de navigation",
     "byFoot": "À pied",
+    "standard": "Standard",
     "wheelchair": "Fauteuil roulant",
     "doesNotExist": "La place {{id}} n'existe pas",
     "notAvailable": "La place {{id}} n'est pas disponible",

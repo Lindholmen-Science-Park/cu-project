@@ -181,7 +181,8 @@
     "waitingForStream": "Esperando a que se inicialice la transmisión",
     "waitingForStreamBegin": "Esperando a que comience la transmisión",
     "loadingAsset": "Cargando recurso...",
-    "assetLoaded": "Recurso cargado"
+    "assetLoaded": "Recurso cargado",
+    "changingSeason": "Cambiando de estación\u2026"
   },
   "seat": {
     "section": "Sección",
@@ -191,7 +192,7 @@
     "sectionSelectPlaceholder": "Elegir sección",
     "openSectionPicker": "Abrir lista de secciones",
     "rowPlaceholder": "ej: 8",
-    "seatPlaceholderWheelchair": "ej: 1",
+    "seatPlaceholderWheelchair": "ej: 14",
     "seatPlaceholder": "ej: 14",
     "getDirections": "Obtener indicaciones",
     "teleportTitle": "Teletransportarse directamente a este asiento",
@@ -202,6 +203,7 @@
     "collapsePanel": "Contraer panel",
     "navViewMode": "Modo de vista de navegación",
     "byFoot": "A pie",
+    "standard": "Estándar",
     "wheelchair": "Silla de ruedas",
     "doesNotExist": "El asiento {{id}} no existe",
     "notAvailable": "El asiento {{id}} no está disponible",

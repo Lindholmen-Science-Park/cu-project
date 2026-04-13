@@ -181,7 +181,8 @@
     "waitingForStream": "Väntar på att strömmen ska starta",
     "waitingForStreamBegin": "Väntar på att strömmen ska börja",
     "loadingAsset": "Laddar tillgång...",
-    "assetLoaded": "Tillgång laddad"
+    "assetLoaded": "Tillgång laddad",
+    "changingSeason": "Byter årstid\u2026"
   },
   "seat": {
     "section": "Sektion",
@@ -191,7 +192,7 @@
     "sectionSelectPlaceholder": "Välj sektion",
     "openSectionPicker": "Öppna sektionslistan",
     "rowPlaceholder": "t.ex: 8",
-    "seatPlaceholderWheelchair": "t.ex: 1",
+    "seatPlaceholderWheelchair": "t.ex: 14",
     "seatPlaceholder": "t.ex: 14",
     "getDirections": "Få vägbeskrivning",
     "teleportTitle": "Teleportera direkt till denna plats",
@@ -202,6 +203,7 @@
     "collapsePanel": "Minimera panel",
     "navViewMode": "Navigeringsvy",
     "byFoot": "Till fots",
+    "standard": "Standard",
     "wheelchair": "Rullstol",
     "doesNotExist": "Plats {{id}} finns inte",
     "notAvailable": "Plats {{id}} är inte tillgänglig",
