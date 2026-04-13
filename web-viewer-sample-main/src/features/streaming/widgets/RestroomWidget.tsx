@@ -11,6 +11,7 @@ import sheetSignpostUrl from './restroom-icons/sheet-signpost.svg';
 import sheetFeeUrl from './restroom-icons/sheet-fee.svg';
 import sheetWheelchairDetailUrl from './restroom-icons/sheet-wheelchair-detail.svg';
 import sheetSprayUrl from './restroom-icons/sheet-spray.svg';
+import funnelUrl from './restroom-icons/funnel.svg';
 import './RestroomWidget.css';
 
 function isAccessiblePoi(poiRef: string): boolean {
@@ -38,6 +39,8 @@ const RestroomWidget: React.FC = () => {
         restroomResults: results,
         activeRestroomRouteId: activeRouteId,
         movingToRestroomId: movingToId,
+        restroomTrackingScreen,
+        enterRestroomTrackingScreen,
         handleRestroomWidgetClose: onClose,
         handleRestroomClick: onItemClick,
         handleRestroomMoveStart: onMoveStart,
@@ -116,7 +119,7 @@ const RestroomWidget: React.FC = () => {
 
     if (appUI.seatArrivalCelebrationVisible) return null;
     if (!nav.restroomWidgetOpen) return null;
-    if (appUI.restroomStreamOverlayActive) return null;
+    if (restroomTrackingScreen) return null;
 
     return (
         <div
@@ -173,6 +176,13 @@ const RestroomWidget: React.FC = () => {
                         </defs>
                     </svg>
                     <span>{t('search.toiletTabWheelchair')}</span>
+                </button>
+            </div>
+
+            <div className="cu-restroom-widget__filter-slot">
+                <button type="button" className="cu-restroom-widget__filter" disabled>
+                    <span className="cu-restroom-widget__filter-label">{t('search.toiletFilterBy')}</span>
+                    <img src={funnelUrl} alt="" className="cu-restroom-widget__filter-icon" width={24} height={24} />
                 </button>
             </div>
 
@@ -297,7 +307,10 @@ const RestroomWidget: React.FC = () => {
                                 className={`cu-restroom-widget__btn ${isMoving ? 'cu-restroom-widget__btn--stop' : 'cu-restroom-widget__btn--go'}`}
                                 onClick={() => {
                                     if (isMoving) onMoveStop();
-                                    else onMoveStart();
+                                    else {
+                                        enterRestroomTrackingScreen();
+                                        onMoveStart();
+                                    }
                                 }}
                             >
                                 {!isMoving && (
@@ -315,7 +328,10 @@ const RestroomWidget: React.FC = () => {
                                 <button
                                     type="button"
                                     className="cu-restroom-widget__btn cu-restroom-widget__btn--tele"
-                                    onClick={() => onTeleport(activePrimPath)}
+                                    onClick={() => {
+                                        enterRestroomTrackingScreen();
+                                        onTeleport(activePrimPath);
+                                    }}
                                 >
                                     {t('search.toiletTeleportThere')}
                                 </button>

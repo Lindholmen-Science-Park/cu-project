@@ -93,6 +93,7 @@
     "findQuietArea": "Trouver la zone calme la plus proche",
     "toiletTabStandard": "Toutes les toilettes",
     "toiletTabWheelchair": "Fauteuil roulant",
+    "toiletFilterBy": "Filtrer par",
     "toiletEmpty": "Aucune toilette trouvée. Calcul en cours\u2026",
     "toiletUnreachable": "Aucun itinéraire vers ces toilettes.",
     "toiletSection": "Toilettes — section {{n}}",

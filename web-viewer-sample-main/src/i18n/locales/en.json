@@ -93,6 +93,7 @@
     "findQuietArea": "Find nearest quiet area",
     "toiletTabStandard": "All toilets",
     "toiletTabWheelchair": "Wheelchair",
+    "toiletFilterBy": "Filter by",
     "toiletEmpty": "No toilets found. Calculating\u2026",
     "toiletUnreachable": "No route to this toilet.",
     "toiletSection": "Toilet Section {{n}}",
