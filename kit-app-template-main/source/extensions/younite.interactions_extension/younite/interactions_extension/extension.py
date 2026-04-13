@@ -255,6 +255,9 @@ class InteractionsExtension(omni.ext.IExt):
         self._icon_registry: dict = {}          # id -> {prim_path, radius_meters, icon_config}
         self._last_nearest_icon_id: str = ""    # track changes to avoid redundant sends
 
+        # Auto-move suppression: skip proximity/nearest/projectables while navigating
+        self._auto_move_active: bool = False
+
         try:
             register_outbound_events([
                 self.UPDATE_EVENT,
@@ -1029,6 +1032,27 @@ class InteractionsExtension(omni.ext.IExt):
             _observe("interactionPointActivate", _on_activate)
             _observe("interactionPointDeactivate", _on_deactivate)
 
+            # ---- Auto-move suppression ----
+
+            def _on_navigation_state(evt):
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                if "autoMove" not in payload:
+                    return
+                entering = bool(payload.get("autoMove"))
+                if entering and not self._auto_move_active:
+                    self._auto_move_active = True
+                    self._clear_interaction_state()
+                elif not entering and self._auto_move_active:
+                    self._auto_move_active = False
+
+            def _on_auto_move_status(evt):
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                if not bool(payload.get("active", False)) and self._auto_move_active:
+                    self._auto_move_active = False
+
+            _observe("navigationStateSet", _on_navigation_state)
+            _observe("autoMoveStatus", _on_auto_move_status)
+
             # ---- Navmesh waypoint refinement ----
 
             def _on_waypoints(evt):
@@ -1283,6 +1307,27 @@ class InteractionsExtension(omni.ext.IExt):
         except Exception:
             pass
 
+    def _clear_interaction_state(self) -> None:
+        """Clear nearest NPC/icon and projectable overlays when auto-move starts."""
+        try:
+            from younite.messaging_core_extension.message_utils import dispatch_to_events2
+
+            if self._last_nearest_npc_id:
+                self._last_nearest_npc_id = ""
+                dispatch_to_events2(self.NPC_NEAREST_EVENT, {"nearest": None})
+            if self._last_nearest_icon_id:
+                self._last_nearest_icon_id = ""
+                dispatch_to_events2(self.ICON_NEAREST_EVENT, {"nearest": None})
+
+            import carb.eventdispatcher
+            carb.eventdispatcher.get_eventdispatcher().dispatch_event(
+                self.UPDATE_EVENT,
+                {"timestampMs": self._now_ms(), "viewport": None, "items": []},
+            )
+            self._last_items_count = 0
+        except Exception:
+            pass
+
     def _on_update(self, _e=None):
         _tick_rotations()
 
@@ -1297,6 +1342,10 @@ class InteractionsExtension(omni.ext.IExt):
                 self._approach_service.update()
         except Exception:
             pass
+
+        # Suppress all interaction processing while auto-move is active
+        if getattr(self, "_auto_move_active", False):
+            return
 
         # Spatial triggers: every frame, no throttle
         try:
