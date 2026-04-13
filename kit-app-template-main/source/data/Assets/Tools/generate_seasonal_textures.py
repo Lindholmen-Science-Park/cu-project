@@ -22,7 +22,9 @@ import numpy as np
 from PIL import Image
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = os.path.normpath(os.path.join(SCRIPT_DIR, ".."))
+# SCRIPT_DIR = .../source/data/Assets/Tools/
+# Go up two levels to reach .../source/data/
+DATA_DIR = os.path.normpath(os.path.join(SCRIPT_DIR, "..", ".."))
 NUCLEUS_ASSETS = os.path.join(
     DATA_DIR, "nucleus", "city_tiles", "References", "Assets"
 )
