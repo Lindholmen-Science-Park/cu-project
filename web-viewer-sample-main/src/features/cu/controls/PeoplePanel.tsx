@@ -2,6 +2,8 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import {
     MINUTES_PER_DAY,
+    CU_SLIDER_MIN_MINUTES,
+    CU_SLIDER_MAX_MINUTES,
     formatTimeOfDayLabelHh,
 } from '../constants';
 import WeatherSeasonPicker from './WeatherSeasonPicker';
@@ -119,16 +121,17 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose }) => {
                                             id="cu-time-of-day-slider"
                                             type="range"
                                             className="cu-time-slider"
-                                            min={0}
-                                            max={MINUTES_PER_DAY - 1}
+                                            min={CU_SLIDER_MIN_MINUTES}
+                                            max={CU_SLIDER_MAX_MINUTES}
                                             step={60}
-                                            value={timeOfDayMinutes}
+                                            value={timeOfDayMinutes === 0 ? CU_SLIDER_MAX_MINUTES : Math.max(CU_SLIDER_MIN_MINUTES, Math.min(CU_SLIDER_MAX_MINUTES, timeOfDayMinutes))}
                                             onChange={(e) => {
-                                                applyTimeOfDay(Number(e.target.value));
+                                                const raw = Number(e.target.value);
+                                                applyTimeOfDay(raw >= CU_SLIDER_MAX_MINUTES ? 0 : raw);
                                             }}
                                             aria-label={t('people.timeOfDayAria')}
-                                            aria-valuemin={0}
-                                            aria-valuemax={MINUTES_PER_DAY - 1}
+                                            aria-valuemin={CU_SLIDER_MIN_MINUTES}
+                                            aria-valuemax={CU_SLIDER_MAX_MINUTES}
                                             aria-valuenow={timeOfDayMinutes}
                                             aria-valuetext={formatTimeOfDayLabelHh(timeOfDayMinutes)}
                                         />

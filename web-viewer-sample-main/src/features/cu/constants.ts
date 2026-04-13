@@ -13,6 +13,8 @@ export const CU_SETTINGS_PLAY_SOUND_KEY = 'cu.settings.playSound';
 export const CU_SETTINGS_ENV_VOLUME_KEY = 'cu.settings.environmentVolume';
 export const MINUTES_PER_DAY = 24 * 60;
 export const DEFAULT_TIME_OF_DAY_MINUTES = 12 * 60;
+export const CU_SLIDER_MIN_MINUTES = 8 * 60;   // 08:00
+export const CU_SLIDER_MAX_MINUTES = 24 * 60;   // 00:00 (midnight)
 
 export const SEARCH_CHIP_FIND_SEAT = 'search.findSeat';
 export const SEARCH_CHIP_FIND_TOILET = 'search.findToilet';

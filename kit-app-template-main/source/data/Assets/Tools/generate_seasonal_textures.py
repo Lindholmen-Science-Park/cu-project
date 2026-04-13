@@ -176,9 +176,20 @@ def make_fall(arr: np.ndarray) -> np.ndarray:
     return out
 
 
+FROST_COLOR = np.array([180, 190, 210], dtype=np.float32)
+FROST_BLEND = 0.10
+FROST_BRIGHTEN = 1.03
+
+
 def make_winter(arr: np.ndarray) -> np.ndarray:
-    """Zero all RGBA on the right half so leaf geometry disappears cleanly at all mip levels."""
+    """Frost-tinted bark on the left half; zero all RGBA on the right half (no leaves)."""
     out = arr.copy()
+
+    bark = out[:, :SPLIT_X, :3].astype(np.float32)
+    bark = bark * FROST_BRIGHTEN
+    bark = bark * (1.0 - FROST_BLEND) + FROST_COLOR * FROST_BLEND
+    out[:, :SPLIT_X, :3] = np.clip(bark, 0, 255).astype(np.uint8)
+
     out[:, SPLIT_X:, :] = 0
     return out
 
