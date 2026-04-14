@@ -99,6 +99,15 @@
     "toiletTabStandard": "Alla toaletter",
     "toiletTabWheelchair": "Rullstol",
     "toiletFilterBy": "Filtrera efter",
+    "toiletFilterAllTypes": "Alla toaletttyper",
+    "toiletFilterUnisex": "Unisextoaletter",
+    "toiletFilterAccessible": "Rullstolsanpassade toaletter",
+    "toiletFilterMen": "Herrtoaletter",
+    "toiletFilterWomen": "Damtoaletter",
+    "toiletFilterBaby": "Skötbord",
+    "toiletFilterSelectAll": "Välj alla",
+    "toiletFilterReset": "Återställ",
+    "toiletFilterNoMatch": "Inga toaletter matchar filtren.",
     "toiletEmpty": "Inga toaletter hittades. Beräknar\u2026",
     "toiletUnreachable": "Ingen väg till denna toalett.",
     "toiletSection": "Toalett sektion {{n}}",
@@ -252,7 +261,17 @@
   },
   "videobook": {
     "autoplay": "Automatisk uppspelning",
-    "settings": "Inställningar"
+    "settings": "Inställningar",
+    "toolbarActions": "Åtgärder för videobok",
+    "videoSettings": {
+      "title": "Videobokens inställningar",
+      "captionFontSize": "Teckenstorlek för undertexter",
+      "captionFontSizeAria": "Teckenstorlek för undertexter: {{pct}} %",
+      "playbackAutoplay": "Uppspelning – automatisk upprepning",
+      "playbackAutoplayHint": "Spela om samma video när den tar slut i stället för att stanna.",
+      "playbackSpeed": "Uppspelningshastighet",
+      "playbackSpeedAria": "Uppspelningshastighet: {{speed}}×"
+    }
   },
   "interactions": {
     "avatar_red": {

@@ -89,7 +89,7 @@
   },
   "search": {
     "findSeat": "Find my seat",
-    "findToilet": "Find closest toilets",
+    "findToilet": "Find toilets",
     "findQuietArea": "Find nearest quiet area",
     "quietFinding": "Finding nearest quiet areas\u2026",
     "quietEmpty": "No quiet areas found.",
@@ -99,6 +99,15 @@
     "toiletTabStandard": "All toilets",
     "toiletTabWheelchair": "Wheelchair",
     "toiletFilterBy": "Filter by",
+    "toiletFilterAllTypes": "All toilet types",
+    "toiletFilterUnisex": "Unisex toilets",
+    "toiletFilterAccessible": "Accessible toilets",
+    "toiletFilterMen": "Men toilets",
+    "toiletFilterWomen": "Women toilets",
+    "toiletFilterBaby": "Changing table",
+    "toiletFilterSelectAll": "Select all",
+    "toiletFilterReset": "Reset",
+    "toiletFilterNoMatch": "No toilets match these filters.",
     "toiletEmpty": "No toilets found. Calculating\u2026",
     "toiletUnreachable": "No route to this toilet.",
     "toiletSection": "Toilet Section {{n}}",
@@ -252,7 +261,17 @@
   },
   "videobook": {
     "autoplay": "Autoplay",
-    "settings": "Settings"
+    "settings": "Settings",
+    "toolbarActions": "Video book actions",
+    "videoSettings": {
+      "title": "Video Book settings",
+      "captionFontSize": "Captions font size",
+      "captionFontSizeAria": "Caption font size: {{pct}}%",
+      "playbackAutoplay": "Playback autoplay",
+      "playbackAutoplayHint": "Automatically replay the current video when it ends instead of stopping.",
+      "playbackSpeed": "Playback speed",
+      "playbackSpeedAria": "Playback speed: {{speed}}×"
+    }
   },
   "interactions": {
     "avatar_red": {

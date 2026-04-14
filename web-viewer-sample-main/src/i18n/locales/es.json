@@ -99,6 +99,15 @@
     "toiletTabStandard": "Todos los baños",
     "toiletTabWheelchair": "Silla de ruedas",
     "toiletFilterBy": "Filtrar por",
+    "toiletFilterAllTypes": "Todos los tipos de baño",
+    "toiletFilterUnisex": "Baños unisex",
+    "toiletFilterAccessible": "Baños accesibles",
+    "toiletFilterMen": "Baños de hombres",
+    "toiletFilterWomen": "Baños de mujeres",
+    "toiletFilterBaby": "Cambiador de bebé",
+    "toiletFilterSelectAll": "Seleccionar todo",
+    "toiletFilterReset": "Restablecer",
+    "toiletFilterNoMatch": "Ningún baño coincide con estos filtros.",
     "toiletEmpty": "No se encontraron baños. Calculando\u2026",
     "toiletUnreachable": "No hay ruta a este baño.",
     "toiletSection": "Baño — sección {{n}}",
@@ -252,7 +261,17 @@
   },
   "videobook": {
     "autoplay": "Reproducción automática",
-    "settings": "Ajustes"
+    "settings": "Ajustes",
+    "toolbarActions": "Acciones del videolibro",
+    "videoSettings": {
+      "title": "Ajustes del videolibro",
+      "captionFontSize": "Tamaño de subtítulos",
+      "captionFontSizeAria": "Tamaño de subtítulos: {{pct}} %",
+      "playbackAutoplay": "Repetición automática",
+      "playbackAutoplayHint": "Vuelve a reproducir el mismo vídeo al terminar en lugar de detenerse.",
+      "playbackSpeed": "Velocidad de reproducción",
+      "playbackSpeedAria": "Velocidad de reproducción: {{speed}}×"
+    }
   },
   "interactions": {
     "avatar_red": {
