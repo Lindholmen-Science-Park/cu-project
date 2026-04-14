@@ -13,8 +13,11 @@ Fall   → per-block color mix (yellow/orange/green) + partial leaf removal
 Winter → zero the alpha on leaf region so leaves disappear
 
 Usage:
+    pip install -r requirements.txt
     python generate_seasonal_textures.py
 """
+
+from __future__ import annotations
 
 import os
 import sys
@@ -181,8 +184,26 @@ FROST_BLEND = 0.10
 FROST_BRIGHTEN = 1.03
 
 
+LEAF_HUE_LOW = 25
+LEAF_HUE_HIGH = 95
+LEAF_SAT_MIN = 85
+
+
+def _leaf_mask(rgb: np.ndarray, alpha: np.ndarray) -> np.ndarray:
+    """Return a boolean mask of green leaf pixels (True = leaf, False = branch/stem).
+
+    Uses HSV hue + saturation to distinguish green foliage from brown woody stems.
+    """
+    from PIL import Image as _Img
+
+    hsv = np.array(_Img.fromarray(rgb, "RGB").convert("HSV"))
+    h, s = hsv[:, :, 0], hsv[:, :, 1]
+    opaque = alpha > 0
+    return opaque & (h >= LEAF_HUE_LOW) & (h <= LEAF_HUE_HIGH) & (s >= LEAF_SAT_MIN)
+
+
 def make_winter(arr: np.ndarray) -> np.ndarray:
-    """Frost-tinted bark on the left half; zero all RGBA on the right half (no leaves)."""
+    """Frost-tinted bark + bare branches; remove green leaf pixels from right half."""
     out = arr.copy()
 
     bark = out[:, :SPLIT_X, :3].astype(np.float32)
@@ -190,7 +211,22 @@ def make_winter(arr: np.ndarray) -> np.ndarray:
     bark = bark * (1.0 - FROST_BLEND) + FROST_COLOR * FROST_BLEND
     out[:, :SPLIT_X, :3] = np.clip(bark, 0, 255).astype(np.uint8)
 
-    out[:, SPLIT_X:, :] = 0
+    right = out[:, SPLIT_X:]
+    leaves = _leaf_mask(right[:, :, :3], right[:, :, 3])
+    right[leaves] = 0
+
+    branch = (right[:, :, 3] > 0)
+    branch_rgb = right[:, :, :3].astype(np.float32)
+    branch_rgb[branch] = (
+        branch_rgb[branch] * FROST_BRIGHTEN * (1.0 - FROST_BLEND)
+        + FROST_COLOR * FROST_BLEND
+    )
+    right[:, :, :3] = np.clip(branch_rgb, 0, 255).astype(np.uint8)
+
+    transparent = right[:, :, 3] == 0
+    right[transparent, :3] = 0
+
+    out[:, SPLIT_X:] = right
     return out
 
 

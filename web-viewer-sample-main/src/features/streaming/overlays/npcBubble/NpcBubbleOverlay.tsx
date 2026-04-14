@@ -40,7 +40,7 @@ function SpeakerIcon() {
 }
 
 const NpcBubbleOverlayInner: React.FC<{ npc: NearestNpcInfo }> = ({ npc }) => {
-    const { i18n } = useTranslation();
+    const { t } = useTranslation();
     const appUI = useAppUI();
     const chat = useChat();
     const [ttsPlaying, setTtsPlaying] = useState(false);
@@ -48,14 +48,7 @@ const NpcBubbleOverlayInner: React.FC<{ npc: NearestNpcInfo }> = ({ npc }) => {
 
     const cfg = npc.npcConfig;
 
-    const greeting = (() => {
-        const lang = i18n.language;
-        if (lang && lang !== 'en') {
-            const localized = cfg[`greeting_${lang}`];
-            if (localized) return String(localized);
-        }
-        return String(cfg.greeting || '');
-    })();
+    const greeting = t(cfg.greeting || '');
 
     useEffect(() => {
         if (typeof window === 'undefined' || !window.speechSynthesis) return;

@@ -170,13 +170,10 @@
         "avatarName": "Red",
         "avatarImage": "red_image.png",
         "chatBackgroundImage": "red.svg",
-        "greeting": "Welcome to Scandinavium\nHow can I help?",
-        "greeting_sv": "Välkommen till Scandinavium\nHur kan jag hjälpa?",
-        "greeting_fr": "Bienvenue au Scandinavium\nComment puis-je vous aider ?",
-        "greeting_es": "Bienvenido al Scandinavium\n¿Cómo puedo ayudarte?",
+        "greeting": "interactions.avatar_red.greeting",
         "quickActions": [
-          { "id": "navigate_help", "label": "How do I navigate" },
-          { "id": "horseshow_info", "label": "Tell me about Gothenburg Horseshow" }
+          { "id": "navigate_help", "label": "interactions.avatar_red.quickAction_navigate_help" },
+          { "id": "horseshow_info", "label": "interactions.avatar_red.quickAction_horseshow_info" }
         ]
       }
     },
@@ -190,7 +187,17 @@
         "iconId": "ipad",
         "iconName": "Ipad",
         "iconImage": "ipad_avatar.svg",
-        "greeting": "Take a look at the Video book"
+        "greeting": "interactions.icon_ipad.greeting",
+        "title": "interactions.icon_ipad.title",
+        "subtitle": "interactions.icon_ipad.subtitle",
+        "videoUrl": "security_4.mp4",
+        "chapters": [
+          { "id": "queues", "label": "interactions.icon_ipad.chapter_queues", "timestampSeconds": 0.0 },
+          { "id": "what_can_i_bring", "label": "interactions.icon_ipad.chapter_what_can_i_bring", "timestampSeconds": 16.21 },
+          { "id": "tickets", "label": "interactions.icon_ipad.chapter_tickets", "timestampSeconds": 31.16 },
+          { "id": "cloakroom", "label": "interactions.icon_ipad.chapter_cloakroom", "timestampSeconds": 42.16 },
+          { "id": "find_your_seat", "label": "interactions.icon_ipad.chapter_find_your_seat", "timestampSeconds": 55.20 }
+        ]
       }
     },
     {
@@ -203,7 +210,15 @@
         "iconId": "headphones",
         "iconName": "Headphones",
         "iconImage": "headphones_avatar.svg",
-        "greeting": "Listen to the audio guide"
+        "greeting": "interactions.icon_headphones.greeting",
+        "title": "interactions.icon_headphones.title",
+        "subtitle": "interactions.icon_headphones.subtitle",
+        "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4",
+        "chapters": [
+          { "id": "welcome", "label": "interactions.icon_headphones.chapter_welcome", "timestampSeconds": 1 },
+          { "id": "main_hall", "label": "interactions.icon_headphones.chapter_main_hall", "timestampSeconds": 5 },
+          { "id": "backstage", "label": "interactions.icon_headphones.chapter_backstage", "timestampSeconds": 10 }
+        ]
       }
     },
     {
@@ -216,7 +231,15 @@
         "iconId": "vr",
         "iconName": "VR",
         "iconImage": "vr_avatar.svg",
-        "greeting": "Experience the VR tour"
+        "greeting": "interactions.icon_vr.greeting",
+        "title": "interactions.icon_vr.title",
+        "subtitle": "interactions.icon_vr.subtitle",
+        "videoUrl": "1_horseshow360_entre.mp4",
+        "chapters": [
+          { "id": "intro", "label": "interactions.icon_vr.chapter_intro", "timestampSeconds": 1 },
+          { "id": "tour_360", "label": "interactions.icon_vr.chapter_tour_360", "timestampSeconds": 5 },
+          { "id": "highlights", "label": "interactions.icon_vr.chapter_highlights", "timestampSeconds": 10 }
+        ]
       }
     },
     {

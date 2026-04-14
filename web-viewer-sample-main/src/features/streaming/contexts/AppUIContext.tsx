@@ -26,6 +26,7 @@ export interface AppUIContextType {
     setSeatPanelDraft: React.Dispatch<React.SetStateAction<{ section: string; row: string; seat: string }>>;
     seatStreamOverlayActive: boolean;
     restroomStreamOverlayActive: boolean;
+    quietStreamOverlayActive: boolean;
     streamNavOverlayActive: boolean;
     seatRouteCuPortalEl: HTMLElement | null;
     closeSeatPanel: () => void;
@@ -71,7 +72,13 @@ export function AppUIProvider({ isViewer, children }: {
         nav.restroomWidgetOpen &&
         !!nav.activeRestroomRouteId;
 
-    const streamNavOverlayActive = seatStreamOverlayActive || restroomStreamOverlayActive;
+    const quietStreamOverlayActive =
+        !isViewer &&
+        stream.streamReady &&
+        nav.quietZoneWidgetOpen &&
+        !!nav.activeQuietZoneRouteId;
+
+    const streamNavOverlayActive = seatStreamOverlayActive || restroomStreamOverlayActive || quietStreamOverlayActive;
 
     const [seatRouteCuPortalEl, setSeatRouteCuPortalEl] = useState<HTMLElement | null>(null);
     useLayoutEffect(() => {
@@ -98,14 +105,18 @@ export function AppUIProvider({ isViewer, children }: {
     const handleSearchChipNavigate = useCallback((intent: 'seat' | 'restroom' | 'quiet') => {
         if (intent === 'seat') {
             if (nav.restroomWidgetOpen) nav.handleRestroomWidgetClose();
+            if (nav.quietZoneWidgetOpen) nav.handleQuietZoneWidgetClose();
             setSeatForceExpandSignal((s) => s + 1);
             setSeatPanelStickyOpen(true);
             nav.setSeatWidgetOpen(true);
         } else if (intent === 'restroom') {
             closeSeatPanel();
+            if (nav.quietZoneWidgetOpen) nav.handleQuietZoneWidgetClose();
             nav.handleOpenRestroomWidget();
         } else if (intent === 'quiet') {
-            nav.handlePreferQuietAreas();
+            closeSeatPanel();
+            if (nav.restroomWidgetOpen) nav.handleRestroomWidgetClose();
+            nav.handleOpenQuietZoneWidget();
         }
     }, [nav, closeSeatPanel]);
 
@@ -152,7 +163,7 @@ export function AppUIProvider({ isViewer, children }: {
         seatForceExpandSignal, setSeatForceExpandSignal,
         seatPanelStickyOpen, setSeatPanelStickyOpen,
         seatPanelDraft, setSeatPanelDraft,
-        seatStreamOverlayActive, restroomStreamOverlayActive, streamNavOverlayActive,
+        seatStreamOverlayActive, restroomStreamOverlayActive, quietStreamOverlayActive, streamNavOverlayActive,
         seatRouteCuPortalEl,
         closeSeatPanel, dismissArrivalCelebration,
         handleSearchChipNavigate,
@@ -163,7 +174,7 @@ export function AppUIProvider({ isViewer, children }: {
         availableScenes, viewportCaptureStatus,
         seatArrivalCelebrationVisible, seatArrivalLabel,
         seatForceExpandSignal, seatPanelStickyOpen, seatPanelDraft,
-        seatStreamOverlayActive, restroomStreamOverlayActive, streamNavOverlayActive,
+        seatStreamOverlayActive, restroomStreamOverlayActive, quietStreamOverlayActive, streamNavOverlayActive,
         seatRouteCuPortalEl,
         closeSeatPanel, dismissArrivalCelebration,
         handleSearchChipNavigate,

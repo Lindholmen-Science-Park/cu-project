@@ -43,10 +43,10 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
     const welcomeAvatarChatConfig = useMemo<AvatarChatConfig>(() => ({
         ...WELCOME_AVATAR_CHAT_BASE,
-        greeting: t('streaming.welcomeGreeting'),
+        greeting: t('interactions.avatar_red.greeting'),
         quickActions: [
-            { id: 'navigate_help', label: t('streaming.quickActionNavigate') },
-            { id: 'horseshow_info', label: t('streaming.quickActionHorseshow') },
+            { id: 'navigate_help', label: t('interactions.avatar_red.quickAction_navigate_help') },
+            { id: 'horseshow_info', label: t('interactions.avatar_red.quickAction_horseshow_info') },
         ],
     }), [t]);
 
@@ -89,15 +89,22 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     // Register videobook.open interaction
     useEffect(() => {
         interactionActions.register('videobook.open', (_interactableId: string, payload: any) => {
-            const iconId = String(payload.iconId || '');
-            if (!iconId) return;
-            ctrl.setVideobookIconId(iconId);
+            if (!payload || !payload.iconId) return;
+            ctrl.setVideobookEntry({
+                id: String(payload.iconId),
+                iconId: String(payload.iconId),
+                title: String(payload.title || ''),
+                subtitle: String(payload.subtitle || ''),
+                videoUrl: String(payload.videoUrl || ''),
+                captionsUrl: payload.captionsUrl ? String(payload.captionsUrl) : undefined,
+                chapters: Array.isArray(payload.chapters) ? payload.chapters : [],
+            });
             ctrl.setVideobookOpen(true);
         });
         return () => { interactionActions.unregister('videobook.open'); };
-    }, [interactionActions, ctrl.setVideobookIconId, ctrl.setVideobookOpen]);
+    }, [interactionActions, ctrl.setVideobookEntry, ctrl.setVideobookOpen]);
 
-    // Register video.open interaction
+    // Request video catalog from Kit on scene ready
     useEffect(() => {
         if (!stream.streamReady || stream.sceneLoading) return;
         sendMessage('videoListRequest', {});

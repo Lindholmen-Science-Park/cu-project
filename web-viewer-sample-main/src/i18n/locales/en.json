@@ -91,6 +91,11 @@
     "findSeat": "Find my seat",
     "findToilet": "Find closest toilets",
     "findQuietArea": "Find nearest quiet area",
+    "quietFinding": "Finding nearest quiet areas\u2026",
+    "quietEmpty": "No quiet areas found.",
+    "quietDismissSheet": "Back to list",
+    "quietAreaPlaceholder": "Quiet area {{n}}",
+    "quietInfoFeeValue": "Free",
     "toiletTabStandard": "All toilets",
     "toiletTabWheelchair": "Wheelchair",
     "toiletFilterBy": "Filter by",
@@ -169,10 +174,7 @@
     "defaultAvatarName": "Avatar",
     "defaultGreeting": "Hello!",
     "defaultVideoTitle": "Video",
-    "genericError": "Something went wrong. Please try again.",
-    "welcomeGreeting": "Welcome to Scandinavium\nHow can I help?",
-    "quickActionNavigate": "How do I navigate",
-    "quickActionHorseshow": "Tell me about Gothenburg Horseshow"
+    "genericError": "Something went wrong. Please try again."
   },
   "loading": {
     "retryConnection": "Retry Connection",
@@ -247,6 +249,43 @@
     "navApproachRestroom": "{{meters}} m to the restroom",
     "navApproachQuietZone": "{{meters}} m to the quiet zone",
     "navApproachGeneric": "{{meters}} m to destination"
+  },
+  "videobook": {
+    "autoplay": "Autoplay",
+    "settings": "Settings"
+  },
+  "interactions": {
+    "avatar_red": {
+      "greeting": "Welcome to Scandinavium\nHow can I help?",
+      "quickAction_navigate_help": "How do I navigate",
+      "quickAction_horseshow_info": "Tell me about Gothenburg Horseshow"
+    },
+    "icon_ipad": {
+      "greeting": "Take a look at the Video book",
+      "title": "Arrival & Security",
+      "subtitle": "Choose a chapter from the list. Or select autoplay to watch the whole video.",
+      "chapter_queues": "Queues",
+      "chapter_what_can_i_bring": "What can I bring?",
+      "chapter_tickets": "Tickets",
+      "chapter_cloakroom": "Cloakroom",
+      "chapter_find_your_seat": "Find your seat"
+    },
+    "icon_headphones": {
+      "greeting": "Listen to the audio guide",
+      "title": "Audio Guide",
+      "subtitle": "Listen to guided commentary for different areas of the venue.",
+      "chapter_welcome": "Welcome",
+      "chapter_main_hall": "Main hall",
+      "chapter_backstage": "Backstage"
+    },
+    "icon_vr": {
+      "greeting": "Experience the VR tour",
+      "title": "VR Experience",
+      "subtitle": "Explore immersive virtual reality content for the venue.",
+      "chapter_intro": "Introduction",
+      "chapter_tour_360": "360° Tour",
+      "chapter_highlights": "Highlights"
+    }
   },
   "avatar": {
     "backToSearch": "Back to search",

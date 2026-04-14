@@ -4,13 +4,19 @@ import type { PoiResult } from '../../types';
 
 export function useQuietZoneNavigation() {
     const [quietZoneWidgetOpen, setQuietZoneWidgetOpen] = useState(false);
+    const [quietZoneTrackingScreen, setQuietZoneTrackingScreen] = useState(false);
     const [quietZoneResults, setQuietZoneResults] = useState<PoiResult[]>([]);
     const [activeQuietZoneRouteId, setActiveQuietZoneRouteId] = useState<string | null>(null);
     const [movingToQuietZoneId, setMovingToQuietZoneId] = useState<string | null>(null);
     const lastQuietZonePrimPathRef = useRef<string | null>(null);
 
+    const enterQuietZoneTrackingScreen = useCallback(() => {
+        setQuietZoneTrackingScreen(true);
+    }, []);
+
     const handleOpenQuietZoneWidget = useCallback(() => {
         setQuietZoneWidgetOpen(true);
+        setQuietZoneTrackingScreen(false);
         setQuietZoneResults([]);
         try { sendMessage('navmeshRoutesToPoisRequest', { poiType: 'quiet_zone' }); } catch {}
     }, []);
@@ -76,6 +82,7 @@ export function useQuietZoneNavigation() {
             lastQuietZonePrimPathRef.current = null;
         }
         setQuietZoneWidgetOpen(false);
+        setQuietZoneTrackingScreen(false);
     }, [movingToQuietZoneId, activeQuietZoneRouteId]);
 
     const handleQuietZoneWidgetRefresh = useCallback(() => {
@@ -94,6 +101,8 @@ export function useQuietZoneNavigation() {
 
     return {
         quietZoneWidgetOpen, setQuietZoneWidgetOpen,
+        quietZoneTrackingScreen,
+        enterQuietZoneTrackingScreen,
         quietZoneResults, setQuietZoneResults,
         activeQuietZoneRouteId, setActiveQuietZoneRouteId,
         movingToQuietZoneId, setMovingToQuietZoneId,

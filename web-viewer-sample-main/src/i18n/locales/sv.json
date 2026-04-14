@@ -91,6 +91,11 @@
     "findSeat": "Hitta min plats",
     "findToilet": "Hitta närmaste toalett",
     "findQuietArea": "Hitta närmaste lugna zon",
+    "quietFinding": "Söker närmaste lugna zoner\u2026",
+    "quietEmpty": "Inga lugna zoner hittades.",
+    "quietDismissSheet": "Tillbaka till listan",
+    "quietAreaPlaceholder": "Lugn zon {{n}}",
+    "quietInfoFeeValue": "Gratis",
     "toiletTabStandard": "Alla toaletter",
     "toiletTabWheelchair": "Rullstol",
     "toiletFilterBy": "Filtrera efter",
@@ -169,10 +174,7 @@
     "defaultAvatarName": "Avatar",
     "defaultGreeting": "Hej!",
     "defaultVideoTitle": "Video",
-    "genericError": "Något gick fel. Försök igen.",
-    "welcomeGreeting": "Välkommen till Scandinavium\nHur kan jag hjälpa?",
-    "quickActionNavigate": "Hur navigerar jag",
-    "quickActionHorseshow": "Berätta om Gothenburg Horse Show"
+    "genericError": "Något gick fel. Försök igen."
   },
   "loading": {
     "retryConnection": "Försök ansluta igen",
@@ -247,6 +249,43 @@
     "navApproachRestroom": "{{meters}} m kvar till toaletten",
     "navApproachQuietZone": "{{meters}} m kvar till tyst zonen",
     "navApproachGeneric": "{{meters}} m kvar till målet"
+  },
+  "videobook": {
+    "autoplay": "Automatisk uppspelning",
+    "settings": "Inställningar"
+  },
+  "interactions": {
+    "avatar_red": {
+      "greeting": "Välkommen till Scandinavium\nHur kan jag hjälpa?",
+      "quickAction_navigate_help": "Hur navigerar jag",
+      "quickAction_horseshow_info": "Berätta om Gothenburg Horse Show"
+    },
+    "icon_ipad": {
+      "greeting": "Titta i Videoboken",
+      "title": "Ankomst & Säkerhet",
+      "subtitle": "Välj ett kapitel från listan. Eller välj autoplay för att se hela videon.",
+      "chapter_queues": "Köer",
+      "chapter_what_can_i_bring": "Vad kan jag ta med?",
+      "chapter_tickets": "Biljetter",
+      "chapter_cloakroom": "Garderob",
+      "chapter_find_your_seat": "Hitta din plats"
+    },
+    "icon_headphones": {
+      "greeting": "Lyssna på audioguiden",
+      "title": "Audioguide",
+      "subtitle": "Lyssna på guidad kommentar för olika delar av arenan.",
+      "chapter_welcome": "Välkommen",
+      "chapter_main_hall": "Huvudhall",
+      "chapter_backstage": "Bakom scenen"
+    },
+    "icon_vr": {
+      "greeting": "Upplev VR-turen",
+      "title": "VR-upplevelse",
+      "subtitle": "Utforska immersivt virtuellt innehåll för arenan.",
+      "chapter_intro": "Introduktion",
+      "chapter_tour_360": "360°-tur",
+      "chapter_highlights": "Höjdpunkter"
+    }
   },
   "avatar": {
     "backToSearch": "Tillbaka till sökning",
