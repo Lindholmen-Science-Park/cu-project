@@ -7,6 +7,11 @@
     flex-direction: column;
     background: #000;
     animation: vbp-fade-in 0.22s ease;
+    --vbook-cue-font-size: 1rem;
+}
+
+.vbp-video-area video::cue {
+    font-size: var(--vbook-cue-font-size);
 }
 
 @keyframes vbp-fade-in {
@@ -54,7 +59,8 @@
     display: flex;
     align-items: flex-start;
     justify-content: flex-end;
-    padding: 40px var(--page-edge-right, 16px) 0 var(--page-edge-left, 16px);
+    /* Match .vbook-floating-stack top inset; respect notch */
+    padding: max(48px, env(safe-area-inset-top, 0px)) var(--page-edge-right, 16px) 0 var(--page-edge-left, 16px);
     pointer-events: none;
     opacity: 0;
     transition: opacity 0.3s ease;
