@@ -99,6 +99,15 @@
     "toiletTabStandard": "Toutes les toilettes",
     "toiletTabWheelchair": "Fauteuil roulant",
     "toiletFilterBy": "Filtrer par",
+    "toiletFilterAllTypes": "Tous les types de toilettes",
+    "toiletFilterUnisex": "Toilettes unisexes",
+    "toiletFilterAccessible": "Toilettes accessibles",
+    "toiletFilterMen": "Toilettes hommes",
+    "toiletFilterWomen": "Toilettes femmes",
+    "toiletFilterBaby": "Table à langer",
+    "toiletFilterSelectAll": "Tout sélectionner",
+    "toiletFilterReset": "Réinitialiser",
+    "toiletFilterNoMatch": "Aucune toilette ne correspond à ces filtres.",
     "toiletEmpty": "Aucune toilette trouvée. Calcul en cours\u2026",
     "toiletUnreachable": "Aucun itinéraire vers ces toilettes.",
     "toiletSection": "Toilettes — section {{n}}",
@@ -252,7 +261,17 @@
   },
   "videobook": {
     "autoplay": "Lecture automatique",
-    "settings": "Paramètres"
+    "settings": "Paramètres",
+    "toolbarActions": "Actions du livre vidéo",
+    "videoSettings": {
+      "title": "Paramètres du livre vidéo",
+      "captionFontSize": "Taille des sous-titres",
+      "captionFontSizeAria": "Taille des sous-titres : {{pct}} %",
+      "playbackAutoplay": "Lecture en boucle",
+      "playbackAutoplayHint": "Relancer automatiquement la vidéo en cours à la fin au lieu de s’arrêter.",
+      "playbackSpeed": "Vitesse de lecture",
+      "playbackSpeedAria": "Vitesse de lecture : {{speed}}×"
+    }
   },
   "interactions": {
     "avatar_red": {
