@@ -526,7 +526,7 @@ class InteractionsExtension(omni.ext.IExt):
                             {
                                 "target": "web",
                                 "action": "videobook.open",
-                                "payload": {"iconId": icon_cfg.get("iconId", _id)},
+                                "payload": dict(icon_cfg),
                             }
                         ]
                     },

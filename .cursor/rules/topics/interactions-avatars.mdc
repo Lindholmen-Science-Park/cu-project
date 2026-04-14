@@ -34,7 +34,8 @@ Setting `"interactionType": "npc"` in `interactions.json` enables NPC-specific b
 The bottom-sheet speech bubble (greeting + TTS) is driven by the **nearest-NPC proximity system**, not by 3D projection:
 
 - **Kit-side**: `_update_nearest_npc()` iterates `_npc_registry`, computes player distance to each NPC, picks the nearest one within its `radiusMeters`, dispatches `npcNearestUpdate` only when the nearest NPC changes (different id or in/out of range)
-- **Web-side**: `NpcBubbleOverlay` component renders a fixed bottom bubble with the nearest NPC's localized greeting, TTS speaker button, and click-to-open-chat action
+- **Web-side**: `NpcBubbleOverlay` component renders a fixed bottom bubble with the nearest NPC's greeting, TTS speaker button, and click-to-open-chat action
+- **Greeting localization**: the `greeting` field in `npcConfig` is an i18n key reference (e.g. `"interactions.avatar_red.greeting"`). `NpcBubbleOverlay` resolves it via `t(cfg.greeting)` — i18next handles language selection automatically. No per-language `greeting_<lang>` fields are needed.
 - **Only one bubble at a time**: when multiple NPCs are in range, only the closest one's bubble is shown
 - **Hidden when**: avatar chat is open, scene is loading, seat arrival celebration is active
 
@@ -149,16 +150,15 @@ Fully data-driven — no code changes needed:
     "avatarName": "Blue",
     "avatarImage": "blue_image.png",
     "chatBackgroundImage": "blue.svg",
-    "greeting": "How can I help you?",
-    "greeting_sv": "Hur kan jag hjälpa dig?",
-    "greeting_fr": "Comment puis-je vous aider ?",
-    "greeting_es": "¿Cómo puedo ayudarte?",
+    "greeting": "interactions.avatar_blue.greeting",
     "quickActions": [
-      { "id": "info", "label": "Tell me more" }
+      { "id": "info", "label": "interactions.avatar_blue.quickAction_info" }
     ]
   }
 }
 ```
+
+All user-facing text fields (`greeting`, quick action `label`) are **i18n key references** resolved via `t()` on the frontend. Translations live in the `"interactions"` section of each locale file (`en.json`, `sv.json`, `fr.json`, `es.json`). See `.cursor/rules/topics/localization.mdc` § Interaction locale keys.
 
 The extension auto-expands this into:
 - `avatar_blue__pointer` — projectable `interactivePointer` with collider-box visibility

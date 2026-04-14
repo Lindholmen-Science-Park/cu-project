@@ -174,10 +174,7 @@
     "defaultAvatarName": "Avatar",
     "defaultGreeting": "¡Hola!",
     "defaultVideoTitle": "Vídeo",
-    "genericError": "Algo salió mal. Por favor, inténtalo de nuevo.",
-    "welcomeGreeting": "Bienvenido al Scandinavium\n¿Cómo puedo ayudarte?",
-    "quickActionNavigate": "¿Cómo navego?",
-    "quickActionHorseshow": "Cuéntame sobre el Gothenburg Horseshow"
+    "genericError": "Algo salió mal. Por favor, inténtalo de nuevo."
   },
   "loading": {
     "retryConnection": "Reintentar conexión",
@@ -252,6 +249,43 @@
     "navApproachRestroom": "{{meters}} m hasta el aseo",
     "navApproachQuietZone": "{{meters}} m hasta la zona tranquila",
     "navApproachGeneric": "{{meters}} m hasta el destino"
+  },
+  "videobook": {
+    "autoplay": "Reproducción automática",
+    "settings": "Ajustes"
+  },
+  "interactions": {
+    "avatar_red": {
+      "greeting": "Bienvenido al Scandinavium\n¿Cómo puedo ayudarte?",
+      "quickAction_navigate_help": "¿Cómo navego?",
+      "quickAction_horseshow_info": "Cuéntame sobre el Gothenburg Horseshow"
+    },
+    "icon_ipad": {
+      "greeting": "Echa un vistazo al Videobook",
+      "title": "Llegada y Seguridad",
+      "subtitle": "Elige un capítulo de la lista. O selecciona reproducción automática para ver el vídeo completo.",
+      "chapter_queues": "Colas",
+      "chapter_what_can_i_bring": "¿Qué puedo llevar?",
+      "chapter_tickets": "Entradas",
+      "chapter_cloakroom": "Guardarropa",
+      "chapter_find_your_seat": "Encuentra tu asiento"
+    },
+    "icon_headphones": {
+      "greeting": "Escucha la audioguía",
+      "title": "Audioguía",
+      "subtitle": "Escucha comentarios guiados para las diferentes zonas del recinto.",
+      "chapter_welcome": "Bienvenida",
+      "chapter_main_hall": "Salón principal",
+      "chapter_backstage": "Tras bastidores"
+    },
+    "icon_vr": {
+      "greeting": "Experimenta el tour VR",
+      "title": "Experiencia VR",
+      "subtitle": "Explora contenido inmersivo de realidad virtual del recinto.",
+      "chapter_intro": "Introducción",
+      "chapter_tour_360": "Tour 360°",
+      "chapter_highlights": "Destacados"
+    }
   },
   "avatar": {
     "backToSearch": "Volver a la búsqueda",

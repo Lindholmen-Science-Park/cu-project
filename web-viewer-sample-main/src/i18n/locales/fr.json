@@ -174,10 +174,7 @@
     "defaultAvatarName": "Avatar",
     "defaultGreeting": "Bonjour !",
     "defaultVideoTitle": "Vidéo",
-    "genericError": "Une erreur s'est produite. Veuillez réessayer.",
-    "welcomeGreeting": "Bienvenue au Scandinavium\nComment puis-je vous aider ?",
-    "quickActionNavigate": "Comment naviguer",
-    "quickActionHorseshow": "Parlez-moi du Gothenburg Horseshow"
+    "genericError": "Une erreur s'est produite. Veuillez réessayer."
   },
   "loading": {
     "retryConnection": "Réessayer la connexion",
@@ -252,6 +249,43 @@
     "navApproachRestroom": "{{meters}} m jusqu'aux toilettes",
     "navApproachQuietZone": "{{meters}} m jusqu'à la zone calme",
     "navApproachGeneric": "{{meters}} m jusqu'à la destination"
+  },
+  "videobook": {
+    "autoplay": "Lecture automatique",
+    "settings": "Paramètres"
+  },
+  "interactions": {
+    "avatar_red": {
+      "greeting": "Bienvenue au Scandinavium\nComment puis-je vous aider ?",
+      "quickAction_navigate_help": "Comment naviguer",
+      "quickAction_horseshow_info": "Parlez-moi du Gothenburg Horseshow"
+    },
+    "icon_ipad": {
+      "greeting": "Consultez le Vidéobook",
+      "title": "Arrivée & Sécurité",
+      "subtitle": "Choisissez un chapitre dans la liste. Ou sélectionnez la lecture automatique pour voir la vidéo complète.",
+      "chapter_queues": "Files d'attente",
+      "chapter_what_can_i_bring": "Que puis-je apporter ?",
+      "chapter_tickets": "Billets",
+      "chapter_cloakroom": "Vestiaire",
+      "chapter_find_your_seat": "Trouvez votre place"
+    },
+    "icon_headphones": {
+      "greeting": "Écoutez l'audioguide",
+      "title": "Audioguide",
+      "subtitle": "Écoutez le commentaire guidé pour les différentes zones du lieu.",
+      "chapter_welcome": "Bienvenue",
+      "chapter_main_hall": "Hall principal",
+      "chapter_backstage": "Coulisses"
+    },
+    "icon_vr": {
+      "greeting": "Découvrez la visite VR",
+      "title": "Expérience VR",
+      "subtitle": "Explorez du contenu immersif en réalité virtuelle pour le lieu.",
+      "chapter_intro": "Introduction",
+      "chapter_tour_360": "Visite 360°",
+      "chapter_highlights": "Points forts"
+    }
   },
   "avatar": {
     "backToSearch": "Retour à la recherche",

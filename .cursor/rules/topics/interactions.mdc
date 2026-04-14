@@ -44,11 +44,25 @@ Key fields:
 - **`position.type`**: `"xform"` (USD prim transform), `"coordinates"` (fixed world pos), `"volume"` (AABB trigger)
 - **`position.primPath`** or **`position.primName`**: prim reference. `primName` resolves to `/World/<primName>` via `_resolve_prim_path_from_config()`
 - **`position.positionOffset`**: optional `[x, y, z]` added after resolving world position
-- **`interactionType`**: semantic tag — `"npc"`, `"area"`, `"object"`. Drives type-specific behavior (e.g. NPCs face player on click). See topic guides for type-specific details.
+- **`interactionType`**: semantic tag — `"npc"`, `"icon"`, `"area"`, `"object"`. Drives type-specific behavior (e.g. NPCs face player on click, icons open videobook). See topic guides for type-specific details.
 - **`trigger.type`**: `"proximity"` (range-gated per frame), `"click"` (PhysX raycast hit), `"volume"` (AABB overlap)
 - **`approach`**: optional object — if present, player walks to the target before actions fire. See § Approach before action.
 - **`behaviors[].type`**: `"projectable"` (screen-projected overlay), `"action"` (dispatch to web/Kit)
 - **`ui.style`**: selects renderer from `STYLE_RENDERERS` map — `"speechBubble"`, `"infoCard"`, etc.
+
+### Localization of interaction strings
+
+User-facing text in `npcConfig` and `iconConfig` entries (greetings, titles, subtitles, quick action labels, chapter labels) are stored as **i18n key references**, not literal text:
+
+```json
+"greeting": "interactions.avatar_red.greeting",
+"title": "interactions.icon_ipad.title",
+"chapters": [{ "id": "queues", "label": "interactions.icon_ipad.chapter_queues", ... }]
+```
+
+Translations live in the `"interactions"` section of each locale file (`en.json`, `sv.json`, etc.). Frontend components resolve them via `t(key)`. See `.cursor/rules/topics/localization.mdc` § Interaction locale keys.
+
+Area/object interactions still use the `title_{lang}` inline pattern with `resolveLocalized()` on the frontend.
 
 ## Collider convention (clickable prims)
 

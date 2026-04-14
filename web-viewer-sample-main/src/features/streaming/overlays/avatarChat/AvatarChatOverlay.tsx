@@ -198,7 +198,7 @@ const AvatarChatOverlayInner: React.FC = () => {
     const chatBgUrl = showCharacterBackground
         ? resolveChatBackgroundImage(config.chatBackgroundImage)
         : undefined;
-    const normalizedGreeting = String(config.greeting || '').trim() || t('streaming.welcomeGreeting');
+    const normalizedGreeting = String(config.greeting || '').trim() || t('interactions.avatar_red.greeting');
 
     // Seed the greeting into the store if this avatar has no messages yet.
     useEffect(() => {

@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import videobookData from './videobook-data.json';
+import { useTranslation } from 'react-i18next';
 import { useControl } from '../../streaming/contexts';
 import VideoBookPlayer from './VideoBookPlayer';
 import './VideoBookOverlay.css';
@@ -42,22 +42,29 @@ function AutoplayIcon() {
 }
 
 const VideoBookOverlayInner: React.FC = () => {
+    const { t } = useTranslation();
     const ctrl = useControl();
-    const iconId = ctrl.videobookIconId!;
+    const entry = ctrl.videobookEntry;
     const [activeView, setActiveView] = useState<'menu' | 'playing'>('menu');
     const [startAtSeconds, setStartAtSeconds] = useState(0);
 
+    const localizedEntry = useMemo(() => {
+        if (!entry) return null;
+        return {
+            ...entry,
+            title: t(entry.title),
+            subtitle: t(entry.subtitle),
+            chapters: entry.chapters.map((ch) => ({
+                ...ch,
+                label: t(ch.label),
+            })),
+        };
+    }, [entry, t]);
+
     const dismiss = useCallback(() => {
         ctrl.setVideobookOpen(false);
-        ctrl.setVideobookIconId(null);
+        ctrl.setVideobookEntry(null);
     }, [ctrl]);
-
-    const entry: VideoBookEntry | null = useMemo(() => {
-        const match = (videobookData as { videobooks: VideoBookEntry[] }).videobooks.find(
-            (v) => v.iconId === iconId,
-        );
-        return match ?? null;
-    }, [iconId]);
 
     const handleChapterClick = useCallback((timestampSeconds: number) => {
         setStartAtSeconds(timestampSeconds);
@@ -73,12 +80,12 @@ const VideoBookOverlayInner: React.FC = () => {
         setActiveView('menu');
     }, []);
 
-    if (!entry) return null;
+    if (!localizedEntry) return null;
 
     if (activeView === 'playing') {
         return (
             <VideoBookPlayer
-                entry={entry}
+                entry={localizedEntry}
                 startAtSeconds={startAtSeconds}
                 onBack={handlePlayerBack}
                 onClose={dismiss}
@@ -87,7 +94,7 @@ const VideoBookOverlayInner: React.FC = () => {
     }
 
     return (
-        <div className="vbook-overlay" role="dialog" aria-modal="true" aria-label={entry.title}>
+        <div className="vbook-overlay" role="dialog" aria-modal="true" aria-label={localizedEntry.title}>
             <div className="vbook-backdrop" onClick={dismiss} />
 
             <button
@@ -107,11 +114,11 @@ const VideoBookOverlayInner: React.FC = () => {
                     <PlayIcon />
                 </div>
 
-                <h1 className="vbook-title">{entry.title}</h1>
-                <p className="vbook-subtitle">{entry.subtitle}</p>
+                <h1 className="vbook-title">{localizedEntry.title}</h1>
+                <p className="vbook-subtitle">{localizedEntry.subtitle}</p>
 
                 <div className="vbook-chapters" role="group" aria-label="Chapters">
-                    {entry.chapters.map((ch) => (
+                    {localizedEntry.chapters.map((ch) => (
                         <button
                             key={ch.id}
                             type="button"
@@ -126,11 +133,11 @@ const VideoBookOverlayInner: React.FC = () => {
                 <div className="vbook-bottom-actions">
                     <button type="button" className="vbook-action-btn" onClick={handleAutoplay}>
                         <AutoplayIcon />
-                        <span>Autoplay</span>
+                        <span>{t('videobook.autoplay')}</span>
                     </button>
                     <button type="button" className="vbook-action-btn" onClick={() => {}}>
                         <SettingsIcon />
-                        <span>Settings</span>
+                        <span>{t('videobook.settings')}</span>
                     </button>
                 </div>
             </div>
@@ -140,7 +147,7 @@ const VideoBookOverlayInner: React.FC = () => {
 
 const VideoBookOverlay: React.FC = () => {
     const ctrl = useControl();
-    if (!ctrl.videobookOpen || !ctrl.videobookIconId) return null;
+    if (!ctrl.videobookOpen || !ctrl.videobookEntry) return null;
     return <VideoBookOverlayInner />;
 };
 

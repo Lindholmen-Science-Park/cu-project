@@ -4,10 +4,11 @@ import { ControlMode } from '../types';
 import { UiInteractionBoxesUpdate } from '../overlays/interactionBoxes/InteractionBoxesOverlay';
 import { AvatarChatConfig } from '../overlays/avatarChat/AvatarChatOverlay';
 import { VideoConfig } from '../overlays/videoPlayer/VideoPlayerOverlay';
+import type { VideoBookEntry } from '../../cu/videobook/VideoBookOverlay';
 
 export interface NearestNpcInfo {
     id: string;
-    npcConfig: AvatarChatConfig & { greeting_sv?: string; greeting_fr?: string; greeting_es?: string; [key: string]: any };
+    npcConfig: AvatarChatConfig & { [key: string]: any };
     distanceMeters: number;
 }
 
@@ -51,7 +52,7 @@ export function useControlHandlers() {
     const [nearestNpc, setNearestNpc] = useState<NearestNpcInfo | null>(null);
     const [nearestIcon, setNearestIcon] = useState<NearestIconInfo | null>(null);
     const [videobookOpen, setVideobookOpen] = useState(false);
-    const [videobookIconId, setVideobookIconId] = useState<string | null>(null);
+    const [videobookEntry, setVideobookEntry] = useState<VideoBookEntry | null>(null);
 
     const [usdEditMode, setUsdEditMode] = useState(false);
     const [usdEditSubMode, setUsdEditSubMode] = useState<'transform' | 'vertices' | 'markers'>('transform');
@@ -388,7 +389,7 @@ export function useControlHandlers() {
         nearestNpc, setNearestNpc,
         nearestIcon, setNearestIcon,
         videobookOpen, setVideobookOpen,
-        videobookIconId, setVideobookIconId,
+        videobookEntry, setVideobookEntry,
         usdEditMode, usdEditSubMode, usdEditPhase, setUsdEditPhase,
         selectedVertexInfo, setSelectedVertexInfo,
         editingMeshPath, setEditingMeshPath,

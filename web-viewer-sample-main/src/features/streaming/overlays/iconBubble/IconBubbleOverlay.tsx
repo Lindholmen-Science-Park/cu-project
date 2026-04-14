@@ -17,19 +17,12 @@ function resolveIconImage(filename: string): string | null {
 }
 
 const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) => {
-    const { i18n } = useTranslation();
+    const { t } = useTranslation();
     const appUI = useAppUI();
     const ctrl = useControl();
     const cfg = icon.iconConfig;
 
-    const greeting = useMemo(() => {
-        const lang = i18n.language;
-        if (lang && lang !== 'en') {
-            const localized = cfg[`greeting_${lang}`];
-            if (localized) return String(localized);
-        }
-        return String(cfg.greeting || '');
-    }, [cfg, i18n.language]);
+    const greeting = t(cfg.greeting || '');
 
     const iconSrc = useMemo(
         () => resolveIconImage(cfg.iconImage || ''),
@@ -37,7 +30,15 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
     );
 
     const handleClick = () => {
-        ctrl.setVideobookIconId(cfg.iconId);
+        ctrl.setVideobookEntry({
+            id: String(cfg.iconId || ''),
+            iconId: String(cfg.iconId || ''),
+            title: String(cfg.title || ''),
+            subtitle: String(cfg.subtitle || ''),
+            videoUrl: String(cfg.videoUrl || ''),
+            captionsUrl: cfg.captionsUrl ? String(cfg.captionsUrl) : undefined,
+            chapters: Array.isArray(cfg.chapters) ? cfg.chapters : [],
+        });
         ctrl.setVideobookOpen(true);
     };
 
