@@ -1,5 +1,5 @@
 ---
-description: Seasonal tree textures — spring/fall/winter texture swap via session-layer overrides, block-grid texture generation, view-transition loading screen, localized label, adapting to different tree prototypes. Read when working on seasons, tree appearance, seasonal effects, or changing the tree model.
+description: Seasonal tree textures — spring/fall/winter texture swap via session-layer overrides, block-grid texture generation, fallen leaves animation, ground leaf litter, maple leaf 3D model, nearby trees service, view-transition loading screen, localized label, adapting to different tree prototypes. Read when working on seasons, tree appearance, seasonal effects, fallen leaves, ground litter, or changing the tree model.
 ---
 
 # Seasonal Tree Textures
@@ -188,6 +188,72 @@ If the tree USDZ file name, texture name, or atlas layout changes, update these 
 4. Add the filename to `_TEXTURE_FILES` in `extension.py`
 5. Add the UI season → texture season mapping to `_SEASON_TO_TEXTURE`
 6. Add a localized label in `src/i18n/locales/*.json` if the loading message should differ
+
+## Fallen Leaves & Ground Litter (fall season only)
+
+When the fall season is active, two independent PointInstancer-based systems add fallen leaf effects using a real 3D maple leaf mesh (`data/Assets/Maple_leaf/Leaf.usd`).
+
+### Architecture
+
+```
+SeasonsExtension._update_fallen_leaves("fall")
+  → ground_litter_service.start()     ← static ground scatter (instant)
+  → fallen_leaves_service.start()     ← animated canopy drops (gradual)
+```
+
+Both services share `nearby_trees_service` for tree position data, but each creates its own USD instancer on the session layer.
+
+### Files
+
+| File | Role |
+|------|------|
+| `nearby_trees_service.py` | Precomputes world-space positions for all ~26 000 trees from tile VEG PointInstancers. Idempotent `initialize()` — called by both leaf services. Provides `get_nearby_trees(radius)` and `get_player_pos()`. |
+| `fallen_leaves_service.py` | Animated falling leaves. 100 leaves in a pool, staggered over 180 s, fall from canopy height with gravity/wind/flutter/tumble. PhysX raycast for ground collision. Linger 45–90 s then respawn after 5–15 s delay. Distance-culled at 60 m. |
+| `ground_litter_service.py` | Static ground scatter. 2 400 leaves placed in concentric rings around nearby trees (0–3 m dense, 3–8 m moderate, 8–15 m sparse). Refreshes every 2 s: culls beyond 90 m, repopulates within 80 m. No timer-based expiry. |
+| `data/Assets/Maple_leaf/Leaf.usd` | Real 3D maple leaf mesh (OmniPBR material, ~1 100 triangles). Source: external FBX→USD import. |
+| `data/Assets/Maple_leaf/textures/leaf_Base_color.png` | Base color texture (not currently wired — solid color tinting used instead). |
+
+### Leaf model & prototypes
+
+The leaf USD (`defaultPrim = "World"`) contains a detailed mesh under `World/leaf_001/leaf_006` with an internal 100× scale and axis-swap rotation. Each service creates 4 prototype variants by referencing the leaf USD and overriding the OmniPBR shader:
+
+| Prototype | Color (R, G, B) | Weight |
+|-----------|-----------------|--------|
+| LeafYellow | (0.55, 0.40, 0.08) | 40 % |
+| LeafOrange | (0.50, 0.25, 0.05) | 30 % |
+| LeafBrown | (0.35, 0.20, 0.05) | 18 % |
+| LeafRed | (0.45, 0.15, 0.04) | 12 % |
+
+Each prototype also applies:
+- `xformOp:rotateXYZ = (0, 0, 96.93)` — lays the leaf flat (verified in Composer)
+- `xformOp:scale = (0.004, 0.004, 0.004)` — final leaf size ~6 cm
+- `inputs:metallic_constant = 0.0`, `inputs:reflection_roughness_constant = 1.0` — fully matte to prevent dome light washout
+
+Color overrides must be applied in a **second pass** after the reference edit context closes, so the composed shader prim is accessible via `stage.GetPrimAtPath()`.
+
+### Nearby trees service
+
+Discovers tree instancers by matching shader paths ending with `VEG_10500_Traed_genericTree/_materials/Tree_material/Image_Texture`, then reads each instancer's `positions` attribute (tries time codes 1.0, startTimeCode, Default). Positions are transformed to world space via the instancer's `GetLocalToWorldTransform` (accounts for the 100× unitsResolve scale on city tiles).
+
+### Key constants
+
+| Constant | fallen_leaves | ground_litter | Unit |
+|----------|--------------|---------------|------|
+| Pool size | 100 | 2 400 | leaves |
+| Spawn/populate radius | 100 | 80 | m |
+| Cull radius | 60 | 90 | m |
+| Ground Y offset | 3.0 | 3.0 | wu (~3 cm) |
+| Refresh interval | 3.0 | 2.0 | s |
+
+### Coordinate system
+
+City tiles use `metersPerUnit = 1`; the main scene uses `metersPerUnit = 0.01` (centimetres). The city scene prim has `xformOp:scale:unitsResolve = (100, 100, 100)`, so **1 tile unit = 100 world units**. All radii, speeds, and sizes in the leaf services are in world units (wu). `WU_PER_M = 100.0`.
+
+### Tuning notes
+
+- Leaf colors are deliberately dark/muted because the dome light washes out bright values significantly. If lighting is adjusted in the future, revisit `LEAF_COLORS`.
+- `GROUND_Y_OFFSET = 3.0` wu lifts leaves above the raycast floor to prevent mesh clipping through the ground.
+- Falling leaf rhythm: `INITIAL_SPREAD = 180 s` ensures only 1–2 leaves in the air at any moment. `RESPAWN_DELAY = 5–15 s` keeps gaps between consecutive falls.
 
 ## Related
 

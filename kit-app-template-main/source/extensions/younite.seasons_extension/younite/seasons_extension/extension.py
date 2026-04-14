@@ -78,6 +78,12 @@ class SeasonsExtension(omni.ext.IExt):
         self._subs.clear()
         self._shader_paths = None
         self._seasonal_dir = None
+
+        from . import fallen_leaves_service, ground_litter_service
+        fallen_leaves_service.stop_fallen_leaves()
+        ground_litter_service.stop()
+        fallen_leaves_service.invalidate_cache()
+
         print("[seasons] extension shut down")
 
     # ------------------------------------------------------------------
@@ -163,6 +169,8 @@ class SeasonsExtension(omni.ext.IExt):
             for _ in range(_SETTLE_FRAMES):
                 await app.next_update_async()
 
+            self._update_fallen_leaves(texture_season)
+
             self._current_season = season
             dispatch_to_events2("seasonStatus", {"season": season})
         except Exception as exc:
@@ -171,6 +179,17 @@ class SeasonsExtension(omni.ext.IExt):
             dispatch_to_events2("seasonChangeCompleted", {"season": season})
 
     # ------------------------------------------------------------------
+
+    def _update_fallen_leaves(self, texture_season: str):
+        """Start or stop fallen leaves and ground litter based on season."""
+        from . import fallen_leaves_service, ground_litter_service
+
+        if texture_season == "fall":
+            ground_litter_service.start(self._shader_paths)
+            fallen_leaves_service.start_fallen_leaves(self._shader_paths)
+        else:
+            fallen_leaves_service.stop_fallen_leaves()
+            ground_litter_service.stop()
 
     def _discover_tree_shaders(self, stage):
         """Scan the composed stage for all tree Image_Texture shader prims."""
