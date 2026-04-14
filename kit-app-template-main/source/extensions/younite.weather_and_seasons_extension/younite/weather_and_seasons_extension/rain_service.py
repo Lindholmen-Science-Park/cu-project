@@ -13,6 +13,8 @@ visible outside.
 import random
 import math
 
+from . import _shared
+
 _instancer_prim = None
 _update_sub = None
 _positions = None
@@ -50,82 +52,13 @@ SPLASH_MAX_XZ = 9.0
 SPLASH_MIN_Y = 0.15
 
 
-def _get_stage():
-    try:
-        import omni.usd
-        ctx = omni.usd.get_context()
-        return ctx.get_stage() if ctx else None
-    except Exception:
-        return None
-
-
-def _get_player_pos():
-    """Best-effort player position; falls back to origin."""
-    try:
-        from younite.usd_viewer_player_core_extension.services.player_location_service import PlayerLocationService
-        import omni.usd
-        stage = omni.usd.get_context().get_stage()
-        if not stage:
-            return (0.0, 2300.0, 0.0)
-        prim = stage.GetPrimAtPath("/World/PlayerCharacter")
-        if prim and prim.IsValid():
-            from pxr import UsdGeom, Usd
-            cache = UsdGeom.XformCache(Usd.TimeCode.Default())
-            m = cache.GetLocalToWorldTransform(prim)
-            t = m.ExtractTranslation()
-            return (float(t[0]), float(t[1]), float(t[2]))
-    except Exception:
-        pass
-    return (0.0, 2300.0, 0.0)
-
-
-def _get_camera_forward_xz():
-    """Camera forward direction projected onto XZ plane (normalised)."""
-    try:
-        import omni.kit.viewport.utility
-        from pxr import UsdGeom, Usd
-        viewport = omni.kit.viewport.utility.get_active_viewport()
-        if not viewport:
-            return (0.0, 1.0)
-        camera_path = viewport.get_active_camera()
-        stage = _get_stage()
-        if not stage:
-            return (0.0, 1.0)
-        cam_prim = stage.GetPrimAtPath(camera_path)
-        if not cam_prim or not cam_prim.IsValid():
-            return (0.0, 1.0)
-        xform_cache = UsdGeom.XformCache(Usd.TimeCode.Default())
-        m = xform_cache.GetLocalToWorldTransform(cam_prim)
-        fwd_x = -m[2][0]
-        fwd_z = -m[2][2]
-        length = math.sqrt(fwd_x * fwd_x + fwd_z * fwd_z)
-        if length < 1e-6:
-            return (0.0, 1.0)
-        return (fwd_x / length, fwd_z / length)
-    except Exception:
-        return (0.0, 1.0)
+_get_stage = _shared.get_stage
+_get_player_pos = _shared.get_player_pos
+_get_camera_forward_xz = _shared.get_camera_forward_xz
 
 
 def _raycast_floor_y(x, y_start, z, fallback_y):
-    """Downward PhysX raycast — returns the Y where a collider is hit, or fallback_y."""
-    try:
-        import omni.physx
-        import carb._carb as _carb_c
-
-        sqi = omni.physx.get_physx_scene_query_interface()
-        if not sqi:
-            return fallback_y
-
-        origin = _carb_c.Float3(float(x), float(y_start), float(z))
-        direction = _carb_c.Float3(0.0, -1.0, 0.0)
-        hit = sqi.raycast_closest(origin, direction, RAYCAST_MAX_DIST, True)
-        if hit and hit.get("hit", False):
-            pos = hit.get("position")
-            if pos is not None and hasattr(pos, "__getitem__"):
-                return float(pos[1])
-    except Exception:
-        pass
-    return fallback_y
+    return _shared.raycast_floor_y(x, y_start, z, fallback_y, RAYCAST_MAX_DIST)
 
 
 def _rand_pos(cx, cy, cz, fwd_x=0.0, fwd_z=1.0):
@@ -319,7 +252,7 @@ def start_rain(intensity: float):
         import omni.kit.app
         ed = carb.eventdispatcher.get_eventdispatcher()
         _update_sub = ed.observe_event(
-            observer_name="younite.usd_viewer_stage_core_extension/rain_service/update",
+            observer_name="younite.weather_and_seasons_extension/rain_service/update",
             event_name=omni.kit.app.GLOBAL_EVENT_UPDATE,
             on_event=_on_update,
             order=0,

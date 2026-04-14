@@ -1,5 +1,5 @@
 ---
-description: Rain effect — PointInstancer-based 3D rain, per-drop collider detection, weather preset integration, tuning constants. Read when working on rain, weather effects, or sky presets.
+description: Rain effect — PointInstancer-based 3D rain, per-drop collider detection, weather preset integration, tuning constants. Read when working on rain, weather effects, or sky presets. Service lives in younite.weather_and_seasons_extension.
 ---
 
 # Rain effect
@@ -20,10 +20,9 @@ Frontend (weatherPreset) → skyControlRequest → sky_control_service.py
 
 | File | Role |
 |------|------|
-| `sky_service.py` | `WEATHER_PRESETS` dict includes `"rain"` key (0.0–1.0). After applying sky properties, calls `rain_service.start_rain()` or `stop_rain()`. |
-| `rain_service.py` | Creates/destroys the PointInstancer, runs per-frame animation loop, handles per-drop collider raycasts. |
-
-Both live in `younite.usd_viewer_stage_core_extension` → `services/kit_services/`.
+| `sky_service.py` | `WEATHER_PRESETS` dict includes `"rain"` key (0.0–1.0). After applying sky properties, calls `rain_service.start_rain()` or `stop_rain()`. Lives in `younite.weather_and_seasons_extension`. |
+| `rain_service.py` | Creates/destroys the PointInstancer, runs per-frame animation loop, handles per-drop collider raycasts. Lives in `younite.weather_and_seasons_extension`. |
+| `_shared.py` | Common utilities (`get_stage`, `get_player_pos`, `raycast_floor_y`, `get_camera_forward_xz`) used by rain, snow, leaf services. Lives in `younite.weather_and_seasons_extension`. |
 
 ## How it works
 
@@ -46,7 +45,7 @@ If no collider is hit, a fallback floor (`player_y - FALLBACK_FLOOR_OFFSET`) is 
 
 ### Per-frame animation (`_on_update`)
 
-Subscribed to `omni.kit.app.get_app().get_update_event_stream()`:
+Subscribed to `omni.kit.app.GLOBAL_EVENT_UPDATE` via `carb.eventdispatcher`:
 
 1. Get player world position (rain volume follows the player).
 2. For each drop: subtract `speed × dt` from Y, add wind drift to X.

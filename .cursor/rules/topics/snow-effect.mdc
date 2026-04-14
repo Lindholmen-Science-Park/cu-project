@@ -1,5 +1,5 @@
 ---
-description: Snow effect — PointInstancer flakes, snowflake USD prototype, simple white material, exclusivity with rain, ground linger, circular volume, staged ramp-up, weather presets. Read when working on snow, winter weather, or sky presets.
+description: Snow effect — PointInstancer flakes, snowflake USD prototype, simple white material, exclusivity with rain, ground linger, circular volume, staged ramp-up, weather presets. Service lives in younite.weather_and_seasons_extension. Read when working on snow, winter weather, or sky presets.
 ---
 
 # Snow effect
@@ -20,10 +20,9 @@ Frontend (weatherPreset) → skyControlRequest → sky_control_service.py
 
 | File | Role |
 |------|------|
-| `sky_service.py` | `WEATHER_PRESETS` entries include a `"snow"` scalar (0.0–1.0). After sky edits, starts or stops snow and enforces **mutual exclusion with rain** (snow wins if both were ever set; presets keep them disjoint). |
-| `snow_service.py` | Resolves `snowflake.usd`, builds prototype + instancer, per-frame motion, floor raycasts, ground linger, cleanup. |
-
-Paths: `younite.usd_viewer_stage_core_extension` → `services/kit_services/`.
+| `sky_service.py` | `WEATHER_PRESETS` entries include a `"snow"` scalar (0.0–1.0). After sky edits, starts or stops snow and enforces **mutual exclusion with rain** (snow wins if both were ever set; presets keep them disjoint). Lives in `younite.weather_and_seasons_extension`. |
+| `snow_service.py` | Resolves `snowflake.usd`, builds prototype + instancer, per-frame motion, floor raycasts, ground linger, cleanup. Lives in `younite.weather_and_seasons_extension`. |
+| `_shared.py` | Common utilities (`get_stage`, `get_player_pos`, `raycast_floor_y`, `get_camera_forward_xz`) used by snow, rain, leaf services. Lives in `younite.weather_and_seasons_extension`. |
 
 ### Rain vs snow
 
@@ -43,7 +42,7 @@ Only one particle effect runs at a time. If `snow_intensity > 0`, `stop_rain()` 
 
 Order of attempts (first existing file wins):
 
-1. Next to the stage core extension: `../../data/Assets/Snowflake/snowflake.usd` from `get_extension_path("younite.usd_viewer_stage_core_extension")`.
+1. Next to the seasons extension: `../../data/Assets/Snowflake/snowflake.usd` from `get_extension_path("younite.weather_and_seasons_extension")`.
 2. Walk **up** from the stage **root layer** directory until a folder named `data` is found, then `Assets/Snowflake/snowflake.usd`.
 3. Same filename beside the root layer and one directory up (same idea as player reference resolution).
 

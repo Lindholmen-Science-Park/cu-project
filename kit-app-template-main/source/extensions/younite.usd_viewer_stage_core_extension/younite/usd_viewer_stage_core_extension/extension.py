@@ -6,7 +6,7 @@ from .stage_loading_phase import stage_loading_phase, PHASE_PREPARING_LIGHTS, PH
 from .stage_management import StageManager
 from .stage_readiness import stage_readiness
 from .stage_watcher import StageWatcher
-from .services.kit_services.fog_service import FogService
+from younite.weather_and_seasons_extension.fog_service import FogService
 from .services.kit_services.teleport_service import TeleportService
 from .services.kit_services.camera_service import CameraService
 from .services.core_services.initial_stage_open_service import InitialStageOpenService

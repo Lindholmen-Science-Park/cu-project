@@ -75,7 +75,7 @@ class SkyControlService:
         if not self._world_state:
             return
         try:
-            from ..kit_services.sky_service import WEATHER_PRESETS
+            from younite.weather_and_seasons_extension.sky_service import WEATHER_PRESETS
 
             updates = {}
             if "timeOfDay" in payload:

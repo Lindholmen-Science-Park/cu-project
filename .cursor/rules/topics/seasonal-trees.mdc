@@ -62,8 +62,13 @@ WeatherSeasonPicker (web UI button click)
 
 | File | Role |
 |------|------|
-| `extensions/younite.seasons_extension/config/extension.toml` | Package metadata, depends on `omni.usd` |
-| `extensions/younite.seasons_extension/younite/seasons_extension/extension.py` | `SeasonsExtension` — discovers tree shaders, swaps `inputs:file` on session layer |
+| `extensions/younite.weather_and_seasons_extension/config/extension.toml` | Package metadata, depends on `omni.usd` |
+| `extensions/younite.weather_and_seasons_extension/younite/weather_and_seasons_extension/extension.py` | `SeasonsExtension` — discovers tree shaders, swaps `inputs:file` on session layer |
+| `extensions/younite.weather_and_seasons_extension/younite/weather_and_seasons_extension/_shared.py` | Common utilities: `get_stage`, `get_player_pos`, `raycast_floor_y`, `get_camera_forward_xz` |
+| `extensions/younite.weather_and_seasons_extension/younite/weather_and_seasons_extension/sky_service.py` | Sky/DomeLight control, `WEATHER_PRESETS`, `apply_sky_control()` (moved from stage_core) |
+| `extensions/younite.weather_and_seasons_extension/younite/weather_and_seasons_extension/snow_service.py` | Snow PointInstancer effect (moved from stage_core) |
+| `extensions/younite.weather_and_seasons_extension/younite/weather_and_seasons_extension/rain_service.py` | Rain PointInstancer effect (moved from stage_core) |
+| `extensions/younite.weather_and_seasons_extension/younite/weather_and_seasons_extension/fog_service.py` | RTX fog toggle via carb.settings (moved from stage_core) |
 
 The extension lazily scans the composed stage on first request, matching prims ending with `_TREE_SHADER_SUFFIX`.
 
@@ -257,8 +262,9 @@ City tiles use `metersPerUnit = 1`; the main scene uses `metersPerUnit = 0.01` (
 
 ## Related
 
-- Weather presets (sky, rain, snow): `sky_service.py` in `younite.usd_viewer_stage_core_extension`
+- All weather and season services (sky, rain, snow, fog, leaves, litter) live in `younite.weather_and_seasons_extension`, sharing `_shared.py` utilities
+- Sky control dispatching: `sky_control_service.py` in `younite.usd_viewer_stage_core_extension` forwards `skyControlRequest` to `sky_service.apply_sky_control()` via cross-extension import
 - Snow effect: `.cursor/rules/topics/snow-effect.mdc`
 - Rain effect: `.cursor/rules/topics/rain-effect.mdc`
-- View transition overlay: `.cursor/rules/topics/view-transition.mdc` (if it exists)
+- View transition overlay: z-index 10100 (above CU controls at 10050/10051)
 - Localization: `.cursor/rules/topics/localization.mdc`

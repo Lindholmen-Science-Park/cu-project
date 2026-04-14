@@ -36,9 +36,9 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 
 ## Weather & Environment
 
-- **Rain effect** (PointInstancer rain, per-drop collider, weather presets) → `rain-effect.mdc`
-- **Snow effect** (PointInstancer flakes, snowflake USD, exclusivity with rain, ground linger) → `snow-effect.mdc`
-- **Seasonal tree textures** (fall/winter texture swap, session-layer overrides, season event flow, fallen leaves, ground litter) → `seasonal-trees.mdc`
+- **Rain effect** (PointInstancer rain, per-drop collider, weather presets; service in `younite.weather_and_seasons_extension`) → `rain-effect.mdc`
+- **Snow effect** (PointInstancer flakes, snowflake USD, exclusivity with rain, ground linger; service in `younite.weather_and_seasons_extension`) → `snow-effect.mdc`
+- **Seasonal tree textures** (fall/winter texture swap, session-layer overrides, season event flow, fallen leaves, ground litter, shared weather utilities) → `seasonal-trees.mdc`
 
 ## Player & Movement
 

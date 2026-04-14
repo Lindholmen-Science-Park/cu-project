@@ -17,6 +17,8 @@ import random
 import math
 import os
 
+from . import _shared
+
 _active = False
 _update_sub = None
 _positions = None
@@ -89,34 +91,11 @@ NEARBY_REFRESH_INTERVAL = 3.0
 _HIDDEN_Y = -999999.0
 
 
-def _get_stage():
-    try:
-        import omni.usd
-        ctx = omni.usd.get_context()
-        return ctx.get_stage() if ctx else None
-    except Exception:
-        return None
+_get_stage = _shared.get_stage
 
 
 def _raycast_floor_y(x, y_start, z, fallback_y):
-    try:
-        import omni.physx
-        import carb._carb as _carb_c
-
-        sqi = omni.physx.get_physx_scene_query_interface()
-        if not sqi:
-            return fallback_y
-
-        origin = _carb_c.Float3(float(x), float(y_start), float(z))
-        direction = _carb_c.Float3(0.0, -1.0, 0.0)
-        hit = sqi.raycast_closest(origin, direction, RAYCAST_MAX_DIST, True)
-        if hit and hit.get("hit", False):
-            pos = hit.get("position")
-            if pos is not None and hasattr(pos, "__getitem__"):
-                return float(pos[1])
-    except Exception:
-        pass
-    return fallback_y
+    return _shared.raycast_floor_y(x, y_start, z, fallback_y, RAYCAST_MAX_DIST)
 
 
 def _pick_color_index():
@@ -519,7 +498,7 @@ def start_fallen_leaves(shader_paths=None):
         ed = carb.eventdispatcher.get_eventdispatcher()
         _update_sub = ed.observe_event(
             observer_name=(
-                "younite.seasons_extension/falling_leaves/update"
+                "younite.weather_and_seasons_extension/falling_leaves/update"
             ),
             event_name=omni.kit.app.GLOBAL_EVENT_UPDATE,
             on_event=_on_update,

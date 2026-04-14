@@ -11,6 +11,8 @@ coordinate system (matching GetLocalToWorldTransform on /World/PlayerCharacter).
 
 import math
 
+from . import _shared
+
 _tree_world_positions = None
 _instancer_paths = None
 
@@ -20,33 +22,8 @@ _TREE_SHADER_SUFFIX = (
 
 WORLD_UNITS_PER_METRE = 100.0
 
-
-def _get_stage():
-    try:
-        import omni.usd
-        ctx = omni.usd.get_context()
-        return ctx.get_stage() if ctx else None
-    except Exception:
-        return None
-
-
-def get_player_pos():
-    """Player world position via GetLocalToWorldTransform (same as snow/rain)."""
-    try:
-        import omni.usd
-        stage = omni.usd.get_context().get_stage()
-        if not stage:
-            return (0.0, 2300.0, 0.0)
-        prim = stage.GetPrimAtPath("/World/PlayerCharacter")
-        if prim and prim.IsValid():
-            from pxr import UsdGeom, Usd
-            cache = UsdGeom.XformCache(Usd.TimeCode.Default())
-            m = cache.GetLocalToWorldTransform(prim)
-            t = m.ExtractTranslation()
-            return (float(t[0]), float(t[1]), float(t[2]))
-    except Exception:
-        pass
-    return (0.0, 2300.0, 0.0)
+_get_stage = _shared.get_stage
+get_player_pos = _shared.get_player_pos
 
 
 def _compute_all_tree_world_positions(stage, shader_paths=None):

@@ -54,7 +54,7 @@ class SeasonsExtension(omni.ext.IExt):
 
             self._subs.append(
                 ed.observe_event(
-                    observer_name="younite.seasons_extension/seasonChangeRequest",
+                    observer_name="younite.weather_and_seasons_extension/seasonChangeRequest",
                     event_name="seasonChangeRequest",
                     on_event=self._on_season_change,
                     order=0,
@@ -80,9 +80,13 @@ class SeasonsExtension(omni.ext.IExt):
         self._seasonal_dir = None
 
         from . import fallen_leaves_service, ground_litter_service
+        from .snow_service import stop_snow
+        from .rain_service import stop_rain
         fallen_leaves_service.stop_fallen_leaves()
         ground_litter_service.stop()
         fallen_leaves_service.invalidate_cache()
+        stop_snow()
+        stop_rain()
 
         print("[seasons] extension shut down")
 

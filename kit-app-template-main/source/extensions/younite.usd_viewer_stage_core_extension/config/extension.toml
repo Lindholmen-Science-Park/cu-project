@@ -8,6 +8,7 @@ category = "Core"
 
 [dependencies]
 "younite.messaging_core_extension" = {}  # outbound registration + incoming bridge must be up early
+"younite.weather_and_seasons_extension" = {}  # weather + seasons services (sky, rain, snow, fog, seasons)
 "omni.usd" = {}
 "omni.timeline" = {}
 "omni.anim.navigation.core" = {}  # REQUIRED: register NavSchema types before opening navmesh USDs
