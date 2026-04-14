@@ -17,10 +17,10 @@ over "World"
     def Xform "PlayerSpawnPoint_02"
     {
         token visibility = "inherited"
-        double3 xformOp:rotateYXZ = (32.80000048875809, -173.20000258088112, -5.200000077486038)
+        double3 xformOp:rotateXYZ = (159.0863, -44.913113, 180)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (2615.5214067578745, 30604.30684176773, -44644.02311439957)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateYXZ", "xformOp:scale"]
+        double3 xformOp:translate = (-20575.503849787317, 17733.411693822807, -21878.62751009331)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
     def Xform "PlayerSpawnPoint_Arena"

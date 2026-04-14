@@ -76,7 +76,7 @@ over "World"
                 prepend apiSchemas = ["ShadowAPI"]
             )
             {
-                float inputs:intensity = 1.5
+                float inputs:intensity = 0.9
                 bool inputs:shadow:enable = false
                 float3 xformOp:rotateZYX = (270, 0, 0)
                 float3 xformOp:scale = (1, 1, 1)
