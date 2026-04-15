@@ -1,9 +1,13 @@
 """
-Bird's-eye route overlay service.
+Bird's-eye route overlay projector.
 
-Calculates a NavMesh route between two world positions, simplifies it via
-Douglas-Peucker, and projects the waypoints to screen coordinates each frame
-for the web overlay to draw as a dotted polyline.
+Receives a computed 3D route polyline (from NavMeshRouteService via the
+navmeshRouteWaypoints event), simplifies it via Douglas-Peucker, and projects
+the waypoints to screen coordinates each frame for the web overlay to draw
+as a dotted polyline.
+
+This module does NOT compute routes — it is purely a visualization component.
+Route calculation is handled by NavMeshRouteService.set_route_for_id().
 """
 from __future__ import annotations
 
@@ -16,7 +20,7 @@ RDP_EPSILON_CM = 200.0
 UPDATE_INTERVAL_MS = 100
 
 
-class BirdEyeRouteService:
+class BirdEyeRouteProjector:
     def __init__(self):
         self._waypoints: List[Vec3] = []
         self._last_sent_ms: float = 0
@@ -35,77 +39,25 @@ class BirdEyeRouteService:
         self._update_sub = None
         self._waypoints = []
 
-    def request_route(self, start_ref, end_ref, *, via_points: Optional[List[Vec3]] = None) -> bool:
-        """Calculate a NavMesh route, simplify with RDP, and store waypoints.
+    def on_route_computed(self, points_3d: List[Vec3]) -> None:
+        """Receive computed 3D waypoints from NavMeshRouteService, apply RDP, store for projection."""
+        if not points_3d or len(points_3d) < 2:
+            self._waypoints = []
+            return
 
-        When *via_points* are provided the route is computed as multiple
-        NavMesh legs (start→wp1, wp1→wp2, …, wpN→end) and concatenated,
-        matching how the walking route service handles corridor waypoints.
-        """
         try:
-            from ...scripts.navmesh_shortest_path import calculate_path_points
             from .navigation_guide import douglas_peucker_indices
 
-            if via_points:
-                points = self._compute_multi_segment(start_ref, end_ref, via_points)
-                if not points:
-                    self._waypoints = []
-                    return False
-            else:
-                ok, points_gf, err = calculate_path_points(
-                    start_ref, end_ref,
-                    start_use_ground=True,
-                    apply_navmesh_validated_straighten=True,
-                )
-                if not ok or not points_gf:
-                    print(f"[bird_eye_route] route failed: {err}")
-                    self._waypoints = []
-                    return False
-                points = [(float(p[0]), float(p[1]), float(p[2])) for p in points_gf]
+            if len(points_3d) > 2:
+                keep = douglas_peucker_indices(points_3d, RDP_EPSILON_CM)
+                points_3d = [points_3d[i] for i in keep]
 
-            if len(points) > 2:
-                keep = douglas_peucker_indices(points, RDP_EPSILON_CM)
-                points = [points[i] for i in keep]
-
-            print(f"[bird_eye_route] {len(points)} waypoints after RDP (via={len(via_points or [])})")
-            self._waypoints = points
+            print(f"[bird_eye_route] {len(points_3d)} waypoints after RDP")
+            self._waypoints = points_3d
             self._last_sent_ms = 0
-            return True
         except Exception as e:
-            print(f"[bird_eye_route] request_route error: {e}")
+            print(f"[bird_eye_route] on_route_computed error: {e}")
             self._waypoints = []
-            return False
-
-    @staticmethod
-    def _compute_multi_segment(start_ref, end_ref, via_points: List[Vec3]) -> List[Vec3]:
-        """Compute NavMesh legs through via-points and concatenate."""
-        from ...scripts.navmesh_shortest_path import calculate_path_points
-
-        legs: list = []
-        legs.append((start_ref, via_points[0], True))
-        for i in range(len(via_points) - 1):
-            legs.append((via_points[i], via_points[i + 1], False))
-        legs.append((via_points[-1], end_ref, False))
-
-        all_points: List[Vec3] = []
-        for i, (s, e, use_ground) in enumerate(legs):
-            ok, pts_gf, err = calculate_path_points(
-                s, e,
-                start_use_ground=use_ground,
-                apply_navmesh_validated_straighten=False,
-            )
-            if not ok or not pts_gf:
-                print(f"[bird_eye_route] leg {i} failed: {err}")
-                continue
-            leg_pts = [(float(p[0]), float(p[1]), float(p[2])) for p in pts_gf]
-            if all_points and leg_pts:
-                leg_pts = leg_pts[1:]
-            all_points.extend(leg_pts)
-
-        if len(all_points) < 2:
-            print("[bird_eye_route] multi-segment path too short")
-            return []
-        return all_points
 
     def clear_route(self):
         self._waypoints = []
@@ -206,7 +158,7 @@ class BirdEyeRouteService:
     def _dispatch_overlay(points: list):
         try:
             from younite.messaging_core_extension.message_utils import dispatch_to_events2
-            res = BirdEyeRouteService._get_resolution()
+            res = BirdEyeRouteProjector._get_resolution()
             viewport = {"width": res[0], "height": res[1]} if res else None
             dispatch_to_events2("birdEyeRouteOverlay", {
                 "points": points,
