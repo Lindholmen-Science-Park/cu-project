@@ -30,6 +30,7 @@ import mapPinSimpleAreaSvg from './icons/map-pin-simple-area.svg';
 import arrowElbowUpRightSvg from './icons/arrow-elbow-up-right.svg';
 import seatArrivalCelebrationImg from './assets/seat-arrival-celebration.png';
 import type { RouteMeasure } from './types';
+import BirdEyeRouteOverlay from './overlays/birdEyeRoute/BirdEyeRouteOverlay';
 
 /** Remaining walk ETA for the seat nav card (Kit *Actual* updates while moving; sub-minute routes must not read as "1 min"). */
 function formatSeatNavTimeRemainingLabel(totalSeconds: number, t: TFunction): string {
@@ -893,12 +894,14 @@ const AppStream: React.FC<AppStreamProps> = ({
                         objectFit: 'cover',
                         objectPosition: 'center',
                         touchAction: 'none',
+                        zIndex: 0,
                     }}
                     tabIndex={-1}
                     playsInline muted
                     autoPlay
                     draggable={false}
                 />
+                {!isViewer && <BirdEyeRouteOverlay />}
                 <audio id="remote-audio" muted></audio>
                 <h3 style={{ visibility: 'hidden' }} id="message-display">...</h3>
 

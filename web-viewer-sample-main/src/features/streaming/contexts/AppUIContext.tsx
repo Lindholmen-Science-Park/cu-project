@@ -73,11 +73,12 @@ export function AppUIProvider({ isViewer, children }: {
         !!nav.activeSeatRouteId &&
         !nav.activeSeatRouteId.includes(':');
 
+    /** Active route to POI — stream play/stop overlay (hidden during map-marker route preview before Start navigation). */
     const restroomStreamOverlayActive =
         !isViewer &&
         stream.streamReady &&
-        nav.restroomWidgetOpen &&
-        !!nav.activeRestroomRouteId;
+        !!nav.activeRestroomRouteId &&
+        !(nav.mapMarkerDirectionsPreview != null && !nav.movingToRestroomId);
 
     const quietStreamOverlayActive =
         !isViewer &&

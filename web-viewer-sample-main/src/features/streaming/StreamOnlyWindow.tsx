@@ -359,7 +359,9 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         if (appUI.restroomStreamOverlayActive) {
             let displayLabel = t('search.findToilet');
             const aid = nav.activeRestroomRouteId;
-            if (aid) {
+            if (aid && nav.restroomRouteDisplayLabel) {
+                displayLabel = nav.restroomRouteDisplayLabel;
+            } else if (aid) {
                 for (let i = 0; i < nav.restroomResults.length; i++) {
                     const r = nav.restroomResults[i];
                     const primPath = typeof r.poiRef === 'string' ? r.poiRef : '';
@@ -421,6 +423,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         nav.routeMeasureEnabled,
         nav.movingToRestroomId,
         nav.activeRestroomRouteId,
+        nav.restroomRouteDisplayLabel,
         nav.restroomResults,
         nav.handleRestroomMoveStart,
         nav.handleRestroomMoveStop,

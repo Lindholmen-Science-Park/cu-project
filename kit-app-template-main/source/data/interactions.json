@@ -269,7 +269,7 @@
     },
     {
       "id": "map_marker_entrance",
-      "label": "Entrance",
+      "label": "Start",
       "interactionType": "area",
       "category": "mapMarker",
       "scene": ["main_scene", "main_scene_light"],
@@ -278,7 +278,16 @@
       "behaviors": [
         {
           "type": "projectable",
-          "ui": { "title": "Entrance", "style": "mapMarker", "icon": "entrance.png", "spawnPoint": "PlayerSpawnPoint_01" }
+          "ui": {
+            "title": "Start",
+            "title_sv": "Start",
+            "title_fr": "Départ",
+            "title_es": "Inicio",
+            "style": "mapMarker",
+            "icon": "entrance.png",
+            "spawnPoint": "PlayerSpawnPoint_01",
+            "markerVariant": "findSeat"
+          }
         }
       ]
     },
@@ -293,13 +302,20 @@
       "behaviors": [
         {
           "type": "projectable",
-          "ui": { "title": "Foyer", "style": "mapMarker", "icon": "foyer.png", "spawnPoint": "PlayerSpawnPoint_Foyer" }
+          "ui": {
+            "title": "Foyer",
+            "style": "mapMarker",
+            "icon": "foyer.png",
+            "spawnPoint": "PlayerSpawnPoint_Foyer",
+            "is_accessible": true,
+            "markerVariant": "findSeat"
+          }
         }
       ]
     },
     {
       "id": "map_marker_arena",
-      "label": "Arena",
+      "label": "Find my seat",
       "interactionType": "area",
       "category": "mapMarker",
       "scene": ["main_scene", "main_scene_light"],
@@ -308,7 +324,16 @@
       "behaviors": [
         {
           "type": "projectable",
-          "ui": { "title": "Arena", "style": "mapMarker", "icon": "arena.png", "spawnPoint": "PlayerSpawnPoint_Arena" }
+          "ui": {
+            "title": "Find my seat",
+            "title_sv": "Hitta min plats",
+            "title_fr": "Trouver ma place",
+            "title_es": "Encontrar mi asiento",
+            "style": "mapMarker",
+            "icon": "arena.png",
+            "spawnPoint": "PlayerSpawnPoint_Arena",
+            "markerVariant": "findSeat"
+          }
         }
       ]
     }
