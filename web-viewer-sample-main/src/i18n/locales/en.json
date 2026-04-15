@@ -160,6 +160,8 @@
     "timeTick19": "19h00",
     "timeTick00": "00h00",
     "exploringMode": "Exploring mode",
+    "exploringModeWalkingLabel": "Walking",
+    "exploringModeWheelchairLabel": "Wheelchair",
     "wheelchairModeLine1": "Wheelchair",
     "wheelchairModeLine2": "mode",
     "walkingModeLine1": "Walking",

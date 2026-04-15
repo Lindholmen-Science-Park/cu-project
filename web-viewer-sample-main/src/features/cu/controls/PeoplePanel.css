@@ -68,15 +68,18 @@
     color: var(--theme-text, #351a84);
 }
 
-/* Bird's-eye Quick settings — Figma; 16px gap under hamburger (sync 40px with .cu-controls padding-top) */
-.cu-people-panel.cu-people-card.cu-people-card--overview-time-only {
-    /* .cu-people-panel.cu-people-card sets position:relative — re-establish viewport-fixed so top works */
+/* FP + overview: same viewport slot — 16px below hamburger (40px = .cu-controls padding-top, 48px = button) */
+.cu-people-panel.cu-people-card.cu-world-settings-panel {
     position: fixed;
     left: 50%;
     transform: translateX(-50%);
     --cu-quick-settings-top: calc(40px + 48px + 16px);
     top: var(--cu-quick-settings-top);
     max-height: calc(100vh - var(--cu-quick-settings-top) - 24px);
+}
+
+/* Bird's-eye Quick settings — Figma visuals (narrow card, beige glass); position from .cu-world-settings-panel above */
+.cu-people-panel.cu-people-card.cu-people-card--overview-time-only {
     display: flex;
     width: 358px;
     max-width: min(358px, var(--page-max-width-gutter));
@@ -484,7 +487,105 @@
     border-bottom: 1px solid rgba(33, 23, 64, 0.08);
 }
 
-/* Exploring mode — segmented control (wheelchair / walking) */
+/* Display crowd — framed row: label left, OFF + switch right */
+.cu-display-crowd-box {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    align-self: stretch;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 326px;
+    padding: 16px;
+    gap: 12px;
+    border-radius: 12px;
+    border: 1px solid var(--Dark-Purple, #351a84);
+    background: transparent;
+}
+
+/* H3 — Display crowd label (matches time-of-day sublabel token) */
+.cu-display-crowd-heading {
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    text-align: left;
+    color: var(--Dark-Purple, #351a84);
+    font-family: Lexend, sans-serif;
+    font-size: 17px;
+    font-style: normal;
+    font-weight: 500;
+    line-height: 20px;
+}
+
+.cu-display-crowd-toggle-wrap {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.cu-display-crowd-state {
+    font-family: Lexend, sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--Dark-Purple, #351a84);
+}
+
+.cu-display-crowd-switch {
+    position: relative;
+    width: 44px;
+    height: 26px;
+    flex-shrink: 0;
+    padding: 0;
+    border-radius: 999px;
+    border: 1px solid rgba(53, 26, 132, 0.35);
+    background: #fff;
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.cu-display-crowd-switch:hover {
+    border-color: rgba(53, 26, 132, 0.55);
+}
+
+.cu-display-crowd-switch:focus {
+    outline: none;
+}
+
+.cu-display-crowd-switch:focus-visible {
+    outline: 2px solid var(--Dark-Purple, #351a84);
+    outline-offset: 2px;
+}
+
+.cu-display-crowd-thumb {
+    position: absolute;
+    top: 50%;
+    left: 3px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--Dark-Purple, #351a84);
+    transform: translateY(-50%);
+    transition: left 0.2s ease;
+    pointer-events: none;
+}
+
+.cu-display-crowd-switch--on {
+    background: rgba(53, 26, 132, 0.18);
+    border-color: var(--Dark-Purple, #351a84);
+}
+
+.cu-display-crowd-switch--on .cu-display-crowd-thumb {
+    left: calc(100% - 3px - 20px);
+}
+
+/* Exploring mode — segmented control; track transparent (panel glass shows through), border Dark-Purple */
 .cu-exploring-mode-block {
     display: flex;
     flex-direction: column;
@@ -493,44 +594,55 @@
     width: 100%;
 }
 
+/* Label matches time-of-day row: full width, text left (block was align-items:center which centered the heading) */
+.cu-exploring-mode-block > .cu-weather-sublabel {
+    align-self: stretch;
+    text-align: left;
+}
+
+/* Figma: 326px track, 8px pad & gap, 32px radius */
 .cu-exploring-mode-segment {
     display: flex;
     flex-direction: row;
-    align-items: stretch;
-    width: 100%;
-    min-height: 72px;
+    align-items: center;
     box-sizing: border-box;
-    padding: 4px;
-    gap: 0;
-    border-radius: 999px;
-    border: 1px solid rgba(33, 23, 64, 0.28);
-    background: var(--Off-white, #f6f6f6);
+    flex: 0 0 auto;
+    align-self: flex-start;
+    width: 326px;
+    max-width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 8px;
+    gap: 8px;
+    border-radius: 32px;
+    border: 1px solid var(--Dark-Purple, #351a84);
+    background: transparent;
 }
 
 .cu-exploring-mode-btn {
-    flex: 1 1 50%;
     display: flex;
+    flex: 1 0 0;
     flex-direction: row;
     align-items: center;
-    justify-content: flex-start;
-    gap: 10px;
+    justify-content: center;
+    gap: 8px;
     min-width: 0;
-    padding: 10px 14px 10px 12px;
+    padding: 8px;
     border: none;
     border-radius: 999px;
     background: transparent;
-    color: var(--Medium-Purple, #5421cc);
+    color: #351a84;
     cursor: pointer;
     font-family: Lexend, sans-serif;
     font-size: 15px;
     font-weight: 600;
-    line-height: 1.1;
+    line-height: 1.2;
     letter-spacing: -0.02em;
     transition: background 0.2s ease, color 0.2s ease;
 }
 
-.cu-exploring-mode-btn:hover:not(:disabled) {
-    background: rgba(84, 33, 204, 0.06);
+.cu-exploring-mode-btn:hover:not(:disabled):not(.cu-exploring-mode-btn--active) {
+    background: rgba(33, 23, 64, 0.08);
 }
 
 .cu-exploring-mode-btn:focus {
@@ -538,8 +650,12 @@
 }
 
 .cu-exploring-mode-btn:focus-visible {
-    outline: 2px solid var(--Medium-Purple, #5421cc);
+    outline: 2px solid #351a84;
     outline-offset: 2px;
+}
+
+.cu-exploring-mode-btn--active:focus-visible {
+    outline-color: #f6f6f6;
 }
 
 .cu-exploring-mode-btn:disabled {
@@ -547,9 +663,25 @@
     cursor: not-allowed;
 }
 
+/* Text CTA small — 15 (active segment) */
 .cu-exploring-mode-btn--active {
-    background: rgba(84, 33, 204, 0.14);
-    color: var(--Medium-Purple, #5421cc);
+    background: #351a84;
+    color: var(--Off-white, #f6f6f6);
+    font-family: Lexend, sans-serif;
+    font-size: 15px;
+    font-style: normal;
+    font-weight: 600;
+    line-height: 110%;
+}
+
+.cu-exploring-mode-btn--active:hover:not(:disabled) {
+    background: #402291;
+    color: var(--Off-white, #f6f6f6);
+    font-family: Lexend, sans-serif;
+    font-size: 15px;
+    font-style: normal;
+    font-weight: 600;
+    line-height: 110%;
 }
 
 .cu-exploring-mode-icon {
@@ -558,18 +690,10 @@
 }
 
 .cu-exploring-mode-btn-text {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: center;
-    gap: 1px;
-    text-align: left;
-    min-width: 0;
-}
-
-.cu-exploring-mode-btn-line {
     display: block;
-    line-height: 1.15;
+    white-space: nowrap;
+    text-align: center;
+    min-width: 0;
 }
 
 .cu-people-list-item:last-child {

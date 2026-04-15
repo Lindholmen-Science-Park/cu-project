@@ -160,6 +160,8 @@
     "timeTick19": "19h00",
     "timeTick00": "00h00",
     "exploringMode": "Utforskningsläge",
+    "exploringModeWalkingLabel": "Gång",
+    "exploringModeWheelchairLabel": "Rullstol",
     "wheelchairModeLine1": "Rullstol",
     "wheelchairModeLine2": "läge",
     "walkingModeLine1": "Gång",
