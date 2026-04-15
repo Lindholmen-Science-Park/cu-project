@@ -8,6 +8,7 @@ import VideoPlayerOverlay from './overlays/videoPlayer/VideoPlayerOverlay';
 import VideoBookOverlay from '../cu/videobook/VideoBookOverlay';
 import TriggerZoneToast from './components/TriggerZoneToast';
 import SceneLoadingOverlay from './components/SceneLoadingOverlay';
+import BirdEyeRouteOverlay from './overlays/birdEyeRoute/BirdEyeRouteOverlay';
 
 interface SharedOverlayLayerProps {
     viewTransitionOverlay: ReactElement | null;
@@ -22,6 +23,8 @@ const SharedOverlayLayer: React.FC<SharedOverlayLayerProps> = ({ viewTransitionO
     return (
         <>
             <InteractionBoxesOverlay />
+
+            <BirdEyeRouteOverlay />
 
             <NpcBubbleOverlay />
 

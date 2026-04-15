@@ -204,3 +204,4 @@ Distance-only queries (waypoint scoring, entrance detection, multi-segment measu
 - **NavMesh straightening / smoothing pipeline** (applies to each leg and to point-and-click): `.cursor/rules/topics/navmesh-path-refinement.mdc`
 - **Route measurement & exits**: `.cursor/rules/topics/route-measurement.mdc`
 - **Seat navigation UI & flow**: `.cursor/rules/topics/seat-navigation.mdc`
+- **Bird's-eye route overlay** (uses `plan_route` / `plan_route_to_position` as via-point source): `.cursor/rules/topics/bird-eye-route.mdc`

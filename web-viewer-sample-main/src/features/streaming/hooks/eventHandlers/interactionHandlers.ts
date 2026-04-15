@@ -79,6 +79,20 @@ export function handleInteractionEvents(event: any, s: EventStateSetters): void 
         return;
     }
 
+    if (event.event_type === 'birdEyeRouteOverlay') {
+        try {
+            const p = event.payload || {};
+            const points = Array.isArray(p.points) ? p.points : [];
+            const viewport = p.viewport && p.viewport.width && p.viewport.height
+                ? { width: Number(p.viewport.width), height: Number(p.viewport.height) }
+                : null;
+            if (s.setBirdEyeRoutePoints) {
+                s.setBirdEyeRoutePoints(points.length > 0 ? { points, viewport } : null);
+            }
+        } catch {}
+        return;
+    }
+
     if (event.event_type === 'interactionPointTriggered') {
         try {
             const p = event.payload || {};

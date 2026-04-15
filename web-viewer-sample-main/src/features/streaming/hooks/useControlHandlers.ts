@@ -6,6 +6,19 @@ import { AvatarChatConfig } from '../overlays/avatarChat/AvatarChatOverlay';
 import { VideoConfig } from '../overlays/videoPlayer/VideoPlayerOverlay';
 import type { VideoBookEntry } from '../../cu/videobook/VideoBookOverlay';
 
+export interface BirdEyeRoutePoint {
+    sx: number;
+    sy: number;
+    wx: number;
+    wy: number;
+    wz: number;
+}
+
+export interface BirdEyeRouteData {
+    points: BirdEyeRoutePoint[];
+    viewport: { width: number; height: number } | null;
+}
+
 export interface NearestNpcInfo {
     id: string;
     npcConfig: AvatarChatConfig & { [key: string]: any };
@@ -53,6 +66,7 @@ export function useControlHandlers() {
     const [nearestIcon, setNearestIcon] = useState<NearestIconInfo | null>(null);
     const [videobookOpen, setVideobookOpen] = useState(false);
     const [videobookEntry, setVideobookEntry] = useState<VideoBookEntry | null>(null);
+    const [birdEyeRoutePoints, setBirdEyeRoutePoints] = useState<BirdEyeRouteData | null>(null);
 
     const [usdEditMode, setUsdEditMode] = useState(false);
     const [usdEditSubMode, setUsdEditSubMode] = useState<'transform' | 'vertices' | 'markers'>('transform');
@@ -390,6 +404,7 @@ export function useControlHandlers() {
         nearestIcon, setNearestIcon,
         videobookOpen, setVideobookOpen,
         videobookEntry, setVideobookEntry,
+        birdEyeRoutePoints, setBirdEyeRoutePoints,
         usdEditMode, usdEditSubMode, usdEditPhase, setUsdEditPhase,
         selectedVertexInfo, setSelectedVertexInfo,
         editingMeshPath, setEditingMeshPath,
