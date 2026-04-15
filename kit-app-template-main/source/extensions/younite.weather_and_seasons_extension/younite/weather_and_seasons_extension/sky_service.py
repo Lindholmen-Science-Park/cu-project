@@ -19,6 +19,23 @@ WEATHER_PRESETS = {
 }
 
 
+_desired_rain: float = 0.0
+_desired_snow: float = 0.0
+
+
+def get_desired_precipitation() -> tuple[float, float]:
+    """Return (rain_intensity, snow_intensity) regardless of current view type."""
+    return (_desired_rain, _desired_snow)
+
+
+def _is_bird_eye() -> bool:
+    try:
+        import carb
+        return carb.settings.get_settings().get("/younite/camera/viewType") == "birdEye"
+    except Exception:
+        return False
+
+
 def apply_sky_control(raw_payload):
     """Apply sky/environment controls to the current USD stage.
 
@@ -300,18 +317,24 @@ def apply_sky_control(raw_payload):
                     if dome_light_prim:
                         set_attribute(dome_light_prim, "inputs:intensity", preset["dome"], float)
                     try:
+                        global _desired_rain, _desired_snow
                         from .rain_service import start_rain, stop_rain
                         from .snow_service import start_snow, stop_snow
                         from .wet_ground_service import set_wet
                         rain_intensity = float(preset.get("rain", 0.0))
                         snow_intensity = float(preset.get("snow", 0.0))
+                        _desired_rain = rain_intensity
+                        _desired_snow = snow_intensity
                         precipitation = rain_intensity > 0 or snow_intensity > 0
+                        bird_eye = _is_bird_eye()
                         if snow_intensity > 0:
                             stop_rain()
-                            start_snow(snow_intensity)
+                            if not bird_eye:
+                                start_snow(snow_intensity)
                         elif rain_intensity > 0:
                             stop_snow()
-                            start_rain(rain_intensity)
+                            if not bird_eye:
+                                start_rain(rain_intensity)
                         else:
                             stop_rain()
                             stop_snow()
