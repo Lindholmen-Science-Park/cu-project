@@ -43,6 +43,22 @@ export function handleSeatEvents(event: any, s: EventStateSetters): void {
         return;
     }
 
+    if (event.event_type === 'geoTeleportResult') {
+        const p = event.payload;
+        console.log('[geoTeleportResult] Kit spawn outcome', {
+            success: p?.success,
+            latitude: p?.latitude,
+            longitude: p?.longitude,
+            height: p?.height,
+            positionSceneCm: p?.position,
+            error: p?.success === false ? p?.error : undefined,
+        });
+        if (p?.success) {
+            showTriggerNotification(s, 'Teleported to map location', 'navigation_arrival');
+        }
+        return;
+    }
+
     if (event.event_type === 'seatLayoutChanged') {
         if (event.payload?.success) {
             s.setSeatingLayout(event.payload.variant);
