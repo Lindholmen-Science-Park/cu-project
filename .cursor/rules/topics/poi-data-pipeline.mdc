@@ -1,0 +1,181 @@
+---
+description: Data-driven POI pipeline — JSON data files, Kit discovery/enrichment, web metadata filtering, i18n for structured values, adding new POI types. Read when working on restrooms, quiet zones, exits, or adding a new POI type.
+globs:
+  - "**/restroom_data.json"
+  - "**/quiet_zone_data.json"
+  - "**/exit_data.json"
+  - "**/RestroomWidget*"
+  - "**/QuietZoneWidget*"
+  - "**/ExitsWidget*"
+  - "**/navmesh_route_extension/extension.py"
+alwaysApply: false
+---
+
+# Data-Driven POI Pipeline
+
+All point-of-interest types (restrooms, quiet zones, exits) follow a single data-driven pattern: USD xForms define **positions**, external JSON files define **properties**, and the Kit backend merges them at request time. The web frontend receives enriched results and filters/formats entirely client-side.
+
+## Design principles
+
+1. **Data is the source of truth** — only xForms with a matching JSON entry are discoverable. A scene can contain 100 xForms but if only 10 have data, only those 10 appear in the UI.
+2. **`in_use` flag** — each entry has `in_use: true/false`. Set to `false` for temporarily unavailable POIs (out-of-order toilet, closed restaurant) without deleting the data.
+3. **Orphan logging** — Kit logs `WARNING: orphan xForm '/World/<name>' has no data entry` for xForms that match a POI prefix but lack a data entry, prompting cleanup.
+4. **Client-side filtering** — all filter logic runs in the web widget using metadata. No Kit re-request needed when toggling filters.
+5. **Structured values for i18n** — data stores numbers/codes (not display strings) so the frontend can localise them.
+
+## File locations
+
+| File | Purpose |
+|---|---|
+| `source/data/restroom_data.json` | Restroom properties (7 entries) |
+| `source/data/quiet_zone_data.json` | Quiet zone properties (3 entries) |
+| `source/data/exit_data.json` | Exit properties (10 entries) |
+| `source/data/scenes/sublayers/restroom_layer.usda` | Restroom xForm positions (`restroom_01`…`restroom_07`) |
+| `source/data/scenes/sublayers/quiet_zone_layer.usda` | Quiet zone xForm positions (`quiet_zone_01`…`quiet_zone_03`) |
+| `source/data/scenes/sublayers/exit_points_layer.usda` | Exit xForm positions (`exit_point_01`…`exit_point_10`) |
+
+## JSON data schemas
+
+### Restroom (`restroom_data.json`)
+
+```json
+{
+  "xform_id": "restroom_01",
+  "in_use": true,
+  "display_name": "Accessible toilets Section N",
+  "section": "N",
+  "for_men": true,
+  "for_women": true,
+  "is_unisex": true,
+  "is_accessible": true,
+  "has_changing_table": false,
+  "fee": 5,
+  "toilet_seats": 2,
+  "cleaning_schedule": "once_daily"
+}
+```
+
+### Quiet zone (`quiet_zone_data.json`)
+
+```json
+{
+  "xform_id": "quiet_zone_01",
+  "in_use": true,
+  "display_name": "Restaurant Slottet",
+  "is_accessible": true,
+  "fee": 0,
+  "cleaning_schedule": "once_daily"
+}
+```
+
+### Exit (`exit_data.json`)
+
+```json
+{
+  "xform_id": "exit_point_01",
+  "in_use": true,
+  "display_name": "Main entrance"
+}
+```
+
+### Structured value conventions
+
+| Field | Type | Convention |
+|---|---|---|
+| `fee` | `number` | `0` = free; positive = amount in SEK |
+| `cleaning_schedule` | `string` | Code: `"once_daily"`, `"twice_daily"` — mapped to i18n keys |
+| `is_accessible` | `boolean` | Mapped to `toiletInfoAccessibleYes` / `toiletInfoAccessibleNo` |
+
+## Kit backend (extension.py)
+
+All POI logic lives in `younite.navmesh_route_extension/extension.py` inside the main `try` block.
+
+### POI_CONFIGS registry
+
+```python
+POI_CONFIGS = {
+    "exit":       { "prefix": "exit_point_",  "route_id": "exit_nav",       "max_results": 10, "data_file": "exit_data.json" },
+    "restroom":   { "prefix": "restroom_",    "route_id": "restroom_nav",   "max_results": 10, "use_waypoints": True, "data_file": "restroom_data.json" },
+    "quiet_zone": { "prefix": "quiet_zone_",  "route_id": "quiet_zone_nav", "max_results": 10, "use_waypoints": True, "data_file": "quiet_zone_data.json" },
+}
+```
+
+### Data loading (`_load_poi_data`)
+
+On startup, each config's `data_file` is loaded into `_cfg["_data_lookup"]` — a `{xform_id: entry_dict}` map. The data directory is found by `_find_data_dir()` which walks up from `__file__` looking for known anchors (`source`, `kit-app-template-main`), with a CWD fallback.
+
+### Discovery (`_discover_pois`)
+
+Iterates direct children of `/World`, matches by `prefix`, then gates on `_data_lookup`:
+- Entry exists and `in_use: true` → included
+- Entry exists and `in_use: false` → skipped silently
+- No entry → logged as orphan warning, skipped
+
+### Enrichment (`_enrich_results`)
+
+After route computation, attaches the full JSON entry as a `metadata` dict to each result. The web receives `metadata` on both `PoiResult` and `ExitResult` types.
+
+### Events
+
+| Event | Direction | Payload |
+|---|---|---|
+| `navmeshRoutesToPoisRequest` | Web → Kit | `{ poiType: "restroom" \| "quiet_zone" }` |
+| `navmeshRoutesToPoisResult` | Kit → Web | `{ poiType, results: [{ exitRef, success, metadata, ... }] }` |
+| `navmeshRoutesToExitsRequest` | Web → Kit | `{}` (auto-discover) or `{ exitRefs: [...] }` |
+| `navmeshRoutesToExitsResult` | Kit → Web | `{ results: [{ exitRef, success, metadata, ... }] }` |
+
+## Web frontend
+
+### TypeScript types
+
+`PoiResult` and `ExitResult` (in `types.ts`) both have `metadata?: Record<string, any>`.
+
+### RestroomWidget
+
+- **Filters**: exclusive client-side logic using `metadata` booleans (`for_men`, `for_women`, `is_unisex`, `is_accessible`, `has_changing_table`). Selecting "Women" shows only restrooms where `for_women && !for_men && !is_unisex`.
+- **Detail sheet**: fee, accessibility, cleaning schedule, toilet seats — all from `metadata`.
+- **Display name**: `metadata.display_name` with fallback to `t('search.toiletSection', { n })`.
+
+### QuietZoneWidget
+
+- No filters. Detail sheet shows fee, accessibility, cleaning schedule from `metadata`.
+- Display name: `metadata.display_name` with fallback.
+
+### ExitsWidget
+
+- Forwards `metadata` from `ExitResult` to `PoiResult` via `exitToPoiResult()`.
+- Display name: `metadata.display_name`.
+
+### i18n value formatting
+
+Both restroom and quiet zone widgets use shared helper functions:
+
+- **`formatFee(fee, t)`** — `fee === 0` → `t('search.poiFeeFree')`, else `t('search.poiFeeAmount', { amount })`.
+- **`formatCleaning(code, t)`** — maps code to i18n key via `CLEANING_SCHEDULE_I18N` lookup (`once_daily` → `search.poiCleaningOnceDaily`, etc.). Falls back to raw code string for unknown codes.
+
+i18n keys (in all 4 locales — EN/SV/FR/ES):
+
+| Key | EN |
+|---|---|
+| `search.poiFeeFree` | Free |
+| `search.poiFeeAmount` | {{amount}} SEK |
+| `search.poiCleaningOnceDaily` | Once daily |
+| `search.poiCleaningTwiceDaily` | Twice daily |
+
+## Adding a new POI type
+
+1. **USD sublayer** — create `source/data/scenes/sublayers/<type>_layer.usda` with xForms named `<prefix>_01`, `<prefix>_02`, etc. Reference it from `main_scene.usda`.
+2. **JSON data file** — create `source/data/<type>_data.json` with entries matching the xForm IDs. Include at minimum `xform_id`, `in_use`, `display_name`.
+3. **Register in `POI_CONFIGS`** — add an entry with `prefix`, `route_id`, `max_results`, `data_file`, and optionally `use_waypoints: True`.
+4. **Web widget** — create the React component using `metadata` for display/filtering. Use `formatFee` / `formatCleaning` helpers if applicable.
+5. **Navigation hook** — add state + open/close handlers following the `useRestroomNavigation.ts` or `useQuietZoneNavigation.ts` pattern.
+
+No Kit-side code changes are needed beyond the `POI_CONFIGS` entry — discovery, enrichment, and routing are fully generic.
+
+## Related
+
+- **Route measurement** (distance/time, exit routing): `route-measurement.mdc`
+- **POI teleportation** (instant jump to any POI): `poi-teleport.mdc`
+- **USD sublayers** (scene composition, adding sublayers): `sublayers.mdc`
+- **Localization** (i18n, adding languages): `localization.mdc`
+- **Waypoint routing** (corridor waypoints for indoor POIs): `waypoint-routing.mdc`

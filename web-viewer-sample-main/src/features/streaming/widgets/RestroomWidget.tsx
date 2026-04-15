@@ -20,17 +20,6 @@ import sheetSprayUrl from './restroom-icons/sheet-spray.svg';
 import funnelUrl from './restroom-icons/funnel.svg';
 import './RestroomWidget.css';
 
-function isAccessiblePoi(poiRef: string): boolean {
-    const name = typeof poiRef === 'string' ? poiRef.replace(/^.*\//, '') : '';
-    return name.startsWith('toilet_accessible_');
-}
-
-function cardGlyphUrl(wheelchairTabActive: boolean, poiRef: string): string {
-    if (wheelchairTabActive || isAccessiblePoi(poiRef)) return wheelchairGlyphUrl;
-    return toiletsPublicUrl;
-}
-
-/** Order matches design: Unisex, Men, Accessible, Women, Changing */
 const RESTROOM_FILTER_KEYS = ['unisex', 'men', 'accessible', 'women', 'baby'] as const;
 type RestroomFilterKey = (typeof RESTROOM_FILTER_KEYS)[number];
 
@@ -50,23 +39,43 @@ const RESTROOM_FILTER_TYPE_ICON_SRC: Record<RestroomFilterKey, string> = {
     baby: filterTypeBabyChangingUrl,
 };
 
-function poiMatchesRestroomFilter(poiRef: string | number[], key: RestroomFilterKey): boolean {
-    if (typeof poiRef !== 'string') return false;
-    const name = poiRef.replace(/^.*\//, '');
+function poiMatchesFilter(r: PoiResult, key: RestroomFilterKey): boolean {
+    const m = r.metadata;
+    if (!m) return false;
     switch (key) {
-        case 'unisex':
-            return name.startsWith('toilet_unisex_');
-        case 'accessible':
-            return name.startsWith('toilet_accessible_');
         case 'men':
-            return name.startsWith('toilet_men_');
+            return m.for_men === true && m.for_women !== true && m.is_unisex !== true;
         case 'women':
-            return name.startsWith('toilet_women_');
+            return m.for_women === true && m.for_men !== true && m.is_unisex !== true;
+        case 'unisex':
+            return m.is_unisex === true;
+        case 'accessible':
+            return m.is_accessible === true;
         case 'baby':
-            return name.startsWith('toilet_baby_');
+            return m.has_changing_table === true;
         default:
             return false;
     }
+}
+
+function cardGlyphUrl(r: PoiResult): string {
+    return r.metadata?.is_accessible ? wheelchairGlyphUrl : toiletsPublicUrl;
+}
+
+const CLEANING_SCHEDULE_I18N: Record<string, string> = {
+    once_daily: 'search.poiCleaningOnceDaily',
+    twice_daily: 'search.poiCleaningTwiceDaily',
+};
+
+function formatFee(fee: unknown, t: (k: string, o?: Record<string, unknown>) => string): string {
+    if (typeof fee !== 'number') return '\u2014';
+    return fee === 0 ? t('search.poiFeeFree') : t('search.poiFeeAmount', { amount: fee });
+}
+
+function formatCleaning(code: unknown, t: (k: string) => string): string {
+    if (typeof code !== 'string') return '\u2014';
+    const key = CLEANING_SCHEDULE_I18N[code];
+    return key ? t(key) : String(code);
 }
 
 function RestroomFilterTypeIcon({ filterKey }: { filterKey: RestroomFilterKey }) {
@@ -97,13 +106,10 @@ const RestroomWidget: React.FC = () => {
         handleRestroomMoveStart: onMoveStart,
         handleRestroomMoveStop: onMoveStop,
         handlePoiTeleport: onTeleport,
-        handleRestroomFilterChange: onFilterChange,
     } = nav;
     const [activeFilterKeys, setActiveFilterKeys] = useState<RestroomFilterKey[]>([]);
     const [filterPanelOpen, setFilterPanelOpen] = useState(false);
     const restroomWidgetWasOpenRef = useRef(false);
-
-    const tabIsWheelchair = activeFilterKeys.length === 1 && activeFilterKeys[0] === 'accessible';
 
     const [emptyResolved, setEmptyResolved] = useState(false);
     useEffect(() => {
@@ -122,18 +128,6 @@ const RestroomWidget: React.FC = () => {
         }
         restroomWidgetWasOpenRef.current = nav.restroomWidgetOpen;
     }, [nav.restroomWidgetOpen]);
-
-    useEffect(() => {
-        if (!nav.restroomWidgetOpen) return;
-        const onlyAccessible = activeFilterKeys.length === 1 && activeFilterKeys[0] === 'accessible';
-        if (onlyAccessible) {
-            onFilterChange(['accessible']);
-        } else {
-            onFilterChange([]);
-        }
-        // Do not list onFilterChange: it is useCallback([..., activeRestroomRouteId]) and would re-run this
-        // effect after every toilet card selection, calling onFilterChange([]) and clearing the active route.
-    }, [activeFilterKeys, nav.restroomWidgetOpen]);
 
     useEffect(() => {
         if (!filterPanelOpen) return;
@@ -155,14 +149,8 @@ const RestroomWidget: React.FC = () => {
     }, [results]);
 
     const displayResults = useMemo(() => {
-        const onlyAccessible = activeFilterKeys.length === 1 && activeFilterKeys[0] === 'accessible';
-        if (onlyAccessible || activeFilterKeys.length === 0) {
-            return sortedResults;
-        }
-        return sortedResults.filter((r) => {
-            const p = r.poiRef;
-            return activeFilterKeys.some((k) => poiMatchesRestroomFilter(p, k));
-        });
+        if (activeFilterKeys.length === 0) return sortedResults;
+        return sortedResults.filter((r) => activeFilterKeys.some((k) => poiMatchesFilter(r, k)));
     }, [sortedResults, activeFilterKeys]);
 
     const toggleFilterKey = useCallback((key: RestroomFilterKey) => {
@@ -195,26 +183,24 @@ const RestroomWidget: React.FC = () => {
         return '';
     }, [activeRouteId, displayResults]);
 
-    const activeListIndex = useMemo(() => {
-        if (!activeRouteId) return -1;
+    const activeResult = useMemo(() => {
+        if (!activeRouteId) return null;
         for (let i = 0; i < displayResults.length; i++) {
             const r = displayResults[i];
             const primPath = typeof r.poiRef === 'string' ? r.poiRef : '';
             const key = (r.poiId || primPath || `poi_${i}`) as string;
-            if (key === activeRouteId) return i;
+            if (key === activeRouteId) return r;
         }
-        return -1;
+        return null;
     }, [activeRouteId, displayResults]);
 
-    const sheetTitle =
-        activeListIndex >= 0 ? t('search.toiletSection', { n: activeListIndex + 1 }) : t('search.findToilet');
+    const sheetTitle = activeResult?.metadata?.display_name ?? t('search.findToilet');
 
     const dismissSheet = useCallback(() => {
         if (activePrimPath && activeRouteId) onItemClick(activePrimPath, activeRouteId);
     }, [activePrimPath, activeRouteId, onItemClick]);
 
     const showSkeleton = sortedResults.length === 0 && !emptyResolved;
-    const skeletonGlyph = tabIsWheelchair ? wheelchairGlyphUrl : toiletsPublicUrl;
     const filterNoMatch =
         !showSkeleton && sortedResults.length > 0 && displayResults.length === 0 && activeFilterKeys.length > 0;
 
@@ -354,35 +340,7 @@ const RestroomWidget: React.FC = () => {
                     <p className="cu-restroom-widget__empty">{t('search.toiletFilterNoMatch')}</p>
                 ) : sortedResults.length === 0 && emptyResolved ? (
                     <p className="cu-restroom-widget__empty">{t('search.toiletEmpty')}</p>
-                ) : showSkeleton ? (
-                    <ul className="cu-restroom-widget__list">
-                        {[0, 1, 2].map((i) => (
-                            <li key={`skel-${i}`}>
-                                <div className="cu-restroom-card cu-restroom-card--skeleton" aria-hidden>
-                                    <div className="cu-restroom-card__icon-wrap">
-                                        <div className="cu-restroom-card__icon-circle">
-                                            <img src={skeletonGlyph} alt="" width={32} height={32} />
-                                        </div>
-                                    </div>
-                                    <div className="cu-restroom-card__body">
-                                        <div className="cu-restroom-card__title">{t('search.toiletSection', { n: i + 1 })}</div>
-                                        <div className="cu-restroom-card__meta">
-                                            <span className="cu-restroom-card__meta-item">
-                                                <img src={mapPinUrl} alt="" className="cu-restroom-card__meta-icon" width={16} height={16} />
-                                                {'\u2014'}
-                                            </span>
-                                            <span className="cu-restroom-card__dot" />
-                                            <span className="cu-restroom-card__meta-item">
-                                                <img src={clockUrl} alt="" className="cu-restroom-card__meta-icon" width={16} height={16} />
-                                                {'\u2014'}
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </li>
-                        ))}
-                    </ul>
-                ) : (
+                ) : showSkeleton ? null : (
                     <ul className="cu-restroom-widget__list">
                         {displayResults.map((r, i) => {
                             const primPath = typeof r.poiRef === 'string' ? r.poiRef : '';
@@ -391,7 +349,8 @@ const RestroomWidget: React.FC = () => {
                             const dist = r.distanceMetersActual ?? r.distanceMetersBase;
                             const sec = r.estimatedTimeSecondsActual ?? r.estimatedTimeSecondsBase;
                             const minWalk = Math.max(1, Math.round(sec / 60));
-                            const glyphSrc = cardGlyphUrl(tabIsWheelchair, primPath);
+                            const glyphSrc = cardGlyphUrl(r);
+                            const title = r.metadata?.display_name ?? t('search.toiletSection', { n: i + 1 });
                             return (
                                 <li key={key}>
                                     <button
@@ -408,7 +367,7 @@ const RestroomWidget: React.FC = () => {
                                             </div>
                                         </div>
                                         <div className="cu-restroom-card__body">
-                                            <div className="cu-restroom-card__title">{t('search.toiletSection', { n: i + 1 })}</div>
+                                            <div className="cu-restroom-card__title">{title}</div>
                                             {r.success ? (
                                                 <div className="cu-restroom-card__meta">
                                                     <span className="cu-restroom-card__meta-item">
@@ -433,7 +392,7 @@ const RestroomWidget: React.FC = () => {
                 )}
             </div>
 
-            {activeRouteId && (
+            {activeRouteId && activeResult && (
                 <>
                     <button
                         type="button"
@@ -500,24 +459,24 @@ const RestroomWidget: React.FC = () => {
                             <div className="cu-restroom-widget__sheet-info-row">
                                 <img src={sheetFeeUrl} alt="" className="cu-restroom-widget__sheet-info-icon" width={16} height={16} />
                                 <span className="cu-restroom-widget__sheet-info-label">{t('search.toiletInfoFee')}</span>
-                                <span className="cu-restroom-widget__sheet-info-value">{t('search.toiletInfoFeeValue')}</span>
+                                <span className="cu-restroom-widget__sheet-info-value">{formatFee(activeResult.metadata?.fee, t)}</span>
                             </div>
                             <div className="cu-restroom-widget__sheet-info-row">
                                 <img src={sheetWheelchairDetailUrl} alt="" className="cu-restroom-widget__sheet-info-icon" width={16} height={16} />
                                 <span className="cu-restroom-widget__sheet-info-label">{t('search.toiletInfoAccessible')}</span>
                                 <span className="cu-restroom-widget__sheet-info-value">
-                                    {tabIsWheelchair ? t('search.toiletInfoAccessibleYes') : t('search.toiletInfoAccessibleNo')}
+                                    {activeResult.metadata?.is_accessible ? t('search.toiletInfoAccessibleYes') : t('search.toiletInfoAccessibleNo')}
                                 </span>
                             </div>
                             <div className="cu-restroom-widget__sheet-info-row">
                                 <img src={sheetSprayUrl} alt="" className="cu-restroom-widget__sheet-info-icon" width={16} height={16} />
                                 <span className="cu-restroom-widget__sheet-info-label">{t('search.toiletInfoCleaning')}</span>
-                                <span className="cu-restroom-widget__sheet-info-value">{t('search.toiletInfoCleaningValue')}</span>
+                                <span className="cu-restroom-widget__sheet-info-value">{formatCleaning(activeResult.metadata?.cleaning_schedule, t)}</span>
                             </div>
                             <div className="cu-restroom-widget__sheet-info-row">
                                 <img src={sheetSprayUrl} alt="" className="cu-restroom-widget__sheet-info-icon" width={16} height={16} />
                                 <span className="cu-restroom-widget__sheet-info-label">{t('search.toiletInfoSeats')}</span>
-                                <span className="cu-restroom-widget__sheet-info-value">{t('search.toiletInfoSeatsValue')}</span>
+                                <span className="cu-restroom-widget__sheet-info-value">{activeResult.metadata?.toilet_seats ?? '\u2014'}</span>
                             </div>
                         </div>
                     </div>

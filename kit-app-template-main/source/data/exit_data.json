@@ -1,0 +1,52 @@
+[
+	{
+		"xform_id": "exit_point_01",
+		"in_use": true,
+		"display_name": "Exit 1"
+	},
+	{
+		"xform_id": "exit_point_02",
+		"in_use": true,
+		"display_name": "Exit 2"
+	},
+	{
+		"xform_id": "exit_point_03",
+		"in_use": true,
+		"display_name": "Exit 3"
+	},
+	{
+		"xform_id": "exit_point_04",
+		"in_use": true,
+		"display_name": "Exit 4"
+	},
+	{
+		"xform_id": "exit_point_05",
+		"in_use": true,
+		"display_name": "Exit 5"
+	},
+	{
+		"xform_id": "exit_point_06",
+		"in_use": true,
+		"display_name": "Exit 6"
+	},
+	{
+		"xform_id": "exit_point_07",
+		"in_use": true,
+		"display_name": "Exit 7"
+	},
+	{
+		"xform_id": "exit_point_08",
+		"in_use": true,
+		"display_name": "Exit 8"
+	},
+	{
+		"xform_id": "exit_point_09",
+		"in_use": true,
+		"display_name": "Exit 9"
+	},
+	{
+		"xform_id": "exit_point_10",
+		"in_use": true,
+		"display_name": "Exit 10"
+	}
+]

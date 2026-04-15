@@ -10,7 +10,6 @@ export function useRestroomNavigation() {
     const [activeRestroomRouteId, setActiveRestroomRouteId] = useState<string | null>(null);
     const [movingToRestroomId, setMovingToRestroomId] = useState<string | null>(null);
     const lastRestroomPrimPathRef = useRef<string | null>(null);
-    const [activeRestroomFilters, setActiveRestroomFilters] = useState<string[]>([]);
 
     const enterRestroomTrackingScreen = useCallback(() => {
         setRestroomTrackingScreen(true);
@@ -20,7 +19,6 @@ export function useRestroomNavigation() {
         setRestroomWidgetOpen(true);
         setRestroomTrackingScreen(false);
         setRestroomResults([]);
-        setActiveRestroomFilters([]);
         try { sendMessage('navmeshRoutesToPoisRequest', { poiType: 'restroom' }); } catch {}
     }, []);
 
@@ -88,43 +86,6 @@ export function useRestroomNavigation() {
         setRestroomTrackingScreen(false);
     }, [movingToRestroomId, activeRestroomRouteId]);
 
-    const handleRestroomWidgetRefresh = useCallback((filters: string[]) => {
-        if (movingToRestroomId) {
-            try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
-            setMovingToRestroomId(null);
-        }
-        if (activeRestroomRouteId) {
-            try { sendMessage('navmeshRouteStop', { routeId: 'restroom_nav' }); } catch {}
-            setActiveRestroomRouteId(null);
-            lastRestroomPrimPathRef.current = null;
-        }
-        setRestroomResults([]);
-        try {
-            const payload: Record<string, any> = { poiType: 'restroom' };
-            if (filters.length > 0) payload.filters = filters;
-            sendMessage('navmeshRoutesToPoisRequest', payload);
-        } catch {}
-    }, [movingToRestroomId, activeRestroomRouteId]);
-
-    const handleRestroomFilterChange = useCallback((filters: string[]) => {
-        setActiveRestroomFilters(filters);
-        if (movingToRestroomId) {
-            try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
-            setMovingToRestroomId(null);
-        }
-        if (activeRestroomRouteId) {
-            try { sendMessage('navmeshRouteStop', { routeId: 'restroom_nav' }); } catch {}
-            setActiveRestroomRouteId(null);
-            lastRestroomPrimPathRef.current = null;
-        }
-        setRestroomResults([]);
-        try {
-            const payload: Record<string, any> = { poiType: 'restroom' };
-            if (filters.length > 0) payload.filters = filters;
-            sendMessage('navmeshRoutesToPoisRequest', payload);
-        } catch {}
-    }, [movingToRestroomId, activeRestroomRouteId]);
-
     return {
         restroomWidgetOpen, setRestroomWidgetOpen,
         restroomTrackingScreen,
@@ -133,13 +94,10 @@ export function useRestroomNavigation() {
         activeRestroomRouteId, setActiveRestroomRouteId,
         movingToRestroomId, setMovingToRestroomId,
         lastRestroomPrimPathRef,
-        activeRestroomFilters,
         handleOpenRestroomWidget,
         handleRestroomClick,
         handleRestroomMoveStart,
         handleRestroomMoveStop,
         handleRestroomWidgetClose,
-        handleRestroomWidgetRefresh,
-        handleRestroomFilterChange,
     };
 }

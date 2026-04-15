@@ -166,6 +166,7 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
             estimatedTimeSecondsBase: Number(r.estimatedTimeSecondsBase) || 0,
             distanceMetersActual: Number(r.distanceMetersActual) || 0,
             estimatedTimeSecondsActual: Number(r.estimatedTimeSecondsActual) || 0,
+            metadata: r.metadata ?? undefined,
         });
         if (poiType === 'restroom') s.setRestroomResults(results.map(mapResult));
         if (poiType === 'quiet_zone') s.setQuietZoneResults(results.map(mapResult));

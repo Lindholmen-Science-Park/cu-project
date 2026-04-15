@@ -17,7 +17,7 @@ The **navmesh_route_extension** that hosts it uses **younite.messaging_core_exte
 
 ## Exit points
 
-Exit points are defined as `/World/exit_point_XX` Xform prims in the sublayer `sublayers/exit_points_layer.usda` (referenced from `main_scene.usda`). When the web UI requests routes-to-exits **without** `exitRefs`, the Kit extension auto-discovers all `/World/exit_point_*` prims from the stage. Results are sorted by shortest estimated time and **only the top 5** are returned to the web (`MAX_EXIT_ROUTES = 5` in extension.py).
+Exit points are defined as `/World/exit_point_XX` Xform prims in the sublayer `sublayers/exit_points_layer.usda` (referenced from `main_scene.usda`). Discovery is **data-gated**: only exits with a matching entry in `source/data/exit_data.json` (and `in_use: true`) are included. Results are sorted by shortest estimated time and **the top 10** are returned. Each result includes a `metadata` dict with the JSON entry's properties. See `poi-data-pipeline.mdc` for full details on the data-driven POI pipeline.
 
 ### Exit route navigation (click-to-route with spheres + automove)
 
@@ -117,7 +117,7 @@ Three independent toggles control whether cost categories affect pathfinding. Al
 - **`navmeshRouteMeasure`** (outbound) — Payload: `routeId`, `success`, `distanceMetersBase`, `estimatedTimeSecondsBase`, optional `distanceMetersActual`, `estimatedTimeSecondsActual`, optional crowd/sound delta fields, `error`. Emitted on the lightweight interval (`LIGHTWEIGHT_MEASURE_INTERVAL_SEC`) and on each full recalculation. For guided POI routes, optional **`navigationNextMeters`**, **`navigationNextAction`** (`turn_left` \| `turn_right` \| `approach`).
 - **`navmeshRouteGuide`** (outbound) — Full turn-by-turn **`steps`** and **`destinationKind`** for guided routes. See `.cursor/rules/topics/navigation-turn-by-turn.mdc`.
 - **`navmeshRouteArrival`** (outbound) — Payload: `routeId`, optional `manualNearDestination` (seat manual walk). For most POIs, fired under `ROUTE_ARRIVAL_THRESHOLD_CM` (1 m). For `seat_nav` without auto-move, fired under `ROUTE_SEAT_MANUAL_NEAR_THRESHOLD_CM` (2.5 m) with `manualNearDestination: true`. Web clears route state, plays arrival sound, toast/celebration per route. `exit_nav`, `restroom_nav`, `quiet_zone_nav` use the 1 m rule when not auto-moving.
-- **`navmeshRoutesToExitsResult`** (outbound) — Payload: `results` (list of exit measure dicts, max 5, sorted by quickest).
+- **`navmeshRoutesToExitsResult`** (outbound) — Payload: `results` (list of exit measure dicts with `metadata`, max 10, sorted by quickest).
 - **`navmeshRouteCalculate`** (inbound) — Used with `routeId: 'exit_nav'` for individual exit route with drawn path. Includes `autoMove: bool` to signal whether auto-move is active (suppresses full recalcs during auto-move).
 - **`autoMoveStatus`** (outbound) — `routeId`, `active: false`, `reason: 'arrived'|'cancelled'`. Route extension listens for this to clear `_auto_move_active` and trigger an immediate full recalc.
 

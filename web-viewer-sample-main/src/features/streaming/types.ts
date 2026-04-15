@@ -98,6 +98,7 @@ export interface ExitResult {
     estimatedTimeSecondsBase: number;
     distanceMetersActual: number;
     estimatedTimeSecondsActual: number;
+    metadata?: Record<string, any>;
 }
 
 export interface PoiResult {
@@ -109,6 +110,7 @@ export interface PoiResult {
     estimatedTimeSecondsBase: number;
     distanceMetersActual: number;
     estimatedTimeSecondsActual: number;
+    metadata?: Record<string, any>;
 }
 
 export interface OsmRouteInfo {

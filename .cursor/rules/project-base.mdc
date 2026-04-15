@@ -19,7 +19,7 @@ goteverse_omniverse_study/
 │   └── source/
 │       ├── apps/            # .kit profile files (base, dev, composer)
 │       ├── extensions/      # Kit Python extensions (younite.*)
-│       ├── data/            # USD assets, scenes, config (interactions.json, poi_index.json)
+│       ├── data/            # USD assets, scenes, config, POI data (interactions.json, poi_index.json, *_data.json)
 │       │   ├── scenes/      # USD scene files
 │       │   ├── Assets/      # Shared USD assets (snowflake, etc.)
 │       │   ├── nucleus/     # Pulled Nucleus assets (gitignored binaries)
