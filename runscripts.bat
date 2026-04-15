@@ -21,6 +21,20 @@ if %ERRORLEVEL% neq 0 (
 )
 echo.
 
+REM --- Frost/snow terrain textures ---
+echo [2] Generating frost terrain textures...
+python "%~dp0kit-app-template-main\source\data\Assets\Tools\generate_frost_textures.py"
+if %ERRORLEVEL% neq 0 (
+    echo     WARNING: Frost texture generation failed.
+    echo     Fix:     pip install -r kit-app-template-main\source\data\Assets\Tools\requirements.txt
+    echo              Then re-run: runscripts.bat
+    set /a SCRIPTS_WARN+=1
+) else (
+    echo     OK: Frost textures generated.
+    set /a SCRIPTS_OK+=1
+)
+echo.
+
 REM ---------------------------------------------------------------
 REM Add future post-processing scripts here. Copy the block above
 REM and change the number, description, and python command.

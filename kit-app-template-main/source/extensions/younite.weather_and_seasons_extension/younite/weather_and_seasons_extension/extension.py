@@ -27,14 +27,40 @@ _TREE_SHADER_SUFFIX = (
 
 _SETTLE_FRAMES = 15
 
+# ── snow-cover textures for natural terrain (winter only) ──────────
+_FROST_TEXTURES_DIR = os.path.join("Assets", "SeasonalTextures", "Frost")
+
+_SNOW_NATURAL_MATERIALS: dict[str, str] = {
+    "mat_Graes":        "Graes_winter_snow.jpg",
+    "mat_Grus":         "Grus_winter_snow.jpg",
+    "mat_Sand":         "Sand_winter_snow.jpg",
+    "mat_Slaatter":     "Slaatter_winter_snow.jpg",
+    "mat_Skog":         "Skog_winter_snow.jpg",
+    "mat_aaker":        "aaker_winter_snow.jpg",
+    "mat_Jord":         "Jord_winter_snow.jpg",
+    "mat_Berg":         "Berg_winter_snow.jpg",
+    "mat_Kaerr":        "Kaerr_winter_snow.jpg",
+    "mat_Buskage":      "Buskage_winter_snow.jpg",
+    "mat_Bollplan":     "Bollplan_winter_snow.jpg",
+    "mat_Fallskyddsmatta": "Fallskyddsmatta_winter_snow.jpg",
+    "mat_Gummi":        "Gummi_winter_snow.jpg",
+}
+
+_TERRAIN_SHADER_NAMES = ("usduvtexture1", "Image_Texture")
+
+_SNOW_BASE_NAMES: set[str] = set(_SNOW_NATURAL_MATERIALS.keys())
+
 
 class SeasonsExtension(omni.ext.IExt):
-    """Swaps tree leaf texture for seasonal variants via session-layer overrides."""
+    """Swaps tree leaf texture and terrain materials for seasonal variants
+    via session-layer overrides."""
 
     def on_startup(self, ext_id: str):
         self._subs = []
         self._shader_paths: list[str] | None = None
         self._seasonal_dir: str | None = None
+        self._frost_dir: str | None = None
+        self._terrain_shader_paths: list[tuple[str, str]] | None = None
         self._current_season = "summer"
 
         try:
@@ -78,13 +104,17 @@ class SeasonsExtension(omni.ext.IExt):
         self._subs.clear()
         self._shader_paths = None
         self._seasonal_dir = None
+        self._frost_dir = None
+        self._terrain_shader_paths = None
 
         from . import fallen_leaves_service, ground_litter_service
         from .snow_service import stop_snow
         from .rain_service import stop_rain
+        from .wet_ground_service import invalidate_cache as _wg_invalidate
         fallen_leaves_service.stop_fallen_leaves()
         ground_litter_service.stop()
         fallen_leaves_service.invalidate_cache()
+        _wg_invalidate()
         stop_snow()
         stop_rain()
 
@@ -135,6 +165,8 @@ class SeasonsExtension(omni.ext.IExt):
 
             if self._shader_paths is None:
                 self._discover_tree_shaders(stage)
+            if self._terrain_shader_paths is None:
+                self._discover_terrain_shaders(stage)
 
             if not self._shader_paths:
                 print("[seasons] no tree shaders found in stage")
@@ -148,6 +180,11 @@ class SeasonsExtension(omni.ext.IExt):
                 if not tex_path:
                     print(f"[seasons] texture missing for '{texture_season}' — keeping current appearance")
                     return
+
+            snow_map = self._resolve_snow_textures(stage) if texture_season == "winter" else {}
+
+            from .wet_ground_service import set_wet
+            set_wet("season", texture_season == "winter", stage=stage)
 
             dispatch_to_events2("seasonChangeStarted", {"season": season})
             app = kit_app.get_app()
@@ -167,6 +204,10 @@ class SeasonsExtension(omni.ext.IExt):
                             attr.Clear()
                         else:
                             attr.Set(Sdf.AssetPath(tex_path))
+
+                    self._apply_snow_terrain(
+                        stage, texture_season, snow_map,
+                    )
 
             if texture_season == "summer":
                 print(f"[seasons] applied summer (cleared overrides on {len(self._shader_paths)} shaders)")
@@ -215,8 +256,6 @@ class SeasonsExtension(omni.ext.IExt):
         if self._seasonal_dir is None:
             root_layer = stage.GetRootLayer()
             root_dir = os.path.dirname(root_layer.realPath)
-            # root_dir = .../source/data/scenes/
-            # seasonal textures = .../source/data/Assets/SeasonalTextures/
             data_dir = os.path.normpath(os.path.join(root_dir, ".."))
             self._seasonal_dir = os.path.normpath(
                 os.path.join(data_dir, _SEASONAL_TEXTURES_DIR)
@@ -234,3 +273,105 @@ class SeasonsExtension(omni.ext.IExt):
             return None
 
         return full
+
+    # ── terrain frost / snow ──────────────────────────────────────
+
+    @staticmethod
+    def _match_base_material(mat_prim_name: str) -> str | None:
+        """Return the base material key from _SNOW_NATURAL_MATERIALS if
+        *mat_prim_name* matches exactly or with a numeric suffix
+        (e.g. ``mat_Graes_002`` → ``mat_Graes``)."""
+        if mat_prim_name in _SNOW_BASE_NAMES:
+            return mat_prim_name
+        import re
+        m = re.match(r"^(.+?)_\d+$", mat_prim_name)
+        if m and m.group(1) in _SNOW_BASE_NAMES:
+            return m.group(1)
+        return None
+
+    def _discover_terrain_shaders(self, stage):
+        """Find shader prims for natural-terrain materials (snow cover).
+        Paved surfaces are handled by wet_ground_service."""
+
+        self._terrain_shader_paths = []
+        for prim in stage.Traverse():
+            path_str = str(prim.GetPath())
+            prim_name = prim.GetName()
+            if prim_name not in _TERRAIN_SHADER_NAMES:
+                continue
+            parts = path_str.rsplit("/", 2)
+            if len(parts) < 2:
+                continue
+            parent_name = parts[-2]
+            base = self._match_base_material(parent_name)
+            if base is not None:
+                self._terrain_shader_paths.append((path_str, base))
+
+        bases_found = {b for _, b in self._terrain_shader_paths}
+        print(f"[seasons] discovered {len(self._terrain_shader_paths)} natural-terrain shader "
+              f"prims ({len(bases_found)}/{len(_SNOW_NATURAL_MATERIALS)} material types)")
+        missing = _SNOW_BASE_NAMES - bases_found
+        if missing:
+            print(f"[seasons]   missing material types: {sorted(missing)}")
+
+    def _resolve_frost_dir(self, stage) -> str:
+        """Compute the frost texture directory (lazy, cached)."""
+        if self._frost_dir is None:
+            root_layer = stage.GetRootLayer()
+            root_dir = os.path.dirname(root_layer.realPath)
+            data_dir = os.path.normpath(os.path.join(root_dir, ".."))
+            self._frost_dir = os.path.normpath(
+                os.path.join(data_dir, _FROST_TEXTURES_DIR)
+            )
+            print(f"[seasons] frost texture directory: {self._frost_dir}")
+        return self._frost_dir
+
+    def _resolve_snow_textures(self, stage) -> dict[str, str]:
+        """Return {mat_name: absolute_path} for available snow-cover textures."""
+        frost_dir = self._resolve_frost_dir(stage)
+        result: dict[str, str] = {}
+        missing = []
+        for mat_name, filename in _SNOW_NATURAL_MATERIALS.items():
+            full = os.path.join(frost_dir, filename)
+            if os.path.isfile(full):
+                result[mat_name] = full
+            else:
+                missing.append(mat_name)
+        if missing:
+            print(f"[seasons] snow textures missing for {len(missing)} materials — "
+                  "run generate_frost_textures.py")
+        return result
+
+    def _apply_snow_terrain(self, stage, texture_season: str,
+                            snow_map: dict[str, str]) -> None:
+        """Override (or clear) natural-terrain snow textures.  Must be called
+        inside an active Usd.EditContext on the session layer.
+        Paved surfaces are handled separately by wet_ground_service."""
+        from pxr import Sdf
+
+        if not self._terrain_shader_paths:
+            return
+
+        overridden = 0
+        cleared = 0
+        for prim_path, base_mat in self._terrain_shader_paths:
+            prim = stage.GetPrimAtPath(prim_path)
+            if not prim:
+                continue
+            attr = prim.GetAttribute("inputs:file")
+            if not attr:
+                continue
+
+            if texture_season == "winter":
+                snow_path = snow_map.get(base_mat)
+                if snow_path:
+                    attr.Set(Sdf.AssetPath(snow_path))
+                    overridden += 1
+            else:
+                attr.Clear()
+                cleared += 1
+
+        if texture_season == "winter":
+            print(f"[seasons] snow terrain: overrode {overridden} natural material textures")
+        elif cleared:
+            print(f"[seasons] snow terrain: cleared {cleared} overrides")

@@ -1,5 +1,5 @@
 ---
-description: Snow effect — PointInstancer flakes, snowflake USD prototype, simple white material, exclusivity with rain, ground linger, circular volume, staged ramp-up, weather presets. Service lives in younite.weather_and_seasons_extension. Read when working on snow, winter weather, or sky presets.
+description: Snow effect — PointInstancer flakes, snowflake USD prototype, simple white material, exclusivity with rain, ground linger, circular volume, staged ramp-up, wet ground side-effect, weather presets. Service lives in younite.weather_and_seasons_extension. Read when working on snow, winter weather, or sky presets.
 ---
 
 # Snow effect
@@ -136,7 +136,12 @@ When changing `VOLUME_RADIUS`, scale `MIN_FLAKE` / `MAX_FLAKE` proportionally to
 
 Performance is driven mainly by **instance count** and mesh complexity of the prototype.
 
+## Wet ground side-effect
+
+When snow starts, `sky_service.py` calls `wet_ground_service.set_wet("weather", True)`, which darkens paved surfaces (roads, concrete, cobblestone) to simulate wet salted pavement. When snow stops (and no rain or winter season is active), the textures are cleared. See `.cursor/rules/topics/wet-ground.mdc` for details.
+
 ## Related
 
 - Rain (drops, splash, faster fall): `.cursor/rules/topics/rain-effect.mdc`
+- Wet ground & terrain winter textures: `.cursor/rules/topics/wet-ground.mdc`
 - Kit Events 2.0: `.cursor/rules/topics/events-api.mdc`

@@ -302,8 +302,10 @@ def apply_sky_control(raw_payload):
                     try:
                         from .rain_service import start_rain, stop_rain
                         from .snow_service import start_snow, stop_snow
+                        from .wet_ground_service import set_wet
                         rain_intensity = float(preset.get("rain", 0.0))
                         snow_intensity = float(preset.get("snow", 0.0))
+                        precipitation = rain_intensity > 0 or snow_intensity > 0
                         if snow_intensity > 0:
                             stop_rain()
                             start_snow(snow_intensity)
@@ -313,6 +315,7 @@ def apply_sky_control(raw_payload):
                         else:
                             stop_rain()
                             stop_snow()
+                        set_wet("weather", precipitation, stage=stage)
                     except Exception:
                         pass
                     try:
