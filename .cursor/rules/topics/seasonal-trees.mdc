@@ -69,6 +69,7 @@ WeatherSeasonPicker (web UI button click)
 | `extensions/younite.weather_and_seasons_extension/younite/weather_and_seasons_extension/snow_service.py` | Snow PointInstancer effect (moved from stage_core) |
 | `extensions/younite.weather_and_seasons_extension/younite/weather_and_seasons_extension/rain_service.py` | Rain PointInstancer effect (moved from stage_core) |
 | `extensions/younite.weather_and_seasons_extension/younite/weather_and_seasons_extension/fog_service.py` | RTX fog toggle via carb.settings (moved from stage_core) |
+| `extensions/younite.weather_and_seasons_extension/younite/weather_and_seasons_extension/wet_ground_service.py` | Paved-surface wet texture overrides, multi-source reason tracking (weather vs season) |
 
 The extension lazily scans the composed stage on first request, matching prims ending with `_TREE_SHADER_SUFFIX`.
 
@@ -260,9 +261,18 @@ City tiles use `metersPerUnit = 1`; the main scene uses `metersPerUnit = 0.01` (
 - `GROUND_Y_OFFSET = 3.0` wu lifts leaves above the raycast floor to prevent mesh clipping through the ground.
 - Falling leaf rhythm: `INITIAL_SPREAD = 180 s` ensures only 1–2 leaves in the air at any moment. `RESPAWN_DELAY = 5–15 s` keeps gaps between consecutive falls.
 
+## Terrain winter textures (winter season)
+
+In addition to tree textures, the extension handles **terrain material overrides** during winter:
+
+- **Paved surfaces** (roads, concrete, cobblestone): delegated to `wet_ground_service.py` via `set_wet("season", True/False)`. These same textures are also applied when rain or snow weather effects are active (any season).
+- **Natural terrain** (grass, soil, forest): snow-cover textures applied directly by `SeasonsExtension._apply_snow_terrain()` — winter only.
+
+Both use the same session-layer `inputs:file` override pattern as tree textures. See `.cursor/rules/topics/wet-ground.mdc` for full details.
+
 ## Related
 
-- All weather and season services (sky, rain, snow, fog, leaves, litter) live in `younite.weather_and_seasons_extension`, sharing `_shared.py` utilities
+- All weather and season services (sky, rain, snow, fog, leaves, litter, wet ground) live in `younite.weather_and_seasons_extension`, sharing `_shared.py` utilities
 - Sky control dispatching: `sky_control_service.py` in `younite.usd_viewer_stage_core_extension` forwards `skyControlRequest` to `sky_service.apply_sky_control()` via cross-extension import
 - Snow effect: `.cursor/rules/topics/snow-effect.mdc`
 - Rain effect: `.cursor/rules/topics/rain-effect.mdc`
