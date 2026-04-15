@@ -111,6 +111,7 @@
     "toiletUnreachable": "No route to this toilet.",
     "toiletSection": "Toilet Section {{n}}",
     "toiletMinAway": "{{count}} min away",
+    "toiletSecAway": "{{count}} sec away",
     "toiletGo": "Go",
     "toiletGetDirections": "Get directions",
     "toiletTeleport": "Teleport",

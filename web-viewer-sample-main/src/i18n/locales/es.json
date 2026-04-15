@@ -111,6 +111,7 @@
     "toiletUnreachable": "No hay ruta a este baño.",
     "toiletSection": "Baño — sección {{n}}",
     "toiletMinAway": "A {{count}} min",
+    "toiletSecAway": "A {{count}} seg",
     "toiletGo": "Ir",
     "toiletGetDirections": "Cómo llegar",
     "toiletTeleport": "Teletransporte",

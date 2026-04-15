@@ -146,7 +146,6 @@ const QuietZoneWidget: React.FC = () => {
                             const isActive = activeRouteId === key;
                             const dist = r.distanceMetersActual ?? r.distanceMetersBase;
                             const sec = r.estimatedTimeSecondsActual ?? r.estimatedTimeSecondsBase;
-                            const minWalk = Math.max(1, Math.round(sec / 60));
                             const title = r.metadata?.display_name ?? `Quiet area ${i + 1}`;
                             const hideUnreachable = nav.navmeshMode === 'wheelchair';
                             if (hideUnreachable && !r.success) return null;
@@ -175,7 +174,9 @@ const QuietZoneWidget: React.FC = () => {
                                                     </span>
                                                     <span className="cu-quiet-card__meta-item">
                                                         <img src={demoClockUrl} alt="" className="cu-quiet-card__meta-icon" width={16} height={16} />
-                                                        {t('search.toiletMinAway', { count: minWalk })}
+                                                        {sec < 60
+                                                            ? t('search.toiletSecAway', { count: Math.max(1, Math.round(sec)) })
+                                                            : t('search.toiletMinAway', { count: Math.round(sec / 60) })}
                                                     </span>
                                                 </div>
                                             ) : (

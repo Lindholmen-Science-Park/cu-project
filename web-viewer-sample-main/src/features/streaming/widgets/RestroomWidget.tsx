@@ -348,7 +348,6 @@ const RestroomWidget: React.FC = () => {
                             const isActive = activeRouteId === key;
                             const dist = r.distanceMetersActual ?? r.distanceMetersBase;
                             const sec = r.estimatedTimeSecondsActual ?? r.estimatedTimeSecondsBase;
-                            const minWalk = Math.max(1, Math.round(sec / 60));
                             const glyphSrc = cardGlyphUrl(r);
                             const title = r.metadata?.display_name ?? t('search.toiletSection', { n: i + 1 });
                             return (
@@ -377,7 +376,9 @@ const RestroomWidget: React.FC = () => {
                                                     <span className="cu-restroom-card__dot" aria-hidden />
                                                     <span className="cu-restroom-card__meta-item">
                                                         <img src={clockUrl} alt="" className="cu-restroom-card__meta-icon" width={16} height={16} />
-                                                        {t('search.toiletMinAway', { count: minWalk })}
+                                                        {sec < 60
+                                                            ? t('search.toiletSecAway', { count: Math.max(1, Math.round(sec)) })
+                                                            : t('search.toiletMinAway', { count: Math.round(sec / 60) })}
                                                     </span>
                                                 </div>
                                             ) : (

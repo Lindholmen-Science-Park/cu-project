@@ -111,6 +111,7 @@
     "toiletUnreachable": "Aucun itinéraire vers ces toilettes.",
     "toiletSection": "Toilettes — section {{n}}",
     "toiletMinAway": "{{count}} min de marche",
+    "toiletSecAway": "{{count}} sec de marche",
     "toiletGo": "Y aller",
     "toiletGetDirections": "Itinéraire",
     "toiletTeleportThere": "M\u2019y téléporter",

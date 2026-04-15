@@ -111,6 +111,7 @@
     "toiletUnreachable": "Ingen väg till denna toalett.",
     "toiletSection": "Toalett sektion {{n}}",
     "toiletMinAway": "{{count}} min bort",
+    "toiletSecAway": "{{count}} sek bort",
     "toiletGo": "Gå",
     "toiletGetDirections": "Vägbeskrivning",
     "toiletTeleport": "Teleportera",
