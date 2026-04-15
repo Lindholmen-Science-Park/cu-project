@@ -283,6 +283,7 @@ Each is a `def Xform` with `xformOp:translate`, rotation, and scale. Adding a ne
 
 ## Related
 
+- Bird's-eye route overlay (dotted path between two world points in overview): `.cursor/rules/topics/bird-eye-route.mdc`
 - Map markers (bird's eye overlays → spawnpoint click): `.cursor/rules/topics/map-markers.mdc`
 - World state sync (Kit-side registry, `worldStateSync` event): `.cursor/rules/topics/world-state-sync.mdc`
 - React contexts (6 domain contexts, `useEnvironment` for `firstPersonLocation`): `.cursor/rules/topics/react-contexts.mdc`

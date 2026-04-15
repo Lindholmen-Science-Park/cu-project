@@ -1,13 +1,13 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-    MINUTES_PER_DAY,
     CU_SLIDER_MIN_MINUTES,
     CU_SLIDER_MAX_MINUTES,
     formatTimeOfDayLabelHh,
 } from '../constants';
 import WeatherSeasonPicker from './WeatherSeasonPicker';
 import PanelCloseButton from './PanelCloseButton';
+import PanelSettingsButton from './PanelSettingsButton';
 import trackSvg from '../figma-export-icons/Track.svg';
 import sunHorizonSvg from '../figma-export-icons/SunHorizon.svg';
 import moonStarsSvg from '../figma-export-icons/MoonStars.svg';
@@ -62,16 +62,20 @@ const WalkingModeIcon: React.FC = () => (
 
 interface PeoplePanelProps {
     onClose: () => void;
+    /** Opens full Settings panel (gear in header). */
+    onOpenSettings: () => void;
+    /** In bird's-eye (overview), show only time-of-day slider and close — no weather/seasons/exploring mode. */
+    overviewTimeOnly?: boolean;
 }
 
-const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose }) => {
+const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose, onOpenSettings, overviewTimeOnly = false }) => {
     const { timeOfDayMinutes, applyTimeOfDay } = useEnvironment();
     const { navmeshMode, navmeshBaking, handleNavmeshModeChange } = useNavigation();
     const { t } = useTranslation();
 
     return (
         <div
-            className="cu-people-panel cu-people-card cu-world-settings-panel"
+            className={`cu-people-panel cu-people-card cu-world-settings-panel${overviewTimeOnly ? ' cu-people-card--overview-time-only' : ''}`}
             role="dialog"
             aria-modal="true"
             aria-labelledby="cu-world-settings-title"
@@ -80,12 +84,15 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose }) => {
                 <div className="cu-weather-container">
                     <div className="cu-world-settings-header">
                         <h2 className="cu-world-settings-title" id="cu-world-settings-title">
-                            {t('people.worldSettingsTitle')}
+                            {overviewTimeOnly ? t('people.quickSettingsTitle') : t('people.worldSettingsTitle')}
                         </h2>
-                        <PanelCloseButton onClick={onClose} />
+                        <div className="cu-world-settings-header-actions">
+                            <PanelSettingsButton onClick={onOpenSettings} />
+                            <PanelCloseButton onClick={onClose} />
+                        </div>
                     </div>
 
-                    <WeatherSeasonPicker />
+                    {!overviewTimeOnly && <WeatherSeasonPicker />}
 
                     <div className="cu-weather-time-block">
                         <span className="cu-weather-sublabel" id="cu-time-of-day-label">
@@ -102,8 +109,8 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose }) => {
                                         className="cu-time-slider-end-icon"
                                         src={sunHorizonSvg}
                                         alt=""
-                                        width={28}
-                                        height={28}
+                                        width={24}
+                                        height={24}
                                         draggable={false}
                                         aria-hidden
                                     />
@@ -140,8 +147,8 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose }) => {
                                         className="cu-time-slider-end-icon"
                                         src={moonStarsSvg}
                                         alt=""
-                                        width={28}
-                                        height={28}
+                                        width={24}
+                                        height={24}
                                         draggable={false}
                                         aria-hidden
                                     />
@@ -157,6 +164,7 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose }) => {
                         </div>
                     </div>
 
+                    {!overviewTimeOnly && (
                     <div className="cu-exploring-mode-block">
                         <span className="cu-weather-sublabel" id="cu-exploring-mode-label">
                             {t('people.exploringMode')}
@@ -198,6 +206,7 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose }) => {
                             </button>
                         </div>
                     </div>
+                    )}
                 </div>
             </div>
         </div>

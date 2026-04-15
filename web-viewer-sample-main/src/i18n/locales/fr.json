@@ -131,6 +131,7 @@
     "poiCleaningTwiceDaily": "Deux fois par jour"
   },
   "people": {
+    "quickSettingsTitle": "Réglages rapides",
     "worldSettingsTitle": "Paramètres du monde 3D",
     "weather": "Météo",
     "sun": "Soleil",

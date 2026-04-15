@@ -1,5 +1,6 @@
 import React, { useCallback } from 'react';
 import { useEnvironment, useNavigation, useControl, useAppUI } from '../../../streaming/contexts';
+import { sendMessage } from '../../../streaming/messaging';
 
 interface Props {
     closeMenu: () => void;
@@ -95,6 +96,51 @@ const NavigationSubmenu: React.FC<Props> = ({ closeMenu }) => {
                     </div>
                 </div>
             </div>
+
+            {env.currentCamera === 'bird_eye' && (
+                <>
+                    <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Bird's Eye Routes</h4>
+                    <div className="controls-menu-buttons">
+                        <button
+                            className="controls-menu-button"
+                            onClick={() => {
+                                sendMessage('birdEyeRouteRequest', {
+                                    startPos: null,
+                                    endSpawnPoint: 'PlayerSpawnPoint_Foyer',
+                                });
+                            }}
+                        >
+                            <div className="controls-button-icon">🗺️</div>
+                            <span>Get directions to Foyer</span>
+                        </button>
+                        <button
+                            className="controls-menu-button"
+                            onClick={() => {
+                                sendMessage('birdEyeRouteRequest', {
+                                    startPos: null,
+                                    endSeatNumber: 'P-35-5',
+                                    useWaypoints: true,
+                                    section: 'P',
+                                });
+                            }}
+                        >
+                            <div className="controls-button-icon">💺</div>
+                            <span>Get directions to seat P-35-5</span>
+                        </button>
+                        <button
+                            className="controls-menu-button"
+                            onClick={() => {
+                                sendMessage('birdEyeRouteClear', {});
+                                ctrl.setBirdEyeRoutePoints(null);
+                            }}
+                            disabled={!ctrl.birdEyeRoutePoints}
+                        >
+                            <div className="controls-button-icon">✖️</div>
+                            <span>Clear route</span>
+                        </button>
+                    </div>
+                </>
+            )}
 
             <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Touch Look Direction</h4>
             <div className="control-mode-toggle">

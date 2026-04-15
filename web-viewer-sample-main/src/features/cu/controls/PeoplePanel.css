@@ -68,6 +68,30 @@
     color: var(--theme-text, #351a84);
 }
 
+/* Bird's-eye Quick settings — Figma; 16px gap under hamburger (sync 40px with .cu-controls padding-top) */
+.cu-people-panel.cu-people-card.cu-people-card--overview-time-only {
+    /* .cu-people-panel.cu-people-card sets position:relative — re-establish viewport-fixed so top works */
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    --cu-quick-settings-top: calc(40px + 48px + 16px);
+    top: var(--cu-quick-settings-top);
+    max-height: calc(100vh - var(--cu-quick-settings-top) - 24px);
+    display: flex;
+    width: 358px;
+    max-width: min(358px, var(--page-max-width-gutter));
+    padding: 16px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 24px;
+    border-radius: 24px;
+    border: 1px solid rgba(33, 23, 64, 0.3);
+    background: rgba(234, 231, 229, 0.8);
+    box-shadow: 0 3px 7px 0 rgba(0, 0, 0, 0.15);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+}
+
 .cu-world-settings-header {
     display: flex;
     flex-direction: row;
@@ -77,16 +101,26 @@
     width: 100%;
 }
 
+.cu-world-settings-header-actions {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
 .cu-world-settings-title {
     margin: 0;
     flex: 1 1 auto;
     min-width: 0;
     color: var(--Dark-Purple, #351a84);
+    text-align: left;
     font-family: Lexend, sans-serif;
     font-size: 20px;
-    font-weight: 600;
-    line-height: 1.2;
-    letter-spacing: -0.02em;
+    font-style: normal;
+    font-weight: 500;
+    line-height: 115%;
 }
 
 /* Seat route embed: compact button row at bottom of route card */
@@ -163,12 +197,13 @@
 /* Time of the day — heading */
 .cu-weather-sublabel {
     display: block;
-    color: var(--Dark-Purple, #351A84);
+    color: var(--Dark-Purple, #351a84);
+    text-align: left;
     font-family: Lexend, sans-serif;
-    font-size: 18px;
+    font-size: 17px;
     font-style: normal;
     font-weight: 500;
-    line-height: 22px;
+    line-height: 20px;
     margin: 0;
 }
 
@@ -203,9 +238,10 @@
 }
 
 .cu-time-slider-end-icon {
+    width: 24px;
+    height: 24px;
     flex-shrink: 0;
-    width: 28px;
-    height: 28px;
+    aspect-ratio: 1 / 1;
     display: block;
     object-fit: contain;
     pointer-events: none;
@@ -226,14 +262,11 @@
 
 .cu-time-slider-track-img {
     position: absolute;
-    left: 0;
-    right: 0;
+    left: 50%;
     top: 50%;
-    transform: translateY(-50%);
-    width: 100%;
+    transform: translate(-50%, -50%);
+    width: 254px;
     height: 6px;
-    max-width: 254px;
-    margin-inline: auto;
     object-fit: fill;
     object-position: center;
     pointer-events: none;
@@ -331,7 +364,7 @@
     color: var(--Dark-Purple, #351a84);
     text-align: center;
     font-family: Lexend, sans-serif;
-    font-size: 14px;
+    font-size: 13px;
     font-style: normal;
     font-weight: 600;
     line-height: 110%;

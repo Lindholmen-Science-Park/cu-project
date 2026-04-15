@@ -224,6 +224,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setCurrentPhysics: env.setCurrentPhysics,
         setMovementSpeed: env.setMovementSpeed,
         setFirstPersonLocation: env.setFirstPersonLocation,
+        setBirdEyeRoutePoints: ctrl.setBirdEyeRoutePoints,
     });
 
     const combinedHandleCustomEvent = useMemo(

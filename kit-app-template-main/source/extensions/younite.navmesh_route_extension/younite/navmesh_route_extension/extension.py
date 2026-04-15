@@ -18,8 +18,11 @@ class NavMeshRouteExtension(omni.ext.IExt):
             SoundAreaProvider,
             CameraDepthObstacleProvider,
         )
+        from .services.kit_services.bird_eye_route_service import BirdEyeRouteService
 
         self._svc = NavMeshRouteService()
+        self._bird_eye_route = BirdEyeRouteService()
+        self._bird_eye_route.start()
 
         # -- Bake orchestrator + providers --
         self._camera_provider = CameraAreaProvider()
@@ -51,7 +54,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
             import omni.kit.app as kit_app
             import carb
             from younite.messaging_core_extension.message_utils import normalize_event_payload, register_outbound_events
-            register_outbound_events(["seatNavigateResult", "seatTeleportResult", "seatLayoutChanged", "poiTeleportResult", "navmeshRouteError"])
+            register_outbound_events(["seatNavigateResult", "seatTeleportResult", "seatLayoutChanged", "poiTeleportResult", "navmeshRouteError", "birdEyeRouteOverlay"])
 
             ed = carb.eventdispatcher.get_eventdispatcher()
 
@@ -1006,6 +1009,102 @@ class NavMeshRouteExtension(omni.ext.IExt):
 
             _observe("poiTeleport", _on_poi_teleport)
 
+            # ── Bird's-eye route overlay ──
+
+            def _resolve_bird_eye_start(payload):
+                """Resolve start reference from payload or stored FP position."""
+                start_pos = _parse_vec3(payload, ["startPos"])
+                if start_pos:
+                    return start_pos
+                start_sp = payload.get("startSpawnPoint")
+                if start_sp:
+                    return f"/World/{start_sp}"
+                try:
+                    s = carb.settings.get_settings()
+                    if s.get("/younite/player/lastFpPosValid"):
+                        return (
+                            float(s.get("/younite/player/lastFpPosX") or 0),
+                            float(s.get("/younite/player/lastFpPosY") or 0),
+                            float(s.get("/younite/player/lastFpPosZ") or 0),
+                        )
+                except Exception:
+                    pass
+                return "/World/PlayerCharacter"
+
+            def _on_bird_eye_route_request(evt):
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+
+                start_ref = _resolve_bird_eye_start(payload)
+                end_pos = _parse_vec3(payload, ["endPos"])
+                end_sp = payload.get("endSpawnPoint")
+                end_seat = payload.get("endSeatNumber")
+                use_waypoints = payload.get("useWaypoints", False)
+
+                if end_pos:
+                    end_ref = end_pos
+                elif end_seat:
+                    from .services.kit_services.seat_lookup import get_seat_position
+                    seat_pos = get_seat_position(str(end_seat))
+                    if not seat_pos:
+                        print(f"[navmesh_route] bird_eye_route: seat '{end_seat}' not found")
+                        return
+                    end_ref = seat_pos
+                elif end_sp:
+                    end_ref = f"/World/{end_sp}"
+                else:
+                    end_ref = "/World/PlayerCharacter"
+
+                via_points = None
+                if use_waypoints:
+                    via_points = _compute_bird_eye_waypoints(start_ref, end_ref, payload)
+
+                ok = self._bird_eye_route.request_route(start_ref, end_ref, via_points=via_points)
+                if not ok:
+                    print("[navmesh_route] bird_eye_route request failed")
+
+            def _compute_bird_eye_waypoints(start_ref, end_ref, payload):
+                """Compute corridor waypoints for bird's-eye route."""
+                try:
+                    import omni.usd
+                    from .services.kit_services import waypoint_router
+                    from .scripts.navmesh_shortest_path import resolve_position
+
+                    ctx = omni.usd.get_context()
+                    stage = ctx.get_stage() if ctx else None
+                    if not stage:
+                        return None
+
+                    if isinstance(start_ref, (tuple, list)):
+                        player_t = (float(start_ref[0]), float(start_ref[1]), float(start_ref[2]))
+                    else:
+                        gf = resolve_position(stage, start_ref, use_ground=True)
+                        player_t = (float(gf[0]), float(gf[1]), float(gf[2]))
+
+                    if isinstance(end_ref, (tuple, list)):
+                        target_t = (float(end_ref[0]), float(end_ref[1]), float(end_ref[2]))
+                    else:
+                        gf = resolve_position(stage, end_ref, use_ground=False)
+                        target_t = (float(gf[0]), float(gf[1]), float(gf[2]))
+
+                    section = str(payload.get("section") or "").strip().upper()
+                    if section:
+                        wps = waypoint_router.plan_route(player_t, target_t, section)
+                    else:
+                        wps = waypoint_router.plan_route_to_position(player_t, target_t)
+
+                    if wps:
+                        print(f"[navmesh_route] bird_eye_route: {len(wps)} corridor waypoints")
+                    return wps if wps else None
+                except Exception as e:
+                    print(f"[navmesh_route] bird_eye_route waypoint calc failed: {e}")
+                    return None
+
+            def _on_bird_eye_route_clear(evt):
+                self._bird_eye_route.clear_route()
+
+            _observe("birdEyeRouteRequest", _on_bird_eye_route_request)
+            _observe("birdEyeRouteClear", _on_bird_eye_route_clear)
+
         except Exception as e:
             print(f"[navmesh_route] subscribe failed: {e}")
 
@@ -1041,6 +1140,12 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 cdp.remove_areas()
             except Exception:
                 pass
+        try:
+            if getattr(self, "_bird_eye_route", None):
+                self._bird_eye_route.shutdown()
+        except Exception:
+            pass
+        self._bird_eye_route = None
         try:
             if getattr(self, "_svc", None):
                 self._svc.stop_route_calculation()

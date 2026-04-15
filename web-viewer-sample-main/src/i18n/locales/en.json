@@ -131,6 +131,7 @@
     "poiCleaningTwiceDaily": "Twice daily"
   },
   "people": {
+    "quickSettingsTitle": "Quick settings",
     "worldSettingsTitle": "3D world settings",
     "weather": "Weather",
     "sun": "Sun",

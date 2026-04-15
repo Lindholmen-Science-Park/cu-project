@@ -1,4 +1,5 @@
-.cu-panel-close-btn {
+.cu-panel-close-btn,
+.cu-panel-settings-btn {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -16,26 +17,31 @@
     -webkit-tap-highlight-color: transparent;
 }
 
-.cu-panel-close-btn:hover {
+.cu-panel-close-btn:hover,
+.cu-panel-settings-btn:hover {
     background: rgba(246, 246, 246, 1);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
     transform: scale(1.05);
 }
 
-.cu-panel-close-btn:active {
+.cu-panel-close-btn:active,
+.cu-panel-settings-btn:active {
     transform: scale(0.93);
 }
 
-.cu-panel-close-btn:focus {
+.cu-panel-close-btn:focus,
+.cu-panel-settings-btn:focus {
     outline: none;
 }
 
-.cu-panel-close-btn:focus-visible {
+.cu-panel-close-btn:focus-visible,
+.cu-panel-settings-btn:focus-visible {
     outline: 2px solid var(--Dark-Purple, #351a84);
     outline-offset: 2px;
 }
 
-.cu-panel-close-btn__icon {
+.cu-panel-close-btn__icon,
+.cu-panel-settings-btn__icon {
     width: 23px;
     height: 23px;
     display: block;

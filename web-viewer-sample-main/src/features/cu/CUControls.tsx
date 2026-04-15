@@ -181,7 +181,11 @@ const CUControls: React.FC = () => {
             )}
 
             {!hideCuChrome && isPeopleOpen && (
-                <PeoplePanel onClose={() => setIsPeopleOpen(false)} />
+                <PeoplePanel
+                    onClose={() => setIsPeopleOpen(false)}
+                    onOpenSettings={openSettingsPanel}
+                    overviewTimeOnly={env.currentCamera === 'bird_eye'}
+                />
             )}
 
             {isMenuOpen && !hideCuChrome && (

@@ -1506,12 +1506,13 @@ class InteractionsExtension(omni.ext.IExt):
                 except Exception:
                     continue
 
-            # Inject player location marker in bird's eye view
+            # Inject player location marker when FP position is stored
+            # (web side filters visibility based on currentCamera)
             try:
                 import carb
                 _s = carb.settings.get_settings()
-                _view = str(_s.get("/younite/camera/viewType") or "")
-                if _view == "birdEye" and _s.get("/younite/player/lastFpPosValid"):
+                _fp_valid = _s.get("/younite/player/lastFpPosValid")
+                if _fp_valid:
                     _fpx = float(_s.get("/younite/player/lastFpPosX") or 0)
                     _fpy = float(_s.get("/younite/player/lastFpPosY") or 0)
                     _fpz = float(_s.get("/younite/player/lastFpPosZ") or 0)

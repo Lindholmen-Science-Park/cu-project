@@ -17,6 +17,7 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 - **Waypoint routing** (corridor `nav_waypoint_*` graph, ring + branches, `plan_route()`, via-points) → `waypoint-routing.mdc`
 - **Turn-by-turn navigation** (polyline guide, RDP simplification, turn detection, seat pill) → `navigation-turn-by-turn.mdc`
 - **Route measurement** (distance/time, move-to-x, routes to exits) → `route-measurement.mdc`
+- **Bird's-eye route overlay** (NavMesh path → RDP → per-frame projection → SVG polyline, corridor waypoint support) → `bird-eye-route.mdc`
 - **Seat navigation** (seat pipeline, auto-move, highlighting, layout variants, arrival celebration) → `seat-navigation.mdc`
 - **OSM city navigation** (Dijkstra shortest path, road network, offline data generation) → `osm-navigation.mdc`
 - **Sound NavMesh areas** (fixed-size radial zones, raycasting, cost sliders) → `sound-areas.mdc`

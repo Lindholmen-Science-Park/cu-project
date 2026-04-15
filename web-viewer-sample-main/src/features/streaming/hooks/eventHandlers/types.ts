@@ -2,7 +2,7 @@ import type { RouteMeasure, ExitResult, PoiResult, CameraDataStats, CameraDepthS
 import type { InteractionPointDef, NavigationSpot, CameraType } from '../../types';
 import type { UiInteractionBoxesUpdate } from '../../overlays/interactionBoxes/InteractionBoxesOverlay';
 import type { VideoConfig } from '../../overlays/videoPlayer/VideoPlayerOverlay';
-import type { NearestNpcInfo, NearestIconInfo } from '../useControlHandlers';
+import type { NearestNpcInfo, NearestIconInfo, BirdEyeRouteData } from '../useControlHandlers';
 import type { WeatherOption, SeasonOption } from '../../../cu/types';
 
 export interface EventStateSetters {
@@ -99,4 +99,5 @@ export interface EventStateSetters {
     setCurrentPhysics?: React.Dispatch<React.SetStateAction<import('../../types').PhysicsState>>;
     setMovementSpeed?: React.Dispatch<React.SetStateAction<number>>;
     setFirstPersonLocation?: React.Dispatch<React.SetStateAction<{ x: number; y: number; z: number } | null>>;
+    setBirdEyeRoutePoints?: React.Dispatch<React.SetStateAction<BirdEyeRouteData | null>>;
 }
