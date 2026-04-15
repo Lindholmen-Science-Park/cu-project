@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppMode } from '../../context/AppModeContext';
 import SettingsPanel from './controls/SettingsPanel';
@@ -8,7 +8,11 @@ import { SettingsMenuListIcon } from './controls/settings-icons/SettingsIcons';
 import './CUControls.css';
 import '../streaming/DarkMode.css';
 
-import { useStream, useNavigation, useAppUI } from '../streaming/contexts';
+import { useStream, useNavigation, useAppUI, useEnvironment } from '../streaming/contexts';
+import { beginViewTransition } from '../streaming/viewTransition';
+import { sendMessage } from '../streaming/messaging';
+import toggleFirstPersonSvg from './figma-export-icons/toggleFirstPerson.svg';
+import toggleOverviewSvg from './figma-export-icons/toggleOverview.svg';
 
 const PeopleIcon: React.FC = () => (
     <svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 23 23" fill="none" className="cu-icon-btn-svg" aria-hidden>
@@ -25,6 +29,7 @@ const CUControls: React.FC = () => {
     const stream = useStream();
     const nav = useNavigation();
     const appUI = useAppUI();
+    const env = useEnvironment();
 
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isPeopleOpen, setIsPeopleOpen] = useState(false);
@@ -106,6 +111,31 @@ const CUControls: React.FC = () => {
         setMode('dev');
     };
 
+    const handleViewToggle = useCallback(() => {
+        const isBirdEye = env.currentCamera === 'bird_eye';
+        const target = isBirdEye ? 'first_person' : 'bird_eye';
+        beginViewTransition({
+            target: target === 'first_person' ? 'firstPerson' : 'birdEye',
+            message: target === 'first_person'
+                ? t('streaming.enteringFirstPerson')
+                : t('streaming.switchingOverview'),
+            onFadeOutComplete: () => {
+                if (target === 'bird_eye') {
+                    try {
+                        sendMessage('navigationStateSet', {
+                            movementMode: 'pointClick',
+                            autoMove: false,
+                            routeId: 'player',
+                            endPos: null,
+                            endpointPath: null,
+                        });
+                    } catch { /* best-effort */ }
+                }
+                env.handleCameraChange(target);
+            },
+        });
+    }, [env, t]);
+
     return (
         <div className={`cu-controls${appUI.streamNavOverlayActive ? ' cu-controls--seat-route-embed' : ''}`}>
             {!hideCuChrome && (
@@ -129,6 +159,24 @@ const CUControls: React.FC = () => {
                     title={t('controls.peopleGroups')}
                 >
                     <PeopleIcon />
+                </button>
+            )}
+
+            {!hideCuChrome && (
+                <button
+                    type="button"
+                    className="cu-view-toggle-btn"
+                    onClick={handleViewToggle}
+                    title={env.currentCamera === 'bird_eye'
+                        ? t('controls.enterFirstPerson', 'Enter first person')
+                        : t('controls.enterOverview', 'Enter overview')}
+                >
+                    <img
+                        className="cu-view-toggle-icon"
+                        src={env.currentCamera === 'bird_eye' ? toggleFirstPersonSvg : toggleOverviewSvg}
+                        alt=""
+                        draggable={false}
+                    />
                 </button>
             )}
 

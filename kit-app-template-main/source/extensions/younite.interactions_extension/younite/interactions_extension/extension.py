@@ -1506,6 +1506,31 @@ class InteractionsExtension(omni.ext.IExt):
                 except Exception:
                     continue
 
+            # Inject player location marker in bird's eye view
+            try:
+                import carb
+                _s = carb.settings.get_settings()
+                _view = str(_s.get("/younite/camera/viewType") or "")
+                if _view == "birdEye" and _s.get("/younite/player/lastFpPosValid"):
+                    _fpx = float(_s.get("/younite/player/lastFpPosX") or 0)
+                    _fpy = float(_s.get("/younite/player/lastFpPosY") or 0)
+                    _fpz = float(_s.get("/younite/player/lastFpPosZ") or 0)
+                    _fp_world = (_fpx, _fpy, _fpz)
+                    _fp_screen, _fp_in_view = self._projection.world_to_screen(
+                        world=_fp_world, viewport_api=viewport_api, usd_context=usd_context
+                    )
+                    if _fp_screen is not None and _fp_in_view:
+                        items.insert(0, {
+                            "id": "player_location_marker",
+                            "path": "/VirtualInteractions/player_location_marker",
+                            "world": {"x": _fpx, "y": _fpy, "z": _fpz},
+                            "screen": {"x": int(_fp_screen[0]), "y": int(_fp_screen[1])},
+                            "inView": True,
+                            "ui": {"style": "userLocation", "title": ""},
+                        })
+            except Exception:
+                pass
+
             prev_count = int(getattr(self, "_last_items_count", 0) or 0)
             if not items and prev_count == 0:
                 return

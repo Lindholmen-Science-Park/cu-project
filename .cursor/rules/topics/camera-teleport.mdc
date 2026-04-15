@@ -1,5 +1,5 @@
 ---
-description: Camera view switching, spawnpoint teleport, view-type propagation, fixed scene cameras, TeleportService, view transition overlay
+description: Camera view switching, spawnpoint teleport, view-type propagation, fixed scene cameras, TeleportService, view transition overlay, CU view toggle, FP state capture/restore, user location marker
 globs:
   - "**/camera_service*"
   - "**/teleport_service*"
@@ -8,6 +8,7 @@ globs:
   - "**/player_spawnpoints_layer*"
   - "**/viewTransition*"
   - "**/view_transition*"
+  - "**/CUControls*"
 alwaysApply: false
 ---
 
@@ -106,9 +107,40 @@ Routes incoming web/chat events to `CameraService`. For view switches and FP ent
 
 **`_async_non_fp_view_switch`** — calls `switch_camera_view` (synchronous), awaits LOD predicate, waits `_STREAM_SETTLE_FRAMES` render frames, then dispatches `viewTransitionReady`.
 
-**`_async_first_person_enter`** — serialized via `asyncio.Lock`. Applies FP view type, awaits LOD predicate (`full` variant), awaits navmesh bake (first time only via `first_person_navmesh_bridge`), teleports, waits `_STREAM_SETTLE_FRAMES` render frames, then dispatches `viewTransitionReady`.
+**`_async_first_person_enter`** — serialized via `asyncio.Lock`. Applies FP view type, awaits LOD predicate (`full` variant), awaits navmesh bake (first time only via `first_person_navmesh_bridge`), teleports (restoring stored FP state if available, see below), waits `_STREAM_SETTLE_FRAMES` render frames, then dispatches `viewTransitionReady`.
 
 LOD predicate polling uses `view_transition_readiness.await_stadium_lod_for_view_type()` with a monotonic deadline as safety cap. Teleport correctness is not re-verified — `move_player_to_spawnpoint` is synchronous and its return value indicates success.
+
+### FP state capture/restore
+
+When the user toggles from first person to bird's eye (or any non-FP view), `FeatureCommandsService` snapshots the player's full first-person state before the camera switches. When toggling back, this state is restored so the user resumes exactly where they left off. If the user instead teleports to a named location (Foyer, Arena, etc.), the spawn point's own transform is used and any stored state is discarded.
+
+**State dict** returned by `_capture_fp_state()`:
+```
+{
+    "x", "y", "z":        world-space translation (from XformCache)
+    "bodyRotX/Y/Z":        player prim rotation (RotateYXZ or RotateXYZ op)
+    "camRotX", "camRotY":  first_person_camera local rotation (pitch, yaw)
+}
+```
+
+**Storage** (`_store_fp_state` / `_read_stored_fp_state`):
+- **Carb settings** (`/younite/player/lastFp*`): individual float keys + a `lastFpPosValid` boolean gate. Used by the interactions extension to project the user location marker (cross-extension, no import needed).
+- **WorldStateSyncService** (`lastFirstPersonPosition`): position-only `{x, y, z}` dict pushed to the web for display-copy state. Rotation is Kit-internal only.
+- Passing `None` to `_store_fp_state` sets `lastFpPosValid = False` without clearing individual keys.
+
+**Restore flow** (`_async_first_person_enter`):
+1. If `spawn_point` is provided (named teleport like Foyer) → `stored = None`, uses spawn point transform + rotation
+2. If `spawn_point` is empty (toggle back from bird's eye) → reads stored state from carb settings
+3. If stored state exists → `teleport_to_coordinates(x, y, z)` positions the player, then `_restore_fp_rotation` applies body rotation via USD xform ops, camera rotation via RotateXYZ, and dispatches `immediateViewAngles` to sync the movement controller
+4. If no stored state (first launch, cleared) → falls back to `PlayerSpawnPoint_01`
+5. In all cases, `_store_fp_state(None)` invalidates stored state after teleport
+
+**Key constraint**: `_store_fp_state(None)` must NOT happen in `_on_camera_view_switch` before the async coroutine runs — doing so would wipe the state before `_async_first_person_enter` can read it. Instead, invalidation happens after the teleport inside the coroutine.
+
+### WorldStateSyncService integration
+
+Both `_on_camera_view_switch` and `_on_spawnpoint_teleport` push `cameraViewType` to WorldStateSyncService. This is critical for `_on_spawnpoint_teleport` — when the user clicks a map marker (e.g. Foyer) from bird's eye view, the web needs the state update to switch `currentCamera` from `'bird_eye'` to `'first_person'`, which enables point-and-click movement and updates the toggle button icon.
 
 ### Stream settle timing
 
@@ -128,7 +160,7 @@ This is an architectural constant, not a workaround — it accounts for the inhe
 | `fixedCameraExitRequest` | `_on_fixed_camera_exit` | `exit_fixed_camera()` |
 | `resetStage` | `_on_reset_stage` | `reset_camera()` |
 
-`_on_spawnpoint_teleport` defaults `viewType` to `"firstPerson"` when not provided.
+`_on_spawnpoint_teleport` defaults `viewType` to `"firstPerson"` when not provided. It pushes `cameraViewType` to WorldStateSyncService so the web updates `currentCamera` (critical for map marker → FP transitions).
 
 ### Fixed scene cameras
 
@@ -137,6 +169,29 @@ This is an architectural constant, not a workaround — it accounts for the inhe
 **`exit_fixed_camera()`** — restores viewport to saved player camera, clears fixed state.
 
 Both dispatch `fixedCameraStatus` events to the web UI.
+
+## CU view toggle button
+
+**File**: `web-viewer-sample-main/src/features/cu/CUControls.tsx` + `CUControls.css`
+
+A purple rounded-square button in the CU control column that toggles between first person and bird's eye. Shows `toggleFirstPerson.svg` when in bird's eye (inviting the user to enter FP) and `toggleOverview.svg` when in first person.
+
+**`handleViewToggle`** fires `beginViewTransition` with:
+- `onFadeOutComplete`: if switching TO bird's eye, sends `navigationStateSet { autoMove: false }` first (stops any active point-click navigation or auto-mover so the view switch doesn't conflict), then calls `env.handleCameraChange(target)`.
+
+SVG icons live in `features/cu/figma-export-icons/`.
+
+### User location marker (bird's eye)
+
+A lemon-colored (`#DCFF7D`) pin icon projected onto the bird's eye view showing where the player was in first person. Uses the existing interactions extension projectable overlay pipeline — no new event system needed.
+
+**Kit injection** (`interactions_extension/extension.py`, `_on_update`): when `/younite/camera/viewType` is `"birdEye"` and `/younite/player/lastFpPosValid` is true, reads the stored position from carb settings, projects it to screen coordinates, and inserts a `userLocation`-styled item at position 0 of the items array (renders first in DOM → behind other markers).
+
+**Web rendering** (`InteractionBoxesOverlay.tsx`): `userLocation` style renderer — a simple `<img>` using `userLocation.svg`. Hidden via `hiddenStyles` when `currentCamera !== 'bird_eye'`.
+
+**CSS** (`InteractionBoxesOverlay.css`): `.ibox-user-location` uses `z-index: 0` (not negative — negative z-index paints behind the parent stacking context and becomes invisible). DOM ordering via `items.insert(0, ...)` ensures it appears behind map markers.
+
+**Web context state**: `firstPersonLocation` in `useEnvironmentHandlers` receives the position-only dict from `worldStateSync` (`lastFirstPersonPosition`). Available for future "get directions from here" calculations.
 
 ## TeleportService
 
@@ -194,8 +249,9 @@ Each is a `def Xform` with `xformOp:translate`, rotation, and scale. Adding a ne
 
 | Event | Direction | Purpose |
 |---|---|---|
-| `cameraViewSwitchRequest` | Web → Kit | Switch first-person / bird's-eye (camera buttons) |
+| `cameraViewSwitchRequest` | Web → Kit | Switch first-person / bird's-eye (CU toggle + dev camera buttons) |
 | `viewTransitionReady` | Kit → Web | Unified "done" signal; triggers overlay fade-in for all teleport/view-switch paths |
+| `navigationStateSet` | Web → Kit | Stop navigation/auto-mover before bird's-eye switch (sent by CU toggle) |
 | `teleportToSpawnpoint` | Web → Kit | Teleport to named spawnpoint + set view type |
 | `seatTeleport` | Web → Kit | Teleport to seat coordinates |
 | `seatTeleportResult` | Kit → Web | Seat teleport result (payload only; fade-in via `viewTransitionReady`) |
@@ -212,7 +268,7 @@ Each is a `def Xform` with `xformOp:translate`, rotation, and scale. Adding a ne
 |---|---|
 | `camera_service.py` | View switching, fixed cameras, `_apply_view_type` |
 | `teleport_service.py` | Spawn point resolution and player repositioning |
-| `feature_commands_service.py` | Event routing, async orchestration, `viewTransitionReady` dispatch, `_STREAM_SETTLE_FRAMES` |
+| `feature_commands_service.py` | Event routing, async orchestration, FP state capture/restore, `viewTransitionReady` dispatch |
 | `view_transition_readiness.py` | LOD predicate polling (`await_stadium_lod_for_view_type`) |
 | `first_person_navmesh_bridge.py` | Decoupled navmesh bake awaiting for FP entry |
 | `navmesh_route_extension/extension.py` | Seat/POI teleport handlers, `_dispatch_view_transition_ready_after_settle` |
@@ -220,10 +276,16 @@ Each is a `def Xform` with `xformOp:translate`, rotation, and scale. Adding a ne
 | `settings_watchers.py` | Dual carb/event listener → `_camera_view_type` |
 | `player_spawnpoints_layer.usda` | Spawn point Xform definitions |
 | `viewTransition/` (web) | Fade overlay: types, controller hook, API, CSS, channel |
+| `CUControls.tsx` + `.css` | CU view toggle button (purple FP ↔ bird's eye) |
+| `InteractionBoxesOverlay.tsx` + `.css` | `userLocation` style renderer for player location marker |
+| `interactions_extension/extension.py` | Bird's eye player location marker injection (carb settings → projectable item) |
+| `worldStateHandlers.ts` | Handles `cameraViewType` and `lastFirstPersonPosition` from `worldStateSync` |
 
 ## Related
 
 - Map markers (bird's eye overlays → spawnpoint click): `.cursor/rules/topics/map-markers.mdc`
+- World state sync (Kit-side registry, `worldStateSync` event): `.cursor/rules/topics/world-state-sync.mdc`
+- React contexts (6 domain contexts, `useEnvironment` for `firstPersonLocation`): `.cursor/rules/topics/react-contexts.mdc`
 - Cesium tile orchestrator (reacts to viewTypeChanged): `.cursor/rules/topics/cesium-geolocation.mdc`
 - Stage init / loading phases: `.cursor/rules/topics/stage-init.mdc`
 - Seat auto-move (uses teleport): `.cursor/rules/topics/seat-navigation.mdc`

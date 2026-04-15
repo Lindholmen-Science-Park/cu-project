@@ -223,6 +223,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setWeatherPreset: env.setWeatherPreset,
         setCurrentPhysics: env.setCurrentPhysics,
         setMovementSpeed: env.setMovementSpeed,
+        setFirstPersonLocation: env.setFirstPersonLocation,
     });
 
     const combinedHandleCustomEvent = useMemo(

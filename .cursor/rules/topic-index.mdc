@@ -27,7 +27,7 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 - **Camera depth capture** (point cloud, ghost detection, convex-hull obstacles) → `camera_depth_capture.mdc`
 - **Camera data visualization** (heatmap, sphere tracker, web UI toggles) → `camera_data_visualization.mdc`
 - **Camera placement** (runtime camera creation, FPS free-look, lens presets) → `camera-placement.mdc`
-- **Camera teleport** (view switching, spawnpoint teleport, view transitions) → `camera-teleport.mdc`
+- **Camera teleport** (view switching, spawnpoint teleport, view transitions, CU toggle, FP state capture/restore, user location marker) → `camera-teleport.mdc`
 - **Viewport capture** (web snapshot vs Kit-rendered, HTTP sidecar, camera bar popup) → `viewport-capture.mdc`
 - **LOD management** (variant-set switching, light/full, PointInstancer ghost issue) → `lod-management.mdc`
 - **Hydra rendering** (change processing, caching, PointInstancer issues) → `hydra-rendering.mdc`

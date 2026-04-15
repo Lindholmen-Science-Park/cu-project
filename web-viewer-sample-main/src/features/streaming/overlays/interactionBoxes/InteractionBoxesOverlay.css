@@ -416,3 +416,19 @@ img.ibox-speech-bottom-avatar {
   transform: scale(0.97);
 }
 
+/* ── userLocation style (player position in bird's eye) ── */
+
+.ibox-user-location {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.ibox-user-location-icon {
+  display: block;
+  width: 36px;
+  height: 22px;
+  object-fit: contain;
+}
+

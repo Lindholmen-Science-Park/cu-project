@@ -7,6 +7,7 @@ import { sendMessage } from '../../messaging';
 import { beginViewTransition } from '../../viewTransition';
 import interactivePointerSvg from './interactive-pointer.svg';
 import imageAvatarSvg from './image-avatar.svg';
+import userLocationSvg from '../../../cu/figma-export-icons/userLocation.svg';
 
 type ScreenPt = { x: number; y: number };
 type ViewportSize = { width: number; height: number };
@@ -233,6 +234,11 @@ const STYLE_RENDERERS: Record<string, (c: CardData) => JSX.Element> = {
       </div>
     );
   },
+  userLocation: (c) => (
+    <div key={c.key} className="ibox-user-location" style={{ left: c.x, top: c.y }}>
+      <img className="ibox-user-location-icon" src={userLocationSvg} alt="" draggable={false} />
+    </div>
+  ),
 };
 
 const AUTOMOVE_BOTTOM_EXCLUSION_PX = 220;
@@ -251,7 +257,7 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
   const update: UiInteractionBoxesUpdate | null = stream.sceneLoading ? null : ctrl.uiInteractionBoxes;
   const hiddenStyles = useMemo(
     () => [
-      ...(env.currentCamera !== 'bird_eye' ? ['mapMarker'] : []),
+      ...(env.currentCamera !== 'bird_eye' ? ['mapMarker', 'userLocation'] : []),
       ...(ctrl.avatarChatOpen ? ['interactivePointer'] : []),
     ],
     [env.currentCamera, ctrl.avatarChatOpen],

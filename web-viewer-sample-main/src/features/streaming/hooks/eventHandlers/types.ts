@@ -98,4 +98,5 @@ export interface EventStateSetters {
     setWeatherPreset?: React.Dispatch<React.SetStateAction<string>>;
     setCurrentPhysics?: React.Dispatch<React.SetStateAction<import('../../types').PhysicsState>>;
     setMovementSpeed?: React.Dispatch<React.SetStateAction<number>>;
+    setFirstPersonLocation?: React.Dispatch<React.SetStateAction<{ x: number; y: number; z: number } | null>>;
 }

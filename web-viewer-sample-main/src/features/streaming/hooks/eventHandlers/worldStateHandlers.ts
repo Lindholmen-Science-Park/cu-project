@@ -69,5 +69,17 @@ export function handleWorldStateEvents(event: any, s: EventStateSetters): boolea
 
     if (p.movementSpeed != null && s.setMovementSpeed) s.setMovementSpeed(Number(p.movementSpeed));
 
+    if (s.setFirstPersonLocation) {
+        if (p.lastFirstPersonPosition != null && typeof p.lastFirstPersonPosition === 'object') {
+            s.setFirstPersonLocation({
+                x: Number(p.lastFirstPersonPosition.x),
+                y: Number(p.lastFirstPersonPosition.y),
+                z: Number(p.lastFirstPersonPosition.z),
+            });
+        } else if ('lastFirstPersonPosition' in p && p.lastFirstPersonPosition == null) {
+            s.setFirstPersonLocation(null);
+        }
+    }
+
     return true;
 }

@@ -96,6 +96,73 @@ class FeatureCommandsService:
         except Exception:
             pass
 
+    def _capture_fp_state(self):
+        """Snapshot the player's first-person state (position + body/camera rotation) from USD."""
+        try:
+            import omni.usd
+            from pxr import Usd, UsdGeom
+            from .world_conventions import PLAYER_CHARACTER_PATH, PLAYER_FIRST_PERSON_CAMERA_PATH
+
+            stage = omni.usd.get_context().get_stage()
+            if not stage:
+                return None
+            prim = stage.GetPrimAtPath(PLAYER_CHARACTER_PATH)
+            if not prim or not prim.IsValid():
+                return None
+            cache = UsdGeom.XformCache(Usd.TimeCode.Default())
+            m = cache.GetLocalToWorldTransform(prim)
+            t = m.ExtractTranslation()
+            result = {"x": float(t[0]), "y": float(t[1]), "z": float(t[2])}
+
+            player_xform = UsdGeom.Xformable(prim)
+            body_rot_op = player_xform.GetRotateYXZOp() or player_xform.GetRotateXYZOp()
+            if body_rot_op:
+                br = body_rot_op.Get()
+                if br is not None:
+                    result["bodyRotX"] = float(br[0])
+                    result["bodyRotY"] = float(br[1])
+                    result["bodyRotZ"] = float(br[2])
+
+            cam_prim = stage.GetPrimAtPath(PLAYER_FIRST_PERSON_CAMERA_PATH)
+            if cam_prim and cam_prim.IsValid():
+                cam_xform = UsdGeom.Xformable(cam_prim)
+                cam_rot_op = cam_xform.GetRotateXYZOp()
+                if cam_rot_op:
+                    cr = cam_rot_op.Get()
+                    if cr is not None:
+                        result["camRotX"] = float(cr[0])
+                        result["camRotY"] = float(cr[1])
+
+            return result
+        except Exception:
+            return None
+
+    def _store_fp_state(self, state):
+        """Persist FP state to carb settings (Kit-internal) + position to WorldStateSyncService (web display).
+
+        Pass ``None`` to invalidate (e.g. after the player has returned to first person).
+        """
+        try:
+            import carb
+            settings = carb.settings.get_settings()
+            if state:
+                settings.set("/younite/player/lastFpPosX", float(state["x"]))
+                settings.set("/younite/player/lastFpPosY", float(state["y"]))
+                settings.set("/younite/player/lastFpPosZ", float(state["z"]))
+                settings.set("/younite/player/lastFpPosValid", True)
+                settings.set("/younite/player/lastFpBodyRotX", float(state.get("bodyRotX", 0.0)))
+                settings.set("/younite/player/lastFpBodyRotY", float(state.get("bodyRotY", 0.0)))
+                settings.set("/younite/player/lastFpBodyRotZ", float(state.get("bodyRotZ", 0.0)))
+                settings.set("/younite/player/lastFpCamRotX", float(state.get("camRotX", 0.0)))
+                settings.set("/younite/player/lastFpCamRotY", float(state.get("camRotY", 0.0)))
+            else:
+                settings.set("/younite/player/lastFpPosValid", False)
+        except Exception:
+            pass
+        if self._world_state:
+            ws_pos = {"x": state["x"], "y": state["y"], "z": state["z"]} if state else None
+            self._world_state.set("lastFirstPersonPosition", ws_pos)
+
     def _on_camera_view_switch(self, event):
         try:
             if not self._camera:
@@ -104,6 +171,12 @@ class FeatureCommandsService:
 
             payload = normalize_event_payload(getattr(event, "payload", None) or {})
             view_type = str(payload.get("viewType", "firstPerson")).strip()
+
+            if view_type != "firstPerson":
+                fp_state = self._capture_fp_state()
+                if fp_state:
+                    self._store_fp_state(fp_state)
+
             if self._world_state:
                 self._world_state.set("cameraViewType", view_type)
             if view_type == "firstPerson":
@@ -161,6 +234,8 @@ class FeatureCommandsService:
             if not name and poi_id:
                 name = f"spawnpoint_{poi_id}"
             view_type = str(payload.get("viewType") or "firstPerson").strip()
+            if self._world_state:
+                self._world_state.set("cameraViewType", view_type)
             if view_type == "firstPerson":
                 asyncio.ensure_future(self._async_first_person_enter(name))
             else:
@@ -197,6 +272,69 @@ class FeatureCommandsService:
             spawn_point=spawn_point or "",
         )
 
+    def _read_stored_fp_state(self):
+        """Read stored first-person state (position + rotation) from carb settings, if valid."""
+        try:
+            import carb
+            settings = carb.settings.get_settings()
+            if settings.get("/younite/player/lastFpPosValid"):
+                return {
+                    "pos": (
+                        float(settings.get("/younite/player/lastFpPosX") or 0),
+                        float(settings.get("/younite/player/lastFpPosY") or 0),
+                        float(settings.get("/younite/player/lastFpPosZ") or 0),
+                    ),
+                    "bodyRotX": float(settings.get("/younite/player/lastFpBodyRotX") or 0),
+                    "bodyRotY": float(settings.get("/younite/player/lastFpBodyRotY") or 0),
+                    "bodyRotZ": float(settings.get("/younite/player/lastFpBodyRotZ") or 0),
+                    "camRotX": float(settings.get("/younite/player/lastFpCamRotX") or 0),
+                    "camRotY": float(settings.get("/younite/player/lastFpCamRotY") or 0),
+                }
+        except Exception:
+            pass
+        return None
+
+    def _restore_fp_rotation(self, stored):
+        """Restore player body rotation and camera orientation from stored FP state."""
+        try:
+            import omni.usd
+            from pxr import UsdGeom, Gf
+            from .world_conventions import PLAYER_CHARACTER_PATH, PLAYER_FIRST_PERSON_CAMERA_PATH
+
+            stage = omni.usd.get_context().get_stage()
+            if not stage:
+                return
+
+            body_rot_x = float(stored.get("bodyRotX", 0.0))
+            body_rot_y = float(stored.get("bodyRotY", 0.0))
+            body_rot_z = float(stored.get("bodyRotZ", 0.0))
+            cam_rot_x = float(stored.get("camRotX", 0.0))
+            cam_rot_y = float(stored.get("camRotY", 0.0))
+
+            player_prim = stage.GetPrimAtPath(PLAYER_CHARACTER_PATH)
+            if player_prim and player_prim.IsValid():
+                px = UsdGeom.Xformable(player_prim)
+                rot_op = px.GetRotateYXZOp() or px.GetRotateXYZOp()
+                if rot_op:
+                    rot_op.Set(Gf.Vec3d(body_rot_x, body_rot_y, body_rot_z))
+
+            cam_prim = stage.GetPrimAtPath(PLAYER_FIRST_PERSON_CAMERA_PATH)
+            if cam_prim and cam_prim.IsValid():
+                cx = UsdGeom.Xformable(cam_prim)
+                cam_rot = cx.GetRotateXYZOp() or cx.AddRotateXYZOp()
+                cam_rot.Set(Gf.Vec3d(cam_rot_x, cam_rot_y, 0.0))
+
+            try:
+                from younite.messaging_core_extension.message_utils import dispatch_to_events2
+                dispatch_to_events2(
+                    "younite.player.immediateViewAngles",
+                    {"yaw": cam_rot_y, "pitch": cam_rot_x},
+                )
+            except Exception:
+                pass
+        except Exception:
+            pass
+
     async def _async_first_person_enter(self, spawn_point: str) -> None:
         """Apply FP view + LOD, wait for navmesh (first time), then teleport. Serialized for chat triple-events."""
         from ...first_person_navmesh_bridge import await_first_person_navmesh_prepare
@@ -215,15 +353,28 @@ class FeatureCommandsService:
                         "[feature_commands] deadline waiting for full stadium LOD before navmesh bake"
                     )
                 await await_first_person_navmesh_prepare()
-                target = spawn_point or "PlayerSpawnPoint_01"
-                cam.move_player_to_spawnpoint(target, apply_gravity=None)
+
+                stored = None if spawn_point else self._read_stored_fp_state()
+                if stored:
+                    pos = stored["pos"]
+                    ts = getattr(cam, "_teleport_service", None)
+                    if ts:
+                        ts.teleport_to_coordinates(pos[0], pos[1], pos[2])
+                    else:
+                        cam.move_player_to_spawnpoint("PlayerSpawnPoint_01", apply_gravity=None)
+                    self._restore_fp_rotation(stored)
+                else:
+                    target = spawn_point or "PlayerSpawnPoint_01"
+                    cam.move_player_to_spawnpoint(target, apply_gravity=None)
+
+                self._store_fp_state(None)
 
                 import omni.kit.app as kit_app
                 for _ in range(self._STREAM_SETTLE_FRAMES):
                     await kit_app.get_app().next_update_async()
 
                 self._dispatch_view_transition_ready(
-                    "firstPerson", True, "", spawn_point=target
+                    "firstPerson", True, "", spawn_point=spawn_point or ""
                 )
             except Exception as e:
                 self._dispatch_view_transition_ready(

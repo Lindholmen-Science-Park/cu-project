@@ -45,6 +45,9 @@ export function useEnvironmentHandlers(streamReady: boolean) {
     const [cameraDepthPointsVisible, setCameraDepthPointsVisible] = useState(true);
     const [cameraDepthAreasVisible, setCameraDepthAreasVisible] = useState(false);
 
+    // Last first-person position (Kit-authoritative, display copy)
+    const [firstPersonLocation, setFirstPersonLocation] = useState<{ x: number; y: number; z: number } | null>(null);
+
     // Sound
     const [soundAreasVisible, setSoundAreasVisible] = useState(false);
     const [soundDataCalcActive, setSoundDataCalcActive] = useState(false);
@@ -321,6 +324,7 @@ export function useEnvironmentHandlers(streamReady: boolean) {
         soundDataCalcBaking, setSoundDataCalcBaking,
         soundCostWidgetOpen, setSoundCostWidgetOpen,
         soundCosts,
+        firstPersonLocation, setFirstPersonLocation,
         // Handlers
         handleCameraChange, handleFixedCameraChange,
         handlePhysicsChange,
