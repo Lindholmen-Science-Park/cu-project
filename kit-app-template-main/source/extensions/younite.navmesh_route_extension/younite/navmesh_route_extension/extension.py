@@ -54,7 +54,15 @@ class NavMeshRouteExtension(omni.ext.IExt):
             import omni.kit.app as kit_app
             import carb
             from younite.messaging_core_extension.message_utils import normalize_event_payload, register_outbound_events
-            register_outbound_events(["seatNavigateResult", "seatTeleportResult", "seatLayoutChanged", "poiTeleportResult", "navmeshRouteError", "birdEyeRouteOverlay"])
+            register_outbound_events([
+                "seatNavigateResult",
+                "seatTeleportResult",
+                "seatLayoutChanged",
+                "poiTeleportResult",
+                "geoTeleportResult",
+                "navmeshRouteError",
+                "birdEyeRouteOverlay",
+            ])
 
             ed = carb.eventdispatcher.get_eventdispatcher()
 
@@ -1136,6 +1144,77 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     order=0,
                 )
             )
+
+            # ── WGS84 geo teleport (Chrome extension / ?geo= deep link) ──
+
+            def _on_geo_teleport(evt):
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                try:
+                    lat = float(payload.get("latitude") if payload.get("latitude") is not None else payload.get("lat") or 0.0)
+                    lon = float(payload.get("longitude") if payload.get("longitude") is not None else payload.get("lon") or 0.0)
+                except (TypeError, ValueError):
+                    lat, lon = 0.0, 0.0
+                try:
+                    height = float(payload.get("height") if payload.get("height") is not None else payload.get("altitude") or 0.0)
+                except (TypeError, ValueError):
+                    height = 0.0
+
+                if not (-90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0):
+                    print(f"[navmesh_route] geoTeleport rejected: invalid lat/lon ({lat}, {lon})")
+                    try:
+                        from younite.messaging_core_extension.message_utils import dispatch_to_events2
+                        dispatch_to_events2(
+                            "geoTeleportResult",
+                            {"success": False, "latitude": lat, "longitude": lon, "error": "invalid_lat_lon"},
+                        )
+                    except Exception:
+                        pass
+                    _dispatch_view_transition_ready(False)
+                    return
+
+                try:
+                    from younite.usd_viewer_stage_core_extension import latlon_to_scene_xyz_for_teleport
+                    from younite.usd_viewer_stage_core_extension.teleport_registry import get_teleport_service
+
+                    x, y, z = latlon_to_scene_xyz_for_teleport(lat, lon, height)
+                    tp = get_teleport_service()
+                    if not tp:
+                        raise RuntimeError("TeleportService not available")
+
+                    ok = tp.teleport_to_coordinates(float(x), float(y), float(z))
+                    if not ok:
+                        raise RuntimeError("teleport_to_coordinates returned False")
+
+                    print(
+                        f"[navmesh_route] geoTeleport applied TeleportService.teleport_to_coordinates "
+                        f"(scene cm): lat/lon=({lat:.6f},{lon:.6f}) h_m={height} → xyz=({x:.2f},{y:.2f},{z:.2f})"
+                    )
+                    from younite.messaging_core_extension.message_utils import dispatch_to_events2
+                    dispatch_to_events2(
+                        "geoTeleportResult",
+                        {
+                            "success": True,
+                            "latitude": lat,
+                            "longitude": lon,
+                            "height": height,
+                            "position": [float(x), float(y), float(z)],
+                        },
+                    )
+                    import asyncio
+                    asyncio.ensure_future(_dispatch_view_transition_ready_after_settle(True))
+                except Exception as e:
+                    print(f"[navmesh_route] geoTeleport failed: {e}")
+                    try:
+                        from younite.messaging_core_extension.message_utils import dispatch_to_events2
+                        dispatch_to_events2(
+                            "geoTeleportResult",
+                            {"success": False, "latitude": lat, "longitude": lon, "error": str(e)},
+                        )
+                    except Exception:
+                        pass
+                    _dispatch_view_transition_ready(False)
+
+            _observe("geoTeleport", _on_geo_teleport)
 
         except Exception as e:
             print(f"[navmesh_route] subscribe failed: {e}")

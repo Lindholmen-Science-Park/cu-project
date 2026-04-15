@@ -2,6 +2,7 @@ import { useState, useCallback, useRef, useMemo, useEffect } from 'react';
 import { sendMessage } from '../../messaging';
 import type { RouteMeasure } from '../../types';
 import { NavigationSpot, InteractionPointDef } from '../../types';
+import { beginGeoTeleport } from '../../geoTeleport';
 import { beginViewTransition } from '../../viewTransition';
 
 export function useNavmeshCore(streamReady: boolean) {
@@ -107,6 +108,19 @@ export function useNavmeshCore(streamReady: boolean) {
         });
     }, []);
 
+    const handleGeoTeleport = useCallback(
+        (lat: number, lon: number, height?: number) => {
+            if (!streamReady) return;
+            if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+            beginGeoTeleport({
+                lat,
+                lon,
+                ...(height != null && Number.isFinite(height) ? { height } : {}),
+            });
+        },
+        [streamReady],
+    );
+
     return {
         navmeshActive, setNavmeshActive,
         navmeshMode, setNavmeshMode,
@@ -126,5 +140,6 @@ export function useNavmeshCore(streamReady: boolean) {
         handlePreferQuietAreas,
         handlePointClickCostsToggle,
         handlePoiTeleport,
+        handleGeoTeleport,
     };
 }

@@ -28,6 +28,7 @@ import SharedWidgetLayer from './SharedWidgetLayer';
 import SharedOverlayLayer from './SharedOverlayLayer';
 import DevViewLayer from './DevViewLayer';
 import CuViewLayer from './CuViewLayer';
+import { peekGeoFromUrl, stripGeoQueryParamsFromWindowUrl, parseExploreGeoBridgePayload } from './geoTeleport';
 
 /**
  * Outer shell: wraps the provider stack.
@@ -108,6 +109,72 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         registerViewTransitionBegin(viewTransitionCtrl.begin);
         return () => registerViewTransitionBegin(null);
     }, [viewTransitionCtrl.begin]);
+
+    // Deep link: explicit ?geo=… or both ?lat= and ?lon= — once per page load, never without those keys.
+    const geoFromUrlConsumedRef = useRef(false);
+    useEffect(() => {
+        if (geoFromUrlConsumedRef.current) return;
+        if (!stream.streamReady || stream.sceneLoading || appProps.isViewer) return;
+
+        let u: URL;
+        try {
+            u = new URL(window.location.href);
+        } catch {
+            return;
+        }
+        const geoRaw = u.searchParams.get('geo');
+        const hasGeoParam = geoRaw != null && String(geoRaw).trim() !== '';
+        const latQ = u.searchParams.get('lat');
+        const lonQ = u.searchParams.get('lon');
+        const hasLatLonPair =
+            latQ != null &&
+            lonQ != null &&
+            String(latQ).trim() !== '' &&
+            String(lonQ).trim() !== '';
+        if (!hasGeoParam && !hasLatLonPair) return;
+
+        const coords = peekGeoFromUrl(window.location.href);
+        if (!coords) return;
+
+        console.log('[geoTeleport] deep link parsed from URL → will spawn', {
+            href: window.location.href,
+            coords,
+        });
+
+        geoFromUrlConsumedRef.current = true;
+        stripGeoQueryParamsFromWindowUrl();
+        nav.handleGeoTeleport(coords.lat, coords.lon, coords.height);
+    }, [stream.streamReady, stream.sceneLoading, appProps.isViewer, nav.handleGeoTeleport]);
+
+    // Chrome extension (web-plugin): content script → window.postMessage → same path as manual geo teleport.
+    const streamReadyGeoBridgeRef = useRef(stream.streamReady);
+    const sceneLoadingGeoBridgeRef = useRef(stream.sceneLoading);
+    const isViewerGeoBridgeRef = useRef(appProps.isViewer);
+    const handleGeoTeleportBridgeRef = useRef(nav.handleGeoTeleport);
+    streamReadyGeoBridgeRef.current = stream.streamReady;
+    sceneLoadingGeoBridgeRef.current = stream.sceneLoading;
+    isViewerGeoBridgeRef.current = appProps.isViewer;
+    handleGeoTeleportBridgeRef.current = nav.handleGeoTeleport;
+
+    useEffect(() => {
+        const onWindowMessage = (ev: MessageEvent) => {
+            if (ev.source !== window) return;
+            const coords = parseExploreGeoBridgePayload(ev.data);
+            if (!coords) return;
+            if (!streamReadyGeoBridgeRef.current || sceneLoadingGeoBridgeRef.current || isViewerGeoBridgeRef.current) {
+                console.warn('[geoTeleport] bridge postMessage ignored (not ready, scene loading, or viewer mode)', {
+                    streamReady: streamReadyGeoBridgeRef.current,
+                    sceneLoading: sceneLoadingGeoBridgeRef.current,
+                    isViewer: isViewerGeoBridgeRef.current,
+                });
+                return;
+            }
+            console.log('[geoTeleport] chrome bridge postMessage → spawn', coords);
+            handleGeoTeleportBridgeRef.current(coords.lat, coords.lon, coords.height);
+        };
+        window.addEventListener('message', onWindowMessage);
+        return () => window.removeEventListener('message', onWindowMessage);
+    }, []);
 
     // Video focus for WASD mode
     useEffect(() => {
