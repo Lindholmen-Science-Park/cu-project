@@ -31,6 +31,13 @@ export interface AppUIContextType {
     seatRouteCuPortalEl: HTMLElement | null;
     closeSeatPanel: () => void;
     dismissArrivalCelebration: () => void;
+    // POI arrival (restroom/quiet zone) — top bar without celebration image
+    poiArrivalVisible: boolean;
+    setPoiArrivalVisible: React.Dispatch<React.SetStateAction<boolean>>;
+    poiArrivalTimerRef: React.MutableRefObject<number | null>;
+    poiArrivalLabel: string | null;
+    setPoiArrivalLabel: React.Dispatch<React.SetStateAction<string | null>>;
+    dismissPoiArrival: () => void;
     handleSearchChipNavigate: (intent: 'seat' | 'restroom' | 'quiet') => void;
 }
 
@@ -102,6 +109,20 @@ export function AppUIProvider({ isViewer, children }: {
         }
     }, []);
 
+    // POI arrival state (restroom / quiet zone)
+    const [poiArrivalVisible, setPoiArrivalVisible] = useState(false);
+    const poiArrivalTimerRef = useRef<number | null>(null);
+    const [poiArrivalLabel, setPoiArrivalLabel] = useState<string | null>(null);
+
+    const dismissPoiArrival = useCallback(() => {
+        setPoiArrivalVisible(false);
+        setPoiArrivalLabel(null);
+        if (poiArrivalTimerRef.current) {
+            window.clearTimeout(poiArrivalTimerRef.current);
+            poiArrivalTimerRef.current = null;
+        }
+    }, []);
+
     const handleSearchChipNavigate = useCallback((intent: 'seat' | 'restroom' | 'quiet') => {
         if (intent === 'seat') {
             if (nav.restroomWidgetOpen) nav.handleRestroomWidgetClose();
@@ -146,8 +167,13 @@ export function AppUIProvider({ isViewer, children }: {
     }, [nav.movingToSeatId]);
 
     useEffect(() => {
+        if (!poiArrivalVisible) setPoiArrivalLabel(null);
+    }, [poiArrivalVisible]);
+
+    useEffect(() => {
         return () => {
             if (seatArrivalCelebrationTimerRef.current) window.clearTimeout(seatArrivalCelebrationTimerRef.current);
+            if (poiArrivalTimerRef.current) window.clearTimeout(poiArrivalTimerRef.current);
         };
     }, []);
 
@@ -166,6 +192,8 @@ export function AppUIProvider({ isViewer, children }: {
         seatStreamOverlayActive, restroomStreamOverlayActive, quietStreamOverlayActive, streamNavOverlayActive,
         seatRouteCuPortalEl,
         closeSeatPanel, dismissArrivalCelebration,
+        poiArrivalVisible, setPoiArrivalVisible, poiArrivalTimerRef,
+        poiArrivalLabel, setPoiArrivalLabel, dismissPoiArrival,
         handleSearchChipNavigate,
     }), [
         isViewer,
@@ -177,6 +205,7 @@ export function AppUIProvider({ isViewer, children }: {
         seatStreamOverlayActive, restroomStreamOverlayActive, quietStreamOverlayActive, streamNavOverlayActive,
         seatRouteCuPortalEl,
         closeSeatPanel, dismissArrivalCelebration,
+        poiArrivalVisible, poiArrivalLabel, dismissPoiArrival,
         handleSearchChipNavigate,
     ]);
 

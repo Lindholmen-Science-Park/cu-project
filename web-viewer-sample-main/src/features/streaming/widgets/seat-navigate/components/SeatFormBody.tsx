@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RouteMeasure } from '../../../types';
-import { CU_STADIUM_SECTION_LETTERS } from '../constants';
+import { CU_STADIUM_SECTION_LETTERS, CU_WHEELCHAIR_SECTION_LETTERS } from '../constants';
 import SignpostIcon from '../icons/SignpostIcon';
 import RouteMeasureDisplay from './RouteMeasureDisplay';
 import SectionLetterDropdown from './SectionLetterDropdown';
@@ -69,7 +69,8 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
     const sectionGlyph = section ? section.trim().slice(0, 1) : '';
     const asciiSection =
         sectionGlyph && /^[A-Za-z]$/.test(sectionGlyph) ? sectionGlyph.toUpperCase() : '';
-    const sectionInPresetList = asciiSection !== '' && CU_STADIUM_SECTION_LETTERS.includes(asciiSection);
+    const activeSectionList = isWheelchair ? CU_WHEELCHAIR_SECTION_LETTERS : CU_STADIUM_SECTION_LETTERS;
+    const sectionInPresetList = asciiSection !== '' && activeSectionList.includes(asciiSection);
     const sectionSelectValue = !sectionGlyph ? '' : sectionInPresetList ? asciiSection : sectionGlyph;
 
     const sectionDisplayText = sectionSelectValue
@@ -101,6 +102,7 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                                 onKeyDown={handleKeyDown}
                                 disabled={disabled}
                                 error={seatInputError}
+                                isWheelchair={isWheelchair}
                             />
                         </div>
                     </div>

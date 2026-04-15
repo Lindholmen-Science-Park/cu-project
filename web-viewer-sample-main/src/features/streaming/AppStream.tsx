@@ -129,6 +129,10 @@ interface AppStreamProps {
     seatArrivalLabel?: string | null;
     /** Dismiss both celebration graphic and arrival overlay. */
     onArrivalDismiss?: () => void;
+    /** POI (restroom/quiet zone) arrival top bar — no celebration image. */
+    poiArrivalVisible?: boolean;
+    poiArrivalLabel?: string | null;
+    onPoiArrivalDismiss?: () => void;
     /** When true, swipe/drag direction is inverted (mobile-natural: swipe right → look left). */
     invertTouchLook?: boolean;
     /** When set, clicks send a pick request with this intent instead of normal navigation. */
@@ -215,6 +219,9 @@ const AppStream: React.FC<AppStreamProps> = ({
     seatArrivalCelebrationVisible = false,
     seatArrivalLabel = null,
     onArrivalDismiss,
+    poiArrivalVisible = false,
+    poiArrivalLabel = null,
+    onPoiArrivalDismiss,
     invertTouchLook = false,
     usdEditIntent = null,
     vertexDragActive = false,
@@ -976,7 +983,74 @@ const AppStream: React.FC<AppStreamProps> = ({
                     </div>
                 )}
 
-                {!isViewer && !seatArrivalCelebrationVisible && (
+                {!isViewer && poiArrivalVisible && poiArrivalLabel && (
+                    <div className="stream-seat-nav-info">
+                        <div className="stream-seat-nav-info__shell">
+                            <div className="stream-seat-nav-info__route-row">
+                                <div className="stream-seat-nav-info__header-row">
+                                    <div className="cu-seat-panel__status">
+                                        {poiArrivalLabel}
+                                    </div>
+                                    <div className="stream-seat-nav-info__actions">
+                                        <button
+                                            type="button"
+                                            className={`stream-seat-nav-info__speaker${
+                                                seatRouteStreamAudioMuted
+                                                    ? ' stream-seat-nav-info__speaker--muted'
+                                                    : ''
+                                            }`}
+                                            aria-label={
+                                                seatRouteStreamAudioMuted
+                                                    ? t('seat.unmuteAudio')
+                                                    : t('seat.muteAudio')
+                                            }
+                                            onClick={() => {
+                                                const a = document.getElementById(
+                                                    'remote-audio',
+                                                ) as HTMLAudioElement | null;
+                                                if (!a) return;
+                                                a.muted = !a.muted;
+                                                setSeatRouteStreamAudioMuted(a.muted);
+                                            }}
+                                        >
+                                            <img
+                                                src={
+                                                    seatRouteStreamAudioMuted
+                                                        ? speakerSimpleHighMutedSvg
+                                                        : speakerSimpleHighActiveSvg
+                                                }
+                                                alt=""
+                                                className="stream-seat-nav-info__speaker-icon"
+                                                width={20}
+                                                height={20}
+                                                draggable={false}
+                                            />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="stream-seat-nav-info__close"
+                                            title={t('common.dismiss')}
+                                            aria-label="Dismiss arrival"
+                                            onClick={() => onPoiArrivalDismiss?.()}
+                                        >
+                                            <span
+                                                className="stream-seat-nav-info__close-char"
+                                                aria-hidden="true"
+                                            >
+                                                ×
+                                            </span>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div className="stream-seat-nav-info__arrival-pill">
+                                    {t('seat.arrived')}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {!isViewer && !seatArrivalCelebrationVisible && !poiArrivalVisible && (
                     <>
                         <InteractionButtons
                             isActive={streamReady}
@@ -986,7 +1060,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                     </>
                 )}
 
-                {seatNavigationOverlay && !isViewer && !seatArrivalCelebrationVisible && (
+                {seatNavigationOverlay && !isViewer && !seatArrivalCelebrationVisible && !poiArrivalVisible && (
                     <>
                         <div className="stream-seat-nav-info">
                             <div className="stream-seat-nav-info__shell">

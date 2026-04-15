@@ -10,6 +10,7 @@ export function useRestroomNavigation() {
     const [activeRestroomRouteId, setActiveRestroomRouteId] = useState<string | null>(null);
     const [movingToRestroomId, setMovingToRestroomId] = useState<string | null>(null);
     const lastRestroomPrimPathRef = useRef<string | null>(null);
+    const lastRestroomDisplayNameRef = useRef<string | null>(null);
 
     const enterRestroomTrackingScreen = useCallback(() => {
         setRestroomTrackingScreen(true);
@@ -34,6 +35,7 @@ export function useRestroomNavigation() {
         if (isSame) {
             setActiveRestroomRouteId(null);
             lastRestroomPrimPathRef.current = null;
+            lastRestroomDisplayNameRef.current = null;
             return;
         }
         setActiveRestroomRouteId(key);
@@ -81,6 +83,7 @@ export function useRestroomNavigation() {
             try { sendMessage('navmeshRouteStop', { routeId: 'restroom_nav' }); } catch {}
             setActiveRestroomRouteId(null);
             lastRestroomPrimPathRef.current = null;
+            lastRestroomDisplayNameRef.current = null;
         }
         setRestroomWidgetOpen(false);
         setRestroomTrackingScreen(false);
@@ -94,6 +97,7 @@ export function useRestroomNavigation() {
         activeRestroomRouteId, setActiveRestroomRouteId,
         movingToRestroomId, setMovingToRestroomId,
         lastRestroomPrimPathRef,
+        lastRestroomDisplayNameRef,
         handleOpenRestroomWidget,
         handleRestroomClick,
         handleRestroomMoveStart,

@@ -46,10 +46,14 @@ export interface EventStateSetters {
     setActiveRestroomRouteId: React.Dispatch<React.SetStateAction<string | null>>;
     setMovingToRestroomId: React.Dispatch<React.SetStateAction<string | null>>;
     lastRestroomPrimPathRef: React.MutableRefObject<string | null>;
+    lastRestroomDisplayNameRef: React.MutableRefObject<string | null>;
+    setRestroomWidgetOpen: React.Dispatch<React.SetStateAction<boolean>>;
     setQuietZoneResults: React.Dispatch<React.SetStateAction<PoiResult[]>>;
     setActiveQuietZoneRouteId: React.Dispatch<React.SetStateAction<string | null>>;
     setMovingToQuietZoneId: React.Dispatch<React.SetStateAction<string | null>>;
     lastQuietZonePrimPathRef: React.MutableRefObject<string | null>;
+    lastQuietZoneDisplayNameRef: React.MutableRefObject<string | null>;
+    setQuietZoneWidgetOpen: React.Dispatch<React.SetStateAction<boolean>>;
     setTriggerZoneNotification: React.Dispatch<React.SetStateAction<{ message: string; zoneType: string } | null>>;
     triggerZoneTimerRef: React.MutableRefObject<number | null>;
     sceneLoadingRef: React.MutableRefObject<boolean>;
@@ -65,6 +69,9 @@ export interface EventStateSetters {
     setSeatArrivalCelebrationVisible: React.Dispatch<React.SetStateAction<boolean>>;
     seatArrivalCelebrationTimerRef: React.MutableRefObject<number | null>;
     setSeatArrivalLabel: React.Dispatch<React.SetStateAction<string | null>>;
+    setPoiArrivalVisible: React.Dispatch<React.SetStateAction<boolean>>;
+    poiArrivalTimerRef: React.MutableRefObject<number | null>;
+    setPoiArrivalLabel: React.Dispatch<React.SetStateAction<string | null>>;
     setUsdEditPhase?: React.Dispatch<React.SetStateAction<'idle' | 'selectMesh' | 'selectVertex' | 'selectPrim' | 'primSelected' | 'markerCreated' | 'markerSelected'>>;
     setSelectedVertexInfo?: React.Dispatch<React.SetStateAction<{ index: number; x: number; y: number; z: number } | null>>;
     setEditingMeshPath?: React.Dispatch<React.SetStateAction<string | null>>;

@@ -8,7 +8,7 @@ const PlacementButtons: React.FC = () => {
     const appUI = useAppUI();
     const ctrl = useControl();
 
-    if (appUI.isViewer || appUI.seatArrivalCelebrationVisible) return null;
+    if (appUI.isViewer || appUI.seatArrivalCelebrationVisible || appUI.poiArrivalVisible) return null;
 
     const {
         markerPlacementEnabled,

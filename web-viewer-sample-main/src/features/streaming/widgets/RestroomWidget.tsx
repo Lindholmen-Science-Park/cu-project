@@ -106,6 +106,7 @@ const RestroomWidget: React.FC = () => {
         handleRestroomMoveStart: onMoveStart,
         handleRestroomMoveStop: onMoveStop,
         handlePoiTeleport: onTeleport,
+        lastRestroomDisplayNameRef,
     } = nav;
     const [activeFilterKeys, setActiveFilterKeys] = useState<RestroomFilterKey[]>([]);
     const [filterPanelOpen, setFilterPanelOpen] = useState(false);
@@ -222,7 +223,7 @@ const RestroomWidget: React.FC = () => {
         return () => document.removeEventListener('mousedown', onDoc);
     }, [filterPanelOpen]);
 
-    if (appUI.seatArrivalCelebrationVisible) return null;
+    if (appUI.seatArrivalCelebrationVisible || appUI.poiArrivalVisible) return null;
     if (!nav.restroomWidgetOpen) return null;
     if (restroomTrackingScreen) return null;
 
@@ -357,7 +358,10 @@ const RestroomWidget: React.FC = () => {
                                         className={`cu-restroom-card${isActive ? ' cu-restroom-card--active' : ''}`}
                                         disabled={!r.success || !primPath}
                                         onClick={() => {
-                                            if (r.success && primPath) onItemClick(primPath, key);
+                                            if (r.success && primPath) {
+                                                lastRestroomDisplayNameRef.current = r.metadata?.display_name ?? null;
+                                                onItemClick(primPath, key);
+                                            }
                                         }}
                                     >
                                         <div className="cu-restroom-card__icon-wrap">
@@ -426,10 +430,7 @@ const RestroomWidget: React.FC = () => {
                                 className={`cu-restroom-widget__btn ${isMoving ? 'cu-restroom-widget__btn--stop' : 'cu-restroom-widget__btn--go'}`}
                                 onClick={() => {
                                     if (isMoving) onMoveStop();
-                                    else {
-                                        enterRestroomTrackingScreen();
-                                        onMoveStart();
-                                    }
+                                    else enterRestroomTrackingScreen();
                                 }}
                             >
                                 {!isMoving && (

@@ -238,10 +238,14 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setActiveRestroomRouteId: nav.setActiveRestroomRouteId,
         setMovingToRestroomId: nav.setMovingToRestroomId,
         lastRestroomPrimPathRef: nav.lastRestroomPrimPathRef,
+        lastRestroomDisplayNameRef: nav.lastRestroomDisplayNameRef,
+        setRestroomWidgetOpen: nav.setRestroomWidgetOpen,
         setQuietZoneResults: nav.setQuietZoneResults,
         setActiveQuietZoneRouteId: nav.setActiveQuietZoneRouteId,
         setMovingToQuietZoneId: nav.setMovingToQuietZoneId,
         lastQuietZonePrimPathRef: nav.lastQuietZonePrimPathRef,
+        lastQuietZoneDisplayNameRef: nav.lastQuietZoneDisplayNameRef,
+        setQuietZoneWidgetOpen: nav.setQuietZoneWidgetOpen,
         setTriggerZoneNotification: ctrl.setTriggerZoneNotification,
         triggerZoneTimerRef: ctrl.triggerZoneTimerRef,
         sceneLoadingRef: stream.sceneLoadingRef,
@@ -257,6 +261,9 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setSeatArrivalCelebrationVisible: appUI.setSeatArrivalCelebrationVisible,
         seatArrivalCelebrationTimerRef: appUI.seatArrivalCelebrationTimerRef,
         setSeatArrivalLabel: appUI.setSeatArrivalLabel,
+        setPoiArrivalVisible: appUI.setPoiArrivalVisible,
+        poiArrivalTimerRef: appUI.poiArrivalTimerRef,
+        setPoiArrivalLabel: appUI.setPoiArrivalLabel,
         setUsdEditPhase: ctrl.setUsdEditPhase,
         setNextClickSelectsVertex: ctrl.setNextClickSelectsVertex,
         setNextClickSelectsPrim: ctrl.setNextClickSelectsPrim,
@@ -436,10 +443,10 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
                 <SharedWidgetLayer />
 
                 <SharedOverlayLayer
-                    viewTransitionOverlay={!appUI.seatArrivalCelebrationVisible && stream.streamReady ? viewTransitionCtrl.overlay : null}
+                    viewTransitionOverlay={!appUI.seatArrivalCelebrationVisible && !appUI.poiArrivalVisible && stream.streamReady ? viewTransitionCtrl.overlay : null}
                 />
 
-                {!appUI.seatArrivalCelebrationVisible && !appUI.onboardingVisible && appMode === 'dev' && !ctrl.avatarChatOpen && (
+                {!appUI.seatArrivalCelebrationVisible && !appUI.poiArrivalVisible && !appUI.onboardingVisible && appMode === 'dev' && !ctrl.avatarChatOpen && (
                     <DevViewLayer />
                 )}
 
@@ -475,6 +482,9 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
                     seatArrivalCelebrationVisible={appUI.seatArrivalCelebrationVisible}
                     seatArrivalLabel={appUI.seatArrivalLabel}
                     onArrivalDismiss={appUI.dismissArrivalCelebration}
+                    poiArrivalVisible={appUI.poiArrivalVisible}
+                    poiArrivalLabel={appUI.poiArrivalLabel}
+                    onPoiArrivalDismiss={appUI.dismissPoiArrival}
                     invertTouchLook={appUI.invertTouchLook}
                     usdEditIntent={
                         ctrl.usdEditMode

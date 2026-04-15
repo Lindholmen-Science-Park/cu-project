@@ -50,6 +50,7 @@ const QuietZoneWidget: React.FC = () => {
         handleQuietZoneMoveStart: onMoveStart,
         handleQuietZoneMoveStop: onMoveStop,
         handlePoiTeleport: onTeleport,
+        lastQuietZoneDisplayNameRef,
     } = nav;
 
     const [emptyResolved, setEmptyResolved] = useState(false);
@@ -109,7 +110,7 @@ const QuietZoneWidget: React.FC = () => {
 
     const showSkeleton = sortedResults.length === 0 && !emptyResolved;
 
-    if (appUI.seatArrivalCelebrationVisible) return null;
+    if (appUI.seatArrivalCelebrationVisible || appUI.poiArrivalVisible) return null;
     if (!nav.quietZoneWidgetOpen) return null;
     if (quietZoneTrackingScreen) return null;
 
@@ -156,7 +157,10 @@ const QuietZoneWidget: React.FC = () => {
                                         className={`cu-quiet-card${isActive ? ' cu-quiet-card--active' : ''}`}
                                         disabled={!r.success || !primPath}
                                         onClick={() => {
-                                            if (r.success && primPath) onItemClick(primPath, key);
+                                            if (r.success && primPath) {
+                                                lastQuietZoneDisplayNameRef.current = r.metadata?.display_name ?? null;
+                                                onItemClick(primPath, key);
+                                            }
                                         }}
                                     >
                                         <div className="cu-quiet-card__icon-wrap">
@@ -220,10 +224,7 @@ const QuietZoneWidget: React.FC = () => {
                                 className={`cu-quiet-widget__btn ${isMoving ? 'cu-quiet-widget__btn--stop' : 'cu-quiet-widget__btn--go'}`}
                                 onClick={() => {
                                     if (isMoving) onMoveStop();
-                                    else {
-                                        enterQuietZoneTrackingScreen();
-                                        onMoveStart();
-                                    }
+                                    else enterQuietZoneTrackingScreen();
                                 }}
                             >
                                 {!isMoving && (

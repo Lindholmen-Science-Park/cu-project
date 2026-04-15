@@ -17,7 +17,7 @@ function parseNavigationGuideSteps(raw: unknown): NavigationGuideStep[] | undefi
     }
     return out.length ? out : undefined;
 }
-import { showTriggerNotification, scheduleSeatArrivalCelebration, revertWheelchairMode } from './helpers';
+import { showTriggerNotification, scheduleSeatArrivalCelebration, schedulePoiArrival, revertWheelchairMode } from './helpers';
 
 /** Sync Kit PointClickAutoMover off — same payload as handleAutoMoveStatus (navmesh arrival can fire first). */
 function syncNavigationAutoMoveOff(): void {
@@ -47,16 +47,13 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
                 s.setMovingToExitId(null);
                 s.lastExitPrimPathRef.current = null;
             }
-            if (rid === 'restroom_nav') {
-                s.setActiveRestroomRouteId(null);
-                s.setMovingToRestroomId(null);
-                s.lastRestroomPrimPathRef.current = null;
-            }
-            if (rid === 'quiet_zone_nav') {
-                s.setActiveQuietZoneRouteId(null);
-                s.setMovingToQuietZoneId(null);
-                s.lastQuietZonePrimPathRef.current = null;
-            }
+            // restroom_nav / quiet_zone_nav: do NOT clear state here.
+            // Kit sends navmeshRouteStatus(active:false) when a route is stopped,
+            // but handleRestroomClick re-uses the same routeId ('restroom_nav')
+            // when switching cards — the stop event for the OLD route arrives after
+            // the new activeRestroomRouteId is already set, clobbering it.
+            // All cleanup is handled by explicit actions (widget close, card deselect,
+            // arrival handlers, error handler).
         }
         return;
     }
@@ -190,8 +187,8 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
             s.lastSeatPositionRef.current = null;
         }
         if (routeId === 'exit_nav') { s.setActiveExitRouteId(null); s.lastExitPrimPathRef.current = null; }
-        if (routeId === 'restroom_nav') { s.setActiveRestroomRouteId(null); s.lastRestroomPrimPathRef.current = null; }
-        if (routeId === 'quiet_zone_nav') { s.setActiveQuietZoneRouteId(null); s.lastQuietZonePrimPathRef.current = null; }
+        if (routeId === 'restroom_nav') { s.setActiveRestroomRouteId(null); s.lastRestroomPrimPathRef.current = null; s.lastRestroomDisplayNameRef.current = null; }
+        if (routeId === 'quiet_zone_nav') { s.setActiveQuietZoneRouteId(null); s.lastQuietZonePrimPathRef.current = null; s.lastQuietZoneDisplayNameRef.current = null; }
         console.warn(`[navmeshRouteError] Route "${routeId}" failed: ${error}`);
         return;
     }
@@ -317,13 +314,12 @@ function handleAutoMoveStatus(event: any, s: EventStateSetters): void {
             if (!prev) return prev;
             if (reason === 'arrived') {
                 try { sendMessage('navmeshRouteStop', { routeId: 'restroom_nav' }); } catch {}
+                const displayName = s.lastRestroomDisplayNameRef.current ?? 'restroom';
                 s.setActiveRestroomRouteId(null);
-                const arrivedPath = s.lastRestroomPrimPathRef.current;
                 s.lastRestroomPrimPathRef.current = null;
-                const restroomName = arrivedPath
-                    ? arrivedPath.replace(/^.*\/toilet_/, '').replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase())
-                    : 'restroom';
-                showTriggerNotification(s, `You have arrived at ${restroomName}`, 'navigation_arrival');
+                s.lastRestroomDisplayNameRef.current = null;
+                s.setRestroomWidgetOpen(false);
+                schedulePoiArrival(s, displayName);
             } else {
                 const primPath = s.lastRestroomPrimPathRef.current;
                 if (primPath) {
@@ -352,13 +348,12 @@ function handleAutoMoveStatus(event: any, s: EventStateSetters): void {
             if (!prev) return prev;
             if (reason === 'arrived') {
                 try { sendMessage('navmeshRouteStop', { routeId: 'quiet_zone_nav' }); } catch {}
+                const displayName = s.lastQuietZoneDisplayNameRef.current ?? 'quiet zone';
                 s.setActiveQuietZoneRouteId(null);
-                const arrivedPath = s.lastQuietZonePrimPathRef.current;
                 s.lastQuietZonePrimPathRef.current = null;
-                const zoneName = arrivedPath
-                    ? arrivedPath.replace(/^.*\/quiet_zone_/, 'Quiet zone ').replace(/_/g, ' ')
-                    : 'quiet zone';
-                showTriggerNotification(s, `You have arrived at ${zoneName}`, 'navigation_arrival');
+                s.lastQuietZoneDisplayNameRef.current = null;
+                s.setQuietZoneWidgetOpen(false);
+                schedulePoiArrival(s, displayName);
             } else {
                 const primPath = s.lastQuietZonePrimPathRef.current;
                 if (primPath) {
@@ -453,27 +448,25 @@ function handleRouteArrival(event: any, s: EventStateSetters): void {
     // optional manualNearDestination from Kit) can mirror seat_nav: threshold map in _emit_lightweight_measure,
     // then scheduleSeatArrivalCelebration-style helper — see .cursor/rules/topics/seat-navigation.mdc.
     if (rid === 'restroom_nav') {
-        const arrivedPath = s.lastRestroomPrimPathRef.current;
+        const displayName = s.lastRestroomDisplayNameRef.current ?? 'restroom';
         s.setActiveRestroomRouteId(null);
         s.setMovingToRestroomId(null);
         s.lastRestroomPrimPathRef.current = null;
-        const restroomName = arrivedPath
-            ? arrivedPath.replace(/^.*\/toilet_/, '').replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase())
-            : 'restroom';
-        showTriggerNotification(s, `You have arrived at ${restroomName}`, 'navigation_arrival');
+        s.lastRestroomDisplayNameRef.current = null;
+        s.setRestroomWidgetOpen(false);
+        schedulePoiArrival(s, displayName);
         s.setRouteMeasureByRouteId((prev) => { const next = { ...prev }; delete next['restroom_nav']; return next; });
         syncNavigationAutoMoveOff();
     }
 
     if (rid === 'quiet_zone_nav') {
-        const arrivedPath = s.lastQuietZonePrimPathRef.current;
+        const displayName = s.lastQuietZoneDisplayNameRef.current ?? 'quiet zone';
         s.setActiveQuietZoneRouteId(null);
         s.setMovingToQuietZoneId(null);
         s.lastQuietZonePrimPathRef.current = null;
-        const zoneName = arrivedPath
-            ? arrivedPath.replace(/^.*\/quiet_zone_/, 'Quiet zone ').replace(/_/g, ' ')
-            : 'quiet zone';
-        showTriggerNotification(s, `You have arrived at ${zoneName}`, 'navigation_arrival');
+        s.lastQuietZoneDisplayNameRef.current = null;
+        s.setQuietZoneWidgetOpen(false);
+        schedulePoiArrival(s, displayName);
         s.setRouteMeasureByRouteId((prev) => { const next = { ...prev }; delete next['quiet_zone_nav']; return next; });
         syncNavigationAutoMoveOff();
     }

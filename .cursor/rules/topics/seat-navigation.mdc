@@ -51,6 +51,8 @@ interface SeatQuery {
 
 **Wheelchair mode**: When the accessibility mode is set to `wheelchair`, the Row input is hidden and `row` is automatically set to `"WC"`. Only Section and Seat need to be filled. The Seat field is **digits-only** in the UI (same as walking seat/row — ticket shows the number only). The widget prepends **`R`** when building `SeatQuery.seat` for messaging (e.g. user types `1` → payload `seat: "R1"` → Kit id `C-WC-R1`). `activeSeatRouteId` / form-dismiss matching use the full id including `R`. Placeholder copy uses a numeric example (e.g. `"ex: 1"`). Legacy drafts or pasted values like `R1` are normalized to digits in state when entering wheelchair mode.
 
+**Section filtering in wheelchair mode**: The `SectionLetterDropdown` restricts the section list to `CU_WHEELCHAIR_SECTION_LETTERS` (`['C', 'D', 'G', 'J', 'K', 'R', 'T']` — sections with `tier: "wheelchair"` seats in `extracted_seats_with_rows.json`). In walking mode, all 26 letters (`CU_STADIUM_SECTION_LETTERS`) are shown. If the user has a section selected that is not in the wheelchair list when switching to wheelchair mode, the section is auto-cleared.
+
 The backend's `_resolve_seat_number(payload)` helper builds the seat ID string (`"Section-Row-Seat"`) from the structured fields. It also supports legacy `seatNumber` string payloads for backward compatibility.
 
 ## Offline data generation pipeline
@@ -257,7 +259,7 @@ Other POIs still use the **1 m** threshold for manual `navmeshRouteArrival`.
 
 **File**: `widgets/SeatNavigateWidget.tsx`
 
-The widget presents **Section** (single letter), **Row**, **Seat** in walking mode; in **wheelchair** mode, Row is hidden and row defaults to `"WC"`, and Seat accepts digits only while the app sends `R` + digits to Kit.
+The widget presents **Section** (single letter), **Row**, **Seat** in walking mode; in **wheelchair** mode, Row is hidden, row defaults to `"WC"`, the section dropdown is restricted to wheelchair-eligible sections (`CU_WHEELCHAIR_SECTION_LETTERS`), and Seat accepts digits only while the app sends `R` + digits to Kit.
 
 Two action buttons (both disabled until all fields are filled):
 - **Get directions** — calculates a NavMesh route (`seatNavigate` event)
@@ -444,7 +446,9 @@ The seat widget includes **"Avoid crowds"** and **"Avoid noise"** toggle buttons
 | `inputs/point_click/auto_mover.py` | `PointClickAutoMover` — `lightweight_arrival` → `arrived`; no final translate after `stop(arrived)` |
 | `navigation_orchestrator_service.py` | `_face_route_direction`, `face_toward_world_xz`, observes `playerFaceWorldXZ`; `stop_face_turn_if_active` |
 | **Web frontend** | |
-| `SeatNavigateWidget.tsx` | Section (1 letter) / Row / Seat inputs; WC mode hides row, digits-only seat + `R` prefix on send; Get directions + Teleport; `SeatFormBody.tsx` |
+| `SeatNavigateWidget.tsx` | Section (1 letter) / Row / Seat inputs; WC mode hides row, filters sections, digits-only seat + `R` prefix on send; Get directions + Teleport; `SeatFormBody.tsx` |
+| `seat-navigate/constants.ts` | `CU_STADIUM_SECTION_LETTERS` (A–Z) and `CU_WHEELCHAIR_SECTION_LETTERS` (C, D, G, J, K, R, T) |
+| `SectionLetterDropdown.tsx` | Section picker dropdown; uses `isWheelchair` prop to switch between full and wheelchair section lists |
 | `AppStream.tsx` | `formatSeatLabel` (WC + `R\d+` → show digits only); stream seat navigation overlay + arrival card labels |
 | `StreamOnlyWindow.tsx` | State, handlers, event routing for seat nav + auto-move + variant query |
 | `UIControls.tsx` | Floating move button, layout variant selector, route measure display |

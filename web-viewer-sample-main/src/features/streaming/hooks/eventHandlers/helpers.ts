@@ -60,3 +60,23 @@ export function scheduleSeatArrivalCelebration(
         ctx.seatArrivalCelebrationTimerRef.current = null;
     }, 5000);
 }
+
+export interface PoiArrivalContext {
+    setPoiArrivalVisible: React.Dispatch<React.SetStateAction<boolean>>;
+    poiArrivalTimerRef: React.MutableRefObject<number | null>;
+    setPoiArrivalLabel: React.Dispatch<React.SetStateAction<string | null>>;
+}
+
+export function schedulePoiArrival(
+    ctx: PoiArrivalContext,
+    label: string,
+    durationMs = 5000,
+): void {
+    if (ctx.poiArrivalTimerRef.current) window.clearTimeout(ctx.poiArrivalTimerRef.current);
+    ctx.setPoiArrivalLabel(label);
+    ctx.setPoiArrivalVisible(true);
+    ctx.poiArrivalTimerRef.current = window.setTimeout(() => {
+        ctx.setPoiArrivalVisible(false);
+        ctx.poiArrivalTimerRef.current = null;
+    }, durationMs);
+}

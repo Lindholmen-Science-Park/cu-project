@@ -24,7 +24,7 @@ const ExitsWidget: React.FC = () => {
     const appUI = useAppUI();
     const poiResults = useMemo(() => nav.exitsResults.map(exitToPoiResult), [nav.exitsResults]);
 
-    if (appUI.seatArrivalCelebrationVisible) return null;
+    if (appUI.seatArrivalCelebrationVisible || appUI.poiArrivalVisible) return null;
     if (!nav.exitsWidgetOpen) return null;
 
     return (

@@ -9,6 +9,7 @@ export function useQuietZoneNavigation() {
     const [activeQuietZoneRouteId, setActiveQuietZoneRouteId] = useState<string | null>(null);
     const [movingToQuietZoneId, setMovingToQuietZoneId] = useState<string | null>(null);
     const lastQuietZonePrimPathRef = useRef<string | null>(null);
+    const lastQuietZoneDisplayNameRef = useRef<string | null>(null);
 
     const enterQuietZoneTrackingScreen = useCallback(() => {
         setQuietZoneTrackingScreen(true);
@@ -33,6 +34,7 @@ export function useQuietZoneNavigation() {
         if (isSame) {
             setActiveQuietZoneRouteId(null);
             lastQuietZonePrimPathRef.current = null;
+            lastQuietZoneDisplayNameRef.current = null;
             return;
         }
         setActiveQuietZoneRouteId(key);
@@ -80,6 +82,7 @@ export function useQuietZoneNavigation() {
             try { sendMessage('navmeshRouteStop', { routeId: 'quiet_zone_nav' }); } catch {}
             setActiveQuietZoneRouteId(null);
             lastQuietZonePrimPathRef.current = null;
+            lastQuietZoneDisplayNameRef.current = null;
         }
         setQuietZoneWidgetOpen(false);
         setQuietZoneTrackingScreen(false);
@@ -94,6 +97,7 @@ export function useQuietZoneNavigation() {
             try { sendMessage('navmeshRouteStop', { routeId: 'quiet_zone_nav' }); } catch {}
             setActiveQuietZoneRouteId(null);
             lastQuietZonePrimPathRef.current = null;
+            lastQuietZoneDisplayNameRef.current = null;
         }
         setQuietZoneResults([]);
         try { sendMessage('navmeshRoutesToPoisRequest', { poiType: 'quiet_zone' }); } catch {}
@@ -107,6 +111,7 @@ export function useQuietZoneNavigation() {
         activeQuietZoneRouteId, setActiveQuietZoneRouteId,
         movingToQuietZoneId, setMovingToQuietZoneId,
         lastQuietZonePrimPathRef,
+        lastQuietZoneDisplayNameRef,
         handleOpenQuietZoneWidget,
         handleQuietZoneClick,
         handleQuietZoneMoveStart,
