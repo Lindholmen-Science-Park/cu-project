@@ -291,7 +291,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
                     const primPath = typeof r.poiRef === 'string' ? r.poiRef : '';
                     const key = (r.poiId || primPath || `poi_${i}`) as string;
                     if (key === aid) {
-                        displayLabel = t('search.toiletSection', { n: i + 1 });
+                        displayLabel = r.metadata?.display_name ?? t('search.toiletSection', { n: i + 1 });
                         break;
                     }
                 }
@@ -316,14 +316,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
                     const primPath = typeof r.poiRef === 'string' ? r.poiRef : '';
                     const key = (r.poiId || primPath || `poi_${i}`) as string;
                     if (key === qid) {
-                        const ref = typeof r.poiRef === 'string' ? r.poiRef : '';
-                        const raw = ref ? ref.replace(/^.*\//, '') : (r.poiId || '');
-                        if (raw) {
-                            const spaced = raw.replace(/_/g, ' ').trim();
-                            displayLabel = spaced.replace(/^quiet zone\s*/i, '').trim() || spaced;
-                        } else {
-                            displayLabel = t('search.quietAreaPlaceholder', { n: i + 1 });
-                        }
+                        displayLabel = r.metadata?.display_name ?? t('search.quietAreaPlaceholder', { n: i + 1 });
                         break;
                     }
                 }

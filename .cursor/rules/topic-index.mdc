@@ -56,6 +56,7 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 - **Map markers** (bird's eye markers, spawn point teleport, projectable style) → `map-markers.mdc`
 - **Video playback** (pre-rendered overlay, Kit video catalog, trigger boxes) → `video-playback.mdc`
 - **AI Agent** (external API chat, per-avatar sessions, credentials, error handling) → `ai-agent.mdc`
+- **POI data pipeline** (data-driven restrooms/quiet zones/exits, JSON schemas, Kit enrichment, web filtering, adding new POI types) → `poi-data-pipeline.mdc`
 - **Incidents** (NavMesh-blocking obstacles, shape selection, size presets) → `incidents.mdc`
 - **Maintenance bots** (incident orchestrator, bot spawning, travel time dispatch, deferred rebake) → `maintenance-bots.mdc`
 - **USD editing** (vertex nudging, prim transforms, markers, distance measurement, edit sublayer) → `usd-editing.mdc`

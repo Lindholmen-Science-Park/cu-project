@@ -18,15 +18,20 @@ function formatDistanceMeters(d: number): string {
     return `${Math.round(d)} m`;
 }
 
-function displayNameForQuietPoi(r: PoiResult, i: number): string {
-    const ref = typeof r.poiRef === 'string' ? r.poiRef : '';
-    const raw = ref ? ref.replace(/^.*\//, '') : (r.poiId || '');
-    if (!raw) return `Quiet area ${i + 1}`;
-    const spaced = raw.replace(/_/g, ' ').trim();
-    if (/^quiet zone/i.test(spaced) || /^quiet_zone/i.test(raw)) {
-        return spaced.replace(/^quiet[_ ]?zone[_ ]?/i, '').trim() || spaced;
-    }
-    return spaced;
+const CLEANING_SCHEDULE_I18N: Record<string, string> = {
+    once_daily: 'search.poiCleaningOnceDaily',
+    twice_daily: 'search.poiCleaningTwiceDaily',
+};
+
+function formatFee(fee: unknown, t: (k: string, o?: Record<string, unknown>) => string): string {
+    if (typeof fee !== 'number') return '\u2014';
+    return fee === 0 ? t('search.poiFeeFree') : t('search.poiFeeAmount', { amount: fee });
+}
+
+function formatCleaning(code: unknown, t: (k: string) => string): string {
+    if (typeof code !== 'string') return '\u2014';
+    const key = CLEANING_SCHEDULE_I18N[code];
+    return key ? t(key) : String(code);
 }
 
 const QuietZoneWidget: React.FC = () => {
@@ -85,19 +90,18 @@ const QuietZoneWidget: React.FC = () => {
         return '';
     }, [activeRouteId, sortedResults]);
 
-    const activeListIndex = useMemo(() => {
-        if (!activeRouteId) return -1;
+    const activeResult = useMemo(() => {
+        if (!activeRouteId) return null;
         for (let i = 0; i < sortedResults.length; i++) {
             const r = sortedResults[i];
             const primPath = typeof r.poiRef === 'string' ? r.poiRef : '';
             const key = (r.poiId || primPath || `poi_${i}`) as string;
-            if (key === activeRouteId) return i;
+            if (key === activeRouteId) return r;
         }
-        return -1;
+        return null;
     }, [activeRouteId, sortedResults]);
 
-    const sheetTitle =
-        activeListIndex >= 0 ? displayNameForQuietPoi(sortedResults[activeListIndex], activeListIndex) : t('search.findQuietArea');
+    const sheetTitle = activeResult?.metadata?.display_name ?? t('search.findQuietArea');
 
     const dismissSheet = useCallback(() => {
         if (activePrimPath && activeRouteId) onItemClick(activePrimPath, activeRouteId);
@@ -134,34 +138,7 @@ const QuietZoneWidget: React.FC = () => {
 
                 {sortedResults.length === 0 && emptyResolved ? (
                     <p className="cu-quiet-widget__empty">{t('search.quietEmpty')}</p>
-                ) : showSkeleton ? (
-                    <ul className="cu-quiet-widget__list">
-                        {[0, 1, 2].map((i) => (
-                            <li key={`skel-${i}`}>
-                                <div className="cu-quiet-card cu-quiet-card--skeleton" aria-hidden>
-                                    <div className="cu-quiet-card__icon-wrap">
-                                        <div className="cu-quiet-card__icon-circle">
-                                            <img src={demoBellSlashUrl} alt="" width={32} height={32} />
-                                        </div>
-                                    </div>
-                                    <div className="cu-quiet-card__body">
-                                        <div className="cu-quiet-card__title">{t('search.quietAreaPlaceholder', { n: i + 1 })}</div>
-                                        <div className="cu-quiet-card__meta">
-                                            <span className="cu-quiet-card__meta-item">
-                                                <img src={demoMapPinUrl} alt="" className="cu-quiet-card__meta-icon" width={16} height={16} />
-                                                {'\u2014'}
-                                            </span>
-                                            <span className="cu-quiet-card__meta-item">
-                                                <img src={demoClockUrl} alt="" className="cu-quiet-card__meta-icon" width={16} height={16} />
-                                                {'\u2014'}
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </li>
-                        ))}
-                    </ul>
-                ) : (
+                ) : showSkeleton ? null : (
                     <ul className="cu-quiet-widget__list">
                         {sortedResults.map((r, i) => {
                             const primPath = typeof r.poiRef === 'string' ? r.poiRef : '';
@@ -170,7 +147,7 @@ const QuietZoneWidget: React.FC = () => {
                             const dist = r.distanceMetersActual ?? r.distanceMetersBase;
                             const sec = r.estimatedTimeSecondsActual ?? r.estimatedTimeSecondsBase;
                             const minWalk = Math.max(1, Math.round(sec / 60));
-                            const title = displayNameForQuietPoi(r, i);
+                            const title = r.metadata?.display_name ?? `Quiet area ${i + 1}`;
                             const hideUnreachable = nav.navmeshMode === 'wheelchair';
                             if (hideUnreachable && !r.success) return null;
                             return (
@@ -213,7 +190,7 @@ const QuietZoneWidget: React.FC = () => {
                 )}
             </div>
 
-            {activeRouteId && (
+            {activeRouteId && activeResult && (
                 <>
                     <button
                         type="button"
@@ -276,17 +253,19 @@ const QuietZoneWidget: React.FC = () => {
                             <div className="cu-quiet-widget__sheet-info-row">
                                 <img src={sheetFeeUrl} alt="" className="cu-quiet-widget__sheet-info-icon" width={16} height={16} />
                                 <span className="cu-quiet-widget__sheet-info-label">{t('search.toiletInfoFee')}</span>
-                                <span className="cu-quiet-widget__sheet-info-value">{t('search.quietInfoFeeValue')}</span>
+                                <span className="cu-quiet-widget__sheet-info-value">{formatFee(activeResult.metadata?.fee, t)}</span>
                             </div>
                             <div className="cu-quiet-widget__sheet-info-row">
                                 <img src={sheetWheelchairDetailUrl} alt="" className="cu-quiet-widget__sheet-info-icon" width={16} height={16} />
                                 <span className="cu-quiet-widget__sheet-info-label">{t('search.toiletInfoAccessible')}</span>
-                                <span className="cu-quiet-widget__sheet-info-value">{t('search.toiletInfoAccessibleYes')}</span>
+                                <span className="cu-quiet-widget__sheet-info-value">
+                                    {activeResult.metadata?.is_accessible ? t('search.toiletInfoAccessibleYes') : t('search.toiletInfoAccessibleNo')}
+                                </span>
                             </div>
                             <div className="cu-quiet-widget__sheet-info-row">
                                 <img src={sheetSprayUrl} alt="" className="cu-quiet-widget__sheet-info-icon" width={16} height={16} />
                                 <span className="cu-quiet-widget__sheet-info-label">{t('search.toiletInfoCleaning')}</span>
-                                <span className="cu-quiet-widget__sheet-info-value">{t('search.toiletInfoCleaningValue')}</span>
+                                <span className="cu-quiet-widget__sheet-info-value">{formatCleaning(activeResult.metadata?.cleaning_schedule, t)}</span>
                             </div>
                         </div>
                     </div>

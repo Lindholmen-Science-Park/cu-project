@@ -758,39 +758,109 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 except Exception as e:
                     print(f"[navmesh_route] routeMeasureSet failed: {e}")
 
+            # ── Data-driven POI pipeline ──
+
+            import json as _json
+            import os
+
+            _MARKER_FILE = "restroom_data.json"
+
+            def _find_data_dir():
+                """Locate source/data/ using the same anchor strategy as interactions_extension."""
+                from pathlib import Path
+                probe = Path(__file__).resolve().parent
+                for _ in range(12):
+                    if probe.name.lower() == "source" and (probe / "data" / _MARKER_FILE).exists():
+                        return str(probe / "data")
+                    if probe.name.lower() == "kit-app-template-main" and (probe / "source" / "data" / _MARKER_FILE).exists():
+                        return str(probe / "source" / "data")
+                    # also check data/ and source/data/ as siblings at each level
+                    for sub in ("data", os.path.join("source", "data")):
+                        c = probe / sub
+                        if c.is_dir() and (c / _MARKER_FILE).exists():
+                            return str(c)
+                    if probe.parent == probe:
+                        break
+                    probe = probe.parent
+                # fallback: CWD-relative (scene_switch_extension uses ./source/data/)
+                cwd_candidate = os.path.normpath(os.path.join(os.getcwd(), "source", "data"))
+                if os.path.isfile(os.path.join(cwd_candidate, _MARKER_FILE)):
+                    return cwd_candidate
+                return None
+
+            _DATA_DIR = _find_data_dir()
+            if _DATA_DIR:
+                print(f"[navmesh_route] POI data directory: {_DATA_DIR}")
+            else:
+                print(f"[navmesh_route] WARNING: Could not find POI data directory "
+                      f"(__file__={__file__}, cwd={os.getcwd()})")
+
+            def _load_poi_data(filename):
+                """Load source/data/<filename> -> {xform_id: {full entry dict}}."""
+                if not _DATA_DIR:
+                    return {}
+                path = os.path.join(_DATA_DIR, filename)
+                if not os.path.isfile(path):
+                    print(f"[navmesh_route] POI data file not found: {path}")
+                    return {}
+                try:
+                    with open(path, "r", encoding="utf-8") as f:
+                        entries = _json.load(f)
+                    if not isinstance(entries, list):
+                        print(f"[navmesh_route] POI data file is not a JSON array: {path}")
+                        return {}
+                    lookup = {}
+                    for entry in entries:
+                        xid = entry.get("xform_id")
+                        if xid:
+                            lookup[xid] = entry
+                    print(f"[navmesh_route] Loaded {len(lookup)} POI entries from {filename}")
+                    return lookup
+                except Exception as e:
+                    print(f"[navmesh_route] Failed to load POI data {path}: {e}")
+                    return {}
+
             POI_CONFIGS = {
                 "exit": {
                     "prefix": "exit_point_",
                     "route_id": "exit_nav",
-                    "max_results": 5,
+                    "max_results": 10,
+                    "data_file": "exit_data.json",
                 },
                 "restroom": {
-                    "prefix": "toilet_",
+                    "prefix": "restroom_",
                     "route_id": "restroom_nav",
                     "max_results": 10,
                     "use_waypoints": True,
-                    "filter_prefixes": {
-                        "accessible": "toilet_accessible_",
-                        "men": "toilet_men_",
-                        "women": "toilet_women_",
-                        "baby_care": "toilet_baby_",
-                    },
+                    "data_file": "restroom_data.json",
                 },
                 "quiet_zone": {
                     "prefix": "quiet_zone_",
                     "route_id": "quiet_zone_nav",
                     "max_results": 10,
                     "use_waypoints": True,
+                    "data_file": "quiet_zone_data.json",
                 },
             }
+
+            for _cfg in POI_CONFIGS.values():
+                df = _cfg.get("data_file")
+                if df:
+                    _cfg["_data_lookup"] = _load_poi_data(df)
 
             _waypoint_route_ids = frozenset(
                 cfg["route_id"] for cfg in POI_CONFIGS.values()
                 if cfg.get("use_waypoints") and "route_id" in cfg
             )
 
-            def _discover_pois(prefix, filter_prefixes=None, active_filters=None):
-                """Discover /World prims by name prefix, optionally filtered by sub-prefixes."""
+            def _discover_pois(prefix, data_lookup=None):
+                """Discover /World prims by name prefix, gated by data lookup.
+
+                When data_lookup is provided:
+                  - Only prims with a matching data entry are included
+                  - Entries with in_use=False are skipped
+                  - Orphan prims (no data entry) are logged as warnings
+                """
                 try:
                     import omni.usd
                     ctx = omni.usd.get_context()
@@ -800,16 +870,19 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     world_prim = stage.GetPrimAtPath("/World")
                     if not world_prim or not world_prim.IsValid():
                         return []
-                    allowed_prefixes = None
-                    if active_filters and filter_prefixes:
-                        allowed_prefixes = [filter_prefixes[f] for f in active_filters if f in filter_prefixes]
                     refs = []
                     for child in world_prim.GetChildren():
                         name = child.GetName()
                         if not name.startswith(prefix) or not child.IsValid():
                             continue
-                        if allowed_prefixes and not any(name.startswith(p) for p in allowed_prefixes):
-                            continue
+                        if data_lookup is not None:
+                            entry = data_lookup.get(name)
+                            if entry is None:
+                                print(f"[navmesh_route] WARNING: orphan xForm '/World/{name}' "
+                                      f"has no data entry — consider removing from layer")
+                                continue
+                            if not entry.get("in_use", True):
+                                continue
                         refs.append(child.GetPath().pathString)
                     refs.sort()
                     return refs
@@ -817,8 +890,20 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     print(f"[navmesh_route] _discover_pois error: {e}")
                     return []
 
+            def _enrich_results(results, data_lookup):
+                """Attach metadata from data lookup to route result entries."""
+                if not data_lookup:
+                    return results
+                for entry in results:
+                    prim_path = entry.get("exitRef", "")
+                    prim_name = prim_path.rsplit("/", 1)[-1] if isinstance(prim_path, str) else ""
+                    meta = data_lookup.get(prim_name)
+                    if meta:
+                        entry["metadata"] = dict(meta)
+                return results
+
             def _on_routes_to_exits_request(evt):
-                """Backward-compatible exit route handler, delegates to generic POI discovery."""
+                """Exit route handler with data-gating."""
                 try:
                     payload = normalize_event_payload(getattr(evt, "payload", None) or {})
                     exit_refs = payload.get("exitRefs") or payload.get("exit_refs") or []
@@ -826,10 +911,11 @@ class NavMeshRouteExtension(omni.ext.IExt):
                         exit_refs = [exit_refs]
                     if not exit_refs:
                         cfg = POI_CONFIGS["exit"]
-                        exit_refs = _discover_pois(cfg["prefix"])
+                        exit_refs = _discover_pois(cfg["prefix"], data_lookup=cfg.get("_data_lookup"))
                     from younite.messaging_core_extension.message_utils import dispatch_to_events2
                     use_wp = POI_CONFIGS["exit"].get("use_waypoints", False)
                     results = self._svc.compute_routes_to_exits(list(exit_refs), use_waypoints=use_wp)
+                    _enrich_results(results, POI_CONFIGS["exit"].get("_data_lookup"))
                     dispatch_to_events2("navmeshRoutesToExitsResult", {"results": results[:POI_CONFIGS["exit"]["max_results"]]})
                 except Exception as e:
                     print(f"[navmesh_route] navmeshRoutesToExitsRequest failed: {e}")
@@ -840,13 +926,10 @@ class NavMeshRouteExtension(omni.ext.IExt):
                         pass
 
             def _on_routes_to_pois_request(evt):
-                """Generic POI route handler. Payload: { poiType, filters? }"""
+                """Generic POI route handler. Payload: { poiType }"""
                 try:
                     payload = normalize_event_payload(getattr(evt, "payload", None) or {})
                     poi_type = payload.get("poiType") or payload.get("poi_type") or ""
-                    filters = payload.get("filters") or []
-                    if not isinstance(filters, (list, tuple)):
-                        filters = [filters]
                     cfg = POI_CONFIGS.get(poi_type)
                     if not cfg:
                         from younite.messaging_core_extension.message_utils import dispatch_to_events2
@@ -854,14 +937,11 @@ class NavMeshRouteExtension(omni.ext.IExt):
                             "poiType": poi_type, "results": [], "error": f"Unknown poiType: {poi_type}"
                         })
                         return
-                    refs = _discover_pois(
-                        cfg["prefix"],
-                        filter_prefixes=cfg.get("filter_prefixes"),
-                        active_filters=filters if filters else None,
-                    )
+                    refs = _discover_pois(cfg["prefix"], data_lookup=cfg.get("_data_lookup"))
                     from younite.messaging_core_extension.message_utils import dispatch_to_events2
                     use_wp = cfg.get("use_waypoints", False)
                     results = self._svc.compute_routes_to_exits(list(refs), use_waypoints=use_wp)
+                    _enrich_results(results, cfg.get("_data_lookup"))
                     max_results = cfg.get("max_results", 10)
                     dispatch_to_events2("navmeshRoutesToPoisResult", {
                         "poiType": poi_type, "results": results[:max_results]

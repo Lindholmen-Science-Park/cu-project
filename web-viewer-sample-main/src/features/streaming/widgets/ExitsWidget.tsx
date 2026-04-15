@@ -13,6 +13,7 @@ function exitToPoiResult(r: ExitResult): PoiResult {
         estimatedTimeSecondsBase: r.estimatedTimeSecondsBase,
         distanceMetersActual: r.distanceMetersActual,
         estimatedTimeSecondsActual: r.estimatedTimeSecondsActual,
+        metadata: r.metadata,
     };
 }
 
