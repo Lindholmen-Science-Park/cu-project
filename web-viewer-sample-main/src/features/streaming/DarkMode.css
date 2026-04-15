@@ -727,6 +727,22 @@ body[data-theme='dark'] .cu-figma-action-btn--featured .cu-figma-action-btn-sub 
     -webkit-backdrop-filter: none !important;
   }
 
+  :root:not([data-theme='light']) .cu-display-crowd-box {
+    border-radius: 12px !important;
+    border: 1px solid rgba(216, 207, 255, 0.22) !important;
+    background: transparent !important;
+  }
+
+  :root:not([data-theme='light']) .cu-display-crowd-switch {
+    background: rgba(246, 246, 246, 0.1) !important;
+    border-color: rgba(216, 207, 255, 0.35) !important;
+  }
+
+  :root:not([data-theme='light']) .cu-display-crowd-switch--on {
+    background: rgba(53, 26, 132, 0.5) !important;
+    border-color: rgba(216, 207, 255, 0.45) !important;
+  }
+
   :root:not([data-theme='light']) .cu-weather-time-block,
   :root:not([data-theme='light']) .cu-time-slider-block {
     border: none !important;
@@ -745,6 +761,36 @@ body[data-theme='dark'] .cu-figma-action-btn--featured .cu-figma-action-btn-sub 
   :root:not([data-theme='light']) .cu-weather-sublabel,
   :root:not([data-theme='light']) .cu-time-slider-ticks span {
     color: var(--Off-white, #f6f6f6) !important;
+  }
+
+  :root:not([data-theme='light']) .cu-exploring-mode-segment {
+    background: rgba(33, 23, 64, 0.35) !important;
+    border: 1px solid var(--Dark-Purple, #351a84) !important;
+    box-shadow: none !important;
+  }
+
+  :root:not([data-theme='light']) .cu-exploring-mode-btn:not(.cu-exploring-mode-btn--active) {
+    color: rgba(200, 190, 255, 0.98) !important;
+  }
+
+  :root:not([data-theme='light']) .cu-exploring-mode-btn--active {
+    background: #351a84 !important;
+    color: var(--Off-white, #f6f6f6) !important;
+    font-family: Lexend, sans-serif !important;
+    font-size: 15px !important;
+    font-style: normal !important;
+    font-weight: 600 !important;
+    line-height: 110% !important;
+  }
+
+  :root:not([data-theme='light']) .cu-exploring-mode-btn--active:hover:not(:disabled) {
+    background: #402291 !important;
+    color: var(--Off-white, #f6f6f6) !important;
+    font-family: Lexend, sans-serif !important;
+    font-size: 15px !important;
+    font-style: normal !important;
+    font-weight: 600 !important;
+    line-height: 110% !important;
   }
 }
 
@@ -766,6 +812,25 @@ body[data-theme='dark'] .cu-weather-box {
   box-shadow: none !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+}
+
+:root[data-theme='dark'] .cu-display-crowd-box,
+body[data-theme='dark'] .cu-display-crowd-box {
+  border-radius: 12px !important;
+  border: 1px solid rgba(216, 207, 255, 0.22) !important;
+  background: transparent !important;
+}
+
+:root[data-theme='dark'] .cu-display-crowd-switch,
+body[data-theme='dark'] .cu-display-crowd-switch {
+  background: rgba(246, 246, 246, 0.1) !important;
+  border-color: rgba(216, 207, 255, 0.35) !important;
+}
+
+:root[data-theme='dark'] .cu-display-crowd-switch--on,
+body[data-theme='dark'] .cu-display-crowd-switch--on {
+  background: rgba(53, 26, 132, 0.5) !important;
+  border-color: rgba(216, 207, 255, 0.45) !important;
 }
 
 :root[data-theme='dark'] .cu-weather-time-block,
@@ -796,6 +861,40 @@ body[data-theme='dark'] .cu-weather-label,
 body[data-theme='dark'] .cu-weather-sublabel,
 body[data-theme='dark'] .cu-time-slider-ticks span {
   color: var(--Off-white, #f6f6f6) !important;
+}
+
+:root[data-theme='dark'] .cu-exploring-mode-segment,
+body[data-theme='dark'] .cu-exploring-mode-segment {
+  background: rgba(33, 23, 64, 0.35) !important;
+  border: 1px solid var(--Dark-Purple, #351a84) !important;
+  box-shadow: none !important;
+}
+
+:root[data-theme='dark'] .cu-exploring-mode-btn:not(.cu-exploring-mode-btn--active),
+body[data-theme='dark'] .cu-exploring-mode-btn:not(.cu-exploring-mode-btn--active) {
+  color: rgba(200, 190, 255, 0.98) !important;
+}
+
+:root[data-theme='dark'] .cu-exploring-mode-btn--active,
+body[data-theme='dark'] .cu-exploring-mode-btn--active {
+  background: #351a84 !important;
+  color: var(--Off-white, #f6f6f6) !important;
+  font-family: Lexend, sans-serif !important;
+  font-size: 15px !important;
+  font-style: normal !important;
+  font-weight: 600 !important;
+  line-height: 110% !important;
+}
+
+:root[data-theme='dark'] .cu-exploring-mode-btn--active:hover:not(:disabled),
+body[data-theme='dark'] .cu-exploring-mode-btn--active:hover:not(:disabled) {
+  background: #402291 !important;
+  color: var(--Off-white, #f6f6f6) !important;
+  font-family: Lexend, sans-serif !important;
+  font-size: 15px !important;
+  font-style: normal !important;
+  font-weight: 600 !important;
+  line-height: 110% !important;
 }
 
 /* Dark mode fix: shared close (X) + settings (gear) panel header buttons */

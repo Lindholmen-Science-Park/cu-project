@@ -1,7 +1,7 @@
 ---
-description: Bird's-eye route overlay — NavMesh path calculation, RDP simplification, per-frame world-to-screen projection, SVG polyline web overlay, corridor waypoint support for complex routes
+description: Bird's-eye route overlay — unified NavMesh pathfinding via NavMeshRouteService, RDP simplification, per-frame world-to-screen projection, SVG polyline web overlay, corridor waypoint support for complex routes
 globs:
-  - "**/bird_eye_route_service*"
+  - "**/bird_eye_route_projector*"
   - "**/BirdEyeRouteOverlay*"
   - "**/overlayUtils*"
 alwaysApply: false
@@ -9,7 +9,7 @@ alwaysApply: false
 
 # Bird's-Eye Route Overlay
 
-Draws a dashed polyline on the web UI showing a navigation route between two world positions in bird's-eye view. The route is calculated on the Kit side using the existing NavMesh pathfinding infrastructure, simplified via Douglas-Peucker, projected to screen coordinates every frame, and rendered as an SVG overlay on the frontend.
+Draws a dashed polyline on the web UI showing a navigation route between two world positions in bird's-eye view. The route is calculated via the **shared `NavMeshRouteService` engine** (same as walking/seat/exit routes), simplified via Douglas-Peucker, projected to screen coordinates every frame by `BirdEyeRouteProjector`, and rendered as an SVG overlay on the frontend.
 
 **Currently wired in dev mode only** (test buttons in `NavigationSubmenu.tsx`). The service layer and overlay component are mode-agnostic — they live in shared infrastructure and can be activated from CU mode without changes.
 
@@ -29,9 +29,20 @@ navmesh_route_extension/extension.py  (_on_bird_eye_route_request)
        ├─ _compute_bird_eye_waypoints() → via_points  (corridor waypoints, only if useWaypoints=true)
        │
        ▼
-BirdEyeRouteService.request_route(start_ref, end_ref, via_points?)
+NavMeshRouteService.set_route_for_id("bird_eye", start, end, draw_path=False, auto_move=False, ...)
        │
-       ├─ calculate_path_points()            (direct route, or per-leg for via_points)
+       ├─ RouteInstance calculates path (same engine as walking/seat routes)
+       ├─ Applies cost areas, smoothing, multi-segment via-points automatically
+       │
+       ▼
+dispatch_to_events2('navmeshRouteWaypoints', { routeId: "bird_eye", points, ... })
+       │
+       ▼
+extension.py  (_on_bird_eye_waypoints)  — intercepts routeId == "bird_eye"
+       │
+       ▼
+BirdEyeRouteProjector.on_route_computed(points_3d)
+       │
        ├─ douglas_peucker_indices()          (RDP simplification, ε = 200 cm)
        ├─ store simplified waypoints
        │
@@ -56,24 +67,36 @@ BirdEyeRouteOverlay.tsx  (SVG <polyline>)
        └─ Only visible when currentCamera === 'bird_eye'
 ```
 
+## Why bird-eye uses NavMeshRouteService (not its own pathfinder)
+
+The bird-eye route is calculated by the **same `NavMeshRouteService` / `RouteInstance` engine** used for walking, seat, and exit routes. This means:
+
+- **Cost areas automatically apply** (camera, sound, crowd)
+- **Wheelchair mode automatically applies** (NavMesh agent rebake affects all routes)
+- **Path smoothing automatically applies** (`smooth_path_xz`)
+- **Via-point pruning and multi-segment logic** is shared, not duplicated
+- **Periodic recalculation** keeps the overlay up to date if costs change
+
+The only difference is **visualization**: walking routes draw BasisCurves in 3D; bird-eye routes project the path to screen coordinates and draw an SVG polyline in the web UI.
+
 ## Two routing modes
 
 ### Direct route (no waypoints)
-For destinations reachable via a single NavMesh `calculate_path_points` call (e.g., from player position to Foyer spawn point). The result is a single continuous polyline that gets RDP-simplified.
+For destinations reachable via a single NavMesh path (e.g., from player position to Foyer spawn point). `RouteInstance._compute_and_optionally_draw()` runs the standard pathfinding pipeline.
 
 ### Waypoint-guided route
 For destinations requiring corridor routing (e.g., seats in upper sections). When the web request includes `useWaypoints: true`:
 
 1. `_compute_bird_eye_waypoints` calls `waypoint_router.plan_route()` (with `section`) or `plan_route_to_position()` to get corridor waypoints
-2. `BirdEyeRouteService._compute_multi_segment()` calculates NavMesh legs between each pair of via-points
+2. `RouteInstance._compute_multi_segment()` calculates NavMesh legs between each pair of via-points
 3. Leg polylines are concatenated (removing duplicate junction points)
-4. A single RDP pass simplifies the combined polyline
+4. The projector applies a single RDP pass on the combined polyline
 
 This reuses the same corridor waypoint graph as first-person seat navigation. See `waypoint-routing.mdc` for the graph structure.
 
-## Kit service
+## Kit projector
 
-**File**: `navmesh_route_extension/services/kit_services/bird_eye_route_service.py`
+**File**: `navmesh_route_extension/services/kit_services/bird_eye_route_projector.py`
 
 | Constant | Value | Purpose |
 |---|---|---|
@@ -82,8 +105,7 @@ This reuses the same corridor waypoint graph as first-person seat navigation. Se
 
 ### Key methods
 
-- **`request_route(start_ref, end_ref, *, via_points=None)`** — calculates path, applies RDP, stores simplified waypoints. Returns `True` on success.
-- **`_compute_multi_segment(start_ref, end_ref, via_points)`** — chains `calculate_path_points` calls through via-points, concatenates legs. Static method.
+- **`on_route_computed(points_3d)`** — receives 3D waypoints from `navmeshRouteWaypoints` event, applies RDP simplification, stores for projection.
 - **`_on_update()`** — per-frame callback (throttled). Checks `viewType == "birdEye"`, projects waypoints to screen coords, dispatches overlay event.
 - **`_project_waypoints()`** — uses `viewport_api.world_to_ndc` for projection. Filters out points behind the camera using camera inverse transform.
 - **`clear_route()`** — wipes stored waypoints, dispatches empty overlay update.
@@ -97,16 +119,32 @@ This reuses the same corridor waypoint graph as first-person seat navigation. Se
    - NDC → pixel: `sx = (ndc_x + 1) * 0.5 * width`, `sy = (1 - ndc_y) * 0.5 * height`
 3. Dispatch `birdEyeRouteOverlay` with `{ points: [{sx, sy, wx, wy, wz}, ...], viewport: {width, height} }`
 
-This projection logic is self-contained (not imported from `projection_service.py`) because it operates on a stored waypoint array rather than projecting interaction items. The viewport resolution helper `_get_resolution()` reads from carb settings — same approach as `projection_service.py` but kept local to avoid cross-extension imports.
+## Module decomposition (navmesh route extension)
+
+The navmesh route extension's `services/kit_services/` folder is organized as:
+
+| File | Lines | Responsibility |
+|---|---|---|
+| `route_engine.py` | ~660 | `RouteConfig`, `RouteInstance` — per-route state machine, pathfinding, measurement, arrival |
+| `navmesh_route_service.py` | ~340 | `NavMeshRouteService` — multi-route manager, cost areas, event dispatch |
+| `navmesh_bake_utils.py` | ~160 | Standalone async baking functions: `wait_for_navmesh_ready`, `change_agent_settings_and_rebake`, `rebake_navmesh` |
+| `bird_eye_route_projector.py` | ~130 | Projection-only: receives computed 3D path, applies RDP, projects per-frame |
+| `navmesh_bake_orchestrator.py` | ~560 | Bake orchestrator, area providers |
+| `route_measure_service.py` | ~317 | Route measurement (distance/time) |
+| `navigation_guide.py` | ~253 | Turn-by-turn guide, RDP algorithm |
+| `waypoint_router.py` | ~574 | Corridor waypoint graph |
+| `seat_lookup.py` | ~243 | Seat position lookup |
+| `seat_highlight.py` | ~167 | Seat highlight visualization |
 
 ## Extension wiring
 
 **File**: `navmesh_route_extension/extension.py`
 
-- `BirdEyeRouteService` instantiated in `on_startup`, `start()` called to begin update subscription
+- `BirdEyeRouteProjector` instantiated in `on_startup`, `start()` called to begin update subscription
 - `"birdEyeRouteOverlay"` registered as outbound event
-- `birdEyeRouteRequest` → `_on_bird_eye_route_request`
-- `birdEyeRouteClear` → `_on_bird_eye_route_clear`
+- `birdEyeRouteRequest` → `_on_bird_eye_route_request` → `NavMeshRouteService.set_route_for_id("bird_eye", ...)`
+- `navmeshRouteWaypoints` (internal) → `_on_bird_eye_waypoints` → `BirdEyeRouteProjector.on_route_computed()`
+- `birdEyeRouteClear` → stops `"bird_eye"` route + clears projector
 - `shutdown()` called in `on_shutdown`
 
 ### Start-point resolution (`_resolve_bird_eye_start`)
@@ -171,16 +209,16 @@ Three buttons in the "Bird's Eye Routes" section (visible only when `currentCame
 |---|---|---|
 | `birdEyeRouteRequest` | Web → Kit | Request route calculation |
 | `birdEyeRouteClear` | Web → Kit | Clear active route |
+| `navmeshRouteWaypoints` | Kit internal | Carries computed 3D path (routeId: "bird_eye") |
 | `birdEyeRouteOverlay` | Kit → Web | Projected route points + viewport size (repeating, throttled) |
 
 ## Reuse of existing services
 
-This feature deliberately reuses these existing services rather than reimplementing:
-
 | Reused service | How it's used |
 |---|---|
-| `calculate_path_points` (NavMesh shortest path) | Core pathfinding for each route leg |
-| `douglas_peucker_indices` (RDP from navigation guide) | Polyline simplification |
+| `NavMeshRouteService.set_route_for_id` | Unified pathfinding engine (cost areas, smoothing, via-points, periodic recalc) |
+| `RouteInstance` (route_engine.py) | Per-route calculation, multi-segment via-point paths |
+| `douglas_peucker_indices` (RDP from navigation guide) | Polyline simplification in projector |
 | `waypoint_router.plan_route / plan_route_to_position` | Corridor waypoint graph for complex indoor routes |
 | `seat_lookup.get_seat_position` | Resolving seat number → world position |
 | Stored FP position (carb settings `lastFpPos*`) | Default start point (from camera-teleport feature) |
@@ -197,8 +235,11 @@ This feature deliberately reuses these existing services rather than reimplement
 
 | File | Role |
 |---|---|
-| `bird_eye_route_service.py` | Route calculation, RDP, per-frame projection |
-| `navmesh_route_extension/extension.py` | Event handlers, start/end resolution, waypoint computation |
+| `route_engine.py` | RouteConfig + RouteInstance — shared route calculation engine |
+| `navmesh_route_service.py` | Multi-route manager, cost areas, event dispatch |
+| `navmesh_bake_utils.py` | Shared NavMesh baking utilities |
+| `bird_eye_route_projector.py` | RDP simplification, per-frame projection (no pathfinding) |
+| `navmesh_route_extension/extension.py` | Event handlers, start/end resolution, waypoint computation, bird-eye wiring |
 | `BirdEyeRouteOverlay.tsx` + `.css` | SVG polyline rendering |
 | `overlayUtils.ts` | Shared `computeVideoContentRect` utility |
 | `useControlHandlers.ts` | `BirdEyeRouteData` state |

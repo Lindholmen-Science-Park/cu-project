@@ -18,10 +18,10 @@ class NavMeshRouteExtension(omni.ext.IExt):
             SoundAreaProvider,
             CameraDepthObstacleProvider,
         )
-        from .services.kit_services.bird_eye_route_service import BirdEyeRouteService
+        from .services.kit_services.bird_eye_route_projector import BirdEyeRouteProjector
 
         self._svc = NavMeshRouteService()
-        self._bird_eye_route = BirdEyeRouteService()
+        self._bird_eye_route = BirdEyeRouteProjector()
         self._bird_eye_route.start()
 
         # -- Bake orchestrator + providers --
@@ -1058,9 +1058,17 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 if use_waypoints:
                     via_points = _compute_bird_eye_waypoints(start_ref, end_ref, payload)
 
-                ok = self._bird_eye_route.request_route(start_ref, end_ref, via_points=via_points)
-                if not ok:
-                    print("[navmesh_route] bird_eye_route request failed")
+                self._svc.set_route_for_id(
+                    "bird_eye",
+                    start_ref,
+                    end_ref,
+                    draw_path=False,
+                    auto_move=False,
+                    enable_periodic_recalc=True,
+                    start_use_ground=True,
+                    face_direction=False,
+                    via_points=via_points if via_points else None,
+                )
 
             def _compute_bird_eye_waypoints(start_ref, end_ref, payload):
                 """Compute corridor waypoints for bird's-eye route."""
@@ -1100,10 +1108,34 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     return None
 
             def _on_bird_eye_route_clear(evt):
+                self._svc.stop_route("bird_eye")
                 self._bird_eye_route.clear_route()
+
+            def _on_bird_eye_waypoints(evt):
+                """Internal: intercept navmeshRouteWaypoints for bird_eye routeId."""
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                rid = str(payload.get("routeId") or "")
+                if rid != "bird_eye":
+                    return
+                if not payload.get("success", False):
+                    self._bird_eye_route.clear_route()
+                    return
+                raw_pts = payload.get("points") or []
+                pts_3d = [(float(p[0]), float(p[1]), float(p[2])) for p in raw_pts if len(p) >= 3]
+                if pts_3d:
+                    self._bird_eye_route.on_route_computed(pts_3d)
 
             _observe("birdEyeRouteRequest", _on_bird_eye_route_request)
             _observe("birdEyeRouteClear", _on_bird_eye_route_clear)
+
+            self._subs.append(
+                ed.observe_event(
+                    observer_name="younite.navmesh_route_extension/birdEyeWaypoints",
+                    event_name="navmeshRouteWaypoints",
+                    on_event=_on_bird_eye_waypoints,
+                    order=0,
+                )
+            )
 
         except Exception as e:
             print(f"[navmesh_route] subscribe failed: {e}")

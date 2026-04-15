@@ -161,6 +161,8 @@
     "timeTick19": "19h00",
     "timeTick00": "00h00",
     "exploringMode": "Mode d'exploration",
+    "exploringModeWalkingLabel": "Marche",
+    "exploringModeWheelchairLabel": "Fauteuil roulant",
     "wheelchairModeLine1": "Fauteuil",
     "wheelchairModeLine2": "roulant",
     "walkingModeLine1": "Marche",
