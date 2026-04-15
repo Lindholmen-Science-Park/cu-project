@@ -1,5 +1,6 @@
 import React, { type ReactElement } from 'react';
 import { useAppUI, useStream } from './contexts';
+import WeatherOverlay from './overlays/weather/WeatherOverlay';
 import { InteractionBoxesOverlay } from './overlays/interactionBoxes/InteractionBoxesOverlay';
 import NpcBubbleOverlay from './overlays/npcBubble/NpcBubbleOverlay';
 import IconBubbleOverlay from './overlays/iconBubble/IconBubbleOverlay';
@@ -21,6 +22,8 @@ const SharedOverlayLayer: React.FC<SharedOverlayLayerProps> = ({ viewTransitionO
 
     return (
         <>
+            <WeatherOverlay />
+
             <InteractionBoxesOverlay />
 
             <NpcBubbleOverlay />

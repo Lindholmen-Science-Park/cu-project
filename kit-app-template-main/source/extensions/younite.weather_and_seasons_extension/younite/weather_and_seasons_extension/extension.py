@@ -87,6 +87,15 @@ class SeasonsExtension(omni.ext.IExt):
                 )
             )
 
+            self._subs.append(
+                ed.observe_event(
+                    observer_name="younite.weather_and_seasons_extension/viewTypeChanged",
+                    event_name="younite.camera.viewTypeChanged",
+                    on_event=self._on_view_type_changed,
+                    order=0,
+                )
+            )
+
             from younite.messaging_core_extension.message_utils import (
                 register_outbound_events,
             )
@@ -146,6 +155,58 @@ class SeasonsExtension(omni.ext.IExt):
                 dispatch_to_events2("seasonChangeCompleted", {})
             except Exception:
                 pass
+
+    # ------------------------------------------------------------------
+
+    _PRECIPITATION_SETTLE_FRAMES = 10
+
+    def _on_view_type_changed(self, event):
+        """Toggle 3D precipitation particles when switching between
+        bird-eye (overlay only) and first-person (3D particles)."""
+        try:
+            from younite.messaging_core_extension.message_utils import normalize_event_payload
+
+            raw = getattr(event, "payload", None)
+            if raw is None and isinstance(event, dict):
+                raw = event
+            payload = normalize_event_payload(raw or {})
+            view_type = str(payload.get("viewType", ""))
+
+            if view_type == "birdEye":
+                from .rain_service import stop_rain
+                from .snow_service import stop_snow
+                stop_rain()
+                stop_snow()
+            elif view_type == "firstPerson":
+                import asyncio
+                asyncio.ensure_future(self._deferred_start_precipitation())
+        except Exception as exc:
+            print(f"[seasons] error handling view type change: {exc}")
+
+    async def _deferred_start_precipitation(self):
+        """Wait a few frames for the camera/teleport to settle, then start
+        3D precipitation if still desired.  Avoids reading stale camera
+        forward direction during a teleport transition."""
+        try:
+            import omni.kit.app as kit_app
+            app = kit_app.get_app()
+            for _ in range(self._PRECIPITATION_SETTLE_FRAMES):
+                await app.next_update_async()
+
+            from .sky_service import get_desired_precipitation, _is_bird_eye
+            if _is_bird_eye():
+                return
+
+            from .rain_service import start_rain
+            from .snow_service import start_snow
+
+            desired_rain, desired_snow = get_desired_precipitation()
+            if desired_snow > 0:
+                start_snow(desired_snow)
+            elif desired_rain > 0:
+                start_rain(desired_rain)
+        except Exception as exc:
+            print(f"[seasons] error starting deferred precipitation: {exc}")
 
     # ------------------------------------------------------------------
 

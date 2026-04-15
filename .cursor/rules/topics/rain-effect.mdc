@@ -100,6 +100,14 @@ Rain drops are real 3D geometry, so the approach is collider-based:
 
 There is **no** indoor-detection raycast or instancer hide/show logic. The collider-based system handles everything per-drop.
 
+## Bird eye view: Canvas overlay instead of 3D particles
+
+In bird eye view, the 3D PointInstancer rain is **not started**. Instead, the frontend renders a **Canvas particle overlay** (`WeatherOverlay.tsx`) with animated streaks on top of the video stream. When the user switches to first person, the overlay is removed and 3D particles resume.
+
+**Kit side**: `sky_service.py` stores desired precipitation in module-level `_desired_rain` / `_desired_snow` and checks `/younite/camera/viewType` before calling `start_rain()`. `SeasonsExtension` subscribes to `younite.camera.viewTypeChanged` to stop/restart 3D particles on view switches. When switching to first person, particle restart is **deferred** by `_PRECIPITATION_SETTLE_FRAMES` (10 frames) via `_deferred_start_precipitation()` — this lets the camera/teleport settle so `_get_camera_forward_xz()` reads the correct first-person direction instead of the stale bird-eye one. Rain is particularly sensitive because it uses `FORWARD_BIAS` to position the volume ahead of the camera.
+
+**Frontend**: `WeatherOverlay` reads `weather` and `currentCamera` from `useEnvironment()` and activates only when `currentCamera === 'bird_eye' && weather === 'rain'`.
+
 ## Wet ground side-effect
 
 When rain starts, `sky_service.py` calls `wet_ground_service.set_wet("weather", True)`, which darkens paved surfaces (roads, concrete, cobblestone) to simulate wet salted pavement. When rain stops (and no snow or winter season is active), the textures are cleared. See `.cursor/rules/topics/wet-ground.mdc` for details.
