@@ -27,6 +27,7 @@ export default defineConfig({
             '@kit-map-markers': resolve(__dirname, '../kit-app-template-main/source/data/map_markers'),
             '@kit-videos': resolve(__dirname, '../kit-app-template-main/source/data/Assets/Videos'),
             '@nucleus-videos': resolve(__dirname, '../kit-app-template-main/source/data/nucleus/videos'),
+            '@nucleus-sounds': resolve(__dirname, '../kit-app-template-main/source/data/nucleus/sounds'),
         },
     },
     server: {

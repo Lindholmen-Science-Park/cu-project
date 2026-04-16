@@ -33,7 +33,7 @@ const CuViewLayer: React.FC = () => {
 
     return (
         <>
-            {!appUI.seatArrivalCelebrationVisible && !appUI.poiArrivalVisible && !appUI.onboardingVisible && (!ctrl.avatarChatOpen || chat.chatOpenSource === 'search') && (
+            {!appUI.seatArrivalCelebrationVisible && !appUI.poiArrivalVisible && !appUI.onboardingVisible && !ctrl.videobookOpen && !ctrl.spatialSoundOpen && (!ctrl.avatarChatOpen || chat.chatOpenSource === 'search') && (
                 appUI.streamNavOverlayActive && appUI.seatRouteCuPortalEl
                     ? createPortal(<CUControls />, appUI.seatRouteCuPortalEl)
                     : !appUI.streamNavOverlayActive

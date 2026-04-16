@@ -285,6 +285,15 @@
       "playbackSpeedAria": "Playback speed: {{speed}}×"
     }
   },
+  "spatialSound": {
+    "label": "Spatial Sound",
+    "onboarding": {
+      "title": "How does that work?",
+      "description": "Rotate your screen up/down and left/right to listen to the show from a 360° view",
+      "descriptionDesktop": "Use your mouse to look around and listen to the show from a 360° view",
+      "startButton": "Start experience now"
+    }
+  },
   "interactions": {
     "avatar_red": {
       "greeting": "Welcome to Scandinavium\nHow can I help?",
@@ -302,12 +311,9 @@
       "chapter_find_your_seat": "Find your seat"
     },
     "icon_headphones": {
-      "greeting": "Listen to the audio guide",
-      "title": "Audio Guide",
-      "subtitle": "Listen to guided commentary for different areas of the venue.",
-      "chapter_welcome": "Welcome",
-      "chapter_main_hall": "Main hall",
-      "chapter_backstage": "Backstage"
+      "greeting": "Listen to spatial sound: Scandinavium Foyer",
+      "title": "Spatial Sound",
+      "subtitle": "Listen to spatial audio from the venue."
     },
     "icon_vr": {
       "greeting": "Experience the VR tour",
