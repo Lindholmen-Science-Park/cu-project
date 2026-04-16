@@ -40,16 +40,28 @@ All sublayer overrides (colliders, navigation, deactivation, materials) use `ove
 **Location**: `source/extensions/younite.lod_management_extension/`
 **Entry point**: `LodManagementExtension` in `extension.py`
 
-### How it works — variant switch + async Unload/Load with frame gap
+### How it works — variant switch + async Unload/Load with frame gaps
 
 1. `SetVariantSelection(target)` on the `"lod"` variant set
 2. `stage.Unload(path)` — tells Hydra to discard all geometry for the prim
 3. **Await 2 render frames** — gives Hydra time to process the unload and clear cached state
 4. `stage.Load(path)` — Hydra loads the new variant content from scratch
+5. **Await `_HYDRA_SETTLE_FRAMES_AFTER_LOAD` (4) render frames** — gives Hydra time to process the loaded geometry into visible draw calls
+6. Publish `currentLod` to carb setting + dispatch `stadiumLodResponse`
 
-The frame gap between Unload and Load is critical: without it, Hydra's incremental renderer can retain cached PointInstancer instances from the previous variant, causing "ghost" seats to remain visible. This is a known Hydra behaviour with PointInstancers — standard `SetVariantSelection` alone does not clear them.
+Both frame gaps are critical:
+- **Pre-Load gap (2 frames):** Without it, Hydra's incremental renderer retains cached PointInstancer instances from the previous variant, causing "ghost" seats to remain visible. This is a known Hydra behaviour — standard `SetVariantSelection` alone does not clear them.
+- **Post-Load gap (4 frames):** Without it, `currentLod` is published before Hydra has rendered the new geometry. The view transition overlay (`view_transition_readiness.py`) polls `currentLod` and triggers fade-in when it matches — if published too early, the user sees the stadium "pop in" after the screen is already visible. This was most noticeable on the first-person → bird's-eye transition, where there is no extra buffer (unlike bird's-eye → first-person, which has NavMesh preparation time between LOD readiness and fade-in).
 
 The current LOD is published to carb setting `/younite/stadium/currentLod` so `view_transition_readiness.py` can poll it without depending on the LOD extension directly.
+
+### Hydra readiness — no SDK signal available
+
+Hydra does not expose a "geometry load complete" or scene convergence callback. The available APIs are:
+- **`GLOBAL_EVENT_DRAWABLE_CHANGED`** (`omni.kit.hydra_texture`) — fires every rendered frame, but does not indicate whether pending geometry changes from a `Load()` are reflected in that frame.
+- **`HdRenderPass::IsConverged()`** (OpenUSD core) — for progressive renderer sample accumulation (e.g. ray tracers), not geometry load readiness.
+
+The hard-coded frame waits (`_HYDRA_SETTLE_FRAMES_AFTER_LOAD`) are the best available approach. The constant is tunable if testing shows 4 frames is insufficient on specific hardware. Replace with an event-driven check if a future Kit SDK version exposes a geometry-level readiness signal.
 
 ### PointInstancer ghosting — diagnosis and mitigation
 
@@ -62,9 +74,9 @@ When switching from `full` to `light` LOD, PointInstancer geometry (e.g. instanc
 3. **`active = false` via override layer** — USD prunes the prim from composition, but Hydra does not always remove the corresponding cached instances.
 4. **Synchronous `Unload()` + `Load()` after variant switch** — still too fast for Hydra to clear its cache between operations.
 5. **Payload swap** (replacing the payload reference to a different USD file instead of using variants) — same ghosting result; the issue is in Hydra's cache, not in how USD composes the data.
-6. **Async `Unload()` → 2-frame gap → `Load()`** (current approach) — gives Hydra render frames to process the unload and discard cached state before loading new content. This mitigates the issue but may not eliminate it in all cases on all Kit versions.
+6. **Async `Unload()` → 2-frame gap → `Load()` → 4-frame settle** (current approach) — gives Hydra render frames to process the unload and discard cached state before loading new content, then additional frames after Load to render the new geometry before signalling readiness. This mitigates the issue but may not eliminate it in all cases on all Kit versions.
 
-**Takeaway:** When Hydra retains stale geometry after USD composition changes, inserting render frames between `Unload` and `Load` is the most effective runtime workaround. A full stage reload is the only guaranteed fix but is too expensive for interactive use. If a similar caching issue appears with other instanced or batched geometry types, the async frame-gap pattern is a good first approach to try.
+**Takeaway:** When Hydra retains stale geometry after USD composition changes, inserting render frames between `Unload` and `Load` is the most effective runtime workaround. Adding settle frames after `Load` before publishing readiness prevents visual pop-in during view transitions. A full stage reload is the only guaranteed fix but is too expensive for interactive use. If a similar caching issue appears with other instanced or batched geometry types, the async frame-gap pattern is a good first approach to try.
 
 ### Event wiring
 
