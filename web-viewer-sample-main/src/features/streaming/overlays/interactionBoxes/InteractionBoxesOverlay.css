@@ -307,7 +307,7 @@ img.ibox-speech-bottom-avatar {
   color: #1e1b4b;
   box-shadow:
     0 4px 14px rgba(0, 0, 0, 0.16),
-    0 1px 5px rgba(0, 0, 0, 0.10);
+    0 1px 5px rgba(0, 0, 0, 0.1);
   white-space: nowrap;
   pointer-events: auto;
   cursor: pointer;
@@ -319,7 +319,7 @@ img.ibox-speech-bottom-avatar {
   z-index: 10;
   transform: translate(-50%, calc(-100% - 10px)) scale(1.05);
   box-shadow:
-    0 8px 22px rgba(0, 0, 0, 0.20),
+    0 8px 22px rgba(0, 0, 0, 0.2),
     0 2px 8px rgba(0, 0, 0, 0.13);
 }
 
@@ -352,6 +352,34 @@ img.ibox-speech-bottom-avatar {
   font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.2px;
+}
+
+/* “Find my seat” (arena) — Off-white fill, 1px dark-purple stroke (same intrinsic sizing as other markers) */
+.ibox-map-marker.ibox-map-marker--find-seat {
+  background: var(--Off-white, #f6f6f6);
+  border: 1px solid rgba(33, 23, 64, 0.3);
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.ibox-map-marker.ibox-map-marker--find-seat::after {
+  background: var(--Off-white, #f6f6f6);
+  border-right: 1px solid rgba(33, 23, 64, 0.3);
+  border-bottom: 1px solid rgba(33, 23, 64, 0.3);
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+/* Pressed / sheet open (soft markers) */
+.ibox-map-marker.ibox-map-marker--find-seat:active,
+.ibox-map-marker.ibox-map-marker--find-seat.ibox-map-marker--find-seat-selected {
+  background: #DCFF7D;
+  border-color: #2117404D;
+}
+
+.ibox-map-marker.ibox-map-marker--find-seat:active::after,
+.ibox-map-marker.ibox-map-marker--find-seat.ibox-map-marker--find-seat-selected::after {
+  background: #DCFF7D;
+  border-right-color: #2117404D;
+  border-bottom-color: #2117404D;
 }
 
 /* ── videoTrigger style ── */

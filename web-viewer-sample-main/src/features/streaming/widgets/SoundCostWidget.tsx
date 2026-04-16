@@ -39,7 +39,7 @@ const SoundCostWidget: React.FC = () => {
         return () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp); };
     }, [dragging]);
 
-    if (appUI.seatArrivalCelebrationVisible) return null;
+    if (appUI.seatArrivalCelebrationVisible || appUI.poiArrivalVisible) return null;
     if (!soundCostWidgetOpen || (!soundAreasVisible && !soundDataCalcActive)) return null;
 
     const onClose = () => setSoundCostWidgetOpen(false);

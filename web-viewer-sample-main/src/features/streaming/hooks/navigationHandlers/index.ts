@@ -5,6 +5,7 @@ import { useExitNavigation } from './useExitNavigation';
 import { useRestroomNavigation } from './useRestroomNavigation';
 import { useQuietZoneNavigation } from './useQuietZoneNavigation';
 import { useOsmNavigation } from './useOsmNavigation';
+import { useMapMarkerPoiNavigation } from './useMapMarkerPoiNavigation';
 
 export function useNavigationHandlers(streamReady: boolean) {
     const core = useNavmeshCore(streamReady);
@@ -14,6 +15,7 @@ export function useNavigationHandlers(streamReady: boolean) {
     const restrooms = useRestroomNavigation();
     const quietZones = useQuietZoneNavigation();
     const osm = useOsmNavigation();
+    const mapMarkerPoi = useMapMarkerPoiNavigation();
 
     return {
         ...core,
@@ -23,5 +25,6 @@ export function useNavigationHandlers(streamReady: boolean) {
         ...restrooms,
         ...quietZones,
         ...osm,
+        ...mapMarkerPoi,
     };
 }

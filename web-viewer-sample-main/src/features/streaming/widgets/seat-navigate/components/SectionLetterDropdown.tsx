@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CU_STADIUM_SECTION_LETTERS } from '../constants';
+import { CU_STADIUM_SECTION_LETTERS, CU_WHEELCHAIR_SECTION_LETTERS } from '../constants';
 import { SettingsLangCaretIcon } from '../../../../cu/controls/settings-icons/SettingsIcons';
 import '../../../../cu/controls/LanguageDropdown.css';
 
@@ -13,6 +13,7 @@ export interface SectionLetterDropdownProps {
     onKeyDown?: (e: React.KeyboardEvent) => void;
     disabled: boolean;
     error: boolean;
+    isWheelchair?: boolean;
 }
 
 const LIST_ID = 'cu-seat-section-listbox';
@@ -27,7 +28,9 @@ const SectionLetterDropdown: React.FC<SectionLetterDropdownProps> = ({
     onKeyDown,
     disabled,
     error,
+    isWheelchair = false,
 }) => {
+    const sectionLetters = isWheelchair ? CU_WHEELCHAIR_SECTION_LETTERS : CU_STADIUM_SECTION_LETTERS;
     const [open, setOpen] = useState(false);
     const anchorRef = useRef<HTMLDivElement>(null);
     const listRef = useRef<HTMLDivElement>(null);
@@ -115,7 +118,7 @@ const SectionLetterDropdown: React.FC<SectionLetterDropdownProps> = ({
                                 <span className="cu-lang-dropdown-option-name">{sectionGlyph}</span>
                             </button>
                         ) : null}
-                        {CU_STADIUM_SECTION_LETTERS.map((letter) => (
+                        {sectionLetters.map((letter) => (
                             <button
                                 key={letter}
                                 type="button"

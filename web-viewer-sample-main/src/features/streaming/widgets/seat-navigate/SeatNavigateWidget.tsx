@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useAppMode } from '../../../../context/AppModeContext';
 import { useNavigation, useAppUI } from '../../contexts';
 import { SeatQuery } from './types';
+import { CU_WHEELCHAIR_SECTION_LETTERS } from './constants';
 import { useBottomSheet } from './hooks/useBottomSheet';
 import { useCuModeSwitching } from './hooks/useCuModeSwitching';
 import SeatFormBody from './components/SeatFormBody';
@@ -133,12 +134,28 @@ const SeatNavigateWidget: React.FC = () => {
             return s;
         });
     }, [isWheelchair]);
+
+    // Clear section when switching to wheelchair mode if current section has no wheelchair seats
+    useEffect(() => {
+        if (!isWheelchair) return;
+        setSection((s) => {
+            const upper = s.trim().toUpperCase();
+            return upper && !CU_WHEELCHAIR_SECTION_LETTERS.includes(upper) ? '' : s;
+        });
+    }, [isWheelchair]);
     const onDigitsOnlyChange = (raw: string, setter: (v: string) => void) => setter(raw.replace(/\D/g, ''));
 
     // Sync draft to parent
     useEffect(() => {
         onDraftChange?.({ section, row, seat });
     }, [section, row, seat, onDraftChange]);
+
+    // Sync cleared draft back to local state (e.g. after successful seat arrival)
+    useEffect(() => {
+        if (!initialDraft.section && !initialDraft.row && !initialDraft.seat) {
+            clearFormFields();
+        }
+    }, [initialDraft, clearFormFields]);
 
     // Dismiss route when form changes and no longer matches
     useEffect(() => {
@@ -245,7 +262,7 @@ const SeatNavigateWidget: React.FC = () => {
         />
     );
 
-    if (appUI.seatArrivalCelebrationVisible) return null;
+    if (appUI.seatArrivalCelebrationVisible || appUI.poiArrivalVisible) return null;
     if (nav.restroomWidgetOpen) return null;
     if (nav.quietZoneWidgetOpen) return null;
     if (appUI.seatStreamOverlayActive) return null;

@@ -1,6 +1,8 @@
 import React from 'react';
 import ExitsWidget from './widgets/ExitsWidget';
 import RestroomWidget from './widgets/RestroomWidget';
+import MapMarkerPoiSheet from './widgets/MapMarkerPoiSheet';
+import MapMarkerDirectionsPanel from './widgets/MapMarkerDirectionsPanel';
 import QuietZoneWidget from './widgets/QuietZoneWidget';
 import SeatNavigateWidget from './widgets/SeatNavigateWidget';
 import CameraPathfindingWidget from './widgets/CameraPathfindingWidget';
@@ -12,6 +14,8 @@ const SharedWidgetLayer: React.FC = () => {
         <>
             <ExitsWidget />
             <RestroomWidget />
+            <MapMarkerPoiSheet />
+            <MapMarkerDirectionsPanel />
             <QuietZoneWidget />
             <SeatNavigateWidget />
             <CameraPathfindingWidget />

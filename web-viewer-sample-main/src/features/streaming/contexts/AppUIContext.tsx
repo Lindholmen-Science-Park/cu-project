@@ -31,6 +31,13 @@ export interface AppUIContextType {
     seatRouteCuPortalEl: HTMLElement | null;
     closeSeatPanel: () => void;
     dismissArrivalCelebration: () => void;
+    // POI arrival (restroom/quiet zone) — top bar without celebration image
+    poiArrivalVisible: boolean;
+    setPoiArrivalVisible: React.Dispatch<React.SetStateAction<boolean>>;
+    poiArrivalTimerRef: React.MutableRefObject<number | null>;
+    poiArrivalLabel: string | null;
+    setPoiArrivalLabel: React.Dispatch<React.SetStateAction<string | null>>;
+    dismissPoiArrival: () => void;
     handleSearchChipNavigate: (intent: 'seat' | 'restroom' | 'quiet') => void;
 }
 
@@ -66,11 +73,12 @@ export function AppUIProvider({ isViewer, children }: {
         !!nav.activeSeatRouteId &&
         !nav.activeSeatRouteId.includes(':');
 
+    /** Active route to POI — stream play/stop overlay (hidden during map-marker route preview before Start navigation). */
     const restroomStreamOverlayActive =
         !isViewer &&
         stream.streamReady &&
-        nav.restroomWidgetOpen &&
-        !!nav.activeRestroomRouteId;
+        !!nav.activeRestroomRouteId &&
+        !(nav.mapMarkerDirectionsPreview != null && !nav.movingToRestroomId);
 
     const quietStreamOverlayActive =
         !isViewer &&
@@ -99,6 +107,20 @@ export function AppUIProvider({ isViewer, children }: {
         if (seatArrivalCelebrationTimerRef.current) {
             window.clearTimeout(seatArrivalCelebrationTimerRef.current);
             seatArrivalCelebrationTimerRef.current = null;
+        }
+    }, []);
+
+    // POI arrival state (restroom / quiet zone)
+    const [poiArrivalVisible, setPoiArrivalVisible] = useState(false);
+    const poiArrivalTimerRef = useRef<number | null>(null);
+    const [poiArrivalLabel, setPoiArrivalLabel] = useState<string | null>(null);
+
+    const dismissPoiArrival = useCallback(() => {
+        setPoiArrivalVisible(false);
+        setPoiArrivalLabel(null);
+        if (poiArrivalTimerRef.current) {
+            window.clearTimeout(poiArrivalTimerRef.current);
+            poiArrivalTimerRef.current = null;
         }
     }, []);
 
@@ -146,8 +168,13 @@ export function AppUIProvider({ isViewer, children }: {
     }, [nav.movingToSeatId]);
 
     useEffect(() => {
+        if (!poiArrivalVisible) setPoiArrivalLabel(null);
+    }, [poiArrivalVisible]);
+
+    useEffect(() => {
         return () => {
             if (seatArrivalCelebrationTimerRef.current) window.clearTimeout(seatArrivalCelebrationTimerRef.current);
+            if (poiArrivalTimerRef.current) window.clearTimeout(poiArrivalTimerRef.current);
         };
     }, []);
 
@@ -166,6 +193,8 @@ export function AppUIProvider({ isViewer, children }: {
         seatStreamOverlayActive, restroomStreamOverlayActive, quietStreamOverlayActive, streamNavOverlayActive,
         seatRouteCuPortalEl,
         closeSeatPanel, dismissArrivalCelebration,
+        poiArrivalVisible, setPoiArrivalVisible, poiArrivalTimerRef,
+        poiArrivalLabel, setPoiArrivalLabel, dismissPoiArrival,
         handleSearchChipNavigate,
     }), [
         isViewer,
@@ -177,6 +206,7 @@ export function AppUIProvider({ isViewer, children }: {
         seatStreamOverlayActive, restroomStreamOverlayActive, quietStreamOverlayActive, streamNavOverlayActive,
         seatRouteCuPortalEl,
         closeSeatPanel, dismissArrivalCelebration,
+        poiArrivalVisible, poiArrivalLabel, dismissPoiArrival,
         handleSearchChipNavigate,
     ]);
 

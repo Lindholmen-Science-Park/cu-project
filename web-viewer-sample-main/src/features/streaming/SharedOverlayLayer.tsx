@@ -10,8 +10,6 @@ import SpatialSoundOverlay from './overlays/spatialSound/SpatialSoundOverlay';
 import VideoBookOverlay from '../cu/videobook/VideoBookOverlay';
 import TriggerZoneToast from './components/TriggerZoneToast';
 import SceneLoadingOverlay from './components/SceneLoadingOverlay';
-import BirdEyeRouteOverlay from './overlays/birdEyeRoute/BirdEyeRouteOverlay';
-
 interface SharedOverlayLayerProps {
     viewTransitionOverlay: ReactElement | null;
 }
@@ -20,15 +18,13 @@ const SharedOverlayLayer: React.FC<SharedOverlayLayerProps> = ({ viewTransitionO
     const stream = useStream();
     const appUI = useAppUI();
 
-    if (appUI.seatArrivalCelebrationVisible) return null;
+    if (appUI.seatArrivalCelebrationVisible || appUI.poiArrivalVisible) return null;
 
     return (
         <>
             <WeatherOverlay />
 
             <InteractionBoxesOverlay />
-
-            <BirdEyeRouteOverlay />
 
             <NpcBubbleOverlay />
 

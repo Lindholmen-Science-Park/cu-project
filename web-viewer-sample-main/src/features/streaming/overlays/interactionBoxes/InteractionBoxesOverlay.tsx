@@ -2,9 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next';
 import './InteractionBoxesOverlay.css';
 import '../../DarkMode.css';
-import { useAppUI, useChat, useControl, useEnvironment, useStream } from '../../contexts';
-import { sendMessage } from '../../messaging';
-import { beginViewTransition } from '../../viewTransition';
+import { useAppUI, useChat, useControl, useEnvironment, useNavigation, useStream } from '../../contexts';
+import type { MapMarkerSheetData } from '../../hooks/navigationHandlers/useMapMarkerPoiNavigation';
 import interactivePointerSvg from './interactive-pointer.svg';
 import imageAvatarSvg from './image-avatar.svg';
 import userLocationSvg from '../../../cu/figma-export-icons/userLocation.svg';
@@ -61,6 +60,7 @@ type CardData = {
   onAction?: (action: string, payload: Record<string, any>) => void;
   onSpeak?: () => void;
   ttsPlaying?: boolean;
+  mapMarkerPayload?: MapMarkerSheetData;
 };
 
 function InteractionBubbleSpeakerIcon() {
@@ -161,35 +161,6 @@ const STYLE_RENDERERS: Record<string, (c: CardData) => JSX.Element> = {
       <img className="ibox-interactive-pointer-icon" src={interactivePointerSvg} alt="" draggable={false} />
     </div>
   ),
-  mapMarker: (c) => {
-    const iconSrc = markerImages[c.ui?.icon] || '';
-    const spawnPoint = c.ui?.spawnPoint || '';
-    return (
-      <div
-        key={c.key}
-        className="ibox-map-marker"
-        style={{ left: c.x, top: c.y }}
-        onClick={() => {
-          if (spawnPoint) {
-            beginViewTransition({
-              target: 'firstPerson',
-              message: `Teleporting to ${c.title}\u2026`,
-              onFadeOutComplete: () => {
-                sendMessage('teleportToSpawnpoint', {
-                  spawnpointName: spawnPoint,
-                  viewType: 'firstPerson',
-                });
-              },
-            });
-            c.onTeleport?.();
-          }
-        }}
-      >
-        {iconSrc && <img className="ibox-map-marker-icon" src={iconSrc} alt={c.title} />}
-        <span className="ibox-map-marker-label">{c.title}</span>
-      </div>
-    );
-  },
   videoTrigger: (c) => {
     const action = c.ui?.action || 'video.open';
     const payload = c.ui?.actionPayload || {};
@@ -215,6 +186,45 @@ const STYLE_RENDERERS: Record<string, (c: CardData) => JSX.Element> = {
 
 const AUTOMOVE_BOTTOM_EXCLUSION_PX = 220;
 
+function MapMarkerPin({
+  c,
+  onOpen,
+  selectedMapMarkerId,
+}: {
+  c: CardData;
+  onOpen: (p: MapMarkerSheetData) => void;
+  selectedMapMarkerId: string | null;
+}) {
+  const iconSrc = markerImages[c.ui?.icon] || '';
+  const payload = c.mapMarkerPayload;
+  const findSeat = c.ui?.markerVariant === 'findSeat';
+  const sheetSelected =
+    findSeat && payload && selectedMapMarkerId != null && selectedMapMarkerId === payload.id;
+  return (
+    <div
+      className={`ibox-map-marker${findSeat ? ' ibox-map-marker--find-seat' : ''}${
+        sheetSelected ? ' ibox-map-marker--find-seat-selected' : ''
+      }`}
+      style={{ left: c.x, top: c.y }}
+      role="button"
+      tabIndex={0}
+      aria-pressed={findSeat ? sheetSelected : undefined}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          if (payload && (payload.primPath || payload.spawnPoint)) onOpen(payload);
+        }
+      }}
+      onClick={() => {
+        if (payload?.primPath || payload?.spawnPoint) onOpen(payload);
+      }}
+    >
+      {iconSrc ? <img className="ibox-map-marker-icon" src={iconSrc} alt={c.title} /> : null}
+      <span className="ibox-map-marker-label">{c.title}</span>
+    </div>
+  );
+}
+
 export type InteractionBoxesOverlayProps = { videoElementId?: string };
 
 export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = ({
@@ -223,6 +233,7 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
   const stream = useStream();
   const ctrl = useControl();
   const env = useEnvironment();
+  const nav = useNavigation();
   const chat = useChat();
   const appUI = useAppUI();
 
@@ -235,9 +246,6 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
     [env.currentCamera, ctrl.avatarChatOpen],
   );
   const autoMoveActive = appUI.streamNavOverlayActive;
-  const onMapMarkerTeleport = useCallback(() => {
-    env.setCurrentCamera('first_person');
-  }, [env]);
   const onAction = useCallback(
     (action: string, payload: Record<string, any>) => {
       chat.interactionActions.dispatch('overlay', action, payload);
@@ -384,6 +392,16 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
         const severity = (ui.severity || 'info') as string;
         const style = (ui.style || 'infoCard') as string;
         const localTitle = resolveLocalized(ui, 'title') || it.id;
+        const mapMarkerPayload: MapMarkerSheetData | undefined =
+          style === 'mapMarker'
+            ? {
+                id: it.id,
+                title: localTitle,
+                spawnPoint: String(ui.spawnPoint || ''),
+                primPath: String(it.path || ''),
+                isAccessible: ui.is_accessible === true || ui.is_accessible === 'true',
+              }
+            : undefined;
         return {
           key: it.id,
           x,
@@ -395,7 +413,7 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
           severity,
           style,
           ui,
-          onTeleport: style === 'mapMarker' ? onMapMarkerTeleport : undefined,
+          mapMarkerPayload,
           onAction,
           onSpeak: style === 'speechBubbleBottom' ? () => handleSpeakToggle(it.id, localTitle) : undefined,
           ttsPlaying: style === 'speechBubbleBottom' ? ttsPlayingCardKey === it.id : false,
@@ -406,13 +424,23 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
         if (card.style === 'speechBubbleBottom') return true;
         return card.y < window.innerHeight - AUTOMOVE_BOTTOM_EXCLUSION_PX;
       });
-  }, [update, contentRect, hiddenStyles, autoMoveActive, onMapMarkerTeleport, onAction, handleSpeakToggle, ttsPlayingCardKey, resolveLocalized]);
+  }, [update, contentRect, hiddenStyles, autoMoveActive, onAction, handleSpeakToggle, ttsPlayingCardKey, resolveLocalized]);
 
   if (!update || !update.viewport) return null;
 
   return (
     <div ref={rootRef} className={`ibox-overlay-root${autoMoveActive ? ' ibox-overlay-root--automove' : ''}`}>
       {cards.map((c) => {
+        if (c.style === 'mapMarker') {
+          return (
+            <MapMarkerPin
+              key={c.key}
+              c={c}
+              onOpen={nav.openMapMarkerSheet}
+              selectedMapMarkerId={nav.mapMarkerSheet?.id ?? null}
+            />
+          );
+        }
         const renderer = STYLE_RENDERERS[c.style] || STYLE_RENDERERS.infoCard;
         return renderer(c);
       })}

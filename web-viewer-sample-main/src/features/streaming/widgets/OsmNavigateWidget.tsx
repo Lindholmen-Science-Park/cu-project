@@ -49,7 +49,7 @@ const OsmNavigateWidget: React.FC = () => {
         return () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp); };
     }, [dragging]);
 
-    if (appUI.seatArrivalCelebrationVisible) return null;
+    if (appUI.seatArrivalCelebrationVisible || appUI.poiArrivalVisible) return null;
     if (!nav.osmNavigateOpen) return null;
 
     const onHeaderPointerDown = (e: React.PointerEvent) => {
