@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { sendMessage } from '../../streaming/messaging';
 import type { VideoBookEntry } from './VideoBookOverlay';
 import PanelCloseButton from '../../cu/controls/PanelCloseButton';
@@ -34,6 +35,10 @@ function resolveVideoSource(source: string): string {
 interface VideoBookPlayerProps {
     entry: VideoBookEntry;
     startAtSeconds: number;
+    /** Initial value from menu: Autoplay = full video; chapter pick = stop at chapter boundaries. Toggled in-player when `allowFullVideoModeToggle` is true. */
+    fullVideoAutoplay?: boolean;
+    /** When false (chapter button entry), full-video autoplay cannot be enabled in the player. Pass `fullVideoAutoplay` from the overlay. */
+    allowFullVideoModeToggle?: boolean;
     onBack: () => void;
     onClose: () => void;
 }
@@ -45,7 +50,15 @@ function formatTime(seconds: number): string {
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}:${String(f).padStart(2, '0')}`;
 }
 
-const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({ entry, startAtSeconds, onBack, onClose }) => {
+const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
+    entry,
+    startAtSeconds,
+    fullVideoAutoplay: initialFullVideoAutoplay = false,
+    allowFullVideoModeToggle = true,
+    onBack,
+    onClose,
+}) => {
+    const { t } = useTranslation();
     const videoRef = useRef<HTMLVideoElement>(null);
     const controlsTimerRef = useRef<number | null>(null);
     const seekBarRef = useRef<HTMLDivElement>(null);
@@ -56,14 +69,16 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({ entry, startAtSeconds
     const [currentTime, setCurrentTime] = useState(0);
     const [duration, setDuration] = useState(0);
     const [showControls, setShowControls] = useState(true);
-    const [autoplay, setAutoplay] = useState(false);
-    const autoplayRef = useRef(false);
+    /** Same behavior as menu Autoplay: on = play through full video without stopping at chapters; off = stop at chapter end. */
+    const [fullVideoMode, setFullVideoMode] = useState(initialFullVideoAutoplay);
     const [captionsOn, setCaptionsOn] = useState(false);
     const [isSeeking, setIsSeeking] = useState(false);
 
     const hasCaptions = !!entry.captionsUrl;
 
-    useEffect(() => { autoplayRef.current = autoplay; }, [autoplay]);
+    useEffect(() => {
+        if (!allowFullVideoModeToggle) setFullVideoMode(false);
+    }, [allowFullVideoModeToggle]);
 
     useEffect(() => {
         sendMessage('movementInputControl', { enabled: false });
@@ -139,9 +154,10 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({ entry, startAtSeconds
         seekTo(chapters[target].timestampSeconds);
     }, [entry.chapters, activeChapterIndex, seekTo]);
 
-    const toggleAutoplay = useCallback(() => {
-        setAutoplay((prev) => !prev);
-    }, []);
+    const toggleFullVideoAutoplay = useCallback(() => {
+        if (!allowFullVideoModeToggle) return;
+        setFullVideoMode((prev) => !prev);
+    }, [allowFullVideoModeToggle]);
 
     const toggleCaptions = useCallback(() => {
         const video = videoRef.current;
@@ -155,8 +171,26 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({ entry, startAtSeconds
     const handleTimeUpdate = useCallback(() => {
         if (isSeeking) return;
         const video = videoRef.current;
-        if (video) setCurrentTime(video.currentTime);
-    }, [isSeeking]);
+        if (!video) return;
+        let t = video.currentTime;
+
+        // Chapter mode: stop at the end of the current chapter
+        if (!fullVideoMode && duration > 0 && entry.chapters.length > 0) {
+            let idx = 0;
+            for (let i = 0; i < entry.chapters.length; i++) {
+                if (t >= entry.chapters[i].timestampSeconds) idx = i;
+            }
+            const next = entry.chapters[idx + 1];
+            const segmentEnd = next != null ? next.timestampSeconds : duration;
+            if (t >= segmentEnd - 0.05) {
+                t = segmentEnd;
+                video.currentTime = t;
+                video.pause();
+            }
+        }
+
+        setCurrentTime(t);
+    }, [isSeeking, fullVideoMode, duration, entry.chapters]);
 
     const handleLoadedMetadata = useCallback(() => {
         const video = videoRef.current;
@@ -164,14 +198,6 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({ entry, startAtSeconds
     }, []);
 
     const handleVideoEnded = useCallback(() => {
-        if (autoplayRef.current) {
-            const video = videoRef.current;
-            if (video) {
-                video.currentTime = 0;
-                video.play().catch(() => {});
-            }
-            return;
-        }
         setIsPlaying(false);
         setShowControls(true);
     }, []);
@@ -294,10 +320,11 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({ entry, startAtSeconds
                 <div className="vbp-transport">
                     <button
                         type="button"
-                        className={`vbp-ctrl-btn vbp-ctrl-btn--autoplay${autoplay ? ' vbp-ctrl-btn--active' : ''}`}
-                        onClick={toggleAutoplay}
-                        aria-label={autoplay ? 'Disable autoplay' : 'Enable autoplay'}
-                        title="Autoplay"
+                        className={`vbp-ctrl-btn vbp-ctrl-btn--autoplay${fullVideoMode ? ' vbp-ctrl-btn--active' : ''}${!allowFullVideoModeToggle ? ' vbp-ctrl-btn--disabled' : ''}`}
+                        onClick={toggleFullVideoAutoplay}
+                        aria-label={fullVideoMode ? t('videobook.autoplayDisable') : t('videobook.autoplayEnable')}
+                        title={t('videobook.autoplay')}
+                        disabled={!allowFullVideoModeToggle}
                     >
                         <img src={arrowClockwiseSvg} alt="" width="20" height="20" draggable={false} aria-hidden />
                     </button>

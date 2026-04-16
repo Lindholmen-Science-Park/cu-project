@@ -280,6 +280,12 @@
     filter: none;
 }
 
+.vbp-ctrl-btn--autoplay.vbp-ctrl-btn--disabled {
+    opacity: 0.35;
+    cursor: default;
+    pointer-events: none;
+}
+
 .vbp-ctrl-btn--cc {
     width: 40px;
     height: 40px;
