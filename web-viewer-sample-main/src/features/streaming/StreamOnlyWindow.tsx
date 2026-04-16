@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: LicenseRef-NvidiaProprietary
  */
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import type { AppMode } from '../../context/AppModeContext';
 import { useTranslation } from 'react-i18next';
 
 import AppStream from './AppStream';
@@ -96,6 +97,8 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
 const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) => {
     const { t } = useTranslation();
     const { mode: appMode } = useAppMode();
+    const appModeRef = useRef<AppMode>(appMode);
+    appModeRef.current = appMode;
 
     const stream = useStream();
     const env = useEnvironment();
@@ -199,6 +202,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
 
     // Kit → React event handler bridge
     const events = useCustomEventHandler({
+        appModeRef,
         setNavmeshActive: nav.setNavmeshActive,
         setActiveSpotRouteId: nav.setActiveSpotRouteId,
         setMovingToSpotId: nav.setMovingToSpotId,
