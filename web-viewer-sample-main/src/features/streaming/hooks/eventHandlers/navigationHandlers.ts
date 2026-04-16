@@ -310,16 +310,18 @@ function handleAutoMoveStatus(event: any, s: EventStateSetters): void {
 
     // Restroom auto-move
     if (rid === 'restroom_nav') {
+        const arrivedRestroomName = reason === 'arrived' ? (s.lastRestroomDisplayNameRef.current ?? 'restroom') : null;
+        if (reason === 'arrived') {
+            s.lastRestroomDisplayNameRef.current = null;
+            s.lastRestroomPrimPathRef.current = null;
+            schedulePoiArrival(s, arrivedRestroomName!);
+        }
         s.setMovingToRestroomId((prev) => {
             if (!prev) return prev;
             if (reason === 'arrived') {
                 try { sendMessage('navmeshRouteStop', { routeId: 'restroom_nav' }); } catch {}
-                const displayName = s.lastRestroomDisplayNameRef.current ?? 'restroom';
                 s.setActiveRestroomRouteId(null);
-                s.lastRestroomPrimPathRef.current = null;
-                s.lastRestroomDisplayNameRef.current = null;
                 s.setRestroomWidgetOpen(false);
-                schedulePoiArrival(s, displayName);
             } else {
                 const primPath = s.lastRestroomPrimPathRef.current;
                 if (primPath) {
@@ -344,16 +346,18 @@ function handleAutoMoveStatus(event: any, s: EventStateSetters): void {
 
     // Quiet zone auto-move
     if (rid === 'quiet_zone_nav') {
+        const arrivedQuietZoneName = reason === 'arrived' ? (s.lastQuietZoneDisplayNameRef.current ?? 'quiet zone') : null;
+        if (reason === 'arrived') {
+            s.lastQuietZoneDisplayNameRef.current = null;
+            s.lastQuietZonePrimPathRef.current = null;
+            schedulePoiArrival(s, arrivedQuietZoneName!);
+        }
         s.setMovingToQuietZoneId((prev) => {
             if (!prev) return prev;
             if (reason === 'arrived') {
                 try { sendMessage('navmeshRouteStop', { routeId: 'quiet_zone_nav' }); } catch {}
-                const displayName = s.lastQuietZoneDisplayNameRef.current ?? 'quiet zone';
                 s.setActiveQuietZoneRouteId(null);
-                s.lastQuietZonePrimPathRef.current = null;
-                s.lastQuietZoneDisplayNameRef.current = null;
                 s.setQuietZoneWidgetOpen(false);
-                schedulePoiArrival(s, displayName);
             } else {
                 const primPath = s.lastQuietZonePrimPathRef.current;
                 if (primPath) {
@@ -449,10 +453,10 @@ function handleRouteArrival(event: any, s: EventStateSetters): void {
     // then scheduleSeatArrivalCelebration-style helper — see .cursor/rules/topics/seat-navigation.mdc.
     if (rid === 'restroom_nav') {
         const displayName = s.lastRestroomDisplayNameRef.current ?? 'restroom';
+        s.lastRestroomDisplayNameRef.current = null;
+        s.lastRestroomPrimPathRef.current = null;
         s.setActiveRestroomRouteId(null);
         s.setMovingToRestroomId(null);
-        s.lastRestroomPrimPathRef.current = null;
-        s.lastRestroomDisplayNameRef.current = null;
         s.setRestroomWidgetOpen(false);
         schedulePoiArrival(s, displayName);
         s.setRouteMeasureByRouteId((prev) => { const next = { ...prev }; delete next['restroom_nav']; return next; });
@@ -461,10 +465,10 @@ function handleRouteArrival(event: any, s: EventStateSetters): void {
 
     if (rid === 'quiet_zone_nav') {
         const displayName = s.lastQuietZoneDisplayNameRef.current ?? 'quiet zone';
+        s.lastQuietZoneDisplayNameRef.current = null;
+        s.lastQuietZonePrimPathRef.current = null;
         s.setActiveQuietZoneRouteId(null);
         s.setMovingToQuietZoneId(null);
-        s.lastQuietZonePrimPathRef.current = null;
-        s.lastQuietZoneDisplayNameRef.current = null;
         s.setQuietZoneWidgetOpen(false);
         schedulePoiArrival(s, displayName);
         s.setRouteMeasureByRouteId((prev) => { const next = { ...prev }; delete next['quiet_zone_nav']; return next; });

@@ -72,7 +72,7 @@ export function schedulePoiArrival(
     label: string,
     durationMs = 5000,
 ): void {
-    if (ctx.poiArrivalTimerRef.current) window.clearTimeout(ctx.poiArrivalTimerRef.current);
+    if (ctx.poiArrivalTimerRef.current) return;
     ctx.setPoiArrivalLabel(label);
     ctx.setPoiArrivalVisible(true);
     ctx.poiArrivalTimerRef.current = window.setTimeout(() => {
