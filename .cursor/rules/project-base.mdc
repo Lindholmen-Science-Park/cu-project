@@ -105,7 +105,25 @@ Frontend connects via `AppStream.tsx`; config in `web-viewer-sample-main/src/con
 
 **Hot-reload**: Both sides hot-reload on file save. Kit reloads Python extensions automatically; Vite hot-reloads the frontend. Do **not** suggest restarting the app after code changes — only restart if changing `.kit` profile settings or debugging startup issues.
 
-**Kit Python packages**: Kit bundles many Python packages (numpy, PIL/Pillow, scipy, etc.) in its own environment. Never suggest `pip install` for these — they are already available at runtime.
+**Kit Python packages**: Kit bundles many Python packages (numpy, PIL/Pillow, scipy, etc.) in its own environment. Never suggest `pip install` for these -- they are already available at runtime.
+
+---
+
+## Git Safety
+
+**Never** perform destructive or state-changing git operations automatically. The following require **explicit user request** before executing:
+
+- `git commit` / `git commit --amend`
+- `git push` / `git push --force`
+- `git reset` (any mode)
+- `git rebase`
+- `git merge`
+- `git checkout` / `git switch` (changing branches)
+- `git stash drop` / `git stash pop`
+- `git tag` (creating/deleting)
+- `git config` (never modify)
+
+**Allowed without asking**: read-only commands used as investigation tools -- `git status`, `git diff`, `git log`, `git show`, `git branch` (list only), `git stash list`. Use these freely to understand the current state, track changes, and inform decisions.
 
 ---
 
