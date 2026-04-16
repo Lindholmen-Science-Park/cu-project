@@ -89,7 +89,7 @@ Thin `omni.ext.IExt` subclass. Subscribes to `ai.agent.request`, `avatarPrim.hid
 
 #### Player geolocation enrichment
 
-On each `ai.agent.request`, `_on_request()` resolves the player's current WGS84 position (main thread — safe for USD queries) via `PlayerLocationService.get_player_geo_position()`. The lat/lon values are logged to the Kit terminal. This is preparation for adding `latitude` / `longitude` fields to the external API payload when the API team confirms the schema — the conversion pipeline is in place, just not yet wired into the HTTP body.
+On each `ai.agent.request`, `_on_request()` resolves the player's current WGS84 position (main thread — safe for USD queries) via `PlayerLocationService.get_player_geo_position()`. The lat/lon values (rounded to 6 decimal places, ~11 cm precision) are logged to the Kit terminal and passed through `AgentService` → `APIClient` into the HTTP payload as `latitude` / `longitude` fields. When the geo service or player position is unavailable, the fields are simply omitted from the payload.
 
 ### `agent_service.py` — Orchestrator
 
@@ -105,7 +105,7 @@ On each `ai.agent.request`, `_on_request()` resolves the player's current WGS84 
 - Endpoint, credentials, timeout configured via environment variables
 - HTTP Basic Auth (`Authorization: Basic base64(user:pass)`)
 - Sends `{"prompt": "...", "session_id": "...", "language": "en"|"sv"}` (all three fields required by the API)
-- **Planned**: `latitude` and `longitude` fields (WGS84, 6 decimal places) — resolved in `extension.py` via `PlayerLocationService.get_player_geo_position()`, currently logged only, not yet added to the HTTP body
+- Optionally includes `latitude` and `longitude` (WGS84, 6 decimal places) when the player's geo position is available — resolved in `extension.py` via `PlayerLocationService.get_player_geo_position()`
 - `close_session(session_id)` sends `{"action": "close_session", "session_id": "..."}` (best-effort, errors swallowed)
 - Raises `APIError(message, error_type, cause)` for all failure modes
 - `error_type` values: `offline`, `http_error`, `connection_error`, `timeout`, `parse_error`

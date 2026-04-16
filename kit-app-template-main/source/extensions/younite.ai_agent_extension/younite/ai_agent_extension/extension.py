@@ -55,7 +55,7 @@ class AiAgentExtension(omni.ext.IExt):
 
                 if self._svc and text:
                     try:
-                        self._svc.process_request(text, avatar_id, language=language)
+                        self._svc.process_request(text, avatar_id, language=language, latitude=lat, longitude=lon)
                     except Exception as exc:
                         print(f"[ai_agent] process_request failed: {exc}")
 

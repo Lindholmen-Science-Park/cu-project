@@ -58,7 +58,15 @@ class APIClient:
     def is_configured(self) -> bool:
         return self._configured
 
-    def send_message(self, text: str, session_id: str, avatar_id: str, language: str = "en") -> AgentResponse:
+    def send_message(
+        self,
+        text: str,
+        session_id: str,
+        avatar_id: str,
+        language: str = "en",
+        latitude: Optional[float] = None,
+        longitude: Optional[float] = None,
+    ) -> AgentResponse:
         """Send a user message and return the parsed ``AgentResponse``.
 
         ``session_id`` and ``language`` are required by the API.
@@ -71,7 +79,7 @@ class APIClient:
                 "I'm currently offline. Please try again later.",
                 error_type="offline",
             )
-        return self._call_api(text, session_id, avatar_id, language)
+        return self._call_api(text, session_id, avatar_id, language, latitude, longitude)
 
     def close_session(self, session_id: str) -> None:
         """Tell the API to close a session. Best-effort, errors are swallowed."""
@@ -99,12 +107,23 @@ class APIClient:
         encoded = base64.b64encode(credentials.encode("utf-8")).decode("ascii")
         return f"Basic {encoded}"
 
-    def _call_api(self, text: str, session_id: str, avatar_id: str, language: str) -> AgentResponse:
+    def _call_api(
+        self,
+        text: str,
+        session_id: str,
+        avatar_id: str,
+        language: str,
+        latitude: Optional[float] = None,
+        longitude: Optional[float] = None,
+    ) -> AgentResponse:
         payload: dict = {
             "prompt": text,
             "session_id": session_id,
             "language": language,
         }
+        if latitude is not None and longitude is not None:
+            payload["latitude"] = latitude
+            payload["longitude"] = longitude
         body = json.dumps(payload).encode("utf-8")
 
         print(f"[ai_agent] POST {self._api_url}")
