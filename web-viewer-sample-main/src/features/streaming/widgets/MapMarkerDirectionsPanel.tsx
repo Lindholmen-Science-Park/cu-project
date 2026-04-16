@@ -111,36 +111,57 @@ const MapMarkerDirectionsPanel: React.FC = () => {
 
                 <div className="map-marker-directions__card">
                     <div className="map-marker-directions__tabs">
-                        <button
-                            type="button"
-                            className={`map-marker-directions__tab${travelMode === 'foot' ? ' map-marker-directions__tab--active' : ''}`}
-                            onClick={() => setTravelMode('foot')}
-                        >
-                            <img src={personWalkUrl} alt="" width={20} height={20} draggable={false} />
-                            <span>{t('search.directionsByFoot')}</span>
-                        </button>
-                        <button
-                            type="button"
-                            className={`map-marker-directions__tab${travelMode === 'wheelchair' ? ' map-marker-directions__tab--active' : ''}`}
-                            onClick={() => setTravelMode('wheelchair')}
-                        >
-                            <img src={wheelchairUrl} alt="" width={20} height={20} draggable={false} />
-                            <span>{t('search.directionsWheelchair')}</span>
-                        </button>
+                        <div className="map-marker-directions__tabs-travel">
+                            <button
+                                type="button"
+                                className={`map-marker-directions__tab${travelMode === 'foot' ? ' map-marker-directions__tab--active' : ''}`}
+                                onClick={() => setTravelMode('foot')}
+                            >
+                                <img src={personWalkUrl} alt="" width={20} height={20} draggable={false} />
+                                <span>{t('search.directionsByFoot')}</span>
+                            </button>
+                            <button
+                                type="button"
+                                className={`map-marker-directions__tab${travelMode === 'wheelchair' ? ' map-marker-directions__tab--active' : ''}`}
+                                onClick={() => setTravelMode('wheelchair')}
+                            >
+                                <img src={wheelchairUrl} alt="" width={20} height={20} draggable={false} />
+                                <span>{t('search.directionsWheelchair')}</span>
+                            </button>
+                        </div>
                         <button
                             type="button"
                             className="map-marker-directions__tab map-marker-directions__tab--settings"
                             aria-label={t('search.directionsSettings')}
                         >
-                            <img src={gearUrl} alt="" width={20} height={20} draggable={false} />
+                            <img src={gearUrl} alt="" width={16} height={16} draggable={false} />
                         </button>
                     </div>
 
                     <div className="map-marker-directions__route-block">
                         <div className="map-marker-directions__route-col" aria-hidden>
-                            <img src={topIcon} alt="" width={22} height={22} draggable={false} />
-                            <div className="map-marker-directions__route-line" />
-                            <img src={bottomIcon} alt="" width={22} height={22} draggable={false} />
+                            <img
+                                className="map-marker-directions__route-icon"
+                                src={topIcon}
+                                alt=""
+                                width={22}
+                                height={22}
+                                draggable={false}
+                            />
+                            <div className="map-marker-directions__route-dots">
+                                <span className="map-marker-directions__route-dot" />
+                                <span className="map-marker-directions__route-dot" />
+                                <span className="map-marker-directions__route-dot" />
+                                <span className="map-marker-directions__route-dot" />
+                            </div>
+                            <img
+                                className="map-marker-directions__route-icon"
+                                src={bottomIcon}
+                                alt=""
+                                width={22}
+                                height={22}
+                                draggable={false}
+                            />
                         </div>
                         <div className="map-marker-directions__route-inputs">
                             <div className="map-marker-directions__route-inputs-inner">
@@ -158,13 +179,18 @@ const MapMarkerDirectionsPanel: React.FC = () => {
                             onClick={toggleSwap}
                             aria-label={t('search.directionsSwapStartEnd')}
                         >
-                            <img src={swapVertUrl} alt="" width={24} height={24} draggable={false} />
+                            <img
+                                src={swapVertUrl}
+                                alt=""
+                                className="map-marker-directions__swap-icon"
+                                draggable={false}
+                            />
                         </button>
                     </div>
 
                     <button type="button" className="map-marker-directions__start-btn" onClick={onStartNavigation}>
                         <img src={navigationUrl} alt="" width={22} height={22} draggable={false} />
-                        {t('search.directionsStartNavigation')}
+                        <span className="map-marker-directions__start-btn-label">{t('search.directionsStartNavigation')}</span>
                     </button>
                 </div>
             </div>

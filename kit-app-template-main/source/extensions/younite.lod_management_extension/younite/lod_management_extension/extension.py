@@ -19,6 +19,7 @@ _LOD_SETTING = "/younite/stadium/currentLod"
 
 _AUTO_LOD_ENABLED = True
 _VIEW_TYPE_SETTING = "/younite/camera/viewType"
+_HYDRA_SETTLE_FRAMES_AFTER_LOAD = 4
 
 _VIEW_TO_LOD = {
     "birdEye": _LOD_LIGHT,
@@ -207,6 +208,9 @@ class LodManagementExtension(omni.ext.IExt):
             await app.next_update_async()
 
             stage.Load(sdf_path)
+
+            for _ in range(_HYDRA_SETTLE_FRAMES_AFTER_LOAD):
+                await app.next_update_async()
 
             self._current_lod = target
             self._publish_current_lod(target)

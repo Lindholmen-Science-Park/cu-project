@@ -113,22 +113,26 @@ Key constants in the script:
 
 | File | Role |
 |------|------|
-| `useEnvironmentHandlers.ts` | `applySeason` wraps the season change in `beginViewTransition` and sends `seasonChangeRequest` once the screen is fully black |
+| `useEnvironmentHandlers.ts` | `applySeason` wraps the season change in `beginViewTransition` and sends `seasonChangeRequest` once the screen is fully black. `applyWeather` wraps weather preset changes the same way (500ms timer-based fade-in). Both `setWeather` and `setSeason` state updates fire inside `onFadeOutComplete` so the UI doesn't change during fade-out. |
 | `worldStateHandlers.ts` | Handles `seasonChangeStarted` (no-op) and `seasonChangeCompleted` (triggers `notifyViewTransitionKitReady` to fade back in); also handles `season` key from `worldStateSync` for reconnect state restore |
-| `WeatherSeasonPicker.tsx` | Season button row, calls `applySeason(s)` |
+| `WeatherSeasonPicker.tsx` | CU season/weather button row, calls `applySeason(s)` / `applyWeather(w)` (currently hidden behind `SHOW_WEATHER_SEASON_PICKER = false`) |
+| `DevWeatherSeasonPicker.tsx` | Dev-mode weather & season picker widget (toggle via Scene submenu in hamburger menu) |
+| `DevWeatherSeasonPicker.css` | Dark-themed styles matching dev UI aesthetic |
 
 ### Loading screen
 
-The season change uses the **shared `ViewTransitionOverlay`** — the same fade-in/fade-out mechanism used by seat teleportation, POI teleport, and view switches.
+Both season and weather changes use the **shared `ViewTransitionOverlay`** — the same fade-in/fade-out mechanism used by seat teleportation, POI teleport, and view switches.
 
-The label is localized via `loading.changingSeason`:
+Season changes use a Kit-dispatched `seasonChangeCompleted` event to trigger fade-in (after `_SETTLE_FRAMES`). Weather changes use a frontend-only 500ms `setTimeout` → `notifyViewTransitionKitReady()` since the preset application is synchronous.
 
-| Language | Key | Value |
-|----------|-----|-------|
-| English | `loading.changingSeason` | Changing season… |
-| Swedish | `loading.changingSeason` | Byter årstid… |
-| French | `loading.changingSeason` | Changement de saison… |
-| Spanish | `loading.changingSeason` | Cambiando de estación… |
+Localized labels:
+
+| Language | `loading.changingSeason` | `loading.changingWeather` |
+|----------|--------------------------|---------------------------|
+| English | Changing season… | Changing weather… |
+| Swedish | Byter årstid… | Byter väder… |
+| French | Changement de saison… | Changement de météo… |
+| Spanish | Cambiando de estación… | Cambiando el clima… |
 
 ### WorldStateSyncService
 
@@ -269,6 +273,10 @@ In addition to tree textures, the extension handles **terrain material overrides
 - **Natural terrain** (grass, soil, forest): snow-cover textures applied directly by `SeasonsExtension._apply_snow_terrain()` — winter only.
 
 Both use the same session-layer `inputs:file` override pattern as tree textures. See `.cursor/rules/topics/wet-ground.mdc` for full details.
+
+### Original texture caching (anti-flash fix)
+
+Both `wet_ground_service._discover()` and `SeasonsExtension._discover_terrain_shaders()` cache the original `inputs:file` path for each shader prim during their initial stage traversal. When clearing overrides, the services restore the original path via `attr.Set(Sdf.AssetPath(original))` instead of `attr.Clear()`. This prevents a neon-blue flash from the RTX renderer's missing-texture fallback colour that can appear when `attr.Clear()` momentarily leaves Hydra without a resolved texture. See `.cursor/rules/topics/wet-ground.mdc` § "Restore-on-clear pattern".
 
 ## Related
 

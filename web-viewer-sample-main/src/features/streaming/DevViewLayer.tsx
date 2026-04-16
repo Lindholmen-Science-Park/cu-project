@@ -3,6 +3,7 @@ import UIControls from '../dev/controls/UIControls';
 import JoystickWidget from './widgets/JoystickWidget';
 import WeatherWidget from '../dev/environment/WeatherWidget';
 import EnvironmentalLightWidget from '../dev/environment/EnvironmentalLightWidget';
+import DevWeatherSeasonPicker from '../dev/environment/DevWeatherSeasonPicker';
 import UsdEditPanel from '../dev/controls/UsdEditPanel';
 import { useControl, useStream } from './contexts';
 import { useJoystickHandlers } from './hooks/useJoystickHandlers';
@@ -21,6 +22,7 @@ const DevViewLayer: React.FC = () => {
 
             <WeatherWidget />
             <EnvironmentalLightWidget />
+            <DevWeatherSeasonPicker />
 
             {ctrl.usdEditMode && <UsdEditPanel />}
         </>

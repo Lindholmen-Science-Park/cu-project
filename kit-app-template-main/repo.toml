@@ -13,6 +13,37 @@ import_configs = [
 # Repository Name
 name = "kit-app-template"
 
+[[repo.deprecations]]
+tool_name = "repo_package"
+command = "package"
+redirect_tool_name = "repo_kit_package_container"
+arg_name = "--container"
+log_message = "The ./repo${shell_ext} package --container argument has been deprecated. It is replaced by ./repo${shell_ext} package_container."
+
+[[repo.deprecations]]
+tool_name = "repo_package"
+command = "package"
+arg_name = "--target-app"
+linked_arg = "--container"
+arg_redirect_name = "--app"
+
+[[repo.deprecations]]
+tool_name = "repo_package"
+command = "package"
+arg_name = "--name"
+linked_arg = "--container"
+arg_redirect_name = "--image-tag"
+log_message = "The redirected argument --name to --image-tag has new behavior. If a value of image_name:version_string is provided, that will be used to build your container. If no colon is detected, your container's tag will be application_name:the_value_of_this_argument"
+
+[[repo.deprecations]]
+tool_name = "repo_package"
+command = "package"
+arg_name = "-n"
+linked_arg = "--container"
+arg_redirect_name = "--image-tag"
+log_message = "The redirected argument -n to --image-tag has new behavior. If a value of image_name:version_string is provided, that will be used to build your container. If no colon is detected, your container's tag will be application_name:the_value_of_this_argument"
+
+
 [repo_build]
 # These are necessary to avoid a repo_build failure where the source/apps directory
 # is expected to always exist.
@@ -181,3 +212,27 @@ type_ordering = [
 ]
 
 
+
+########################################################################################################################
+# Application Launching
+########################################################################################################################
+[repo_launch_app]
+enabled = true
+
+
+########################################################################################################################
+# Application Packaging
+########################################################################################################################
+[repo_package_app]
+enabled = true
+
+
+########################################################################################################################
+# Application Containerization
+########################################################################################################################
+[repo_kit_package_container]
+package_cmd = "_package"
+enabled = true
+gui_cli = true
+auto_generate = true
+precache_extensions = true

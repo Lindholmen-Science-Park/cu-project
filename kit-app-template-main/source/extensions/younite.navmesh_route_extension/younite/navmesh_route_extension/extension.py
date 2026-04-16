@@ -1059,6 +1059,8 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     end_ref = seat_pos
                 elif end_sp:
                     end_ref = f"/World/{end_sp}"
+                elif payload.get("endpointPath"):
+                    end_ref = str(payload.get("endpointPath")).strip()
                 else:
                     end_ref = "/World/PlayerCharacter"
 

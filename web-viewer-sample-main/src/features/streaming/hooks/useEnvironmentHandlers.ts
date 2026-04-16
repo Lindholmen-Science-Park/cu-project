@@ -6,7 +6,7 @@ import { CameraType, PhysicsState, ControlMode } from '../types';
 import { WeatherData } from '../../dev/environment/WeatherService';
 import type { WeatherOption, SeasonOption } from '../../cu/types';
 import { DEFAULT_TIME_OF_DAY_MINUTES } from '../../cu/constants';
-import { beginViewTransition } from '../viewTransition';
+import { beginViewTransition, notifyViewTransitionKitReady } from '../viewTransition';
 
 export function useEnvironmentHandlers(streamReady: boolean) {
     const { t } = useTranslation();
@@ -99,9 +99,12 @@ export function useEnvironmentHandlers(streamReady: boolean) {
         } catch (error) { console.error('Error controlling physics:', error); }
     }, [streamReady]);
 
+    const [showWeatherSeasonPicker, setShowWeatherSeasonPicker] = useState(false);
+
     const handleWeatherChange = useCallback((_weather: WeatherData) => {}, []);
     const handleWeatherToggle = useCallback(() => { setShowWeather((prev) => !prev); }, []);
     const handleEnvironmentalLightToggle = useCallback(() => { setShowEnvironmentalLight((prev) => !prev); }, []);
+    const handleWeatherSeasonPickerToggle = useCallback(() => { setShowWeatherSeasonPicker((prev) => !prev); }, []);
 
     const handleFogIntensityChange = useCallback((intensity: number) => {
         console.log(`Fog intensity changed to: ${intensity}`);
@@ -131,15 +134,21 @@ export function useEnvironmentHandlers(streamReady: boolean) {
     const WEATHER_PRESET: Record<WeatherOption, string> = { sun: 'partlyCloudy', rain: 'rainy', fog: 'foggy', snow: 'snowy' };
     const SEASON_DAY: Record<SeasonOption, number> = { summer: 172, spring: 80, autumn: 266, winter: 355 };
     const applyWeather = useCallback((w: WeatherOption) => {
-        setWeather(w);
-        sendMessage('skyControlRequest', { weatherPreset: WEATHER_PRESET[w] });
-    }, []);
+        beginViewTransition({
+            message: t('loading.changingWeather'),
+            onFadeOutComplete: () => {
+                setWeather(w);
+                sendMessage('skyControlRequest', { weatherPreset: WEATHER_PRESET[w] });
+                setTimeout(() => notifyViewTransitionKitReady(), 500);
+            },
+        });
+    }, [t]);
 
     const applySeason = useCallback((s: SeasonOption) => {
-        setSeason(s);
         beginViewTransition({
             message: t('loading.changingSeason'),
             onFadeOutComplete: () => {
+                setSeason(s);
                 sendMessage('seasonChangeRequest', { season: s });
                 sendMessage('skyControlRequest', { dayOfYear: SEASON_DAY[s], timeOfDay: timeOfDayMinutes / 60 });
             },
@@ -152,13 +161,11 @@ export function useEnvironmentHandlers(streamReady: boolean) {
     }, []);
 
     const handleTimeOfDayChange = useCallback((time: number) => {
-        console.log(`Time of day changed to: ${time}`);
         setTimeOfDay(time);
         sendMessage('skyControlRequest', { timeOfDay: time });
     }, []);
 
     const handleDayOfYearChange = useCallback((day: number) => {
-        console.log(`Day of year changed to: ${day}`);
         setDayOfYear(day);
         sendMessage('skyControlRequest', { dayOfYear: day });
     }, []);
@@ -297,7 +304,7 @@ export function useEnvironmentHandlers(streamReady: boolean) {
     return {
         // State
         currentCamera, setCurrentCamera, currentPhysics, setCurrentPhysics,
-        showWeather, showEnvironmentalLight,
+        showWeather, showEnvironmentalLight, showWeatherSeasonPicker,
         fogIntensity, setFogIntensity,
         timeOfDay, setTimeOfDay,
         dayOfYear, setDayOfYear,
@@ -331,7 +338,7 @@ export function useEnvironmentHandlers(streamReady: boolean) {
         handleCameraChange, handleFixedCameraChange,
         handlePhysicsChange,
         handleWeatherChange, handleWeatherToggle,
-        handleEnvironmentalLightToggle,
+        handleEnvironmentalLightToggle, handleWeatherSeasonPickerToggle,
         handleFogIntensityChange, handleSpeedChange, movementSpeed, setMovementSpeed,
         cameraHeight, handleCameraHeightChange,
         handleTimeOfDayChange, handleDayOfYearChange, handleCloudCoverageChange, handleCumulusToggle, handleWeatherPresetChange,

@@ -49,7 +49,14 @@ class AgentService:
         if lang and lang != self._language:
             self._language = lang
 
-    def process_request(self, text: str, avatar_id: str, language: Optional[str] = None) -> None:
+    def process_request(
+        self,
+        text: str,
+        avatar_id: str,
+        language: Optional[str] = None,
+        latitude: Optional[float] = None,
+        longitude: Optional[float] = None,
+    ) -> None:
         """Handle an inbound chat message — called from the extension.
 
         If *language* is provided it becomes the new default for all
@@ -71,7 +78,7 @@ class AgentService:
 
         thread = threading.Thread(
             target=self._background_call,
-            args=(text, session_id, avatar_id, self._language),
+            args=(text, session_id, avatar_id, self._language, latitude, longitude),
             daemon=True,
         )
         thread.start()
@@ -122,9 +129,20 @@ class AgentService:
     # Background work
     # ------------------------------------------------------------------
 
-    def _background_call(self, text: str, session_id: str, avatar_id: str, language: str) -> None:
+    def _background_call(
+        self,
+        text: str,
+        session_id: str,
+        avatar_id: str,
+        language: str,
+        latitude: Optional[float] = None,
+        longitude: Optional[float] = None,
+    ) -> None:
         try:
-            response: AgentResponse = self._api.send_message(text, session_id, avatar_id, language)
+            response: AgentResponse = self._api.send_message(
+                text, session_id, avatar_id, language,
+                latitude=latitude, longitude=longitude,
+            )
 
             # If the API reassigned a different session ID, update our mapping
             if response.session_id and response.session_id != session_id:

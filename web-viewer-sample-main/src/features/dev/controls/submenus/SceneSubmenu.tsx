@@ -16,6 +16,8 @@ const SceneSubmenu: React.FC<Props> = ({ onSceneSwitch, closeMenu }) => {
     const onWeatherToggle = env.handleWeatherToggle;
     const showEnvironmentalLight = env.showEnvironmentalLight;
     const onEnvironmentalLightToggle = env.handleEnvironmentalLightToggle;
+    const showWeatherSeasonPicker = env.showWeatherSeasonPicker;
+    const onWeatherSeasonPickerToggle = env.handleWeatherSeasonPickerToggle;
     const fogIntensity = env.fogIntensity;
     const onFogIntensityChange = env.handleFogIntensityChange;
     const seatingLayout = nav.seatingLayout ?? null;
@@ -49,6 +51,9 @@ const SceneSubmenu: React.FC<Props> = ({ onSceneSwitch, closeMenu }) => {
                 </button>
                 <button className={`controls-menu-button environmental-light-button ${showEnvironmentalLight ? 'active' : ''}`} onClick={() => onEnvironmentalLightToggle()}>
                     <div className="controls-button-icon">{showEnvironmentalLight ? '🌥️' : '☀️'}</div><span>Dynamic Sky UI</span>
+                </button>
+                <button className={`controls-menu-button weather-button ${showWeatherSeasonPicker ? 'active' : ''}`} onClick={() => onWeatherSeasonPickerToggle()}>
+                    <div className="controls-button-icon">{showWeatherSeasonPicker ? '🌦️' : '🌿'}</div><span>Weather & Seasons</span>
                 </button>
             </div>
             <div className="controls-menu-subsection" style={{ marginTop: 6 }}>

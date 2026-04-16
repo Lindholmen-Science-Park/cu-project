@@ -60,11 +60,13 @@ Textures are applied when any reason is present and cleared only when **all** re
 
 `mat_Graes`, `mat_Grus`, `mat_Sand`, `mat_Slaatter`, `mat_Skog`, `mat_aaker`, `mat_Jord`, `mat_Berg`, `mat_Kaerr`, `mat_Buskage`, `mat_Bollplan`, `mat_Fallskyddsmatta`, `mat_Gummi`
 
-## Shader discovery
+## Shader discovery and original texture caching
 
 Both services traverse the composed stage looking for shader prims named `usduvtexture1` (shared Nucleus materials) or `Image_Texture` (edited-tile local materials). The parent prim name is matched against the material lists, with regex support for numeric suffixes (`mat_Asfalt_005` → `mat_Asfalt`).
 
-Discovery results are cached on first use. Caches are cleared on extension shutdown (`invalidate_cache()`).
+During discovery, both services also cache each prim's **original `inputs:file` path** (resolved or authored) in a dict (`_original_textures` in `wet_ground_service.py`, `_terrain_original_textures` in `extension.py`). This is critical for the restore-on-clear pattern (see below).
+
+Discovery results are cached on first use. Caches (including original texture paths) are cleared on extension shutdown (`invalidate_cache()`).
 
 ### Edited tiles (`edited_tile_*.usdc`)
 
@@ -111,6 +113,22 @@ Also runs automatically via `runscripts.bat` / `preinstall.bat`.
 - Paved: `<Name>_winter_frost.jpg` (12 files)
 - Natural: `<Name>_winter_snow.jpg` (13 files)
 - Gitignored (generated content); `.gitkeep` tracked
+
+## Restore-on-clear pattern (anti-flash fix)
+
+When clearing texture overrides, both services explicitly **restore the original texture path** via `attr.Set(Sdf.AssetPath(original))` instead of `attr.Clear()`. This prevents a neon-blue flash from the RTX renderer's missing-texture fallback colour — `attr.Clear()` removes the session-layer opinion, creating a brief window where Hydra may display its default placeholder while re-resolving the underlying texture from the root layer.
+
+The original paths are cached during shader discovery (see above). If an original path is missing from the cache (shouldn't happen in practice), `attr.Clear()` is used as a fallback.
+
+This pattern applies to:
+- `wet_ground_service._clear()` — paved surface restore
+- `SeasonsExtension._apply_snow_terrain()` — natural terrain restore (non-winter case)
+
+## Weather change view transition
+
+Weather preset changes are wrapped in the shared `ViewTransitionOverlay` (fade to black → apply change → fade in). This provides additional protection against any residual texture-loading flash, especially during rapid toggling when the GPU texture cache may not have the original textures readily available.
+
+The weather view transition is frontend-only with a 500ms timer (no Kit-side completion event). See `.cursor/rules/topics/rain-effect.mdc` or `.cursor/rules/topics/snow-effect.mdc` for the full flow.
 
 ## Behaviour matrix
 

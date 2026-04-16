@@ -72,6 +72,7 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 - **World state sync** (Kit-side registry, reconnect snapshot, `worldStateSync` event) → `world-state-sync.mdc`
 - **React Contexts** (6 domain contexts, provider hierarchy, adding new state) → `react-contexts.mdc`
 - **Localization** (i18next, EN/SV/FR/ES, language selector, AI API fallback) → `localization.mdc`
+- **Kit SDK update** (version pins, repo tool deps, generated blocks, clean build, upstream diff checklist) → `kit-sdk-update.mdc`
 - **Platform restrictions** (vGPU limitations, CUDA interop, blocked features) → `platform-restrictions.mdc`
 - **Nucleus integration** (pull-to-local sync, local wrappers, adding Nucleus sources) → `nucleus-integration.mdc`
 - **USD sublayers** (scene composition, file conventions, existing sublayers) → `sublayers.mdc`

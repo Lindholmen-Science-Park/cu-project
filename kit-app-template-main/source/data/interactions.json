@@ -210,12 +210,15 @@
         "iconId": "headphones",
         "iconName": "Headphones",
         "iconImage": "headphones_avatar.svg",
-        "mediaType": "spatialSound",
         "greeting": "interactions.icon_headphones.greeting",
         "title": "interactions.icon_headphones.title",
         "subtitle": "interactions.icon_headphones.subtitle",
-        "soundUrl": "03_scandinavium_foyer.wav",
-        "soundTitle": "Scandinavium Foyer"
+        "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4",
+        "chapters": [
+          { "id": "welcome", "label": "interactions.icon_headphones.chapter_welcome", "timestampSeconds": 1 },
+          { "id": "main_hall", "label": "interactions.icon_headphones.chapter_main_hall", "timestampSeconds": 5 },
+          { "id": "backstage", "label": "interactions.icon_headphones.chapter_backstage", "timestampSeconds": 10 }
+        ]
       }
     },
     {

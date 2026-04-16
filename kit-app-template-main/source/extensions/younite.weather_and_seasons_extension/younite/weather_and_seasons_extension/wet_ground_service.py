@@ -37,6 +37,7 @@ _SHADER_NAMES = ("usduvtexture1", "Image_Texture")
 
 _wet_reasons: set[str] = set()
 _paved_shader_paths: list[tuple[str, str]] | None = None
+_original_textures: dict[str, str] = {}
 _wet_dir: str | None = None
 
 
@@ -65,8 +66,14 @@ def _discover(stage) -> list[tuple[str, str]]:
         base = _match_base_material(parts[-2])
         if base is not None:
             _paved_shader_paths.append((path_str, base))
+            attr = prim.GetAttribute("inputs:file")
+            if attr:
+                val = attr.Get()
+                if val:
+                    _original_textures[path_str] = str(val.resolvedPath or val.path)
 
-    print(f"[wet_ground] discovered {len(_paved_shader_paths)} paved shader prims")
+    print(f"[wet_ground] discovered {len(_paved_shader_paths)} paved shader prims "
+          f"({len(_original_textures)} original textures cached)")
     return _paved_shader_paths
 
 
@@ -125,6 +132,9 @@ def _apply(stage) -> None:
 
 
 def _clear(stage) -> None:
+    """Restore original textures instead of clearing the session-layer override.
+    Setting the original path explicitly avoids the neon-blue flash that occurs
+    when attr.Clear() leaves a gap for Hydra to show its missing-texture color."""
     from pxr import Usd, Sdf
 
     paths = _discover(stage)
@@ -132,7 +142,8 @@ def _clear(stage) -> None:
         return
 
     session = stage.GetSessionLayer()
-    count = 0
+    restored = 0
+    cleared = 0
     with Sdf.ChangeBlock():
         with Usd.EditContext(stage, session):
             for prim_path, _ in paths:
@@ -140,12 +151,19 @@ def _clear(stage) -> None:
                 if not prim:
                     continue
                 attr = prim.GetAttribute("inputs:file")
-                if attr:
+                if not attr:
+                    continue
+                original = _original_textures.get(prim_path)
+                if original:
+                    attr.Set(Sdf.AssetPath(original))
+                    restored += 1
+                else:
                     attr.Clear()
-                    count += 1
+                    cleared += 1
 
-    if count:
-        print(f"[wet_ground] cleared {count} wet texture overrides")
+    if restored or cleared:
+        print(f"[wet_ground] restored {restored} original textures"
+              f"{f', cleared {cleared} (no cached original)' if cleared else ''}")
 
 
 def set_wet(reason: str, active: bool, stage=None) -> None:
@@ -182,4 +200,5 @@ def invalidate_cache() -> None:
     global _paved_shader_paths, _wet_dir
     _paved_shader_paths = None
     _wet_dir = None
+    _original_textures.clear()
     _wet_reasons.clear()
