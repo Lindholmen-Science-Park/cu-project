@@ -47,6 +47,9 @@ const CamerasSubmenu: React.FC<Props> = ({ onCameraChange: onCameraChangeProp, c
                 <button className={`controls-menu-button ${currentCamera === 'bird_eye' ? 'active' : ''}`} onClick={() => onCameraChange('bird_eye')}>
                     <div className="controls-button-icon">🦅</div><span>Bird's Eye</span>
                 </button>
+                <button className={`controls-menu-button ${currentCamera === 'space' ? 'active' : ''}`} onClick={() => onCameraChange('space')}>
+                    <div className="controls-button-icon">🌍</div><span>Space</span>
+                </button>
             </div>
 
             {currentCamera === 'first_person' && (

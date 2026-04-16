@@ -195,7 +195,13 @@
     "defaultAvatarName": "Avatar",
     "defaultGreeting": "Hello!",
     "defaultVideoTitle": "Video",
-    "genericError": "Something went wrong. Please try again."
+    "genericError": "Something went wrong. Please try again.",
+    "enteringSpace": "Entering space view\u2026",
+    "enteringGothenburg": "Entering Gothenburg\u2026"
+  },
+  "globe": {
+    "gothenburg": "Gothenburg",
+    "clickPinHint": "Click a location pin to enter"
   },
   "loading": {
     "retryConnection": "Retry Connection",

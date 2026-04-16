@@ -26,16 +26,26 @@ export async function requestOrientationPermission(): Promise<boolean> {
 
 const SENSITIVITY = 0.6;
 const NOISE_THRESHOLD = 0.15;
+const KIT_SENSITIVITY = 0.15;
 
 /**
  * Sends device orientation deltas as `touchLookDelta` messages to Kit.
  * Alpha (yaw) maps to dx, beta (pitch) maps to dy.
  * Only active on devices with a gyroscope; no-op on desktop.
+ *
+ * @param onOrientationDelta Optional callback receiving (dYaw, dPitch) in degrees,
+ *   matching Kit's camera convention: positive yaw = look right, positive pitch = look up.
+ *   Used by the spatial audio system to track listener orientation on the web side.
  */
-export function useDeviceOrientation(enabled: boolean): { isSupported: boolean } {
+export function useDeviceOrientation(
+    enabled: boolean,
+    onOrientationDelta?: (dYaw: number, dPitch: number) => void,
+): { isSupported: boolean } {
     const prevAlpha = useRef<number | null>(null);
     const prevBeta = useRef<number | null>(null);
     const isSupported = isDeviceOrientationSupported();
+    const onDeltaRef = useRef(onOrientationDelta);
+    onDeltaRef.current = onOrientationDelta;
 
     useEffect(() => {
         if (!enabled || !isSupported) return;
@@ -50,15 +60,24 @@ export function useDeviceOrientation(enabled: boolean): { isSupported: boolean }
                 let dAlpha = e.alpha - prevAlpha.current;
                 const dBeta = e.beta - prevBeta.current;
 
-                // Handle alpha wraparound (0 → 360)
                 if (dAlpha > 180) dAlpha -= 360;
                 if (dAlpha < -180) dAlpha += 360;
 
                 if (Math.abs(dAlpha) > NOISE_THRESHOLD || Math.abs(dBeta) > NOISE_THRESHOLD) {
-                    sendMessage('touchLookDelta', {
-                        dx: -dAlpha * SENSITIVITY,
-                        dy: dBeta * SENSITIVITY,
-                    });
+                    const dx = -dAlpha * SENSITIVITY;
+                    const dy = dBeta * SENSITIVITY;
+                    sendMessage('touchLookDelta', { dx, dy });
+
+                    // Kit applies: yaw += -dx * 0.15, pitch += dy * 0.15
+                    // then playerInputController negates pitch.
+                    // Net: dYaw = -dx * 0.15 = dAlpha * SENSITIVITY * 0.15
+                    //       dPitch = -(dy * 0.15) = -(dBeta * SENSITIVITY * 0.15)
+                    if (onDeltaRef.current) {
+                        onDeltaRef.current(
+                            -dx * KIT_SENSITIVITY,
+                            -(dy * KIT_SENSITIVITY),
+                        );
+                    }
                 }
             }
 

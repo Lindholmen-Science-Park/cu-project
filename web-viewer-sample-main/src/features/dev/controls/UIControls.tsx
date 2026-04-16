@@ -48,6 +48,15 @@ const UIControls: React.FC = () => {
 
     const handleCameraChangeForUi = useCallback(
         (cameraType: CameraType) => {
+            if (cameraType === 'space') {
+                beginViewTransition({
+                    message: t('streaming.enteringSpace'),
+                    onFadeOutComplete: () => {
+                        env.handleCameraChange(cameraType);
+                    },
+                });
+                return;
+            }
             beginViewTransition({
                 target: cameraType === 'first_person' ? 'firstPerson' : 'birdEye',
                 message: cameraType === 'first_person' ? t('streaming.enteringFirstPerson') : t('streaming.switchingOverview'),

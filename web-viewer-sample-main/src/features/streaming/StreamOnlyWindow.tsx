@@ -2,7 +2,7 @@
  * SPDX-FileCopyrightText: Copyright (c) 2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: LicenseRef-NvidiaProprietary
  */
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import AppStream from './AppStream';
@@ -28,6 +28,7 @@ import SharedWidgetLayer from './SharedWidgetLayer';
 import SharedOverlayLayer from './SharedOverlayLayer';
 import DevViewLayer from './DevViewLayer';
 import CuViewLayer from './CuViewLayer';
+import GlobeViewOverlay from './overlays/globeView/GlobeViewOverlay';
 import { peekGeoFromUrl, stripGeoQueryParamsFromWindowUrl, parseExploreGeoBridgePayload } from './geoTeleport';
 
 /**
@@ -306,6 +307,10 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         [events, stream.processSceneEvent],
     );
 
+    const handleGlobeExit = useCallback((targetView: import('./types').CameraType) => {
+        env.handleCameraChange(targetView);
+    }, [env]);
+
     // AI agent event handler
     const avatarAgentHandlerRegistered = useRef(false);
     useEffect(() => {
@@ -449,7 +454,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
                     viewTransitionOverlay={!appUI.seatArrivalCelebrationVisible && !appUI.poiArrivalVisible && stream.streamReady ? viewTransitionCtrl.overlay : null}
                 />
 
-                {!appUI.seatArrivalCelebrationVisible && !appUI.poiArrivalVisible && !appUI.onboardingVisible && appMode === 'dev' && !ctrl.avatarChatOpen && (
+                {!appUI.seatArrivalCelebrationVisible && !appUI.poiArrivalVisible && !appUI.onboardingVisible && appMode === 'dev' && !ctrl.avatarChatOpen && env.currentCamera !== 'space' && (
                     <DevViewLayer />
                 )}
 
@@ -503,6 +508,10 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
 
                 {appMode === 'cu' && <CuViewLayer />}
             </div>
+
+            {env.currentCamera === 'space' && (
+                <GlobeViewOverlay onExitToView={handleGlobeExit} />
+            )}
 
             {appUI.isViewer && stream.streamReady && (
                 <div className="viewer-badge">{t('streaming.viewOnly')}</div>

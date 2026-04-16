@@ -14,7 +14,7 @@ export const LENS_PRESETS = [
 
 export const ZOOM_STEP = 4;
 
-export type CameraType = 'first_person' | 'bird_eye';
+export type CameraType = 'first_person' | 'bird_eye' | 'space';
 export type PhysicsState = 'disabled' | 'enabled';
 export type ControlMode = 'pointClick' | 'wasd' | 'joystick';
 

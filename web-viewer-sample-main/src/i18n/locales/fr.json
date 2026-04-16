@@ -195,7 +195,13 @@
     "defaultAvatarName": "Avatar",
     "defaultGreeting": "Bonjour !",
     "defaultVideoTitle": "Vidéo",
-    "genericError": "Une erreur s'est produite. Veuillez réessayer."
+    "genericError": "Une erreur s'est produite. Veuillez réessayer.",
+    "enteringSpace": "Passage en vue spatiale\u2026",
+    "enteringGothenburg": "Entr\u00e9e dans Gothenburg\u2026"
+  },
+  "globe": {
+    "gothenburg": "Gothenburg",
+    "clickPinHint": "Cliquez sur un marqueur pour entrer"
   },
   "loading": {
     "retryConnection": "Réessayer la connexion",

@@ -195,7 +195,13 @@
     "defaultAvatarName": "Avatar",
     "defaultGreeting": "¡Hola!",
     "defaultVideoTitle": "Vídeo",
-    "genericError": "Algo salió mal. Por favor, inténtalo de nuevo."
+    "genericError": "Algo sali\u00f3 mal. Por favor, int\u00e9ntalo de nuevo.",
+    "enteringSpace": "Entrando en vista espacial\u2026",
+    "enteringGothenburg": "Entrando en Gotemburgo\u2026"
+  },
+  "globe": {
+    "gothenburg": "Gotemburgo",
+    "clickPinHint": "Haz clic en un marcador para entrar"
   },
   "loading": {
     "retryConnection": "Reintentar conexión",
