@@ -1,6 +1,6 @@
 import { sendMessage } from '../../messaging';
 import type { EventStateSetters } from './types';
-import { showTriggerNotification, scheduleSeatArrivalCelebration, revertWheelchairMode } from './helpers';
+import { showTriggerNotification, scheduleSeatArrivalCelebration, schedulePoiArrival, revertWheelchairMode } from './helpers';
 
 export function handleSeatEvents(event: any, s: EventStateSetters): void {
     if (event.event_type === 'seatNavigateResult') {
@@ -24,8 +24,11 @@ export function handleSeatEvents(event: any, s: EventStateSetters): void {
             s.setMovingToSeatId(null);
             s.lastSeatPositionRef.current = null;
             revertWheelchairMode(s);
-            showTriggerNotification(s, `Teleported to seat ${seatNum}`, 'navigation_arrival');
-            scheduleSeatArrivalCelebration(s, { skipFaceTowardCenter: true });
+            if (s.appModeRef.current === 'cu') {
+                scheduleSeatArrivalCelebration(s, { skipFaceTowardCenter: true });
+            } else {
+                showTriggerNotification(s, `Teleported to seat ${seatNum}`, 'navigation_arrival');
+            }
         } else if (event.payload?.success === false) {
             const errorType = event.payload?.error === 'not_available' ? 'not_available' : 'not_found';
             s.setActiveSeatRouteId(`${errorType}:${seatNum}`);
@@ -38,7 +41,11 @@ export function handleSeatEvents(event: any, s: EventStateSetters): void {
         if (event.payload?.success) {
             const primPath = event.payload?.primPath || '';
             const label = primPath ? primPath.replace(/^.*\//, '') : 'location';
-            showTriggerNotification(s, `Teleported to ${label}`, 'navigation_arrival');
+            if (s.appModeRef.current === 'cu') {
+                schedulePoiArrival(s, label);
+            } else {
+                showTriggerNotification(s, `Teleported to ${label}`, 'navigation_arrival');
+            }
         }
         return;
     }
@@ -54,7 +61,11 @@ export function handleSeatEvents(event: any, s: EventStateSetters): void {
             error: p?.success === false ? p?.error : undefined,
         });
         if (p?.success) {
-            showTriggerNotification(s, 'Teleported to map location', 'navigation_arrival');
+            if (s.appModeRef.current === 'cu') {
+                schedulePoiArrival(s, 'map location');
+            } else {
+                showTriggerNotification(s, 'Teleported to map location', 'navigation_arrival');
+            }
         }
         return;
     }

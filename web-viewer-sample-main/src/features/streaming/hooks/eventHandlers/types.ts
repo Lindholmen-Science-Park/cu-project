@@ -4,8 +4,10 @@ import type { UiInteractionBoxesUpdate } from '../../overlays/interactionBoxes/I
 import type { VideoConfig } from '../../overlays/videoPlayer/VideoPlayerOverlay';
 import type { NearestNpcInfo, NearestIconInfo, BirdEyeRouteData } from '../useControlHandlers';
 import type { WeatherOption, SeasonOption } from '../../../cu/types';
+import type { AppMode } from '../../../../context/AppModeContext';
 
 export interface EventStateSetters {
+    appModeRef: React.MutableRefObject<AppMode>;
     setNavmeshActive: React.Dispatch<React.SetStateAction<boolean>>;
     setActiveSpotRouteId: React.Dispatch<React.SetStateAction<string | null>>;
     setMovingToSpotId: React.Dispatch<React.SetStateAction<string | null>>;

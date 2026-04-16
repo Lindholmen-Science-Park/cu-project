@@ -263,8 +263,11 @@ function handleAutoMoveStatus(event: any, s: EventStateSetters): void {
                 s.setActiveSeatRouteId(null);
                 s.lastSeatPositionRef.current = null;
                 revertWheelchairMode(s);
-                showTriggerNotification(s, 'You have arrived at seat', 'navigation_arrival');
-                scheduleSeatArrivalCelebration(s);
+                if (s.appModeRef.current === 'cu') {
+                    scheduleSeatArrivalCelebration(s);
+                } else {
+                    showTriggerNotification(s, 'You have arrived at seat', 'navigation_arrival');
+                }
             } else {
                 const pos = s.lastSeatPositionRef.current;
                 if (pos && pos.length >= 3) {
@@ -314,7 +317,11 @@ function handleAutoMoveStatus(event: any, s: EventStateSetters): void {
         if (reason === 'arrived') {
             s.lastRestroomDisplayNameRef.current = null;
             s.lastRestroomPrimPathRef.current = null;
-            schedulePoiArrival(s, arrivedRestroomName!);
+            if (s.appModeRef.current === 'cu') {
+                schedulePoiArrival(s, arrivedRestroomName!);
+            } else {
+                showTriggerNotification(s, `Arrived at ${arrivedRestroomName}`, 'navigation_arrival');
+            }
         }
         s.setMovingToRestroomId((prev) => {
             if (!prev) return prev;
@@ -350,7 +357,11 @@ function handleAutoMoveStatus(event: any, s: EventStateSetters): void {
         if (reason === 'arrived') {
             s.lastQuietZoneDisplayNameRef.current = null;
             s.lastQuietZonePrimPathRef.current = null;
-            schedulePoiArrival(s, arrivedQuietZoneName!);
+            if (s.appModeRef.current === 'cu') {
+                schedulePoiArrival(s, arrivedQuietZoneName!);
+            } else {
+                showTriggerNotification(s, `Arrived at ${arrivedQuietZoneName}`, 'navigation_arrival');
+            }
         }
         s.setMovingToQuietZoneId((prev) => {
             if (!prev) return prev;
@@ -407,8 +418,6 @@ function handleRouteArrival(event: any, s: EventStateSetters): void {
     console.log(`[navmeshRouteArrival] Route "${rid}" — player reached destination`);
 
     if (rid === 'seat_nav') {
-        // manualNearDestination: free point-and-click near seat (autoMove off). Same CU as auto-walk
-        // completion (autoMoveStatus): celebration overlay, seat label, arena face — not a dev-only toast.
         s.setActiveSeatRouteId((prev) => {
             if (!prev || prev.includes(':')) return prev;
             try {
@@ -423,11 +432,14 @@ function handleRouteArrival(event: any, s: EventStateSetters): void {
             }
             s.setSeatArrivalLabel(prev);
             revertWheelchairMode(s);
-            showTriggerNotification(s, 'You have arrived at seat', 'navigation_arrival');
-            scheduleSeatArrivalCelebration(
-                s,
-                p.manualNearDestination === true ? { skipFaceTowardCenter: true } : undefined,
-            );
+            if (s.appModeRef.current === 'cu') {
+                scheduleSeatArrivalCelebration(
+                    s,
+                    p.manualNearDestination === true ? { skipFaceTowardCenter: true } : undefined,
+                );
+            } else {
+                showTriggerNotification(s, 'You have arrived at seat', 'navigation_arrival');
+            }
             return null;
         });
         s.setMovingToSeatId(null);
@@ -448,9 +460,6 @@ function handleRouteArrival(event: any, s: EventStateSetters): void {
         syncNavigationAutoMoveOff();
     }
 
-    // restroom_nav / quiet_zone_nav: today = toast + measure clear only. Future CU (celebration overlay,
-    // optional manualNearDestination from Kit) can mirror seat_nav: threshold map in _emit_lightweight_measure,
-    // then scheduleSeatArrivalCelebration-style helper — see .cursor/rules/topics/seat-navigation.mdc.
     if (rid === 'restroom_nav') {
         const displayName = s.lastRestroomDisplayNameRef.current ?? 'restroom';
         s.lastRestroomDisplayNameRef.current = null;
@@ -458,7 +467,11 @@ function handleRouteArrival(event: any, s: EventStateSetters): void {
         s.setActiveRestroomRouteId(null);
         s.setMovingToRestroomId(null);
         s.setRestroomWidgetOpen(false);
-        schedulePoiArrival(s, displayName);
+        if (s.appModeRef.current === 'cu') {
+            schedulePoiArrival(s, displayName);
+        } else {
+            showTriggerNotification(s, `Arrived at ${displayName}`, 'navigation_arrival');
+        }
         s.setRouteMeasureByRouteId((prev) => { const next = { ...prev }; delete next['restroom_nav']; return next; });
         syncNavigationAutoMoveOff();
     }
@@ -470,7 +483,11 @@ function handleRouteArrival(event: any, s: EventStateSetters): void {
         s.setActiveQuietZoneRouteId(null);
         s.setMovingToQuietZoneId(null);
         s.setQuietZoneWidgetOpen(false);
-        schedulePoiArrival(s, displayName);
+        if (s.appModeRef.current === 'cu') {
+            schedulePoiArrival(s, displayName);
+        } else {
+            showTriggerNotification(s, `Arrived at ${displayName}`, 'navigation_arrival');
+        }
         s.setRouteMeasureByRouteId((prev) => { const next = { ...prev }; delete next['quiet_zone_nav']; return next; });
         syncNavigationAutoMoveOff();
     }
