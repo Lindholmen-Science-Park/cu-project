@@ -206,7 +206,8 @@
     "waitingForStreamBegin": "Väntar på att strömmen ska börja",
     "loadingAsset": "Laddar tillgång...",
     "assetLoaded": "Tillgång laddad",
-    "changingSeason": "Byter årstid\u2026"
+    "changingSeason": "Byter årstid\u2026",
+    "changingWeather": "Byter väder\u2026"
   },
   "seat": {
     "section": "Sektion",

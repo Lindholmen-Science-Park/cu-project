@@ -61,6 +61,7 @@ class SeasonsExtension(omni.ext.IExt):
         self._seasonal_dir: str | None = None
         self._frost_dir: str | None = None
         self._terrain_shader_paths: list[tuple[str, str]] | None = None
+        self._terrain_original_textures: dict[str, str] = {}
         self._current_season = "summer"
 
         try:
@@ -115,6 +116,7 @@ class SeasonsExtension(omni.ext.IExt):
         self._seasonal_dir = None
         self._frost_dir = None
         self._terrain_shader_paths = None
+        self._terrain_original_textures = {}
 
         from . import fallen_leaves_service, ground_litter_service
         from .snow_service import stop_snow
@@ -352,9 +354,13 @@ class SeasonsExtension(omni.ext.IExt):
 
     def _discover_terrain_shaders(self, stage):
         """Find shader prims for natural-terrain materials (snow cover).
-        Paved surfaces are handled by wet_ground_service."""
+        Paved surfaces are handled by wet_ground_service.
+        Also caches original texture paths so we can restore them without
+        attr.Clear() (which causes a neon-blue flash from the RTX renderer's
+        missing-texture fallback)."""
 
         self._terrain_shader_paths = []
+        self._terrain_original_textures = {}
         for prim in stage.Traverse():
             path_str = str(prim.GetPath())
             prim_name = prim.GetName()
@@ -367,10 +373,18 @@ class SeasonsExtension(omni.ext.IExt):
             base = self._match_base_material(parent_name)
             if base is not None:
                 self._terrain_shader_paths.append((path_str, base))
+                attr = prim.GetAttribute("inputs:file")
+                if attr:
+                    val = attr.Get()
+                    if val:
+                        self._terrain_original_textures[path_str] = str(
+                            val.resolvedPath or val.path
+                        )
 
         bases_found = {b for _, b in self._terrain_shader_paths}
         print(f"[seasons] discovered {len(self._terrain_shader_paths)} natural-terrain shader "
-              f"prims ({len(bases_found)}/{len(_SNOW_NATURAL_MATERIALS)} material types)")
+              f"prims ({len(bases_found)}/{len(_SNOW_NATURAL_MATERIALS)} material types, "
+              f"{len(self._terrain_original_textures)} original textures cached)")
         missing = _SNOW_BASE_NAMES - bases_found
         if missing:
             print(f"[seasons]   missing material types: {sorted(missing)}")
@@ -405,16 +419,18 @@ class SeasonsExtension(omni.ext.IExt):
 
     def _apply_snow_terrain(self, stage, texture_season: str,
                             snow_map: dict[str, str]) -> None:
-        """Override (or clear) natural-terrain snow textures.  Must be called
+        """Override (or restore) natural-terrain snow textures.  Must be called
         inside an active Usd.EditContext on the session layer.
-        Paved surfaces are handled separately by wet_ground_service."""
+        Paved surfaces are handled separately by wet_ground_service.
+        Restores original texture paths instead of attr.Clear() to avoid
+        the RTX renderer's neon-blue missing-texture flash."""
         from pxr import Sdf
 
         if not self._terrain_shader_paths:
             return
 
         overridden = 0
-        cleared = 0
+        restored = 0
         for prim_path, base_mat in self._terrain_shader_paths:
             prim = stage.GetPrimAtPath(prim_path)
             if not prim:
@@ -429,10 +445,14 @@ class SeasonsExtension(omni.ext.IExt):
                     attr.Set(Sdf.AssetPath(snow_path))
                     overridden += 1
             else:
-                attr.Clear()
-                cleared += 1
+                original = self._terrain_original_textures.get(prim_path)
+                if original:
+                    attr.Set(Sdf.AssetPath(original))
+                else:
+                    attr.Clear()
+                restored += 1
 
         if texture_season == "winter":
             print(f"[seasons] snow terrain: overrode {overridden} natural material textures")
-        elif cleared:
-            print(f"[seasons] snow terrain: cleared {cleared} overrides")
+        elif restored:
+            print(f"[seasons] snow terrain: restored {restored} original textures")

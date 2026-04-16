@@ -206,7 +206,8 @@
     "waitingForStreamBegin": "En attente du début du flux",
     "loadingAsset": "Chargement de la ressource...",
     "assetLoaded": "Ressource chargée",
-    "changingSeason": "Changement de saison\u2026"
+    "changingSeason": "Changement de saison\u2026",
+    "changingWeather": "Changement de météo\u2026"
   },
   "seat": {
     "section": "Section",

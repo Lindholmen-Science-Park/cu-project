@@ -206,7 +206,8 @@
     "waitingForStreamBegin": "Esperando a que comience la transmisión",
     "loadingAsset": "Cargando recurso...",
     "assetLoaded": "Recurso cargado",
-    "changingSeason": "Cambiando de estación\u2026"
+    "changingSeason": "Cambiando de estación\u2026",
+    "changingWeather": "Cambiando el clima\u2026"
   },
   "seat": {
     "section": "Sección",
