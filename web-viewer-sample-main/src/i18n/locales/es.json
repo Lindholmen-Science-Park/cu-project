@@ -277,6 +277,15 @@
       "playbackSpeedAria": "Velocidad de reproducción: {{speed}}×"
     }
   },
+  "spatialSound": {
+    "label": "Sonido espacial",
+    "onboarding": {
+      "title": "¿Cómo funciona?",
+      "description": "Gira tu pantalla arriba/abajo e izquierda/derecha para escuchar el espectáculo en vista 360°",
+      "descriptionDesktop": "Usa el ratón para mirar alrededor y escuchar el espectáculo en vista 360°",
+      "startButton": "Iniciar experiencia"
+    }
+  },
   "interactions": {
     "avatar_red": {
       "greeting": "Bienvenido al Scandinavium\n¿Cómo puedo ayudarte?",
@@ -294,12 +303,9 @@
       "chapter_find_your_seat": "Encuentra tu asiento"
     },
     "icon_headphones": {
-      "greeting": "Escucha la audioguía",
-      "title": "Audioguía",
-      "subtitle": "Escucha comentarios guiados para las diferentes zonas del recinto.",
-      "chapter_welcome": "Bienvenida",
-      "chapter_main_hall": "Salón principal",
-      "chapter_backstage": "Tras bastidores"
+      "greeting": "Escucha el sonido espacial: Scandinavium Foyer",
+      "title": "Sonido espacial",
+      "subtitle": "Escucha el sonido espacial del recinto."
     },
     "icon_vr": {
       "greeting": "Experimenta el tour VR",

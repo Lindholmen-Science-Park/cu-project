@@ -510,6 +510,13 @@ class InteractionsExtension(omni.ext.IExt):
             ],
         }
 
+        action_name = "spatialSound.open" if icon_cfg.get("mediaType") == "spatialSound" else "videobook.open"
+
+        click_payload = dict(icon_cfg)
+        prim_path = _resolve_prim_path_from_config(pos_cfg)
+        if prim_path:
+            click_payload["primPath"] = prim_path
+
         click_pt = {
             "id": f"{_id}__click",
             "label": f"{icon_cfg.get('iconName', _id)} Click",
@@ -525,8 +532,8 @@ class InteractionsExtension(omni.ext.IExt):
                         "onClick": [
                             {
                                 "target": "web",
-                                "action": "videobook.open",
-                                "payload": dict(icon_cfg),
+                                "action": action_name,
+                                "payload": click_payload,
                             }
                         ]
                     },
@@ -644,10 +651,13 @@ class InteractionsExtension(omni.ext.IExt):
             if isinstance(icon_cfg, dict):
                 icon_prim_path = _resolve_prim_path_from_config(pos_cfg)
                 radius_m = trigger_cfg.get("radiusMeters")
+                icon_cfg_with_path = dict(icon_cfg)
+                if icon_prim_path:
+                    icon_cfg_with_path["primPath"] = icon_prim_path
                 icon_registry[_id] = {
                     "prim_path": icon_prim_path,
                     "radius_meters": float(radius_m) if radius_m is not None else None,
-                    "icon_config": dict(icon_cfg),
+                    "icon_config": icon_cfg_with_path,
                 }
 
             # Classify by trigger type

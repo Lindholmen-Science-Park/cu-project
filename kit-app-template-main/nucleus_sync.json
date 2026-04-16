@@ -35,6 +35,12 @@
       "remote_path": "/Projects/CU/Videos/",
       "local_path": "source/data/nucleus/videos/",
       "recursive": true
+    },
+    {
+      "name": "Sounds (CU)",
+      "remote_path": "/Projects/CU/Sounds/",
+      "local_path": "source/data/nucleus/sounds/",
+      "recursive": true
     }
   ]
 }

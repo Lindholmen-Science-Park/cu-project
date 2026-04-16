@@ -6,6 +6,7 @@ import NpcBubbleOverlay from './overlays/npcBubble/NpcBubbleOverlay';
 import IconBubbleOverlay from './overlays/iconBubble/IconBubbleOverlay';
 import AvatarChatOverlay from './overlays/avatarChat/AvatarChatOverlay';
 import VideoPlayerOverlay from './overlays/videoPlayer/VideoPlayerOverlay';
+import SpatialSoundOverlay from './overlays/spatialSound/SpatialSoundOverlay';
 import VideoBookOverlay from '../cu/videobook/VideoBookOverlay';
 import TriggerZoneToast from './components/TriggerZoneToast';
 import SceneLoadingOverlay from './components/SceneLoadingOverlay';
@@ -34,6 +35,8 @@ const SharedOverlayLayer: React.FC<SharedOverlayLayerProps> = ({ viewTransitionO
             <IconBubbleOverlay />
 
             <VideoBookOverlay />
+
+            <SpatialSoundOverlay />
 
             <AvatarChatOverlay />
 

@@ -25,6 +25,15 @@ export interface NearestNpcInfo {
     distanceMeters: number;
 }
 
+export interface SpatialSoundEntry {
+    id: string;
+    iconId: string;
+    title: string;
+    soundUrl: string;
+    soundTitle: string;
+    primPath?: string;
+}
+
 export interface NearestIconInfo {
     id: string;
     iconConfig: {
@@ -66,6 +75,8 @@ export function useControlHandlers() {
     const [nearestIcon, setNearestIcon] = useState<NearestIconInfo | null>(null);
     const [videobookOpen, setVideobookOpen] = useState(false);
     const [videobookEntry, setVideobookEntry] = useState<VideoBookEntry | null>(null);
+    const [spatialSoundOpen, setSpatialSoundOpen] = useState(false);
+    const [spatialSoundEntry, setSpatialSoundEntry] = useState<SpatialSoundEntry | null>(null);
     const [birdEyeRoutePoints, setBirdEyeRoutePoints] = useState<BirdEyeRouteData | null>(null);
 
     const [usdEditMode, setUsdEditMode] = useState(false);
@@ -404,6 +415,8 @@ export function useControlHandlers() {
         nearestIcon, setNearestIcon,
         videobookOpen, setVideobookOpen,
         videobookEntry, setVideobookEntry,
+        spatialSoundOpen, setSpatialSoundOpen,
+        spatialSoundEntry, setSpatialSoundEntry,
         birdEyeRoutePoints, setBirdEyeRoutePoints,
         usdEditMode, usdEditSubMode, usdEditPhase, setUsdEditPhase,
         selectedVertexInfo, setSelectedVertexInfo,

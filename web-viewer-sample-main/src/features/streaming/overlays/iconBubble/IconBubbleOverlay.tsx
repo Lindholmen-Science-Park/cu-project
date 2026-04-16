@@ -30,6 +30,18 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
     );
 
     const handleClick = () => {
+        if (cfg.mediaType === 'spatialSound') {
+            ctrl.setSpatialSoundEntry({
+                id: String(cfg.iconId || ''),
+                iconId: String(cfg.iconId || ''),
+                title: String(cfg.title || ''),
+                soundUrl: String(cfg.soundUrl || ''),
+                soundTitle: String(cfg.soundTitle || ''),
+                primPath: cfg.primPath || undefined,
+            });
+            ctrl.setSpatialSoundOpen(true);
+            return;
+        }
         ctrl.setVideobookEntry({
             id: String(cfg.iconId || ''),
             iconId: String(cfg.iconId || ''),
@@ -71,7 +83,8 @@ const IconBubbleOverlay: React.FC = () => {
         stream.sceneLoading ||
         ctrl.nearestNpc ||
         !ctrl.nearestIcon ||
-        ctrl.videobookOpen
+        ctrl.videobookOpen ||
+        ctrl.spatialSoundOpen
     ) {
         return null;
     }

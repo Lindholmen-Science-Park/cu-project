@@ -104,6 +104,24 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         return () => { interactionActions.unregister('videobook.open'); };
     }, [interactionActions, ctrl.setVideobookEntry, ctrl.setVideobookOpen]);
 
+    // Register spatialSound.open interaction
+    useEffect(() => {
+        interactionActions.register('spatialSound.open', (_interactableId: string, payload: any) => {
+            if (!payload || !payload.iconId) return;
+            const primName = String(payload.iconName || payload.iconId || '');
+            ctrl.setSpatialSoundEntry({
+                id: String(payload.iconId),
+                iconId: String(payload.iconId),
+                title: String(payload.title || ''),
+                soundUrl: String(payload.soundUrl || ''),
+                soundTitle: String(payload.soundTitle || ''),
+                primPath: payload.primPath || (primName ? `/World/${primName}` : undefined),
+            });
+            ctrl.setSpatialSoundOpen(true);
+        });
+        return () => { interactionActions.unregister('spatialSound.open'); };
+    }, [interactionActions, ctrl.setSpatialSoundEntry, ctrl.setSpatialSoundOpen]);
+
     // Request video catalog from Kit on scene ready
     useEffect(() => {
         if (!stream.streamReady || stream.sceneLoading) return;
@@ -140,6 +158,19 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         sendMessage('npcMarkers.hide', {});
         return () => { sendMessage('npcMarkers.show', {}); };
     }, [ctrl.avatarChatOpen, stream.streamReady]);
+
+    // Hide/show icon prim and markers when spatial sound player opens/closes
+    useEffect(() => {
+        if (!stream.streamReady || !ctrl.spatialSoundOpen) return;
+        const primPath = ctrl.spatialSoundEntry?.primPath;
+        if (!primPath) return;
+        sendMessage('avatarPrim.hide', { primPath });
+        sendMessage('npcMarkers.hide', {});
+        return () => {
+            sendMessage('avatarPrim.show', { primPath });
+            sendMessage('npcMarkers.show', {});
+        };
+    }, [ctrl.spatialSoundOpen, ctrl.spatialSoundEntry?.primPath, stream.streamReady]);
 
     // AI response tracking for search view
     const welcomeMessages = conversation.getMessages(welcomeAvatarChatConfig.avatarId);
