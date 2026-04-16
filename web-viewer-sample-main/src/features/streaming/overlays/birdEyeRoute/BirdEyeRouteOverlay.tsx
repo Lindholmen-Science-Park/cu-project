@@ -1,31 +1,48 @@
-import React, { useMemo, useState, useEffect } from 'react';
-import { useControl, useEnvironment } from '../../contexts';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useControl, useEnvironment, useNavigation, useStream } from '../../contexts';
 import { computeVideoContentRect, type ContentRect } from '../overlayUtils';
+import flagPennantUrl from '../../widgets/directions-icons/flag-pennant.svg';
+import mapPinUrl from '../../widgets/directions-icons/user-location.svg';
 import './BirdEyeRouteOverlay.css';
 
-const ROUTE_COLOR = '#DCFF7D';
+const VIDEO_ID = 'remote-video';
 
+/**
+ * Bird's-eye dashed route from Kit (`birdEyeRouteOverlay` → `birdEyeRoutePoints`).
+ * Endpoint bubbles (flag + map pin) show during map-marker "Get directions" preview.
+ */
 const BirdEyeRouteOverlay: React.FC = () => {
     const ctrl = useControl();
     const env = useEnvironment();
-    const routeData = ctrl.birdEyeRoutePoints;
+    const nav = useNavigation();
+    const stream = useStream();
+    const rootRef = useRef<HTMLDivElement | null>(null);
     const [contentRect, setContentRect] = useState<ContentRect | null>(null);
 
+    const data = ctrl.birdEyeRoutePoints;
+    const directionsPreview =
+        nav.mapMarkerDirectionsPreview != null && !nav.movingToRestroomId;
+
     useEffect(() => {
-        const video = document.getElementById('remote-video') as HTMLVideoElement | null;
+        const video = document.getElementById(VIDEO_ID) as HTMLVideoElement | null;
         if (!video) return;
 
         let raf = 0;
         const refresh = () => {
-            try { setContentRect(computeVideoContentRect(video)); } catch { setContentRect(null); }
+            try {
+                setContentRect(computeVideoContentRect(video));
+            } catch {
+                setContentRect(null);
+            }
         };
-
-        const onResize = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(refresh); };
+        const onResize = () => {
+            cancelAnimationFrame(raf);
+            raf = requestAnimationFrame(refresh);
+        };
         refresh();
         window.addEventListener('resize', onResize);
         video.addEventListener('loadedmetadata', onResize);
         video.addEventListener('resize', onResize as any);
-
         return () => {
             cancelAnimationFrame(raf);
             window.removeEventListener('resize', onResize);
@@ -35,41 +52,80 @@ const BirdEyeRouteOverlay: React.FC = () => {
     }, []);
 
     useEffect(() => {
-        if (!routeData) return;
-        const video = document.getElementById('remote-video') as HTMLVideoElement | null;
+        if (!data?.points?.length) return;
+        const video = document.getElementById(VIDEO_ID) as HTMLVideoElement | null;
         if (!video) return;
-        try { setContentRect(computeVideoContentRect(video)); } catch {}
-    }, [routeData]);
+        try {
+            setContentRect(computeVideoContentRect(video));
+        } catch {
+            /* ignore */
+        }
+    }, [data?.points, data?.viewport]);
 
-    const screenPoints = useMemo(() => {
-        if (!routeData || !routeData.viewport || !contentRect || routeData.points.length === 0) return [];
-        const { viewport, points } = routeData;
-        if (viewport.width <= 0 || viewport.height <= 0) return [];
+    const layout = useMemo(() => {
+        if (
+            stream.sceneLoading ||
+            env.currentCamera !== 'bird_eye' ||
+            !data?.points?.length ||
+            data.points.length < 2 ||
+            !data.viewport ||
+            data.viewport.width <= 0 ||
+            data.viewport.height <= 0 ||
+            !contentRect
+        ) {
+            return null;
+        }
 
-        return points.map((pt) => ({
-            x: contentRect.left + (pt.sx / viewport.width) * contentRect.width,
-            y: contentRect.top + (pt.sy / viewport.height) * contentRect.height,
-        }));
-    }, [routeData, contentRect]);
+        const vp = data.viewport;
+        const rootRect = rootRef.current?.getBoundingClientRect() ?? { left: 0, top: 0 };
 
-    if (env.currentCamera !== 'bird_eye' || screenPoints.length < 2) return null;
+        const mapPt = (sx: number, sy: number) => {
+            const xClient = contentRect.left + (sx / vp.width) * contentRect.width;
+            const yClient = contentRect.top + (sy / vp.height) * contentRect.height;
+            return { x: xClient - rootRect.left, y: yClient - rootRect.top };
+        };
 
-    const polylinePoints = screenPoints.map((p) => `${p.x},${p.y}`).join(' ');
+        const mapped = data.points.map((p) => mapPt(p.sx, p.sy));
+        const polylinePoints = mapped.map((p) => `${p.x},${p.y}`).join(' ');
+
+        const first = mapped[0];
+        const last = mapped[mapped.length - 1];
+
+        return { polylinePoints, first, last, showBubbles: directionsPreview };
+    }, [stream.sceneLoading, env.currentCamera, data, contentRect, directionsPreview]);
+
+    if (!layout) return null;
 
     return (
-        <div className="bird-eye-route-overlay">
-            <svg>
+        <div ref={rootRef} className="bird-eye-route-overlay" aria-hidden={!layout.showBubbles}>
+            <svg className="bird-eye-route-overlay__svg" width="100%" height="100%">
                 <polyline
-                    points={polylinePoints}
+                    className="bird-eye-route-overlay__track"
                     fill="none"
-                    stroke={ROUTE_COLOR}
-                    strokeWidth={3}
-                    strokeDasharray="3 5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    opacity={0.9}
+                    points={layout.polylinePoints}
                 />
             </svg>
+            {layout.showBubbles ? (
+                <>
+                    <div
+                        className="bird-eye-route-bubble bird-eye-route-bubble--start"
+                        style={{ left: layout.first.x, top: layout.first.y }}
+                    >
+                        <img src={mapPinUrl} alt="" width={22} height={22} draggable={false} />
+                        <span className="bird-eye-route-bubble__pointer" aria-hidden />
+                        <span className="bird-eye-route-bubble__ground" aria-hidden>
+                            <span className="bird-eye-route-bubble__ground-dot" />
+                        </span>
+                    </div>
+                    <div
+                        className="bird-eye-route-bubble bird-eye-route-bubble--destination"
+                        style={{ left: layout.last.x, top: layout.last.y }}
+                    >
+                        <img src={flagPennantUrl} alt="" width={22} height={22} draggable={false} />
+                        <span className="bird-eye-route-bubble__pointer" aria-hidden />
+                    </div>
+                </>
+            ) : null}
         </div>
     );
 };

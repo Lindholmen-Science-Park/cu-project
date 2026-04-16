@@ -99,7 +99,8 @@ export function AppUIProvider({ isViewer, children }: {
         setSeatPanelStickyOpen(false);
         nav.setSeatWidgetOpen(false);
         setSeatPanelDraft({ section: '', row: '', seat: '' });
-    }, [nav.setSeatWidgetOpen]);
+        nav.clearBirdEyeMapMarkerFocus();
+    }, [nav.setSeatWidgetOpen, nav.clearBirdEyeMapMarkerFocus]);
 
     const dismissArrivalCelebration = useCallback(() => {
         setSeatArrivalCelebrationVisible(false);

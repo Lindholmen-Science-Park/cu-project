@@ -206,8 +206,7 @@
     "waitingForStreamBegin": "Väntar på att strömmen ska börja",
     "loadingAsset": "Laddar tillgång...",
     "assetLoaded": "Tillgång laddad",
-    "changingSeason": "Byter årstid\u2026",
-    "changingWeather": "Byter väder\u2026"
+    "changingSeason": "Byter årstid\u2026"
   },
   "seat": {
     "section": "Sektion",
@@ -286,15 +285,6 @@
       "playbackSpeedAria": "Uppspelningshastighet: {{speed}}×"
     }
   },
-  "spatialSound": {
-    "label": "Rumsligt ljud",
-    "onboarding": {
-      "title": "Hur fungerar det?",
-      "description": "Rotera din skärm upp/ner och vänster/höger för att lyssna på showen från en 360°-vy",
-      "descriptionDesktop": "Använd musen för att titta runt och lyssna på showen från en 360°-vy",
-      "startButton": "Starta upplevelsen nu"
-    }
-  },
   "interactions": {
     "avatar_red": {
       "greeting": "Välkommen till Scandinavium\nHur kan jag hjälpa?",
@@ -312,9 +302,12 @@
       "chapter_find_your_seat": "Hitta din plats"
     },
     "icon_headphones": {
-      "greeting": "Lyssna på rumsligt ljud: Scandinavium Foyer",
-      "title": "Rumsligt ljud",
-      "subtitle": "Lyssna på rumsligt ljud från arenan."
+      "greeting": "Lyssna på audioguiden",
+      "title": "Audioguide",
+      "subtitle": "Lyssna på guidad kommentar för olika delar av arenan.",
+      "chapter_welcome": "Välkommen",
+      "chapter_main_hall": "Huvudhall",
+      "chapter_backstage": "Bakom scenen"
     },
     "icon_vr": {
       "greeting": "Upplev VR-turen",

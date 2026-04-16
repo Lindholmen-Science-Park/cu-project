@@ -354,32 +354,64 @@ img.ibox-speech-bottom-avatar {
   letter-spacing: 0.2px;
 }
 
-/* “Find my seat” (arena) — Off-white fill, 1px dark-purple stroke (same intrinsic sizing as other markers) */
+/* “Find my seat” bird’s-eye — idle (nothing focused): solid off-white #F6F6F6; selected: lime; peers: faded */
 .ibox-map-marker.ibox-map-marker--find-seat {
+  border-width: 1px;
+  border-style: solid;
+  border-color: rgba(33, 23, 64, 0.3);
   background: var(--Off-white, #f6f6f6);
-  border: 1px solid rgba(33, 23, 64, 0.3);
-  transition: background 0.12s ease, border-color 0.12s ease;
+  color: rgba(53, 26, 132, 0.88);
+  box-shadow:
+    0 4px 14px rgba(0, 0, 0, 0.16),
+    0 1px 5px rgba(0, 0, 0, 0.1);
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    box-shadow 0.18s ease,
+    opacity 0.22s ease,
+    filter 0.22s ease;
 }
 
 .ibox-map-marker.ibox-map-marker--find-seat::after {
   background: var(--Off-white, #f6f6f6);
   border-right: 1px solid rgba(33, 23, 64, 0.3);
   border-bottom: 1px solid rgba(33, 23, 64, 0.3);
-  transition: background 0.12s ease, border-color 0.12s ease;
+  transition: background 0.18s ease, border-color 0.18s ease;
 }
 
-/* Pressed / sheet open (soft markers) */
-.ibox-map-marker.ibox-map-marker--find-seat:active,
+/* Other pins while one is active — faded back */
+.ibox-map-marker.ibox-map-marker--find-seat.ibox-map-marker--find-seat-peer:not(.ibox-map-marker--find-seat-selected) {
+  opacity: 0.48;
+  filter: saturate(0.7);
+}
+
+/* Focused = clicked / sheet open for this marker (solid lime) */
 .ibox-map-marker.ibox-map-marker--find-seat.ibox-map-marker--find-seat-selected {
-  background: #DCFF7D;
-  border-color: #2117404D;
+  opacity: 1;
+  filter: none;
+  background: #dcff7d;
+  border-color: rgba(33, 23, 64, 0.3);
+  color: var(--Dark-Purple, #351a84);
+  box-shadow:
+    0 4px 14px rgba(0, 0, 0, 0.16),
+    0 1px 5px rgba(0, 0, 0, 0.1);
 }
 
-.ibox-map-marker.ibox-map-marker--find-seat:active::after,
 .ibox-map-marker.ibox-map-marker--find-seat.ibox-map-marker--find-seat-selected::after {
-  background: #DCFF7D;
-  border-right-color: #2117404D;
-  border-bottom-color: #2117404D;
+  background: #dcff7d;
+  border-right-color: rgba(33, 23, 64, 0.3);
+  border-bottom-color: rgba(33, 23, 64, 0.3);
+}
+
+/* Pressed while not selected */
+.ibox-map-marker.ibox-map-marker--find-seat:active:not(.ibox-map-marker--find-seat-selected) {
+  background: #ebebeb;
+  border-color: rgba(33, 23, 64, 0.38);
+}
+
+.ibox-map-marker.ibox-map-marker--find-seat:active:not(.ibox-map-marker--find-seat-selected)::after {
+  background: #ebebeb;
 }
 
 /* ── videoTrigger style ── */

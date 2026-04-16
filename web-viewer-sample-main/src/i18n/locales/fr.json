@@ -206,8 +206,7 @@
     "waitingForStreamBegin": "En attente du début du flux",
     "loadingAsset": "Chargement de la ressource...",
     "assetLoaded": "Ressource chargée",
-    "changingSeason": "Changement de saison\u2026",
-    "changingWeather": "Changement de météo\u2026"
+    "changingSeason": "Changement de saison\u2026"
   },
   "seat": {
     "section": "Section",
@@ -286,15 +285,6 @@
       "playbackSpeedAria": "Vitesse de lecture : {{speed}}×"
     }
   },
-  "spatialSound": {
-    "label": "Son spatial",
-    "onboarding": {
-      "title": "Comment ça marche ?",
-      "description": "Tournez votre écran haut/bas et gauche/droite pour écouter le spectacle en vue 360°",
-      "descriptionDesktop": "Utilisez votre souris pour regarder autour et écouter le spectacle en vue 360°",
-      "startButton": "Commencer l'expérience"
-    }
-  },
   "interactions": {
     "avatar_red": {
       "greeting": "Bienvenue au Scandinavium\nComment puis-je vous aider ?",
@@ -312,9 +302,12 @@
       "chapter_find_your_seat": "Trouvez votre place"
     },
     "icon_headphones": {
-      "greeting": "Écoutez le son spatial : Scandinavium Foyer",
-      "title": "Son spatial",
-      "subtitle": "Écoutez le son spatial du lieu."
+      "greeting": "Écoutez l'audioguide",
+      "title": "Audioguide",
+      "subtitle": "Écoutez le commentaire guidé pour les différentes zones du lieu.",
+      "chapter_welcome": "Bienvenue",
+      "chapter_main_hall": "Hall principal",
+      "chapter_backstage": "Coulisses"
     },
     "icon_vr": {
       "greeting": "Découvrez la visite VR",
