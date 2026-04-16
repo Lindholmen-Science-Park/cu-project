@@ -50,6 +50,14 @@ z = -north_m × scale + oz
 
 **usd_to_latlon(x, y, z)**: inverse — subtracts tileset offset, divides by scale, adds to origin.
 
+### Player geo position (convenience accessor)
+
+`PlayerLocationService.get_player_geo_position()` returns the player's current position as `(lat, lon, height)` in WGS84, or `None` if the player position or geo service is unavailable. It wraps `get_player_world_position()` → `GeoCoordinateService.usd_to_latlon()` in a single call, so any extension that needs the player's real-world coordinates doesn't need to handle the conversion itself.
+
+**File**: `younite.usd_viewer_player_core_extension/services/player_location_service.py`
+**Access**: `get_player_location_service().get_player_geo_position()`
+**Used by**: `younite.ai_agent_extension` (logs lat/lon on each chat request)
+
 ### Event API
 
 Other extensions and web UI can request conversions via events:
@@ -105,6 +113,7 @@ If only coordinate conversion is needed (no visual background), `cesium.omnivers
 | File | Role |
 |---|---|
 | `geo_coordinate_service.py` | WGS84 ↔ USD conversion service |
+| `player_location_service.py` | `get_player_geo_position()` convenience accessor |
 | `cesium_tile_orchestrator.py` | View-mode-aware tile suspend/unsuspend |
 | `younite.usd_viewer_streaming_dev.kit` | Streaming UI overrides |
 | `geo_poi_extension/geo_data_service.py` | POI marker creation |

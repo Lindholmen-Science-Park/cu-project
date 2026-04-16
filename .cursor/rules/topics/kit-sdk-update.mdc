@@ -68,6 +68,8 @@ Each `.kit` file in `source/apps/` contains an auto-generated `BEGIN GENERATED P
 
 **Action:** Delete the entire generated block (from `BEGIN` to `END` inclusive) from each `.kit` file. The build tooling (`repo precache_exts`) regenerates them with correct versions on the next build.
 
+**Important:** The base `.kit` file must have a `[settings.app.exts] folders.'++' = [...]` block **outside** the generated section. The old 110.0 generated block included these search paths, but the 110.1 regenerated block only contains `enabled = [...]`. Without explicit folders, production launches (`startstream_prod`) fail because Kit can't find local extensions. The dev `.kit` has its own folders block that masks this issue when using `startstream.bat`.
+
 Files with generated blocks:
 - `younite.usd_viewer_streaming_base.kit`
 - `younite.usd_viewer_streaming_dev.kit`

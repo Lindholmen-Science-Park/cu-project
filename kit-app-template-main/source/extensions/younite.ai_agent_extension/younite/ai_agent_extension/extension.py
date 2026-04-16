@@ -38,6 +38,21 @@ class AiAgentExtension(omni.ext.IExt):
                 text = str(payload.get("text") or payload.get("message") or "")
                 avatar_id = str(payload.get("avatarId") or payload.get("avatar_id") or "default")
                 language = str(payload.get("language") or "").strip() or None
+
+                # Resolve player geolocation (main thread — safe for USD queries)
+                lat, lon = None, None
+                try:
+                    from younite.usd_viewer_player_core_extension import extension as _pc
+                    _inst = getattr(_pc, "_instance", None)
+                    pls = _inst.get_player_location_service() if _inst else None
+                    if pls:
+                        geo = pls.get_player_geo_position()
+                        if geo:
+                            lat, lon = round(geo[0], 6), round(geo[1], 6)
+                            print(f"[ai_agent] player geolocation: lat={lat}, lon={lon}")
+                except Exception:
+                    pass
+
                 if self._svc and text:
                     try:
                         self._svc.process_request(text, avatar_id, language=language)

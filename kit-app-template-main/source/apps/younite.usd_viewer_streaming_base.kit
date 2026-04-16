@@ -419,10 +419,21 @@ excluded = [
     # they have internal cross-dependencies (e.g. CCT imports omni.physxdemos).
 ]
 
+# Extension search paths — Kit needs these BEFORE resolving [dependencies].
+# Must live outside the generated block so they persist across regenerations.
+# Required for both dev (via dev.kit) and production (base.kit launched directly).
+[settings.app.exts]
+folders.'++' = [
+    "${app}/../exts",
+    "${app}/../extensions",
+    "${app}/../apps",
+    "${app}/../extscache",
+    "${kit}/exts",
+    "${kit}/extscache"
+]
+
 [template]
 type = "ApplicationLayerTemplate" # Repo Template Metadata
-
-
 
 
 ########################################################################################################################

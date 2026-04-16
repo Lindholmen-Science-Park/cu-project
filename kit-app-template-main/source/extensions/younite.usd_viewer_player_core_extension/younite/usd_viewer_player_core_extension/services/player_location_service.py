@@ -48,6 +48,24 @@ class PlayerLocationService:
         loc = self._last_location
         return loc.pos if loc else None
 
+    def get_player_geo_position(self) -> Optional[Tuple[float, float, float]]:
+        """Return the player's current position as (latitude, longitude, height) in WGS84.
+
+        Requires GeoCoordinateService to be ready (CesiumGeoreference loaded).
+        Returns None if the player position or geo service is unavailable.
+        """
+        pos = self.get_player_world_position()
+        if not pos:
+            return None
+        try:
+            from younite.usd_viewer_stage_core_extension.services.core_services.geo_coordinate_service import get_geo_coordinate_service
+            geo = get_geo_coordinate_service()
+            if geo:
+                return geo.usd_to_latlon(*pos)
+        except Exception:
+            pass
+        return None
+
     def update(self, _dt: float = 0.0) -> None:
         try:
             import omni.usd

@@ -87,6 +87,10 @@ When the WebRTC client disconnects (`omni.kit.livestream@disconnected`), a confi
 
 Thin `omni.ext.IExt` subclass. Subscribes to `ai.agent.request`, `avatarPrim.hide` / `avatarPrim.show`, `ui.ready`, and `omni.kit.livestream@connected` / `@disconnected` via Events 2.0. Delegates chat requests to `AgentService.process_request()`, avatar visibility to the payload orchestrator, and WebRTC connection state to the session grace timer. On `ui.ready`, restores any hidden avatar (handles browser refresh). On shutdown, any hidden avatar is automatically shown again.
 
+#### Player geolocation enrichment
+
+On each `ai.agent.request`, `_on_request()` resolves the player's current WGS84 position (main thread — safe for USD queries) via `PlayerLocationService.get_player_geo_position()`. The lat/lon values are logged to the Kit terminal. This is preparation for adding `latitude` / `longitude` fields to the external API payload when the API team confirms the schema — the conversion pipeline is in place, just not yet wired into the HTTP body.
+
 ### `agent_service.py` — Orchestrator
 
 1. Looks up existing API-assigned `sessionId` for the `avatarId` via `SessionManager`
@@ -101,6 +105,7 @@ Thin `omni.ext.IExt` subclass. Subscribes to `ai.agent.request`, `avatarPrim.hid
 - Endpoint, credentials, timeout configured via environment variables
 - HTTP Basic Auth (`Authorization: Basic base64(user:pass)`)
 - Sends `{"prompt": "...", "session_id": "...", "language": "en"|"sv"}` (all three fields required by the API)
+- **Planned**: `latitude` and `longitude` fields (WGS84, 6 decimal places) — resolved in `extension.py` via `PlayerLocationService.get_player_geo_position()`, currently logged only, not yet added to the HTTP body
 - `close_session(session_id)` sends `{"action": "close_session", "session_id": "..."}` (best-effort, errors swallowed)
 - Raises `APIError(message, error_type, cause)` for all failure modes
 - `error_type` values: `offline`, `http_error`, `connection_error`, `timeout`, `parse_error`
