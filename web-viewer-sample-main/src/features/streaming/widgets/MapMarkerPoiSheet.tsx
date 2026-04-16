@@ -42,9 +42,13 @@ const MapMarkerPoiSheet: React.FC = () => {
     /** Draw route on the map and open the Directions panel (no auto-move until user starts navigation). */
     const handleGetDirections = useCallback(() => {
         if (!sheet?.primPath) return;
-        const { primPath, id, title } = sheet;
+        const { primPath, id, title, spawnPoint } = sheet;
         close();
-        nav.forceActivateRestroomRoute(primPath, id, { source: 'mapMarker', displayLabel: title });
+        nav.forceActivateRestroomRoute(primPath, id, {
+            source: 'mapMarker',
+            displayLabel: title,
+            birdEyeEndSpawnPoint: spawnPoint || null,
+        });
     }, [sheet, close, nav]);
 
     if (!sheet) return null;

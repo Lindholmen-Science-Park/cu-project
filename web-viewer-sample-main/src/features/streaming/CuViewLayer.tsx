@@ -36,9 +36,8 @@ const CuViewLayer: React.FC = () => {
             {!appUI.seatArrivalCelebrationVisible && !appUI.poiArrivalVisible && !appUI.onboardingVisible && !ctrl.videobookOpen && !ctrl.spatialSoundOpen && (!ctrl.avatarChatOpen || chat.chatOpenSource === 'search') && (
                 appUI.streamNavOverlayActive && appUI.seatRouteCuPortalEl
                     ? createPortal(<CUControls />, appUI.seatRouteCuPortalEl)
-                    : !appUI.streamNavOverlayActive
-                      ? <CUControls />
-                      : null
+                    : /* Fallback: keep CU chrome when overlay is active but portal node is missing (e.g. timing) */
+                      <CUControls />
             )}
 
             {appUI.onboardingVisible && stream.streamReady && !stream.sceneLoading && (

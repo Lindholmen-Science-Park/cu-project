@@ -7,6 +7,8 @@ export type RestroomRouteSource = 'search' | 'mapMarker';
 export type ForceActivateRestroomOpts = {
     source: RestroomRouteSource;
     displayLabel?: string | null;
+    /** Map marker POI spawn name (e.g. `PlayerSpawnPoint_Foyer`) for bird's-eye dashed route overlay */
+    birdEyeEndSpawnPoint?: string | null;
 };
 
 /** Survives transient Kit clears of `activeRestroomRouteId` so the Directions UI stays open. */
@@ -54,6 +56,11 @@ export function useRestroomNavigation() {
         setRestroomRouteSource(null);
         setRestroomRouteDisplayLabel(null);
         setMapMarkerDirectionsPreview(null);
+        try {
+            sendMessage('birdEyeRouteClear');
+        } catch {
+            /* ignore */
+        }
     }, [movingToRestroomId, activeRestroomRouteId]);
 
     const handleRestroomClick = useCallback((primPath: string, key: string) => {
@@ -124,6 +131,19 @@ export function useRestroomNavigation() {
                 drawPath: true, enablePeriodicRecalc: true, startUseGround: true,
             });
         } catch {}
+
+        if (src === 'mapMarker') {
+            try {
+                const sp = opts?.birdEyeEndSpawnPoint?.trim();
+                if (sp) {
+                    sendMessage('birdEyeRouteRequest', { startPos: null, endSpawnPoint: sp });
+                } else {
+                    sendMessage('birdEyeRouteRequest', { startPos: null, endpointPath: primPath });
+                }
+            } catch {
+                /* ignore */
+            }
+        }
     }, [activeRestroomRouteId, movingToRestroomId]);
 
     /** Computes path + starts auto-move in one tick (avoids stale `activeRestroomRouteId` in `handleRestroomMoveStart`). */

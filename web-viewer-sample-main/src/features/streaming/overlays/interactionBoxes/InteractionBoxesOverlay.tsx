@@ -186,25 +186,54 @@ const STYLE_RENDERERS: Record<string, (c: CardData) => JSX.Element> = {
 
 const AUTOMOVE_BOTTOM_EXCLUSION_PX = 220;
 
+/**
+ * Bird’s-eye “Find my seat” map pin — opens SeatNavigateWidget (same as search chip).
+ * Match Kit icon and/or localized title so asset renames do not break.
+ */
+function isFindMySeatMapPin(
+  ui: Record<string, any> | undefined,
+  markerTitle: string,
+  findSeatLabelLower: string,
+): boolean {
+  if (ui?.markerVariant !== 'findSeat') return false;
+  const icon = String(ui?.icon || '').toLowerCase();
+  const titleLower = markerTitle.trim().toLowerCase();
+  const byTitle = titleLower === findSeatLabelLower;
+  const byIcon =
+    icon === 'arena.png' ||
+    icon === 'arena' ||
+    icon.endsWith('/arena.png') ||
+    icon.endsWith('arena.png') ||
+    /^arena\.(png|webp|jpe?g)$/i.test(icon);
+  return byIcon || byTitle;
+}
+
 function MapMarkerPin({
   c,
-  onOpen,
+  onActivate,
   selectedMapMarkerId,
 }: {
   c: CardData;
-  onOpen: (p: MapMarkerSheetData) => void;
+  onActivate: (card: CardData) => void;
   selectedMapMarkerId: string | null;
 }) {
   const iconSrc = markerImages[c.ui?.icon] || '';
   const payload = c.mapMarkerPayload;
-  const findSeat = c.ui?.markerVariant === 'findSeat';
+  const ui = c.ui as Record<string, any> | undefined;
+  const findSeat = ui?.markerVariant === 'findSeat';
   const sheetSelected =
     findSeat && payload && selectedMapMarkerId != null && selectedMapMarkerId === payload.id;
+  /** After opening a marker sheet, non-selected pins fade so the active one reads as lime. */
+  const peerFaded =
+    findSeat &&
+    payload &&
+    selectedMapMarkerId != null &&
+    selectedMapMarkerId !== payload.id;
   return (
     <div
       className={`ibox-map-marker${findSeat ? ' ibox-map-marker--find-seat' : ''}${
         sheetSelected ? ' ibox-map-marker--find-seat-selected' : ''
-      }`}
+      }${peerFaded ? ' ibox-map-marker--find-seat-peer' : ''}`}
       style={{ left: c.x, top: c.y }}
       role="button"
       tabIndex={0}
@@ -212,11 +241,11 @@ function MapMarkerPin({
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          if (payload && (payload.primPath || payload.spawnPoint)) onOpen(payload);
+          onActivate(c);
         }
       }}
       onClick={() => {
-        if (payload?.primPath || payload?.spawnPoint) onOpen(payload);
+        onActivate(c);
       }}
     >
       {iconSrc ? <img className="ibox-map-marker-icon" src={iconSrc} alt={c.title} /> : null}
@@ -237,13 +266,36 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
   const chat = useChat();
   const appUI = useAppUI();
 
+  const { t, i18n } = useTranslation();
+  const findSeatTitleLower = useMemo(() => t('search.findSeat').trim().toLowerCase(), [t]);
+
+  const handleMapMarkerActivate = useCallback(
+    (card: CardData) => {
+      const payload = card.mapMarkerPayload;
+      const ui = card.ui as Record<string, any> | undefined;
+      if (payload?.id && isFindMySeatMapPin(ui, card.title, findSeatTitleLower)) {
+        nav.openFindMySeatFromBirdEyeMap(payload.id);
+        appUI.handleSearchChipNavigate('seat');
+        return;
+      }
+      if (payload && (payload.primPath || payload.spawnPoint)) {
+        nav.openMapMarkerSheet(payload);
+      }
+    },
+    [nav, appUI, findSeatTitleLower],
+  );
+
   const update: UiInteractionBoxesUpdate | null = stream.sceneLoading ? null : ctrl.uiInteractionBoxes;
+  /** Hide default POI pins + player pin while map-marker "Get directions" preview is open (custom route overlay replaces them). */
+  const directionsPreviewActive =
+    nav.mapMarkerDirectionsPreview != null && !nav.movingToRestroomId;
+
   const hiddenStyles = useMemo(
     () => [
-      ...(env.currentCamera !== 'bird_eye' ? ['mapMarker', 'userLocation'] : []),
+      ...(env.currentCamera !== 'bird_eye' || directionsPreviewActive ? ['mapMarker', 'userLocation'] : []),
       ...(ctrl.avatarChatOpen ? ['interactivePointer'] : []),
     ],
-    [env.currentCamera, ctrl.avatarChatOpen],
+    [env.currentCamera, ctrl.avatarChatOpen, directionsPreviewActive],
   );
   const autoMoveActive = appUI.streamNavOverlayActive;
   const onAction = useCallback(
@@ -253,7 +305,6 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
     [chat.interactionActions],
   );
 
-  const { i18n } = useTranslation();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [contentRect, setContentRect] = useState<ContentRect | null>(null);
   const ttsVoiceRef = useRef<SpeechSynthesisVoice | null>(null);
@@ -436,8 +487,8 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
             <MapMarkerPin
               key={c.key}
               c={c}
-              onOpen={nav.openMapMarkerSheet}
-              selectedMapMarkerId={nav.mapMarkerSheet?.id ?? null}
+              onActivate={handleMapMarkerActivate}
+              selectedMapMarkerId={nav.mapMarkerSheet?.id ?? nav.birdEyeMapMarkerFocusId ?? null}
             />
           );
         }
