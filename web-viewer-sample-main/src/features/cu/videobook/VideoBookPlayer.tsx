@@ -10,7 +10,7 @@ import './VideoBookPlayer.css';
 
 const nucleusVideoModules: Record<string, string> = {};
 const rawNucleusVideos = import.meta.glob(
-    '@nucleus-videos/*.{mp4,webm,ogg}',
+    '../../../../../kit-app-template-main/source/data/nucleus/videos/*.{mp4,webm,ogg}',
     { eager: true, import: 'default' },
 );
 for (const [path, url] of Object.entries(rawNucleusVideos)) {
@@ -20,7 +20,7 @@ for (const [path, url] of Object.entries(rawNucleusVideos)) {
 
 const kitVideoModules: Record<string, string> = {};
 const rawKitVideos = import.meta.glob(
-    '@kit-videos/*.{mp4,webm,ogg}',
+    '../../../../../kit-app-template-main/source/data/Assets/Videos/*.{mp4,webm,ogg}',
     { eager: true, import: 'default' },
 );
 for (const [path, url] of Object.entries(rawKitVideos)) {

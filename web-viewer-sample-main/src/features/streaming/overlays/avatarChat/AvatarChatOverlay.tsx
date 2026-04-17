@@ -8,7 +8,7 @@ import cuListSvg from '../../../cu/List.svg';
 import PanelCloseButton from '../../../cu/controls/PanelCloseButton';
 import { useChat, useControl } from '../../contexts';
 import { sendMessage } from '../../messaging';
-import redAvatarImageUrl from '@kit-avatars/red_image.png';
+import redAvatarImageUrl from '../../../../../../kit-app-template-main/source/data/Assets/Avatars/red_image.png';
 
 const MAX_WORD_LENGTH = 60;
 function truncateLongWords(text: string): string {
@@ -19,7 +19,7 @@ function truncateLongWords(text: string): string {
 
 const avatarModules: Record<string, string> = {};
 const rawModules = import.meta.glob(
-    '@kit-avatars/*.{png,jpg,webp,svg}',
+    '../../../../../../kit-app-template-main/source/data/Assets/Avatars/*.{png,jpg,webp,svg}',
     { eager: true, import: 'default' },
 );
 for (const [path, url] of Object.entries(rawModules)) {

@@ -1,10 +1,19 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useControl } from '../../streaming/contexts';
 import PanelCloseButton from '../controls/PanelCloseButton';
 import VideoBookPlayer, { type PickedChapterSegment } from './VideoBookPlayer';
 import '../CUControls.css';
 import './VideoBookOverlay.css';
+
+/** Splash hero still — replace `assets/vbook-splash-bg.png` to update without code changes. */
+import splashBgUrl from './assets/vbook-splash-bg.png';
+
+/** After hero splash, auto-open player: full video from start with continuous autoplay (same as menu Autoplay). */
+const VIDEO_BOOK_SPLASH_MS = 4000;
+
+/** Chapter ids omitted from the chapter menu (`vbook-chapter-btn`); still in data for video / seek / player. */
+const VBOOK_MENU_HIDDEN_CHAPTER_IDS = new Set<string>(['find_your_seat']);
 
 export interface VideoBookEntry {
     id: string;
@@ -68,6 +77,17 @@ function CuPeopleGroupsIcon() {
     );
 }
 
+function splitTitleForSplash(title: string): { line1: string; line2: string | null } {
+    const idx = title.indexOf(' & ');
+    if (idx >= 0) {
+        return {
+            line1: title.slice(0, idx).trim(),
+            line2: `& ${title.slice(idx + 3).trim()}`,
+        };
+    }
+    return { line1: title, line2: null };
+}
+
 function AutoplayIcon() {
     return (
         <svg className="vbook-action-icon" width="24" height="24" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
@@ -83,7 +103,9 @@ const VideoBookOverlayInner: React.FC = () => {
     const { t } = useTranslation();
     const ctrl = useControl();
     const entry = ctrl.videobookEntry;
-    const [activeView, setActiveView] = useState<'menu' | 'playing'>('menu');
+    const [activeView, setActiveView] = useState<'splash' | 'menu' | 'playing'>(() =>
+        ctrl.videobookShowEntrySplash ? 'splash' : 'menu',
+    );
     const [startAtSeconds, setStartAtSeconds] = useState(0);
     /** Menu / floating Autoplay: start in full continuous mode (no chapter stops). Chapter row: segment mode until user turns autoplay on in player. */
     const [openWithFullAutoplay, setOpenWithFullAutoplay] = useState(false);
@@ -104,9 +126,30 @@ const VideoBookOverlayInner: React.FC = () => {
     }, [entry, t]);
 
     const dismiss = useCallback(() => {
+        ctrl.setVideobookShowEntrySplash(false);
         ctrl.setVideobookOpen(false);
         ctrl.setVideobookEntry(null);
     }, [ctrl]);
+
+    const goSplashToMenu = useCallback(() => {
+        ctrl.setVideobookShowEntrySplash(false);
+        setActiveView('menu');
+    }, [ctrl]);
+
+    /** Same as menu “Autoplay”: start at 0, full-video continuous mode, video plays in player. */
+    const goSplashToVideoAutoplay = useCallback(() => {
+        ctrl.setVideobookShowEntrySplash(false);
+        setPickedChapterSegment(null);
+        setOpenWithFullAutoplay(true);
+        setStartAtSeconds(0);
+        setActiveView('playing');
+    }, [ctrl]);
+
+    useEffect(() => {
+        if (activeView !== 'splash') return;
+        const id = window.setTimeout(goSplashToVideoAutoplay, VIDEO_BOOK_SPLASH_MS);
+        return () => window.clearTimeout(id);
+    }, [activeView, goSplashToVideoAutoplay]);
 
     const handleChapterClick = useCallback(
         (ch: VideoBookEntry['chapters'][number]) => {
@@ -142,6 +185,67 @@ const VideoBookOverlayInner: React.FC = () => {
     }, []);
 
     if (!localizedEntry) return null;
+
+    const splashTitle = splitTitleForSplash(localizedEntry.title);
+
+    if (activeView === 'splash') {
+        return (
+            <div className="vbook-overlay vbook-overlay--splash" role="dialog" aria-modal="true" aria-label={localizedEntry.title}>
+                <div className="vbook-splash" aria-hidden={false}>
+                    <img className="vbook-splash-photo" src={splashBgUrl} alt="" draggable={false} />
+                    <div className="vbook-splash-scrim" />
+                    <div className="vbook-splash-center">
+                        <p className="vbook-splash-kicker">{t('videobook.splashKicker', 'VIDEO BOOK')}</p>
+                        <h1 className="vbook-splash-title">
+                            <span className="vbook-splash-title-line">{splashTitle.line1}</span>
+                            {splashTitle.line2 != null && (
+                                <span className="vbook-splash-title-line">{splashTitle.line2}</span>
+                            )}
+                        </h1>
+                    </div>
+                </div>
+
+                <div className="vbook-floating-stack" onClick={(e) => e.stopPropagation()}>
+                    <PanelCloseButton
+                        className="vbp-close-btn vbook-floating-close"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            dismiss();
+                        }}
+                        ariaLabel={t('common.close')}
+                        title={t('common.close')}
+                    />
+                    <button
+                        type="button"
+                        className="cu-icon-btn"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            goSplashToMenu();
+                            setTimeout(() => {
+                                document.querySelector('.vbook-bottom-actions')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                            }, 0);
+                        }}
+                        title={t('controls.peopleGroups')}
+                        aria-label={t('controls.peopleGroups')}
+                    >
+                        <CuPeopleGroupsIcon />
+                    </button>
+                    <button
+                        type="button"
+                        className="vbook-floating-btn vbook-floating-btn--videobook"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            goSplashToMenu();
+                        }}
+                        aria-label={t('videobook.openChapters', 'Open chapters')}
+                        title={t('videobook.openChapters', 'Open chapters')}
+                    >
+                        <VideoBookFloatingChipIcon />
+                    </button>
+                </div>
+            </div>
+        );
+    }
 
     if (activeView === 'playing') {
         return (
@@ -208,16 +312,18 @@ const VideoBookOverlayInner: React.FC = () => {
                 <p className="vbook-subtitle">{localizedEntry.subtitle}</p>
 
                 <div className="vbook-chapters" role="group" aria-label="Chapters">
-                    {localizedEntry.chapters.map((ch) => (
-                        <button
-                            key={ch.id}
-                            type="button"
-                            className="vbook-chapter-btn"
-                            onClick={() => handleChapterClick(ch)}
-                        >
-                            {ch.label}
-                        </button>
-                    ))}
+                    {localizedEntry.chapters
+                        .filter((ch) => !VBOOK_MENU_HIDDEN_CHAPTER_IDS.has(ch.id))
+                        .map((ch) => (
+                            <button
+                                key={ch.id}
+                                type="button"
+                                className="vbook-chapter-btn"
+                                onClick={() => handleChapterClick(ch)}
+                            >
+                                {ch.label}
+                            </button>
+                        ))}
                 </div>
 
                 <div className="vbook-bottom-actions">

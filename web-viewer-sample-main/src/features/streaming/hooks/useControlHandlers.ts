@@ -75,6 +75,8 @@ export function useControlHandlers() {
     const [nearestIcon, setNearestIcon] = useState<NearestIconInfo | null>(null);
     const [videobookOpen, setVideobookOpen] = useState(false);
     const [videobookEntry, setVideobookEntry] = useState<VideoBookEntry | null>(null);
+    /** True when opened from icon bubble → show hero splash before frosted chapter menu. */
+    const [videobookShowEntrySplash, setVideobookShowEntrySplash] = useState(false);
     const [spatialSoundOpen, setSpatialSoundOpen] = useState(false);
     const [spatialSoundEntry, setSpatialSoundEntry] = useState<SpatialSoundEntry | null>(null);
     const [birdEyeRoutePoints, setBirdEyeRoutePoints] = useState<BirdEyeRouteData | null>(null);
@@ -415,6 +417,7 @@ export function useControlHandlers() {
         nearestIcon, setNearestIcon,
         videobookOpen, setVideobookOpen,
         videobookEntry, setVideobookEntry,
+        videobookShowEntrySplash, setVideobookShowEntrySplash,
         spatialSoundOpen, setSpatialSoundOpen,
         spatialSoundEntry, setSpatialSoundEntry,
         birdEyeRoutePoints, setBirdEyeRoutePoints,
