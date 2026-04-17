@@ -103,6 +103,13 @@
     transform: scale(0.96);
 }
 
+.vbook-floating-videobook-icon {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+    pointer-events: none;
+}
+
 .vbook-floating-monitor-img {
     display: block;
     width: 24px;

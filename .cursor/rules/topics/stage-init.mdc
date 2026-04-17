@@ -28,7 +28,9 @@ The helper `get_default_view_type()` in `world_conventions.py` reads this settin
 | 6 | — | Set readyForPlayer | `ready_for_player` "Preparing player..." |
 | 7 | **PlayerCore** | Reads defaultViewType, writes to viewType, places player at matching spawnpoint, sets /younite/player/ready | — |
 | 8 | **PlayerReadyService** | sky control, schedule _finalize_scene_load | `preparing_lights` "Preparing lights..." |
-| 9 | **_finalize_scene_load** | Wait 3 s for MDL, cycle lights off→on, mark_initialized, scene.loaded (includes viewType) | `ready` "Ready" |
+| 9 | **_finalize_scene_load** | Wait 3 s for MDL, cycle lights off→on, mark_initialized | — |
+| 9a | **_finalize_scene_load** (first-person only) | Await dual-mode NavMesh bake via first-person navmesh bridge | `preparing_navmesh` "Preparing navigation (walking + wheelchair)..." |
+| 10 | **_finalize_scene_load** | Dispatch scene.loaded (includes viewType) | `ready` "Ready" |
 
 ## Bounded waits (no "ready" API)
 
@@ -36,6 +38,12 @@ The helper `get_default_view_type()` in `world_conventions.py` reads this settin
 - Before **readyForPlayer**: wait up to `SETTLE_FRAMES_BEFORE_PLAYER` (120) with progress.
 
 Constants and progress interval are in `stage_watcher.py`. Replace with event-driven steps when the SDK exposes a readiness signal.
+
+## First-person NavMesh gate (`preparing_navmesh`)
+
+For first-person view types, `scene.loaded` is **gated on dual-mode NavMesh readiness**. After lights are initialised, `_finalize_scene_load` sets phase `preparing_navmesh` and awaits `await_first_person_navmesh_prepare()` (the first-person navmesh bridge). This bridge is backed by `NavMeshRouteExtension._ensure_dual_mode_ready`, which either awaits the in-flight initial bake task or triggers one if none is running. Only once both walking and wheelchair meshes are cached does the phase flip to `ready` and `scene.loaded` fire.
+
+This prevents the onboarding overlay from opening while the user could already click ground and route against a half-baked or wrong-mode NavMesh. Bird's-eye startup skips this wait entirely (no NavMesh needed). See `navmesh-dual-mode.mdc`.
 
 ## USD stage time range (`startTimeCode` / `endTimeCode`)
 

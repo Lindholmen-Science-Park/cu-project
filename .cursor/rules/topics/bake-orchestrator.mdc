@@ -44,7 +44,9 @@ The orchestrator manages NavMesh agent parameters for different navigation modes
 
 **`get_agent_settings_for_mode(mode)`**: Returns the full settings dict — `_scene_agent_defaults` for `"walking"`, `_WHEELCHAIR_SETTINGS` for `"wheelchair"`, `None` for unknown modes.
 
-**Mode switching**: `extension.py` handles `navmeshModeSet` events. The old `_NAVMESH_MODE_PRESETS` dict was removed; the handler now calls `self._orchestrator.get_agent_settings_for_mode(mode)` and passes the result to `request_rebake(agent_settings=...)`.
+**Mode switching**: A `navmeshModeSet` event is **not a rebake** — it's an instant swap of the cached `INavMesh` handle in `NavMeshModeCache`. Both walking and wheelchair meshes are pre-baked at startup and live in memory side-by-side. See `navmesh-dual-mode.mdc`.
+
+**Orchestrator rebakes fan out to both modes**: `NavMeshRouteExtension` wraps the orchestrator's `do_rebake` / `do_settings_rebake` callbacks with `_orchestrator_dual_bake`, which invokes `NavMeshModeCache.bake_both_modes()` (wheelchair first, walking last). Every incident / area-provider rebake therefore refreshes both cached handles — the user's selected mode is still active afterwards because the cache retains the mode string separately from the handle slots.
 
 ## Rebake lifecycle
 
@@ -52,7 +54,7 @@ All handled by the orchestrator, serialised with `asyncio.Lock`:
 
 1. `ensure_areas_registered()` — merge base config + provider area definitions into `customLayerData`; on first call, also reads scene agent defaults
 2. For each active provider → `prepare_for_bake()` (ensure area prims visible on nav layer)
-3. Trigger the actual bake (via `NavMeshRouteService`), optionally with `agent_settings` overrides
+3. Trigger the actual bake via the injected callback. In Goteverse this is `_orchestrator_dual_bake`, which bakes wheelchair then walking and updates `NavMeshModeCache`.
 4. For each active provider → `after_bake()` (e.g. hide debug visuals)
 5. Recalculate all active routes
 
@@ -88,6 +90,7 @@ Status event dispatched back to web: e.g. `soundDataCalcStatus { active, status:
 
 ## Related
 
+- Dual-mode NavMesh cache (walking + wheelchair, instant switch): `.cursor/rules/topics/navmesh-dual-mode.mdc`
 - NavMesh area mechanics: `.cursor/rules/topics/navmesh-areas.mdc`
 - Camera areas: `.cursor/rules/topics/camera_navmesh_areas.mdc`
 - Sound areas: `.cursor/rules/topics/sound-areas.mdc`

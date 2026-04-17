@@ -206,6 +206,7 @@ def navmesh_path_length_cm(
     end: Tuple[float, float, float],
     *,
     camera_area_costs: Optional[Dict[str, float]] = None,
+    navmesh_override: Optional[object] = None,
 ) -> float:
     """Lightweight NavMesh distance query.
 
@@ -214,6 +215,10 @@ def navmesh_path_length_cm(
     endpoint snap validation and distance calculation (extracted polyline
     + ``path_length_cm``).
 
+    When ``navmesh_override`` is provided the query runs against that
+    cached ``INavMesh`` handle instead of ``inav.get_navmesh()`` — used by
+    the mode cache to keep wheelchair / walking meshes separate.
+
     Returns the path length in stage units (cm), or ``float('inf')`` on
     failure.
     """
@@ -221,7 +226,10 @@ def navmesh_path_length_cm(
         inav = nav.acquire_interface()
         if not inav:
             return float("inf")
-        navmesh = inav.get_navmesh()
+        if navmesh_override is not None:
+            navmesh = navmesh_override
+        else:
+            navmesh = inav.get_navmesh()
         if not navmesh:
             return float("inf")
 
@@ -233,12 +241,15 @@ def navmesh_path_length_cm(
 
         area_costs = _build_area_costs(inav, navmesh, camera_area_costs)
 
-        path = navmesh.query_shortest_path(
-            start_pos=s,
-            end_pos=e,
-            area_costs=area_costs if area_costs else [],
-            straighten=True,
-        )
+        try:
+            path = navmesh.query_shortest_path(
+                start_pos=s,
+                end_pos=e,
+                area_costs=area_costs if area_costs else [],
+                straighten=True,
+            )
+        except Exception:
+            return float("inf")
         if path is None or path.get_point_count() <= 1:
             return float("inf")
         return path_length_cm(path.get_points())
@@ -623,6 +634,7 @@ def calculate_path_points(
     camera_area_costs: Optional[Dict[str, float]] = None,
     apply_navmesh_validated_straighten: bool = False,
     is_stale: Optional[Callable[[], bool]] = None,
+    navmesh_override: Optional[object] = None,
 ) -> Tuple[bool, list[Gf.Vec3f], Optional[str]]:
     """
     Compute shortest-path polyline points (no drawing).
@@ -634,6 +646,9 @@ def calculate_path_points(
         is_stale: If provided, called before the expensive ``query_shortest_path``; if it
             returns True the function bails early with a "superseded" error so stale clicks
             never enter the heavy native call.
+        navmesh_override: If provided, query this cached ``INavMesh`` handle instead of the
+            active one returned by ``inav.get_navmesh()``. Used by the mode cache to keep
+            wheelchair / walking meshes resident in memory at the same time.
 
     Returns:
         (success, points_gf, error_message)
@@ -658,15 +673,18 @@ def calculate_path_points(
         if not inav:
             return False, [], "Failed to acquire navigation interface"
 
-        try:
-            if hasattr(inav, "is_navmesh_baking") and inav.is_navmesh_baking():
-                return False, [], "NavMesh is currently baking. Please wait a moment and try again."
-        except Exception:
-            pass
+        if navmesh_override is not None:
+            navmesh = navmesh_override
+        else:
+            try:
+                if hasattr(inav, "is_navmesh_baking") and inav.is_navmesh_baking():
+                    return False, [], "NavMesh is currently baking. Please wait a moment and try again."
+            except Exception:
+                pass
 
-        navmesh = inav.get_navmesh()
-        if not navmesh:
-            return False, [], "No baked NavMesh available. Bake it first (Navigation UI)."
+            navmesh = inav.get_navmesh()
+            if not navmesh:
+                return False, [], "No baked NavMesh available. Bake it first (Navigation UI)."
     except Exception as e:
         return False, [], f"NavMesh error: {e}"
 

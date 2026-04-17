@@ -58,6 +58,7 @@ def compute_route_measure(
     sound_area_costs: Optional[Dict[str, float]] = None,
     include_base: bool = True,
     speed_m_per_s: float = DEFAULT_WALK_SPEED_M_PER_S,
+    navmesh_override: Optional[object] = None,
 ) -> Tuple[bool, List[Tuple[float, float, float]], Optional[RouteMeasure], Optional[str]]:
     """
     Compute path and optional measure (base and/or actual).
@@ -66,6 +67,9 @@ def compute_route_measure(
     an intermediate camera-only path is computed to break down contributions:
       crowd_delta = camera_only - base
       sound_delta = actual - camera_only
+
+    When ``navmesh_override`` is provided, all internal path queries run
+    against that cached ``INavMesh`` handle (see ``NavMeshModeCache``).
 
     Returns:
         (success, points_actual, measure_or_none, error_message)
@@ -91,6 +95,7 @@ def compute_route_measure(
             end_ref,
             start_use_ground=start_use_ground,
             camera_area_costs=None,
+            navmesh_override=navmesh_override,
         )
         if success_base and points_base_gf and measure is not None:
             len_cm_base = path_length_cm(points_base_gf)
@@ -106,6 +111,7 @@ def compute_route_measure(
             end_ref,
             start_use_ground=start_use_ground,
             camera_area_costs=cam_costs,
+            navmesh_override=navmesh_override,
         )
         if success_cam and points_cam_gf:
             len_cm_cam = path_length_cm(points_cam_gf)
@@ -118,6 +124,7 @@ def compute_route_measure(
         end_ref,
         start_use_ground=start_use_ground,
         camera_area_costs=all_costs if all_costs else None,
+        navmesh_override=navmesh_override,
     )
     if not success:
         return False, [], (measure if include_base else None), error
@@ -173,6 +180,7 @@ def _measure_multi_segment(
     start_use_ground: bool = True,
     camera_area_costs: Optional[Dict[str, float]] = None,
     speed_m_per_s: float = DEFAULT_WALK_SPEED_M_PER_S,
+    navmesh_override: Optional[object] = None,
 ) -> Tuple[bool, Optional[RouteMeasure], Optional[str]]:
     """Compute distance/time for a multi-segment route through via_points.
 
@@ -205,7 +213,12 @@ def _measure_multi_segment(
 
     total_cm = 0.0
     for seg_start, seg_end in legs:
-        d = navmesh_path_length_cm(seg_start, seg_end, camera_area_costs=camera_area_costs)
+        d = navmesh_path_length_cm(
+            seg_start,
+            seg_end,
+            camera_area_costs=camera_area_costs,
+            navmesh_override=navmesh_override,
+        )
         if d == float("inf"):
             return False, None, "Segment failed in multi-segment measure"
         total_cm += d
@@ -227,6 +240,7 @@ def compute_routes_to_exits(
     sound_area_costs: Optional[Dict[str, float]] = None,
     speed_m_per_s: float = DEFAULT_WALK_SPEED_M_PER_S,
     use_waypoints: bool = False,
+    navmesh_override: Optional[object] = None,
 ) -> List[Dict[str, Any]]:
     """
     One-shot: compute path from player to each exit; return list of measure results sorted by best time.
@@ -282,6 +296,7 @@ def compute_routes_to_exits(
                     start_use_ground=True,
                     camera_area_costs=cam_costs if cam_costs else None,
                     speed_m_per_s=speed_m_per_s,
+                    navmesh_override=navmesh_override,
                 )
             else:
                 success, _, measure, err = compute_route_measure(
@@ -292,6 +307,7 @@ def compute_routes_to_exits(
                     sound_area_costs=snd_costs if snd_costs else None,
                     include_base=True,
                     speed_m_per_s=speed_m_per_s,
+                    navmesh_override=navmesh_override,
                 )
             if success and measure is not None:
                 entry["success"] = True

@@ -30,7 +30,11 @@ export function useCuModeSwitching({
         setCuTabMode(accessibilityMode);
     }, [accessibilityMode]);
 
-    // Track navmesh baking cycle after mode switch
+    // Clear busy as soon as Kit acks the requested mode. Historically we waited
+    // for a `navmeshBaking` true→false pulse (mode switch implied a rebake);
+    // with the dual-mode NavMesh cache the swap is instant and no baking pulse
+    // fires, so `accessibilityMode === cuTabMode` is the ack signal. The
+    // baking-pulse path is still handled in case a future change reintroduces it.
     useEffect(() => {
         if (!isCu) return;
         if (!cuModeSwitchBusy) return;
@@ -38,8 +42,13 @@ export function useCuModeSwitching({
         if (cuModeSwitchSawBakingRef.current && !navmeshBaking) {
             setCuModeSwitchBusy(false);
             cuModeSwitchSawBakingRef.current = false;
+            return;
         }
-    }, [isCu, navmeshBaking, cuModeSwitchBusy]);
+        if (!navmeshBaking && accessibilityMode === cuTabMode) {
+            setCuModeSwitchBusy(false);
+            cuModeSwitchSawBakingRef.current = false;
+        }
+    }, [isCu, navmeshBaking, cuModeSwitchBusy, accessibilityMode, cuTabMode]);
 
     // Timeout fallback for mode switch busy state
     useEffect(() => {

@@ -5,7 +5,7 @@ import PanelCloseButton from '../controls/PanelCloseButton';
 import VideoBookPlayer from './VideoBookPlayer';
 import '../CUControls.css';
 import './VideoBookOverlay.css';
-import videobookFloatingChip from './assets/videobook-floating-chip.svg';
+
 
 export interface VideoBookEntry {
     id: string;
@@ -150,14 +150,7 @@ const VideoBookOverlayInner: React.FC = () => {
                     aria-label={t('videobook.autoplay')}
                     title={t('videobook.autoplay')}
                 >
-                    <img
-                        src={videobookFloatingChip}
-                        alt=""
-                        className="vbook-floating-videobook-icon"
-                        width={24}
-                        height={24}
-                        draggable={false}
-                    />
+                    <VideoBookHeroIcon className="vbook-floating-videobook-icon" />
                 </button>
             </div>
 
