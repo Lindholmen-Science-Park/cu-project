@@ -42,6 +42,13 @@ ROUTE_ARRIVAL_THRESHOLD_CM = 100.0
 # seat_nav with autoMove off: user walks with point-and-click — use a larger radius so arrival
 # (CU celebration) fires in the aisle / approach, not only when standing on the seat.
 ROUTE_SEAT_MANUAL_NEAR_THRESHOLD_CM = 250.0
+# Maximum vertical (Y, up-axis) separation between the player and the projected point on
+# the route polyline that still counts as "arrived". The horizontal projection in
+# `_remaining_distance_along_path` ignores Y entirely, so a user walking in a corridor a
+# few meters below a stair-top seat could otherwise land near the polyline endpoint in XZ
+# and trigger a false manual arrival. Set to ~2 m to comfortably allow head clearance and
+# stair half-steps while rejecting being on a different floor level.
+ROUTE_ARRIVAL_VERTICAL_TOLERANCE_CM = 200.0
 
 Vec3Ref = Union[str, Sequence[float]]
 
@@ -557,12 +564,19 @@ class RouteInstance:
     def _remaining_distance_along_path(
         player_pos: Tuple[float, float, float],
         path_points: List[Tuple[float, float, float]],
-    ) -> float:
-        """Compute remaining distance (cm) from the player's projection on the polyline to the end."""
-        if len(path_points) < 2:
-            return 0.0
+    ) -> Tuple[float, float]:
+        """Compute remaining distance (cm) along the polyline plus vertical offset from the projection.
 
-        px, pz = player_pos[0], player_pos[2]
+        Returns ``(remaining_cm, vertical_offset_cm)`` where ``vertical_offset_cm`` is the
+        absolute difference between the player's Y (up-axis) and the Y of the player's
+        horizontally-projected point on the chosen polyline segment. Callers gate arrival
+        on this so a user on a different floor level (e.g. corridor below a stair-top seat)
+        is not declared "arrived" just because they line up in XZ.
+        """
+        if len(path_points) < 2:
+            return 0.0, 0.0
+
+        px, py, pz = player_pos[0], player_pos[1], player_pos[2]
         best_seg = 0
         best_dist_sq = float("inf")
         best_t = 0.0
@@ -584,9 +598,12 @@ class RouteInstance:
                 best_seg = i
                 best_t = t
 
-        remaining = 0.0
         a = path_points[best_seg]
         b = path_points[best_seg + 1]
+        proj_y = a[1] + best_t * (b[1] - a[1])
+        vertical_offset = abs(py - proj_y)
+
+        remaining = 0.0
         seg_len = ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 + (b[2] - a[2]) ** 2) ** 0.5
         remaining += seg_len * (1.0 - best_t)
 
@@ -595,7 +612,7 @@ class RouteInstance:
             b = path_points[i + 1]
             remaining += ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 + (b[2] - a[2]) ** 2) ** 0.5
 
-        return remaining
+        return remaining, vertical_offset
 
     def _emit_lightweight_measure(self) -> bool:
         """Emit a remaining-distance update using the stored path polyline (no NavMesh re-query).
@@ -616,22 +633,32 @@ class RouteInstance:
             start_pos = resolve_position(stage, self._cfg.start_ref, use_ground=self._cfg.start_use_ground)
             player_pos = (float(start_pos[0]), float(start_pos[1]), float(start_pos[2]))
 
-            remaining_cm = self._remaining_distance_along_path(player_pos, self._last_path_points)
+            remaining_cm, vertical_offset_cm = self._remaining_distance_along_path(
+                player_pos, self._last_path_points
+            )
 
             rid = str(self._cfg.route_id)
+            on_same_level = vertical_offset_cm <= ROUTE_ARRIVAL_VERTICAL_TOLERANCE_CM
 
             if rid == "seat_nav" and not self._auto_move_active:
                 if remaining_cm < ROUTE_SEAT_MANUAL_NEAR_THRESHOLD_CM:
-                    print(
-                        f"[NAVMESH_ROUTE:{rid}] Near seat ({remaining_cm:.0f} cm < "
-                        f"{ROUTE_SEAT_MANUAL_NEAR_THRESHOLD_CM:.0f} cm), auto-move off — manual arrival"
-                    )
-                    dispatch_to_events2(
-                        "navmeshRouteArrival",
-                        {"routeId": rid, "manualNearDestination": True},
-                    )
-                    self.stop(waypoint_error="lightweight_arrival")
-                    return True
+                    if not on_same_level:
+                        print(
+                            f"[NAVMESH_ROUTE:{rid}] Near seat in XZ ({remaining_cm:.0f} cm) but "
+                            f"vertical offset {vertical_offset_cm:.0f} cm > "
+                            f"{ROUTE_ARRIVAL_VERTICAL_TOLERANCE_CM:.0f} cm — suppressing manual arrival"
+                        )
+                    else:
+                        print(
+                            f"[NAVMESH_ROUTE:{rid}] Near seat ({remaining_cm:.0f} cm < "
+                            f"{ROUTE_SEAT_MANUAL_NEAR_THRESHOLD_CM:.0f} cm), auto-move off — manual arrival"
+                        )
+                        dispatch_to_events2(
+                            "navmeshRouteArrival",
+                            {"routeId": rid, "manualNearDestination": True},
+                        )
+                        self.stop(waypoint_error="lightweight_arrival")
+                        return True
 
             if remaining_cm < ROUTE_ARRIVAL_THRESHOLD_CM:
                 if rid == "seat_nav":
@@ -642,7 +669,7 @@ class RouteInstance:
                                 f"[NAVMESH_ROUTE:{rid}] Within threshold ({remaining_cm:.0f} cm), auto-move on — "
                                 f"continuing to path end; UI uses measures until autoMoveStatus arrived"
                             )
-                else:
+                elif on_same_level:
                     print(
                         f"[NAVMESH_ROUTE:{rid}] Arrival detected ({remaining_cm:.0f} cm remaining "
                         f"< {ROUTE_ARRIVAL_THRESHOLD_CM:.0f})"
@@ -650,6 +677,12 @@ class RouteInstance:
                     dispatch_to_events2("navmeshRouteArrival", {"routeId": rid})
                     self.stop(waypoint_error="lightweight_arrival")
                     return True
+                else:
+                    print(
+                        f"[NAVMESH_ROUTE:{rid}] In-range XZ ({remaining_cm:.0f} cm) but "
+                        f"vertical offset {vertical_offset_cm:.0f} cm > "
+                        f"{ROUTE_ARRIVAL_VERTICAL_TOLERANCE_CM:.0f} cm — suppressing arrival"
+                    )
 
             remaining_m = remaining_cm / 100.0
             remaining_s = remaining_m / DEFAULT_WALK_SPEED_M_PER_S if DEFAULT_WALK_SPEED_M_PER_S > 0 else 0.0
