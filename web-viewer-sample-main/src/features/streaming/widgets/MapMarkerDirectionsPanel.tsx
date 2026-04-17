@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { useControl, useEnvironment, useNavigation } from '../contexts';
 import { sendMessage } from '../messaging';
 import { beginViewTransition, subscribeViewTransitionKitReady } from '../viewTransition';
-import LoadingScreen from '../components/LoadingScreen';
 import arrowLeftUrl from './directions-icons/arrow-left.svg';
 import closeUrl from './directions-icons/close.svg';
 import personWalkUrl from './directions-icons/person-walk.svg';
@@ -31,15 +30,15 @@ const MapMarkerDirectionsPanel: React.FC = () => {
     const destinationLabel = preview?.displayLabel || nav.poiRouteDisplayLabel || t('search.findToilet');
     const travelMode: 'foot' | 'wheelchair' =
         nav.navmeshMode === 'wheelchair' ? 'wheelchair' : 'foot';
-    const baking = nav.navmeshBaking;
+    // Mode switch is an instant pointer swap on the dual-mode NavMesh cache —
+    // see `navmesh-dual-mode.mdc`. No baking gate or busy state needed.
     const setTravelMode = useCallback(
         (mode: 'foot' | 'wheelchair') => {
-            if (baking) return;
             const target = mode === 'wheelchair' ? 'wheelchair' : 'walking';
             if (nav.navmeshMode === target) return;
             nav.handleNavmeshModeChange(target);
         },
-        [baking, nav],
+        [nav],
     );
     const [swapped, setSwapped] = useState(false);
     // Reset swap state when the directions session changes (closed, or
@@ -266,21 +265,12 @@ const MapMarkerDirectionsPanel: React.FC = () => {
                 </div>
 
                 <div className="map-marker-directions__card">
-                    <LoadingScreen
-                        visible={baking}
-                        message={t('people.navmeshRebakingHint')}
-                        backdrop="blur"
-                        size={88}
-                        className="map-marker-directions__loading"
-                    />
                     <div className="map-marker-directions__tabs">
                         <div className="map-marker-directions__tabs-travel">
                             <button
                                 type="button"
                                 className={`map-marker-directions__tab${travelMode === 'foot' ? ' map-marker-directions__tab--active' : ''}`}
                                 onClick={() => setTravelMode('foot')}
-                                disabled={baking}
-                                aria-busy={baking && travelMode !== 'foot'}
                             >
                                 <img src={personWalkUrl} alt="" width={20} height={20} draggable={false} />
                                 <span>{t('search.directionsByFoot')}</span>
@@ -289,8 +279,6 @@ const MapMarkerDirectionsPanel: React.FC = () => {
                                 type="button"
                                 className={`map-marker-directions__tab${travelMode === 'wheelchair' ? ' map-marker-directions__tab--active' : ''}`}
                                 onClick={() => setTravelMode('wheelchair')}
-                                disabled={baking}
-                                aria-busy={baking && travelMode !== 'wheelchair'}
                             >
                                 <img src={wheelchairUrl} alt="" width={20} height={20} draggable={false} />
                                 <span>{t('search.directionsWheelchair')}</span>

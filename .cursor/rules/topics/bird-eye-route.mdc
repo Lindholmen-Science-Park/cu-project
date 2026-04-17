@@ -75,7 +75,7 @@ BirdEyeRouteOverlay.tsx  (SVG <polyline> + optional bubbles)
 The bird-eye route is calculated by the **same `NavMeshRouteService` / `RouteInstance` engine** used for walking, seat, and exit routes. This means:
 
 - **Cost areas automatically apply** (camera, sound, crowd)
-- **Wheelchair mode automatically applies** (NavMesh agent rebake affects all routes)
+- **Wheelchair mode automatically applies** — every `RouteInstance` reads the active mesh through `get_navmesh_override` so the bird-eye route picks up the user's selected mesh (walking or wheelchair) on the next recalc; no rebake needed (`navmesh-dual-mode.mdc`)
 - **Path smoothing automatically applies** (`smooth_path_xz`)
 - **Via-point pruning and multi-segment logic** is shared, not duplicated
 - **Periodic recalculation** keeps the overlay up to date if costs change

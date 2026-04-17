@@ -62,11 +62,14 @@ export function useNavmeshCore(streamReady: boolean) {
         try { sendMessage('navmeshModeSet', { mode: 'walking' }); } catch {}
     }, [navmeshMode]);
 
+    // Mode swap is an instant pointer swap on the dual-mode NavMesh cache
+    // (`navmesh-dual-mode.mdc`). No baking gate needed — concurrent orchestrator
+    // rebakes (incidents / area providers) refresh both cached handles in
+    // place so the user's mode preference stays valid throughout.
     const handleNavmeshModeChange = useCallback((mode: 'wheelchair' | 'walking') => {
-        if (navmeshBaking) return;
         setNavmeshMode(mode);
         try { sendMessage('navmeshModeSet', { mode }); } catch {}
-    }, [navmeshBaking]);
+    }, []);
 
     const handleAvoidCrowdsToggle = useCallback(() => {
         const next = !avoidCrowds;

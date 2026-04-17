@@ -566,7 +566,9 @@ Cleared in 5 places: `handleSeatNavigate` (new seat), `handleSeatRouteDismiss` (
 
 ### Wheelchair mode in bird-eye
 
-Switching the navmesh mode from the seat widget triggers a NavMesh rebake. In bird-eye view the rebake flow temporarily switches LOD back to full (rebake needs the high-detail nav mesh sources), runs the bake via the **NavMesh Bake Orchestrator**, then restores light LOD. The widget shows a loading screen during the rebake. See `bake-orchestrator.mdc` and `lod-management.mdc`.
+Switching the navmesh mode from the seat widget (or the `MapMarkerDirectionsPanel` foot/wheelchair tabs) is an **instant pointer swap** on the dual-mode NavMesh cache — no rebake, no Skandinavium LOD swap, no busy state. Both meshes are pre-baked at startup and live in memory side by side; `navmeshModeSet` only updates the active-mode string and recalculates routes against the cached handle. See `navmesh-dual-mode.mdc`.
+
+The Skandinavium LOD-swap dance in `NavMeshBakeOrchestrator._ensure_full_lod_for_bake` still runs for *real* rebakes triggered from bird-eye (incidents, camera areas, sound areas, depth obstacles) — those still need the full-LOD interior geometry to bake walkable surfaces — but the user-driven mode toggle no longer goes through that path.
 
 ### Files specific to bird-eye seat directions
 

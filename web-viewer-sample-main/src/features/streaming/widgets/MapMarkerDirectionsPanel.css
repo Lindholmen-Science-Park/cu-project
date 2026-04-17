@@ -107,14 +107,6 @@
   box-sizing: border-box;
 }
 
-/* Busy overlay shown while the navmesh is being rebaked (mode change). */
-.map-marker-directions__loading {
-  border-radius: 24px;
-  --gv-loading-screen-color: #351a84;
-  --gv-loading-screen-text: #351a84;
-  --gv-loading-screen-bg: rgba(216, 207, 255, 0.78);
-}
-
 .map-marker-directions__tabs {
   display: flex;
   width: 100%;
