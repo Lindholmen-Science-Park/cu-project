@@ -78,7 +78,7 @@ When auto-move is active (`_auto_move_active` flag on `_RouteInstance`), the per
 | Event | Direction | When |
 |---|---|---|
 | `navmeshRouteMeasure` | Kit → Web | Every `LIGHTWEIGHT_MEASURE_INTERVAL_SEC` (lightweight) or on full recalc; may include `navigationNextMeters` / `navigationNextAction` for POI routes |
-| `navmeshRouteGuide` | Kit → Web | On full waypoint dispatch for `seat_nav` / `exit_nav` / `restroom_nav` / `quiet_zone_nav` (see navigation-turn-by-turn topic) |
+| `navmeshRouteGuide` | Kit → Web | On full waypoint dispatch for `seat_nav` / `exit_nav` / `poi_nav` / `quiet_zone_nav` (see navigation-turn-by-turn topic) |
 | `navmeshRouteArrival` | Kit → Web | Manual arrival: under `ROUTE_ARRIVAL_THRESHOLD_CM` for most POIs; seat without auto-move uses `ROUTE_SEAT_MANUAL_NEAR_THRESHOLD_CM` + optional `manualNearDestination` |
 | `autoMoveStatus` | Kit → Web | Auto-move completed/cancelled (clears `_auto_move_active`, triggers recalc) |
 
@@ -116,14 +116,14 @@ Three independent toggles control whether cost categories affect pathfinding. Al
 - **`navmeshRoutesToExitsRequest`** (inbound) — Web sends `{}` (empty payload = auto-discover exits) or `{ exitRefs: [...] }` for explicit list.
 - **`navmeshRouteMeasure`** (outbound) — Payload: `routeId`, `success`, `distanceMetersBase`, `estimatedTimeSecondsBase`, optional `distanceMetersActual`, `estimatedTimeSecondsActual`, optional crowd/sound delta fields, `error`. Emitted on the lightweight interval (`LIGHTWEIGHT_MEASURE_INTERVAL_SEC`) and on each full recalculation. For guided POI routes, optional **`navigationNextMeters`**, **`navigationNextAction`** (`turn_left` \| `turn_right` \| `approach`).
 - **`navmeshRouteGuide`** (outbound) — Full turn-by-turn **`steps`** and **`destinationKind`** for guided routes. See `.cursor/rules/topics/navigation-turn-by-turn.mdc`.
-- **`navmeshRouteArrival`** (outbound) — Payload: `routeId`, optional `manualNearDestination` (seat manual walk). For most POIs, fired under `ROUTE_ARRIVAL_THRESHOLD_CM` (1 m). For `seat_nav` without auto-move, fired under `ROUTE_SEAT_MANUAL_NEAR_THRESHOLD_CM` (2.5 m) with `manualNearDestination: true`. Web clears route state, plays arrival sound, toast/celebration per route. `exit_nav`, `restroom_nav`, `quiet_zone_nav` use the 1 m rule when not auto-moving.
+- **`navmeshRouteArrival`** (outbound) — Payload: `routeId`, optional `manualNearDestination` (seat manual walk). For most POIs, fired under `ROUTE_ARRIVAL_THRESHOLD_CM` (1 m). For `seat_nav` without auto-move, fired under `ROUTE_SEAT_MANUAL_NEAR_THRESHOLD_CM` (2.5 m) with `manualNearDestination: true`. Web clears route state, plays arrival sound, toast/celebration per route. `exit_nav`, `poi_nav`, `quiet_zone_nav` use the 1 m rule when not auto-moving.
 - **`navmeshRoutesToExitsResult`** (outbound) — Payload: `results` (list of exit measure dicts with `metadata`, max 10, sorted by quickest).
 - **`navmeshRouteCalculate`** (inbound) — Used with `routeId: 'exit_nav'` for individual exit route with drawn path. Includes `autoMove: bool` to signal whether auto-move is active (suppresses full recalcs during auto-move).
 - **`autoMoveStatus`** (outbound) — `routeId`, `active: false`, `reason: 'arrived'|'cancelled'`. Route extension listens for this to clear `_auto_move_active` and trigger an immediate full recalc.
 
 ## Face route direction on initial calculation
 
-When a non-player route (e.g. `exit_nav`, `seat_nav`, `restroom_nav`, `quiet_zone_nav`) is first calculated, the player's camera **smoothly rotates** to face the route direction. This makes it easy to spot the path spheres without manually turning around, and the gradual turn avoids disorienting the user.
+When a non-player route (e.g. `exit_nav`, `seat_nav`, `poi_nav`, `quiet_zone_nav`) is first calculated, the player's camera **smoothly rotates** to face the route direction. This makes it easy to spot the path spheres without manually turning around, and the gradual turn avoids disorienting the user.
 
 **Mechanism**: `NavMeshRouteService.set_route_for_id(..., face_direction=True)` adds the route ID to `_face_pending_routes`. On the first successful `_dispatch_waypoints` for that route, `faceDirection: true` is included in the `navmeshRouteWaypoints` payload and the pending entry is cleared. The `NavigationOrchestratorService._face_route_direction()` method receives this flag and:
 1. Walks 800 stage-units along the route polyline (look-ahead)

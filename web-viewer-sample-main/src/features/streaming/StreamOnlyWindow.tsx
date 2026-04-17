@@ -210,6 +210,8 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setActiveSeatRouteId: nav.setActiveSeatRouteId,
         setMovingToSeatId: nav.setMovingToSeatId,
         lastSeatPositionRef: nav.lastSeatPositionRef,
+        seatRouteFromSeatRef: nav.seatRouteFromSeatRef,
+        clearSeatRouteSwapState: nav.clearSeatRouteSwapState,
         setSeatingLayout: nav.setSeatingLayout,
         setAvailableSeatingLayouts: nav.setAvailableSeatingLayouts,
         setCameraDataHeatmapActive: env.setCameraDataHeatmapActive,
@@ -239,10 +241,11 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setMovingToExitId: nav.setMovingToExitId,
         lastExitPrimPathRef: nav.lastExitPrimPathRef,
         setRestroomResults: nav.setRestroomResults,
-        setActiveRestroomRouteId: nav.setActiveRestroomRouteId,
-        setMovingToRestroomId: nav.setMovingToRestroomId,
-        lastRestroomPrimPathRef: nav.lastRestroomPrimPathRef,
-        lastRestroomDisplayNameRef: nav.lastRestroomDisplayNameRef,
+        setActivePoiRouteId: nav.setActivePoiRouteId,
+        setMovingToPoiId: nav.setMovingToPoiId,
+        lastPoiPrimPathRef: nav.lastPoiPrimPathRef,
+        lastPoiDisplayNameRef: nav.lastPoiDisplayNameRef,
+        lastPoiEndPosRef: nav.lastPoiEndPosRef,
         setRestroomWidgetOpen: nav.setRestroomWidgetOpen,
         setQuietZoneResults: nav.setQuietZoneResults,
         setActiveQuietZoneRouteId: nav.setActiveQuietZoneRouteId,
@@ -353,6 +356,10 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
             return {
                 isMoving: !!nav.movingToSeatId,
                 seatLabel: nav.activeSeatRouteId!,
+                // Bird-eye seat-directions swap mode overrides the pill
+                // label with "Current position" — destination is the
+                // player's previous spot, not the seat.
+                displayLabel: nav.seatRouteDisplayLabel ?? undefined,
                 onPlay: nav.handleSeatMoveStart,
                 onStop: nav.handleSeatMoveStop,
                 onDismiss: nav.handleSeatRouteDismiss,
@@ -362,9 +369,9 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         }
         if (appUI.restroomStreamOverlayActive) {
             let displayLabel = t('search.findToilet');
-            const aid = nav.activeRestroomRouteId;
-            if (aid && nav.restroomRouteDisplayLabel) {
-                displayLabel = nav.restroomRouteDisplayLabel;
+            const aid = nav.activePoiRouteId;
+            if (aid && nav.poiRouteDisplayLabel) {
+                displayLabel = nav.poiRouteDisplayLabel;
             } else if (aid) {
                 for (let i = 0; i < nav.restroomResults.length; i++) {
                     const r = nav.restroomResults[i];
@@ -377,13 +384,13 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
                 }
             }
             return {
-                isMoving: !!nav.movingToRestroomId,
-                seatLabel: aid || 'restroom',
+                isMoving: !!nav.movingToPoiId,
+                seatLabel: aid || 'poi',
                 displayLabel,
-                onPlay: nav.handleRestroomMoveStart,
-                onStop: nav.handleRestroomMoveStop,
+                onPlay: nav.handlePoiMoveStart,
+                onStop: nav.handlePoiMoveStop,
                 onDismiss: nav.handleRestroomWidgetClose,
-                routeMeasure: nav.routeMeasureByRouteId['restroom_nav'],
+                routeMeasure: nav.routeMeasureByRouteId['poi_nav'],
                 routeMeasureEnabled: nav.routeMeasureEnabled,
             };
         }
@@ -420,17 +427,18 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         t,
         nav.movingToSeatId,
         nav.activeSeatRouteId,
+        nav.seatRouteDisplayLabel,
         nav.handleSeatMoveStart,
         nav.handleSeatMoveStop,
         nav.handleSeatRouteDismiss,
         nav.routeMeasureByRouteId,
         nav.routeMeasureEnabled,
-        nav.movingToRestroomId,
-        nav.activeRestroomRouteId,
-        nav.restroomRouteDisplayLabel,
+        nav.movingToPoiId,
+        nav.activePoiRouteId,
+        nav.poiRouteDisplayLabel,
         nav.restroomResults,
-        nav.handleRestroomMoveStart,
-        nav.handleRestroomMoveStop,
+        nav.handlePoiMoveStart,
+        nav.handlePoiMoveStop,
         nav.handleRestroomWidgetClose,
         nav.movingToQuietZoneId,
         nav.activeQuietZoneRouteId,

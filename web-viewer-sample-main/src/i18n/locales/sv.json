@@ -234,6 +234,7 @@
     "unreachable": "Plats {{id}} går inte att nå \u2014 ingen framkomlig väg hittades",
     "genericNotAvailable": "Platsen är inte tillgänglig",
     "routeTo": "Rutt till plats {{id}}",
+    "label": "Plats {{id}}",
     "sectionRowSeatLabel": "Sektion {{section}}, Rad {{row}}, Plats {{seat}}",
     "sectionSeatLabel": "Sektion {{section}}, Plats {{seat}}",
     "arrived": "Du har kommit fram!",

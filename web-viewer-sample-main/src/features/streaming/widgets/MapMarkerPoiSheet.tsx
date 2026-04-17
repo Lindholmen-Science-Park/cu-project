@@ -1,6 +1,6 @@
 import React, { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useEnvironment, useNavigation } from '../contexts';
+import { useControl, useNavigation } from '../contexts';
 import { sendMessage } from '../messaging';
 import { beginViewTransition } from '../viewTransition';
 import closeXUrl from './restroom-icons/close-x.svg';
@@ -13,7 +13,7 @@ import './RestroomWidget.css';
  */
 const MapMarkerPoiSheet: React.FC = () => {
     const { t } = useTranslation();
-    const env = useEnvironment();
+    const ctrl = useControl();
     const nav = useNavigation();
 
     const sheet = nav.mapMarkerSheet;
@@ -23,6 +23,10 @@ const MapMarkerPoiSheet: React.FC = () => {
         if (!sheet?.spawnPoint) return;
         const { spawnPoint } = sheet;
         close();
+        nav.clearPoiRouteState();
+        ctrl.setBirdEyeRoutePoints(null);
+        try { sendMessage('navmeshRouteStop', { routeId: 'poi_nav' }); } catch {}
+        try { sendMessage('birdEyeRouteClear', {}); } catch {}
         beginViewTransition({
             message: t('search.toiletTeleportThere'),
             onFadeOutComplete: () => {
@@ -34,17 +38,16 @@ const MapMarkerPoiSheet: React.FC = () => {
                 } catch {
                     /* ignore */
                 }
-                env.handleCameraChange('first_person');
             },
         });
-    }, [sheet, close, env, t]);
+    }, [sheet, close, nav, ctrl, t]);
 
     /** Draw route on the map and open the Directions panel (no auto-move until user starts navigation). */
     const handleGetDirections = useCallback(() => {
         if (!sheet?.primPath) return;
         const { primPath, id, title, spawnPoint } = sheet;
         close();
-        nav.forceActivateRestroomRoute(primPath, id, {
+        nav.forceActivatePoiRoute(primPath, id, {
             source: 'mapMarker',
             displayLabel: title,
             birdEyeEndSpawnPoint: spawnPoint || null,

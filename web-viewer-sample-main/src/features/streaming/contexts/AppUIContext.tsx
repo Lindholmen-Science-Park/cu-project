@@ -77,8 +77,8 @@ export function AppUIProvider({ isViewer, children }: {
     const restroomStreamOverlayActive =
         !isViewer &&
         stream.streamReady &&
-        !!nav.activeRestroomRouteId &&
-        !(nav.mapMarkerDirectionsPreview != null && !nav.movingToRestroomId);
+        !!nav.activePoiRouteId &&
+        !(nav.mapMarkerDirectionsPreview != null && !nav.movingToPoiId);
 
     const quietStreamOverlayActive =
         !isViewer &&

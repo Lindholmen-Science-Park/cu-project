@@ -27,5 +27,6 @@ export function shouldLogEvent(event: any): boolean {
         if (event.detail.includes('##[') || (event.detail.includes('{') && event.detail.includes('}'))) return false;
     }
     if (event.event_type === 'uiInteractionBoxesUpdate') return false;
+    if (event.event_type === 'birdEyeRouteOverlay') return false;
     return !!(event.event_type || event.action || event.type === 'error');
 }

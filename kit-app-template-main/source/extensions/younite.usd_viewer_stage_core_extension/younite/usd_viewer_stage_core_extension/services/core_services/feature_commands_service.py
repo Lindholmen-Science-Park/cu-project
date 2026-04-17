@@ -50,6 +50,10 @@ class FeatureCommandsService:
             _observe("teleportToSpawnpoint", self._on_spawnpoint_teleport)
             _observe("chat.moveToSpawnpoint", self._on_spawnpoint_teleport)
             _observe("chat.moveAccepted", self._on_spawnpoint_teleport)
+            _observe("mapMarkerDirectionsStart", self._on_map_marker_directions_start)
+            _observe("seatDirectionsStart", self._on_seat_directions_start)
+            _observe("seatTeleportFromBirdEye", self._on_seat_teleport_from_bird_eye)
+            _observe("seatTeleportFromBirdEyeCheck", self._on_seat_teleport_from_bird_eye_check)
             _observe("movementSpeedChange", self._on_movement_speed_change)
             _observe("cameraHeightChange", self._on_camera_height_change)
             _observe("physicsControlRequest", self._on_physics_control_request)
@@ -380,6 +384,415 @@ class FeatureCommandsService:
                 self._dispatch_view_transition_ready(
                     "firstPerson", False, str(e), spawn_point=spawn_point or ""
                 )
+
+    # ------------------------------------------------------------------
+    # Map-marker directions: teleport to start point, then auto-route to end
+    # ------------------------------------------------------------------
+    #
+    # Sequencing wrapper around existing pieces. The directions panel sends one
+    # event with the resolved start spawnpoint and end target; this handler
+    # serialises:
+    #   1. (optional) capture stored FP position before teleport overwrites it
+    #      — this is what "Current position" means when the user has swapped
+    #      the inputs and chose to navigate back to where they were.
+    #   2. enter first-person view (uses _async_first_person_enter, which
+    #      handles LOD switch, navmesh prep, and view-transition signalling).
+    #      An empty start_spawn falls back to stored FP state, mirroring the
+    #      "back to previous location" button.
+    #   3. fire navmeshRouteCalculate so the route is drawn in 3D. We do NOT
+    #      flip auto-move on — the user starts walking themselves (manual
+    #      controls or by tapping the path) once they are in first-person.
+
+    def _on_map_marker_directions_start(self, event):
+        try:
+            from younite.messaging_core_extension.message_utils import normalize_event_payload
+            payload = normalize_event_payload(getattr(event, "payload", None) or {})
+            route_id = str(payload.get("routeId") or "poi_nav").strip() or "poi_nav"
+            start_spawn = str(payload.get("startSpawnPoint") or "").strip()
+            endpoint_path = str(payload.get("endpointPath") or "").strip()
+            end_use_stored_fp = bool(payload.get("endUseStoredFp"))
+
+            if not endpoint_path and not end_use_stored_fp:
+                return
+
+            asyncio.ensure_future(
+                self._async_map_marker_directions_start(
+                    route_id, start_spawn, endpoint_path, end_use_stored_fp
+                )
+            )
+        except Exception:
+            pass
+
+    async def _async_map_marker_directions_start(
+        self,
+        route_id: str,
+        start_spawn: str,
+        endpoint_path: str,
+        end_use_stored_fp: bool,
+    ) -> None:
+        try:
+            if self._world_state:
+                try:
+                    self._world_state.set("cameraViewType", "firstPerson")
+                except Exception:
+                    pass
+
+            end_pos = None
+            if end_use_stored_fp:
+                stored = self._read_stored_fp_state()
+                if stored:
+                    pos = stored.get("pos") or (0.0, 0.0, 0.0)
+                    end_pos = [float(pos[0]), float(pos[1]), float(pos[2])]
+
+            await self._async_first_person_enter(start_spawn)
+
+            if not endpoint_path and not end_pos:
+                return
+
+            from younite.messaging_core_extension.message_utils import dispatch_to_events2
+
+            route_payload = {
+                "routeId": route_id,
+                "startpointPath": "/World/PlayerCharacter",
+                "drawPath": True,
+                "enablePeriodicRecalc": True,
+                "startUseGround": True,
+            }
+            if endpoint_path:
+                route_payload["endpointPath"] = endpoint_path
+            else:
+                route_payload["endPos"] = end_pos
+            dispatch_to_events2("navmeshRouteCalculate", route_payload)
+        except Exception as exc:
+            print(f"[feature_commands] map-marker directions start failed: {exc}")
+
+    # ------------------------------------------------------------------
+    # Seat directions: bird-eye seat navigation flow
+    # ------------------------------------------------------------------
+    #
+    # The seat-navigation widget reuses the same `MapMarkerDirectionsPanel`
+    # UI as POI directions when triggered from bird-eye view (see
+    # `SeatNavigateWidget.handleGo`). This handler is the seat-equivalent of
+    # `_on_map_marker_directions_start`:
+    #
+    #   not swapped (current → seat): enter FP at stored FP, route to seat pos
+    #   swapped     (seat → current): teleport to seat,    route to stored FP
+    #
+    # Both cases use `poi_nav` so the POI auto-move pill takes over once the
+    # user is in first-person — same UX as the Foyer flow. The resolved end
+    # position is echoed back via `seatDirectionsResolved` so the web side
+    # can recalculate against the correct point on play / pause.
+
+    def _on_seat_directions_start(self, event):
+        try:
+            from younite.messaging_core_extension.message_utils import normalize_event_payload
+            payload = normalize_event_payload(getattr(event, "payload", None) or {})
+            route_id = str(payload.get("routeId") or "poi_nav").strip() or "poi_nav"
+            route_key = str(payload.get("routeKey") or "").strip()
+            seat = payload.get("seat") or {}
+            section = str(seat.get("section") or "").strip().upper()
+            row = str(seat.get("row") or "").strip().upper()
+            seat_num = str(seat.get("seat") or "").strip()
+            if not (section and row and seat_num):
+                return
+            seat_id = f"{section}-{row}-{seat_num}"
+            start_is_seat = bool(payload.get("startIsSeat"))
+            end_use_stored_fp = bool(payload.get("endUseStoredFp"))
+
+            asyncio.ensure_future(
+                self._async_seat_directions_start(
+                    route_id, route_key, seat_id, start_is_seat, end_use_stored_fp,
+                )
+            )
+        except Exception:
+            pass
+
+    async def _async_seat_directions_start(
+        self,
+        route_id: str,
+        route_key: str,
+        seat_id: str,
+        start_is_seat: bool,
+        end_use_stored_fp: bool,
+    ) -> None:
+        try:
+            from younite.navmesh_route_extension.services.kit_services.seat_lookup import (
+                get_seat_position,
+            )
+            from younite.messaging_core_extension.message_utils import dispatch_to_events2
+
+            seat_pos = get_seat_position(seat_id)
+            if not seat_pos:
+                print(f"[feature_commands] seat directions: seat '{seat_id}' not found")
+                return
+
+            if self._world_state:
+                try:
+                    self._world_state.set("cameraViewType", "firstPerson")
+                except Exception:
+                    pass
+
+            # Capture stored FP BEFORE _async_first_person_enter wipes it —
+            # we need it both as the route destination in the swap case AND
+            # as the "player start" reference for waypoint-router (both
+            # branches). Without this the player ends up at the stored FP but
+            # the waypoint call below runs with no reference and falls back
+            # to a shortcut route that cuts through walls.
+            stored_fp_pos = None
+            stored = self._read_stored_fp_state()
+            if stored:
+                pos = stored.get("pos") or (0.0, 0.0, 0.0)
+                stored_fp_pos = [float(pos[0]), float(pos[1]), float(pos[2])]
+            end_pos = list(stored_fp_pos) if (end_use_stored_fp and stored_fp_pos) else None
+
+            # Both branches first enter first-person at the player's stored
+            # FP location (handles view + LOD + navmesh prep + viewTransitionReady).
+            # For the swap case we then immediately delegate to the existing
+            # `seatTeleport` handler, which moves the player to the seat with
+            # the proper face-arena yaw — same path the seat widget uses in
+            # first-person, so behaviour matches exactly.
+            await self._async_first_person_enter("")
+
+            if start_is_seat:
+                # Swap case: teleport to the seat first, then re-highlight.
+                # The `seatTeleport` handler in `younite.navmesh_route_extension`
+                # unhighlights the seat after a teleport (correct for the
+                # "I arrived at my seat" UX), but for swap directions the
+                # seat is the *origin* of the route — the player walks
+                # AWAY from it — so it must stay green throughout the
+                # seat_nav route. Awaiting a couple of frames lets the
+                # async seatTeleport handler complete its unhighlight call
+                # before we re-apply ours.
+                self._dispatch_seat_teleport(seat_id)
+                try:
+                    import omni.kit.app as kit_app
+                    for _ in range(3):
+                        await kit_app.get_app().next_update_async()
+                except Exception:
+                    pass
+
+            # Highlight the destination (or origin, in swap mode) seat for
+            # the duration of the seat_nav route. Mirrors the first-person
+            # seat navigation flow (`_on_seat_navigate` highlights on the
+            # incoming request). Must run AFTER `_async_first_person_enter`
+            # because the bird-eye LOD deactivates
+            # `/World/Skandinavium/seats_instanced/SeatInstancer` — writing
+            # protoIndices on an inactive prim wouldn't take. The matching
+            # `seatNavigate { action: 'stop' }` (sent on arrival / dismiss
+            # in navigationHandlers.ts) clears the highlight later.
+            try:
+                from younite.navmesh_route_extension.services.kit_services import seat_highlight
+                seat_highlight.highlight_seat(seat_id)
+            except Exception as e:
+                print(f"[feature_commands] seat directions seat highlight failed: {e}")
+
+            target_pos = end_pos if start_is_seat else [
+                float(seat_pos[0]), float(seat_pos[1]), float(seat_pos[2])
+            ]
+            if not target_pos:
+                return
+
+            # Compute section-aware corridor waypoints so the bird-eye seat
+            # directions route follows the same corridor (entrance → ring →
+            # staircase → section) as first-person seat navigation. Without
+            # this the engine picks the shortest straight-line NavMesh path,
+            # which for upper-section seats cuts through walls and stadium
+            # geometry.
+            #
+            # `plan_route` is directional (outside-approacher → seat). For the
+            # swap case the player is at the seat, so we reverse the list to
+            # get: seat → section branch → staircase → ring → entrance → FP.
+            # Either way the FP position is the "outside" anchor — `plan_route`
+            # uses it only to pick the nearest entrance/ring waypoint, which
+            # is identical in either direction.
+            via_points_payload = None
+            try:
+                section_letter = seat_id.split("-", 1)[0].strip().upper() if seat_id else ""
+                if section_letter and stored_fp_pos:
+                    from younite.navmesh_route_extension.services.kit_services import waypoint_router
+                    fp_ref = (
+                        float(stored_fp_pos[0]),
+                        float(stored_fp_pos[1]),
+                        float(stored_fp_pos[2]),
+                    )
+                    seat_ref = (
+                        float(seat_pos[0]),
+                        float(seat_pos[1]),
+                        float(seat_pos[2]),
+                    )
+                    forward = waypoint_router.plan_route(fp_ref, seat_ref, section_letter) or []
+                    if forward:
+                        via_list = list(reversed(forward)) if start_is_seat else list(forward)
+                        via_points_payload = [list(v) for v in via_list]
+                        print(
+                            f"[feature_commands] seat directions waypoints: "
+                            f"{len(via_list)} via-points "
+                            f"(section={section_letter}, swap={start_is_seat})"
+                        )
+                    else:
+                        print(
+                            f"[feature_commands] seat directions: plan_route returned no "
+                            f"waypoints (section={section_letter})"
+                        )
+                else:
+                    print(
+                        f"[feature_commands] seat directions: skipping waypoints "
+                        f"(section='{section_letter}', stored_fp={bool(stored_fp_pos)})"
+                    )
+            except Exception as exc:
+                print(f"[feature_commands] seat directions waypoint plan failed: {exc}")
+
+            route_payload = {
+                "routeId": route_id,
+                "startpointPath": "/World/PlayerCharacter",
+                "endPos": target_pos,
+                "drawPath": True,
+                "enablePeriodicRecalc": True,
+                "startUseGround": True,
+            }
+            if via_points_payload:
+                route_payload["viaPoints"] = via_points_payload
+            dispatch_to_events2("navmeshRouteCalculate", route_payload)
+
+            # Echo resolved destination so the web can wire up the seat
+            # overlay — `kind='seat'` + `seatKey` lets the listener route
+            # the response into seat state (`activeSeatRouteId` +
+            # `lastSeatPositionRef`) instead of POI state, which would
+            # otherwise label the overlay as "Find toilets" by default.
+            try:
+                dispatch_to_events2(
+                    "seatDirectionsResolved",
+                    {
+                        "kind": "seat",
+                        "routeKey": route_key,
+                        "seatKey": seat_id,
+                        "endPos": target_pos,
+                    },
+                )
+            except Exception:
+                pass
+        except Exception as exc:
+            print(f"[feature_commands] seat directions start failed: {exc}")
+
+    # ------------------------------------------------------------------
+    # Seat teleport (from bird-eye): switch to FP, then delegate to seatTeleport
+    # ------------------------------------------------------------------
+    #
+    # The plain `seatTeleport` event (handled in `younite.navmesh_route_extension`)
+    # only moves the player — calling it from bird-eye leaves the camera in
+    # the overhead view with the light-LOD stadium. This handler first
+    # switches to first-person (view + LOD + navmesh prep) and then
+    # dispatches the regular `seatTeleport` so the proven face-arena yaw +
+    # seat-highlight cleanup logic runs unchanged.
+
+    def _on_seat_teleport_from_bird_eye_check(self, event):
+        """Synchronous preflight: validate the requested seat without changing
+        any state, and echo the result back via `seatTeleportFromBirdEyeCheckResult`.
+
+        The web client awaits this response before starting the fade-to-black
+        view transition — otherwise an invalid seat would leave the user stuck
+        on a black "Entering first person…" overlay forever.
+        """
+        try:
+            from younite.messaging_core_extension.message_utils import (
+                normalize_event_payload,
+                dispatch_to_events2,
+            )
+            payload = normalize_event_payload(getattr(event, "payload", None) or {})
+            section = str(payload.get("section") or "").strip().upper()
+            row = str(payload.get("row") or "").strip().upper()
+            seat_num = str(payload.get("seat") or "").strip()
+            request_id = str(payload.get("requestId") or "")
+            seat_id = f"{section}-{row}-{seat_num}" if (section and row and seat_num) else ""
+
+            def _respond(ok: bool, error: str = "") -> None:
+                try:
+                    dispatch_to_events2(
+                        "seatTeleportFromBirdEyeCheckResult",
+                        {
+                            "requestId": request_id,
+                            "ok": bool(ok),
+                            "error": error,
+                            "seatNumber": seat_id,
+                        },
+                    )
+                except Exception:
+                    pass
+
+            if not seat_id:
+                _respond(False, "invalid_input")
+                return
+
+            from younite.navmesh_route_extension.services.kit_services.seat_lookup import (
+                get_seat_position,
+                is_seat_available,
+            )
+            if not get_seat_position(seat_id):
+                _respond(False, "not_found")
+                return
+            if is_seat_available(seat_id) is False:
+                _respond(False, "not_available")
+                return
+            _respond(True)
+        except Exception as exc:
+            print(f"[feature_commands] seat teleport preflight failed: {exc}")
+
+    def _on_seat_teleport_from_bird_eye(self, event):
+        try:
+            from younite.messaging_core_extension.message_utils import normalize_event_payload
+            payload = normalize_event_payload(getattr(event, "payload", None) or {})
+            section = str(payload.get("section") or "").strip().upper()
+            row = str(payload.get("row") or "").strip().upper()
+            seat_num = str(payload.get("seat") or "").strip()
+            if not (section and row and seat_num):
+                return
+            seat_id = f"{section}-{row}-{seat_num}"
+            asyncio.ensure_future(self._async_seat_teleport_from_bird_eye(seat_id))
+        except Exception:
+            pass
+
+    async def _async_seat_teleport_from_bird_eye(self, seat_id: str) -> None:
+        try:
+            from younite.navmesh_route_extension.services.kit_services.seat_lookup import (
+                get_seat_position,
+            )
+
+            # Validate up front — pointless to fade out and switch view if
+            # the seat doesn't exist.
+            if not get_seat_position(seat_id):
+                print(f"[feature_commands] seat teleport (bird-eye): seat '{seat_id}' not found")
+                return
+
+            if self._world_state:
+                try:
+                    self._world_state.set("cameraViewType", "firstPerson")
+                except Exception:
+                    pass
+
+            await self._async_first_person_enter("")
+            self._dispatch_seat_teleport(seat_id)
+        except Exception as exc:
+            print(f"[feature_commands] seat teleport (bird-eye) failed: {exc}")
+
+    def _dispatch_seat_teleport(self, seat_id: str) -> None:
+        """Trigger the regular `seatTeleport` Events 2.0 handler.
+
+        Avoids duplicating the face-arena yaw + seat-highlight cleanup logic
+        that already lives in `younite.navmesh_route_extension`.
+        """
+        try:
+            from younite.messaging_core_extension.message_utils import dispatch_to_events2
+            parts = seat_id.split("-", 2)
+            if len(parts) != 3:
+                return
+            section, row, seat_num = parts
+            dispatch_to_events2("seatTeleport", {
+                "section": section,
+                "row": row,
+                "seat": seat_num,
+            })
+        except Exception as exc:
+            print(f"[feature_commands] seat teleport dispatch failed: {exc}")
 
     def _on_movement_speed_change(self, event):
         try:

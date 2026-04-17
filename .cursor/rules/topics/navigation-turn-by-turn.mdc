@@ -20,7 +20,7 @@ Only these `routeId` values (see `_NAV_GUIDE_ROUTE_IDS` in `navmesh_route_servic
 |-----------|-----------------------------|
 | `seat_nav` | `seat` |
 | `exit_nav` | `exit` |
-| `restroom_nav` | `restroom` |
+| `poi_nav` | `poi` |
 | `quiet_zone_nav` | `quiet_zone` |
 
 ## Geometry pipeline (`navigation_guide.py`)

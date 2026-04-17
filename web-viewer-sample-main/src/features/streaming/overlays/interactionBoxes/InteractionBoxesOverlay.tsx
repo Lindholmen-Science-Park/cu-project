@@ -288,7 +288,7 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
   const update: UiInteractionBoxesUpdate | null = stream.sceneLoading ? null : ctrl.uiInteractionBoxes;
   /** Hide default POI pins + player pin while map-marker "Get directions" preview is open (custom route overlay replaces them). */
   const directionsPreviewActive =
-    nav.mapMarkerDirectionsPreview != null && !nav.movingToRestroomId;
+    nav.mapMarkerDirectionsPreview != null && !nav.movingToPoiId;
 
   const hiddenStyles = useMemo(
     () => [

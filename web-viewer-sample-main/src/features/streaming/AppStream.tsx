@@ -516,7 +516,7 @@ const AppStream: React.FC<AppStreamProps> = ({
 
     const onCustomEvent = (message: any) => {
         try {
-            if (message?.event_type !== 'uiInteractionBoxesUpdate') {
+            if (message?.event_type !== 'uiInteractionBoxesUpdate' && message?.event_type !== 'birdEyeRouteOverlay') {
                 console.log('onCustomEvent received:', message);
             }
         } catch {}

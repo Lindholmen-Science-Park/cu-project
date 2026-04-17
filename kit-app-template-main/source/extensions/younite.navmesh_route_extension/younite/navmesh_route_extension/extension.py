@@ -210,7 +210,22 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 auto_move = bool(payload.get("autoMove", False))
 
                 via_points = None
-                if route_id in _waypoint_route_ids:
+                # Allow the caller to pre-compute via-points (e.g. bird-eye
+                # seat directions, which needs section-aware + optionally
+                # reversed waypoints that `_compute_poi_waypoints` can't
+                # produce). Explicit list takes priority over auto lookup.
+                explicit_via = payload.get("viaPoints") or payload.get("via_points")
+                if isinstance(explicit_via, (list, tuple)):
+                    parsed_via: list[tuple[float, float, float]] = []
+                    for entry in explicit_via:
+                        if isinstance(entry, (list, tuple)) and len(entry) >= 3:
+                            try:
+                                parsed_via.append((float(entry[0]), float(entry[1]), float(entry[2])))
+                            except Exception:
+                                continue
+                    if parsed_via:
+                        via_points = parsed_via
+                if via_points is None and route_id in _waypoint_route_ids:
                     via_points = _compute_poi_waypoints(start, end)
 
                 self._svc.set_route_for_id(
@@ -837,7 +852,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 },
                 "restroom": {
                     "prefix": "restroom_",
-                    "route_id": "restroom_nav",
+                    "route_id": "poi_nav",
                     "max_results": 10,
                     "use_waypoints": True,
                     "data_file": "restroom_data.json",
@@ -1057,6 +1072,11 @@ class NavMeshRouteExtension(omni.ext.IExt):
                         print(f"[navmesh_route] bird_eye_route: seat '{end_seat}' not found")
                         return
                     end_ref = seat_pos
+                    # Note: no seat highlight here. Bird-eye uses the light
+                    # LOD which deactivates `seats_instanced/SeatInstancer`,
+                    # so a session-layer protoIndices override wouldn't be
+                    # visible. The highlight is applied after the LOD swap
+                    # back to full inside `_async_seat_directions_start`.
                 elif end_sp:
                     end_ref = f"/World/{end_sp}"
                 elif payload.get("endpointPath"):

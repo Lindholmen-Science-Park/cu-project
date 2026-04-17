@@ -11,9 +11,46 @@ export function useSeatNavigation(
     const [activeSeatRouteId, setActiveSeatRouteId] = useState<string | null>(null);
     const [movingToSeatId, setMovingToSeatId] = useState<string | null>(null);
     const lastSeatPositionRef = useRef<number[] | null>(null);
+    /**
+     * When true, the active `seat_nav` route uses the seat as the *start*
+     * (bird-eye seat directions, swap mode) — the actual destination is the
+     * player's last position. Both the `seatTeleportResult` toast (fires when
+     * we hop to the seat) and the `seat_nav` arrival celebration (fires when
+     * the auto-move reaches the player position) must be suppressed in this
+     * mode, otherwise the user sees a misleading "arrived at your seat"
+     * celebration even though they're navigating *away* from it.
+     */
+    const seatRouteFromSeatRef = useRef<boolean>(false);
+    /**
+     * Optional override for the in-flight seat navigation pill label.
+     * Used by the bird-eye seat-directions swap case ("Current position")
+     * where the destination is the player's previous position rather than
+     * the seat itself; falls back to the formatted seat label otherwise.
+     */
+    const [seatRouteDisplayLabel, setSeatRouteDisplayLabel] = useState<string | null>(null);
     const [seatingLayout, setSeatingLayout] = useState<string | null>(null);
     const [availableSeatingLayouts, setAvailableSeatingLayouts] = useState<string[]>([]);
     const [seatWidgetOpen, setSeatWidgetOpen] = useState(false);
+
+    /**
+     * Paired setter for the swap-mode fields — `seatRouteFromSeatRef` (handler-time
+     * read, drives arrival-celebration suppression) and `seatRouteDisplayLabel`
+     * (re-renders the in-flight pill text). The two always describe the same
+     * swap decision and would silently desync if mutated independently, so all
+     * external callers should go through this pair instead of touching the ref
+     * and the state setter directly.
+     */
+    const setSeatRouteSwapState = useCallback(
+        (opts: { fromSeat: boolean; displayLabel: string | null }) => {
+            seatRouteFromSeatRef.current = opts.fromSeat;
+            setSeatRouteDisplayLabel(opts.displayLabel);
+        },
+        [],
+    );
+    const clearSeatRouteSwapState = useCallback(() => {
+        seatRouteFromSeatRef.current = false;
+        setSeatRouteDisplayLabel(null);
+    }, []);
 
     const handleSeatNavigate = useCallback((query: SeatQuery) => {
         const seatPayload: Record<string, any> = { section: query.section, row: query.row, seat: query.seat };
@@ -40,10 +77,11 @@ export function useSeatNavigation(
             try { sendMessage('seatNavigate', { section: activeSeatRouteId.split('-')[0], row: activeSeatRouteId.split('-')[1], seat: activeSeatRouteId.split('-').slice(2).join('-'), action: 'stop' }); } catch {}
         }
         lastSeatPositionRef.current = null;
+        clearSeatRouteSwapState();
         setActiveSeatRouteId(seatKey);
         try { sendMessage('seatNavigate', seatPayload); } catch {}
         console.log(`Seat navigate request sent: ${seatKey}`);
-    }, [activeSeatRouteId, movingToSeatId, revertWheelchairMode]);
+    }, [activeSeatRouteId, movingToSeatId, revertWheelchairMode, clearSeatRouteSwapState]);
 
     const handleSeatMoveStart = useCallback(() => {
         if (!activeSeatRouteId || activeSeatRouteId.includes(':')) return;
@@ -85,15 +123,17 @@ export function useSeatNavigation(
             }
         }
         try { sendMessage('navmeshRouteStop', { routeId: 'player' }); } catch {}
+        try { sendMessage('navmeshRouteStop', { routeId: 'seat_nav' }); } catch {}
         setActiveSeatRouteId(null);
         lastSeatPositionRef.current = null;
+        clearSeatRouteSwapState();
         revertWheelchairMode();
         setRouteMeasureByRouteId((prev) => {
             const next = { ...prev };
             delete next['seat_nav'];
             return next;
         });
-    }, [activeSeatRouteId, movingToSeatId, revertWheelchairMode, setRouteMeasureByRouteId]);
+    }, [activeSeatRouteId, movingToSeatId, revertWheelchairMode, setRouteMeasureByRouteId, clearSeatRouteSwapState]);
 
     const handleSeatTeleport = useCallback((query: SeatQuery) => {
         if (!query.section || !query.row || !query.seat) return;
@@ -137,6 +177,10 @@ export function useSeatNavigation(
         activeSeatRouteId, setActiveSeatRouteId,
         movingToSeatId, setMovingToSeatId,
         lastSeatPositionRef,
+        seatRouteFromSeatRef,
+        seatRouteDisplayLabel,
+        setSeatRouteSwapState,
+        clearSeatRouteSwapState,
         seatingLayout, setSeatingLayout,
         availableSeatingLayouts, setAvailableSeatingLayouts,
         seatWidgetOpen, setSeatWidgetOpen,

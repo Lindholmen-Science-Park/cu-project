@@ -1,0 +1,368 @@
+import { useState, useCallback, useRef } from 'react';
+import { sendMessage } from '../../messaging';
+import type { PoiResult } from '../../types';
+
+export type PoiRouteSource = 'search' | 'mapMarker';
+
+export type ForceActivatePoiOpts = {
+    source: PoiRouteSource;
+    displayLabel?: string | null;
+    /** Map marker POI spawn name (e.g. `PlayerSpawnPoint_Foyer`) for bird's-eye dashed route overlay */
+    birdEyeEndSpawnPoint?: string | null;
+};
+
+/** Survives transient Kit clears of `activePoiRouteId` so the Directions UI stays open. */
+export type MapMarkerDirectionsPreview =
+    | {
+        kind: 'poi';
+        routeKey: string;
+        primPath: string;
+        displayLabel: string;
+        /** POI's spawn point (e.g. `PlayerSpawnPoint_Foyer`) — needed when the user swaps the inputs and wants the POI to be the start. */
+        spawnPoint: string | null;
+    }
+    | {
+        kind: 'seat';
+        routeKey: string;
+        displayLabel: string;
+        /** Seat coordinates entered in the seat widget; Kit resolves the world position from these. */
+        seatQuery: { section: string; row: string; seat: string; useWaypoints?: boolean };
+    };
+
+/**
+ * POI (Point of Interest) navigation — generic state for "navigate to a POI"
+ * routes used by the Restroom search list, bird's-eye map-marker POI sheet,
+ * and the map-marker directions panel. The Kit-side route id is `poi_nav`.
+ *
+ * The restroom search widget (`RestroomWidget`) is one consumer; its UI-only
+ * state (filters, results list, widget open flag) lives in this hook too as a
+ * convenience because both share lifecycle (closing the widget clears the
+ * route). Truly restroom-specific names are kept under the `restroom*` prefix.
+ */
+export function usePoiNavigation() {
+    const [restroomWidgetOpen, setRestroomWidgetOpen] = useState(false);
+    /** When true, full-screen list/sheet is hidden so the stream tracking overlay is visible. */
+    const [restroomTrackingScreen, setRestroomTrackingScreen] = useState(false);
+    const [restroomResults, setRestroomResults] = useState<PoiResult[]>([]);
+    const [activePoiRouteId, setActivePoiRouteId] = useState<string | null>(null);
+    const [movingToPoiId, setMovingToPoiId] = useState<string | null>(null);
+    const [poiRouteSource, setPoiRouteSource] = useState<PoiRouteSource | null>(null);
+    const [poiRouteDisplayLabel, setPoiRouteDisplayLabel] = useState<string | null>(null);
+    const [mapMarkerDirectionsPreview, setMapMarkerDirectionsPreview] = useState<MapMarkerDirectionsPreview | null>(null);
+    const lastPoiPrimPathRef = useRef<string | null>(null);
+    const lastPoiDisplayNameRef = useRef<string | null>(null);
+    /**
+     * Active route's end position (world coordinates), when the destination is
+     * NOT a USD prim (e.g. swapped map-marker directions where the destination
+     * is the player's previously-stored FP position). Takes precedence over
+     * `lastPoiPrimPathRef` when set — `handlePoiMoveStart` /
+     * `handlePoiMoveStop` will recalculate the route to this position.
+     */
+    const lastPoiEndPosRef = useRef<[number, number, number] | null>(null);
+
+    const enterRestroomTrackingScreen = useCallback(() => {
+        setRestroomTrackingScreen(true);
+    }, []);
+
+    const handleOpenRestroomWidget = useCallback(() => {
+        setRestroomWidgetOpen(true);
+        setRestroomTrackingScreen(false);
+        setRestroomResults([]);
+        try { sendMessage('navmeshRoutesToPoisRequest', { poiType: 'restroom' }); } catch {}
+    }, []);
+
+    const clearPoiRouteState = useCallback(() => {
+        if (movingToPoiId) {
+            try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
+            setMovingToPoiId(null);
+        }
+        if (activePoiRouteId) {
+            try { sendMessage('navmeshRouteStop', { routeId: 'poi_nav' }); } catch {}
+            setActivePoiRouteId(null);
+            lastPoiPrimPathRef.current = null;
+        }
+        lastPoiDisplayNameRef.current = null;
+        lastPoiEndPosRef.current = null;
+        setPoiRouteSource(null);
+        setPoiRouteDisplayLabel(null);
+        setMapMarkerDirectionsPreview(null);
+        try {
+            sendMessage('birdEyeRouteClear');
+        } catch {
+            /* ignore */
+        }
+    }, [movingToPoiId, activePoiRouteId]);
+
+    const handlePoiClick = useCallback((primPath: string, key: string) => {
+        const isSame = activePoiRouteId === key;
+        if (movingToPoiId) {
+            try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
+            setMovingToPoiId(null);
+        }
+        if (activePoiRouteId) {
+            try { sendMessage('navmeshRouteStop', { routeId: 'poi_nav' }); } catch {}
+        }
+        if (isSame) {
+            setActivePoiRouteId(null);
+            lastPoiPrimPathRef.current = null;
+            lastPoiDisplayNameRef.current = null;
+            setPoiRouteSource(null);
+            setPoiRouteDisplayLabel(null);
+            setMapMarkerDirectionsPreview(null);
+            return;
+        }
+        setActivePoiRouteId(key);
+        lastPoiPrimPathRef.current = primPath;
+        lastPoiEndPosRef.current = null;
+        setPoiRouteSource('search');
+        setPoiRouteDisplayLabel(null);
+        setMapMarkerDirectionsPreview(null);
+        try {
+            sendMessage('navmeshRouteCalculate', {
+                routeId: 'poi_nav', startpointPath: '/World/PlayerCharacter', endpointPath: primPath,
+                drawPath: true, enablePeriodicRecalc: true, startUseGround: true,
+            });
+        } catch {}
+    }, [activePoiRouteId, movingToPoiId]);
+
+    /**
+     * Activate NavMesh route to a POI without going through the search list
+     * (e.g. bird's-eye map marker sheet). All POI navigation shares the
+     * `poi_nav` routeId.
+     */
+    const forceActivatePoiRoute = useCallback((
+        primPath: string,
+        key: string,
+        opts?: ForceActivatePoiOpts,
+    ) => {
+        if (!primPath) return;
+        if (movingToPoiId) {
+            try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
+            setMovingToPoiId(null);
+        }
+        if (activePoiRouteId) {
+            try { sendMessage('navmeshRouteStop', { routeId: 'poi_nav' }); } catch {}
+        }
+        setActivePoiRouteId(key);
+        lastPoiPrimPathRef.current = primPath;
+        lastPoiEndPosRef.current = null;
+        const src = opts?.source ?? 'search';
+        setPoiRouteSource(src);
+        setPoiRouteDisplayLabel(opts?.displayLabel ?? null);
+        if (src === 'mapMarker') {
+            setMapMarkerDirectionsPreview({
+                kind: 'poi',
+                routeKey: key,
+                primPath,
+                displayLabel: String(opts?.displayLabel ?? ''),
+                spawnPoint: opts?.birdEyeEndSpawnPoint?.trim() || null,
+            });
+        } else {
+            setMapMarkerDirectionsPreview(null);
+        }
+        if (src !== 'mapMarker') {
+            try {
+                sendMessage('navmeshRouteCalculate', {
+                    routeId: 'poi_nav', startpointPath: '/World/PlayerCharacter', endpointPath: primPath,
+                    drawPath: true, enablePeriodicRecalc: true, startUseGround: true,
+                });
+            } catch {}
+        }
+
+        if (src === 'mapMarker') {
+            try {
+                const sp = opts?.birdEyeEndSpawnPoint?.trim();
+                if (sp) {
+                    sendMessage('birdEyeRouteRequest', { startPos: null, endSpawnPoint: sp });
+                } else {
+                    sendMessage('birdEyeRouteRequest', { startPos: null, endpointPath: primPath });
+                }
+            } catch {
+                /* ignore */
+            }
+        }
+    }, [activePoiRouteId, movingToPoiId]);
+
+    /** Computes path + starts auto-move in one tick (avoids stale `activePoiRouteId` in `handlePoiMoveStart`). */
+    const startPoiRouteAutoMove = useCallback((primPath: string, key: string) => {
+        if (!primPath) return;
+        forceActivatePoiRoute(primPath, key, { source: 'search' });
+        setMovingToPoiId(key);
+        try {
+            sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: true, routeId: 'poi_nav', endpointPath: primPath, endPos: null });
+        } catch {}
+    }, [forceActivatePoiRoute]);
+
+    const handlePoiMoveStart = useCallback(() => {
+        let routeKey = activePoiRouteId;
+        let primPath = lastPoiPrimPathRef.current;
+        const endPos = lastPoiEndPosRef.current;
+        if (
+            (!routeKey || (!primPath && !endPos))
+            && mapMarkerDirectionsPreview
+            && mapMarkerDirectionsPreview.kind === 'poi'
+        ) {
+            routeKey = mapMarkerDirectionsPreview.routeKey;
+            primPath = mapMarkerDirectionsPreview.primPath;
+            setActivePoiRouteId(routeKey);
+            lastPoiPrimPathRef.current = primPath;
+        }
+        if (!routeKey || (!primPath && !endPos)) return;
+
+        // endPos takes precedence (swapped map-marker case where the destination
+        // is a world position, not a USD prim).
+        const calcPayload: Record<string, unknown> = {
+            routeId: 'poi_nav',
+            startpointPath: '/World/PlayerCharacter',
+            drawPath: true,
+            enablePeriodicRecalc: true,
+            startUseGround: true,
+        };
+        const navStatePayload: Record<string, unknown> = {
+            movementMode: 'pointClick',
+            autoMove: true,
+            routeId: 'poi_nav',
+        };
+        if (endPos) {
+            calcPayload.endPos = endPos;
+            navStatePayload.endPos = endPos;
+            navStatePayload.endpointPath = '';
+        } else if (primPath) {
+            calcPayload.endpointPath = primPath;
+            navStatePayload.endpointPath = primPath;
+            navStatePayload.endPos = null;
+        }
+        try { sendMessage('navmeshRouteCalculate', calcPayload); } catch {}
+        setMovingToPoiId(routeKey);
+        try { sendMessage('navigationStateSet', navStatePayload); } catch {}
+    }, [activePoiRouteId, mapMarkerDirectionsPreview]);
+
+    const handlePoiMoveStop = useCallback(() => {
+        if (!movingToPoiId) return;
+        const primPath = lastPoiPrimPathRef.current;
+        const endPos = lastPoiEndPosRef.current;
+        try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
+        // Re-draw the static route to whatever the active destination is
+        // (world position takes precedence over prim path).
+        const calcPayload: Record<string, unknown> | null =
+            endPos
+                ? {
+                    routeId: 'poi_nav',
+                    startpointPath: '/World/PlayerCharacter',
+                    endPos,
+                    drawPath: true,
+                    enablePeriodicRecalc: true,
+                    startUseGround: true,
+                }
+                : primPath
+                    ? {
+                        routeId: 'poi_nav',
+                        startpointPath: '/World/PlayerCharacter',
+                        endpointPath: primPath,
+                        drawPath: true,
+                        enablePeriodicRecalc: true,
+                        startUseGround: true,
+                    }
+                    : null;
+        if (calcPayload) {
+            try { sendMessage('navmeshRouteCalculate', calcPayload); } catch {}
+        }
+        try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
+        setMovingToPoiId(null);
+    }, [movingToPoiId]);
+
+    const handleRestroomWidgetClose = useCallback(() => {
+        clearPoiRouteState();
+        setRestroomWidgetOpen(false);
+        setRestroomTrackingScreen(false);
+    }, [clearPoiRouteState]);
+
+    /** Hide the map-marker directions panel without stopping the active route. */
+    const clearMapMarkerDirectionsPreview = useCallback(() => {
+        setMapMarkerDirectionsPreview(null);
+    }, []);
+
+    /**
+     * Open the directions panel with a SEAT destination (bird-eye seat
+     * navigation flow). The same panel UI is reused — `Start Navigation`
+     * branches on `preview.kind === 'seat'` and dispatches a Kit
+     * `seatDirectionsStart` event instead of `mapMarkerDirectionsStart`.
+     */
+    const openSeatDirectionsPreview = useCallback(
+        (
+            seatQuery: { section: string; row: string; seat: string; useWaypoints?: boolean },
+            displayLabel: string,
+        ) => {
+            const routeKey = `seat:${seatQuery.section}-${seatQuery.row}-${seatQuery.seat}`;
+            // The seat preview is independent of any active `poi_nav` route —
+            // we set it directly. The user has to press Start Navigation to
+            // commit; until then no auto-move pill should appear.
+            setMapMarkerDirectionsPreview({
+                kind: 'seat',
+                routeKey,
+                displayLabel,
+                seatQuery,
+            });
+        },
+        [],
+    );
+
+    /**
+     * Adopt an active `poi_nav` route set up by an external orchestrator
+     * (e.g. Kit's `mapMarkerDirectionsStart`). Tracking the resolved endpoint
+     * here lets the play / pause buttons recalculate against the *correct*
+     * destination — for the swap case the destination is a world position
+     * (the player's previously-stored FP location), not the POI prim.
+     */
+    const adoptPoiRouteTarget = useCallback(
+        (
+            routeKey: string,
+            target: {
+                primPath?: string | null;
+                endPos?: [number, number, number] | null;
+                displayLabel?: string | null;
+            },
+        ) => {
+            setActivePoiRouteId(routeKey);
+            lastPoiPrimPathRef.current = target.primPath ?? null;
+            lastPoiEndPosRef.current = target.endPos ?? null;
+            // Allow callers to override the destination label. The pill
+            // (poiRouteDisplayLabel state) and the arrival overlay
+            // (lastPoiDisplayNameRef) must stay in sync — they always
+            // describe the same place — so set both here. Callers should
+            // never have to touch lastPoiDisplayNameRef directly when going
+            // through this entry point.
+            if (target.displayLabel !== undefined) {
+                setPoiRouteDisplayLabel(target.displayLabel);
+                lastPoiDisplayNameRef.current = target.displayLabel;
+            }
+        },
+        [],
+    );
+
+    return {
+        restroomWidgetOpen, setRestroomWidgetOpen,
+        restroomTrackingScreen,
+        enterRestroomTrackingScreen,
+        restroomResults, setRestroomResults,
+        activePoiRouteId, setActivePoiRouteId,
+        movingToPoiId, setMovingToPoiId,
+        lastPoiPrimPathRef,
+        lastPoiDisplayNameRef,
+        lastPoiEndPosRef,
+        poiRouteSource,
+        poiRouteDisplayLabel,
+        mapMarkerDirectionsPreview,
+        clearMapMarkerDirectionsPreview,
+        openSeatDirectionsPreview,
+        adoptPoiRouteTarget,
+        clearPoiRouteState,
+        handleOpenRestroomWidget,
+        handlePoiClick,
+        handlePoiMoveStart,
+        handlePoiMoveStop,
+        handleRestroomWidgetClose,
+        forceActivatePoiRoute,
+        startPoiRouteAutoMove,
+    };
+}

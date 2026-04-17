@@ -97,16 +97,16 @@ const RestroomWidget: React.FC = () => {
 
     const {
         restroomResults: results,
-        activeRestroomRouteId: activeRouteId,
-        movingToRestroomId: movingToId,
+        activePoiRouteId: activeRouteId,
+        movingToPoiId: movingToId,
         restroomTrackingScreen,
         enterRestroomTrackingScreen,
         handleRestroomWidgetClose: onClose,
-        handleRestroomClick: onItemClick,
-        handleRestroomMoveStart: onMoveStart,
-        handleRestroomMoveStop: onMoveStop,
+        handlePoiClick: onItemClick,
+        handlePoiMoveStart: onMoveStart,
+        handlePoiMoveStop: onMoveStop,
         handlePoiTeleport: onTeleport,
-        lastRestroomDisplayNameRef,
+        lastPoiDisplayNameRef,
     } = nav;
     const [activeFilterKeys, setActiveFilterKeys] = useState<RestroomFilterKey[]>([]);
     const [filterPanelOpen, setFilterPanelOpen] = useState(false);
@@ -359,7 +359,7 @@ const RestroomWidget: React.FC = () => {
                                         disabled={!r.success || !primPath}
                                         onClick={() => {
                                             if (r.success && primPath) {
-                                                lastRestroomDisplayNameRef.current = r.metadata?.display_name ?? null;
+                                                lastPoiDisplayNameRef.current = r.metadata?.display_name ?? null;
                                                 onItemClick(primPath, key);
                                             }
                                         }}

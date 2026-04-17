@@ -95,7 +95,7 @@ All POI logic lives in `younite.navmesh_route_extension/extension.py` inside the
 ```python
 POI_CONFIGS = {
     "exit":       { "prefix": "exit_point_",  "route_id": "exit_nav",       "max_results": 10, "data_file": "exit_data.json" },
-    "restroom":   { "prefix": "restroom_",    "route_id": "restroom_nav",   "max_results": 10, "use_waypoints": True, "data_file": "restroom_data.json" },
+    "restroom":   { "prefix": "restroom_",    "route_id": "poi_nav",        "max_results": 10, "use_waypoints": True, "data_file": "restroom_data.json" },
     "quiet_zone": { "prefix": "quiet_zone_",  "route_id": "quiet_zone_nav", "max_results": 10, "use_waypoints": True, "data_file": "quiet_zone_data.json" },
 }
 ```
@@ -168,7 +168,7 @@ i18n keys (in all 4 locales — EN/SV/FR/ES):
 2. **JSON data file** — create `source/data/<type>_data.json` with entries matching the xForm IDs. Include at minimum `xform_id`, `in_use`, `display_name`.
 3. **Register in `POI_CONFIGS`** — add an entry with `prefix`, `route_id`, `max_results`, `data_file`, and optionally `use_waypoints: True`.
 4. **Web widget** — create the React component using `metadata` for display/filtering. Use `formatFee` / `formatCleaning` helpers if applicable.
-5. **Navigation hook** — add state + open/close handlers following the `useRestroomNavigation.ts` or `useQuietZoneNavigation.ts` pattern.
+5. **Navigation hook** — add state + open/close handlers following the `usePoiNavigation.ts` or `useQuietZoneNavigation.ts` pattern.
 
 No Kit-side code changes are needed beyond the `POI_CONFIGS` entry — discovery, enrichment, and routing are fully generic.
 

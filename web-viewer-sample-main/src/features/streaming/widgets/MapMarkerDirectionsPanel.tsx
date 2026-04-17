@@ -1,7 +1,9 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useEnvironment, useNavigation } from '../contexts';
+import { useControl, useEnvironment, useNavigation } from '../contexts';
+import { sendMessage } from '../messaging';
 import { beginViewTransition, subscribeViewTransitionKitReady } from '../viewTransition';
+import LoadingScreen from '../components/LoadingScreen';
 import arrowLeftUrl from './directions-icons/arrow-left.svg';
 import closeUrl from './directions-icons/close.svg';
 import personWalkUrl from './directions-icons/person-walk.svg';
@@ -18,50 +20,204 @@ import './MapMarkerDirectionsPanel.css';
  */
 const MapMarkerDirectionsPanel: React.FC = () => {
     const { t } = useTranslation();
+    const ctrl = useControl();
     const env = useEnvironment();
     const nav = useNavigation();
     const pendingStartRef = useRef(false);
 
     const preview = nav.mapMarkerDirectionsPreview;
-    const visible = !!preview && !nav.movingToRestroomId;
+    const visible = !!preview && !nav.movingToPoiId;
 
-    const destinationLabel = preview?.displayLabel || nav.restroomRouteDisplayLabel || t('search.findToilet');
-    const [travelMode, setTravelMode] = useState<'foot' | 'wheelchair'>('foot');
+    const destinationLabel = preview?.displayLabel || nav.poiRouteDisplayLabel || t('search.findToilet');
+    const travelMode: 'foot' | 'wheelchair' =
+        nav.navmeshMode === 'wheelchair' ? 'wheelchair' : 'foot';
+    const baking = nav.navmeshBaking;
+    const setTravelMode = useCallback(
+        (mode: 'foot' | 'wheelchair') => {
+            if (baking) return;
+            const target = mode === 'wheelchair' ? 'wheelchair' : 'walking';
+            if (nav.navmeshMode === target) return;
+            nav.handleNavmeshModeChange(target);
+        },
+        [baking, nav],
+    );
     const [swapped, setSwapped] = useState(false);
+    // Reset swap state when the directions session changes (closed, or
+    // re-opened for a different POI/seat) — otherwise a previously swapped
+    // POI session would carry the swap into the next destination.
+    const previewRouteKey = preview?.routeKey ?? null;
+    useEffect(() => {
+        setSwapped(false);
+    }, [previewRouteKey]);
 
     const dismiss = useCallback(() => {
-        nav.clearRestroomRouteState();
-    }, [nav]);
+        // Stop both routes — the directions panel is shared between POI and
+        // seat sessions, and we may have only the bird-eye SVG up at this
+        // point (no committed Kit route yet) so harmless duplicate stops are
+        // cheaper than tracking which one is live.
+        nav.clearPoiRouteState();
+        nav.clearSeatRouteSwapState();
+        ctrl.setBirdEyeRoutePoints(null);
+        try { sendMessage('navmeshRouteStop', { routeId: 'poi_nav' }); } catch {}
+        try { sendMessage('navmeshRouteStop', { routeId: 'seat_nav' }); } catch {}
+        try { sendMessage('birdEyeRouteClear', {}); } catch {}
+    }, [nav, ctrl]);
 
     const onStartNavigation = useCallback(() => {
-        const startMove = () => {
-            pendingStartRef.current = false;
-            nav.handleRestroomMoveStart();
+        if (!preview) return;
+
+        // Direction is read straight off the swap state of the inputs:
+        //   not swapped → top "Current position" (= no teleport, enter FP at
+        //                 stored previous location), bottom = destination
+        //                 (POI primPath or seat coords)
+        //   swapped     → top destination (teleport to it), bottom
+        //                 "Current position" (navigate back to where the player was)
+        const endUseStoredFp = swapped;
+
+        // Capture stored FP NOW (before Kit invalidates it on teleport) for
+        // the swap case — both POI and seat flows need it as the route's
+        // resolved end position so play/pause buttons recalculate correctly.
+        let resolvedEndPos: [number, number, number] | null = null;
+        if (swapped) {
+            const fp = env.firstPersonLocation;
+            if (!fp) return;
+            resolvedEndPos = [fp.x, fp.y, fp.z];
+        }
+
+        const fireKitFlow = () => {
+            // Wipe any previous route artefacts before the new calculation:
+            //   - `bird_eye` route would otherwise still be projected when the
+            //     user returns to bird-eye view (its SVG overlay would reappear).
+            //   - the previous `poi_nav` / `seat_nav` 3D curves would otherwise
+            //     stay on the ground until the recalc finishes (visible flash,
+            //     and they remain visible from bird-eye too since it overlooks
+            //     the world).
+            try { sendMessage('birdEyeRouteClear', {}); } catch { /* ignore */ }
+            ctrl.setBirdEyeRoutePoints(null);
+            try { sendMessage('navmeshRouteStop', { routeId: 'poi_nav' }); } catch { /* ignore */ }
+            try { sendMessage('navmeshRouteStop', { routeId: 'seat_nav' }); } catch { /* ignore */ }
+
+            if (preview.kind === 'seat') {
+                // Seat directions — Kit resolves the world position from
+                // section/row/seat, performs `seatTeleport` if swapped, then
+                // dispatches `navmeshRouteCalculate` with `seat_nav`. Kit
+                // echoes back the resolved end position + seatKey via
+                // `seatDirectionsResolved` so the seat overlay activates with
+                // the correct seat label and play/pause can recalculate.
+                try {
+                    sendMessage('seatDirectionsStart', {
+                        routeId: 'seat_nav',
+                        routeKey: preview.routeKey,
+                        seat: {
+                            section: preview.seatQuery.section,
+                            row: preview.seatQuery.row,
+                            seat: preview.seatQuery.seat,
+                            useWaypoints: preview.seatQuery.useWaypoints !== false,
+                        },
+                        startIsSeat: swapped,
+                        endUseStoredFp,
+                    });
+                } catch { /* ignore */ }
+                return;
+            }
+
+            // POI directions
+            const startSpawnPoint = swapped ? (preview.spawnPoint ?? '') : '';
+            const endpointPath = swapped ? '' : preview.primPath;
+            try {
+                sendMessage('mapMarkerDirectionsStart', {
+                    routeId: 'poi_nav',
+                    startSpawnPoint,
+                    endpointPath,
+                    endUseStoredFp,
+                });
+            } catch { /* ignore */ }
         };
+
+        // POI swap requires the POI to have a spawnpoint — otherwise we can't teleport there.
+        if (preview.kind === 'poi' && swapped && !preview.spawnPoint) return;
+
+        // Hide the directions panel for good — the route is drawn and the user
+        // is now in first-person. We do not flip `movingToPoiId` because
+        // the user starts the auto-move themselves (no auto-walk on Start).
+        nav.clearMapMarkerDirectionsPreview();
+
+        // Track the *resolved* destination so the play / pause buttons
+        // recalculate against the correct point.
+        //   - POI:  goes through `adoptPoiRouteTarget` (POI overlay).
+        //   - Seat: pre-set `activeSeatRouteId` so the seat overlay
+        //     activates immediately with the seat label
+        //     (e.g. "A-6-9"). The seat position arrives from Kit via
+        //     `seatDirectionsResolved` shortly after.
+        if (preview.kind === 'poi') {
+            // The destination label drives BOTH the in-flight navigation
+            // pill and the arrival overlay — `adoptPoiRouteTarget` keeps
+            // them in sync internally so we only pass it once. For the
+            // swap case the destination is the player's previous position
+            // (mirror the panel's "Current position" input label), not the
+            // POI we started from.
+            const destLabel = swapped
+                ? t('search.directionsCurrentPosition')
+                : (preview.displayLabel || nav.poiRouteDisplayLabel || null);
+            nav.adoptPoiRouteTarget(preview.routeKey, {
+                primPath: swapped ? null : preview.primPath,
+                endPos: resolvedEndPos,
+                displayLabel: destLabel,
+            });
+        } else {
+            // Seat key matches the format used everywhere else
+            // (`<section>-<row>-<seat>`), driving the seat overlay label.
+            const seatKey = `${preview.seatQuery.section}-${preview.seatQuery.row}-${preview.seatQuery.seat}`;
+            nav.setActiveSeatRouteId(seatKey);
+            // For swap we already know the destination (stored FP); otherwise
+            // wait for `seatDirectionsResolved` to fill it in.
+            if (resolvedEndPos) {
+                nav.lastSeatPositionRef.current = resolvedEndPos;
+            } else {
+                nav.lastSeatPositionRef.current = null;
+            }
+            // Swap = seat is the *start*, player position is the destination.
+            // Mark the route so the seat-arrival celebration is suppressed
+            // (we'll arrive at the player position, not at the seat) and
+            // override the in-flight pill label to mirror the panel input
+            // ("Current position") instead of the formatted seat label.
+            // The paired setter keeps the ref + state in sync.
+            nav.setSeatRouteSwapState({
+                fromSeat: swapped,
+                displayLabel: swapped ? t('search.directionsCurrentPosition') : null,
+            });
+        }
 
         if (env.currentCamera === 'bird_eye') {
             pendingStartRef.current = true;
             const unsub = subscribeViewTransitionKitReady(() => {
                 unsub();
-                if (!pendingStartRef.current) return;
                 pendingStartRef.current = false;
-                startMove();
             });
             beginViewTransition({
                 message: t('streaming.enteringFirstPerson'),
                 onFadeOutComplete: () => {
-                    env.handleCameraChange('first_person');
+                    // mapMarkerDirectionsStart / seatDirectionsStart already
+                    // enter first-person on the Kit side. We only flip the
+                    // LOCAL camera state so overlays update — sending a second
+                    // cameraViewSwitchRequest would race with our handler.
+                    fireKitFlow();
+                    env.setCurrentCamera('first_person');
                 },
             });
             return;
         }
 
-        startMove();
-    }, [env, nav, t]);
+        fireKitFlow();
+    }, [preview, swapped, env, nav, t, ctrl]);
 
+    // Seats can always be swapped (we always know how to teleport there); POIs
+    // require a spawnpoint to teleport to.
+    const canSwap = preview?.kind === 'seat' || Boolean(preview?.kind === 'poi' && preview.spawnPoint);
     const toggleSwap = useCallback(() => {
+        if (!canSwap) return;
         setSwapped((s) => !s);
-    }, []);
+    }, [canSwap]);
 
     if (!visible) return null;
 
@@ -110,12 +266,21 @@ const MapMarkerDirectionsPanel: React.FC = () => {
                 </div>
 
                 <div className="map-marker-directions__card">
+                    <LoadingScreen
+                        visible={baking}
+                        message={t('people.navmeshRebakingHint')}
+                        backdrop="blur"
+                        size={88}
+                        className="map-marker-directions__loading"
+                    />
                     <div className="map-marker-directions__tabs">
                         <div className="map-marker-directions__tabs-travel">
                             <button
                                 type="button"
                                 className={`map-marker-directions__tab${travelMode === 'foot' ? ' map-marker-directions__tab--active' : ''}`}
                                 onClick={() => setTravelMode('foot')}
+                                disabled={baking}
+                                aria-busy={baking && travelMode !== 'foot'}
                             >
                                 <img src={personWalkUrl} alt="" width={20} height={20} draggable={false} />
                                 <span>{t('search.directionsByFoot')}</span>
@@ -124,6 +289,8 @@ const MapMarkerDirectionsPanel: React.FC = () => {
                                 type="button"
                                 className={`map-marker-directions__tab${travelMode === 'wheelchair' ? ' map-marker-directions__tab--active' : ''}`}
                                 onClick={() => setTravelMode('wheelchair')}
+                                disabled={baking}
+                                aria-busy={baking && travelMode !== 'wheelchair'}
                             >
                                 <img src={wheelchairUrl} alt="" width={20} height={20} draggable={false} />
                                 <span>{t('search.directionsWheelchair')}</span>
@@ -178,6 +345,7 @@ const MapMarkerDirectionsPanel: React.FC = () => {
                             className="map-marker-directions__swap"
                             onClick={toggleSwap}
                             aria-label={t('search.directionsSwapStartEnd')}
+                            disabled={!canSwap}
                         >
                             <img
                                 src={swapVertUrl}

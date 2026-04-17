@@ -28,11 +28,11 @@ from .navmesh_bake_utils import (
 from younite.messaging_core_extension.message_utils import dispatch_to_events2
 
 # Routes that get a turn-by-turn guide for the web UI.
-_NAV_GUIDE_ROUTE_IDS = frozenset({"seat_nav", "exit_nav", "restroom_nav", "quiet_zone_nav"})
+_NAV_GUIDE_ROUTE_IDS = frozenset({"seat_nav", "exit_nav", "poi_nav", "quiet_zone_nav"})
 _NAV_GUIDE_DESTINATION_KIND = {
     "seat_nav": "seat",
     "exit_nav": "exit",
-    "restroom_nav": "restroom",
+    "poi_nav": "poi",
     "quiet_zone_nav": "quiet_zone",
 }
 

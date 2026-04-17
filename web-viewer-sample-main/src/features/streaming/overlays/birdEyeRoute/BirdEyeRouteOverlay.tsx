@@ -21,7 +21,7 @@ const BirdEyeRouteOverlay: React.FC = () => {
 
     const data = ctrl.birdEyeRoutePoints;
     const directionsPreview =
-        nav.mapMarkerDirectionsPreview != null && !nav.movingToRestroomId;
+        nav.mapMarkerDirectionsPreview != null && !nav.movingToPoiId;
 
     useEffect(() => {
         const video = document.getElementById(VIDEO_ID) as HTMLVideoElement | null;

@@ -234,6 +234,7 @@
     "unreachable": "La place {{id}} est inaccessible \u2014 aucun chemin praticable trouvé",
     "genericNotAvailable": "La place n'est pas disponible",
     "routeTo": "Itinéraire vers la place {{id}}",
+    "label": "Place {{id}}",
     "sectionRowSeatLabel": "Section {{section}}, Rangée {{row}}, Place {{seat}}",
     "sectionSeatLabel": "Section {{section}}, Place {{seat}}",
     "arrived": "Vous êtes arrivé !",

@@ -145,7 +145,7 @@ Defined in `UPPER_SECTION_BRANCH` dict and `_BRANCH_OFF_RING` set in `waypoint_r
 - **`_ring_travel_distance(ring, from_idx, to_idx)`** — sum of XZ distances between consecutive waypoints along the shorter ring traversal.
 - **`_exit_index_for_section(ring, section, all_wps)`** — for upper sections, finds the nearest ring waypoint to the staircase access point (dynamically by position); for ring sections, returns the index of `nav_waypoint_{section}`.
 - **`_ring_path(ring_len, from_idx, to_idx)`** — returns the shorter traversal (CW or CCW) around the ring.
-- **`plan_route_to_position(player_pos, target_pos)`** — generic entry point for non-seat POIs (restrooms, quiet zones, exits). Ring exit is the nearest ring waypoint to `target_pos`. No section letter or branch chains. Applies the same ring-entry shortcut check. Used by `_on_calc` for `restroom_nav` / `quiet_zone_nav` and by `compute_routes_to_exits` for waypoint-based distance estimation.
+- **`plan_route_to_position(player_pos, target_pos)`** — generic entry point for non-seat POIs (restrooms, quiet zones, exits). Ring exit is the nearest ring waypoint to `target_pos`. No section letter or branch chains. Applies the same ring-entry shortcut check. Used by `_on_calc` for `poi_nav` / `quiet_zone_nav` and by `compute_routes_to_exits` for waypoint-based distance estimation.
 - **`plan_route(player_pos, seat_pos, section)`** — seat-specific entry point; calls `_pick_start_point`, builds ring path, optimises exit ±1 for upper sections, appends branch chain. Before returning, applies the **ring-entry shortcut**: if the seat is XZ-closer than the first via-point, returns `[]` (direct NavMesh routing). Returns ordered via-point positions.
 
 ## navmesh_route_service.py via-point handling

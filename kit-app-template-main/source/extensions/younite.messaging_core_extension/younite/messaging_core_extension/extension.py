@@ -99,6 +99,10 @@ class MessagingCoreExtension(omni.ext.IExt):
             "stadiumLodResponse",
             # World state sync (full snapshot on connect + incremental on change)
             "worldStateSync",
+            # Seat directions (bird-eye seat navigation flow)
+            "seatDirectionsResolved",
+            # Seat teleport preflight from bird-eye (validate before fade)
+            "seatTeleportFromBirdEyeCheckResult",
         ]
         try:
             register_outbound_events(outbound_events)

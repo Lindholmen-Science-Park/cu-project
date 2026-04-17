@@ -257,6 +257,84 @@ class NavMeshBakeOrchestrator:
         except Exception as exc:
             print(f"[BAKE_ORCH] navmesh area diagnostic failed: {exc}")
 
+    # -- LOD coordination ---------------------------------------------------
+    #
+    # In bird-eye view the stadium uses the "light" LOD which deactivates
+    # interior prims (corridors, stairs, etc.). The NavMesh baker reads
+    # currently-loaded geometry, so a bake performed while light LOD is
+    # active produces an incomplete navmesh missing all interior walkable
+    # surfaces. Before any bake we therefore force the stadium back to the
+    # "full" LOD; once the bake finishes we restore "light" so the user's
+    # bird-eye view is unaffected. The interior pop-in is invisible from
+    # above (the roof occludes it).
+
+    async def _ensure_full_lod_for_bake(self) -> Optional[str]:
+        """If currently in bird-eye with light LOD, switch to full and wait.
+
+        Returns the LOD value to restore after the bake (``"light"``) or
+        ``None`` when no switch was needed / possible.
+        """
+        try:
+            import carb
+            settings = carb.settings.get_settings()
+
+            view_type = str(settings.get("/younite/camera/viewType") or "").strip()
+            if view_type != "birdEye":
+                return None
+
+            current_lod = str(settings.get("/younite/stadium/currentLod") or "").strip()
+            if current_lod != "light":
+                return None
+
+            try:
+                import carb.eventdispatcher as _ed
+                _ed.get_eventdispatcher().dispatch_event(
+                    "stadiumLodToggle", {"lod": "full"}
+                )
+            except Exception as exc:
+                print(f"[BAKE_ORCH] failed to dispatch stadiumLodToggle (full): {exc}")
+                return None
+
+            ok = await self._await_lod("full", deadline_sec=10.0)
+            if not ok:
+                print("[BAKE_ORCH] timed out waiting for full LOD before bake — proceeding anyway")
+            else:
+                print("[BAKE_ORCH] LOD switched to full for bake (will restore to light)")
+            return "light"
+        except Exception as exc:
+            print(f"[BAKE_ORCH] _ensure_full_lod_for_bake error: {exc}")
+            return None
+
+    async def _restore_lod(self, target_lod: str) -> None:
+        try:
+            import carb.eventdispatcher as _ed
+            _ed.get_eventdispatcher().dispatch_event(
+                "stadiumLodToggle", {"lod": target_lod}
+            )
+            ok = await self._await_lod(target_lod, deadline_sec=10.0)
+            if not ok:
+                print(f"[BAKE_ORCH] timed out waiting for LOD restore to '{target_lod}'")
+            else:
+                print(f"[BAKE_ORCH] LOD restored to '{target_lod}' after bake")
+        except Exception as exc:
+            print(f"[BAKE_ORCH] failed to restore LOD '{target_lod}': {exc}")
+
+    @staticmethod
+    async def _await_lod(target: str, *, deadline_sec: float) -> bool:
+        import time
+        import carb
+        import omni.kit.app as kit_app
+
+        deadline = time.monotonic() + deadline_sec
+        settings = carb.settings.get_settings()
+        app = kit_app.get_app()
+        while time.monotonic() < deadline:
+            cur = str(settings.get("/younite/stadium/currentLod") or "").strip()
+            if cur == target:
+                return True
+            await app.next_update_async()
+        return False
+
     # -- Rebake entry-point -------------------------------------------------
 
     async def request_rebake(self, *, agent_settings: Optional[Dict[str, float]] = None) -> bool:
@@ -270,42 +348,50 @@ class NavMeshBakeOrchestrator:
         async with self._bake_lock:
             self.ensure_areas_registered()
 
-            active_names: List[str] = []
+            # Force full LOD before bake so the navmesh covers stadium
+            # interiors even when the user is currently in bird-eye view.
+            lod_to_restore = await self._ensure_full_lod_for_bake()
 
-            for provider in self._providers.values():
-                if provider.is_active():
-                    active_names.append(provider.name)
-                    try:
-                        provider.prepare_for_bake()
-                    except Exception as exc:
-                        print(f"[BAKE_ORCH] prepare_for_bake failed for '{provider.name}': {exc}")
-
-            settings_summary = f", settings={agent_settings}" if agent_settings else ""
-            print(f"[BAKE_ORCH] Rebaking (active providers: {active_names or 'none'}{settings_summary})")
-
-            if agent_settings:
-                ok = await self._do_settings_rebake(agent_settings)
-            else:
-                ok = await self._do_rebake()
-
-            # 3. Post-bake diagnostics: what did the baker actually produce?
-            self.log_baked_navmesh_areas()
-
-            # 4. Post-bake: let active providers clean up (e.g. hide visuals).
-            for provider in self._providers.values():
-                if provider.is_active():
-                    try:
-                        provider.after_bake()
-                    except Exception as exc:
-                        print(f"[BAKE_ORCH] after_bake failed for '{provider.name}': {exc}")
-
-            # 5. Recalculate all active routes with the fresh NavMesh.
             try:
-                self._recalc_routes()
-            except Exception as exc:
-                print(f"[BAKE_ORCH] recalc_routes failed: {exc}")
+                active_names: List[str] = []
 
-            return ok
+                for provider in self._providers.values():
+                    if provider.is_active():
+                        active_names.append(provider.name)
+                        try:
+                            provider.prepare_for_bake()
+                        except Exception as exc:
+                            print(f"[BAKE_ORCH] prepare_for_bake failed for '{provider.name}': {exc}")
+
+                settings_summary = f", settings={agent_settings}" if agent_settings else ""
+                print(f"[BAKE_ORCH] Rebaking (active providers: {active_names or 'none'}{settings_summary})")
+
+                if agent_settings:
+                    ok = await self._do_settings_rebake(agent_settings)
+                else:
+                    ok = await self._do_rebake()
+
+                # 3. Post-bake diagnostics: what did the baker actually produce?
+                self.log_baked_navmesh_areas()
+
+                # 4. Post-bake: let active providers clean up (e.g. hide visuals).
+                for provider in self._providers.values():
+                    if provider.is_active():
+                        try:
+                            provider.after_bake()
+                        except Exception as exc:
+                            print(f"[BAKE_ORCH] after_bake failed for '{provider.name}': {exc}")
+
+                # 5. Recalculate all active routes with the fresh NavMesh.
+                try:
+                    self._recalc_routes()
+                except Exception as exc:
+                    print(f"[BAKE_ORCH] recalc_routes failed: {exc}")
+
+                return ok
+            finally:
+                if lod_to_restore:
+                    await self._restore_lod(lod_to_restore)
 
 
 # ---------------------------------------------------------------------------

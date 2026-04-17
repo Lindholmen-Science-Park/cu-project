@@ -8,7 +8,7 @@ import { SettingsMenuListIcon } from './controls/settings-icons/SettingsIcons';
 import './CUControls.css';
 import '../streaming/DarkMode.css';
 
-import { useStream, useNavigation, useAppUI, useEnvironment } from '../streaming/contexts';
+import { useStream, useNavigation, useControl, useAppUI, useEnvironment } from '../streaming/contexts';
 import { beginViewTransition } from '../streaming/viewTransition';
 import { sendMessage } from '../streaming/messaging';
 import toggleFirstPersonSvg from './figma-export-icons/toggleFirstPerson.svg';
@@ -28,6 +28,7 @@ const CUControls: React.FC = () => {
     const { setMode } = useAppMode();
     const stream = useStream();
     const nav = useNavigation();
+    const ctrl = useControl();
     const appUI = useAppUI();
     const env = useEnvironment();
 
@@ -114,6 +115,14 @@ const CUControls: React.FC = () => {
     const handleViewToggle = useCallback(() => {
         const isBirdEye = env.currentCamera === 'bird_eye';
         const target = isBirdEye ? 'first_person' : 'bird_eye';
+
+        if (isBirdEye) {
+            nav.clearPoiRouteState();
+            ctrl.setBirdEyeRoutePoints(null);
+            try { sendMessage('navmeshRouteStop', { routeId: 'poi_nav' }); } catch {}
+            try { sendMessage('birdEyeRouteClear', {}); } catch {}
+        }
+
         beginViewTransition({
             target: target === 'first_person' ? 'firstPerson' : 'birdEye',
             message: target === 'first_person'
@@ -134,7 +143,7 @@ const CUControls: React.FC = () => {
                 env.handleCameraChange(target);
             },
         });
-    }, [env, t]);
+    }, [env, nav, ctrl, t]);
 
     return (
         <div className={`cu-controls${appUI.streamNavOverlayActive ? ' cu-controls--seat-route-embed' : ''}`}>

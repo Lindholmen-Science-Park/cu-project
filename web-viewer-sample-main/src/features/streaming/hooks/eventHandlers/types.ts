@@ -16,6 +16,9 @@ export interface EventStateSetters {
     setActiveSeatRouteId: React.Dispatch<React.SetStateAction<string | null>>;
     setMovingToSeatId: React.Dispatch<React.SetStateAction<string | null>>;
     lastSeatPositionRef: React.MutableRefObject<number[] | null>;
+    seatRouteFromSeatRef: React.MutableRefObject<boolean>;
+    /** Paired clear for `seatRouteFromSeatRef` + `seatRouteDisplayLabel` — see `useSeatNavigation.clearSeatRouteSwapState`. */
+    clearSeatRouteSwapState: () => void;
     setSeatingLayout: React.Dispatch<React.SetStateAction<string | null>>;
     setAvailableSeatingLayouts: React.Dispatch<React.SetStateAction<string[]>>;
     setCameraDataHeatmapActive: React.Dispatch<React.SetStateAction<boolean>>;
@@ -45,10 +48,11 @@ export interface EventStateSetters {
     setMovingToExitId: React.Dispatch<React.SetStateAction<string | null>>;
     lastExitPrimPathRef: React.MutableRefObject<string | null>;
     setRestroomResults: React.Dispatch<React.SetStateAction<PoiResult[]>>;
-    setActiveRestroomRouteId: React.Dispatch<React.SetStateAction<string | null>>;
-    setMovingToRestroomId: React.Dispatch<React.SetStateAction<string | null>>;
-    lastRestroomPrimPathRef: React.MutableRefObject<string | null>;
-    lastRestroomDisplayNameRef: React.MutableRefObject<string | null>;
+    setActivePoiRouteId: React.Dispatch<React.SetStateAction<string | null>>;
+    setMovingToPoiId: React.Dispatch<React.SetStateAction<string | null>>;
+    lastPoiPrimPathRef: React.MutableRefObject<string | null>;
+    lastPoiDisplayNameRef: React.MutableRefObject<string | null>;
+    lastPoiEndPosRef: React.MutableRefObject<[number, number, number] | null>;
     setRestroomWidgetOpen: React.Dispatch<React.SetStateAction<boolean>>;
     setQuietZoneResults: React.Dispatch<React.SetStateAction<PoiResult[]>>;
     setActiveQuietZoneRouteId: React.Dispatch<React.SetStateAction<string | null>>;

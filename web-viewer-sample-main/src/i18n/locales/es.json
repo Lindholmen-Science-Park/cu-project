@@ -234,6 +234,7 @@
     "unreachable": "El asiento {{id}} es inaccesible \u2014 no se encontró un camino transitable",
     "genericNotAvailable": "El asiento no está disponible",
     "routeTo": "Ruta al asiento {{id}}",
+    "label": "Asiento {{id}}",
     "sectionRowSeatLabel": "Sección {{section}}, Fila {{row}}, Asiento {{seat}}",
     "sectionSeatLabel": "Sección {{section}}, Asiento {{seat}}",
     "arrived": "¡Has llegado!",

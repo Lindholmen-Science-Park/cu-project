@@ -234,6 +234,7 @@
     "unreachable": "Seat {{id}} is unreachable \u2014 no walkable path found",
     "genericNotAvailable": "Seat is not available",
     "routeTo": "Route to seat {{id}}",
+    "label": "Seat {{id}}",
     "sectionRowSeatLabel": "Section {{section}}, Row {{row}}, Seat {{seat}}",
     "sectionSeatLabel": "Section {{section}}, Seat {{seat}}",
     "arrived": "You have arrived !",

@@ -1,0 +1,112 @@
+/* Reusable loading screen / busy overlay.
+ * Spinner is two concentric counter-rotating arcs in a dark grey, matching
+ * the design system. Theme-able via CSS variables on the root element:
+ *   --gv-loading-screen-color: spinner colour (default #1f1f1f)
+ *   --gv-loading-screen-text:  message colour (default #1f1f1f)
+ *   --gv-loading-screen-bg:    backdrop colour (default rgba(255,255,255,.7))
+ */
+
+.gv-loading-screen {
+    --gv-loading-screen-color: #1f1f1f;
+    --gv-loading-screen-text: #1f1f1f;
+    --gv-loading-screen-bg: rgba(255, 255, 255, 0.7);
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    color: var(--gv-loading-screen-text);
+    pointer-events: auto;
+}
+
+.gv-loading-screen--overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+}
+
+.gv-loading-screen--fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 1100;
+}
+
+.gv-loading-screen--inline {
+    position: relative;
+    z-index: auto;
+}
+
+/* Backdrops */
+.gv-loading-screen--backdrop-translucent {
+    background: var(--gv-loading-screen-bg);
+}
+
+.gv-loading-screen--backdrop-blur {
+    background: var(--gv-loading-screen-bg);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+}
+
+.gv-loading-screen--backdrop-solid {
+    background: #ffffff;
+}
+
+.gv-loading-screen--backdrop-none {
+    background: transparent;
+}
+
+/* Spinner ----------------------------------------------------------------- */
+
+.gv-loading-screen__spinner {
+    position: relative;
+    display: inline-block;
+    flex: 0 0 auto;
+}
+
+.gv-loading-screen__arc {
+    position: absolute;
+    border-style: solid;
+    border-color: transparent;
+    border-radius: 50%;
+    box-sizing: border-box;
+    animation: gv-loading-screen-spin 1.1s linear infinite;
+}
+
+.gv-loading-screen__arc--outer {
+    inset: 0;
+    border-width: 8%;
+    border-top-color: var(--gv-loading-screen-color);
+    border-right-color: var(--gv-loading-screen-color);
+    border-bottom-color: var(--gv-loading-screen-color);
+}
+
+.gv-loading-screen__arc--inner {
+    inset: 28%;
+    border-width: 16%;
+    border-top-color: var(--gv-loading-screen-color);
+    border-right-color: var(--gv-loading-screen-color);
+    animation-direction: reverse;
+    animation-duration: 0.9s;
+}
+
+.gv-loading-screen__message {
+    margin: 0;
+    max-width: 320px;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.35;
+}
+
+@keyframes gv-loading-screen-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .gv-loading-screen__arc {
+        animation-duration: 2.4s;
+    }
+}

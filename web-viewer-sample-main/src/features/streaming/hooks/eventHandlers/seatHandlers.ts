@@ -1,6 +1,7 @@
 import { sendMessage } from '../../messaging';
 import type { EventStateSetters } from './types';
 import { showTriggerNotification, scheduleSeatArrivalCelebration, schedulePoiArrival, revertWheelchairMode } from './helpers';
+import { resolveSeatTeleportFromBirdEyeCheck } from '../../widgets/seat-navigate/seatBirdEyeTeleportRpc';
 
 export function handleSeatEvents(event: any, s: EventStateSetters): void {
     if (event.event_type === 'seatNavigateResult') {
@@ -16,9 +17,38 @@ export function handleSeatEvents(event: any, s: EventStateSetters): void {
         return;
     }
 
+    if (event.event_type === 'seatTeleportFromBirdEyeCheckResult') {
+        const { requestId, ok, error, seatNumber } = event.payload || {};
+        if (!ok) {
+            const errorType = error === 'not_available' ? 'not_available' : 'not_found';
+            const id = String(seatNumber || '');
+            s.setActiveSeatRouteId(`${errorType}:${id}`);
+            setTimeout(
+                () => s.setActiveSeatRouteId((prev) => (prev === `${errorType}:${id}` ? null : prev)),
+                3000,
+            );
+        }
+        resolveSeatTeleportFromBirdEyeCheck(String(requestId || ''), {
+            ok: !!ok,
+            error: error ? String(error) : undefined,
+            seatNumber: seatNumber ? String(seatNumber) : undefined,
+        });
+        return;
+    }
+
     if (event.event_type === 'seatTeleportResult') {
         const seatNum = event.payload?.seatNumber;
         if (event.payload?.success) {
+            // Bird-eye seat-directions swap (`seatRouteFromSeatRef`) hops to
+            // the seat as a *stepping stone* on the way to the player's last
+            // position — celebrating arrival at the seat would be misleading.
+            // The seat overlay state is also kept intact so the route the
+            // user is about to navigate stays addressable; `seatDirectionsResolved`
+            // re-fills `lastSeatPositionRef` with the actual destination right
+            // after this event.
+            if (s.seatRouteFromSeatRef.current) {
+                return;
+            }
             s.setSeatArrivalLabel(String(seatNum || ''));
             s.setActiveSeatRouteId(null);
             s.setMovingToSeatId(null);

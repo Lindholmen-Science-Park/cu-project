@@ -2,7 +2,7 @@ import { useNavmeshCore } from './useNavmeshCore';
 import { useSpotNavigation } from './useSpotNavigation';
 import { useSeatNavigation } from './useSeatNavigation';
 import { useExitNavigation } from './useExitNavigation';
-import { useRestroomNavigation } from './useRestroomNavigation';
+import { usePoiNavigation } from './usePoiNavigation';
 import { useQuietZoneNavigation } from './useQuietZoneNavigation';
 import { useOsmNavigation } from './useOsmNavigation';
 import { useMapMarkerPoiNavigation } from './useMapMarkerPoiNavigation';
@@ -12,7 +12,7 @@ export function useNavigationHandlers(streamReady: boolean) {
     const spots = useSpotNavigation(core.navigationSpots, core.navigationSpotsRef);
     const seats = useSeatNavigation(core.setRouteMeasureByRouteId, core.revertWheelchairMode);
     const exits = useExitNavigation();
-    const restrooms = useRestroomNavigation();
+    const pois = usePoiNavigation();
     const quietZones = useQuietZoneNavigation();
     const osm = useOsmNavigation();
     const mapMarkerPoi = useMapMarkerPoiNavigation();
@@ -22,7 +22,7 @@ export function useNavigationHandlers(streamReady: boolean) {
         ...spots,
         ...seats,
         ...exits,
-        ...restrooms,
+        ...pois,
         ...quietZones,
         ...osm,
         ...mapMarkerPoi,

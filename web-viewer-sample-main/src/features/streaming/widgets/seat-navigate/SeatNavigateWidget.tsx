@@ -1,9 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppMode } from '../../../../context/AppModeContext';
-import { useNavigation, useAppUI } from '../../contexts';
+import { useNavigation, useAppUI, useEnvironment } from '../../contexts';
+import { sendMessage } from '../../messaging';
+import { beginViewTransition } from '../../viewTransition';
 import { SeatQuery } from './types';
 import { CU_WHEELCHAIR_SECTION_LETTERS } from './constants';
+import { requestSeatTeleportFromBirdEyeCheck } from './seatBirdEyeTeleportRpc';
 import { useBottomSheet } from './hooks/useBottomSheet';
 import { useCuModeSwitching } from './hooks/useCuModeSwitching';
 import SeatFormBody from './components/SeatFormBody';
@@ -17,6 +20,7 @@ export type { SeatQuery } from './types';
 const SeatNavigateWidget: React.FC = () => {
     const nav = useNavigation();
     const appUI = useAppUI();
+    const env = useEnvironment();
     const { mode: appMode } = useAppMode();
 
     const variant = appMode === 'cu' ? 'cu' : 'default';
@@ -184,7 +188,47 @@ const SeatNavigateWidget: React.FC = () => {
     const handleGo = () => {
         if (!isComplete) return;
         if (isCu) cuMode.armCooldown();
-        onSeatNavigate(buildQuery());
+        const query = buildQuery();
+        // Bird-eye seat navigation reuses the same `MapMarkerDirectionsPanel`
+        // UX as map-marker POIs (Foyer/Entrance/Arena): draw the dashed SVG
+        // overlay on the map, hand off to the Directions sheet with swap
+        // support. The actual seat route is committed when the user presses
+        // "Start navigation" in that sheet (see MapMarkerDirectionsPanel).
+        //
+        // Validate the seat BEFORE advancing to the Directions panel —
+        // otherwise an invalid seat would open the preview sheet and then
+        // fail silently when Kit tries to resolve the end position. The
+        // preflight RPC is the same one the teleport path uses; on failure
+        // its handler surfaces the inline error in the seat panel.
+        if (env.currentCamera === 'bird_eye') {
+            void requestSeatTeleportFromBirdEyeCheck(query).then((result) => {
+                if (!result.ok) return;
+                const seatLabel = `${query.section}-${query.row}-${query.seat}`;
+                try {
+                    sendMessage('birdEyeRouteRequest', {
+                        startPos: null,
+                        endSeatNumber: seatLabel,
+                        useWaypoints: query.useWaypoints !== false,
+                        section: query.section,
+                    });
+                } catch { /* ignore */ }
+                // Wheelchair rows store the seat as `R<n>` and the row letter
+                // as `WC` — drop both for the display label so the directions
+                // panel shows "Seat C-1" rather than "Seat C-WC-R1" (matches
+                // formatSeatLabel's WC handling for the celebration overlay).
+                const wcMatch = query.row.toUpperCase() === 'WC'
+                    ? /^[rR](\d+)$/.exec(query.seat)
+                    : null;
+                const displayId = wcMatch
+                    ? `${query.section}-${wcMatch[1]}`
+                    : seatLabel;
+                const displayLabel = t('seat.label', { id: displayId });
+                nav.openSeatDirectionsPreview(query, displayLabel);
+                appUI.closeSeatPanel();
+            });
+            return;
+        }
+        onSeatNavigate(query);
     };
 
     const handleGetDirectionsOrStop = () => {
@@ -200,7 +244,41 @@ const SeatNavigateWidget: React.FC = () => {
         ? () => {
               if (!isComplete) return;
               if (isCu) cuMode.armCooldown();
-              onSeatTeleport(buildQuery());
+              const query = buildQuery();
+              // From bird-eye we need the view + LOD switch before the
+              // teleport, otherwise the player ends up at the seat with the
+              // light-LOD stadium and the overhead camera still active.
+              // `seatTeleportFromBirdEye` runs the same FP-enter-to-seat
+              // sequence as `seatDirectionsStart` (start_is_seat=true),
+              // minus the route calculation.
+              //
+              // Validate the seat synchronously via Kit BEFORE starting the
+              // fade-to-black overlay — an invalid seat would otherwise leave
+              // the user stuck on a black "Entering first person…" overlay
+              // (the executor returns silently, so `viewTransitionReady`
+              // never fires). On failure the preflight handler also surfaces
+              // the inline error in the seat panel, mirroring the first-person UX.
+              if (env.currentCamera === 'bird_eye') {
+                  void requestSeatTeleportFromBirdEyeCheck(query).then((result) => {
+                      if (!result.ok) return;
+                      beginViewTransition({
+                          message: t('streaming.enteringFirstPerson'),
+                          onFadeOutComplete: () => {
+                              try {
+                                  sendMessage('seatTeleportFromBirdEye', {
+                                      section: query.section,
+                                      row: query.row,
+                                      seat: query.seat,
+                                  });
+                              } catch { /* ignore */ }
+                              env.setCurrentCamera('first_person');
+                          },
+                      });
+                      appUI.closeSeatPanel();
+                  });
+                  return;
+              }
+              onSeatTeleport(query);
           }
         : undefined;
 

@@ -1,3 +1,4 @@
+import i18n from '../../../../i18n';
 import { sendMessage } from '../../messaging';
 import type { NavigationGuideAction, NavigationGuideStep, PoiResult } from '../../types';
 import type { EventStateSetters } from './types';
@@ -47,11 +48,11 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
                 s.setMovingToExitId(null);
                 s.lastExitPrimPathRef.current = null;
             }
-            // restroom_nav / quiet_zone_nav: do NOT clear state here.
+            // poi_nav / quiet_zone_nav: do NOT clear state here.
             // Kit sends navmeshRouteStatus(active:false) when a route is stopped,
-            // but handleRestroomClick re-uses the same routeId ('restroom_nav')
-            // when switching cards — the stop event for the OLD route arrives after
-            // the new activeRestroomRouteId is already set, clobbering it.
+            // but handlePoiClick re-uses the same routeId ('poi_nav') when
+            // switching cards — the stop event for the OLD route arrives after
+            // the new activePoiRouteId is already set, clobbering it.
             // All cleanup is handled by explicit actions (widget close, card deselect,
             // arrival handlers, error handler).
         }
@@ -187,9 +188,36 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
             s.lastSeatPositionRef.current = null;
         }
         if (routeId === 'exit_nav') { s.setActiveExitRouteId(null); s.lastExitPrimPathRef.current = null; }
-        if (routeId === 'restroom_nav') { s.setActiveRestroomRouteId(null); s.lastRestroomPrimPathRef.current = null; s.lastRestroomDisplayNameRef.current = null; }
+        if (routeId === 'poi_nav') { s.setActivePoiRouteId(null); s.lastPoiPrimPathRef.current = null; s.lastPoiDisplayNameRef.current = null; }
         if (routeId === 'quiet_zone_nav') { s.setActiveQuietZoneRouteId(null); s.lastQuietZonePrimPathRef.current = null; s.lastQuietZoneDisplayNameRef.current = null; }
         console.warn(`[navmeshRouteError] Route "${routeId}" failed: ${error}`);
+        return;
+    }
+
+    if (event.event_type === 'seatDirectionsResolved') {
+        // Bird-eye seat directions: Kit echoes the resolved end position so
+        // the play / pause buttons recalculate against the correct point.
+        // `kind === 'seat'` routes the response into seat state so the seat
+        // overlay (with the seat label, e.g. "A-6-9") activates instead of
+        // the POI overlay (which would show "Find toilets" by default).
+        const p = event.payload || {};
+        const kind = String(p.kind || '');
+        const routeKey = String(p.routeKey || '');
+        const endPos = Array.isArray(p.endPos) && p.endPos.length === 3
+            ? ([Number(p.endPos[0]), Number(p.endPos[1]), Number(p.endPos[2])] as [number, number, number])
+            : null;
+        if (!endPos) return;
+        if (kind === 'seat') {
+            const seatKey = String(p.seatKey || '').trim();
+            if (seatKey) {
+                s.setActiveSeatRouteId(seatKey);
+                s.lastSeatPositionRef.current = endPos;
+            }
+        } else if (routeKey) {
+            s.setActivePoiRouteId(routeKey);
+            s.lastPoiPrimPathRef.current = null;
+            s.lastPoiEndPosRef.current = endPos;
+        }
         return;
     }
 
@@ -253,20 +281,47 @@ function handleAutoMoveStatus(event: any, s: EventStateSetters): void {
     });
 
     // Seat auto-move
+    //
+    // Read + clear `seatRouteFromSeatRef` OUTSIDE the state updater. React
+    // (Strict Mode) may double-invoke functional updaters; if we mutated the
+    // ref inside, the second pass would see `false` and fire the celebration
+    // for the swap case. By capturing the value once into `fromSeat` and
+    // closing over it, both invocations make the same decision. The remaining
+    // side-effects inside the updater (sendMessage / scheduleSeatArrivalCelebration)
+    // are idempotent — running them twice in dev produces identical visible
+    // behaviour.
     if (rid === 'seat_nav') {
+        const fromSeat = s.seatRouteFromSeatRef.current;
+        if (reason === 'arrived') {
+            s.clearSeatRouteSwapState();
+        }
         s.setMovingToSeatId((prev) => {
             if (!prev) return prev;
             if (reason === 'arrived') {
                 try { sendMessage('seatNavigate', { seatNumber: prev, action: 'stop' }); } catch {}
                 try { sendMessage('navmeshRouteStop', { routeId: 'player' }); } catch {}
-                s.setSeatArrivalLabel(prev);
                 s.setActiveSeatRouteId(null);
                 s.lastSeatPositionRef.current = null;
                 revertWheelchairMode(s);
-                if (s.appModeRef.current === 'cu') {
-                    scheduleSeatArrivalCelebration(s);
+                if (!fromSeat) {
+                    s.setSeatArrivalLabel(prev);
+                    if (s.appModeRef.current === 'cu') {
+                        scheduleSeatArrivalCelebration(s);
+                    } else {
+                        showTriggerNotification(s, 'You have arrived at seat', 'navigation_arrival');
+                    }
                 } else {
-                    showTriggerNotification(s, 'You have arrived at seat', 'navigation_arrival');
+                    // Swap arrival: destination was the player's previous
+                    // location, not a seat. Reuse the POI-style arrival
+                    // overlay (same look as Foyer→player) with the same
+                    // "Current position" label the directions panel uses
+                    // for the player input.
+                    const prevLabel = i18n.t('search.directionsCurrentPosition');
+                    if (s.appModeRef.current === 'cu') {
+                        schedulePoiArrival(s, prevLabel);
+                    } else {
+                        showTriggerNotification(s, `Arrived at ${prevLabel}`, 'navigation_arrival');
+                    }
                 }
             } else {
                 const pos = s.lastSeatPositionRef.current;
@@ -311,30 +366,30 @@ function handleAutoMoveStatus(event: any, s: EventStateSetters): void {
         });
     }
 
-    // Restroom auto-move
-    if (rid === 'restroom_nav') {
-        const arrivedRestroomName = reason === 'arrived' ? (s.lastRestroomDisplayNameRef.current ?? 'restroom') : null;
+    // POI auto-move (restroom search, map-marker POI sheet, map-marker directions)
+    if (rid === 'poi_nav') {
+        const arrivedPoiName = reason === 'arrived' ? (s.lastPoiDisplayNameRef.current ?? 'destination') : null;
         if (reason === 'arrived') {
-            s.lastRestroomDisplayNameRef.current = null;
-            s.lastRestroomPrimPathRef.current = null;
+            s.lastPoiDisplayNameRef.current = null;
+            s.lastPoiPrimPathRef.current = null;
             if (s.appModeRef.current === 'cu') {
-                schedulePoiArrival(s, arrivedRestroomName!);
+                schedulePoiArrival(s, arrivedPoiName!);
             } else {
-                showTriggerNotification(s, `Arrived at ${arrivedRestroomName}`, 'navigation_arrival');
+                showTriggerNotification(s, `Arrived at ${arrivedPoiName}`, 'navigation_arrival');
             }
         }
-        s.setMovingToRestroomId((prev) => {
+        s.setMovingToPoiId((prev) => {
             if (!prev) return prev;
             if (reason === 'arrived') {
-                try { sendMessage('navmeshRouteStop', { routeId: 'restroom_nav' }); } catch {}
-                s.setActiveRestroomRouteId(null);
+                try { sendMessage('navmeshRouteStop', { routeId: 'poi_nav' }); } catch {}
+                s.setActivePoiRouteId(null);
                 s.setRestroomWidgetOpen(false);
             } else {
-                const primPath = s.lastRestroomPrimPathRef.current;
+                const primPath = s.lastPoiPrimPathRef.current;
                 if (primPath) {
                     try {
                         sendMessage('navmeshRouteCalculate', {
-                            routeId: 'restroom_nav',
+                            routeId: 'poi_nav',
                             startpointPath: '/World/PlayerCharacter',
                             endpointPath: primPath,
                             drawPath: true,
@@ -418,6 +473,11 @@ function handleRouteArrival(event: any, s: EventStateSetters): void {
     console.log(`[navmeshRouteArrival] Route "${rid}" — player reached destination`);
 
     if (rid === 'seat_nav') {
+        // Read + clear the fromSeat flag OUTSIDE the updater (see
+        // handleAutoMoveStatus above for the Strict Mode rationale). Side
+        // effects inside the updater stay idempotent.
+        const fromSeat = s.seatRouteFromSeatRef.current;
+        s.clearSeatRouteSwapState();
         s.setActiveSeatRouteId((prev) => {
             if (!prev || prev.includes(':')) return prev;
             try {
@@ -430,15 +490,27 @@ function handleRouteArrival(event: any, s: EventStateSetters): void {
             } catch {
                 /* stream */
             }
-            s.setSeatArrivalLabel(prev);
             revertWheelchairMode(s);
-            if (s.appModeRef.current === 'cu') {
-                scheduleSeatArrivalCelebration(
-                    s,
-                    p.manualNearDestination === true ? { skipFaceTowardCenter: true } : undefined,
-                );
+            if (!fromSeat) {
+                s.setSeatArrivalLabel(prev);
+                if (s.appModeRef.current === 'cu') {
+                    scheduleSeatArrivalCelebration(
+                        s,
+                        p.manualNearDestination === true ? { skipFaceTowardCenter: true } : undefined,
+                    );
+                } else {
+                    showTriggerNotification(s, 'You have arrived at seat', 'navigation_arrival');
+                }
             } else {
-                showTriggerNotification(s, 'You have arrived at seat', 'navigation_arrival');
+                // Swap arrival at the player's previous location — same
+                // POI-style overlay + "Current position" label as
+                // handleAutoMoveStatus (mirrors the directions-panel input).
+                const prevLabel = i18n.t('search.directionsCurrentPosition');
+                if (s.appModeRef.current === 'cu') {
+                    schedulePoiArrival(s, prevLabel);
+                } else {
+                    showTriggerNotification(s, `Arrived at ${prevLabel}`, 'navigation_arrival');
+                }
             }
             return null;
         });
@@ -460,19 +532,19 @@ function handleRouteArrival(event: any, s: EventStateSetters): void {
         syncNavigationAutoMoveOff();
     }
 
-    if (rid === 'restroom_nav') {
-        const displayName = s.lastRestroomDisplayNameRef.current ?? 'restroom';
-        s.lastRestroomDisplayNameRef.current = null;
-        s.lastRestroomPrimPathRef.current = null;
-        s.setActiveRestroomRouteId(null);
-        s.setMovingToRestroomId(null);
+    if (rid === 'poi_nav') {
+        const displayName = s.lastPoiDisplayNameRef.current ?? 'destination';
+        s.lastPoiDisplayNameRef.current = null;
+        s.lastPoiPrimPathRef.current = null;
+        s.setActivePoiRouteId(null);
+        s.setMovingToPoiId(null);
         s.setRestroomWidgetOpen(false);
         if (s.appModeRef.current === 'cu') {
             schedulePoiArrival(s, displayName);
         } else {
             showTriggerNotification(s, `Arrived at ${displayName}`, 'navigation_arrival');
         }
-        s.setRouteMeasureByRouteId((prev) => { const next = { ...prev }; delete next['restroom_nav']; return next; });
+        s.setRouteMeasureByRouteId((prev) => { const next = { ...prev }; delete next['poi_nav']; return next; });
         syncNavigationAutoMoveOff();
     }
 
