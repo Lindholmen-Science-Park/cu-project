@@ -279,7 +279,9 @@
   },
   "videobook": {
     "autoplay": "Autoplay",
-    "settings": "Settings",
+    "autoplayEnable": "Enable autoplay — play full video",
+    "autoplayDisable": "Disable autoplay — stop at chapter end",
+    "overlayDevice": "Play from first chapter",
     "toolbarActions": "Video book actions",
     "videoSettings": {
       "title": "Video Book settings",
@@ -304,8 +306,7 @@
       "chapter_queues": "Queues",
       "chapter_what_can_i_bring": "What can I bring?",
       "chapter_tickets": "Tickets",
-      "chapter_cloakroom": "Cloakroom",
-      "chapter_find_your_seat": "Find your seat"
+      "chapter_cloakroom": "Cloakroom"
     },
     "icon_headphones": {
       "greeting": "Listen to the audio guide",

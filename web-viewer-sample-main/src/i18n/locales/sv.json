@@ -279,7 +279,9 @@
   },
   "videobook": {
     "autoplay": "Automatisk uppspelning",
-    "settings": "Inställningar",
+    "autoplayEnable": "Slå på autoplay — hela videon",
+    "autoplayDisable": "Stäng av autoplay — stanna vid kapitelslut",
+    "overlayDevice": "Spela från första kapitlet",
     "toolbarActions": "Åtgärder för videobok",
     "videoSettings": {
       "title": "Videobokens inställningar",
@@ -304,8 +306,7 @@
       "chapter_queues": "Köer",
       "chapter_what_can_i_bring": "Vad kan jag ta med?",
       "chapter_tickets": "Biljetter",
-      "chapter_cloakroom": "Garderob",
-      "chapter_find_your_seat": "Hitta din plats"
+      "chapter_cloakroom": "Garderob"
     },
     "icon_headphones": {
       "greeting": "Lyssna på audioguiden",
