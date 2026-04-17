@@ -86,10 +86,11 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         return () => { interactionActions.unregister('avatarChat.open'); };
     }, [interactionActions, ctrl.setAvatarChatConfig, ctrl.setAvatarChatOpen, welcomeAvatarChatConfig, t]);
 
-    // Register videobook.open interaction
+    // Register videobook.open interaction (3D ipad / interactable — same splash + 4s → autoplay as icon bubble)
     useEffect(() => {
         interactionActions.register('videobook.open', (_interactableId: string, payload: any) => {
             if (!payload || !payload.iconId) return;
+            ctrl.setVideobookShowEntrySplash(true);
             ctrl.setVideobookEntry({
                 id: String(payload.iconId),
                 iconId: String(payload.iconId),
@@ -102,7 +103,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
             ctrl.setVideobookOpen(true);
         });
         return () => { interactionActions.unregister('videobook.open'); };
-    }, [interactionActions, ctrl.setVideobookEntry, ctrl.setVideobookOpen]);
+    }, [interactionActions, ctrl.setVideobookEntry, ctrl.setVideobookOpen, ctrl.setVideobookShowEntrySplash]);
 
     // Register spatialSound.open interaction
     useEffect(() => {

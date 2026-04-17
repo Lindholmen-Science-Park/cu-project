@@ -35,12 +35,20 @@
     align-items: center;
     gap: 10px;
     pointer-events: auto;
+    overflow: visible;
 }
 
-/* Same control as VideoBookPlayer top bar: PanelCloseButton + vbp-close-btn (48×48) */
-.vbook-floating-stack .cu-panel-close-btn.vbp-close-btn {
+/* Close — circular, white chip (mockup) */
+.vbook-floating-stack .cu-panel-close-btn.vbp-close-btn.vbook-floating-close {
     width: 48px;
     height: 48px;
+    border-radius: 50%;
+    background: var(--Off-white, #f6f6f6);
+    box-shadow: 0 1px 5px 0 rgba(0, 0, 0, 0.25);
+}
+
+.vbook-floating-stack .cu-panel-close-btn.vbp-close-btn.vbook-floating-close:hover {
+    background: #fff;
 }
 
 .vbook-floating-btn {
@@ -81,25 +89,44 @@
     transform: scale(0.93);
 }
 
-.vbook-floating-btn--monitor {
+/* Video book — spec chip; offset below stack (absolute / bottom) */
+.vbook-floating-btn--videobook {
+    display: flex;
     width: 48px;
     height: 48px;
+    padding: 10px;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
     gap: 10px;
     aspect-ratio: 1 / 1;
+    position: absolute;
+    z-index: 3;
+    right: 0;
+    bottom: -64px;
+    touch-action: manipulation;
     border-radius: 12px;
     border: 1px solid rgba(33, 23, 64, 0.3);
     background: var(--Lighter-Purple, #d8cfff);
-    color: var(--Dark-Purple, #351a84);
     box-shadow: 0 1px 5px 0 rgba(0, 0, 0, 0.25);
+    color: var(--Dark-Purple, #351a84);
+}
+
+.vbook-floating-videobook-icon {
+    width: 18px;
+    height: 28px;
+    display: block;
+    flex-shrink: 0;
+    pointer-events: none;
 }
 
 @media (hover: hover) and (pointer: fine) {
-    .vbook-floating-btn--monitor:hover {
+    .vbook-floating-btn--videobook:hover {
         filter: brightness(1.03);
     }
 }
 
-.vbook-floating-btn--monitor:active {
+.vbook-floating-btn--videobook:active {
     transform: scale(0.96);
 }
 
@@ -139,7 +166,17 @@
     width: 100%;
 }
 
-/* Hero icon */
+/* Hero */
+.vbook-hero-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    max-width: 358px;
+    margin: 0 auto 8px;
+    box-sizing: border-box;
+}
+
 .vbook-hero {
     display: flex;
     align-items: center;
@@ -320,5 +357,97 @@
 
     .vbook-chapters {
         margin-bottom: 40px;
+    }
+}
+
+/* Hero splash (icon bubble) — full-bleed photo + scrim, then frosted `vbook-backdrop` menu */
+.vbook-overlay--splash {
+    z-index: 10150;
+    display: block;
+    padding: 0;
+    margin: 0;
+    overflow: hidden;
+    animation: vbook-fade-in 0.28s ease;
+}
+
+.vbook-splash {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+}
+
+.vbook-splash-photo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    pointer-events: none;
+}
+
+.vbook-splash-scrim {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    pointer-events: none;
+}
+
+.vbook-splash-center {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 24px max(20px, env(safe-area-inset-right)) 32px max(20px, env(safe-area-inset-left));
+    box-sizing: border-box;
+    text-align: center;
+    min-height: min(100vh, 100dvh);
+    pointer-events: none;
+}
+
+.vbook-splash-kicker {
+    margin: 0;
+    color: var(--Lemon, #dcff7d);
+    text-align: center;
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 26px;
+    font-style: normal;
+    font-weight: 500;
+    line-height: 110%;
+    text-transform: uppercase;
+}
+
+.vbook-splash-title {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    color: var(--Off-white, #f6f6f6);
+    text-align: center;
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 42px;
+    font-style: normal;
+    font-weight: 600;
+    line-height: 120%;
+}
+
+.vbook-splash-title-line {
+    display: block;
+}
+
+@media (max-width: 380px) {
+    .vbook-splash-kicker {
+        font-size: 22px;
+    }
+
+    .vbook-splash-title {
+        font-size: clamp(28px, 10vw, 42px);
     }
 }

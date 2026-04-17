@@ -13,8 +13,9 @@ export interface VideoConfig {
 }
 
 const videoModules: Record<string, string> = {};
+/** Relative glob — sibling `../kit-app-template-main` from web-viewer root; alias + glob breaks on Windows. */
 const rawVideoModules = import.meta.glob(
-    '@kit-videos/*.{mp4,webm,ogg}',
+    '../../../../../../kit-app-template-main/source/data/Assets/Videos/*.{mp4,webm,ogg}',
     { eager: true, import: 'default' },
 );
 for (const [path, url] of Object.entries(rawVideoModules)) {

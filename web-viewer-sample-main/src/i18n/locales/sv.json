@@ -195,7 +195,13 @@
     "defaultAvatarName": "Avatar",
     "defaultGreeting": "Hej!",
     "defaultVideoTitle": "Video",
-    "genericError": "Något gick fel. Försök igen."
+    "genericError": "Något gick fel. Försök igen.",
+    "enteringSpace": "G\u00e5r till rymdvy\u2026",
+    "enteringGothenburg": "G\u00e5r till G\u00f6teborg\u2026"
+  },
+  "globe": {
+    "gothenburg": "G\u00f6teborg",
+    "clickPinHint": "Klicka p\u00e5 en platsmarkering f\u00f6r att g\u00e5 in"
   },
   "loading": {
     "retryConnection": "Försök ansluta igen",
@@ -274,7 +280,9 @@
   },
   "videobook": {
     "autoplay": "Automatisk uppspelning",
-    "settings": "Inställningar",
+    "autoplayEnable": "Slå på autoplay — hela videon",
+    "autoplayDisable": "Stäng av autoplay — stanna vid kapitelslut",
+    "overlayDevice": "Spela från första kapitlet",
     "toolbarActions": "Åtgärder för videobok",
     "videoSettings": {
       "title": "Videobokens inställningar",

@@ -9,6 +9,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
     def on_startup(self, ext_id: str):
         self._ext_id = ext_id
         self._subs = []
+        self._initial_bake_task = None
 
         from .services.kit_services.navmesh_route_service import NavMeshRouteService
         from .services.kit_services.navmesh_bake_orchestrator import (
@@ -18,11 +19,18 @@ class NavMeshRouteExtension(omni.ext.IExt):
             SoundAreaProvider,
             CameraDepthObstacleProvider,
         )
+        from .services.kit_services.navmesh_mode_cache import NavMeshModeCache
         from .services.kit_services.bird_eye_route_projector import BirdEyeRouteProjector
 
         self._svc = NavMeshRouteService()
         self._bird_eye_route = BirdEyeRouteProjector()
         self._bird_eye_route.start()
+
+        # -- Dual-mode NavMesh cache --
+        # Caches baked INavMesh handles for walking + wheelchair so mode
+        # switches are instant pointer swaps, not 10-20 s rebakes.
+        self._mode_cache = NavMeshModeCache()
+        self._svc.set_mode_cache(self._mode_cache)
 
         # -- Bake orchestrator + providers --
         self._camera_provider = CameraAreaProvider()
@@ -30,11 +38,21 @@ class NavMeshRouteExtension(omni.ext.IExt):
         self._sound_provider = SoundAreaProvider()
         self._camera_depth_provider = CameraDepthObstacleProvider()
 
+        # Both orchestrator entry points fan out to bake_both_modes so every
+        # area-provider rebake (incidents, camera areas, sound areas, camera
+        # depth obstacles) refreshes BOTH walking and wheelchair meshes in
+        # serial. The passed agent_settings are intentionally ignored — the
+        # cache uses its own per-mode settings via the orchestrator's
+        # get_agent_settings_for_mode().
+        async def _orchestrator_dual_bake(*_args, **_kwargs) -> bool:
+            return await self._mode_cache.bake_both_modes()
+
         self._orchestrator = NavMeshBakeOrchestrator(
-            do_rebake=self._svc.rebake_navmesh,
-            do_settings_rebake=self._svc.change_agent_settings_and_rebake,
+            do_rebake=_orchestrator_dual_bake,
+            do_settings_rebake=_orchestrator_dual_bake,
             recalc_routes=self._svc.recalc_all_routes,
         )
+        self._mode_cache.attach_orchestrator(self._orchestrator)
         self._orchestrator.register_provider(self._camera_provider)
         self._orchestrator.register_provider(self._incident_provider)
         self._orchestrator.register_provider(self._sound_provider)
@@ -45,7 +63,27 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 set_first_person_navmesh_prepare,
             )
 
-            set_first_person_navmesh_prepare(lambda: self._svc.ensure_navmesh_ready())
+            async def _ensure_dual_mode_ready() -> bool:
+                """Wait for the dual-mode bake to finish; trigger one only if none is in flight.
+
+                Called both during FP cold entry from bird's-eye AND from
+                ``stage_core._finalize_scene_load`` (which blocks ``scene.loaded``
+                until both meshes are cached). The initial bake is normally
+                kicked off by ``_on_player_ready`` — this helper joins that
+                in-flight task instead of starting a second one.
+                """
+                if self._mode_cache.is_ready():
+                    return True
+                task = self._initial_bake_task
+                if task is not None and not task.done():
+                    try:
+                        await task
+                    except Exception:
+                        pass
+                    return self._mode_cache.is_ready()
+                return await self._orchestrator.request_rebake()
+
+            set_first_person_navmesh_prepare(_ensure_dual_mode_ready)
         except Exception as e:
             print(f"[navmesh_route] first-person navmesh bridge registration failed: {e}")
 
@@ -123,8 +161,20 @@ class NavMeshRouteExtension(omni.ext.IExt):
                             "first FP spawn will bake via stage_core"
                         )
                         return
-                    print("[navmesh_route] Player ready -> ensuring navmesh baked...")
-                    asyncio.ensure_future(self._svc.ensure_navmesh_ready())
+                    if self._mode_cache.is_ready():
+                        # Already baked in this session (e.g. FP re-entry from bird's-eye).
+                        print("[navmesh_route] Player ready -> dual-mode cache already ready, skipping")
+                        return
+                    print("[navmesh_route] Player ready -> baking dual-mode navmeshes (wheelchair + walking)...")
+                    # Track the task so stage_core's _finalize_scene_load can
+                    # await the SAME bake (via the first-person navmesh bridge)
+                    # and hold the loading screen / onboarding until both meshes
+                    # are cached — rather than redundantly kicking off a second
+                    # bake.
+                    if self._initial_bake_task is None or self._initial_bake_task.done():
+                        self._initial_bake_task = asyncio.ensure_future(
+                            self._orchestrator.request_rebake()
+                        )
                 except Exception as e:
                     print(f"[navmesh_route] Pre-bake trigger failed: {e}")
 
@@ -286,26 +336,35 @@ class NavMeshRouteExtension(omni.ext.IExt):
             _observe("autoMoveStatus", _on_auto_move_status)
 
             # ── Walking / Wheelchair mode ──
-            # Agent settings are read from the scene's customLayerData
-            # (single source of truth). See NavMeshBakeOrchestrator.
+            # Both meshes live in the NavMeshModeCache after the initial dual
+            # bake; switching is an instant handle swap, not a rebake.
 
             def _on_mode_set(evt):
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
                 mode = str(payload.get("mode") or "").strip().lower()
-                agent_settings = self._orchestrator.get_agent_settings_for_mode(mode)
-                if agent_settings is None:
+                from younite.messaging_core_extension.message_utils import dispatch_to_events2 as d2e
+
+                if mode not in ("walking", "wheelchair"):
+                    print(f"[navmesh_route] Ignoring unknown mode '{mode}'")
                     return
 
-                async def _do():
-                    from younite.messaging_core_extension.message_utils import dispatch_to_events2 as d2e
-                    d2e("navmeshModeStatus", {"mode": mode, "status": "baking"})
-                    ok = await self._orchestrator.request_rebake(agent_settings=agent_settings)
-                    d2e("navmeshModeStatus", {
-                        "mode": mode,
-                        "status": "ready" if ok else "error",
-                    })
+                if not self._mode_cache.is_ready():
+                    print(
+                        f"[navmesh_route] Mode switch to '{mode}' rejected: "
+                        "dual-mode cache not ready (initial bake still pending or failed)"
+                    )
+                    d2e("navmeshModeStatus", {"mode": mode, "status": "error"})
+                    return
 
-                asyncio.ensure_future(_do())
+                ok = self._mode_cache.set_active_mode(mode)
+                if ok:
+                    # Recalculate active routes against the new mode's mesh so
+                    # the web UI sees an immediate update.
+                    self._svc.recalc_all_routes()
+                d2e("navmeshModeStatus", {
+                    "mode": mode,
+                    "status": "ready" if ok else "error",
+                })
 
             _observe("navmeshModeSet", _on_mode_set)
 
@@ -1287,3 +1346,4 @@ class NavMeshRouteExtension(omni.ext.IExt):
         self._subs.clear()
         self._svc = None
         self._orchestrator = None
+        self._mode_cache = None

@@ -195,7 +195,13 @@
     "defaultAvatarName": "Avatar",
     "defaultGreeting": "Bonjour !",
     "defaultVideoTitle": "Vidéo",
-    "genericError": "Une erreur s'est produite. Veuillez réessayer."
+    "genericError": "Une erreur s'est produite. Veuillez réessayer.",
+    "enteringSpace": "Passage en vue spatiale\u2026",
+    "enteringGothenburg": "Entr\u00e9e dans Gothenburg\u2026"
+  },
+  "globe": {
+    "gothenburg": "Gothenburg",
+    "clickPinHint": "Cliquez sur un marqueur pour entrer"
   },
   "loading": {
     "retryConnection": "Réessayer la connexion",
@@ -274,7 +280,9 @@
   },
   "videobook": {
     "autoplay": "Lecture automatique",
-    "settings": "Paramètres",
+    "autoplayEnable": "Activer la lecture automatique — vidéo entière",
+    "autoplayDisable": "Désactiver la lecture automatique — arrêt à la fin du chapitre",
+    "overlayDevice": "Lire depuis le premier chapitre",
     "toolbarActions": "Actions du livre vidéo",
     "videoSettings": {
       "title": "Paramètres du livre vidéo",
@@ -300,7 +308,7 @@
       "chapter_what_can_i_bring": "Que puis-je apporter ?",
       "chapter_tickets": "Billets",
       "chapter_cloakroom": "Vestiaire",
-      "chapter_find_your_seat": "Trouvez votre place"
+      "chapter_find_your_seat": "Trouver votre place"
     },
     "icon_headphones": {
       "greeting": "Écoutez l'audioguide",

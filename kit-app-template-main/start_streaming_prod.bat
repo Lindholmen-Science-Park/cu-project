@@ -42,8 +42,21 @@ echo.
 echo Launching PRODUCTION streaming app (no dev/CU-only extensions).
 echo.
 
+REM Local younite.* extensions live under _build\...\exts (not on kit/prod registries).
+REM Without --ext-folder, the dependency solver only sees registries and fails on e.g. younite.distance_culling_extension.
+set "KIT_RELEASE_ROOT=%~dp0_build\windows-x86_64\release"
+if not exist "%KIT_RELEASE_ROOT%\exts\younite.distance_culling_extension" (
+    echo ERROR: Built extensions not found at:
+    echo   %KIT_RELEASE_ROOT%\exts
+    echo Run `repo.bat build` from this folder and ensure the build completes.
+    pause
+    exit /b 1
+)
+
 call repo.bat launch younite.usd_viewer_streaming_base.kit -- ^
  !AUTO_LOAD_ARG! ^
+ --ext-folder "%KIT_RELEASE_ROOT%\exts" ^
+ --ext-folder "%KIT_RELEASE_ROOT%\apps" ^
  --no-window ^
  --enable-crash-reporter ^
  --enable-memory-monitoring ^

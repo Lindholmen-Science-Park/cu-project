@@ -2,7 +2,7 @@ import omni.ext
 
 from .runtime_config_service import configure_runtime
 from .stage_loading import LoadingManager
-from .stage_loading_phase import stage_loading_phase, PHASE_PREPARING_LIGHTS, PHASE_READY
+from .stage_loading_phase import stage_loading_phase, PHASE_PREPARING_LIGHTS, PHASE_PREPARING_NAVMESH, PHASE_READY
 from .stage_management import StageManager
 from .stage_readiness import stage_readiness
 from .stage_watcher import StageWatcher
@@ -294,8 +294,6 @@ class StageCoreExtension(omni.ext.IExt):
             except Exception:
                 pass
 
-            stage_loading_phase.set_phase(PHASE_READY, "Ready")
-
             import carb
             import carb.eventdispatcher as _ed
             ed = _ed.get_eventdispatcher()
@@ -305,6 +303,27 @@ class StageCoreExtension(omni.ext.IExt):
                 scene_path = getattr(root, "identifier", "") or ""
 
             current_vt = str(carb.settings.get_settings().get("/younite/camera/viewType") or "firstPerson")
+
+            # Block scene.loaded until both NavMesh modes (walking + wheelchair)
+            # are baked so the user can't rush through onboarding and click
+            # ground while the dual bake is still running (which would silently
+            # resolve against the wrong mesh). Bird's-eye start doesn't need
+            # navmesh so we skip the wait there — the bake will kick off when
+            # the user later enters first-person via `_async_first_person_enter`.
+            if current_vt != "birdEye":
+                try:
+                    from .first_person_navmesh_bridge import await_first_person_navmesh_prepare
+
+                    stage_loading_phase.set_phase(
+                        PHASE_PREPARING_NAVMESH,
+                        "Preparing navigation (walking + wheelchair)...",
+                    )
+                    await await_first_person_navmesh_prepare()
+                    print("[stage_core] dual-mode navmesh ready")
+                except Exception as e:
+                    print(f"[stage_core] navmesh wait failed: {e}")
+
+            stage_loading_phase.set_phase(PHASE_READY, "Ready")
             scene_loaded_payload = {"scene": scene_path, "success": True, "viewType": current_vt}
 
             ed.dispatch_event("scene.loaded", scene_loaded_payload)

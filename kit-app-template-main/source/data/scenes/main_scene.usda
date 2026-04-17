@@ -550,7 +550,7 @@ def "CesiumServers"
         string cesium:ionServerApiUrl = "https://api.cesium.com/"
         int64 cesium:ionServerApplicationId = 413
         string cesium:ionServerUrl = "https://ion.cesium.com/"
-        string cesium:projectDefaultIonAccessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiJjYmFkYzU4My1lNThhLTQxZmUtODVmMC0xNDJmMjYxYjFlMjUiLCJpZCI6MzM5Njc2LCJpYXQiOjE3NzMwMzc1ODd9.Y_lAyAxaa_rWsOZ6xM1zxIPCxdE7arj83-Qy6i3R-ZY"
+        string cesium:projectDefaultIonAccessToken = ""
         string cesium:projectDefaultIonAccessTokenId = "cbadc583-e58a-41fe-85f0-142f261b1e25"
     }
 }

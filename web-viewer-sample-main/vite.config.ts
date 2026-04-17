@@ -12,15 +12,19 @@
 import { defineConfig } from "vite";
 import { resolve } from "path";
 import { viteExternalsPlugin } from 'vite-plugin-externals';
+import cesium from 'vite-plugin-cesium';
 import react from "@vitejs/plugin-react";
 // https://vitejs.dev/config/
 export default defineConfig({
     plugins: [
         react(),
+        cesium(),
         viteExternalsPlugin({
             GFN: 'GFN'
         }),
     ],
+    envDir: resolve(__dirname, '..'),
+    envPrefix: ['VITE_', 'CESIUM_'],
     resolve: {
         alias: {
             '@kit-avatars': resolve(__dirname, '../kit-app-template-main/source/data/Assets/Avatars'),

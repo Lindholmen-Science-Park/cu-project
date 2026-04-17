@@ -83,12 +83,31 @@
     height: 48px;
 }
 
+/* Design: solid white circle (match Figma stack) */
+.vbp-top-bar-right .vbp-top-bar-close.cu-panel-close-btn {
+    background: #ffffff;
+}
+
+.vbp-top-bar-right .vbp-top-bar-close.cu-panel-close-btn:hover {
+    background: #ffffff;
+}
+
+/* Middle: same shell as CU People / Groups — white circle + sliders */
+.vbp-top-bar-right .vbp-top-people-btn.cu-icon-btn {
+    background: #ffffff;
+}
+
+.vbp-top-bar-right .vbp-top-people-btn.cu-icon-btn:hover {
+    background: #f0f0f0;
+}
+
+/* Bottom: lavender squircle + videobook glyph (hero asset) */
 .vbp-chapters-btn {
     width: 48px;
     height: 48px;
-    border-radius: 50%;
+    border-radius: 14px;
     border: none;
-    background: rgba(246, 246, 246, 0.92);
+    background: #d8cfff;
     color: var(--Dark-Purple, #351a84);
     display: flex;
     align-items: center;
@@ -100,8 +119,16 @@
     -webkit-tap-highlight-color: transparent;
 }
 
+.vbp-chapters-btn__icon {
+    display: block;
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    aspect-ratio: 1 / 1;
+}
+
 .vbp-chapters-btn:hover {
-    background: rgba(246, 246, 246, 1);
+    background: #cab9f5;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
     transform: scale(1.05);
 }
@@ -278,6 +305,12 @@
 
 .vbp-ctrl-btn--autoplay.vbp-ctrl-btn--active img {
     filter: none;
+}
+
+.vbp-ctrl-btn--autoplay.vbp-ctrl-btn--disabled {
+    opacity: 0.35;
+    cursor: default;
+    pointer-events: none;
 }
 
 .vbp-ctrl-btn--cc {

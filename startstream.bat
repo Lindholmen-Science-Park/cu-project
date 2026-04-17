@@ -46,7 +46,7 @@ if exist "%~dp0.env" (
 REM Step 1: Start USD viewer streaming (builds and launches)
 echo Step 1: Starting USD Viewer Streaming with Geometry Streaming...
 cd kit-app-template-main
-start "USD Viewer Streaming" cmd /k "set AI_AGENT_API_URL=%AI_AGENT_API_URL%&& set AI_AGENT_USERNAME=%AI_AGENT_USERNAME%&& set AI_AGENT_PASSWORD=%AI_AGENT_PASSWORD%&& set AI_AGENT_LANGUAGE=%AI_AGENT_LANGUAGE%&& set AI_AGENT_DISCONNECT_GRACE=%AI_AGENT_DISCONNECT_GRACE%&& start_streaming.bat"
+start "USD Viewer Streaming" cmd /k "set AI_AGENT_API_URL=%AI_AGENT_API_URL%&& set AI_AGENT_USERNAME=%AI_AGENT_USERNAME%&& set AI_AGENT_PASSWORD=%AI_AGENT_PASSWORD%&& set AI_AGENT_LANGUAGE=%AI_AGENT_LANGUAGE%&& set AI_AGENT_DISCONNECT_GRACE=%AI_AGENT_DISCONNECT_GRACE%&& set CESIUM_ION_TOKEN=%CESIUM_ION_TOKEN%&& start_streaming.bat"
 cd ..
 echo SUCCESS: USD Viewer Streaming with Geometry Streaming starting...
 echo.

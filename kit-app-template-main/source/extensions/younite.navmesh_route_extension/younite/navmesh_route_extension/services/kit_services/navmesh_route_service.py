@@ -52,6 +52,34 @@ class NavMeshRouteService:
         self._sound_costs_active: bool = False
         self._player_costs_active: bool = False
         self._face_pending_routes: set = set()
+        # Dual-mode NavMesh cache (walking + wheelchair). Set by the extension at startup.
+        self._mode_cache = None
+
+    # --------- Mode cache wiring ---------
+
+    def set_mode_cache(self, mode_cache) -> None:
+        """Attach the dual-mode NavMesh cache so all routes query the active mode's mesh."""
+        self._mode_cache = mode_cache
+
+    def _navmesh_override_for_route(self, route_id: str) -> Optional[object]:
+        """Return the cached INavMesh handle the given route should query.
+
+        All routes — including player point-and-click — respect the active
+        mode so a wheelchair user's path-and-click also uses the wheelchair
+        mesh (unreachable stairs etc.).
+        """
+        if self._mode_cache is None:
+            return None
+        return self._mode_cache.get_active_navmesh()
+
+    def _navmesh_mode_name(self) -> Optional[str]:
+        """Return the currently-active mode name ('walking'/'wheelchair') for logging."""
+        if self._mode_cache is None:
+            return None
+        try:
+            return self._mode_cache.get_active_mode()
+        except Exception:
+            return None
 
     # --------- Cost management ---------
 
@@ -259,6 +287,8 @@ class NavMeshRouteService:
                 recalc_interval=float(recalc_interval) if recalc_interval is not None else 5.0,
                 position_recalc_threshold=float(position_recalc_threshold) if position_recalc_threshold is not None else 10.0,
                 via_points=resolved_via,
+                get_navmesh_override=lambda _rid=rid: self._navmesh_override_for_route(_rid),
+                get_navmesh_mode=lambda: self._navmesh_mode_name(),
             )
 
             route = existing_route
@@ -416,6 +446,7 @@ class NavMeshRouteService:
         use_waypoints: bool = False,
     ) -> List[Dict[str, Any]]:
         """Delegate to route measure service; one-shot player->exits for exit widget."""
+        override = self._navmesh_override_for_route("exit_nav")
         return compute_routes_to_exits_impl(
             player_ref,
             exit_refs,
@@ -423,4 +454,5 @@ class NavMeshRouteService:
             sound_area_costs=dict(self._sound_area_costs) if self._sound_costs_active else {},
             speed_m_per_s=DEFAULT_WALK_SPEED_M_PER_S,
             use_waypoints=use_waypoints,
+            navmesh_override=override,
         )

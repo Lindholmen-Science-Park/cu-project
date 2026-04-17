@@ -68,7 +68,9 @@ export function useEnvironmentHandlers(streamReady: boolean) {
     const handleCameraChange = useCallback((cameraType: CameraType) => {
         console.log(`Switching to ${cameraType} camera`);
         setCurrentCamera(cameraType);
-        sendMessage('cameraViewSwitchRequest', { viewType: cameraType === 'first_person' ? 'firstPerson' : 'birdEye' });
+        if (cameraType !== 'space') {
+            sendMessage('cameraViewSwitchRequest', { viewType: cameraType === 'first_person' ? 'firstPerson' : 'birdEye' });
+        }
     }, []);
 
     const handleFixedCameraChange = useCallback((cameraId: string | null, controlMode: ControlMode) => {

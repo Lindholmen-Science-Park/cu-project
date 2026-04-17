@@ -38,6 +38,7 @@ class CesiumTileOrchestrator:
         self._init_task = None
         self._active_mode = None
         self._scene_loaded = False
+        self._token_applied = False
 
     # ------------------------------------------------------------------
     # Lifecycle
@@ -70,6 +71,7 @@ class CesiumTileOrchestrator:
 
             _observe("younite.camera.viewTypeChanged", self._on_view_type_changed)
             _observe("scene.loaded", self._on_scene_loaded)
+            _observe("omni.usd@stage_event", self._on_stage_event)
         except Exception as e:
             print(f"[cesium_orchestrator] start failed: {e}")
 
@@ -79,10 +81,52 @@ class CesiumTileOrchestrator:
         self._track_task = None
         self._active_mode = None
         self._scene_loaded = False
+        self._token_applied = False
 
     # ------------------------------------------------------------------
     # Event handlers
     # ------------------------------------------------------------------
+
+    def _on_stage_event(self, event):
+        if self._token_applied:
+            return
+        try:
+            et = int(getattr(event, "type", -1))
+            from omni.usd import StageEventType
+            if et == int(StageEventType.OPENED):
+                self._apply_cesium_ion_token()
+        except Exception:
+            pass
+
+    def _apply_cesium_ion_token(self):
+        """Override Cesium Ion access token from CESIUM_ION_TOKEN env var
+        onto the session layer, so the token lives only in .env."""
+        import os
+        token = os.environ.get("CESIUM_ION_TOKEN", "")
+        if not token:
+            return
+        try:
+            import omni.usd
+            from pxr import Sdf, Usd
+
+            stage = omni.usd.get_context().get_stage()
+            if not stage:
+                return
+
+            prim = stage.GetPrimAtPath("/CesiumServers/IonOfficial")
+            if not prim or not prim.IsValid():
+                return
+
+            session = stage.GetSessionLayer()
+            with Usd.EditContext(stage, session):
+                attr = prim.GetAttribute("cesium:projectDefaultIonAccessToken")
+                if attr and attr.IsValid():
+                    attr.Set(token)
+
+            self._token_applied = True
+            print(f"[cesium_orchestrator] Ion token applied from env ({len(token)} chars)")
+        except Exception as e:
+            print(f"[cesium_orchestrator] token override failed: {e}")
 
     def _on_scene_loaded(self, event):
         if self._scene_loaded:

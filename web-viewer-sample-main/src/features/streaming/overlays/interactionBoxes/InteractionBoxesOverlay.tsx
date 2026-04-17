@@ -36,7 +36,7 @@ export type UiInteractionBoxesUpdate = {
 import { computeVideoContentRect, type ContentRect } from '../overlayUtils';
 
 const markerImgModules = import.meta.glob(
-  '@kit-map-markers/*.{png,jpg,webp}',
+  '../../../../../../kit-app-template-main/source/data/map_markers/*.{png,jpg,webp}',
   { eager: true, import: 'default' },
 ) as Record<string, string>;
 const markerImages: Record<string, string> = {};
