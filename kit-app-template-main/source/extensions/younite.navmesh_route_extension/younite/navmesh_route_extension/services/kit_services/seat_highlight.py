@@ -10,10 +10,19 @@ Unhighlighting clears the session layer opinion so the variant data shows throug
 
 All highlight edits are written to the session layer so they never pollute
 the VariantSet data on the root layer.
+
+This module also drives ``seated_crowd_highlight``: whenever a seat is
+highlighted as a navigation target, the seated-crowd character on that
+seat is hidden so the green chair is visible. The crowd hide is a no-op
+when the seated-crowd payload is missing or when the seat has no
+character (e.g. wheelchair/companion tiers, or already hidden by the
+current density variant).
 """
 
 from typing import Dict, Optional
 import omni.usd
+
+from . import seated_crowd_highlight
 
 try:
     from pxr import Usd, UsdGeom, Vt
@@ -83,6 +92,7 @@ def invalidate_cache():
     """Clear the cached seat-to-index mapping (call on variant switch)."""
     global _seat_index_map
     _seat_index_map = None
+    seated_crowd_highlight.invalidate_cache()
 
 
 def highlight_seat(seat_number: str) -> bool:
@@ -131,6 +141,8 @@ def highlight_seat(seat_number: str) -> bool:
 
     print(f"[SEAT_HIGHLIGHT] Highlighted seat {seat_number} "
           f"(idx={instance_idx}, proto {original_proto} -> {HIGHLIGHT_INDEX})")
+
+    seated_crowd_highlight.hide_for_seat(key)
     return True
 
 
@@ -139,6 +151,8 @@ def unhighlight_seat():
     global _highlighted_seat, _highlighted_instance_idx, _highlighted_original_proto
 
     if _highlighted_instance_idx is None:
+        # Still drop any stale crowd-hide if it somehow lingers (defensive).
+        seated_crowd_highlight.restore()
         return
 
     stage = _get_stage()
@@ -146,6 +160,7 @@ def unhighlight_seat():
         _highlighted_seat = None
         _highlighted_instance_idx = None
         _highlighted_original_proto = None
+        seated_crowd_highlight.restore()
         return
 
     session = stage.GetSessionLayer()
@@ -159,6 +174,8 @@ def unhighlight_seat():
     _highlighted_instance_idx = None
     _highlighted_original_proto = None
     print(f"[SEAT_HIGHLIGHT] Unhighlighted seat {prev} (session layer cleared)")
+
+    seated_crowd_highlight.restore()
 
 
 def get_highlighted_seat() -> Optional[str]:

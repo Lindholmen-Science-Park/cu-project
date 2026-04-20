@@ -200,6 +200,16 @@ Runtime per-seat highlight using PointInstancer prototype swapping.
 
 **Instancer path**: `/World/Skandinavium/seats_instanced/SeatInstancer`
 
+### Seated-crowd character hide (companion to highlight)
+
+`highlight_seat()` and `unhighlight_seat()` also drive `seated_crowd_highlight.py` so the **sitting character** on the target seat is removed from view while the seat route is active — otherwise the green chair would be mostly occluded by a seated body. The hide rides on the existing seat-highlight lifecycle, so every existing call site (route stop, seat layout switch, seat teleport completion, bird-eye seat-directions teardown, …) restores the character automatically — no per-call-site wiring.
+
+It also re-applies on `seatedCrowdLayoutChanged` (observed by `navmesh_route_extension/extension.py`), so toggling "Display crowd" off/on or switching density via the dev picker mid-route keeps the target uncovered.
+
+The hide is a silent no-op when the seated-crowd payload has not loaded yet, when the seat is wheelchair/companion (no character placed), or when the current `crowd_density` variant already hides that character.
+
+**Mechanism, regen requirement, the `primvars:seatId` lookup, and the session-layer `invisibleIds` union → see `.cursor/rules/topics/seated-crowd.mdc` § "Per-seat character hide".**
+
 ## Kit backend (younite.navmesh_route_extension)
 
 ### `seat_nav_target_bridge.py`
@@ -458,7 +468,8 @@ The seat widget includes **"Avoid crowds"** and **"Avoid noise"** toggle buttons
 | `navmesh_route_extension/seat_nav_target_bridge.py` | Seat id + snap world cache for player-core arrival snap |
 | `navmesh_route_extension/services/kit_services/navmesh_route_service.py` | `_RouteInstance._emit_lightweight_measure` -- seat manual/auto thresholds, `lightweight_arrival` stop |
 | `navmesh_route_extension/services/kit_services/seat_lookup.py` | Position lookup, availability, variant management |
-| `navmesh_route_extension/services/kit_services/seat_highlight.py` | Session-layer prototype swap for per-seat highlighting |
+| `navmesh_route_extension/services/kit_services/seat_highlight.py` | Session-layer prototype swap for per-seat highlighting; also drives `seated_crowd_highlight` |
+| `navmesh_route_extension/services/kit_services/seated_crowd_highlight.py` | Hides the seated-crowd character on the highlighted seat by unioning its id into `invisibleIds` on the session layer; re-applies on `seatedCrowdLayoutChanged` |
 | `navmesh_route_extension/services/kit_services/route_measure_service.py` | Distance + estimated time calculation (shared with spot routes) |
 | **Player extension** | |
 | `usd_viewer_player_core_extension/extension.py` | `_on_auto_move_complete` -- `seat_nav` TeleportService snap before `autoMoveStatus`; gentle ground snap for other routes |

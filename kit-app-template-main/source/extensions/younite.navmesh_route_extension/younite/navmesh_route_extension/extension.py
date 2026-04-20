@@ -830,6 +830,19 @@ class NavMeshRouteExtension(omni.ext.IExt):
 
             _observe("seatLayoutChange", _on_seat_layout_change)
 
+            # ── Seated-crowd density variant change → re-apply per-seat
+            #    character hide so a target highlighted seat stays visible
+            #    after the user (or CU "Display crowd" toggle) flips
+            #    `crowd_density` while a seat route is active.
+            def _on_seated_crowd_layout_changed(evt):
+                try:
+                    from .services.kit_services import seated_crowd_highlight
+                    seated_crowd_highlight.on_variant_changed()
+                except Exception as e:
+                    print(f"[navmesh_route] seated crowd variant reapply failed: {e}")
+
+            _observe("seatedCrowdLayoutChanged", _on_seated_crowd_layout_changed)
+
             # ── Route measure + POI routes (exits, restrooms, etc.) ──
 
             def _on_route_measure_set(evt):

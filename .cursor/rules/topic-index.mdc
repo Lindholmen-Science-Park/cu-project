@@ -56,7 +56,7 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 - **Interactions framework** (spatial triggers, click detection, Collider convention, overlays, `interactions.json`) → `interactions.mdc`
 - **NPC avatar interactions** (face-player rotation, chat overlay, avatar images, data-driven NPCs) → `interactions-avatars.mdc`
 - **Map markers** (bird's eye markers, spawn point teleport, projectable style) → `map-markers.mdc`
-- **Seated crowd** (~11.5k static sitting characters as a single PointInstancer, crowd_density VariantSet, baked-prototype/wrapper pitfall, NavMesh exclusion) → `seated-crowd.mdc`
+- **Seated crowd** (~11.5k static sitting characters as a single PointInstancer, crowd_density VariantSet, baked-prototype/wrapper pitfall, NavMesh exclusion, per-seat character hide on seat-nav highlight) → `seated-crowd.mdc`
 - **Video playback** (pre-rendered overlay, Kit video catalog, trigger boxes) → `video-playback.mdc`
 - **Spatial audio** (ambisonic overlay via Omnitone FOA, browser-side ambient emitter engine, JSON-driven `sound_emitters.json` + matching empty Xforms, `playerPose` dispatch) → `spatial-audio.mdc`
 - **AI Agent** (external API chat, per-avatar sessions, credentials, error handling) → `ai-agent.mdc`
