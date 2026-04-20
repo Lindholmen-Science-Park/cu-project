@@ -59,6 +59,7 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 - **Seated crowd** (~11.5k static sitting characters as a single PointInstancer, crowd_density VariantSet, baked-prototype/wrapper pitfall, NavMesh exclusion, per-seat character hide on seat-nav highlight) → `seated-crowd.mdc`
 - **Video playback** (pre-rendered overlay, Kit video catalog, trigger boxes) → `video-playback.mdc`
 - **Spatial audio** (ambisonic overlay via Omnitone FOA, browser-side ambient emitter engine, JSON-driven `sound_emitters.json` + matching empty Xforms, `playerPose` dispatch) → `spatial-audio.mdc`
+- **360° video** (browser-side equirectangular sphere via Three.js, iconGroup template, per-session onboarding, mount-ordering trap, optional WebVTT captions) → `360-video.mdc`
 - **AI Agent** (external API chat, per-avatar sessions, credentials, error handling) → `ai-agent.mdc`
 - **POI data pipeline** (data-driven restrooms/quiet zones/exits, JSON schemas, Kit enrichment, web filtering, adding new POI types) → `poi-data-pipeline.mdc`
 - **Incidents** (NavMesh-blocking obstacles, shape selection, size presets) → `incidents.mdc`

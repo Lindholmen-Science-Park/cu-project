@@ -3,13 +3,14 @@ import { createPortal } from 'react-dom';
 import { CU_SETTINGS_TEXT_SIZE_KEY, THEME_STORAGE_KEY } from '../cu/constants';
 import CUControls from '../cu/CUControls';
 import OnboardingOverlay from '../cu/overlays/onboarding/OnboardingOverlay';
-import { useControl, useStream, useChat, useAppUI } from './contexts';
+import { useControl, useStream, useChat, useAppUI, useSpatialSound } from './contexts';
 
 const CuViewLayer: React.FC = () => {
     const ctrl = useControl();
     const stream = useStream();
     const chat = useChat();
     const appUI = useAppUI();
+    const spatialSound = useSpatialSound();
 
     useLayoutEffect(() => {
         if (typeof document === 'undefined') return;
@@ -33,7 +34,7 @@ const CuViewLayer: React.FC = () => {
 
     return (
         <>
-            {!appUI.seatArrivalCelebrationVisible && !appUI.poiArrivalVisible && !appUI.onboardingVisible && !ctrl.videobookOpen && !ctrl.spatialSoundOpen && (!ctrl.avatarChatOpen || chat.chatOpenSource === 'search') && (
+            {!appUI.seatArrivalCelebrationVisible && !appUI.poiArrivalVisible && !appUI.onboardingVisible && !ctrl.videobookOpen && !spatialSound.isOpen && (!ctrl.avatarChatOpen || chat.chatOpenSource === 'search') && (
                 appUI.streamNavOverlayActive && appUI.seatRouteCuPortalEl
                     ? createPortal(<CUControls />, appUI.seatRouteCuPortalEl)
                     : /* Fallback: keep CU chrome when overlay is active but portal node is missing (e.g. timing) */

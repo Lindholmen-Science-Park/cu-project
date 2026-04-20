@@ -218,24 +218,20 @@
       }
     },
     {
-      "id": "icon_vr",
-      "interactionType": "icon",
+      "id": "icon_video_360",
+      "interactionType": "iconGroup",
       "scene": ["main_scene", "main_scene_light"],
-      "position": { "type": "xform", "primName": "vr", "positionOffset": [0, 50, 0] },
+      "primNamePattern": "video_360_*",
       "trigger": { "type": "proximity", "radiusMeters": 3, "activation": "always" },
+      "position": { "type": "xform", "positionOffset": [0, 50, 0] },
       "iconConfig": {
         "iconId": "vr",
         "iconName": "VR",
         "iconImage": "vr_avatar.svg",
-        "greeting": "interactions.icon_vr.greeting",
-        "title": "interactions.icon_vr.title",
-        "subtitle": "interactions.icon_vr.subtitle",
-        "videoUrl": "1_horseshow360_entre.mp4",
-        "chapters": [
-          { "id": "intro", "label": "interactions.icon_vr.chapter_intro", "timestampSeconds": 1 },
-          { "id": "tour_360", "label": "interactions.icon_vr.chapter_tour_360", "timestampSeconds": 5 },
-          { "id": "highlights", "label": "interactions.icon_vr.chapter_highlights", "timestampSeconds": 10 }
-        ]
+        "mediaType": "video360",
+        "iconAsset": "interaction_icons/vr.usd",
+        "videosDir": "nucleus/videos/",
+        "i18nKeyPattern": "interactions.{id}"
       }
     },
     {

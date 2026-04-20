@@ -36,16 +36,21 @@ const KIT_SENSITIVITY = 0.15;
  * @param onOrientationDelta Optional callback receiving (dYaw, dPitch) in degrees,
  *   matching Kit's camera convention: positive yaw = look right, positive pitch = look up.
  *   Used by the spatial audio system to track listener orientation on the web side.
+ * @param options.suppressKitDispatch When true, do **not** post `touchLookDelta` to
+ *   Kit. Use this for purely browser-side experiences (e.g. the 360° video sphere)
+ *   where the Kit camera must stay still while the local player rotates.
  */
 export function useDeviceOrientation(
     enabled: boolean,
     onOrientationDelta?: (dYaw: number, dPitch: number) => void,
+    options?: { suppressKitDispatch?: boolean },
 ): { isSupported: boolean } {
     const prevAlpha = useRef<number | null>(null);
     const prevBeta = useRef<number | null>(null);
     const isSupported = isDeviceOrientationSupported();
     const onDeltaRef = useRef(onOrientationDelta);
     onDeltaRef.current = onOrientationDelta;
+    const suppressKitDispatch = options?.suppressKitDispatch === true;
 
     useEffect(() => {
         if (!enabled || !isSupported) return;
@@ -66,7 +71,9 @@ export function useDeviceOrientation(
                 if (Math.abs(dAlpha) > NOISE_THRESHOLD || Math.abs(dBeta) > NOISE_THRESHOLD) {
                     const dx = -dAlpha * SENSITIVITY;
                     const dy = dBeta * SENSITIVITY;
-                    sendMessage('touchLookDelta', { dx, dy });
+                    if (!suppressKitDispatch) {
+                        sendMessage('touchLookDelta', { dx, dy });
+                    }
 
                     // Kit applies: yaw += -dx * 0.15, pitch += dy * 0.15
                     // then playerInputController negates pitch.
@@ -91,7 +98,7 @@ export function useDeviceOrientation(
             prevAlpha.current = null;
             prevBeta.current = null;
         };
-    }, [enabled, isSupported]);
+    }, [enabled, isSupported, suppressKitDispatch]);
 
     return { isSupported };
 }

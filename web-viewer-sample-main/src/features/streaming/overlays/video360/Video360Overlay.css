@@ -1,0 +1,493 @@
+/* 360° Video Player — fullscreen overlay with three.js video sphere.
+   Visual language mirrors `SpatialSoundOverlay.css` so users get a
+   consistent immersive-media UI across audio + video features.
+*/
+.v360-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10051;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: rgba(0, 0, 0, 0.6);
+    animation: v360-fade-in 0.22s ease;
+}
+
+.v360-overlay--player {
+    /* Player phase fills the screen with the video sphere — drop the dim
+       backdrop so the equirectangular projection isn't muddied. */
+    background: #000;
+}
+
+@keyframes v360-fade-in {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+}
+
+/* Top bar — close button. Matches ssp-top-bar. */
+.v360-top-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 10052;
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-end;
+    padding: max(48px, env(safe-area-inset-top, 0px)) var(--page-edge-right, 16px) 0 var(--page-edge-left, 16px);
+    pointer-events: none;
+}
+
+.v360-top-bar-right {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    pointer-events: auto;
+}
+
+.v360-close-btn {
+    width: 48px;
+    height: 48px;
+}
+
+/* Transient intro title overlay — sits above the playing sphere, then
+   fades out via the `--hidden` modifier. Pointer-events disabled so the
+   drag-to-look gesture still hits the canvas behind it. */
+.v360-title-overlay {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    text-align: center;
+    padding: 0 24px;
+    pointer-events: none;
+    z-index: 2;
+    opacity: 1;
+    transition: opacity 0.6s ease;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
+}
+
+.v360-title-overlay--hidden {
+    opacity: 0;
+}
+
+.v360-label {
+    font-family: Lexend, sans-serif;
+    font-weight: 500;
+    font-size: 18px;
+    line-height: 110%;
+    text-transform: uppercase;
+    color: #DCFF7D;
+}
+
+.v360-title {
+    font-family: Lexend, sans-serif;
+    font-weight: 600;
+    font-size: 36px;
+    line-height: 120%;
+    color: #fff;
+    margin: 0;
+    max-width: 720px;
+}
+
+/* Stage area: sphere host (player) or onboarding/splash card. */
+.v360-stage {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    box-sizing: border-box;
+    padding-bottom: max(140px, env(safe-area-inset-bottom, 0px) + 140px);
+}
+
+.v360-overlay--player .v360-stage {
+    /* Sphere fills the viewport — no padding, controls overlay on top. */
+    padding-bottom: 0;
+}
+
+/* Three.js canvas host — full bleed inside the stage. */
+.v360-sphere {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+    touch-action: none;
+    background: #000;
+}
+
+.v360-sphere:active {
+    cursor: grabbing;
+}
+
+/* Brief loading state shown between phase=player and the first decoded
+   video frame. On warm reopen this is a single-frame flicker; on cold
+   start it covers the actual download. */
+.v360-loading {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #000;
+}
+
+.v360-loading-spinner {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    border: 3px solid rgba(255, 255, 255, 0.2);
+    border-top-color: rgba(255, 255, 255, 0.85);
+    animation: v360-spin 0.9s linear infinite;
+}
+
+@keyframes v360-spin {
+    to { transform: rotate(360deg); }
+}
+
+/* Onboarding card — same frosted style as spatial sound. */
+.v360-onboarding-card {
+    width: 320px;
+    max-width: calc(100% - 32px);
+    border-radius: 24px;
+    padding: 40px 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+    background: rgba(246, 246, 246, 0.85);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+    animation: v360-card-in 0.3s ease-out;
+}
+
+@keyframes v360-card-in {
+    from { opacity: 0; transform: scale(0.95) translateY(12px); }
+    to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.v360-onboarding-title {
+    margin: 0;
+    color: #351A84;
+    font-family: Lexend, sans-serif;
+    font-weight: 500;
+    font-size: 20px;
+    line-height: 115%;
+    text-align: center;
+}
+
+.v360-onboarding-phone-icon {
+    display: block;
+    margin: 8px auto;
+}
+
+.v360-onboarding-desc {
+    margin: 0;
+    color: #351A84;
+    font-family: Lexend, sans-serif;
+    font-weight: 400;
+    font-size: 16px;
+    line-height: 130%;
+    text-align: center;
+    max-width: 272px;
+}
+
+.v360-onboarding-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 16px 22px;
+    border-radius: 32px;
+    border: none;
+    background: #F6F6F6;
+    color: #351A84;
+    font-family: Lexend, sans-serif;
+    font-weight: 600;
+    font-size: 16px;
+    line-height: 100%;
+    cursor: pointer;
+    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.25);
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+}
+
+.v360-onboarding-btn:hover {
+    background: #ececec;
+    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.28);
+}
+
+.v360-onboarding-btn:active {
+    transform: scale(0.97);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+.v360-onboarding-btn:focus-visible {
+    outline: 2px solid #351A84;
+    outline-offset: 3px;
+}
+
+/* Captions — sits above the bottom controls, pointer-events disabled so
+   the drag-to-look gesture passes through to the sphere canvas. */
+.v360-captions {
+    position: absolute;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    max-width: min(640px, calc(100% - 48px));
+    padding: 0 16px;
+    pointer-events: none;
+    z-index: 2;
+}
+
+.v360-caption-line {
+    display: inline-block;
+    padding: 6px 12px;
+    background: rgba(0, 0, 0, 0.72);
+    color: #fff;
+    font-family: Lexend, sans-serif;
+    font-weight: 500;
+    font-size: 18px;
+    line-height: 130%;
+    text-align: center;
+    border-radius: 6px;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+
+/* Bottom controls — same skeleton as ssp-controls. */
+.v360-controls {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 10052;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0 var(--page-edge-right, 16px) max(24px, env(safe-area-inset-bottom, 24px)) var(--page-edge-left, 16px);
+    background: linear-gradient(0deg, rgba(0, 0, 0, 0.7) 0%, transparent 100%);
+    pointer-events: auto;
+}
+
+.v360-seek-row {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    max-width: min(420px, var(--page-max-width-gutter, 100%));
+    gap: 10px;
+    margin-bottom: 4px;
+}
+
+.v360-seek-dot-left {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #DCFF7D;
+    flex-shrink: 0;
+}
+
+.v360-seek-bar {
+    position: relative;
+    flex: 1;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    touch-action: none;
+}
+
+.v360-seek-track {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: rgba(255, 255, 255, 0.35);
+    border-radius: 2px;
+}
+
+.v360-seek-fill {
+    position: absolute;
+    left: 0;
+    height: 3px;
+    background: var(--Dark-Purple, #351a84);
+    border-radius: 2px;
+    pointer-events: none;
+}
+
+.v360-seek-thumb {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #DCFF7D;
+    transform: translateX(-50%);
+    pointer-events: none;
+    box-shadow: 0 0 4px rgba(0, 0, 0, 0.3);
+    transition: transform 0.1s ease;
+}
+
+.v360-seek-bar:hover .v360-seek-thumb {
+    transform: translateX(-50%) scale(1.2);
+}
+
+.v360-time-row {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    max-width: min(420px, var(--page-max-width-gutter, 100%));
+    padding: 0 0 8px 22px;
+}
+
+.v360-time {
+    font-family: Lexend, sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.8);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+}
+
+.v360-transport {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    max-width: min(420px, var(--page-max-width-gutter, 100%));
+}
+
+.v360-transport .v360-ctrl-btn--cc {
+    position: absolute;
+    right: 0;
+}
+
+.v360-ctrl-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.15s ease, transform 0.1s ease, border-color 0.15s ease;
+    padding: 0;
+}
+
+.v360-ctrl-btn:active {
+    transform: scale(0.9);
+}
+
+.v360-ctrl-btn--lg {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: #fff;
+    color: var(--Dark-Purple, #351a84);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.v360-ctrl-btn--lg:hover {
+    background: #f0f0f0;
+}
+
+.v360-ctrl-btn--cc {
+    width: 40px;
+    height: 40px;
+    border-radius: 80px;
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.5);
+}
+
+.v360-ctrl-btn--cc img {
+    filter: brightness(0) invert(1);
+}
+
+.v360-ctrl-btn--cc:hover {
+    border-color: rgba(255, 255, 255, 0.8);
+}
+
+.v360-ctrl-btn--cc.v360-ctrl-btn--active {
+    background: rgba(220, 255, 125, 0.18);
+    border-color: #DCFF7D;
+}
+
+.v360-ctrl-btn--cc.v360-ctrl-btn--active img {
+    filter: none;
+}
+
+.v360-ctrl-btn--cc.v360-ctrl-btn--disabled {
+    opacity: 0.35;
+    cursor: default;
+    pointer-events: none;
+}
+
+.v360-ctrl-btn:focus-visible {
+    outline: 2px solid #DCFF7D;
+    outline-offset: 2px;
+}
+
+/* Responsive — landscape / short viewports. */
+@media (max-height: 500px) {
+    .v360-title {
+        font-size: 24px;
+    }
+
+    .v360-controls {
+        padding-bottom: 12px;
+    }
+
+    .v360-ctrl-btn--lg {
+        width: 52px;
+        height: 52px;
+    }
+
+    .v360-ctrl-btn--cc {
+        width: 36px;
+        height: 36px;
+    }
+
+    .v360-onboarding-card {
+        padding: 24px 18px;
+        gap: 16px;
+    }
+
+    .v360-onboarding-title {
+        font-size: 18px;
+    }
+
+    .v360-onboarding-phone-icon {
+        width: 80px;
+        height: auto;
+    }
+
+    .v360-onboarding-desc {
+        font-size: 14px;
+    }
+
+    .v360-title-overlay .v360-title {
+        font-size: 24px;
+    }
+
+    .v360-caption-line {
+        font-size: 14px;
+        padding: 4px 10px;
+    }
+
+    .v360-captions {
+        bottom: 12px;
+        gap: 2px;
+    }
+}

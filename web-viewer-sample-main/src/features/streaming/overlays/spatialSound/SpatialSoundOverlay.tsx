@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useControl } from '../../contexts';
+import { useSpatialSound } from '../../contexts';
 import { sendMessage } from '../../messaging';
 import { requestOrientationPermission, useDeviceOrientation, isDeviceOrientationSupported } from '../../hooks/useDeviceOrientation';
 import PanelCloseButton from '../../../cu/controls/PanelCloseButton';
@@ -52,14 +52,20 @@ const Phone360Icon: React.FC = () => (
 
 const SpatialSoundOverlayInner: React.FC = () => {
     const { t } = useTranslation();
-    const ctrl = useControl();
-    const entry = ctrl.spatialSoundEntry!;
+    const spatialSound = useSpatialSound();
+    const entry = spatialSound.entry!;
     const seekBarRef = useRef<HTMLDivElement>(null);
 
     const resolvedSource = resolveSoundSource(entry.soundUrl);
     const resolvedCaptions = entry.captionsUrl ? resolveSoundSource(entry.captionsUrl) : undefined;
 
-    const [phase, setPhase] = useState<'onboarding' | 'player'>('onboarding');
+    // Skip onboarding on subsequent opens within the same provider lifetime
+    // (== one streaming session). Tracked on the SpatialSoundContext so other
+    // components could read it too, and so it survives the overlay's own
+    // mount/unmount cycle (close → reopen) without leaking across sessions.
+    const [phase, setPhase] = useState<'onboarding' | 'player'>(() =>
+        spatialSound.hasOnboarded ? 'player' : 'onboarding',
+    );
     const [captionsVisible, setCaptionsVisible] = useState(true);
 
     const player = useAmbisonicPlayer();
@@ -124,9 +130,8 @@ const SpatialSoundOverlayInner: React.FC = () => {
 
     const handleClose = useCallback(() => {
         pause();
-        ctrl.setSpatialSoundOpen(false);
-        ctrl.setSpatialSoundEntry(null);
-    }, [ctrl, pause]);
+        spatialSound.close();
+    }, [spatialSound, pause]);
 
     const togglePlayPause = useCallback(() => {
         if (isPlaying) {
@@ -140,9 +145,21 @@ const SpatialSoundOverlayInner: React.FC = () => {
         if (orientationSupported) {
             await requestOrientationPermission();
         }
+        spatialSound.markOnboarded();
         setPhase('player');
         await play();
-    }, [orientationSupported, play]);
+    }, [orientationSupported, play, spatialSound]);
+
+    // Auto-play when we mount straight into the player phase (skipped
+    // onboarding because the user already saw it earlier this session).
+    // The orientation permission grant from the first onboarding persists
+    // for the page lifetime, so we don't need to re-request it here.
+    const skippedOnboardingRef = useRef(phase === 'player');
+    useEffect(() => {
+        if (!skippedOnboardingRef.current) return;
+        skippedOnboardingRef.current = false;
+        void play();
+    }, [play]);
 
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
@@ -303,8 +320,8 @@ const SpatialSoundOverlayInner: React.FC = () => {
 };
 
 const SpatialSoundOverlay: React.FC = () => {
-    const ctrl = useControl();
-    if (!ctrl.spatialSoundOpen || !ctrl.spatialSoundEntry) return null;
+    const spatialSound = useSpatialSound();
+    if (!spatialSound.isOpen || !spatialSound.entry) return null;
     return <SpatialSoundOverlayInner />;
 };
 

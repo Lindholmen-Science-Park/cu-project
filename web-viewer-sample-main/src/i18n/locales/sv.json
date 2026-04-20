@@ -335,13 +335,12 @@
       "subtitle": "Från läktaren under showen",
       "soundTitle": "Sektion R under Sverigeponnyn"
     },
-    "icon_vr": {
-      "greeting": "Upplev VR-turen",
-      "title": "VR-upplevelse",
-      "subtitle": "Utforska immersivt virtuellt innehåll för arenan.",
-      "chapter_intro": "Introduktion",
-      "chapter_tour_360": "360°-tur",
-      "chapter_highlights": "Höjdpunkter"
+    "icon_video_360_1": {
+      "greeting": "Se 360°-turen vid entrén",
+      "title": "Hästshow entré",
+      "subtitle": "En 360°-vy av arenans entré före showen.",
+      "soundTitle": "Hästshow entré",
+      "videoTitle": "Hästshow entré"
     }
   },
   "spatialSound": {
@@ -354,6 +353,19 @@
       "title": "Hur fungerar det?",
       "description": "Du kan rotera och/eller klicka och dra på skärmen (upp/ned och vänster/höger) för att uppleva showen med 360°-vy.",
       "descriptionDesktop": "Klicka och dra på skärmen (upp/ned och vänster/höger) för att uppleva showen med 360°-vy.",
+      "startButton": "Starta upplevelsen nu"
+    }
+  },
+  "video360": {
+    "label": "360°-VIDEO",
+    "watchButton": "Titta på 360°-video: {{title}}",
+    "captions": "Undertexter",
+    "showCaptions": "Visa undertexter",
+    "hideCaptions": "Dölj undertexter",
+    "onboarding": {
+      "title": "Hur fungerar det?",
+      "description": "Du kan rotera enheten eller klicka och dra på skärmen (upp/ned och vänster/höger) för att titta runt i 360°-videon.",
+      "descriptionDesktop": "Klicka och dra på skärmen (upp/ned och vänster/höger) för att titta runt i 360°-videon.",
       "startButton": "Starta upplevelsen nu"
     }
   },

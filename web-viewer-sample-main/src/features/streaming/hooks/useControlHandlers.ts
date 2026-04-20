@@ -33,22 +33,6 @@ export interface NearestNpcInfo {
     distanceMeters: number;
 }
 
-export interface SpatialSoundEntry {
-    id: string;
-    iconId: string;
-    title: string;
-    soundUrl: string;
-    soundTitle: string;
-    /**
-     * Optional WebVTT captions URL. The Spatial Sound Overlay's CC button is
-     * enabled when this is present and the file parses to >= 1 cue; otherwise
-     * the button stays disabled and no caption text is rendered. See
-     * `topics/spatial-audio.mdc` → "Captions" for the file naming convention.
-     */
-    captionsUrl?: string;
-    primPath?: string;
-}
-
 export interface NearestIconInfo {
     id: string;
     iconConfig: {
@@ -92,8 +76,6 @@ export function useControlHandlers() {
     const [videobookEntry, setVideobookEntry] = useState<VideoBookEntry | null>(null);
     /** True when opened from icon bubble → show hero splash before frosted chapter menu. */
     const [videobookShowEntrySplash, setVideobookShowEntrySplash] = useState(false);
-    const [spatialSoundOpen, setSpatialSoundOpen] = useState(false);
-    const [spatialSoundEntry, setSpatialSoundEntry] = useState<SpatialSoundEntry | null>(null);
     const [birdEyeRoutePoints, setBirdEyeRoutePoints] = useState<BirdEyeRouteData | null>(null);
 
     const [usdEditMode, setUsdEditMode] = useState(false);
@@ -446,8 +428,6 @@ export function useControlHandlers() {
         videobookOpen, setVideobookOpen,
         videobookEntry, setVideobookEntry,
         videobookShowEntrySplash, setVideobookShowEntrySplash,
-        spatialSoundOpen, setSpatialSoundOpen,
-        spatialSoundEntry, setSpatialSoundEntry,
         birdEyeRoutePoints, setBirdEyeRoutePoints,
         usdEditMode, usdEditSubMode, usdEditPhase, setUsdEditPhase,
         selectedVertexInfo, setSelectedVertexInfo,
