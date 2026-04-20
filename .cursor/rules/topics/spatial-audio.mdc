@@ -39,6 +39,17 @@ fetch(url) → ArrayBuffer → ctx.decodeAudioData → AudioBuffer
 
 `useAmbisonicPlayer` owns the audio graph entirely — `SpatialSoundOverlay` is pure UI + gesture/orientation wiring. Channel-count detection drives the branch automatically: drop a stereo or mono file into the same `spatialSoundEntry.soundUrl` slot and it will just play.
 
+### Autoplay-when-ready
+
+Ambisonic wavs are large (typically 80–300 MB). The overlay calls `load()` immediately on mount and the user can reach the onboarding "Start" button before the fetch + `decodeAudioData` finish. To keep the start button reliable, `useAmbisonicPlayer.load()` records the in-flight task in `loadPromiseRef`, and `play()` awaits it before touching the buffer:
+
+```
+load(url) → stash promise in loadPromiseRef → resolves when buffer + FOA ready
+play()   → await loadPromiseRef → start buffer source
+```
+
+This means clicking Start (or reopening the overlay via the bubble) reliably begins playback in one click — no second click on the play button required, even when the load is still in progress.
+
 ### Rotation
 
 Drag-to-look deltas and `useDeviceOrientation` call `player.setRotation(yawDeg, pitchDeg)`, which builds a 3×3 rotation matrix (`buildRotationMatrix3`) and forwards it to `FOARenderer.setRotationMatrix3`. The *same* deltas also go to Kit via `touchLookDelta`, so the in-viewport camera and the audio listener stay in lockstep without any extra Kit-side work.
@@ -49,11 +60,60 @@ If an axis feels inverted after swapping in a different AmbiX file, flip the cor
 
 ### Authoring checklist for a new ambisonic experience
 
-1. Drop the `.wav` (4 channels, 48 kHz recommended) into `kit-app-template-main/source/data/nucleus/sounds/`.
-2. Author an interaction in `interactions.json` with `"action": "spatialSound.open"` and `soundUrl: "<filename>.wav"`. Set `soundTitle: "..."` for the per-experience header (e.g. `"Scandinavium Foyer"`); when omitted, the overlay falls back to the i18n key in `entry.title`.
-3. The overlay resolves the filename via the Vite `@nucleus-sounds` glob (same pattern as `@nucleus-videos`) — no extra config needed.
+Spatial sound triggers use the **iconGroup template pattern** — one entry in `interactions.json` fans out across every matching Xform, with the wav file resolved by leading number prefix in the prim name. To add a new spot:
 
-The fixed UI strings (label, onboarding card, start button) live under the `spatialSound` namespace in `web-viewer-sample-main/src/i18n/locales/{en,sv,fr,es}.json` — keep all four locales in sync when editing.
+1. Drop the `.wav` (4 channels, 48 kHz recommended) into `kit-app-template-main/source/data/nucleus/sounds/`. The filename **must** start with `NN_` where `NN` is a unique numeric prefix (e.g. `04_press_room.wav`).
+2. Add an empty `Xform` named `spatial_sound_NN` to `kit-app-template-main/source/data/scenes/sublayers/spatial_sound_locations_layer.usda` at the world position where the experience should trigger. The trailing number must match the wav prefix exactly (leading zeros preserved). This sublayer is the canonical home for spatial-sound trigger Xforms — do **not** leave them in `usd_edits.usda` (that's the dev edit-extension scratch layer).
+3. Add a per-location i18n block to all four locale files (`en.json`, `sv.json`, `fr.json`, `es.json`) under `interactions.icon_spatial_sound_NN` with `greeting`, `title`, `subtitle`, `soundTitle` strings. **`soundTitle` is the one displayed in the overlay header and inside the bubble's "Listen to spatial sound: …" label** (`title` is used as fallback). `greeting` and `subtitle` are kept on the synthesised entry for future variants but are not currently rendered for spatial-sound bubbles.
+4. Done — no `interactions.json` edit needed. The single `icon_spatial_sound` template entry there auto-discovers the new Xform, attaches the headphones model + Collider via session-layer override, and synthesises the pointer/click pair on next stage load.
+
+The wav file is resolved via the Vite `@nucleus-sounds` glob on the frontend — no extra config there either.
+
+### i18n strings — fixed vs. per-location
+
+| Scope | Path | Notes |
+|---|---|---|
+| Fixed (overlay chrome) | `spatialSound.label`, `spatialSound.onboarding.{title,description,descriptionDesktop,startButton}` | Same text for every spatial-sound experience |
+| Fixed (bubble label) | `spatialSound.listenButton` | Templated string `"Listen to spatial sound: {{title}}"`. Rendered by `IconBubbleOverlay` only when `cfg.mediaType === 'spatialSound'`; the templated `{{title}}` is filled with `t(cfg.soundTitle) \|\| t(cfg.title)`. Other bubble types continue to use their `cfg.greeting`. |
+| Per-location | `interactions.icon_spatial_sound_NN.{greeting,title,subtitle,soundTitle}` | Synthesised by the iconGroup expander; `soundTitle` is the canonical display string |
+
+Keep all four locales in sync when editing — every key referenced by the synthesised entries must resolve in `en/sv/fr/es.json`.
+
+**Rendering rule (overlay header):** `SpatialSoundOverlay` displays `t(entry.soundTitle) || t(entry.title)`. Both fields arrive at the overlay as i18n keys (e.g. `interactions.icon_spatial_sound_02.soundTitle`), not as literal text — the overlay is responsible for translating them. Don't pre-resolve them in the bubble or elsewhere.
+
+### iconGroup template anatomy
+
+The single template entry in `interactions.json`:
+
+```json
+{
+  "id": "icon_spatial_sound",
+  "interactionType": "iconGroup",
+  "scene": ["main_scene", "main_scene_light"],
+  "primNamePattern": "spatial_sound_*",
+  "trigger": { "type": "proximity", "radiusMeters": 3, "activation": "always" },
+  "position": { "type": "xform", "positionOffset": [0, 50, 0] },
+  "iconConfig": {
+    "iconId": "headphones",
+    "iconName": "Headphones",
+    "iconImage": "headphones_avatar.svg",
+    "mediaType": "spatialSound",
+    "iconAsset": "interaction_icons/headphones.usd",
+    "soundsDir": "nucleus/sounds/",
+    "i18nKeyPattern": "interactions.{id}"
+  }
+}
+```
+
+Expansion is handled by `_expand_icon_group_entry()` in `younite.interactions_extension`:
+- `primNamePattern` — fnmatch glob applied to leaf prim names under `/World` (recursive). Warns if no matches are found, but only after the stage has children — silent during the early pre-open load pass.
+- `iconAsset` — path relative to `source/data/`; attached to each matched Xform via session-layer override (idempotent on hot-reload). Structural prim creation goes through raw `Sdf` so the parent primSpec exists before the child Cube is defined; attribute / schema authoring then runs through `UsdGeom` + `UsdPhysics` under an `EditContext`. The bare `spatial_sound_NN` Xforms in the sublayer thus stay free of payload boilerplate; the headphones mesh + invisible Collider appear at runtime.
+- `soundsDir` — directory (relative to `source/data/`) scanned for `NN_*` files; the wav whose `NN` matches the trailing digits of the prim name is bound to that spot.
+- `i18nKeyPattern` — `{id}` placeholder is replaced with `icon_<primName>`, so e.g. `spatial_sound_02` → `interactions.icon_spatial_sound_02.{greeting,title,subtitle,soundTitle}`.
+
+The same template will serve videobooks later by switching `mediaType` to `"videobook"`, swapping `soundsDir` for `videosDir`, and using a video icon asset.
+
+**Layer hygiene:** A given `spatial_sound_NN` Xform must be defined in **exactly one** layer — `spatial_sound_locations_layer.usda`. Authoring the same prim in `usd_edits.usda` (or any other stronger sublayer) will silently win composition and override the position you set in the canonical layer. Symptom: the headphones model spawns at one elevation while the projectable arrows render at another, because the marker service caches the "wrong" composed value at register time. If you see this divergence, search every sublayer for the prim name first.
 
 ### Performance
 
@@ -69,7 +129,7 @@ Omnitone FOA decoding uses two small HRIR buffers (baked into the library, ~50 K
 
 ### Dormant by default
 
-With no entries in `source/data/Sounds/sound_emitters.json` (or the file missing entirely), the system:
+With no entries in `source/data/sound_emitters.json` (or the file missing entirely), the system:
 
 - publishes `worldStateSync.soundEmitters: []`
 - dispatches no `playerPose` events (gated on non-empty emitter list inside `PlayerLocationService`)
@@ -99,7 +159,7 @@ PlayerLocationService.update (~every frame)        └─ on playerPose → upda
 
 ### Authoring — JSON entry + matching empty Xform
 
-The JSON file at `kit-app-template-main/source/data/Sounds/sound_emitters.json` is the source of truth for **which** emitters exist and **how** they sound. The USD scene only owns **where** they are — every JSON entry must have a matching empty Xform whose **leaf name equals the entry's `id`** (recursive search under `/World`, so the Xform can be parented anywhere).
+The JSON file at `kit-app-template-main/source/data/sound_emitters.json` is the source of truth for **which** emitters exist and **how** they sound. The USD scene only owns **where** they are — every JSON entry must have a matching empty Xform whose **leaf name equals the entry's `id`** (recursive search under `/World`, so the Xform can be parented anywhere).
 
 JSON schema:
 
@@ -194,13 +254,13 @@ Failed decodes mark the voice `failed = true` so we don't spam the console every
 
 ### New ambisonic assets
 
-No code changes — just drop the `.wav` in `source/data/nucleus/sounds/` and reference it from an interaction.
+No code changes — just drop the `.wav` in `source/data/nucleus/sounds/` (filename prefixed `NN_`), add the matching `spatial_sound_NN` Xform to `spatial_sound_locations_layer.usda`, and add the `interactions.icon_spatial_sound_NN` block to all four locales. The iconGroup template auto-discovers it on the next stage load.
 
 ### New ambient emitter
 
 Two steps:
 
-1. Add a JSON entry to `kit-app-template-main/source/data/Sounds/sound_emitters.json` with the chosen `id`, `file`, and any tuning.
+1. Add a JSON entry to `kit-app-template-main/source/data/sound_emitters.json` with the chosen `id`, `file`, and any tuning.
 2. Add a matching empty `Xform` in any sublayer (or parented under an NPC) whose **leaf name equals the JSON `id`**. A dedicated `sounds_layer.usda` sublayer works well for static emitters; for dynamic emitters parent under whatever should drive their position. The Xform name is free-form — only the match between JSON `id` and prim leaf name matters.
 
 Reload the scene. The extension logs `[sound_emitter] published N emitter(s)`. If you see `no Xform named '<id>' found under /World — skipping`, the JSON id and the Xform name don't match.
@@ -226,13 +286,14 @@ Flip the relevant `dx` / `dy` sign in `SpatialSoundOverlay.handleVisDragMove` (a
 | File | Purpose |
 |---|---|
 | `web-viewer-sample-main/src/features/streaming/audio/sharedAudioContext.ts` | Single `AudioContext` + unlock helper |
-| `web-viewer-sample-main/src/features/streaming/overlays/spatialSound/useAmbisonicPlayer.ts` | Ambisonic player (Omnitone FOA + fallback) |
-| `web-viewer-sample-main/src/features/streaming/overlays/spatialSound/SpatialSoundOverlay.tsx` | Overlay UI + drag / orientation → `setRotation` |
+| `web-viewer-sample-main/src/features/streaming/overlays/spatialSound/useAmbisonicPlayer.ts` | Ambisonic player (Omnitone FOA + fallback); `loadPromiseRef` keeps `play()` reliable while large wavs are still decoding |
+| `web-viewer-sample-main/src/features/streaming/overlays/spatialSound/SpatialSoundOverlay.tsx` | Overlay UI + drag / orientation → `setRotation`; renders `t(entry.soundTitle) \|\| t(entry.title)` in the header |
+| `web-viewer-sample-main/src/features/streaming/overlays/iconBubble/IconBubbleOverlay.tsx` | Renders the "Listen to spatial sound: …" bubble for `mediaType === 'spatialSound'` (uses `spatialSound.listenButton` i18n key) |
 | `web-viewer-sample-main/src/features/streaming/audio/ambientSoundEngine.ts` | Emitter voice pool, decode cache, listener update |
 | `web-viewer-sample-main/src/features/streaming/hooks/useAmbientSoundEngine.ts` | Engine lifecycle, gesture unlock, overlay ducking |
 | `web-viewer-sample-main/src/features/streaming/hooks/eventHandlers/worldStateHandlers.ts` | Routes `soundEmitters` + `playerPose` into the engine |
 | `web-viewer-sample-main/src/types/omnitone.d.ts` | Ambient type declarations for the untyped `omnitone` package |
-| `kit-app-template-main/source/data/Sounds/sound_emitters.json` | Authoring source of truth — defines which emitters exist and how they sound |
+| `kit-app-template-main/source/data/sound_emitters.json` | Authoring source of truth — defines which emitters exist and how they sound |
 | `kit-app-template-main/source/extensions/younite.sound_emitter_extension/**` | Loads JSON, resolves world position from matching Xforms, dispatches `soundEmittersStatus` |
 | `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../world_state_sync_service.py` | Folds `soundEmitters` into the `worldStateSync` snapshot |
 | `kit-app-template-main/source/extensions/younite.usd_viewer_player_core_extension/.../player_location_service.py` | Throttled `playerPose` dispatch, gated on emitter count |

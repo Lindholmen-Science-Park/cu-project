@@ -76,6 +76,15 @@
     --cu-quick-settings-top: calc(40px + 48px + 16px);
     top: var(--cu-quick-settings-top);
     max-height: calc(100vh - var(--cu-quick-settings-top) - 24px);
+    font-family: Lexend, system-ui, sans-serif;
+}
+
+/* Buttons/inputs default to system UI font — inherit Lexend from panel */
+.cu-world-settings-panel button,
+.cu-world-settings-panel input,
+.cu-world-settings-panel select,
+.cu-world-settings-panel textarea {
+    font-family: inherit;
 }
 
 /* Bird's-eye `overviewTimeOnly`: same card shell as full Quick settings (380px glass, blur);
@@ -105,7 +114,7 @@
     min-width: 0;
     color: var(--Dark-Purple, #351a84);
     text-align: left;
-    font-family: Lexend, sans-serif;
+    font-family: Lexend, system-ui, sans-serif;
     font-size: 20px;
     font-style: normal;
     font-weight: 500;
@@ -176,7 +185,7 @@
 /* Weather label — H4 style */
 .cu-weather-label {
     color: var(--Dark-Purple, #351A84);
-    font-family: Lexend, sans-serif;
+    font-family: Lexend, system-ui, sans-serif;
     font-size: 18px;
     font-style: normal;
     font-weight: 500;
@@ -188,7 +197,7 @@
     display: block;
     color: var(--Dark-Purple, #351a84);
     text-align: left;
-    font-family: Lexend, sans-serif;
+    font-family: Lexend, system-ui, sans-serif;
     font-size: 17px;
     font-style: normal;
     font-weight: 500;
@@ -352,7 +361,7 @@
     pointer-events: none;
     color: var(--Dark-Purple, #351a84);
     text-align: center;
-    font-family: Lexend, sans-serif;
+    font-family: Lexend, system-ui, sans-serif;
     font-size: 13px;
     font-style: normal;
     font-weight: 600;
@@ -498,7 +507,7 @@
     margin: 0;
     text-align: left;
     color: var(--Dark-Purple, #351a84);
-    font-family: Lexend, sans-serif;
+    font-family: Lexend, system-ui, sans-serif;
     font-size: 17px;
     font-style: normal;
     font-weight: 500;
@@ -514,7 +523,7 @@
 }
 
 .cu-display-crowd-state {
-    font-family: Lexend, sans-serif;
+    font-family: Lexend, system-ui, sans-serif;
     font-size: 11px;
     font-weight: 600;
     line-height: 1;
@@ -619,7 +628,7 @@
     background: transparent;
     color: #351a84;
     cursor: pointer;
-    font-family: Lexend, sans-serif;
+    font-family: Lexend, system-ui, sans-serif;
     font-size: 15px;
     font-weight: 600;
     line-height: 1.2;
@@ -653,7 +662,7 @@
 .cu-exploring-mode-btn--active {
     background: #351a84;
     color: var(--Off-white, #f6f6f6);
-    font-family: Lexend, sans-serif;
+    font-family: Lexend, system-ui, sans-serif;
     font-size: 15px;
     font-style: normal;
     font-weight: 600;
@@ -663,7 +672,7 @@
 .cu-exploring-mode-btn--active:hover:not(:disabled) {
     background: #402291;
     color: var(--Off-white, #f6f6f6);
-    font-family: Lexend, sans-serif;
+    font-family: Lexend, system-ui, sans-serif;
     font-size: 15px;
     font-style: normal;
     font-weight: 600;

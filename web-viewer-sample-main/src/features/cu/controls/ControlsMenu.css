@@ -108,7 +108,7 @@
     background: var(--Off-white, #f6f6f6);
     box-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.2);
     cursor: pointer;
-    font: inherit;
+    font-family: Lexend, system-ui, sans-serif;
     text-align: left;
     color: var(--Dark-Purple, #351a84);
     transform: translateY(0) scale(1);
@@ -230,6 +230,15 @@
     border-color: rgba(33, 23, 64, 0.26);
 }
 
+/* Explore / Settings (large cards): lemon while pointer is down */
+.cu-figma-action-btn--featured:active:not(:disabled) {
+    background: #dcff7d;
+    box-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.2);
+    transform: translateY(0) scale(0.988);
+    border-color: rgba(33, 23, 64, 0.3);
+    transition-duration: 0.12s;
+}
+
 .cu-figma-action-btn--pressed:active:not(:disabled) {
     background: var(--Lemon, #dcff7d);
     transform: translateY(0) scale(0.988);
@@ -319,7 +328,7 @@
 }
 
 .cu-figma-action-btn-title {
-    font-family: Lexend, sans-serif;
+    font-family: Lexend, system-ui, sans-serif;
     font-size: 17px;
     font-weight: 500;
     line-height: 1.25;
@@ -333,7 +342,7 @@
 }
 
 .cu-figma-action-btn-sub {
-    font-family: Lexend, sans-serif;
+    font-family: Lexend, system-ui, sans-serif;
     font-size: 12px;
     font-weight: 400;
     font-style: normal;
@@ -431,7 +440,7 @@
     padding: 10px 0;
     border: none;
     background: transparent;
-    font-family: Lexend, sans-serif;
+    font-family: Lexend, system-ui, sans-serif;
     font-size: 16px;
     font-style: normal;
     font-weight: 400;
@@ -488,7 +497,7 @@
 .cu-controls-search-panel-title {
     margin: 0;
     align-self: flex-start;
-    font-family: Lexend, sans-serif;
+    font-family: Lexend, system-ui, sans-serif;
     font-size: 20px;
     font-style: normal;
     font-weight: 500;
@@ -559,7 +568,7 @@
 
 .cu-controls-search-assistant-bubble-text {
     margin: 0;
-    font-family: Lexend, sans-serif;
+    font-family: Lexend, system-ui, sans-serif;
     font-size: 14px;
     font-style: normal;
     font-weight: 500;
@@ -631,7 +640,7 @@
     border-radius: 32px;
     background: var(--Dark-Purple, #351a84);
     box-shadow: 0 2px 3px 0 rgba(0, 0, 0, 0.25);
-    font-family: Lexend, sans-serif;
+    font-family: Lexend, system-ui, sans-serif;
     font-size: 13px;
     font-weight: 600;
     line-height: 1.2;
@@ -738,7 +747,7 @@
     border: 1px solid rgba(33, 23, 64, 0.3);
     background: var(--Secondary-colours-Light-blue, #9ecdff);
     color: var(--Dark-Purple, #351a84);
-    font-family: Lexend, sans-serif;
+    font-family: Lexend, system-ui, sans-serif;
     font-size: clamp(12px, 1.15vw, 14px);
     font-style: normal;
     font-weight: 500;
@@ -876,7 +885,7 @@
     margin: 0;
     width: 100%;
     padding: 12px 8px;
-    font-family: Lexend, sans-serif;
+    font-family: Lexend, system-ui, sans-serif;
     font-size: 14px;
     font-weight: 400;
     line-height: 130%;
@@ -925,7 +934,7 @@
     padding: 0;
     border: none;
     background: transparent;
-    font-family: Lexend, sans-serif;
+    font-family: Lexend, system-ui, sans-serif;
     font-size: 16px;
     font-style: normal;
     font-weight: 400;
@@ -1131,7 +1140,7 @@
 .cu-controls-menu-search-placeholder {
     flex: 1 1 auto;
     min-width: 0;
-    font-family: Lexend, sans-serif;
+    font-family: Lexend, system-ui, sans-serif;
     font-size: 16px;
     font-style: normal;
     font-weight: 400;

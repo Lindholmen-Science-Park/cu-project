@@ -183,7 +183,6 @@ class InteractionMarkerService:
             "base_y": base_y,
             "base_z": top[2],
         }
-        print(f"[interactions] NPC marker created: {marker_path}")
 
     def _create_icon_markers(self, stage, prim_path: str, material) -> None:
         """Two pyramids (top down-pointing, bottom up-pointing) + icon self-rotation."""
@@ -216,7 +215,6 @@ class InteractionMarkerService:
             "base_y_bot": center[1] - bot_offset,
             "base_z": center[2],
         }
-        print(f"[interactions] Icon markers created: {top_path}, {bot_path}")
 
     # ------------------------------------------------------------------
     # Position helpers

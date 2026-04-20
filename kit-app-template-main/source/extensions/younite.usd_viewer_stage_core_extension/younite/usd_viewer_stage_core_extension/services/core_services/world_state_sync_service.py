@@ -29,7 +29,7 @@ _DEFAULTS = {
     "navmeshBaking": False,
     "season": "summer",
     # Ambient sound emitters — populated by younite.sound_emitter_extension,
-    # which loads source/data/Sounds/sound_emitters.json and resolves each
+    # which loads source/data/sound_emitters.json and resolves each
     # entry's world position from a matching empty Xform under /World.
     # Empty by default so the browser-side ambient engine stays dormant
     # until JSON entries (and their matching Xforms) are authored.

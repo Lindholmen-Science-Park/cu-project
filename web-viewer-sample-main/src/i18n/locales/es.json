@@ -302,6 +302,7 @@
     },
     "icon_ipad": {
       "greeting": "Echa un vistazo al Videobook",
+      "bubbleLine1": "Mira el Videobook:",
       "title": "Llegada y Seguridad",
       "subtitle": "Elige un capítulo de la lista. O selecciona reproducción automática para ver el vídeo completo.",
       "chapter_queues": "Colas",
@@ -310,13 +311,29 @@
       "chapter_cloakroom": "Guardarropa",
       "chapter_find_your_seat": "Encuentra tu asiento"
     },
-    "icon_headphones": {
-      "greeting": "Escucha la audioguía",
-      "title": "Audioguía",
-      "subtitle": "Escucha comentarios guiados para las diferentes zonas del recinto.",
-      "chapter_welcome": "Bienvenida",
-      "chapter_main_hall": "Salón principal",
-      "chapter_backstage": "Tras bastidores"
+    "icon_spatial_sound_01": {
+      "greeting": "Escucha fuera del Scandinavium",
+      "title": "En la cola",
+      "subtitle": "Ambiente previo al espectáculo fuera del recinto",
+      "soundTitle": "En la cola"
+    },
+    "icon_spatial_sound_02": {
+      "greeting": "Escucha en la entrada",
+      "title": "Entrada del Scandinavium",
+      "subtitle": "El público se agolpa en las puertas",
+      "soundTitle": "Entrada del Scandinavium"
+    },
+    "icon_spatial_sound_03": {
+      "greeting": "Escucha en el vestíbulo",
+      "title": "Vestíbulo del Scandinavium",
+      "subtitle": "Dentro del salón principal",
+      "soundTitle": "Vestíbulo del Scandinavium"
+    },
+    "icon_spatial_sound_06": {
+      "greeting": "Escucha desde la Sección R",
+      "title": "Sección R durante Sverigeponnyn",
+      "subtitle": "Desde los asientos durante el espectáculo",
+      "soundTitle": "Sección R durante Sverigeponnyn"
     },
     "icon_vr": {
       "greeting": "Experimenta el tour VR",
@@ -329,6 +346,7 @@
   },
   "spatialSound": {
     "label": "SONIDO ESPACIAL",
+    "listenButton": "Escuchar sonido espacial: {{title}}",
     "onboarding": {
       "title": "¿Cómo funciona?",
       "description": "Puedes rotar y/o hacer clic y arrastrar en tu pantalla (arriba/abajo e izquierda/derecha) para ver el espectáculo con una vista de 360°.",

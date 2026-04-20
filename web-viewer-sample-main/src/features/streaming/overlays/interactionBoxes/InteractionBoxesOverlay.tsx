@@ -39,8 +39,17 @@ const markerImgModules = import.meta.glob(
   '../../../../../../kit-app-template-main/source/data/map_markers/*.{png,jpg,webp}',
   { eager: true, import: 'default' },
 ) as Record<string, string>;
+const markerImgLocal = import.meta.glob('./map-markers/*.{png,jpg,webp}', {
+  eager: true,
+  import: 'default',
+}) as Record<string, string>;
 const markerImages: Record<string, string> = {};
 for (const [path, url] of Object.entries(markerImgModules)) {
+  const filename = path.split('/').pop();
+  if (filename) markerImages[filename] = url;
+}
+/* Local overrides (e.g. find_my_seat.png) — drop-in replacements without touching Kit data. */
+for (const [path, url] of Object.entries(markerImgLocal)) {
   const filename = path.split('/').pop();
   if (filename) markerImages[filename] = url;
 }
@@ -194,12 +203,18 @@ function isFindMySeatMapPin(
   ui: Record<string, any> | undefined,
   markerTitle: string,
   findSeatLabelLower: string,
+  interactionId: string | undefined,
 ): boolean {
   if (ui?.markerVariant !== 'findSeat') return false;
+  // Interaction id is authoritative — map marker icons may be swapped in data without changing behavior.
+  if (interactionId === 'map_marker_arena') return true;
+  if (interactionId === 'map_marker_entrance') return false;
   const icon = String(ui?.icon || '').toLowerCase();
   const titleLower = markerTitle.trim().toLowerCase();
   const byTitle = titleLower === findSeatLabelLower;
   const byIcon =
+    icon === 'find_my_seat.png' ||
+    icon.endsWith('find_my_seat.png') ||
     icon === 'arena.png' ||
     icon === 'arena' ||
     icon.endsWith('/arena.png') ||
@@ -273,7 +288,7 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
     (card: CardData) => {
       const payload = card.mapMarkerPayload;
       const ui = card.ui as Record<string, any> | undefined;
-      if (payload?.id && isFindMySeatMapPin(ui, card.title, findSeatTitleLower)) {
+      if (payload?.id && isFindMySeatMapPin(ui, card.title, findSeatTitleLower, card.id)) {
         nav.openFindMySeatFromBirdEyeMap(payload.id);
         appUI.handleSearchChipNavigate('seat');
         return;

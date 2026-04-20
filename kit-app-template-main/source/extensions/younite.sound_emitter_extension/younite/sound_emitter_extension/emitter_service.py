@@ -1,5 +1,5 @@
 """
-Build the ambient-emitter payload from ``source/data/Sounds/sound_emitters.json``.
+Build the ambient-emitter payload from ``source/data/sound_emitters.json``.
 
 The JSON file is the source of truth for **which** emitters exist and **how**
 they sound (file, radius, volume, …).  The USD scene is responsible only for
@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 
-CONFIG_RELATIVE = ("source", "data", "Sounds", "sound_emitters.json")
+CONFIG_RELATIVE = ("source", "data", "sound_emitters.json")
 
 _DEFAULTS = {
     "radius": 2000.0,

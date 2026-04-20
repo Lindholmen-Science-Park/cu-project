@@ -186,7 +186,7 @@ const SpatialSoundOverlayInner: React.FC = () => {
             {/* Header */}
             <div className="ssp-header">
                 <span className="ssp-label">{t('spatialSound.label')}</span>
-                <h1 className="ssp-title">{entry.soundTitle || t(entry.title)}</h1>
+                <h1 className="ssp-title">{t(entry.soundTitle) || t(entry.title)}</h1>
             </div>
 
             {/* Center area - onboarding card or player visualization */}

@@ -22,7 +22,20 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
     const ctrl = useControl();
     const cfg = icon.iconConfig;
 
-    const greeting = t(cfg.greeting || '');
+    const isSpatialSound = cfg.mediaType === 'spatialSound';
+    const spatialSoundTitle = isSpatialSound
+        ? (t(cfg.soundTitle || '') || t(cfg.title || ''))
+        : '';
+    const bubbleText = isSpatialSound
+        ? t('spatialSound.listenButton', { title: spatialSoundTitle })
+        : t(cfg.greeting || '');
+
+    /** Video book proximity bubble: two-line CTA + Group 163 icon (see `interactions.icon_ipad`). */
+    const isIpadVideoBookBubble = String(cfg.iconId || '') === 'ipad' && cfg.mediaType !== 'spatialSound';
+    const ipadBubbleLine1 = t('interactions.icon_ipad.bubbleLine1', 'Watch Video Book:');
+    const ipadTitle = t(cfg.title || '');
+    const ipadBubbleAriaLabel =
+        isIpadVideoBookBubble && cfg.title ? `${ipadBubbleLine1} ${ipadTitle}` : undefined;
 
     const iconSrc = useMemo(
         () => resolveIconImage(cfg.iconImage || ''),
@@ -60,18 +73,26 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
         <div className={`icon-bubble-wrap${appUI.streamNavOverlayActive ? ' icon-bubble-wrap--automove' : ''}`}>
             <button
                 type="button"
-                className="icon-bubble-btn"
+                className={`icon-bubble-btn${isIpadVideoBookBubble ? ' icon-bubble-btn--videobook-cta' : ''}`}
+                aria-label={ipadBubbleAriaLabel}
                 onClick={handleClick}
                 onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleClick(); }}
             >
-                <span className="icon-bubble-avatar-wrap" aria-hidden>
+                <span className={`icon-bubble-avatar-wrap${isIpadVideoBookBubble ? ' icon-bubble-avatar-wrap--videobook' : ''}`} aria-hidden>
                     {iconSrc ? (
                         <img src={iconSrc} alt="" draggable={false} />
                     ) : (
                         <span className="icon-bubble-avatar-placeholder" />
                     )}
                 </span>
-                <span className="icon-bubble-text">{greeting}</span>
+                {isIpadVideoBookBubble ? (
+                    <span className="icon-bubble-text icon-bubble-text--stack">
+                        <span className="icon-bubble-text-line">{ipadBubbleLine1}</span>
+                        <span className="icon-bubble-text-line">{ipadTitle}</span>
+                    </span>
+                ) : (
+                    <span className="icon-bubble-text">{bubbleText}</span>
+                )}
             </button>
         </div>
     );
