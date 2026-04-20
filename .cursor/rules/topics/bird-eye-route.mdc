@@ -322,7 +322,7 @@ Reading + clearing the ref **outside** the functional updater is required becaus
 
 Bird-eye seat actions (both "Get directions" and "Teleport me there") run a synchronous RPC against Kit before triggering any view-transition, because:
 
-- An invalid seat would otherwise leave the user stuck on a black "Entering first person…" overlay forever (the executor returns silently → `viewTransitionReady` never fires).
+- An invalid seat would otherwise leave the user stuck on a black "Switching to first person…" overlay forever (the executor returns silently → `viewTransitionReady` never fires).
 - The directions panel would open and then fail when Kit can't resolve the end position.
 
 The RPC is `seatTeleportFromBirdEyeCheck` → `seatTeleportFromBirdEyeCheckResult`, awaited via `requestSeatTeleportFromBirdEyeCheck()` in `seatBirdEyeTeleportRpc.ts`. Both buttons go through the same helper.

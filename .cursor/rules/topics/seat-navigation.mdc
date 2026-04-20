@@ -524,7 +524,7 @@ Panel "Start navigation"
 
 ### Preflight check (`seatTeleportFromBirdEyeCheck`)
 
-Both bird-eye seat actions ("Get directions" and "Teleport me there") run the same synchronous Kit RPC before any view transition. `requestSeatTeleportFromBirdEyeCheck()` in `seatBirdEyeTeleportRpc.ts` uses a `requestId` round-trip. On failure the handler surfaces the inline error in the seat panel; on success the action proceeds. Without this preflight an invalid seat would leave the user stuck on the black "Entering first person…" overlay (the executor returns silently → `viewTransitionReady` never fires).
+Both bird-eye seat actions ("Get directions" and "Teleport me there") run the same synchronous Kit RPC before any view transition. `requestSeatTeleportFromBirdEyeCheck()` in `seatBirdEyeTeleportRpc.ts` uses a `requestId` round-trip. On failure the handler surfaces the inline error in the seat panel; on success the action proceeds. Without this preflight an invalid seat would leave the user stuck on the black "Switching to first person…" overlay (the executor returns silently → `viewTransitionReady` never fires).
 
 ### Wheelchair label normalisation
 

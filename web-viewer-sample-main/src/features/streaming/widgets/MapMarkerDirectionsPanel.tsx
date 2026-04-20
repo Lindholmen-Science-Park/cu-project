@@ -194,7 +194,7 @@ const MapMarkerDirectionsPanel: React.FC = () => {
                 pendingStartRef.current = false;
             });
             beginViewTransition({
-                message: t('streaming.enteringFirstPerson'),
+                message: t('streaming.switchingFirstPerson'),
                 onFadeOutComplete: () => {
                     // mapMarkerDirectionsStart / seatDirectionsStart already
                     // enter first-person on the Kit side. We only flip the

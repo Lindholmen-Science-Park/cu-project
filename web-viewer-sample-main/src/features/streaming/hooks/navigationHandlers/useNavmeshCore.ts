@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef, useMemo, useEffect } from 'react';
+import i18n from '../../../../i18n';
 import { sendMessage } from '../../messaging';
 import type { RouteMeasure } from '../../types';
 import { NavigationSpot, InteractionPointDef } from '../../types';
@@ -103,7 +104,7 @@ export function useNavmeshCore(streamReady: boolean) {
         if (!primPath) return;
         beginViewTransition({
             target: 'firstPerson',
-            message: 'Teleporting\u2026',
+            message: i18n.t('streaming.switchingFirstPerson'),
             onFadeOutComplete: () => {
                 try { sendMessage('poiTeleport', { primPath }); } catch {}
                 console.log(`POI teleport request sent: ${primPath}`);

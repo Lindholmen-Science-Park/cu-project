@@ -1,3 +1,4 @@
+import i18n from '../../i18n';
 import { sendMessage } from './messaging';
 import { beginViewTransition } from './viewTransition';
 
@@ -107,7 +108,7 @@ export function beginGeoTeleport(coords: GeoTeleportCoords): void {
     console.log('[geoTeleport] spawn request (WGS84 / payload)', { coords, payload });
     beginViewTransition({
         target: 'firstPerson',
-        message: 'Teleporting\u2026',
+        message: i18n.t('streaming.switchingFirstPerson'),
         onFadeOutComplete: () => {
             console.log('[geoTeleport] sending geoTeleport after fade-out', payload);
             try {

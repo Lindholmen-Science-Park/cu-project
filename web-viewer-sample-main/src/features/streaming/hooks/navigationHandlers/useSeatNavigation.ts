@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef } from 'react';
+import i18n from '../../../../i18n';
 import { sendMessage } from '../../messaging';
 import type { RouteMeasure } from '../../types';
 import { SeatQuery } from '../../widgets/SeatNavigateWidget';
@@ -151,7 +152,7 @@ export function useSeatNavigation(
         const seatPayload = { section: query.section, row: query.row, seat: query.seat };
         beginViewTransition({
             target: 'firstPerson',
-            message: 'Teleporting\u2026',
+            message: i18n.t('streaming.switchingFirstPerson'),
             onFadeOutComplete: () => {
                 try {
                     sendMessage('seatTeleport', seatPayload);
