@@ -1,5 +1,5 @@
 ---
-description: Static seated crowd in the stadium — UsdGeomPointInstancer of ~11.5k frozen-pose characters bound to the seat instancer, crowd density VariantSet (none/sparse/medium/dense/full), runtime extension wiring, NavMesh exclusion, and the GeomSubset / instanceable wrapper pitfall. Read when changing seated-people placement, density variants, prototypes, or the crowd toggle UI/event flow.
+description: Static seated crowd in the stadium — UsdGeomPointInstancer of ~11.5k frozen-pose characters bound to the seat instancer, crowd density VariantSet (none/sparse/medium/dense/full), runtime extension wiring, NavMesh exclusion, the GeomSubset / instanceable wrapper pitfall, and the per-seat character hide that pairs with seat-navigation highlighting. Read when changing seated-people placement, density variants, prototypes, the crowd toggle UI/event flow, or the seat-navigation crowd-character hide.
 ---
 
 # Seated Crowd
@@ -20,6 +20,7 @@ The stadium is populated by ~11.5k static (frozen-pose) sitting characters place
 | `Assets/Seats/Tools/seat_pivot_offset.py` | Provides `pivot_offset_dxy(rotation_deg, distance_mm)` — the rotated 2D offset used to push characters forward to the seat's backrest. |
 | `Assets/Seats/Data/extracted_seats_with_rows.json` | Per-seat metadata. Generator uses `tier` (to filter) and `rotation` (for orientation + backrest offset direction). |
 | `extensions/younite.people_toggle_extension/` | Runtime extension that flips the `crowd_density` VariantSet. |
+| `extensions/younite.navmesh_route_extension/.../services/kit_services/seated_crowd_highlight.py` | Hides the single character sitting on the seat-navigation target while a seat route is active (companion to `seat_highlight`). Reads `primvars:seatId` for the lookup and writes a unioned `invisibleIds` to the session layer; observes `seatedCrowdLayoutChanged` to re-apply across density flips. See `.cursor/rules/topics/seat-navigation.mdc` § "Seated-crowd character hide". |
 | `web-viewer-sample-main/src/features/dev/controls/submenus/SceneSubmenu.tsx` | Dev-side UI: per-variant density picker (none / sparse / medium / dense / full). |
 | `web-viewer-sample-main/src/features/cu/controls/PeoplePanel.tsx` and `World3dSettings.tsx` | CU "Display crowd" toggle. Both share the same `useControl()` state (`peopleVisible` + `handlePeopleToggle`) so they always reflect the same on/off state. |
 | `web-viewer-sample-main/src/features/streaming/hooks/useControlHandlers.ts` | Owns the master `handlePeopleToggle`. Dispatches **both** `peopleToggle` (traffic crowd `/World/cctv1_crowd`) **and** `seatedCrowdLayoutChange` (seated PointInstancer crowd) so the single CU toggle drives both. |
@@ -34,8 +35,15 @@ The stadium is populated by ~11.5k static (frozen-pose) sitting characters place
        scales         = [...]              (uniform 10.0 — cm props → mm seat space)
        protoIndices   = [...]              (deterministic md5(seatId) % 9)
        ids            = [...]              (stable Int64 — survives recomposition)
+       primvars:seatId = [...]             (varying string array — mirrors the seat
+                                            instancer's seatId so the runtime can map
+                                            seat id → crowd instance id for the
+                                            seat-navigation per-seat hide)
        prototypes     = [/.../char_01 .. /.../char_09]
-       invisibleIds   = [...]              (set inside each crowd_density variant)
+       invisibleIds   = [...]              (set inside each crowd_density variant; the
+                                            session layer can override with a unioned
+                                            list to additionally hide the character on
+                                            the seat-navigation target — see seat-navigation.mdc)
    /PeopleInstancer/Prototypes
        /char_01 .. /char_09                (Xforms, each `references = baked/char_NN_*.usdc`)
 ```
@@ -99,6 +107,32 @@ SEATED_CROWD_DEFAULT_VARIANT = "full"
 | `seatedCrowdLayoutChanged` | Kit → web | `{ variant, success, variants, error? }` | Always emitted — used by the UI to confirm or roll back. `error` ∈ `seated_crowd_not_found`, `unknown_variant`. |
 
 The `peopleToggle` / `peopleDensityUpdate` events on the same extension are **separate** — they control the traffic crowd `/World/cctv1_crowd` (per-child slider density), not the seated crowd. The legacy animated `/World/test_people` layer was removed; only the seated PointInstancer crowd and the traffic crowd remain.
+
+## Per-seat character hide (seat-navigation companion)
+
+When the user starts a seat route, the green `ChairHighlight` prototype is swapped in for the target seat (see `seat-navigation.mdc` § "Seat highlighting"). To stop the seated character from occluding that highlight, the **same** highlight call additionally hides the single crowd character that sits on it.
+
+| Module | Lives in | Role |
+|---|---|---|
+| `seated_crowd_highlight.py` | `younite.navmesh_route_extension/services/kit_services/` | Owns the per-seat hide. Maps `seatId → crowd instance id`, writes a unioned `invisibleIds` opinion to the **session layer**, restores by clearing it. |
+| `seat_highlight.py` | same folder | Drives the hide: `highlight_seat()` → `seated_crowd_highlight.hide_for_seat(seat_id)`; `unhighlight_seat()` → `restore()`; `invalidate_cache()` → invalidates both. |
+| `extension.py` | same extension | Observes `seatedCrowdLayoutChanged` → calls `seated_crowd_highlight.on_variant_changed()` so the hide survives density flips during an active route. |
+
+**Mechanism**:
+
+1. The seated crowd's `PointInstancer` carries a `primvars:seatId` (varying string array) added by the generator. At first hide call, the runtime caches `{ seat_id → crowd_id }` from this primvar + the `ids` array.
+2. `hide_for_seat(seat_id)` reads the **strongest non-session** `invisibleIds` opinion via `attr.GetPropertyStack()` — that's the active `crowd_density` variant's authored value. It unions our crowd id into that list and writes the result to the session layer. The variant data on the root layer is never touched.
+3. `restore()` clears the session-layer opinion → the variant value flows through unchanged.
+4. On `seatedCrowdLayoutChanged`, `on_variant_changed()` re-resolves the (now post-flip) baseline and rewrites the union, so toggling "Display crowd" off/on or switching density mid-route keeps the target seat uncovered.
+
+**No-op cases** (all silent, expected):
+- Seated-crowd payload not yet loaded (early in startup).
+- Wheelchair / companion seats (no character ever placed there — `EXCLUDED_TIERS` in the generator).
+- The character is already hidden by the current density variant (set semantics — appending an existing id is harmless).
+
+**Regen requirement**: anything that changes the existence/order of crowd characters requires a regen of `seated_people.usda` to keep `primvars:seatId` aligned with the `ids` array. The "When to regenerate" list below already covers all such cases.
+
+**Lifecycle**: every existing `unhighlight_seat()` call site (route stop, seat layout switch, seat teleport completion, bird-eye seat-directions teardown, etc.) automatically restores the crowd character — no per-call-site wiring.
 
 ## NavMesh
 

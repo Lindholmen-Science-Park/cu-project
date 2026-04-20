@@ -59,7 +59,7 @@ const UIControls: React.FC = () => {
             }
             beginViewTransition({
                 target: cameraType === 'first_person' ? 'firstPerson' : 'birdEye',
-                message: cameraType === 'first_person' ? t('streaming.enteringFirstPerson') : t('streaming.switchingOverview'),
+                message: cameraType === 'first_person' ? t('streaming.switchingFirstPerson') : t('streaming.switchingOverview'),
                 onFadeOutComplete: () => env.handleCameraChange(cameraType),
             });
         },

@@ -262,7 +262,7 @@ const SeatNavigateWidget: React.FC = () => {
                   void requestSeatTeleportFromBirdEyeCheck(query).then((result) => {
                       if (!result.ok) return;
                       beginViewTransition({
-                          message: t('streaming.enteringFirstPerson'),
+                          message: t('streaming.switchingFirstPerson'),
                           onFadeOutComplete: () => {
                               try {
                                   sendMessage('seatTeleportFromBirdEye', {

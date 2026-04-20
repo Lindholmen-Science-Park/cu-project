@@ -163,6 +163,10 @@ const MapMarkerDirectionsPanel: React.FC = () => {
                 endPos: resolvedEndPos,
                 displayLabel: destLabel,
             });
+            // Close the ready gate — Kit (`mapMarkerDirectionsStart`)
+            // calculates the route AFTER the FP-enter, so the play FAB
+            // must wait for `navmeshRouteReady` before showing.
+            nav.markRouteCalculating('poi_nav');
         } else {
             // Seat key matches the format used everywhere else
             // (`<section>-<row>-<seat>`), driving the seat overlay label.
@@ -185,6 +189,10 @@ const MapMarkerDirectionsPanel: React.FC = () => {
                 fromSeat: swapped,
                 displayLabel: swapped ? t('search.directionsCurrentPosition') : null,
             });
+            // Close the ready gate — Kit's `seatDirectionsStart` calculates
+            // the route AFTER FP-enter, so the play FAB must wait for
+            // `navmeshRouteReady` before showing.
+            nav.markRouteCalculating('seat_nav');
         }
 
         if (env.currentCamera === 'bird_eye') {
@@ -194,7 +202,7 @@ const MapMarkerDirectionsPanel: React.FC = () => {
                 pendingStartRef.current = false;
             });
             beginViewTransition({
-                message: t('streaming.enteringFirstPerson'),
+                message: t('streaming.switchingFirstPerson'),
                 onFadeOutComplete: () => {
                     // mapMarkerDirectionsStart / seatDirectionsStart already
                     // enter first-person on the Kit side. We only flip the

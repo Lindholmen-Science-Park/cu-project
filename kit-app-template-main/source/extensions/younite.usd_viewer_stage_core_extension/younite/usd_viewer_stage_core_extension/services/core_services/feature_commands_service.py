@@ -86,6 +86,81 @@ class FeatureCommandsService:
         except Exception:
             pass
 
+    async def _await_navmesh_route_settled(
+        self,
+        route_id: str,
+        timeout_sec: float = 20.0,
+    ) -> bool:
+        """Wait for the next `navmeshRouteWaypoints` for `route_id` to settle.
+
+        Used by the bird-eye → first-person directions flow to keep the black
+        view-transition overlay up until the requested route is actually
+        drawable (or has failed). Returning here unblocks the fade-in: success
+        means the user fades into a scene with the route already visible;
+        failure (and timeout) still unblocks so the user is never stuck on a
+        black screen — the matching `navmeshRouteError` / inline panel error
+        will surface the failure once they land in first-person.
+
+        Returns True on a `success: true` waypoint event, False otherwise.
+        Transient `recalculating` / `stopped` payloads are ignored.
+        """
+        try:
+            import carb.eventdispatcher as _ed
+            import omni.kit.app as kit_app
+            import carb
+        except Exception:
+            return False
+
+        loop = asyncio.get_event_loop()
+        future: asyncio.Future = loop.create_future()
+        sub_holder: list = []
+
+        def _on_waypoints(evt):
+            try:
+                from younite.messaging_core_extension.message_utils import normalize_event_payload
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                rid = str(payload.get("routeId") or payload.get("route_id") or "")
+                if rid != route_id:
+                    return
+                success = bool(payload.get("success", True))
+                err = str(payload.get("error") or "")
+                if not success and err in ("stopped", "recalculating"):
+                    return
+                if not future.done():
+                    loop.call_soon_threadsafe(future.set_result, success)
+            except Exception:
+                pass
+
+        try:
+            try:
+                kit_app.register_event_alias(
+                    carb.events.type_from_string("navmeshRouteWaypoints"),
+                    "navmeshRouteWaypoints",
+                )
+            except Exception:
+                pass
+            ed = _ed.get_eventdispatcher()
+            sub = ed.observe_event(
+                observer_name=f"younite.usd_viewer_stage_core_extension/await_route_{route_id}",
+                event_name="navmeshRouteWaypoints",
+                on_event=_on_waypoints,
+                order=0,
+            )
+            sub_holder.append(sub)
+        except Exception:
+            return False
+
+        try:
+            return await asyncio.wait_for(future, timeout=timeout_sec)
+        except asyncio.TimeoutError:
+            print(
+                f"[feature_commands] await_navmesh_route_settled timeout after "
+                f"{timeout_sec:.1f}s for route '{route_id}'"
+            )
+            return False
+        finally:
+            sub_holder.clear()
+
     def _on_fog_control(self, event):
         try:
             if not self._fog:
@@ -339,8 +414,22 @@ class FeatureCommandsService:
         except Exception:
             pass
 
-    async def _async_first_person_enter(self, spawn_point: str) -> None:
-        """Apply FP view + LOD, wait for navmesh (first time), then teleport. Serialized for chat triple-events."""
+    async def _async_first_person_enter(
+        self,
+        spawn_point: str,
+        *,
+        dispatch_ready: bool = True,
+    ) -> bool:
+        """Apply FP view + LOD, wait for navmesh (first time), then teleport. Serialized for chat triple-events.
+
+        When ``dispatch_ready`` is False the caller is responsible for firing
+        ``viewTransitionReady`` itself — used by the bird-eye → first-person
+        directions flows so the black overlay stays up until the route they
+        kick off has actually been calculated (see
+        ``_await_navmesh_route_settled``). Returns True on success, False on
+        failure (in which case the failure event was already dispatched here
+        so the overlay never gets stuck).
+        """
         from ...first_person_navmesh_bridge import await_first_person_navmesh_prepare
         from .view_transition_readiness import await_stadium_lod_for_view_type
 
@@ -377,13 +466,18 @@ class FeatureCommandsService:
                 for _ in range(self._STREAM_SETTLE_FRAMES):
                     await kit_app.get_app().next_update_async()
 
-                self._dispatch_view_transition_ready(
-                    "firstPerson", True, "", spawn_point=spawn_point or ""
-                )
+                if dispatch_ready:
+                    self._dispatch_view_transition_ready(
+                        "firstPerson", True, "", spawn_point=spawn_point or ""
+                    )
+                return True
             except Exception as e:
+                # Always dispatch on exception so the web overlay never hangs,
+                # even when the caller asked us to defer the ready signal.
                 self._dispatch_view_transition_ready(
                     "firstPerson", False, str(e), spawn_point=spawn_point or ""
                 )
+                return False
 
     # ------------------------------------------------------------------
     # Map-marker directions: teleport to start point, then auto-route to end
@@ -444,9 +538,18 @@ class FeatureCommandsService:
                     pos = stored.get("pos") or (0.0, 0.0, 0.0)
                     end_pos = [float(pos[0]), float(pos[1]), float(pos[2])]
 
-            await self._async_first_person_enter(start_spawn)
+            # Defer the `viewTransitionReady` signal — the black overlay must
+            # stay up until the route below has actually been calculated, so
+            # the user fades into a scene with the path visible (no flicker
+            # of an empty FAB / no-op play button while waypoints are still
+            # being generated). On failure we still dispatch ready below so
+            # the user never gets stuck on a black screen.
+            fp_ok = await self._async_first_person_enter(start_spawn, dispatch_ready=False)
+            if not fp_ok:
+                return
 
             if not endpoint_path and not end_pos:
+                self._dispatch_view_transition_ready("firstPerson", True, "", spawn_point=start_spawn or "")
                 return
 
             from younite.messaging_core_extension.message_utils import dispatch_to_events2
@@ -463,8 +566,16 @@ class FeatureCommandsService:
             else:
                 route_payload["endPos"] = end_pos
             dispatch_to_events2("navmeshRouteCalculate", route_payload)
+
+            await self._await_navmesh_route_settled(route_id)
+            self._dispatch_view_transition_ready(
+                "firstPerson", True, "", spawn_point=start_spawn or "",
+            )
         except Exception as exc:
             print(f"[feature_commands] map-marker directions start failed: {exc}")
+            self._dispatch_view_transition_ready(
+                "firstPerson", False, str(exc), spawn_point=start_spawn or "",
+            )
 
     # ------------------------------------------------------------------
     # Seat directions: bird-eye seat navigation flow
@@ -546,12 +657,19 @@ class FeatureCommandsService:
             end_pos = list(stored_fp_pos) if (end_use_stored_fp and stored_fp_pos) else None
 
             # Both branches first enter first-person at the player's stored
-            # FP location (handles view + LOD + navmesh prep + viewTransitionReady).
+            # FP location (handles view + LOD + navmesh prep). The
+            # `viewTransitionReady` dispatch is deferred until AFTER the
+            # route is calculated below — the black overlay must stay up
+            # until waypoints exist, otherwise the user fades into the
+            # scene before the route spheres are drawn and sees an empty
+            # FAB / no-op play button while Kit is still pathfinding.
             # For the swap case we then immediately delegate to the existing
             # `seatTeleport` handler, which moves the player to the seat with
             # the proper face-arena yaw — same path the seat widget uses in
             # first-person, so behaviour matches exactly.
-            await self._async_first_person_enter("")
+            fp_ok = await self._async_first_person_enter("", dispatch_ready=False)
+            if not fp_ok:
+                return
 
             if start_is_seat:
                 # Swap case: teleport to the seat first, then re-highlight.
@@ -671,8 +789,16 @@ class FeatureCommandsService:
                 )
             except Exception:
                 pass
+
+            # Hold the black view-transition overlay until waypoints have
+            # been generated (or the route has failed). This guarantees the
+            # user fades into a scene that already has the route spheres
+            # drawn — no flicker of an empty FAB / no-op play button.
+            await self._await_navmesh_route_settled(route_id)
+            self._dispatch_view_transition_ready("firstPerson", True, "", spawn_point="")
         except Exception as exc:
             print(f"[feature_commands] seat directions start failed: {exc}")
+            self._dispatch_view_transition_ready("firstPerson", False, str(exc), spawn_point="")
 
     # ------------------------------------------------------------------
     # Seat teleport (from bird-eye): switch to FP, then delegate to seatTeleport

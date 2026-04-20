@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef, useMemo, useEffect } from 'react';
+import i18n from '../../../../i18n';
 import { sendMessage } from '../../messaging';
 import type { RouteMeasure } from '../../types';
 import { NavigationSpot, InteractionPointDef } from '../../types';
@@ -11,6 +12,42 @@ export function useNavmeshCore(streamReady: boolean) {
     const [navmeshBaking, setNavmeshBaking] = useState(false);
     const [routeMeasureByRouteId, setRouteMeasureByRouteId] = useState<Record<string, RouteMeasure>>({});
     const [routeMeasureEnabled, setRouteMeasureEnabled] = useState(true);
+    /**
+     * Per-routeId "waypoints generated" flag, set on Kit's `navmeshRouteReady`
+     * event. Used by `AppUIContext` to gate the navigation stream overlays
+     * (and the auto-move "play" FAB) so they only appear AFTER the route is
+     * actually drawable — without this gate they activate optimistically the
+     * moment the user clicks "Get directions" and flicker / fire silent
+     * no-ops if Kit's pathfinding fails or hasn't finished yet.
+     *
+     * Reset to false whenever a new `navmeshRouteCalculate` is sent for the
+     * same routeId, when the route is stopped, when it errors, and on
+     * arrival — call `markRouteCalculating(routeId)` at the dispatch site
+     * so the gate closes before Kit's confirmation arrives.
+     */
+    const [routeReadyByRouteId, setRouteReadyByRouteId] = useState<Record<string, boolean>>({});
+
+    const markRouteCalculating = useCallback((routeId: string) => {
+        if (!routeId) return;
+        setRouteReadyByRouteId((prev) => {
+            if (prev[routeId] !== true) return prev;
+            const next = { ...prev };
+            delete next[routeId];
+            return next;
+        });
+    }, []);
+
+    const markRouteReady = useCallback((routeId: string, ready: boolean) => {
+        if (!routeId) return;
+        setRouteReadyByRouteId((prev) => {
+            const cur = prev[routeId] === true;
+            if (cur === ready) return prev;
+            const next = { ...prev };
+            if (ready) next[routeId] = true;
+            else delete next[routeId];
+            return next;
+        });
+    }, []);
     const [avoidCrowds, setAvoidCrowds] = useState(false);
     const [avoidNoise, setAvoidNoise] = useState(false);
     const [pointClickCostsActive, setPointClickCostsActive] = useState(false);
@@ -103,7 +140,7 @@ export function useNavmeshCore(streamReady: boolean) {
         if (!primPath) return;
         beginViewTransition({
             target: 'firstPerson',
-            message: 'Teleporting\u2026',
+            message: i18n.t('streaming.switchingFirstPerson'),
             onFadeOutComplete: () => {
                 try { sendMessage('poiTeleport', { primPath }); } catch {}
                 console.log(`POI teleport request sent: ${primPath}`);
@@ -129,6 +166,8 @@ export function useNavmeshCore(streamReady: boolean) {
         navmeshMode, setNavmeshMode,
         navmeshBaking, setNavmeshBaking,
         routeMeasureByRouteId, setRouteMeasureByRouteId,
+        routeReadyByRouteId, setRouteReadyByRouteId,
+        markRouteCalculating, markRouteReady,
         routeMeasureEnabled,
         avoidCrowds, avoidNoise,
         pointClickCostsActive,

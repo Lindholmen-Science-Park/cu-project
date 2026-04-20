@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef } from 'react';
+import i18n from '../../../../i18n';
 import { sendMessage } from '../../messaging';
 import type { RouteMeasure } from '../../types';
 import { SeatQuery } from '../../widgets/SeatNavigateWidget';
@@ -7,6 +8,7 @@ import { beginViewTransition } from '../../viewTransition';
 export function useSeatNavigation(
     setRouteMeasureByRouteId: React.Dispatch<React.SetStateAction<Record<string, RouteMeasure>>>,
     revertWheelchairMode: () => void,
+    markRouteCalculating: (routeId: string) => void,
 ) {
     const [activeSeatRouteId, setActiveSeatRouteId] = useState<string | null>(null);
     const [movingToSeatId, setMovingToSeatId] = useState<string | null>(null);
@@ -67,6 +69,7 @@ export function useSeatNavigation(
             try { sendMessage('navmeshRouteStop', { routeId: 'player' }); } catch {}
             setActiveSeatRouteId(null);
             lastSeatPositionRef.current = null;
+            markRouteCalculating('seat_nav');
             revertWheelchairMode();
             console.log(`Seat route stopped: ${seatKey}`);
             return;
@@ -81,9 +84,13 @@ export function useSeatNavigation(
         lastSeatPositionRef.current = null;
         clearSeatRouteSwapState();
         setActiveSeatRouteId(seatKey);
+        // Reset the ready gate so the play FAB stays hidden until Kit
+        // confirms the new route via `navmeshRouteReady` (see
+        // AppUIContext.seatStreamOverlayActive).
+        markRouteCalculating('seat_nav');
         try { sendMessage('seatNavigate', seatPayload); } catch {}
         console.log(`Seat navigate request sent: ${seatKey}`);
-    }, [activeSeatRouteId, movingToSeatId, revertWheelchairMode, clearSeatRouteSwapState]);
+    }, [activeSeatRouteId, movingToSeatId, revertWheelchairMode, clearSeatRouteSwapState, markRouteCalculating]);
 
     const handleSeatMoveStart = useCallback(() => {
         if (!activeSeatRouteId || activeSeatRouteId.includes(':')) return;
@@ -129,13 +136,14 @@ export function useSeatNavigation(
         setActiveSeatRouteId(null);
         lastSeatPositionRef.current = null;
         clearSeatRouteSwapState();
+        markRouteCalculating('seat_nav');
         revertWheelchairMode();
         setRouteMeasureByRouteId((prev) => {
             const next = { ...prev };
             delete next['seat_nav'];
             return next;
         });
-    }, [activeSeatRouteId, movingToSeatId, revertWheelchairMode, setRouteMeasureByRouteId, clearSeatRouteSwapState]);
+    }, [activeSeatRouteId, movingToSeatId, revertWheelchairMode, setRouteMeasureByRouteId, clearSeatRouteSwapState, markRouteCalculating]);
 
     const handleSeatTeleport = useCallback((query: SeatQuery) => {
         if (!query.section || !query.row || !query.seat) return;
@@ -151,7 +159,7 @@ export function useSeatNavigation(
         const seatPayload = { section: query.section, row: query.row, seat: query.seat };
         beginViewTransition({
             target: 'firstPerson',
-            message: 'Teleporting\u2026',
+            message: i18n.t('streaming.switchingFirstPerson'),
             onFadeOutComplete: () => {
                 try {
                     sendMessage('seatTeleport', seatPayload);

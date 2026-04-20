@@ -126,7 +126,7 @@ const CUControls: React.FC = () => {
         beginViewTransition({
             target: target === 'first_person' ? 'firstPerson' : 'birdEye',
             message: target === 'first_person'
-                ? t('streaming.enteringFirstPerson')
+                ? t('streaming.switchingFirstPerson')
                 : t('streaming.switchingOverview'),
             onFadeOutComplete: () => {
                 if (target === 'bird_eye') {

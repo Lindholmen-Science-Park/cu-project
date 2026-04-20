@@ -2,7 +2,7 @@ import { useState, useCallback, useRef } from 'react';
 import { sendMessage } from '../../messaging';
 import type { PoiResult } from '../../types';
 
-export function useQuietZoneNavigation() {
+export function useQuietZoneNavigation(markRouteCalculating: (routeId: string) => void) {
     const [quietZoneWidgetOpen, setQuietZoneWidgetOpen] = useState(false);
     const [quietZoneTrackingScreen, setQuietZoneTrackingScreen] = useState(false);
     const [quietZoneResults, setQuietZoneResults] = useState<PoiResult[]>([]);
@@ -39,13 +39,16 @@ export function useQuietZoneNavigation() {
         }
         setActiveQuietZoneRouteId(key);
         lastQuietZonePrimPathRef.current = primPath;
+        // Close the ready gate so the play FAB stays hidden until Kit
+        // confirms the new route via `navmeshRouteReady`.
+        markRouteCalculating('quiet_zone_nav');
         try {
             sendMessage('navmeshRouteCalculate', {
                 routeId: 'quiet_zone_nav', startpointPath: '/World/PlayerCharacter', endpointPath: primPath,
                 drawPath: true, enablePeriodicRecalc: true, startUseGround: true,
             });
         } catch {}
-    }, [activeQuietZoneRouteId, movingToQuietZoneId]);
+    }, [activeQuietZoneRouteId, movingToQuietZoneId, markRouteCalculating]);
 
     const handleQuietZoneMoveStart = useCallback(() => {
         if (!activeQuietZoneRouteId) return;
@@ -84,9 +87,10 @@ export function useQuietZoneNavigation() {
             lastQuietZonePrimPathRef.current = null;
             lastQuietZoneDisplayNameRef.current = null;
         }
+        markRouteCalculating('quiet_zone_nav');
         setQuietZoneWidgetOpen(false);
         setQuietZoneTrackingScreen(false);
-    }, [movingToQuietZoneId, activeQuietZoneRouteId]);
+    }, [movingToQuietZoneId, activeQuietZoneRouteId, markRouteCalculating]);
 
     const handleQuietZoneWidgetRefresh = useCallback(() => {
         if (movingToQuietZoneId) {
@@ -99,9 +103,10 @@ export function useQuietZoneNavigation() {
             lastQuietZonePrimPathRef.current = null;
             lastQuietZoneDisplayNameRef.current = null;
         }
+        markRouteCalculating('quiet_zone_nav');
         setQuietZoneResults([]);
         try { sendMessage('navmeshRoutesToPoisRequest', { poiType: 'quiet_zone' }); } catch {}
-    }, [movingToQuietZoneId, activeQuietZoneRouteId]);
+    }, [movingToQuietZoneId, activeQuietZoneRouteId, markRouteCalculating]);
 
     return {
         quietZoneWidgetOpen, setQuietZoneWidgetOpen,

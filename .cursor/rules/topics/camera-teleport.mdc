@@ -59,7 +59,23 @@ All teleport and view-switch actions go through a full-screen fade overlay. The 
 5. Kit dispatches `viewTransitionReady`
 6. Web receives the event, overlay fades in (1s)
 
-The overlay shows a "Loading" label while the screen is solid black.
+The overlay shows a centered label while the screen is solid black.
+
+### Overlay message convention (target the *destination view*, not the action)
+
+Every entry point that calls `beginViewTransition({ message })` must label the overlay by **the view the player is switching INTO**, not by the underlying action (teleport, navigate, chat-move, etc.). The very first thing every flow does — whether it is a seat teleport, a POI teleport, a click on a map-marker, a chat "go there", a geo-teleport, or the CU view-toggle — is move the player out of bird's-eye and into first person. Naming the overlay after that universal step keeps the UX consistent across all flows.
+
+| Destination | i18n key | English value |
+|---|---|---|
+| First person (any path: teleport / directions / chat / map-marker / CU toggle / geo) | `streaming.switchingFirstPerson` | "Switching to first person…" |
+| Bird's-eye (CU toggle back to overview, GlobeViewOverlay return) | `streaming.switchingOverview` | "Switching to overview…" |
+| Space view (Globe view) | `streaming.enteringSpace` | "Entering space view…" |
+
+**Anti-patterns to avoid** (historic bugs):
+- Hard-coding `'Teleporting…'` in non-component modules (`useSeatNavigation`, `useNavmeshCore`, `geoTeleport`, `ChatWidget`) — bypasses i18n and reads as an *action* not a destination.
+- Reusing a button label as the overlay text (e.g. `t('search.toiletTeleportThere')` → "Teleport me there") — describes the click intent, not the resulting view.
+
+For non-component modules, use `import i18n from '../.../i18n'` and `i18n.t('streaming.switchingFirstPerson')` directly (this is the same pattern `navigationHandlers.ts` uses).
 
 ### Key types
 
@@ -107,7 +123,9 @@ Routes incoming web/chat events to `CameraService`. For view switches and FP ent
 
 **`_async_non_fp_view_switch`** — calls `switch_camera_view` (synchronous), awaits LOD predicate, waits `_STREAM_SETTLE_FRAMES` render frames, then dispatches `viewTransitionReady`.
 
-**`_async_first_person_enter`** — serialized via `asyncio.Lock`. Applies FP view type, awaits LOD predicate (`full` variant), awaits navmesh bake (first time only via `first_person_navmesh_bridge`), teleports (restoring stored FP state if available, see below), waits `_STREAM_SETTLE_FRAMES` render frames, then dispatches `viewTransitionReady`.
+**`_async_first_person_enter`** — serialized via `asyncio.Lock`. Applies FP view type, awaits LOD predicate (`full` variant), awaits navmesh bake (first time only via `first_person_navmesh_bridge`), teleports (restoring stored FP state if available, see below), waits `_STREAM_SETTLE_FRAMES` render frames, then dispatches `viewTransitionReady`. Returns `True` on success, `False` on failure.
+
+**`dispatch_ready=False` (deferred ready dispatch).** The bird-eye-directions flows (`_async_seat_directions_start`, `_async_map_marker_directions_start`) call `_async_first_person_enter(spawn_point, dispatch_ready=False)` and then **`await self._await_navmesh_route_settled(route_id, timeout_sec=20.0)`** before manually calling `self._dispatch_view_transition_ready('firstPerson', success)`. This keeps the black "Switching to first person…" overlay up until the route polyline is genuinely drawable in the new view, so the user never sees an empty FP scene that pops a route in late. Failure paths still dispatch `viewTransitionReady` (otherwise the overlay would hang forever); on a route failure the user **stays in first person** and the panel-level error surfaces — we deliberately do not roll back to bird-eye. See `bird-eye-route.mdc` → "Route ready gating" for the matching web-side gate that withholds the play FAB until `navmeshRouteReady` arrives.
 
 LOD predicate polling uses `view_transition_readiness.await_stadium_lod_for_view_type()` with a monotonic deadline as safety cap. Teleport correctness is not re-verified — `move_player_to_spawnpoint` is synchronous and its return value indicates success.
 

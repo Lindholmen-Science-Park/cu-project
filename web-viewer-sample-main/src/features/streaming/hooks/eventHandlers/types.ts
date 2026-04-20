@@ -12,6 +12,9 @@ export interface EventStateSetters {
     setActiveSpotRouteId: React.Dispatch<React.SetStateAction<string | null>>;
     setMovingToSpotId: React.Dispatch<React.SetStateAction<string | null>>;
     setRouteMeasureByRouteId: React.Dispatch<React.SetStateAction<Record<string, RouteMeasure>>>;
+    setRouteReadyByRouteId: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
+    markRouteCalculating: (routeId: string) => void;
+    markRouteReady: (routeId: string, ready: boolean) => void;
     setExitsResults: React.Dispatch<React.SetStateAction<ExitResult[]>>;
     setActiveSeatRouteId: React.Dispatch<React.SetStateAction<string | null>>;
     setMovingToSeatId: React.Dispatch<React.SetStateAction<string | null>>;

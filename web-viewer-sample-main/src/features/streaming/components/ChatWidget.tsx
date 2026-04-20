@@ -5,6 +5,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import './ChatWidget.css';
+import i18n from '../../../i18n';
 import { sendMessage } from '../messaging';
 import { beginViewTransition } from '../viewTransition';
 
@@ -167,7 +168,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive, onCustomEvent }) => {
 			const fallbackSpawn = m.spawnpointName || (m.poiId ? `spawnpoint_${m.poiId}` : undefined);
 			beginViewTransition({
 				target: 'firstPerson',
-				message: 'Teleporting\u2026',
+				message: i18n.t('streaming.switchingFirstPerson'),
 				onFadeOutComplete: () => {
 					sendMessage('chat.moveAccepted', { poiId: m.poiId, spawnpointName: fallbackSpawn });
 					sendMessage('chat.moveToSpawnpoint', { spawnpointName: fallbackSpawn, poiId: m.poiId });

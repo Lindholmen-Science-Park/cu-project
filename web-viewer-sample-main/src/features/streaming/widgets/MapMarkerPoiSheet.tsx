@@ -28,7 +28,8 @@ const MapMarkerPoiSheet: React.FC = () => {
         try { sendMessage('navmeshRouteStop', { routeId: 'poi_nav' }); } catch {}
         try { sendMessage('birdEyeRouteClear', {}); } catch {}
         beginViewTransition({
-            message: t('search.toiletTeleportThere'),
+            target: 'firstPerson',
+            message: t('streaming.switchingFirstPerson'),
             onFadeOutComplete: () => {
                 try {
                     sendMessage('teleportToSpawnpoint', {

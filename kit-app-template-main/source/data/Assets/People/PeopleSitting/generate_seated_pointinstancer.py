@@ -167,6 +167,7 @@ def load_seat_meta():
 
 def build_character_arrays(positions, seat_ids, seat_meta):
     char_pos, char_ori, char_scl, char_idx, char_ids = [], [], [], [], []
+    char_seat_ids = []
     skipped_excluded = 0
     skipped_unknown = 0
     next_id = 0
@@ -186,6 +187,7 @@ def build_character_arrays(positions, seat_ids, seat_meta):
         char_scl.append(Gf.Vec3f(PROTO_SCALE, PROTO_SCALE, PROTO_SCALE))
         char_idx.append(proto_index_for(sid, len(PROTOTYPES)))
         char_ids.append(next_id)
+        char_seat_ids.append(str(sid))
         next_id += 1
     return {
         "positions": char_pos,
@@ -193,6 +195,7 @@ def build_character_arrays(positions, seat_ids, seat_meta):
         "scales": char_scl,
         "proto_indices": char_idx,
         "ids": char_ids,
+        "seat_ids": char_seat_ids,
         "skipped_excluded": skipped_excluded,
         "skipped_unknown": skipped_unknown,
     }
@@ -242,6 +245,16 @@ def write_usd(arrays, density_hidden):
     pi.GetScalesAttr().Set(Vt.Vec3fArray(arrays["scales"]))
     pi.GetProtoIndicesAttr().Set(Vt.IntArray(arrays["proto_indices"]))
     pi.GetIdsAttr().Set(Vt.Int64Array(arrays["ids"]))
+
+    # Per-instance seatId primvar (mirror of the seat instancer's). Lets the
+    # navmesh_route_extension's seated_crowd_highlight map a seat ID to the
+    # corresponding crowd instance id so it can hide that one character while
+    # the seat is highlighted as the navigation target.
+    pv_api = UsdGeom.PrimvarsAPI(pi.GetPrim())
+    seat_id_pv = pv_api.CreatePrimvar(
+        "seatId", Sdf.ValueTypeNames.StringArray,
+        interpolation=UsdGeom.Tokens.varying)
+    seat_id_pv.Set(Vt.StringArray(arrays["seat_ids"]))
 
     # crowd_density VariantSet on /SeatedPeople — each variant flips the
     # inner instancer's invisibleIds. Lives on the root so the runtime
