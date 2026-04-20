@@ -186,7 +186,7 @@
       "iconConfig": {
         "iconId": "ipad",
         "iconName": "Ipad",
-        "iconImage": "ipad_avatar.svg",
+        "iconImage": "group_163_avatar.svg",
         "greeting": "interactions.icon_ipad.greeting",
         "title": "interactions.icon_ipad.title",
         "subtitle": "interactions.icon_ipad.subtitle",
@@ -280,7 +280,7 @@
             "title_fr": "Départ",
             "title_es": "Inicio",
             "style": "mapMarker",
-            "icon": "entrance.png",
+            "icon": "arena.png",
             "spawnPoint": "PlayerSpawnPoint_01",
             "markerVariant": "findSeat"
           }
@@ -326,7 +326,7 @@
             "title_fr": "Trouver ma place",
             "title_es": "Encontrar mi asiento",
             "style": "mapMarker",
-            "icon": "arena.png",
+            "icon": "find_my_seat.png",
             "spawnPoint": "PlayerSpawnPoint_Arena",
             "markerVariant": "findSeat"
           }

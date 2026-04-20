@@ -84,6 +84,29 @@ body {
     overflow: hidden;
     overscroll-behavior: none;
     -webkit-overflow-scrolling: touch;
+    font-family: Lexend, system-ui, sans-serif;
+}
+
+#root {
+    font-family: Lexend, system-ui, sans-serif;
+}
+
+input,
+textarea,
+select,
+optgroup,
+option {
+    font-family: inherit;
+}
+
+/* Cesium globe UI (bundled widgets) — match app typography */
+.cesium-widget,
+.cesium-viewer,
+.cesium-infoBox,
+.cesium-widget button,
+.cesium-widget input,
+.cesium-widget select {
+    font-family: Lexend, system-ui, sans-serif;
 }
 
 h1 {

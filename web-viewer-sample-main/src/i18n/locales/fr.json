@@ -302,6 +302,7 @@
     },
     "icon_ipad": {
       "greeting": "Consultez le Vidéobook",
+      "bubbleLine1": "Regardez le Vidéobook :",
       "title": "Arrivée & Sécurité",
       "subtitle": "Choisissez un chapitre dans la liste. Ou sélectionnez la lecture automatique pour voir la vidéo complète.",
       "chapter_queues": "Files d'attente",

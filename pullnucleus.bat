@@ -51,6 +51,8 @@ REM The base .kit loads the full extension stack (including omni.client).
 REM Overrides prevent loading any USD scene — Kit starts, runs the sync, and exits.
 "%KIT_EXE%" ^
     "source\apps\younite.usd_viewer_streaming_base.kit" ^
+    --ext-folder "source\extensions" ^
+    --ext-folder "source\apps" ^
     --exec "pullnucleus.py" ^
     --no-window ^
     --/app/auto_load_usd="" ^

@@ -422,7 +422,18 @@ excluded = [
 [template]
 type = "ApplicationLayerTemplate" # Repo Template Metadata
 
-
+# Extension search paths — Kit needs these BEFORE resolving [dependencies].
+# Must live outside the generated block so they persist across regenerations.
+# Required for production (base.kit launched directly) and pullnucleus.bat.
+[settings.app.exts]
+folders.'++' = [
+    "${app}/../exts",
+    "${app}/../extensions",
+    "${app}/../apps",
+    "${app}/../extscache",
+    "${kit}/exts",
+    "${kit}/extscache"
+]
 
 
 ########################################################################################################################

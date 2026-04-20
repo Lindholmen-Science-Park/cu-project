@@ -302,6 +302,7 @@
     },
     "icon_ipad": {
       "greeting": "Echa un vistazo al Videobook",
+      "bubbleLine1": "Mira el Videobook:",
       "title": "Llegada y Seguridad",
       "subtitle": "Elige un capítulo de la lista. O selecciona reproducción automática para ver el vídeo completo.",
       "chapter_queues": "Colas",

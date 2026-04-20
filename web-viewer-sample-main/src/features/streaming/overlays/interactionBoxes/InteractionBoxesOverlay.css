@@ -349,6 +349,7 @@ img.ibox-speech-bottom-avatar {
 }
 
 .ibox-map-marker-label {
+  font-family: Lexend, system-ui, sans-serif;
   font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.2px;
