@@ -69,6 +69,19 @@ If the remaining distance drops below **1 m** (`ROUTE_ARRIVAL_THRESHOLD_CM = 100
 - **Auto-move on**: under 1 m the route **keeps running** until the auto-mover finishes the polyline → player core snaps to `seats_lookup` → `autoMoveStatus` / celebration.
 - **Auto-move off**: when remaining polyline distance drops below **`ROUTE_SEAT_MANUAL_NEAR_THRESHOLD_CM`** (250 cm), Kit fires `navmeshRouteArrival` with **`manualNearDestination: true`** and stops with `lightweight_arrival` (distinct from user cancel) so the web celebration runs without treating the stop as route failure.
 
+### Vertical (Y-axis) arrival gate
+
+`_remaining_distance_along_path()` projects the player onto the polyline using **only the horizontal plane (XZ)** — Y is ignored when picking the closest segment. To prevent false arrivals when the player is on a different floor level (e.g. walking the corridor below a stair-top seat and lining up in XZ with the seat-end of the polyline), the function also returns the **vertical offset** between the player's Y and the projected point's Y on the chosen segment (`a.y + best_t * (b.y - a.y)`).
+
+Both manual arrival branches in `_emit_lightweight_measure` require `vertical_offset_cm <= ROUTE_ARRIVAL_VERTICAL_TOLERANCE_CM` (**200 cm / 2 m**) before firing `navmeshRouteArrival` and stopping the route:
+
+- **Seat manual** (`ROUTE_SEAT_MANUAL_NEAR_THRESHOLD_CM`)
+- **Generic POI** (`ROUTE_ARRIVAL_THRESHOLD_CM`)
+
+When XZ is in range but Y is not, a "suppressing arrival" log line fires and the route stays active so it can complete normally once the player climbs to the right level. The auto-move arrival path is unaffected — it ends at the polyline end via `PointClickAutoMover` and snaps via `TeleportService`, so vertical mismatch isn't possible.
+
+The 2 m tolerance is wide enough to cover head clearance and stair half-steps along a single walkable segment, but well below typical floor-to-floor heights (3–4 m).
+
 ### Auto-move suppresses full recalcs
 
 When auto-move is active (`_auto_move_active` flag on `_RouteInstance`), the periodic loop emits lightweight measures only — full NavMesh re-queries are skipped entirely. This prevents waypoint routing from mis-routing back through entrance corridors while the player follows the stored path. The flag is set via the `autoMove` field in `navmeshRouteCalculate` and cleared when `autoMoveStatus` fires (auto-move finished or cancelled), at which point an immediate full recalc is triggered.

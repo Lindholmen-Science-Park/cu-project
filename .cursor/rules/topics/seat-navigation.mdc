@@ -249,9 +249,11 @@ The `seat_nav` route goes through `set_route_for_id()` which creates a `_RouteIn
 | Mode | When Kit stops / notifies |
 |------|---------------------------|
 | **Auto-move on** | Under **1 m** along polyline (`ROUTE_ARRIVAL_THRESHOLD_CM`): route **stays active** (log once); completion is polyline end -> auto-mover `stop(arrived)` -> player core seat snap -> `autoMoveStatus` -> web celebration. |
-| **Auto-move off** | Under **2.5 m** (`ROUTE_SEAT_MANUAL_NEAR_THRESHOLD_CM`): `navmeshRouteArrival` with **`manualNearDestination: true`**, `stop(waypoint_error="lightweight_arrival")` -- web runs the **same** celebration as auto-walk but passes **`skipFaceTowardCenter`** so the user is not rotated toward bowl center after free walk. |
+| **Auto-move off** | Under **2.5 m** (`ROUTE_SEAT_MANUAL_NEAR_THRESHOLD_CM`) **and** vertical offset within `ROUTE_ARRIVAL_VERTICAL_TOLERANCE_CM` (**2 m**): `navmeshRouteArrival` with **`manualNearDestination: true`**, `stop(waypoint_error="lightweight_arrival")` -- web runs the **same** celebration as auto-walk but passes **`skipFaceTowardCenter`** so the user is not rotated toward bowl center after free walk. |
 
-Other POIs still use the **1 m** threshold for manual `navmeshRouteArrival`.
+Other POIs still use the **1 m** threshold for manual `navmeshRouteArrival`, gated by the same 2 m vertical tolerance.
+
+**Vertical (Y-axis) gate**: `_remaining_distance_along_path` projects onto the polyline in XZ only, so without this gate a player walking a corridor several meters below a stair-top seat could line up in XZ with the seat-end of the polyline and trigger a false manual arrival celebration. Both manual arrival branches now require the player's Y to be within `ROUTE_ARRIVAL_VERTICAL_TOLERANCE_CM` of the projected point's Y on the chosen segment. See `.cursor/rules/topics/route-measurement.mdc` § "Vertical (Y-axis) arrival gate".
 
 ## Web frontend (SeatNavigateWidget + StreamOnlyWindow.tsx + UIControls.tsx)
 
