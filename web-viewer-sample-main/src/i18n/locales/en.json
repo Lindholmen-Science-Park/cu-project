@@ -327,6 +327,15 @@
       "chapter_highlights": "Highlights"
     }
   },
+  "spatialSound": {
+    "label": "SPATIAL SOUND",
+    "onboarding": {
+      "title": "How does that work?",
+      "description": "You can rotate and/or click and drag on your screen (up/down and left/right) to watch the show with a 360° view.",
+      "descriptionDesktop": "Click and drag on your screen (up/down and left/right) to watch the show with a 360° view.",
+      "startButton": "Start the experience now"
+    }
+  },
   "avatar": {
     "backToSearch": "Back to search",
     "back": "Back",

@@ -327,6 +327,15 @@
       "chapter_highlights": "Höjdpunkter"
     }
   },
+  "spatialSound": {
+    "label": "RUMSLIGT LJUD",
+    "onboarding": {
+      "title": "Hur fungerar det?",
+      "description": "Du kan rotera och/eller klicka och dra på skärmen (upp/ned och vänster/höger) för att uppleva showen med 360°-vy.",
+      "descriptionDesktop": "Klicka och dra på skärmen (upp/ned och vänster/höger) för att uppleva showen med 360°-vy.",
+      "startButton": "Starta upplevelsen nu"
+    }
+  },
   "avatar": {
     "backToSearch": "Tillbaka till sökning",
     "back": "Tillbaka",

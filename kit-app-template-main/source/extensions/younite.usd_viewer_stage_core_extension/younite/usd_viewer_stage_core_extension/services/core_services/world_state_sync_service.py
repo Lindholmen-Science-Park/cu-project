@@ -28,6 +28,12 @@ _DEFAULTS = {
     "navmeshMode": "walking",
     "navmeshBaking": False,
     "season": "summer",
+    # Ambient sound emitters — populated by younite.sound_emitter_extension,
+    # which loads source/data/Sounds/sound_emitters.json and resolves each
+    # entry's world position from a matching empty Xform under /World.
+    # Empty by default so the browser-side ambient engine stays dormant
+    # until JSON entries (and their matching Xforms) are authored.
+    "soundEmitters": [],
 }
 
 
@@ -90,6 +96,7 @@ class WorldStateSyncService:
             _observe("peopleToggleStatus", self._on_people_toggle_status)
             _observe("navmeshModeStatus", self._on_navmesh_mode_status)
             _observe("seasonStatus", self._on_season_status)
+            _observe("soundEmittersStatus", self._on_sound_emitters_status)
 
         except Exception:
             pass
@@ -138,6 +145,22 @@ class WorldStateSyncService:
             season = payload.get("season")
             if season:
                 self._state["season"] = str(season)
+                self._dispatch()
+        except Exception:
+            pass
+
+    def _on_sound_emitters_status(self, event) -> None:
+        try:
+            from younite.messaging_core_extension.message_utils import (
+                normalize_event_payload,
+            )
+
+            payload = normalize_event_payload(
+                getattr(event, "payload", None) or {}
+            )
+            emitters = payload.get("emitters")
+            if isinstance(emitters, list):
+                self._state["soundEmitters"] = emitters
                 self._dispatch()
         except Exception:
             pass

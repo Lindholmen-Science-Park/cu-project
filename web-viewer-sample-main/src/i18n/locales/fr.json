@@ -327,6 +327,15 @@
       "chapter_highlights": "Points forts"
     }
   },
+  "spatialSound": {
+    "label": "SON SPATIAL",
+    "onboarding": {
+      "title": "Comment ça marche ?",
+      "description": "Vous pouvez faire pivoter et/ou cliquer-glisser sur votre écran (haut/bas et gauche/droite) pour profiter du spectacle en vue 360°.",
+      "descriptionDesktop": "Cliquez et faites glisser sur votre écran (haut/bas et gauche/droite) pour profiter du spectacle en vue 360°.",
+      "startButton": "Démarrer l'expérience maintenant"
+    }
+  },
   "avatar": {
     "backToSearch": "Retour à la recherche",
     "back": "Retour",

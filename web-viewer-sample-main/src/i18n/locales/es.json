@@ -327,6 +327,15 @@
       "chapter_highlights": "Destacados"
     }
   },
+  "spatialSound": {
+    "label": "SONIDO ESPACIAL",
+    "onboarding": {
+      "title": "¿Cómo funciona?",
+      "description": "Puedes rotar y/o hacer clic y arrastrar en tu pantalla (arriba/abajo e izquierda/derecha) para ver el espectáculo con una vista de 360°.",
+      "descriptionDesktop": "Haz clic y arrastra en tu pantalla (arriba/abajo e izquierda/derecha) para ver el espectáculo con una vista de 360°.",
+      "startButton": "Iniciar la experiencia ahora"
+    }
+  },
   "avatar": {
     "backToSearch": "Volver a la búsqueda",
     "back": "Atrás",

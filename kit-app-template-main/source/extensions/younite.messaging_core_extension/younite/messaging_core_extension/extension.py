@@ -99,6 +99,12 @@ class MessagingCoreExtension(omni.ext.IExt):
             "stadiumLodResponse",
             # World state sync (full snapshot on connect + incremental on change)
             "worldStateSync",
+            # Ambient sound emitters (published by sound_emitter_extension,
+            # folded into worldStateSync via WorldStateSyncService).
+            "soundEmittersStatus",
+            # Player pose for 3D ambient audio (position + forward/up),
+            # throttled and gated on the emitter list being non-empty.
+            "playerPose",
             # Seat directions (bird-eye seat navigation flow)
             "seatDirectionsResolved",
             # Seat teleport preflight from bird-eye (validate before fade)

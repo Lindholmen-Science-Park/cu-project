@@ -15,6 +15,7 @@ import LoadingOverlay from './components/LoadingOverlay';
 import PlacementButtons from './components/PlacementButtons';
 
 import { useCustomEventHandler } from './hooks/useCustomEventHandler';
+import { useAmbientSoundEngine } from './hooks/useAmbientSoundEngine';
 import {
     StreamProvider, useStream,
     EnvironmentProvider, useEnvironment,
@@ -108,6 +109,8 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
     const appUI = useAppUI();
 
     const viewTransitionCtrl = useViewTransitionController();
+
+    useAmbientSoundEngine();
 
     useEffect(() => {
         registerViewTransitionBegin(viewTransitionCtrl.begin);

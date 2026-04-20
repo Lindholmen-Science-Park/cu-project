@@ -6,6 +6,7 @@ import { requestOrientationPermission, useDeviceOrientation, isDeviceOrientation
 import PanelCloseButton from '../../../cu/controls/PanelCloseButton';
 import closedCaptioningSvg from '../../../cu/figma-export-icons/ClosedCaptioning.svg';
 import headphonesSvg from '../../../cu/figma-export-icons/headphones.svg';
+import { useAmbisonicPlayer } from './useAmbisonicPlayer';
 import './SpatialSoundOverlay.css';
 
 const nucleusSoundModules: Record<string, string> = {};
@@ -29,7 +30,6 @@ function formatTime(seconds: number): string {
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-const DEG_TO_RAD = Math.PI / 180;
 const KIT_SENSITIVITY = 0.15;
 
 const Phone360Icon: React.FC = () => (
@@ -53,106 +53,36 @@ const SpatialSoundOverlayInner: React.FC = () => {
     const { t } = useTranslation();
     const ctrl = useControl();
     const entry = ctrl.spatialSoundEntry!;
-    const audioRef = useRef<HTMLAudioElement>(null);
     const seekBarRef = useRef<HTMLDivElement>(null);
 
     const resolvedSource = resolveSoundSource(entry.soundUrl);
 
     const [phase, setPhase] = useState<'onboarding' | 'player'>('onboarding');
-    const [isPlaying, setIsPlaying] = useState(false);
-    const [currentTime, setCurrentTime] = useState(0);
-    const [duration, setDuration] = useState(0);
-    const [isSeeking, setIsSeeking] = useState(false);
 
-    // --- Spatial audio (Web Audio API) ---
-    const audioCtxRef = useRef<AudioContext | null>(null);
+    const player = useAmbisonicPlayer();
+    const { load, play, pause, seek, setRotation, isPlaying, currentTime, duration } = player;
+
     const listenerYawRef = useRef(0);
     const listenerPitchRef = useRef(0);
+
+    // Load the sound file when the overlay opens / source changes.
+    useEffect(() => {
+        load(resolvedSource).catch((err) => {
+            console.warn('[SpatialSoundOverlay] load failed:', err);
+        });
+    }, [resolvedSource, load]);
 
     const updateListenerOrientation = useCallback((dYaw: number, dPitch: number) => {
         listenerYawRef.current += dYaw;
         listenerPitchRef.current = Math.max(-89, Math.min(89, listenerPitchRef.current + dPitch));
+        setRotation(listenerYawRef.current, listenerPitchRef.current);
+    }, [setRotation]);
 
-        const ctx = audioCtxRef.current;
-        if (!ctx) return;
-
-        const yawRad = listenerYawRef.current * DEG_TO_RAD;
-        const pitchRad = listenerPitchRef.current * DEG_TO_RAD;
-        const cosPitch = Math.cos(pitchRad);
-        const listener = ctx.listener;
-
-        if (listener.forwardX !== undefined) {
-            listener.forwardX.value = -Math.sin(yawRad) * cosPitch;
-            listener.forwardY.value = Math.sin(pitchRad);
-            listener.forwardZ.value = -Math.cos(yawRad) * cosPitch;
-        } else {
-            // Fallback for older browsers
-            (listener as any).setOrientation(
-                -Math.sin(yawRad) * cosPitch,
-                Math.sin(pitchRad),
-                -Math.cos(yawRad) * cosPitch,
-                0, 1, 0,
-            );
-        }
-    }, []);
-
-    const setupSpatialAudio = useCallback(async () => {
-        const audio = audioRef.current;
-        if (!audio || audioCtxRef.current) return;
-
-        const ctx = new AudioContext();
-        if (ctx.state === 'suspended') await ctx.resume();
-        audioCtxRef.current = ctx;
-
-        const source = ctx.createMediaElementSource(audio);
-
-        const panner = ctx.createPanner();
-        panner.panningModel = 'HRTF';
-        panner.distanceModel = 'inverse';
-        panner.refDistance = 1;
-        panner.maxDistance = 100;
-        panner.rolloffFactor = 0;
-        panner.coneInnerAngle = 360;
-        panner.coneOuterAngle = 360;
-        panner.positionX.value = 0;
-        panner.positionY.value = 0;
-        panner.positionZ.value = -1;
-
-        source.connect(panner);
-        panner.connect(ctx.destination);
-
-        const listener = ctx.listener;
-        if (listener.positionX !== undefined) {
-            listener.positionX.value = 0;
-            listener.positionY.value = 0;
-            listener.positionZ.value = 0;
-            listener.forwardX.value = 0;
-            listener.forwardY.value = 0;
-            listener.forwardZ.value = -1;
-            listener.upX.value = 0;
-            listener.upY.value = 1;
-            listener.upZ.value = 0;
-        } else {
-            (listener as any).setPosition(0, 0, 0);
-            (listener as any).setOrientation(0, 0, -1, 0, 1, 0);
-        }
-
-        listenerYawRef.current = 0;
-        listenerPitchRef.current = 0;
-    }, []);
-
-    useEffect(() => {
-        return () => {
-            audioCtxRef.current?.close().catch(() => {});
-            audioCtxRef.current = null;
-        };
-    }, []);
-
-    // --- Device orientation → Kit camera + spatial audio ---
+    // Device orientation drives listener rotation once the player phase is active
     const orientationSupported = isDeviceOrientationSupported();
     useDeviceOrientation(phase === 'player' && isPlaying, updateListenerOrientation);
 
-    // --- Drag-to-look → Kit camera + spatial audio ---
+    // Drag-to-look -> Kit camera + spatial audio listener
     const dragActive = useRef(false);
     const lastPointer = useRef({ x: 0, y: 0 });
 
@@ -179,26 +109,33 @@ const SpatialSoundOverlayInner: React.FC = () => {
         dragActive.current = false;
     }, []);
 
-    // --- Movement disabled while overlay is open ---
+    // Movement is disabled while the overlay is open
     useEffect(() => {
         sendMessage('movementInputControl', { enabled: false });
         return () => { sendMessage('movementInputControl', { enabled: true }); };
     }, []);
 
     const handleClose = useCallback(() => {
+        pause();
         ctrl.setSpatialSoundOpen(false);
         ctrl.setSpatialSoundEntry(null);
-    }, [ctrl]);
+    }, [ctrl, pause]);
+
+    const togglePlayPause = useCallback(() => {
+        if (isPlaying) {
+            pause();
+        } else {
+            void play();
+        }
+    }, [isPlaying, pause, play]);
 
     const handleStartExperience = useCallback(async () => {
         if (orientationSupported) {
             await requestOrientationPermission();
         }
-        await setupSpatialAudio();
         setPhase('player');
-        const audio = audioRef.current;
-        if (audio) audio.play().catch(() => {});
-    }, [orientationSupported, setupSpatialAudio]);
+        await play();
+    }, [orientationSupported, play]);
 
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
@@ -212,49 +149,19 @@ const SpatialSoundOverlayInner: React.FC = () => {
         return () => window.removeEventListener('keydown', handleKeyDown);
     });
 
-    const togglePlayPause = useCallback(() => {
-        const audio = audioRef.current;
-        if (!audio) return;
-        if (audio.paused) {
-            audioCtxRef.current?.resume();
-            audio.play().catch(() => {});
-        } else {
-            audio.pause();
-        }
-    }, []);
-
-    const handleTimeUpdate = useCallback(() => {
-        if (isSeeking) return;
-        const audio = audioRef.current;
-        if (audio) setCurrentTime(audio.currentTime);
-    }, [isSeeking]);
-
-    const handleLoadedMetadata = useCallback(() => {
-        const audio = audioRef.current;
-        if (audio) setDuration(audio.duration);
-    }, []);
-
-    const handleAudioEnded = useCallback(() => {
-        setIsPlaying(false);
-    }, []);
-
     const handleSeekBarInteraction = useCallback((clientX: number) => {
         const bar = seekBarRef.current;
-        const audio = audioRef.current;
-        if (!bar || !audio || !duration) return;
+        if (!bar || !duration) return;
         const rect = bar.getBoundingClientRect();
         const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
         const time = ratio * duration;
-        audio.currentTime = time;
-        setCurrentTime(time);
-    }, [duration]);
+        seek(time);
+    }, [duration, seek]);
 
     const handleSeekPointerDown = useCallback((e: React.PointerEvent) => {
-        setIsSeeking(true);
         handleSeekBarInteraction(e.clientX);
         const onMove = (ev: PointerEvent) => handleSeekBarInteraction(ev.clientX);
         const onUp = () => {
-            setIsSeeking(false);
             window.removeEventListener('pointermove', onMove);
             window.removeEventListener('pointerup', onUp);
         };
@@ -266,18 +173,6 @@ const SpatialSoundOverlayInner: React.FC = () => {
 
     return (
         <div className="ssp-overlay">
-            <audio
-                ref={audioRef}
-                src={resolvedSource}
-                crossOrigin="anonymous"
-                onPlay={() => setIsPlaying(true)}
-                onPause={() => setIsPlaying(false)}
-                onEnded={handleAudioEnded}
-                onTimeUpdate={handleTimeUpdate}
-                onLoadedMetadata={handleLoadedMetadata}
-                preload="metadata"
-            />
-
             {/* Top bar with close */}
             <div className="ssp-top-bar">
                 <div className="ssp-top-bar-right">
@@ -294,7 +189,7 @@ const SpatialSoundOverlayInner: React.FC = () => {
                 <h1 className="ssp-title">{entry.soundTitle || t(entry.title)}</h1>
             </div>
 
-            {/* Center area — onboarding card or player visualization */}
+            {/* Center area - onboarding card or player visualization */}
             <div
                 className={`ssp-visualization${phase === 'player' ? ' ssp-visualization--draggable' : ''}`}
                 onPointerDown={handleVisDragDown}
@@ -330,9 +225,8 @@ const SpatialSoundOverlayInner: React.FC = () => {
                 )}
             </div>
 
-            {/* Bottom controls — hidden during onboarding */}
+            {/* Bottom controls - hidden during onboarding */}
             {phase === 'player' && <div className="ssp-controls" onClick={(e) => e.stopPropagation()}>
-                {/* Seek bar */}
                 <div className="ssp-seek-row">
                     <div className="ssp-seek-dot-left" aria-hidden />
                     <div
@@ -357,7 +251,6 @@ const SpatialSoundOverlayInner: React.FC = () => {
                     <span className="ssp-time">{formatTime(duration)}</span>
                 </div>
 
-                {/* Transport buttons */}
                 <div className="ssp-transport">
                     <button
                         type="button"
