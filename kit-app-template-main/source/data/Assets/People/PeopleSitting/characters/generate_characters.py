@@ -1,4 +1,24 @@
-"""Generate individual sitting character wrapper .usda files from Props + Animations."""
+"""Generate sitting character wrapper .usda files.
+
+Each wrapper now points at a **pre-baked** mesh asset (produced by
+`bake_skinning.py`) rather than composing the live UsdSkel rig + animation
+at runtime. The baked file is a plain Xform/Mesh with time-sampled
+`points`/`normals`/`extent` — no Skeleton, no SkelBindingAPI — so it can
+safely be marked `instanceable = true`.
+
+That's the whole point of the bake: UsdSkel skinning does not survive
+scene-graph instance boundaries in Omniverse RTX (every copy renders in
+T-pose, see prior debugging history), but a regular animated Mesh does.
+Hydra now uploads each character variant's geometry once and shares it
+across all ~11.5k seats.
+
+Wrapper shape:
+
+    def Xform "Character" (
+        instanceable = true
+        prepend references = @../baked/char_NN_*_baked.usdc@
+    ) {}
+"""
 import os
 
 CHARACTERS = [
@@ -49,16 +69,12 @@ CHARACTERS = [
     },
 ]
 
-PROPS_DIR = "../../Props"
-ANIMS_DIR = "../../Animations"
+BAKED_DIR = "../baked"
 
 
-def generate_wrapper(char_data):
-    prop_ref = char_data["prop_ref"]
-    anim_ref = char_data["anim_ref"]
-    skel_name = char_data["skel_name"]
-    anim_prim = anim_ref.replace(".usd", "")
-
+def generate_wrapper(index, char_data):
+    short = char_data["skel_name"].replace("SK_", "")
+    baked_file = f"char_{index:02d}_{short}_baked.usdc"
     return (
         f"#usda 1.0\n"
         f"(\n"
@@ -66,38 +82,24 @@ def generate_wrapper(char_data):
         f")\n"
         f"\n"
         f'def Xform "Character" (\n'
-        f"    prepend references = [\n"
-        f"        @{PROPS_DIR}/{prop_ref}@,\n"
-        f"        @{ANIMS_DIR}/{anim_ref}@\n"
-        f"    ]\n"
+        f"    instanceable = true\n"
+        f"    prepend references = @{BAKED_DIR}/{baked_file}@\n"
         f")\n"
         f"{{\n"
-        f'    over "{skel_name}" (\n'
-        f'        prepend apiSchemas = ["SkelBindingAPI"]\n'
-        f"    )\n"
-        f"    {{\n"
-        f"        rel skel:animationSource = </Character/{anim_prim}>\n"
-        f"    }}\n"
         f"}}\n"
     )
 
 
 def main():
     script_dir = os.path.dirname(os.path.abspath(__file__))
-    count = 0
-    for i, char in enumerate(CHARACTERS):
-        skel = char["skel_name"]
-        short = skel.replace("SK_", "")
-        anim_id = char["anim_ref"].replace("Draken_ani_", "").replace("_AnimSequence.usd", "")
-        filename = f"char_{i + 1:02d}_{short}.usda"
+    for i, char in enumerate(CHARACTERS, start=1):
+        short = char["skel_name"].replace("SK_", "")
+        filename = f"char_{i:02d}_{short}.usda"
         filepath = os.path.join(script_dir, filename)
-        content = generate_wrapper(char)
         with open(filepath, "w", encoding="utf-8") as f:
-            f.write(content)
-        count += 1
+            f.write(generate_wrapper(i, char))
         print(f"  Created {filename}")
-
-    print(f"\nGenerated {count} character files in {script_dir}")
+    print(f"\nGenerated {len(CHARACTERS)} character files in {script_dir}")
 
 
 if __name__ == "__main__":

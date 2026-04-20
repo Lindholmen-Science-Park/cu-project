@@ -30,6 +30,8 @@ export function useSeatNavigation(
     const [seatRouteDisplayLabel, setSeatRouteDisplayLabel] = useState<string | null>(null);
     const [seatingLayout, setSeatingLayout] = useState<string | null>(null);
     const [availableSeatingLayouts, setAvailableSeatingLayouts] = useState<string[]>([]);
+    const [seatedCrowdLayout, setSeatedCrowdLayout] = useState<string | null>(null);
+    const [availableSeatedCrowdLayouts, setAvailableSeatedCrowdLayouts] = useState<string[]>([]);
     const [seatWidgetOpen, setSeatWidgetOpen] = useState(false);
 
     /**
@@ -173,6 +175,11 @@ export function useSeatNavigation(
         console.log(`Seating layout change request sent: ${variant}`);
     }, []);
 
+    const handleSeatedCrowdLayoutChange = useCallback((variant: string) => {
+        try { sendMessage('seatedCrowdLayoutChange', { variant }); } catch {}
+        console.log(`Seated crowd density change request sent: ${variant}`);
+    }, []);
+
     return {
         activeSeatRouteId, setActiveSeatRouteId,
         movingToSeatId, setMovingToSeatId,
@@ -183,6 +190,8 @@ export function useSeatNavigation(
         clearSeatRouteSwapState,
         seatingLayout, setSeatingLayout,
         availableSeatingLayouts, setAvailableSeatingLayouts,
+        seatedCrowdLayout, setSeatedCrowdLayout,
+        availableSeatedCrowdLayouts, setAvailableSeatedCrowdLayouts,
         seatWidgetOpen, setSeatWidgetOpen,
         handleSeatNavigate,
         handleSeatMoveStart,
@@ -191,5 +200,6 @@ export function useSeatNavigation(
         handleSeatTeleport,
         handleRefreshSeatRouteMeasure,
         handleSeatingLayoutChange,
+        handleSeatedCrowdLayoutChange,
     };
 }

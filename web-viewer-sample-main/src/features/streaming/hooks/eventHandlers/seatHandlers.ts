@@ -112,4 +112,17 @@ export function handleSeatEvents(event: any, s: EventStateSetters): void {
         }
         return;
     }
+
+    if (event.event_type === 'seatedCrowdLayoutChanged') {
+        if (event.payload?.success) {
+            s.setSeatedCrowdLayout(event.payload.variant);
+            if (Array.isArray(event.payload.variants) && event.payload.variants.length > 0) {
+                s.setAvailableSeatedCrowdLayouts(event.payload.variants);
+            }
+            console.log(`Seated crowd density switched to: ${event.payload.variant}`);
+        } else {
+            console.warn(`Seated crowd density switch failed: ${event.payload?.error}`);
+        }
+        return;
+    }
 }

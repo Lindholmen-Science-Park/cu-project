@@ -72,6 +72,8 @@ class MessagingCoreExtension(omni.ext.IExt):
             "cameraDataCalcStatus",
             # People layer toggle
             "peopleToggleStatus",
+            # Seated crowd density variant (none / sparse / medium / dense / full)
+            "seatedCrowdLayoutChanged",
             # Light culling toggle
             "lightCullingToggleStatus",
             # Tile management toggle

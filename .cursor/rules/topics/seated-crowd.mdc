@@ -1,0 +1,148 @@
+---
+description: Static seated crowd in the stadium — UsdGeomPointInstancer of ~11.5k frozen-pose characters bound to the seat instancer, crowd density VariantSet (none/sparse/medium/dense/full), runtime extension wiring, NavMesh exclusion, and the GeomSubset / instanceable wrapper pitfall. Read when changing seated-people placement, density variants, prototypes, or the crowd toggle UI/event flow.
+---
+
+# Seated Crowd
+
+The stadium is populated by ~11.5k static (frozen-pose) sitting characters placed on every non-wheelchair / non-companion seat. They are authored as a **single `UsdGeomPointInstancer`**, not as per-seat scene-graph instances, so the file is small (~1 MB), Hydra renders the whole crowd in 9 instanced draw calls (one per prototype), and density swaps are O(1) in USD ops.
+
+## File map
+
+| File | Role |
+|------|------|
+| `Assets/People/PeopleSitting/generate_seated_pointinstancer.py` | Generator. Reads the seat instancer, applies offsets, emits the USD. |
+| `Assets/People/PeopleSitting/baked/char_NN_*_baked.usdc` | Frozen-pose baked meshes (the actual prototype geometry). |
+| `Assets/People/PeopleSitting/characters/char_NN_*.usda` | `instanceable=true` wrappers around the baked meshes. **Used by `interactions_extension` for single drop-in characters — NOT by the crowd.** See pitfall below. |
+| `Instances/seated_people.usda` | Generator output. Single PointInstancer with `crowd_density` VariantSet. |
+| `scenes/sublayers/seated_people_layer.usda` | Sublayer mounting the payload at `/World/Skandinavium/seated_people` with the scene's mm/Z-up → cm/Y-up transform stack and `NavMeshExcludeAPI`. |
+| `scenes/main_scene.usda` | Lists `seated_people_layer.usda` in `subLayers`. |
+| `Assets/Seats/seats_instanced.usda` | **Source of truth for seat positions.** The generator opens this file, switches the `seating` variant (default `all_seats`), and reads the PointInstancer's `positions` + `seatId` primvar. |
+| `Assets/Seats/Tools/seat_pivot_offset.py` | Provides `pivot_offset_dxy(rotation_deg, distance_mm)` — the rotated 2D offset used to push characters forward to the seat's backrest. |
+| `Assets/Seats/Data/extracted_seats_with_rows.json` | Per-seat metadata. Generator uses `tier` (to filter) and `rotation` (for orientation + backrest offset direction). |
+| `extensions/younite.people_toggle_extension/` | Runtime extension that flips the `crowd_density` VariantSet. |
+| `web-viewer-sample-main/src/features/dev/controls/submenus/SceneSubmenu.tsx` | Dev-side UI: per-variant density picker (none / sparse / medium / dense / full). |
+| `web-viewer-sample-main/src/features/cu/controls/PeoplePanel.tsx` and `World3dSettings.tsx` | CU "Display crowd" toggle. Both share the same `useControl()` state (`peopleVisible` + `handlePeopleToggle`) so they always reflect the same on/off state. |
+| `web-viewer-sample-main/src/features/streaming/hooks/useControlHandlers.ts` | Owns the master `handlePeopleToggle`. Dispatches **both** `peopleToggle` (animated `/World/test_people`) **and** `seatedCrowdLayoutChange` (seated crowd) so the single CU toggle drives both crowds. |
+
+## USD output structure
+
+```
+/SeatedPeople                              (Xform, defaultPrim, crowd_density VS)
+   /PeopleInstancer                        (UsdGeomPointInstancer)
+       positions      = [...]              (one Vec3f per character)
+       orientations   = [...]              (Quath, derived from seat rotation_deg)
+       scales         = [...]              (uniform 10.0 — cm props → mm seat space)
+       protoIndices   = [...]              (deterministic md5(seatId) % 9)
+       ids            = [...]              (stable Int64 — survives recomposition)
+       prototypes     = [/.../char_01 .. /.../char_09]
+       invisibleIds   = [...]              (set inside each crowd_density variant)
+   /PeopleInstancer/Prototypes
+       /char_01 .. /char_09                (Xforms, each `references = baked/char_NN_*.usdc`)
+```
+
+The `crowd_density` VariantSet is authored on `/SeatedPeople` (the root, not on the inner instancer) so the runtime extension finds it on the composed `/World/Skandinavium/seated_people` prim. Each variant only writes to `PeopleInstancer.invisibleIds` — positions/orientations/protoIndices/prototypes are shared across all variants.
+
+## Density variants
+
+Defined in the generator's `DENSITY_VARIANTS` list. Computed via a single seeded shuffle (`DENSITY_SHUFFLE_SEED = 4242`) with strict-subset semantics: every visible character at `sparse` is also visible at `medium`, etc.
+
+| Variant | Visible | Hidden |
+|---------|---------|--------|
+| `none` | 0% | 100% |
+| `sparse` | 60% | 40% |
+| `medium` | 75% | 25% |
+| `dense` | 90% | 10% |
+| `full` | 100% | 0% |
+
+**Authored default = `none`** (crowd is invisible on stage open — saves load-time geometry instantiation, and the dev UI can opt in via the Crowd Density picker). The runtime extension does not force a selection on stage open; it just respects whatever the file ships with. The extension's `SEATED_CROWD_DEFAULT_VARIANT` constant (`"dense"` = 90%) is the conceptual "what to enable to" target — currently only used as a fallback in the response payload if the variant set ever fails to resolve a current selection. If you add a single "show crowd" toggle button later, point it at this constant.
+
+## Placement constants
+
+All in mm (the seat instancer's authoring space), defined at the top of `generate_seated_pointinstancer.py`:
+
+| Constant | Current | Meaning |
+|----------|---------|---------|
+| `Z_OFFSET` | `-450.0` | Vertical drop so baked hips rest on the seat cushion. |
+| `BACKREST_OFFSET_MM` | `+160.0` | Forward shift along the seat's facing axis (positive = toward the front of the chair) so the character's spine aligns with the backrest. Applied as a rotated 2D offset via `pivot_offset_dxy(rot_deg, BACKREST_OFFSET_MM)`. |
+| `PROTO_SCALE` | `10.0` | The prototypes are authored in cm but the seat instancer is in mm; this brings them into the same space. |
+| `EXCLUDED_TIERS` | `{"wheelchair", "companion"}` | Seats whose `tier` is in this set get no character. |
+
+Adjusting any of these = regenerate (`python generate_seated_pointinstancer.py`).
+
+## Critical pitfall: prototypes must reference the baked `.usdc` directly
+
+**Do not** point the generator's `PROTOTYPES` list at the `characters/char_NN_*.usda` wrappers — only at `baked/char_NN_*_baked.usdc`.
+
+The wrappers set `instanceable = true` on the Character Xform. That's exactly what you want for **scene-graph instancing** (one Xform per character), and it is what the `interactions_extension` uses when it drops a single drop-in character into the world. But under a `UsdGeomPointInstancer` prototype it is the wrong thing: Hydra's Fabric scene delegate cannot resolve `GeomSubset` prims through an `instanceable` subtree under a PointInstancer prototype. The symptoms are unmistakable:
+
+- Console flooded with `[Error] [usdrt.hydra.fabric_scene_delegate.plugin] GeomSubset prim does not exist: /.../PeopleInstancer/Prototypes/char_NN/.../Mesh/subset_N` (one per character × per material × per recomposition).
+- Material bindings drop on every character → flat magenta/red fallback colour for the entire crowd.
+- The collapse only becomes visible after Hydra recomposes, which means it can take a `crowd_density` flip (or an LOD switch, or any other VariantSet change) before the user sees it.
+
+Bypassing the wrapper avoids the issue and saves a level of indirection. The baked `.usdc` files contain the same geometry + materials with `instanceable = false` (default), and PointInstancer is already doing the instancing for us.
+
+## Runtime extension — `younite.people_toggle_extension`
+
+**Path constants** (top of `extension.py`):
+
+```python
+SEATED_CROWD_PRIM_PATH = "/World/Skandinavium/seated_people"
+SEATED_CROWD_VARIANT_SET = "crowd_density"
+SEATED_CROWD_DEFAULT_VARIANT = "full"
+```
+
+**Event wiring** (Events 2.0):
+
+| Event | Direction | Payload | Behaviour |
+|-------|-----------|---------|-----------|
+| `seatedCrowdLayoutChange` | web → Kit | `{ variant: "none" \| "sparse" \| "medium" \| "dense" \| "full" }` (or `layout`; empty = query current) | Looks up the `crowd_density` VariantSet on `SEATED_CROWD_PRIM_PATH`, validates the requested variant, and calls `vset.SetVariantSelection(...)`. |
+| `seatedCrowdLayoutChanged` | Kit → web | `{ variant, success, variants, error? }` | Always emitted — used by the UI to confirm or roll back. `error` ∈ `seated_crowd_not_found`, `unknown_variant`. |
+
+The `peopleToggle` / `peopleDensityUpdate` events on the same extension are **separate** — they control the animated `/World/test_people` and traffic crowd `/World/cctv1_crowd`, not the seated crowd.
+
+## NavMesh
+
+The sublayer applies `NavMeshExcludeAPI` to `def "seated_people"` so the character meshes do **not** participate in NavMesh baking. That means players can walk through seated characters (intentional — the crowd is decorative). If you ever need them to be obstacles, register a custom NavMeshAreaProvider rather than removing the exclude API (otherwise every NavMesh rebake spends seconds on 11k decorative meshes).
+
+## Sourcing positions from the seat instancer
+
+The generator opens `Assets/Seats/seats_instanced.usda`, finds `/World/SeatInstancer`, switches the `seating` variant (CLI `--variant`, default `all_seats`), and reads:
+
+- `instancer.GetPositionsAttr().Get()` — per-seat XY/Z in mm.
+- `PrimvarsAPI(instancer).GetPrimvar("seatId").Get()` — per-seat ID, used to look up `tier`/`rotation` in `extracted_seats_with_rows.json` and to deterministically pick a prototype.
+
+This means **composer-time XY/Z overrides on the seat instancer flow through to the crowd on next regen**. Rotations come from the JSON, so seat-only manual rotations (without a JSON edit) will not propagate — if you rotate a seat in Composer, also update its `rotation` in `extracted_seats_with_rows.json` before regenerating.
+
+## Web UI
+
+### CU — single "Display crowd" toggle
+
+`features/cu/controls/PeoplePanel.tsx` (Quick settings) and `features/cu/controls/World3dSettings.tsx` (Settings → 3D world) both render a single "Display crowd" toggle. They share state via `useControl()` → `peopleVisible` / `handlePeopleToggle`, so flipping one updates the other immediately. There is intentionally no per-variant picker in CU — production users get a binary on/off.
+
+The master `handlePeopleToggle` (in `features/streaming/hooks/useControlHandlers.ts`) dispatches **two** events on every flip:
+
+1. `peopleToggle` — toggles the animated `/World/test_people`.
+2. `seatedCrowdLayoutChange` with `variant: 'dense'` (ON) or `'none'` (OFF) — toggles the seated crowd.
+
+The "ON variant" is hard-coded as `dense` (90%) at the top of `useControlHandlers.ts` (`SEATED_CROWD_ON_VARIANT`). It mirrors the Kit-side `SEATED_CROWD_DEFAULT_VARIANT` constant. Change both together if the chosen "default populated" variant ever moves.
+
+### Dev — per-variant picker in `SceneSubmenu.tsx`
+
+The dev panel exposes the full density picker (one button per variant) labelled with friendly names from a local `CROWD_LABELS` map. Each button fires `seatedCrowdLayoutChange` directly via `handleSeatedCrowdLayoutChange` from `useSeatNavigation`. The active button is highlighted by comparing against `seatedCrowdLayout` (the authoritative state set by the `seatedCrowdLayoutChanged` response handler in `seatHandlers.ts`).
+
+### State / sync notes
+
+- The CU toggle's visual on/off is driven by `peopleVisible` (local to `useControl`), not by `seatedCrowdLayout`. That means: if a developer uses the dev picker to switch from `dense` to `medium`, the CU toggle still shows ON (correct), but if they switch to `none`, the CU toggle still shows ON (small desync — only matters when both UIs are open at once, which only happens to developers).
+- The dev picker IS driven by the authoritative backend state (`seatedCrowdLayout`), so flipping the CU toggle correctly highlights `dense` or `none` in the dev picker.
+- On scene load, `useStreamConnection.ts` sends an empty `seatedCrowdLayoutChange` to query the current variant; the response populates `availableSeatedCrowdLayouts` and `seatedCrowdLayout`.
+
+## When to regenerate
+
+Run `python generate_seated_pointinstancer.py` from the `Assets/People/PeopleSitting/` directory after:
+
+- Adding/removing seats in `extracted_seats_with_rows.json` (or changing tiers).
+- Editing the seat rotations in the JSON.
+- Changing `BACKREST_OFFSET_MM` / `Z_OFFSET` / `PROTO_SCALE` / `DENSITY_VARIANTS` in the generator.
+- Editing `seat_pivot_offset.py` (regen seats first, then this).
+- Manual composer-time edits to seat positions in `seats_instanced.usda`.
+- Adding/removing prototype characters (update `PROTOTYPES` list — IDs in `invisibleIds` stay stable across regens because `next_id` is just the running count, but density assignments will re-shuffle if the character count changes; the seed keeps it deterministic per character count).

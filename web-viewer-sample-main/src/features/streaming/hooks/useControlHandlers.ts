@@ -1,6 +1,14 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { sendMessage } from '../messaging';
 import { ControlMode } from '../types';
+
+// Seated-crowd density variants the master "Display crowd" toggle drives.
+// Mirrors the Kit-side `SEATED_CROWD_DEFAULT_VARIANT` constant in
+// `younite.people_toggle_extension/extension.py`. The authored default
+// in `Instances/seated_people.usda` is `none` (invisible on stage open),
+// so the toggle starts OFF and the user opts in.
+const SEATED_CROWD_ON_VARIANT = 'dense';
+const SEATED_CROWD_OFF_VARIANT = 'none';
 import { UiInteractionBoxesUpdate } from '../overlays/interactionBoxes/InteractionBoxesOverlay';
 import { AvatarChatConfig } from '../overlays/avatarChat/AvatarChatOverlay';
 import { VideoConfig } from '../overlays/videoPlayer/VideoPlayerOverlay';
@@ -165,6 +173,16 @@ export function useControlHandlers() {
         setPeopleVisible(newState);
         console.log(`Animated people ${newState ? 'visible' : 'hidden'}`);
         sendMessage('peopleToggle', { enabled: newState });
+        // Also drive the seated-crowd density variant so the CU "Display crowd"
+        // toggle controls both crowds (animated + seated). The seated crowd's
+        // authoritative state is owned by `useSeatNavigation.seatedCrowdLayout`
+        // and updated via the `seatedCrowdLayoutChanged` response handler in
+        // `seatHandlers.ts`, which keeps the dev-panel density picker in sync.
+        try {
+            sendMessage('seatedCrowdLayoutChange', {
+                variant: newState ? SEATED_CROWD_ON_VARIANT : SEATED_CROWD_OFF_VARIANT,
+            });
+        } catch {}
     }, [peopleVisible]);
 
     const handleNpcTestToggle = useCallback(() => {

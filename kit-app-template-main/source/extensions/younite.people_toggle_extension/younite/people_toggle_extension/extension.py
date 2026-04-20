@@ -3,6 +3,9 @@ import omni.ext
 
 PEOPLE_PRIM_PATH = "/World/test_people"
 TRAFFIC_PEOPLE_PRIM_PATH = "/World/cctv1_crowd"
+SEATED_CROWD_PRIM_PATH = "/World/Skandinavium/seated_people"
+SEATED_CROWD_VARIANT_SET = "crowd_density"
+SEATED_CROWD_DEFAULT_VARIANT = "dense"
 
 
 class PeopleToggleExtension(omni.ext.IExt):
@@ -38,20 +41,13 @@ class PeopleToggleExtension(omni.ext.IExt):
             import omni.usd
 
             ed = carb.eventdispatcher.get_eventdispatcher()
-            try:
-                kit_app.register_event_alias(
-                    carb.events.type_from_string("peopleToggle"),
-                    "peopleToggle",
-                )
-            except Exception:
-                pass
-            try:
-                kit_app.register_event_alias(
-                    carb.events.type_from_string("peopleDensityUpdate"),
-                    "peopleDensityUpdate",
-                )
-            except Exception:
-                pass
+            for _evt_name in ("peopleToggle", "peopleDensityUpdate", "seatedCrowdLayoutChange"):
+                try:
+                    kit_app.register_event_alias(
+                        carb.events.type_from_string(_evt_name), _evt_name,
+                    )
+                except Exception:
+                    pass
 
             from younite.payload_orchestrator_core_extension import show_hide, batch_show_hide, Priority
 
@@ -126,6 +122,57 @@ class PeopleToggleExtension(omni.ext.IExt):
                 max_density = float(payload.get("maxDensity", 15.0))
                 _set_traffic_density(density, max_density)
 
+            def _seated_crowd_variant_set():
+                """Returns (vset, available_variants_list) or (None, [])."""
+                try:
+                    stage = omni.usd.get_context().get_stage()
+                    if not stage:
+                        return None, []
+                    prim = stage.GetPrimAtPath(SEATED_CROWD_PRIM_PATH)
+                    if not prim or not prim.IsValid():
+                        return None, []
+                    vsets = prim.GetVariantSets()
+                    if SEATED_CROWD_VARIANT_SET not in vsets.GetNames():
+                        return None, []
+                    vset = vsets.GetVariantSet(SEATED_CROWD_VARIANT_SET)
+                    return vset, list(vset.GetVariantNames())
+                except Exception as e:
+                    print(f"[people_toggle] seated crowd variant lookup failed: {e}")
+                    return None, []
+
+            def _on_seated_crowd_layout_change(evt):
+                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                requested = str(payload.get("variant") or payload.get("layout") or "").strip()
+
+                vset, variants = _seated_crowd_variant_set()
+                if vset is None:
+                    dispatch_to_events2("seatedCrowdLayoutChanged", {
+                        "variant": "", "success": False, "variants": [],
+                        "error": "seated_crowd_not_found",
+                    })
+                    return
+
+                if not requested:
+                    current = vset.GetVariantSelection() or SEATED_CROWD_DEFAULT_VARIANT
+                    dispatch_to_events2("seatedCrowdLayoutChanged", {
+                        "variant": current, "success": True, "variants": variants,
+                    })
+                    return
+
+                if requested not in variants:
+                    dispatch_to_events2("seatedCrowdLayoutChanged", {
+                        "variant": requested, "success": False, "variants": variants,
+                        "error": "unknown_variant",
+                    })
+                    return
+
+                old = vset.GetVariantSelection()
+                vset.SetVariantSelection(requested)
+                print(f"[people_toggle] seated crowd density: '{old}' -> '{requested}'")
+                dispatch_to_events2("seatedCrowdLayoutChanged", {
+                    "variant": requested, "success": True, "variants": variants,
+                })
+
             self._subs.append(
                 ed.observe_event(
                     observer_name="younite.people_toggle_extension/peopleToggle",
@@ -139,6 +186,14 @@ class PeopleToggleExtension(omni.ext.IExt):
                     observer_name="younite.people_toggle_extension/peopleDensityUpdate",
                     event_name="peopleDensityUpdate",
                     on_event=_on_density,
+                    order=0,
+                )
+            )
+            self._subs.append(
+                ed.observe_event(
+                    observer_name="younite.people_toggle_extension/seatedCrowdLayoutChange",
+                    event_name="seatedCrowdLayoutChange",
+                    on_event=_on_seated_crowd_layout_change,
                     order=0,
                 )
             )

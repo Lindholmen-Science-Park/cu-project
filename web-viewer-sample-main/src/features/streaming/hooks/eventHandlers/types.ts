@@ -21,6 +21,8 @@ export interface EventStateSetters {
     clearSeatRouteSwapState: () => void;
     setSeatingLayout: React.Dispatch<React.SetStateAction<string | null>>;
     setAvailableSeatingLayouts: React.Dispatch<React.SetStateAction<string[]>>;
+    setSeatedCrowdLayout: React.Dispatch<React.SetStateAction<string | null>>;
+    setAvailableSeatedCrowdLayouts: React.Dispatch<React.SetStateAction<string[]>>;
     setCameraDataHeatmapActive: React.Dispatch<React.SetStateAction<boolean>>;
     setCameraDataTrackerActive: React.Dispatch<React.SetStateAction<boolean>>;
     setCameraDataStats: React.Dispatch<React.SetStateAction<CameraDataStats | null>>;

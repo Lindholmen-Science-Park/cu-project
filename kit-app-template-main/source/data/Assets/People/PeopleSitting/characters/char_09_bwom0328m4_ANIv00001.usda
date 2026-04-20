@@ -4,16 +4,8 @@
 )
 
 def Xform "Character" (
-    prepend references = [
-        @../../Props/SK_bwom0328m4_ANIv00001.usd@,
-        @../../Animations/Draken_ani_bwom0328m4_ANI_00011_AnimSequence.usd@
-    ]
+    instanceable = true
+    prepend references = @../baked/char_09_bwom0328m4_ANIv00001_baked.usdc@
 )
 {
-    over "SK_bwom0328m4_ANIv00001" (
-        prepend apiSchemas = ["SkelBindingAPI"]
-    )
-    {
-        rel skel:animationSource = </Character/Draken_ani_bwom0328m4_ANI_00011_AnimSequence>
-    }
 }
