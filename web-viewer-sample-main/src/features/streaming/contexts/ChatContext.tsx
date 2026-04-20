@@ -6,6 +6,8 @@ import { useInteractionActions } from '../hooks/useInteractionActions';
 import type { AvatarChatConfig, AvatarChatMessage } from '../overlays/avatarChat/AvatarChatOverlay';
 import { useControl } from './ControlContext';
 import { useStream } from './StreamContext';
+import { useSpatialSound } from './SpatialSoundContext';
+import { useVideo360 } from './Video360Context';
 
 const WELCOME_AVATAR_CHAT_BASE = {
     avatarId: 'red' as const,
@@ -40,6 +42,8 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     const { t } = useTranslation();
     const ctrl = useControl();
     const stream = useStream();
+    const spatialSound = useSpatialSound();
+    const video360 = useVideo360();
 
     const welcomeAvatarChatConfig = useMemo<AvatarChatConfig>(() => ({
         ...WELCOME_AVATAR_CHAT_BASE,
@@ -110,7 +114,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         interactionActions.register('spatialSound.open', (_interactableId: string, payload: any) => {
             if (!payload || !payload.iconId) return;
             const primName = String(payload.iconName || payload.iconId || '');
-            ctrl.setSpatialSoundEntry({
+            spatialSound.open({
                 id: String(payload.iconId),
                 iconId: String(payload.iconId),
                 title: String(payload.title || ''),
@@ -119,10 +123,27 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
                 captionsUrl: payload.captionsUrl ? String(payload.captionsUrl) : undefined,
                 primPath: payload.primPath || (primName ? `/World/${primName}` : undefined),
             });
-            ctrl.setSpatialSoundOpen(true);
         });
         return () => { interactionActions.unregister('spatialSound.open'); };
-    }, [interactionActions, ctrl.setSpatialSoundEntry, ctrl.setSpatialSoundOpen]);
+    }, [interactionActions, spatialSound.open]);
+
+    // Register video360.open interaction (3D click on a video_360_* Xform)
+    useEffect(() => {
+        interactionActions.register('video360.open', (_interactableId: string, payload: any) => {
+            if (!payload || !payload.iconId) return;
+            const primName = String(payload.iconName || payload.iconId || '');
+            video360.open({
+                id: String(payload.iconId),
+                iconId: String(payload.iconId),
+                title: String(payload.title || ''),
+                videoUrl: String(payload.videoUrl || ''),
+                videoTitle: String(payload.videoTitle || ''),
+                captionsUrl: payload.captionsUrl ? String(payload.captionsUrl) : undefined,
+                primPath: payload.primPath || (primName ? `/World/${primName}` : undefined),
+            });
+        });
+        return () => { interactionActions.unregister('video360.open'); };
+    }, [interactionActions, video360.open]);
 
     // Request video catalog from Kit on scene ready
     useEffect(() => {
@@ -163,8 +184,8 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
     // Hide/show icon prim and markers when spatial sound player opens/closes
     useEffect(() => {
-        if (!stream.streamReady || !ctrl.spatialSoundOpen) return;
-        const primPath = ctrl.spatialSoundEntry?.primPath;
+        if (!stream.streamReady || !spatialSound.isOpen) return;
+        const primPath = spatialSound.entry?.primPath;
         if (!primPath) return;
         sendMessage('avatarPrim.hide', { primPath });
         sendMessage('npcMarkers.hide', {});
@@ -172,7 +193,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
             sendMessage('avatarPrim.show', { primPath });
             sendMessage('npcMarkers.show', {});
         };
-    }, [ctrl.spatialSoundOpen, ctrl.spatialSoundEntry?.primPath, stream.streamReady]);
+    }, [spatialSound.isOpen, spatialSound.entry?.primPath, stream.streamReady]);
 
     // AI response tracking for search view
     const welcomeMessages = conversation.getMessages(welcomeAvatarChatConfig.avatarId);

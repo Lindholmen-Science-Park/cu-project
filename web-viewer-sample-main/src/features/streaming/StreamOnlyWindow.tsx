@@ -23,6 +23,8 @@ import {
     ControlProvider, useControl,
     ChatProvider, useChat,
     AppUIProvider, useAppUI,
+    SpatialSoundProvider,
+    Video360Provider,
 } from './contexts';
 import { useAppMode } from '../../context/AppModeContext';
 
@@ -79,11 +81,15 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         <EnvironmentProvider>
         <NavigationProvider>
         <ControlProvider>
+        <SpatialSoundProvider>
+        <Video360Provider>
         <ChatProvider>
         <AppUIProvider isViewer={isViewer}>
             <StreamOnlyWindowInner appProps={props} />
         </AppUIProvider>
         </ChatProvider>
+        </Video360Provider>
+        </SpatialSoundProvider>
         </ControlProvider>
         </NavigationProvider>
         </EnvironmentProvider>

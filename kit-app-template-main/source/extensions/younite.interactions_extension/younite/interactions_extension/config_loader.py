@@ -452,7 +452,13 @@ class ConfigLoader:
             ],
         }
 
-        action_name = "spatialSound.open" if icon_cfg.get("mediaType") == "spatialSound" else "videobook.open"
+        mt = icon_cfg.get("mediaType")
+        if mt == "spatialSound":
+            action_name = "spatialSound.open"
+        elif mt == "video360":
+            action_name = "video360.open"
+        else:
+            action_name = "videobook.open"
 
         click_payload = dict(icon_cfg)
         prim_path = usd_helpers.resolve_prim_path_from_config(pos_cfg)
@@ -552,6 +558,7 @@ class ConfigLoader:
                 "title": f"{i18n_base}.title",
                 "subtitle": f"{i18n_base}.subtitle",
                 "soundTitle": f"{i18n_base}.soundTitle",
+                "videoTitle": f"{i18n_base}.videoTitle",
             }
             captions_filename = captions_index.get(prefix)
             if captions_filename:

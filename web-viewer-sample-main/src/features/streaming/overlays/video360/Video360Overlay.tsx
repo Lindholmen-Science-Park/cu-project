@@ -1,0 +1,376 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useVideo360 } from '../../contexts';
+import { sendMessage } from '../../messaging';
+import {
+    requestOrientationPermission,
+    useDeviceOrientation,
+    isDeviceOrientationSupported,
+} from '../../hooks/useDeviceOrientation';
+import PanelCloseButton from '../../../cu/controls/PanelCloseButton';
+import closedCaptioningSvg from '../../../cu/figma-export-icons/ClosedCaptioning.svg';
+import { useVideoSphere } from './useVideoSphere';
+import './Video360Overlay.css';
+
+/**
+ * Resolve a 360° video filename to a Vite-bundled URL via the
+ * `@nucleus-videos` alias (configured in `vite.config.ts`). Filenames are
+ * authored in `interactions.json` (`videoUrl`) without a path; absolute URLs
+ * pass through untouched in case a future asset is hosted externally.
+ */
+const nucleusVideoModules: Record<string, string> = {};
+const rawNucleusVideos = import.meta.glob(
+    '@nucleus-videos/*.{mp4,webm,mov,vtt}',
+    { eager: true, import: 'default' },
+);
+for (const [path, url] of Object.entries(rawNucleusVideos)) {
+    const filename = path.split('/').pop();
+    if (filename) nucleusVideoModules[filename] = url as string;
+}
+
+function resolveVideoSource(source: string): string {
+    if (!source) return source;
+    if (source.startsWith('http://') || source.startsWith('https://')) return source;
+    return nucleusVideoModules[source] || source;
+}
+
+function formatTime(seconds: number): string {
+    const m = Math.floor(seconds / 60);
+    const s = Math.floor(seconds % 60);
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+/**
+ * Drag sensitivity converting CSS pixels to camera degrees. Calibrated to
+ * roughly match the Spatial Sound Overlay's listener rotation feel so users
+ * who switch between the two experiences don't have to relearn the gesture.
+ */
+const DRAG_SENSITIVITY = 0.15;
+
+/**
+ * How long the brief "360° VIDEO / <title>" overlay lingers on top of the
+ * playing sphere before fading out. The CSS opacity transition (~0.6s)
+ * runs after this hold completes, so the user sees: hold → fade → gone.
+ */
+const TITLE_OVERLAY_HOLD_MS = 3000;
+
+const Phone360Icon: React.FC = () => (
+    <svg className="v360-onboarding-phone-icon" width="120" height="148" viewBox="0 0 120 148" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
+        <rect x="30" y="8" width="60" height="104" rx="10" stroke="#351A84" strokeWidth="2.5" fill="rgba(53,26,132,0.06)" />
+        <rect x="48" y="14" width="24" height="3" rx="1.5" fill="#351A84" opacity="0.3" />
+        <circle cx="60" cy="56" r="20" stroke="#351A84" strokeWidth="2" fill="none" />
+        <ellipse cx="60" cy="56" rx="10" ry="20" stroke="#351A84" strokeWidth="1.2" fill="none" />
+        <line x1="40" y1="56" x2="80" y2="56" stroke="#351A84" strokeWidth="1.2" />
+        <path d="M44 45 Q60 42 76 45" stroke="#351A84" strokeWidth="0.8" fill="none" />
+        <path d="M44 67 Q60 70 76 67" stroke="#351A84" strokeWidth="0.8" fill="none" />
+        <text x="60" y="92" textAnchor="middle" fontSize="13" fontWeight="700" fontFamily="Lexend, sans-serif" fill="#351A84">360°</text>
+        <path d="M22 70 C12 54 14 34 28 22" stroke="#DCFF7D" strokeWidth="3" fill="none" strokeLinecap="round" />
+        <polygon points="25,18 33,22 27,28" fill="#DCFF7D" />
+        <path d="M98 42 C108 58 106 78 92 90" stroke="#DCFF7D" strokeWidth="3" fill="none" strokeLinecap="round" />
+        <polygon points="95,94 87,90 93,84" fill="#DCFF7D" />
+    </svg>
+);
+
+type Phase = 'onboarding' | 'player';
+
+const Video360OverlayInner: React.FC = () => {
+    const { t } = useTranslation();
+    const video360 = useVideo360();
+    const entry = video360.entry!;
+    const seekBarRef = useRef<HTMLDivElement>(null);
+    const sphereContainerRef = useRef<HTMLDivElement | null>(null);
+
+    const resolvedSource = resolveVideoSource(entry.videoUrl);
+    const resolvedCaptions = entry.captionsUrl ? resolveVideoSource(entry.captionsUrl) : undefined;
+
+    // Skip onboarding on subsequent opens within the same provider lifetime
+    // (== one streaming session). Tracked on the Video360Context so other
+    // components could read it too, and so it survives the overlay's own
+    // mount/unmount cycle (close → reopen) without leaking across sessions.
+    const [phase, setPhase] = useState<Phase>(() => (video360.hasOnboarded ? 'player' : 'onboarding'));
+    const [captionsVisible, setCaptionsVisible] = useState(true);
+    const [titleOverlayVisible, setTitleOverlayVisible] = useState(false);
+
+    const sphere = useVideoSphere();
+    const {
+        mount, load, play, pause, seek, addRotation,
+        isPlaying, isReady, currentTime, duration,
+        hasCaptions, activeCueText,
+    } = sphere;
+
+    // Preload the video as soon as the entry is set so the sphere host can
+    // render the moment we hit the player phase. `isReady` flips to true
+    // once metadata is available — the JSX below uses it to gate the
+    // sphere div so the Three.js VideoTexture binds against a video that
+    // already has frames (see `useVideoSphere` header for why this matters).
+    useEffect(() => {
+        load(resolvedSource, resolvedCaptions).catch((err) => {
+            console.warn('[Video360Overlay] load failed:', err);
+        });
+    }, [resolvedSource, resolvedCaptions, load]);
+
+    // Mount the Three.js scene the first frame the player phase is rendered.
+    const sphereHostRef = useCallback((node: HTMLDivElement | null) => {
+        sphereContainerRef.current = node;
+        if (node) mount(node);
+    }, [mount]);
+
+    // Device orientation drives the camera locally — Kit must not move while
+    // the overlay is open, hence `suppressKitDispatch: true`.
+    const orientationSupported = isDeviceOrientationSupported();
+    useDeviceOrientation(
+        phase === 'player',
+        (dYaw, dPitch) => addRotation(dYaw, dPitch),
+        { suppressKitDispatch: true },
+    );
+
+    // Drag-to-look on the sphere canvas — positive dx pans the camera right,
+    // matching the spatial-sound listener convention.
+    const dragActive = useRef(false);
+    const lastPointer = useRef({ x: 0, y: 0 });
+
+    const handleDragDown = useCallback((e: React.PointerEvent) => {
+        if (phase !== 'player' || e.button !== 0) return;
+        dragActive.current = true;
+        lastPointer.current = { x: e.clientX, y: e.clientY };
+        (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+    }, [phase]);
+
+    const handleDragMove = useCallback((e: React.PointerEvent) => {
+        if (!dragActive.current) return;
+        const dx = e.clientX - lastPointer.current.x;
+        const dy = e.clientY - lastPointer.current.y;
+        lastPointer.current = { x: e.clientX, y: e.clientY };
+        if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+            // Negate dx so dragging right rotates the world left (matches the
+            // standard "grab the world and pull it" feel).
+            addRotation(-dx * DRAG_SENSITIVITY, dy * DRAG_SENSITIVITY);
+        }
+    }, [addRotation]);
+
+    const handleDragUp = useCallback(() => {
+        dragActive.current = false;
+    }, []);
+
+    // Lock Kit-side movement & touch-look while the overlay is open. The
+    // Kit camera stays exactly where the user spawned it; the 360° sphere
+    // handles all rotation client-side.
+    useEffect(() => {
+        sendMessage('movementInputControl', { enabled: false });
+        return () => { sendMessage('movementInputControl', { enabled: true }); };
+    }, []);
+
+    const handleClose = useCallback(() => {
+        pause();
+        video360.close();
+    }, [video360, pause]);
+
+    const togglePlayPause = useCallback(() => {
+        if (isPlaying) pause();
+        else void play();
+    }, [isPlaying, pause, play]);
+
+    const handleStartExperience = useCallback(async () => {
+        if (orientationSupported) {
+            await requestOrientationPermission();
+        }
+        video360.markOnboarded();
+        setPhase('player');
+    }, [orientationSupported, video360]);
+
+    // Auto-play + show the brief title overlay once we have both `phase ===
+    // 'player'` AND the video is ready (metadata loaded). Gating on
+    // `isReady` covers the second-open case: when the overlay mounts
+    // straight into the player phase, we wait one extra render for `load`
+    // to resolve before constructing the Three.js scene, so the
+    // VideoTexture binds against a populated <video> and frames flow
+    // immediately. First open already had `load` complete during
+    // onboarding so this fires on the same render as the phase flip.
+    useEffect(() => {
+        if (phase !== 'player' || !isReady) return;
+        setTitleOverlayVisible(true);
+        void play();
+        const hideTimer = window.setTimeout(
+            () => setTitleOverlayVisible(false),
+            TITLE_OVERLAY_HOLD_MS,
+        );
+        return () => window.clearTimeout(hideTimer);
+    }, [phase, isReady, play]);
+
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') handleClose();
+            else if (phase === 'player' && (e.key === ' ' || e.key === 'k')) {
+                e.preventDefault();
+                togglePlayPause();
+            }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    });
+
+    const handleSeekBarInteraction = useCallback((clientX: number) => {
+        const bar = seekBarRef.current;
+        if (!bar || !duration) return;
+        const rect = bar.getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        seek(ratio * duration);
+    }, [duration, seek]);
+
+    const handleSeekPointerDown = useCallback((e: React.PointerEvent) => {
+        handleSeekBarInteraction(e.clientX);
+        const onMove = (ev: PointerEvent) => handleSeekBarInteraction(ev.clientX);
+        const onUp = () => {
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+    }, [handleSeekBarInteraction]);
+
+    const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
+    const titleText = t(entry.videoTitle) || t(entry.title);
+
+    return (
+        <div className={`v360-overlay v360-overlay--${phase}`}>
+            <div className="v360-top-bar">
+                <div className="v360-top-bar-right">
+                    <PanelCloseButton
+                        className="v360-close-btn"
+                        onClick={(e) => { e.stopPropagation(); handleClose(); }}
+                    />
+                </div>
+            </div>
+
+            <div className="v360-stage">
+                {phase === 'onboarding' && (
+                    <div className="v360-onboarding-card">
+                        <h2 className="v360-onboarding-title">{t('video360.onboarding.title')}</h2>
+                        <Phone360Icon />
+                        <p className="v360-onboarding-desc">
+                            {orientationSupported
+                                ? t('video360.onboarding.description')
+                                : t('video360.onboarding.descriptionDesktop')}
+                        </p>
+                        <button
+                            type="button"
+                            className="v360-onboarding-btn"
+                            onClick={handleStartExperience}
+                        >
+                            {t('video360.onboarding.startButton')}
+                        </button>
+                    </div>
+                )}
+
+                {phase === 'player' && (
+                    <>
+                        {/* Sphere host is gated on `isReady` — see useVideoSphere
+                            header for why we mustn't construct the Three.js scene
+                            against an unloaded <video>. While not ready (typically
+                            <1 frame on warm reopen, longer on cold start) we show
+                            a lightweight loading state. */}
+                        {isReady ? (
+                            <div
+                                ref={sphereHostRef}
+                                className="v360-sphere"
+                                onPointerDown={handleDragDown}
+                                onPointerMove={handleDragMove}
+                                onPointerUp={handleDragUp}
+                                onPointerCancel={handleDragUp}
+                            />
+                        ) : (
+                            <div className="v360-loading" role="status" aria-live="polite">
+                                <span className="v360-loading-spinner" aria-hidden="true" />
+                            </div>
+                        )}
+                        {/* Transient intro title — fades out after a few seconds.
+                            Always rendered while in player phase so the CSS opacity
+                            transition can fire when `titleOverlayVisible` flips. */}
+                        <div
+                            className={`v360-title-overlay${titleOverlayVisible ? '' : ' v360-title-overlay--hidden'}`}
+                            aria-hidden={!titleOverlayVisible}
+                        >
+                            <span className="v360-label">{t('video360.label')}</span>
+                            <h1 className="v360-title">{titleText}</h1>
+                        </div>
+                        {hasCaptions && captionsVisible && activeCueText && (
+                            <div className="v360-captions" role="status" aria-live="polite">
+                                {activeCueText.split('\n').map((line, i) => (
+                                    <span key={i} className="v360-caption-line">{line}</span>
+                                ))}
+                            </div>
+                        )}
+                    </>
+                )}
+            </div>
+
+            {phase === 'player' && (
+                <div className="v360-controls" onClick={(e) => e.stopPropagation()}>
+                    <div className="v360-seek-row">
+                        <div className="v360-seek-dot-left" aria-hidden />
+                        <div
+                            className="v360-seek-bar"
+                            ref={seekBarRef}
+                            onPointerDown={handleSeekPointerDown}
+                            role="slider"
+                            aria-valuemin={0}
+                            aria-valuemax={duration}
+                            aria-valuenow={currentTime}
+                            aria-label="Seek"
+                            tabIndex={0}
+                        >
+                            <div className="v360-seek-track" />
+                            <div className="v360-seek-fill" style={{ width: `${progress}%` }} />
+                            <div className="v360-seek-thumb" style={{ left: `${progress}%` }} />
+                        </div>
+                    </div>
+
+                    <div className="v360-time-row">
+                        <span className="v360-time">{formatTime(currentTime)}</span>
+                        <span className="v360-time">{formatTime(duration)}</span>
+                    </div>
+
+                    <div className="v360-transport">
+                        <button
+                            type="button"
+                            className="v360-ctrl-btn v360-ctrl-btn--lg"
+                            onClick={togglePlayPause}
+                            aria-label={isPlaying ? 'Pause' : 'Play'}
+                        >
+                            {isPlaying ? (
+                                <svg viewBox="0 0 24 24" width="30" height="30" fill="none" aria-hidden>
+                                    <rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor" />
+                                    <rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor" />
+                                </svg>
+                            ) : (
+                                <svg viewBox="0 0 24 24" width="30" height="30" fill="none" aria-hidden>
+                                    <polygon points="6,3 20,12 6,21" fill="currentColor" />
+                                </svg>
+                            )}
+                        </button>
+
+                        <button
+                            type="button"
+                            className={`v360-ctrl-btn v360-ctrl-btn--cc${captionsVisible && hasCaptions ? ' v360-ctrl-btn--active' : ''}${!hasCaptions ? ' v360-ctrl-btn--disabled' : ''}`}
+                            onClick={hasCaptions ? () => setCaptionsVisible((v) => !v) : undefined}
+                            aria-label={captionsVisible ? t('video360.hideCaptions') : t('video360.showCaptions')}
+                            aria-pressed={hasCaptions ? captionsVisible : undefined}
+                            title={t('video360.captions')}
+                            disabled={!hasCaptions}
+                        >
+                            <img src={closedCaptioningSvg} alt="" width="20" height="20" draggable={false} aria-hidden />
+                        </button>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+};
+
+const Video360Overlay: React.FC = () => {
+    const video360 = useVideo360();
+    if (!video360.isOpen || !video360.entry) return null;
+    return <Video360OverlayInner />;
+};
+
+export default Video360Overlay;

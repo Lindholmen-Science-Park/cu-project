@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAppUI, useControl, useStream } from '../../contexts';
+import { useAppUI, useControl, useStream, useSpatialSound, useVideo360 } from '../../contexts';
 import './IconBubbleOverlay.css';
 import type { NearestIconInfo } from '../../hooks/useControlHandlers';
 
@@ -20,15 +20,26 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
     const { t } = useTranslation();
     const appUI = useAppUI();
     const ctrl = useControl();
+    const spatialSound = useSpatialSound();
+    const video360 = useVideo360();
     const cfg = icon.iconConfig;
 
     const isSpatialSound = cfg.mediaType === 'spatialSound';
+    const isVideo360 = cfg.mediaType === 'video360';
     const spatialSoundTitle = isSpatialSound
         ? (t(cfg.soundTitle || '') || t(cfg.title || ''))
         : '';
-    const bubbleText = isSpatialSound
-        ? t('spatialSound.listenButton', { title: spatialSoundTitle })
-        : t(cfg.greeting || '');
+    const video360Title = isVideo360
+        ? (t(cfg.videoTitle || '') || t(cfg.title || ''))
+        : '';
+    let bubbleText: string;
+    if (isSpatialSound) {
+        bubbleText = t('spatialSound.listenButton', { title: spatialSoundTitle });
+    } else if (isVideo360) {
+        bubbleText = t('video360.watchButton', { title: video360Title });
+    } else {
+        bubbleText = t(cfg.greeting || '');
+    }
 
     /** Video book proximity bubble: two-line CTA + Group 163 icon (see `interactions.icon_ipad`). */
     const isIpadVideoBookBubble = String(cfg.iconId || '') === 'ipad' && cfg.mediaType !== 'spatialSound';
@@ -44,7 +55,7 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
 
     const handleClick = () => {
         if (cfg.mediaType === 'spatialSound') {
-            ctrl.setSpatialSoundEntry({
+            spatialSound.open({
                 id: String(cfg.iconId || ''),
                 iconId: String(cfg.iconId || ''),
                 title: String(cfg.title || ''),
@@ -53,7 +64,18 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
                 captionsUrl: cfg.captionsUrl ? String(cfg.captionsUrl) : undefined,
                 primPath: cfg.primPath || undefined,
             });
-            ctrl.setSpatialSoundOpen(true);
+            return;
+        }
+        if (cfg.mediaType === 'video360') {
+            video360.open({
+                id: String(cfg.iconId || ''),
+                iconId: String(cfg.iconId || ''),
+                title: String(cfg.title || ''),
+                videoUrl: String(cfg.videoUrl || ''),
+                videoTitle: String(cfg.videoTitle || ''),
+                captionsUrl: cfg.captionsUrl ? String(cfg.captionsUrl) : undefined,
+                primPath: cfg.primPath || undefined,
+            });
             return;
         }
         /* Open frosted chapter menu (`vbook-backdrop`) directly — no hero splash (3D ipad uses splash via `videobook.open`). */
@@ -102,13 +124,16 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
 const IconBubbleOverlay: React.FC = () => {
     const ctrl = useControl();
     const stream = useStream();
+    const spatialSound = useSpatialSound();
+    const video360 = useVideo360();
     if (
         ctrl.avatarChatOpen ||
         stream.sceneLoading ||
         ctrl.nearestNpc ||
         !ctrl.nearestIcon ||
         ctrl.videobookOpen ||
-        ctrl.spatialSoundOpen
+        spatialSound.isOpen ||
+        video360.isOpen
     ) {
         return null;
     }

@@ -5,20 +5,29 @@ globs: web-viewer-sample-main/src/features/**/*.tsx,web-viewer-sample-main/src/f
 
 # React Context Architecture
 
-All shared web-side state lives in **6 domain-specific React Contexts** under
-`web-viewer-sample-main/src/features/streaming/contexts/`.
+All shared web-side state lives in **8 domain-specific React Contexts** under
+`web-viewer-sample-main/src/features/streaming/contexts/`. Six broad-domain
+contexts cover most of the app; two narrow per-overlay contexts
+(`SpatialSoundContext`, `Video360Context`) own overlay-specific state
+(entry, open flag, per-session onboarding).
 
 ## Provider Hierarchy
 
 Providers are nested in `StreamOnlyWindow` in this order (outer → inner):
 
 ```
-StreamProvider          → stream connection, loading phases
-  EnvironmentProvider   → cameras, weather, sound, fog, sky
-    NavigationProvider  → navmesh, seats, exits, restrooms, routes, OSM
-      ControlProvider   → control mode, markers, incidents, USD edit, video
-        ChatProvider    → conversation store, AI chat, interaction actions
-          AppUIProvider → isViewer, onboarding, scenes, viewport, seat ceremony
+StreamProvider              → stream connection, loading phases
+  EnvironmentProvider       → cameras, weather, sound, fog, sky
+    NavigationProvider      → navmesh, seats, exits, restrooms, routes, OSM
+      ControlProvider       → control mode, markers, incidents, USD edit,
+                              video player + videobook
+        SpatialSoundProvider → spatial-sound overlay entry, isOpen,
+                              hasOnboarded (per session)
+          Video360Provider  → 360° video overlay entry, isOpen,
+                              hasOnboarded (per session)
+            ChatProvider    → conversation store, AI chat, interaction actions
+              AppUIProvider → isViewer, onboarding, scenes, viewport,
+                              seat ceremony
 ```
 
 Each provider **calls its hook internally** (e.g. `EnvironmentProvider` calls
@@ -26,6 +35,14 @@ Each provider **calls its hook internally** (e.g. `EnvironmentProvider` calls
 No props are needed on providers except `StreamProvider` (needs `userId`,
 `onStreamFailed`, `isViewer` from route props) and `AppUIProvider` (needs
 `isViewer`).
+
+`SpatialSoundProvider` and `Video360Provider` each own a single `useState`
+trio (`entry`, `hasOnboarded`, plus a memoised `isOpen` derived from
+`entry !== null`) — no internal handlers hook, no Kit wiring of their own.
+Kit events land in `ChatContext`'s interaction-action handlers, which call
+`useSpatialSound().open(entry)` / `useVideo360().open(entry)`. The two
+providers sit outside `ChatProvider` (so `ChatContext` can read them) and
+inside `ControlProvider`.
 
 ## Consuming State
 
@@ -38,6 +55,8 @@ const ctrl = useControl();
 const chat = useChat();
 const appUI = useAppUI();
 const stream = useStream();
+const spatialSound = useSpatialSound();
+const video360 = useVideo360();
 ```
 
 **Never pass context-available values as props.** Components read what they need
@@ -61,7 +80,7 @@ Each context file in `contexts/` exports three things:
 
 Barrel file: `contexts/index.ts` re-exports everything.
 
-## The 6 Contexts
+## The 8 Contexts
 
 ### `StreamContext` — connection lifecycle
 - `streamReady`, `sceneLoading`, `loadingText`, `loadingPhase`
@@ -89,9 +108,12 @@ Barrel file: `contexts/index.ts` re-exports everything.
 - Markers/incidents/cameras: placement flags, click handlers
 - People/NPCs: `peopleVisible`, `nearestNpc`, `nearestIcon`
 - USD edit: mode, sub-mode, phase, vertex/prim selection, save
-- Video: `videoPlayerOpen`, `videoPlayerConfig`, play/close
-- Videobook: `videobookOpen`, `videobookIconId`
+- Video player (full-screen 2D overlay): `videoPlayerOpen`, `videoPlayerConfig`, play/close
+- Videobook (chapter player): `videobookOpen`, `videobookIconId`
 - Hook: `useControlHandlers()`
+
+**Note**: spatial-sound and 360°-video overlay state is **not** here — it
+lives in the dedicated `SpatialSoundContext` / `Video360Context` below.
 
 ### `ChatContext` — conversation & AI
 - `conversation` (per-avatar message store)
@@ -101,6 +123,37 @@ Barrel file: `contexts/index.ts` re-exports everything.
 - `lastAIResponseText`, `lastAIResponseIsError`
 - All chat handlers: `handleChatClose/Send/Back/QuickAction/UserMessage`
 - `handleSearchSendToAI`, `handleOpenAssistantChat`
+
+### `SpatialSoundContext` — spatial-sound overlay state
+- `entry: SpatialSoundEntry | null` — the current spot's payload (sound URL,
+  caption URL, i18n keys, prim path)
+- `isOpen: boolean` — derived (`entry !== null`)
+- `hasOnboarded: boolean` — true once the user has clicked "Start" in the
+  onboarding card during this session; the next open skips the card
+- Actions: `open(entry)`, `close()`, `markOnboarded()`
+- No internal handlers hook — the provider is just `useState` + memo.
+- Consumed by: `SpatialSoundOverlay` (everything), `IconBubbleOverlay`
+  (`isOpen` to suppress, `open()` from the bubble click), `ChatContext`
+  (registers `spatialSound.open` interaction action → `open()`; hides the
+  icon prim while `isOpen`), `useAmbientSoundEngine` (`isOpen` to duck
+  ambient gain), `CuViewLayer` (`isOpen` to hide CU chrome).
+
+See `spatial-audio.mdc` for the full pipeline.
+
+### `Video360Context` — 360° video overlay state
+- `entry: Video360Entry | null` — the current spot's payload (video URL,
+  caption URL, i18n keys, prim path)
+- `isOpen: boolean` — derived (`entry !== null`)
+- `hasOnboarded: boolean` — true once the user has clicked "Start the
+  experience" during this session; the next open skips onboarding
+- Actions: `open(entry)`, `close()`, `markOnboarded()`
+- No internal handlers hook — same shape as `SpatialSoundContext`.
+- Consumed by: `Video360Overlay` (everything), `IconBubbleOverlay`
+  (`isOpen` to suppress, `open()` from the bubble click), `ChatContext`
+  (registers `video360.open` interaction action → `open()`; hides the
+  icon prim while `isOpen`).
+
+See `360-video.mdc` for the full pipeline.
 
 ### `AppUIContext` — app-level & seat ceremony
 - `isViewer`, `onboardingVisible`, `handleOnboardingDone`
@@ -113,7 +166,7 @@ Barrel file: `contexts/index.ts` re-exports everything.
 
 ## Adding New State
 
-1. **Identify the domain** — which of the 6 contexts does it belong to?
+1. **Identify the domain** — which of the 8 contexts does it belong to?
 2. **Add to the hook** — e.g. add a `useState` to `useEnvironmentHandlers`.
    The context type updates automatically (`ReturnType<typeof hook>`).
 3. **Consume** — any component calls `useEnvironment()` and sees the new field.
@@ -121,6 +174,23 @@ Barrel file: `contexts/index.ts` re-exports everything.
 If the new state doesn't fit any existing domain, create a new context file
 following the same pattern (Provider + hook + type export) and nest it in the
 provider stack in `StreamOnlyWindow`.
+
+### When to create a dedicated narrow context vs. extend an existing one
+
+Default to extending an existing context. Create a new narrow context
+(`SpatialSoundContext` / `Video360Context` shape) when **all** of:
+
+- State belongs to a single self-contained feature (one overlay, one
+  panel, one widget).
+- State is consumed by ≥3 unrelated components.
+- Feature carries non-trivial UI-preference state (e.g. session-level
+  `hasOnboarded`) that belongs in React state rather than module globals.
+
+Narrow-context providers don't need an internal handlers hook — a ~30-line
+file with `useState` + `useCallback` + `useMemo` and the exported
+`Provider`/`use*`/`*Type`/`*Entry` is the whole shape. Nest the new
+provider as a sibling of `ChatProvider` (so `ChatContext` can register
+Kit interaction actions that call into it).
 
 ## Kit → React Event Bridge
 

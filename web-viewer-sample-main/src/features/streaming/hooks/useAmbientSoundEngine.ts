@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useControl, useStream } from '../contexts';
+import { useSpatialSound, useStream } from '../contexts';
 import { getAmbientSoundEngine } from '../audio/ambientSoundEngine';
 import { unlockSharedAudioContext } from '../audio/sharedAudioContext';
 
@@ -23,7 +23,7 @@ const AMBIENT_DUCK_LEVEL = 0.15;
  */
 export function useAmbientSoundEngine(): void {
     const stream = useStream();
-    const ctrl = useControl();
+    const spatialSound = useSpatialSound();
     const startedRef = useRef(false);
     const unlockedRef = useRef(false);
 
@@ -60,8 +60,8 @@ export function useAmbientSoundEngine(): void {
 
     useEffect(() => {
         const engine = getAmbientSoundEngine();
-        engine.setMasterGain(ctrl.spatialSoundOpen ? AMBIENT_DUCK_LEVEL : 1.0);
-    }, [ctrl.spatialSoundOpen]);
+        engine.setMasterGain(spatialSound.isOpen ? AMBIENT_DUCK_LEVEL : 1.0);
+    }, [spatialSound.isOpen]);
 
     useEffect(() => () => {
         // Keep the singleton alive across unmounts; tearing it down would

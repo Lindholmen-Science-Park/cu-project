@@ -27,6 +27,7 @@
     },
     "dependencies": {
         "@nvidia/omniverse-webrtc-streaming-library": "5.18.0",
+        "@types/three": "^0.184.0",
         "bootstrap": "^5.3.3",
         "cesium": "^1.140.0",
         "i18next": "^26.0.3",
@@ -38,6 +39,7 @@
         "react-dom": "^18.2.0",
         "react-i18next": "^17.0.2",
         "resium": "^1.20.1",
+        "three": "^0.184.0",
         "vite-plugin-cesium": "^1.2.23",
         "vite-plugin-externals": "^0.6.2"
     },

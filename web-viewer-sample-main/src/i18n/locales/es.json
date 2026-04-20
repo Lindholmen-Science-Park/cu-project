@@ -335,13 +335,12 @@
       "subtitle": "Desde los asientos durante el espectáculo",
       "soundTitle": "Sección R durante Sverigeponnyn"
     },
-    "icon_vr": {
-      "greeting": "Experimenta el tour VR",
-      "title": "Experiencia VR",
-      "subtitle": "Explora contenido inmersivo de realidad virtual del recinto.",
-      "chapter_intro": "Introducción",
-      "chapter_tour_360": "Tour 360°",
-      "chapter_highlights": "Destacados"
+    "icon_video_360_1": {
+      "greeting": "Mira el tour 360° de la entrada",
+      "title": "Entrada del espectáculo ecuestre",
+      "subtitle": "Una vista 360° de la entrada del recinto antes del espectáculo.",
+      "soundTitle": "Entrada del espectáculo ecuestre",
+      "videoTitle": "Entrada del espectáculo ecuestre"
     }
   },
   "spatialSound": {
@@ -354,6 +353,19 @@
       "title": "¿Cómo funciona?",
       "description": "Puedes rotar y/o hacer clic y arrastrar en tu pantalla (arriba/abajo e izquierda/derecha) para ver el espectáculo con una vista de 360°.",
       "descriptionDesktop": "Haz clic y arrastra en tu pantalla (arriba/abajo e izquierda/derecha) para ver el espectáculo con una vista de 360°.",
+      "startButton": "Iniciar la experiencia ahora"
+    }
+  },
+  "video360": {
+    "label": "VÍDEO 360°",
+    "watchButton": "Ver vídeo 360°: {{title}}",
+    "captions": "Subtítulos",
+    "showCaptions": "Mostrar subtítulos",
+    "hideCaptions": "Ocultar subtítulos",
+    "onboarding": {
+      "title": "¿Cómo funciona?",
+      "description": "Puedes rotar tu dispositivo o hacer clic y arrastrar en tu pantalla (arriba/abajo e izquierda/derecha) para mirar alrededor dentro del vídeo 360°.",
+      "descriptionDesktop": "Haz clic y arrastra en tu pantalla (arriba/abajo e izquierda/derecha) para mirar alrededor dentro del vídeo 360°.",
       "startButton": "Iniciar la experiencia ahora"
     }
   },
