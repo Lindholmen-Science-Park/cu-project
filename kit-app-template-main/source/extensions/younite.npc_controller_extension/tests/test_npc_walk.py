@@ -8,7 +8,7 @@ NPC definitions are loaded from config/npc_configs.json — edit that file
 to add, remove, or reconfigure NPCs without touching this script.
 
 Prerequisites:
-  - main_scene.usda (or main_scene_with_people.usda) loaded
+  - main_scene.usda loaded
   - NavMesh baked (the navmesh_route_extension auto-bakes on player ready)
   - younite.npc_controller_extension enabled in the .kit file
 """

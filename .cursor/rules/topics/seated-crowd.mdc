@@ -22,7 +22,7 @@ The stadium is populated by ~11.5k static (frozen-pose) sitting characters place
 | `extensions/younite.people_toggle_extension/` | Runtime extension that flips the `crowd_density` VariantSet. |
 | `web-viewer-sample-main/src/features/dev/controls/submenus/SceneSubmenu.tsx` | Dev-side UI: per-variant density picker (none / sparse / medium / dense / full). |
 | `web-viewer-sample-main/src/features/cu/controls/PeoplePanel.tsx` and `World3dSettings.tsx` | CU "Display crowd" toggle. Both share the same `useControl()` state (`peopleVisible` + `handlePeopleToggle`) so they always reflect the same on/off state. |
-| `web-viewer-sample-main/src/features/streaming/hooks/useControlHandlers.ts` | Owns the master `handlePeopleToggle`. Dispatches **both** `peopleToggle` (animated `/World/test_people`) **and** `seatedCrowdLayoutChange` (seated crowd) so the single CU toggle drives both crowds. |
+| `web-viewer-sample-main/src/features/streaming/hooks/useControlHandlers.ts` | Owns the master `handlePeopleToggle`. Dispatches **both** `peopleToggle` (traffic crowd `/World/cctv1_crowd`) **and** `seatedCrowdLayoutChange` (seated PointInstancer crowd) so the single CU toggle drives both. |
 
 ## USD output structure
 
@@ -98,7 +98,7 @@ SEATED_CROWD_DEFAULT_VARIANT = "full"
 | `seatedCrowdLayoutChange` | web → Kit | `{ variant: "none" \| "sparse" \| "medium" \| "dense" \| "full" }` (or `layout`; empty = query current) | Looks up the `crowd_density` VariantSet on `SEATED_CROWD_PRIM_PATH`, validates the requested variant, and calls `vset.SetVariantSelection(...)`. |
 | `seatedCrowdLayoutChanged` | Kit → web | `{ variant, success, variants, error? }` | Always emitted — used by the UI to confirm or roll back. `error` ∈ `seated_crowd_not_found`, `unknown_variant`. |
 
-The `peopleToggle` / `peopleDensityUpdate` events on the same extension are **separate** — they control the animated `/World/test_people` and traffic crowd `/World/cctv1_crowd`, not the seated crowd.
+The `peopleToggle` / `peopleDensityUpdate` events on the same extension are **separate** — they control the traffic crowd `/World/cctv1_crowd` (per-child slider density), not the seated crowd. The legacy animated `/World/test_people` layer was removed; only the seated PointInstancer crowd and the traffic crowd remain.
 
 ## NavMesh
 
@@ -121,8 +121,8 @@ This means **composer-time XY/Z overrides on the seat instancer flow through to 
 
 The master `handlePeopleToggle` (in `features/streaming/hooks/useControlHandlers.ts`) dispatches **two** events on every flip:
 
-1. `peopleToggle` — toggles the animated `/World/test_people`.
-2. `seatedCrowdLayoutChange` with `variant: 'dense'` (ON) or `'none'` (OFF) — toggles the seated crowd.
+1. `peopleToggle` — toggles the traffic crowd at `/World/cctv1_crowd` (the slider-driven density group). The legacy `/World/test_people` layer this used to also control was removed; the event is kept because the traffic crowd still needs the on/off signal.
+2. `seatedCrowdLayoutChange` with `variant: 'dense'` (ON) or `'none'` (OFF) — toggles the seated PointInstancer crowd.
 
 The "ON variant" is hard-coded as `dense` (90%) at the top of `useControlHandlers.ts` (`SEATED_CROWD_ON_VARIANT`). It mirrors the Kit-side `SEATED_CROWD_DEFAULT_VARIANT` constant. Change both together if the chosen "default populated" variant ever moves.
 

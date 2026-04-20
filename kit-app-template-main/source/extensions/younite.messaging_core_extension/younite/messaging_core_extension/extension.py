@@ -70,7 +70,7 @@ class MessagingCoreExtension(omni.ext.IExt):
             "cameraDataVisualizationTrackerStatus",
             # Camera data calc (navmesh integration)
             "cameraDataCalcStatus",
-            # People layer toggle
+            # Crowd toggle status (drives traffic + seated crowd visibility)
             "peopleToggleStatus",
             # Seated crowd density variant (none / sparse / medium / dense / full)
             "seatedCrowdLayoutChanged",

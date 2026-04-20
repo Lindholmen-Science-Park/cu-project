@@ -1,7 +1,6 @@
 import omni.ext
 
 
-PEOPLE_PRIM_PATH = "/World/test_people"
 TRAFFIC_PEOPLE_PRIM_PATH = "/World/cctv1_crowd"
 SEATED_CROWD_PRIM_PATH = "/World/Skandinavium/seated_people"
 SEATED_CROWD_VARIANT_SET = "crowd_density"
@@ -10,16 +9,20 @@ SEATED_CROWD_DEFAULT_VARIANT = "dense"
 
 class PeopleToggleExtension(omni.ext.IExt):
     """
-    Toggles visibility of animated people.
+    Master "Display crowd" handler — toggles the traffic-density crowd
+    (/World/cctv1_crowd) and switches the seated-crowd density variant
+    (/World/Skandinavium/seated_people).
 
-    People are pre-loaded during scene load so textures go through Kit's
-    managed streaming pipeline.  The extension hides them on stage open
-    (default = off) and toggles visibility on demand.
-    Visibility is NOT baked into the USDA so Composer can always see them.
+    The animated /World/test_people layer (formerly toggled here) was
+    removed; the seated PointInstancer crowd replaces it. The seated
+    crowd's actual on/off is driven from the web side: the same CU
+    "Display crowd" toggle dispatches `peopleToggle` (handled here for
+    the traffic crowd) AND `seatedCrowdLayoutChange` (handled here as
+    the seated-crowd variant switch — `dense` = on, `none` = off).
 
-    Additionally manages traffic-density people (/World/cctv1_crowd):
-    the slider sends peopleDensityUpdate with a density value (1-15) and
-    this extension shows a proportional number of child prims.
+    Traffic-density people: the slider sends `peopleDensityUpdate` with
+    a density value (1-15) and this extension shows a proportional
+    number of child prims.
     """
 
     def on_startup(self, ext_id: str):
@@ -50,9 +53,6 @@ class PeopleToggleExtension(omni.ext.IExt):
                     pass
 
             from younite.payload_orchestrator_core_extension import show_hide, batch_show_hide, Priority
-
-            def _set_visibility(visible: bool):
-                return show_hide(PEOPLE_PRIM_PATH, visible, Priority.HIGH, source="people_toggle")
 
             def _set_traffic_visibility(visible: bool):
                 """Hide or show the entire traffic people group (no-op if prim missing)."""
@@ -108,8 +108,7 @@ class PeopleToggleExtension(omni.ext.IExt):
             def _on_toggle(evt):
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
                 self._enabled = bool(payload.get("enabled", not self._enabled))
-                print(f"[people_toggle] people {'enabled' if self._enabled else 'disabled'}")
-                _set_visibility(self._enabled)
+                print(f"[people_toggle] crowd {'enabled' if self._enabled else 'disabled'}")
                 if self._enabled:
                     _set_traffic_density(self._last_density, self._last_max_density)
                 else:
@@ -198,8 +197,8 @@ class PeopleToggleExtension(omni.ext.IExt):
                 )
             )
 
-            # Hide people on stage open (default = off).
-            # Traffic people default to showing 1 person (density=1).
+            # On stage open: crowd is off by default.
+            # Traffic people default to showing 1 person (density=1) once enabled.
             try:
                 import carb.eventdispatcher
 
@@ -211,7 +210,6 @@ class PeopleToggleExtension(omni.ext.IExt):
                             self._enabled = False
                             self._last_density = 1.0
                             self._last_max_density = 15.0
-                            _set_visibility(False)
                             _set_traffic_visibility(False)
                             dispatch_to_events2("peopleToggleStatus", {"enabled": False})
                     except Exception:

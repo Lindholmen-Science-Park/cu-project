@@ -171,10 +171,13 @@ export function useControlHandlers() {
     const handlePeopleToggle = useCallback(() => {
         const newState = !peopleVisible;
         setPeopleVisible(newState);
-        console.log(`Animated people ${newState ? 'visible' : 'hidden'}`);
+        console.log(`Crowd ${newState ? 'visible' : 'hidden'}`);
+        // `peopleToggle` drives the traffic crowd (/World/cctv1_crowd) on/off
+        // (slider density is sent separately via peopleDensityUpdate). The
+        // legacy /World/test_people layer it used to also toggle was removed.
         sendMessage('peopleToggle', { enabled: newState });
-        // Also drive the seated-crowd density variant so the CU "Display crowd"
-        // toggle controls both crowds (animated + seated). The seated crowd's
+        // Drive the seated PointInstancer crowd density variant so the single
+        // "Display crowd" toggle controls both crowds. The seated crowd's
         // authoritative state is owned by `useSeatNavigation.seatedCrowdLayout`
         // and updated via the `seatedCrowdLayoutChanged` response handler in
         // `seatHandlers.ts`, which keeps the dev-panel density picker in sync.
