@@ -302,6 +302,7 @@
     },
     "icon_ipad": {
       "greeting": "Titta i Videoboken",
+      "bubbleLine1": "Titta på videoboken:",
       "title": "Ankomst & Säkerhet",
       "subtitle": "Välj ett kapitel från listan. Eller välj autoplay för att se hela videon.",
       "chapter_queues": "Köer",

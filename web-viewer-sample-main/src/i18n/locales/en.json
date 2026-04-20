@@ -302,6 +302,7 @@
     },
     "icon_ipad": {
       "greeting": "Take a look at the Video book",
+      "bubbleLine1": "Watch Video Book:",
       "title": "Arrival & Security",
       "subtitle": "Choose a chapter from the list. Or select autoplay to watch the whole video.",
       "chapter_queues": "Queues",
