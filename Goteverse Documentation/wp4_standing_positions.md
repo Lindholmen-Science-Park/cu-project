@@ -2,7 +2,7 @@
 
 *Update this file only when the programme position changes. The bi-weekly agent uses it for LDT / SIMPL / EDIC one-liners when git shows no new work in those areas.*
 
-**Last reviewed:** 2026-03-24
+**Last reviewed:** 2026-04-20
 
 ---
 
