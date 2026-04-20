@@ -310,13 +310,29 @@
       "chapter_cloakroom": "Cloakroom",
       "chapter_find_your_seat": "Find your seat"
     },
-    "icon_headphones": {
-      "greeting": "Listen to the audio guide",
-      "title": "Audio Guide",
-      "subtitle": "Listen to guided commentary for different areas of the venue.",
-      "chapter_welcome": "Welcome",
-      "chapter_main_hall": "Main hall",
-      "chapter_backstage": "Backstage"
+    "icon_spatial_sound_01": {
+      "greeting": "Listen outside Scandinavium",
+      "title": "Standing in line",
+      "subtitle": "Pre-show ambience outside the arena",
+      "soundTitle": "Standing in line"
+    },
+    "icon_spatial_sound_02": {
+      "greeting": "Listen at the entrance",
+      "title": "Scandinavium entrance",
+      "subtitle": "Crowd gathering at the doors",
+      "soundTitle": "Scandinavium entrance"
+    },
+    "icon_spatial_sound_03": {
+      "greeting": "Listen in the foyer",
+      "title": "Scandinavium foyer",
+      "subtitle": "Inside the main hall",
+      "soundTitle": "Scandinavium foyer"
+    },
+    "icon_spatial_sound_06": {
+      "greeting": "Listen from Section R",
+      "title": "Section R during Sverigeponnyn",
+      "subtitle": "From the seats during the show",
+      "soundTitle": "Section R during Sverigeponnyn"
     },
     "icon_vr": {
       "greeting": "Experience the VR tour",
@@ -329,6 +345,7 @@
   },
   "spatialSound": {
     "label": "SPATIAL SOUND",
+    "listenButton": "Listen to spatial sound: {{title}}",
     "onboarding": {
       "title": "How does that work?",
       "description": "You can rotate and/or click and drag on your screen (up/down and left/right) to watch the show with a 360° view.",

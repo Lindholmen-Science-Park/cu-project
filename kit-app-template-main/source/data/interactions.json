@@ -201,21 +201,20 @@
       }
     },
     {
-      "id": "icon_headphones",
-      "interactionType": "icon",
+      "id": "icon_spatial_sound",
+      "interactionType": "iconGroup",
       "scene": ["main_scene", "main_scene_light"],
-      "position": { "type": "xform", "primName": "headphones", "positionOffset": [0, 50, 0] },
+      "primNamePattern": "spatial_sound_*",
       "trigger": { "type": "proximity", "radiusMeters": 3, "activation": "always" },
+      "position": { "type": "xform", "positionOffset": [0, 50, 0] },
       "iconConfig": {
         "iconId": "headphones",
         "iconName": "Headphones",
         "iconImage": "headphones_avatar.svg",
         "mediaType": "spatialSound",
-        "greeting": "interactions.icon_headphones.greeting",
-        "title": "interactions.icon_headphones.title",
-        "subtitle": "interactions.icon_headphones.subtitle",
-        "soundUrl": "03_scandinavium_foyer.wav",
-        "soundTitle": "Scandinavium Foyer"
+        "iconAsset": "interaction_icons/headphones.usd",
+        "soundsDir": "nucleus/sounds/",
+        "i18nKeyPattern": "interactions.{id}"
       }
     },
     {

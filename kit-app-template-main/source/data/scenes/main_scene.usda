@@ -131,6 +131,7 @@
         @./sublayers/camera_layer.usda@,
         @./sublayers/exit_points_layer.usda@,
         @./sublayers/sound_location_layer.usda@,
+        @./sublayers/spatial_sound_locations_layer.usda@,
         @./sublayers/quiet_zone_layer.usda@,
         @./sublayers/dynamic_sky_layer.usda@,
         @./sublayers/osm_layer.usda@,

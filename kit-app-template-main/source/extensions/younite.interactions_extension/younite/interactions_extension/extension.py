@@ -543,6 +543,251 @@ class InteractionsExtension(omni.ext.IExt):
 
         return [pt, pointer_pt, click_pt]
 
+    # ------------------------------------------------------------------
+    # iconGroup expansion (template fans out across matching Xforms)
+    # ------------------------------------------------------------------
+
+    def _expand_icon_group_entry(self, pt: dict) -> list:
+        """Fan out an iconGroup template across every matching Xform under /World.
+
+        Discovers prims by glob (``primNamePattern``), binds each to a media file
+        in ``soundsDir`` by leading number prefix in the prim name, attaches the
+        shared icon payload + Collider via session-layer override, and synthesises
+        a normal icon entry per match (passed through ``_expand_icon_entry`` to
+        emit pointer + click).
+        """
+        icon_cfg = pt.get("iconConfig") or {}
+        pattern = str(pt.get("primNamePattern") or "").strip()
+        if not pattern or not isinstance(icon_cfg, dict):
+            return []
+
+        matches = self._find_xforms_by_glob(pattern)
+        if not matches:
+            if self._stage_has_world_children():
+                print(f"[interactions] iconGroup '{pt.get('id')}': no Xforms match pattern '{pattern}'")
+            return []
+
+        media_dir = icon_cfg.get("soundsDir") or icon_cfg.get("videosDir") or ""
+        media_index = self._index_files_by_prefix(media_dir) if media_dir else {}
+
+        media_field = "soundUrl" if icon_cfg.get("mediaType") == "spatialSound" else "videoUrl"
+        i18n_pattern = str(icon_cfg.get("i18nKeyPattern") or "interactions.{id}")
+        icon_asset = icon_cfg.get("iconAsset")
+
+        shared_icon = {
+            k: v for k, v in icon_cfg.items()
+            if k not in ("soundsDir", "videosDir", "iconAsset", "i18nKeyPattern")
+        }
+
+        expanded = []
+        for prim_path, leaf_name in matches:
+            prefix = self._extract_number_prefix(leaf_name)
+            if prefix is None:
+                print(f"[interactions] iconGroup: cannot extract number prefix from '{leaf_name}', skipping")
+                continue
+            media_filename = media_index.get(prefix)
+            if not media_filename:
+                print(
+                    f"[interactions] iconGroup: no media file with prefix '{prefix}' in '{media_dir}' for {leaf_name}"
+                )
+                continue
+
+            if icon_asset:
+                self._attach_icon_payload(prim_path, str(icon_asset))
+
+            synth_id = f"icon_{leaf_name}"
+            i18n_base = i18n_pattern.format(id=synth_id)
+            pos_offset = (pt.get("position") or {}).get("positionOffset")
+
+            synth_entry = {
+                "id": synth_id,
+                "interactionType": "icon",
+                "scene": pt.get("scene"),
+                "position": {
+                    "type": "xform",
+                    "primName": leaf_name,
+                    "positionOffset": pos_offset,
+                },
+                "trigger": dict(pt.get("trigger") or {}),
+                "iconConfig": {
+                    **shared_icon,
+                    media_field: media_filename,
+                    "greeting": f"{i18n_base}.greeting",
+                    "title": f"{i18n_base}.title",
+                    "subtitle": f"{i18n_base}.subtitle",
+                    "soundTitle": f"{i18n_base}.soundTitle",
+                },
+            }
+            expanded.extend(self._expand_icon_entry(synth_entry))
+
+        return expanded
+
+    @staticmethod
+    def _stage_has_world_children() -> bool:
+        """True if the stage is populated enough that /World has children.
+
+        Used to suppress 'no Xforms match' warnings during the early
+        pre-open load pass that happens before sublayers are composed.
+        """
+        try:
+            import omni.usd
+            stage = omni.usd.get_context().get_stage()
+            if stage is None:
+                return False
+            world = stage.GetPrimAtPath("/World")
+            if not world or not world.IsValid():
+                return False
+            return any(True for _ in world.GetAllChildren())
+        except Exception:
+            return False
+
+    @staticmethod
+    def _find_xforms_by_glob(pattern: str) -> list:
+        """Recursively find prims under /World whose leaf name matches a glob."""
+        import fnmatch
+
+        try:
+            import omni.usd
+            stage = omni.usd.get_context().get_stage()
+        except Exception:
+            stage = None
+        if stage is None:
+            return []
+
+        results = []
+        try:
+            world = stage.GetPrimAtPath("/World")
+            if not world or not world.IsValid():
+                return []
+            for prim in world.GetAllChildren():
+                results.extend(InteractionsExtension._collect_glob_matches(prim, pattern, fnmatch))
+        except Exception:
+            return []
+        return results
+
+    @staticmethod
+    def _collect_glob_matches(prim, pattern: str, fnmatch_mod) -> list:
+        out = []
+        try:
+            name = prim.GetName()
+            if fnmatch_mod.fnmatch(name, pattern):
+                out.append((str(prim.GetPath()), name))
+            for child in prim.GetAllChildren():
+                out.extend(InteractionsExtension._collect_glob_matches(child, pattern, fnmatch_mod))
+        except Exception:
+            pass
+        return out
+
+    def _data_root(self):
+        """Return Path(source/data) derived from the resolved interactions.json path."""
+        try:
+            from pathlib import Path
+
+            cfg = self._get_config_path()
+            if cfg:
+                return Path(cfg).resolve().parent
+        except Exception:
+            pass
+        return None
+
+    def _index_files_by_prefix(self, rel_dir: str) -> dict:
+        """List files in <data_root>/<rel_dir>, return {numeric_prefix: filename}."""
+        import os
+        import re
+
+        out: dict = {}
+        root = self._data_root()
+        if not root or not rel_dir:
+            return out
+        try:
+            abs_dir = (root / rel_dir).resolve()
+            if not abs_dir.is_dir():
+                print(f"[interactions] iconGroup: media dir not found: {abs_dir}")
+                return out
+            for name in os.listdir(str(abs_dir)):
+                m = re.match(r"^(\d+)_", name)
+                if not m:
+                    continue
+                prefix = m.group(1)
+                if prefix not in out:
+                    out[prefix] = name
+        except Exception:
+            pass
+        return out
+
+    @staticmethod
+    def _extract_number_prefix(leaf_name: str):
+        """Extract trailing numeric token from a prim leaf name (preserving leading zeros)."""
+        import re
+
+        m = re.search(r"_(\d+)$", leaf_name)
+        if not m:
+            m = re.search(r"(\d+)$", leaf_name)
+        return m.group(1) if m else None
+
+    def _attach_icon_payload(self, prim_path: str, asset_rel_path: str) -> None:
+        """Attach a payload reference + invisible Collider child via session-layer override.
+
+        Structural create uses raw Sdf so the parent primSpec is guaranteed
+        on the session layer before the child Cube is defined (avoids
+        _DefinePrim failures). Attribute / schema authoring then runs through
+        UsdGeom + UsdPhysics under an EditContext so the values land in the
+        composed stage correctly. Idempotent on hot-reload.
+        """
+        try:
+            import omni.usd
+            from pxr import Sdf, Usd, UsdGeom, UsdPhysics, Gf
+
+            stage = omni.usd.get_context().get_stage()
+            if stage is None:
+                return
+            prim = stage.GetPrimAtPath(prim_path)
+            if not prim or not prim.IsValid():
+                return
+
+            root = self._data_root()
+            if not root:
+                return
+            abs_asset = (root / asset_rel_path).resolve()
+            asset_str = str(abs_asset).replace("\\", "/")
+
+            session_layer = stage.GetSessionLayer()
+
+            parent_spec = Sdf.CreatePrimInLayer(session_layer, Sdf.Path(prim_path))
+            if parent_spec is None:
+                print(f"[interactions] iconGroup: cannot create primSpec on session layer for {prim_path}")
+                return
+
+            existing_assets = {str(item.assetPath) for item in
+                               list(parent_spec.payloadList.prependedItems) +
+                               list(parent_spec.payloadList.appendedItems)}
+            if asset_str not in existing_assets:
+                parent_spec.payloadList.prependedItems.append(Sdf.Payload(asset_str))
+
+            collider_path = Sdf.Path(prim_path).AppendChild("Collider")
+            if session_layer.GetPrimAtPath(collider_path) is None:
+                Sdf.PrimSpec(parent_spec, "Collider", Sdf.SpecifierDef, "Cube")
+
+                with Usd.EditContext(stage, session_layer):
+                    cube_prim = stage.GetPrimAtPath(collider_path)
+                    if cube_prim and cube_prim.IsValid():
+                        cube = UsdGeom.Cube(cube_prim)
+                        cube.AddTranslateOp().Set(Gf.Vec3d(0.0, 30.0, 0.0))
+                        cube.AddScaleOp().Set(Gf.Vec3f(20.0, 30.0, 20.0))
+                        cube.CreateVisibilityAttr().Set(UsdGeom.Tokens.invisible)
+                        try:
+                            collision = UsdPhysics.CollisionAPI.Apply(cube_prim)
+                            collision.CreateCollisionEnabledAttr().Set(True)
+                        except Exception:
+                            pass
+                        try:
+                            from pxr import PhysxSchema
+                            PhysxSchema.PhysxCollisionAPI.Apply(cube_prim)
+                        except Exception:
+                            pass
+        except Exception as ex:
+            print(f"[interactions] iconGroup: _attach_icon_payload failed for {prim_path}: {ex}")
+
     def _load_v2(self, raw: dict, scene_candidates: set) -> None:
         def _scene_match(entry: dict) -> bool:
             s = entry.get("scene", None)
@@ -576,6 +821,8 @@ class InteractionsExtension(omni.ext.IExt):
                 continue
             if isinstance(pt.get("npcConfig"), dict):
                 expanded_points.extend(self._expand_npc_entry(pt))
+            elif str(pt.get("interactionType") or "") == "iconGroup":
+                expanded_points.extend(self._expand_icon_group_entry(pt))
             elif isinstance(pt.get("iconConfig"), dict):
                 expanded_points.extend(self._expand_icon_entry(pt))
             else:

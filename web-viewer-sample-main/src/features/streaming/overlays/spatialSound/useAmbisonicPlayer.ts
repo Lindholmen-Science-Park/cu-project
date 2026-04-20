@@ -109,6 +109,7 @@ export function useAmbisonicPlayer(): AmbisonicPlayerApi {
     const rafRef = useRef<number | null>(null);
     const rotYawRef = useRef(0);
     const rotPitchRef = useRef(0);
+    const loadPromiseRef = useRef<Promise<void> | null>(null);
 
     const stopRafLoop = useCallback(() => {
         if (rafRef.current != null) {
@@ -171,41 +172,51 @@ export function useAmbisonicPlayer(): AmbisonicPlayerApi {
 
     const load = useCallback(async (url: string) => {
         setIsReady(false);
-        await ensureContext();
+        const loadTask = (async () => {
+            await ensureContext();
 
-        let response: Response;
-        try {
-            response = await fetch(url);
-        } catch (err) {
-            console.error('[useAmbisonicPlayer] fetch failed', err);
-            return;
-        }
-        const arrayBuf = await response.arrayBuffer();
-        const audioBuf = await ctxRef.current!.decodeAudioData(arrayBuf);
-
-        bufferRef.current = audioBuf;
-        setDuration(audioBuf.duration);
-        pauseOffsetRef.current = 0;
-        setCurrentTime(0);
-
-        const channels = audioBuf.numberOfChannels;
-        const spatial = channels === 4;
-        setIsSpatial(spatial);
-        if (spatial) {
+            let response: Response;
             try {
-                await ensureFoa();
+                response = await fetch(url);
             } catch (err) {
-                console.warn('[useAmbisonicPlayer] FOA init failed, falling back to stereo', err);
-                setIsSpatial(false);
+                console.error('[useAmbisonicPlayer] fetch failed', err);
+                return;
             }
-        } else if (channels !== 1 && channels !== 2) {
-            console.warn(`[useAmbisonicPlayer] unexpected channel count ${channels}; playing as-is without spatialization`);
-        }
+            const arrayBuf = await response.arrayBuffer();
+            const audioBuf = await ctxRef.current!.decodeAudioData(arrayBuf);
 
-        setIsReady(true);
+            bufferRef.current = audioBuf;
+            setDuration(audioBuf.duration);
+            pauseOffsetRef.current = 0;
+            setCurrentTime(0);
+
+            const channels = audioBuf.numberOfChannels;
+            const spatial = channels === 4;
+            setIsSpatial(spatial);
+            if (spatial) {
+                try {
+                    await ensureFoa();
+                } catch (err) {
+                    console.warn('[useAmbisonicPlayer] FOA init failed, falling back to stereo', err);
+                    setIsSpatial(false);
+                }
+            } else if (channels !== 1 && channels !== 2) {
+                console.warn(`[useAmbisonicPlayer] unexpected channel count ${channels}; playing as-is without spatialization`);
+            }
+
+            setIsReady(true);
+        })();
+        loadPromiseRef.current = loadTask;
+        await loadTask;
     }, [ensureContext, ensureFoa]);
 
     const play = useCallback(async () => {
+        // Files can be large (100+ MB); if a user clicks the start button before
+        // the fetch/decode has finished, wait for the in-flight load so we don't
+        // silently no-op and leave the user staring at a stuck pause button.
+        if (loadPromiseRef.current) {
+            try { await loadPromiseRef.current; } catch { /* errors already logged in load */ }
+        }
         const ctx = ctxRef.current;
         const buf = bufferRef.current;
         if (!ctx || !buf) return;

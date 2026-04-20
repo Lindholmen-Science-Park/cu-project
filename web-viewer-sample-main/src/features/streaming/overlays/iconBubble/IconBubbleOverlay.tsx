@@ -22,7 +22,13 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
     const ctrl = useControl();
     const cfg = icon.iconConfig;
 
-    const greeting = t(cfg.greeting || '');
+    const isSpatialSound = cfg.mediaType === 'spatialSound';
+    const spatialSoundTitle = isSpatialSound
+        ? (t(cfg.soundTitle || '') || t(cfg.title || ''))
+        : '';
+    const bubbleText = isSpatialSound
+        ? t('spatialSound.listenButton', { title: spatialSoundTitle })
+        : t(cfg.greeting || '');
 
     const iconSrc = useMemo(
         () => resolveIconImage(cfg.iconImage || ''),
@@ -71,7 +77,7 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
                         <span className="icon-bubble-avatar-placeholder" />
                     )}
                 </span>
-                <span className="icon-bubble-text">{greeting}</span>
+                <span className="icon-bubble-text">{bubbleText}</span>
             </button>
         </div>
     );

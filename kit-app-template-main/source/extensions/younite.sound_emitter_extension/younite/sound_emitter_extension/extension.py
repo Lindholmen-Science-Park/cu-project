@@ -4,7 +4,7 @@ import omni.ext
 class SoundEmitterExtension(omni.ext.IExt):
     """Publishes the ambient sound emitter list to the browser.
 
-    - Loads ``source/data/Sounds/sound_emitters.json`` and resolves each
+    - Loads ``source/data/sound_emitters.json`` and resolves each
       entry's world position from a matching empty Xform under ``/World``
       (recursive lookup by ``id == leaf name``).
     - Dispatches ``soundEmittersStatus`` on ``omni.usd@stage_event`` (OPENED)

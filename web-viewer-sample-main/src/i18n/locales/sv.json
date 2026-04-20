@@ -310,13 +310,29 @@
       "chapter_cloakroom": "Garderob",
       "chapter_find_your_seat": "Hitta din plats"
     },
-    "icon_headphones": {
-      "greeting": "Lyssna på audioguiden",
-      "title": "Audioguide",
-      "subtitle": "Lyssna på guidad kommentar för olika delar av arenan.",
-      "chapter_welcome": "Välkommen",
-      "chapter_main_hall": "Huvudhall",
-      "chapter_backstage": "Bakom scenen"
+    "icon_spatial_sound_01": {
+      "greeting": "Lyssna utanför Scandinavium",
+      "title": "I kön",
+      "subtitle": "Stämning före showen utanför arenan",
+      "soundTitle": "I kön"
+    },
+    "icon_spatial_sound_02": {
+      "greeting": "Lyssna vid entrén",
+      "title": "Scandinaviums entré",
+      "subtitle": "Folksamlingen vid dörrarna",
+      "soundTitle": "Scandinaviums entré"
+    },
+    "icon_spatial_sound_03": {
+      "greeting": "Lyssna i foajén",
+      "title": "Scandinaviums foajé",
+      "subtitle": "Inne i huvudhallen",
+      "soundTitle": "Scandinaviums foajé"
+    },
+    "icon_spatial_sound_06": {
+      "greeting": "Lyssna från Sektion R",
+      "title": "Sektion R under Sverigeponnyn",
+      "subtitle": "Från läktaren under showen",
+      "soundTitle": "Sektion R under Sverigeponnyn"
     },
     "icon_vr": {
       "greeting": "Upplev VR-turen",
@@ -329,6 +345,7 @@
   },
   "spatialSound": {
     "label": "RUMSLIGT LJUD",
+    "listenButton": "Lyssna på rumsligt ljud: {{title}}",
     "onboarding": {
       "title": "Hur fungerar det?",
       "description": "Du kan rotera och/eller klicka och dra på skärmen (upp/ned och vänster/höger) för att uppleva showen med 360°-vy.",

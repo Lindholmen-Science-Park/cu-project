@@ -44,7 +44,7 @@ Key fields:
 - **`position.type`**: `"xform"` (USD prim transform), `"coordinates"` (fixed world pos), `"volume"` (AABB trigger)
 - **`position.primPath`** or **`position.primName`**: prim reference. `primName` resolves to `/World/<primName>` via `_resolve_prim_path_from_config()`
 - **`position.positionOffset`**: optional `[x, y, z]` added after resolving world position
-- **`interactionType`**: semantic tag — `"npc"`, `"icon"`, `"area"`, `"object"`. Drives type-specific behavior (e.g. NPCs face player on click, icons open videobook). See topic guides for type-specific details.
+- **`interactionType`**: semantic tag — `"npc"`, `"icon"`, `"iconGroup"`, `"area"`, `"object"`. Drives type-specific behavior (e.g. NPCs face player on click, icons open videobook, iconGroup fans out across many prims). See topic guides for type-specific details.
 - **`trigger.type`**: `"proximity"` (range-gated per frame), `"click"` (PhysX raycast hit), `"volume"` (AABB overlap)
 - **`approach`**: optional object — if present, player walks to the target before actions fire. See § Approach before action.
 - **`behaviors[].type`**: `"projectable"` (screen-projected overlay), `"action"` (dispatch to web/Kit)
@@ -101,6 +101,38 @@ def Cube "Collider" (
 7. Otherwise `ActionHandlerService.execute_onclick()` dispatches the configured actions immediately
 
 PhysX raycast meta keys checked: `primPath`, `collider`, `rigidBody`, `colliderPrimPath`, `bodyPrimPath`, `rigidBodyPrimPath` (handles multiple naming conventions across Kit versions).
+
+## iconGroup template (one entry → many icons)
+
+`interactionType: "iconGroup"` is a template entry that fans out across every Xform under `/World` whose name matches a glob, producing one fully-formed icon interaction per match. Use this when several locations share the same icon, range, onboarding, and behavior but bind to different media files.
+
+```json
+{
+  "id": "icon_spatial_sound",
+  "interactionType": "iconGroup",
+  "scene": ["main_scene", "main_scene_light"],
+  "primNamePattern": "spatial_sound_*",
+  "trigger": { "type": "proximity", "radiusMeters": 3, "activation": "always" },
+  "position": { "type": "xform", "positionOffset": [0, 50, 0] },
+  "iconConfig": {
+    "iconId": "headphones",
+    "iconImage": "headphones_avatar.svg",
+    "mediaType": "spatialSound",
+    "iconAsset": "interaction_icons/headphones.usd",
+    "soundsDir": "nucleus/sounds/",
+    "i18nKeyPattern": "interactions.{id}"
+  }
+}
+```
+
+Expansion (`_expand_icon_group_entry` in `extension.py`):
+
+1. **Discover** matching Xforms via `fnmatch.fnmatch` against `primNamePattern` (recursive walk under `/World`).
+2. **Resolve media** from `soundsDir` / `videosDir` (relative to `source/data/`) — files indexed by leading numeric prefix (`02_*.wav` → key `"02"`). The trailing digits of each prim name (`spatial_sound_02` → `"02"`) select the file. Missing prefix → warning, skip.
+3. **Attach payload + Collider** at runtime via session-layer override: `iconAsset` is added as a payload on the Xform, and a standard invisible `Cube "Collider"` child is defined. Idempotent on hot-reload (skips re-add if payload/Collider already present). This means the source sublayer can keep bare Xforms — no per-location boilerplate.
+4. **Synthesise** a normal icon entry per match with `id = "icon_<primName>"`, the resolved media URL, and i18n keys derived from `i18nKeyPattern` (the `{id}` placeholder is replaced with the synthesised id; e.g. `interactions.icon_spatial_sound_02.title`). The synth entry then passes through the regular `_expand_icon_entry` flow, producing pointer + click points just like a hand-authored icon.
+
+The `mediaType` field on `iconConfig` selects the click action (`spatialSound.open` vs `videobook.open`) and the media field name (`soundUrl` vs `videoUrl`). To use the same template for videobooks, swap `mediaType` to `"videobook"` and provide `videosDir` instead of `soundsDir`.
 
 ## Approach before action
 
