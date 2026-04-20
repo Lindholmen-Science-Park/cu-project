@@ -67,24 +67,41 @@ export function AppUIProvider({ isViewer, children }: {
     const [seatPanelStickyOpen, setSeatPanelStickyOpen] = useState(false);
     const [seatPanelDraft, setSeatPanelDraft] = useState<{ section: string; row: string; seat: string }>({ section: '', row: '', seat: '' });
 
+    /**
+     * Stream-side navigation overlay (with the auto-move "play" FAB) is
+     * gated on Kit's `navmeshRouteReady` ping (relayed from
+     * `navmeshRouteWaypoints` success). Without this gate the overlay
+     * activates the moment the user clicks "Get directions" — before Kit
+     * has confirmed the route exists or finished pathfinding — and the
+     * FAB flickers / silently no-ops on failure.
+     *
+     * The corresponding panels (seat panel, restroom widget, quiet-zone
+     * widget) stay visible while the gate is closed because their hide
+     * conditions watch these same flags. That gives the user a "panel
+     * stays open while route is calculating, then collapses to overlay
+     * once the route is drawable" behaviour without any static waits.
+     */
     const seatStreamOverlayActive =
         !isViewer &&
         stream.streamReady &&
         !!nav.activeSeatRouteId &&
-        !nav.activeSeatRouteId.includes(':');
+        !nav.activeSeatRouteId.includes(':') &&
+        nav.routeReadyByRouteId['seat_nav'] === true;
 
-    /** Active route to POI — stream play/stop overlay (hidden during map-marker route preview before Start navigation). */
+    /** Active route to POI — stream play/stop overlay (hidden during map-marker route preview before Start navigation, and while Kit is still calculating). */
     const restroomStreamOverlayActive =
         !isViewer &&
         stream.streamReady &&
         !!nav.activePoiRouteId &&
-        !(nav.mapMarkerDirectionsPreview != null && !nav.movingToPoiId);
+        !(nav.mapMarkerDirectionsPreview != null && !nav.movingToPoiId) &&
+        nav.routeReadyByRouteId['poi_nav'] === true;
 
     const quietStreamOverlayActive =
         !isViewer &&
         stream.streamReady &&
         nav.quietZoneWidgetOpen &&
-        !!nav.activeQuietZoneRouteId;
+        !!nav.activeQuietZoneRouteId &&
+        nav.routeReadyByRouteId['quiet_zone_nav'] === true;
 
     const streamNavOverlayActive = seatStreamOverlayActive || restroomStreamOverlayActive || quietStreamOverlayActive;
 

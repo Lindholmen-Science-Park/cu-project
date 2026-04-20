@@ -331,6 +331,62 @@ The RPC is `seatTeleportFromBirdEyeCheck` → `seatTeleportFromBirdEyeCheckResul
 
 `SeatNavigateWidget.handleGo` strips the `WC` row and `R` prefix from wheelchair seat IDs before calling `openSeatDirectionsPreview`, so the panel reads "Seat C-1" instead of the verbose "Seat C-WC-R1". This matches `formatSeatLabel`'s WC handling for the celebration overlay. The internal seat key (`activeSeatRouteId`, Kit payload) stays in the full `C-WC-R1` form.
 
+### Route ready gating (bird-eye → first-person directions, FP "Get directions", and POI/quiet-zone routes)
+
+**The problem we're solving.** Before this gate existed, the moment the user pressed "Start navigation" (or "Get directions" inside FP) the panel snapped shut and the floating play FAB appeared even though Kit hadn't finished pathfinding yet. Two failure modes resulted:
+
+1. **Bird-eye → FP directions:** the black "Switching to first person…" overlay faded back in *before* the polyline was drawn, then the route popped in late — sometimes never if the path query failed.
+2. **FP "Get directions":** the FAB appeared instantly; clicking it before `lastSeatPositionRef` / `lastPoiEndPosRef` filled would silently no-op (auto-move had no `endPos` to send).
+
+**Mechanism.** `useNavmeshCore` exposes `routeReadyByRouteId: Record<string, boolean>` plus two setters: `markRouteCalculating(routeId)` (writes `false`) and `markRouteReady(routeId, ready)`. Every initiator of a user-facing route calls `markRouteCalculating` synchronously *before* sending the Kit request:
+
+| Initiator | Route id |
+|---|---|
+| `MapMarkerDirectionsPanel` "Start navigation" (POI / seat) | `poi_nav` / `seat_nav` |
+| `useSeatNavigation.handleSeatNavigate` (FP seat panel "Get directions") | `seat_nav` |
+| `usePoiNavigation.handlePoiClick` / `forceActivatePoiRoute` | `poi_nav` |
+| `useQuietZoneNavigation.handleQuietZoneClick` | `quiet_zone_nav` |
+
+Kit's `navmesh_route_extension._on_route_waypoints` relays a **`navmeshRouteReady { routeId }`** event to web whenever the underlying `navmeshRouteWaypoints` succeeds for one of `seat_nav | poi_nav | quiet_zone_nav | exit_nav`. `navigationHandlers.handleNavmeshRouteReady` calls `markRouteReady(routeId, true)`. Failure paths (`navmeshRouteError`, route arrival/teardown, `markRouteCalculating` on a fresh request) all flip the flag back to `false`.
+
+**Where the gate is enforced.** `AppUIContext` derives the `*StreamOverlayActive` flags with an extra `nav.routeReadyByRouteId[routeId] === true` clause:
+
+```ts
+const seatStreamOverlayActive =
+    !isViewer && stream.streamReady &&
+    !!nav.activeSeatRouteId &&
+    !nav.activeSeatRouteId.includes(':') &&            // exclude `unreachable:` etc
+    nav.routeReadyByRouteId['seat_nav'] === true;       // ← the gate
+
+const restroomStreamOverlayActive =
+    !isViewer && stream.streamReady &&
+    !!nav.activePoiRouteId &&
+    !(nav.mapMarkerDirectionsPreview != null && !nav.movingToPoiId) &&
+    nav.routeReadyByRouteId['poi_nav'] === true;        // ← the gate
+
+const quietStreamOverlayActive =
+    !isViewer && stream.streamReady &&
+    nav.quietZoneWidgetOpen &&
+    !!nav.activeQuietZoneRouteId &&
+    nav.routeReadyByRouteId['quiet_zone_nav'] === true; // ← the gate
+```
+
+**Net UX wins:**
+
+- The seat / restroom / quiet-zone panels **stay open** during the calculating window (their visibility is driven by widget-open state, not the overlay flag, so the panel naturally keeps showing while the FAB stays hidden).
+- The play FAB and stream nav overlay only appear once a real polyline exists, so clicking it always works.
+- `navmeshRouteError` keeps the gate closed — the panel inline-errors, no FAB ever flashes.
+
+**Bird-eye → FP black-screen handoff.** This is the dynamic counterpart on the Kit side; both `_async_map_marker_directions_start` and `_async_seat_directions_start` in `feature_commands_service.py` use it:
+
+1. They call `_async_first_person_enter(spawn_point, dispatch_ready=False)` — same LOD/navmesh prep as a normal FP teleport, **but `viewTransitionReady` is held back**.
+2. After `seatDirectionsResolved` / `mapMarkerDirectionsStart` triggers `navmeshRouteCalculate`, they `await self._await_navmesh_route_settled(route_id, timeout_sec=20.0)` which resolves on the next `navmeshRouteWaypoints` event for that id (or times out / errors).
+3. Only **then** do they call `_dispatch_view_transition_ready('firstPerson', success)` so the black overlay fades out into a scene that already has the polyline drawn.
+
+Failure handling: if pathfinding fails, the helper still dispatches `viewTransitionReady` (so the user is not stranded on the black screen) and the inline error surfaces. **The user stays in first-person — we do not roll back to bird-eye on route failure.** The character is positioned at the FP entry point with the panel-level error available; rolling back the camera would be more disorienting than leaving them where they landed.
+
+> Anti-pattern: never gate the panel's mount/visibility on `routeReadyByRouteId` directly — the panel must stay visible during the calculating window. Gate the **stream overlay / FAB** layer instead, exactly like above.
+
 ## Future refactors / known duplication
 
 These were noted during a review of the bird-eye seat directions feature; they are **pre-existing** code smells that grew slightly when the bird-eye seat directions flow was added. None are bugs — listed here so future work can consolidate them.

@@ -99,6 +99,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 "poiTeleportResult",
                 "geoTeleportResult",
                 "navmeshRouteError",
+                "navmeshRouteReady",
                 "birdEyeRouteOverlay",
             ])
 
@@ -617,7 +618,21 @@ class NavMeshRouteExtension(omni.ext.IExt):
             def _on_route_waypoints(evt):
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
                 route_id = str(payload.get("routeId") or payload.get("route_id") or "")
+                # Success branch: relay a lightweight `navmeshRouteReady` ping
+                # so the web side knows the route is *drawable* (waypoints
+                # generated). The web uses this to gate the "play" auto-move
+                # FAB and the bird-eye → first-person fade-in — without it
+                # both would activate optimistically before the route is
+                # confirmed and flicker on failure. Limited to user-facing
+                # named routes to keep the channel quiet (transient `bird_eye`
+                # / `default` / `player` routes are spammy and irrelevant).
                 if payload.get("success", True):
+                    if route_id in ("seat_nav", "poi_nav", "quiet_zone_nav", "exit_nav"):
+                        try:
+                            from younite.messaging_core_extension.message_utils import dispatch_to_events2
+                            dispatch_to_events2("navmeshRouteReady", {"routeId": route_id})
+                        except Exception:
+                            pass
                     return
                 error_msg = str(payload.get("error") or "Route calculation failed")
                 if error_msg in ("stopped", "recalculating"):

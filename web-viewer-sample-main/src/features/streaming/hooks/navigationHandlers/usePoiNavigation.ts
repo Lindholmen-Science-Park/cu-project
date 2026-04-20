@@ -39,7 +39,7 @@ export type MapMarkerDirectionsPreview =
  * convenience because both share lifecycle (closing the widget clears the
  * route). Truly restroom-specific names are kept under the `restroom*` prefix.
  */
-export function usePoiNavigation() {
+export function usePoiNavigation(markRouteCalculating: (routeId: string) => void) {
     const [restroomWidgetOpen, setRestroomWidgetOpen] = useState(false);
     /** When true, full-screen list/sheet is hidden so the stream tracking overlay is visible. */
     const [restroomTrackingScreen, setRestroomTrackingScreen] = useState(false);
@@ -86,12 +86,13 @@ export function usePoiNavigation() {
         setPoiRouteSource(null);
         setPoiRouteDisplayLabel(null);
         setMapMarkerDirectionsPreview(null);
+        markRouteCalculating('poi_nav');
         try {
             sendMessage('birdEyeRouteClear');
         } catch {
             /* ignore */
         }
-    }, [movingToPoiId, activePoiRouteId]);
+    }, [movingToPoiId, activePoiRouteId, markRouteCalculating]);
 
     const handlePoiClick = useCallback((primPath: string, key: string) => {
         const isSame = activePoiRouteId === key;
@@ -117,13 +118,16 @@ export function usePoiNavigation() {
         setPoiRouteSource('search');
         setPoiRouteDisplayLabel(null);
         setMapMarkerDirectionsPreview(null);
+        // Close the ready gate so the play FAB stays hidden until Kit
+        // confirms the new route via `navmeshRouteReady`.
+        markRouteCalculating('poi_nav');
         try {
             sendMessage('navmeshRouteCalculate', {
                 routeId: 'poi_nav', startpointPath: '/World/PlayerCharacter', endpointPath: primPath,
                 drawPath: true, enablePeriodicRecalc: true, startUseGround: true,
             });
         } catch {}
-    }, [activePoiRouteId, movingToPoiId]);
+    }, [activePoiRouteId, movingToPoiId, markRouteCalculating]);
 
     /**
      * Activate NavMesh route to a POI without going through the search list
@@ -149,6 +153,7 @@ export function usePoiNavigation() {
         const src = opts?.source ?? 'search';
         setPoiRouteSource(src);
         setPoiRouteDisplayLabel(opts?.displayLabel ?? null);
+        markRouteCalculating('poi_nav');
         if (src === 'mapMarker') {
             setMapMarkerDirectionsPreview({
                 kind: 'poi',
@@ -181,7 +186,7 @@ export function usePoiNavigation() {
                 /* ignore */
             }
         }
-    }, [activePoiRouteId, movingToPoiId]);
+    }, [activePoiRouteId, movingToPoiId, markRouteCalculating]);
 
     /** Computes path + starts auto-move in one tick (avoids stale `activePoiRouteId` in `handlePoiMoveStart`). */
     const startPoiRouteAutoMove = useCallback((primPath: string, key: string) => {

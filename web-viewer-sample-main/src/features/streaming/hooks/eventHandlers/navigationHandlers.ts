@@ -171,9 +171,21 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
         return;
     }
 
+    if (event.event_type === 'navmeshRouteReady') {
+        // Kit relays this from `navmeshRouteWaypoints` (success) for the
+        // user-facing named routes (seat_nav, poi_nav, quiet_zone_nav,
+        // exit_nav). It's the signal that the route is actually drawable —
+        // `AppUIContext` gates the navigation overlays / play FAB on this
+        // flag so they don't activate optimistically before Kit confirms.
+        const routeId = String(event.payload?.routeId || '');
+        if (routeId) s.markRouteReady(routeId, true);
+        return;
+    }
+
     if (event.event_type === 'navmeshRouteError') {
         const routeId = event.payload?.routeId;
         const error = event.payload?.error || 'Route calculation failed';
+        if (routeId) s.markRouteReady(String(routeId), false);
         if (routeId === 'seat_nav') {
             try { sendMessage('seatNavigate', { action: 'stop' }); } catch {}
             try { sendMessage('navmeshRouteStop', { routeId: 'seat_nav' }); } catch {}
@@ -471,6 +483,11 @@ function handleRouteArrival(event: any, s: EventStateSetters): void {
         return;
     }
     console.log(`[navmeshRouteArrival] Route "${rid}" — player reached destination`);
+
+    // The ready gate is bound to the active route lifecycle — clear it on
+    // arrival so the next "Get directions" press starts in the pending
+    // (unready) state and the play FAB stays hidden until Kit confirms.
+    if (rid) s.markRouteReady(rid, false);
 
     if (rid === 'seat_nav') {
         // Read + clear the fromSeat flag OUTSIDE the updater (see

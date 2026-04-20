@@ -10,10 +10,14 @@ import { useMapMarkerPoiNavigation } from './useMapMarkerPoiNavigation';
 export function useNavigationHandlers(streamReady: boolean) {
     const core = useNavmeshCore(streamReady);
     const spots = useSpotNavigation(core.navigationSpots, core.navigationSpotsRef);
-    const seats = useSeatNavigation(core.setRouteMeasureByRouteId, core.revertWheelchairMode);
+    const seats = useSeatNavigation(
+        core.setRouteMeasureByRouteId,
+        core.revertWheelchairMode,
+        core.markRouteCalculating,
+    );
     const exits = useExitNavigation();
-    const pois = usePoiNavigation();
-    const quietZones = useQuietZoneNavigation();
+    const pois = usePoiNavigation(core.markRouteCalculating);
+    const quietZones = useQuietZoneNavigation(core.markRouteCalculating);
     const osm = useOsmNavigation();
     const mapMarkerPoi = useMapMarkerPoiNavigation();
 
