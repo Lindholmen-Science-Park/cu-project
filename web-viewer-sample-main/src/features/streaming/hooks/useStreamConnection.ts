@@ -108,6 +108,7 @@ export function useStreamConnection(userId: string | undefined, onStreamFailedPr
                 sendMessage('navigationStateSet', { movementMode: 'pointClick', navigationEnabled: true, drawPath: false, autoMove: true, routeId: 'player' });
                 console.log('Default navigation state sent: point-and-click mode');
                 try { sendMessage('seatLayoutChange', { variant: '' }); } catch {}
+                try { sendMessage('seatedCrowdLayoutChange', { variant: '' }); } catch {}
                 return true;
             }
             if (event.event_type === 'loading.phase') {

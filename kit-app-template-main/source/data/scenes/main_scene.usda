@@ -31,8 +31,6 @@
             }
             dictionary "/World/peoples_test_02" = {
             }
-            dictionary "/World/test_people" = {
-            }
             int version = 1
         }
         dictionary navmeshSettings = {
@@ -123,7 +121,7 @@
         @./sublayers/heatmap_layer.usda@,
         @./sublayers/camera_tracker_layer.usda@,
         @./sublayers/avatars_layer.usda@,
-        @./sublayers/people_layer.usda@,
+        @./sublayers/seated_people_layer.usda@,
         @./sublayers/collider_layer.usda@,
         @./sublayers/maintenance_bot_layer.usda@,
         @./sublayers/navigation_layer.usda@,

@@ -218,6 +218,8 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         clearSeatRouteSwapState: nav.clearSeatRouteSwapState,
         setSeatingLayout: nav.setSeatingLayout,
         setAvailableSeatingLayouts: nav.setAvailableSeatingLayouts,
+        setSeatedCrowdLayout: nav.setSeatedCrowdLayout,
+        setAvailableSeatedCrowdLayouts: nav.setAvailableSeatedCrowdLayouts,
         setCameraDataHeatmapActive: env.setCameraDataHeatmapActive,
         setCameraDataTrackerActive: env.setCameraDataTrackerActive,
         setCameraDataStats: env.setCameraDataStats,

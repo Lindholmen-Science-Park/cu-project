@@ -23,6 +23,23 @@ const SceneSubmenu: React.FC<Props> = ({ onSceneSwitch, closeMenu }) => {
     const seatingLayout = nav.seatingLayout ?? null;
     const availableSeatingLayouts = nav.availableSeatingLayouts ?? [];
     const onSeatingLayoutChange = nav.handleSeatingLayoutChange;
+    const seatedCrowdLayout = nav.seatedCrowdLayout ?? null;
+    const availableSeatedCrowdLayouts = nav.availableSeatedCrowdLayouts ?? [];
+    const onSeatedCrowdLayoutChange = nav.handleSeatedCrowdLayoutChange;
+
+    // Friendly labels for the crowd_density USD variants emitted by
+    // generate_seated_pointinstancer.py. Order matches the empty -> full ramp.
+    const CROWD_LABELS: Record<string, string> = {
+        none:   'hidden',
+        sparse: '60%',
+        medium: '75%',
+        dense:  '90%',
+        full:   '100%',
+    };
+    const CROWD_ORDER = ['none', 'sparse', 'medium', 'dense', 'full'];
+    const sortedCrowdLayouts = [...availableSeatedCrowdLayouts].sort(
+        (a, b) => CROWD_ORDER.indexOf(a) - CROWD_ORDER.indexOf(b),
+    );
 
     return (
         <div className="controls-submenu">
@@ -74,6 +91,21 @@ const SceneSubmenu: React.FC<Props> = ({ onSceneSwitch, closeMenu }) => {
                 <div className="navmesh-mode-toggle">
                     {availableSeatingLayouts.map((variant) => (
                         <button key={variant} className={`navmesh-mode-btn ${seatingLayout === variant ? 'active' : ''}`} onClick={() => onSeatingLayoutChange(variant)}>{variant.replace(/_/g, ' ')}</button>
+                    ))}
+                </div>
+            </>)}
+
+            {onSeatedCrowdLayoutChange && sortedCrowdLayouts.length > 1 && (<>
+                <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Crowd Density</h4>
+                <div className="navmesh-mode-toggle">
+                    {sortedCrowdLayouts.map((variant) => (
+                        <button
+                            key={variant}
+                            className={`navmesh-mode-btn ${seatedCrowdLayout === variant ? 'active' : ''}`}
+                            onClick={() => onSeatedCrowdLayoutChange(variant)}
+                        >
+                            {CROWD_LABELS[variant] ?? variant}
+                        </button>
                     ))}
                 </div>
             </>)}

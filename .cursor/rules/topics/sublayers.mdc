@@ -62,7 +62,6 @@ Extensions that create prims at runtime target specific sublayers via helper fun
 | `nav_waypoints_layer.usda` | Navigation waypoint Xforms (`nav_waypoint_*`) for corridor routing |
 | `navigation_layer.usda` | NavMesh area prims (camera, sound, incident areas) |
 | `osm_layer.usda` | OSM road network visualization |
-| `people_layer.usda` | Animated crowd/people payload |
 | `player_spawnpoints_layer.usda` | Player spawn point Xforms (PlayerSpawnPoint_01, _02, _Arena, _Foyer) |
 | `quiet_zone_layer.usda` | Quiet zone location Xforms (`quiet_zone_01`–`quiet_zone_03`) |
 | `restroom_layer.usda` | Restroom location Xforms |
@@ -72,5 +71,4 @@ Extensions that create prims at runtime target specific sublayers via helper fun
 
 ## Caveats
 
-- `main_scene_with_people.usda` does **not** use sublayers — it has all prims inline. Sublayer changes to `main_scene.usda` don't affect it.
 - Sublayer order in the `subLayers` list determines opinion strength (first = strongest). For non-overlapping prims this doesn't matter; for overrides, put the stronger opinion first.
