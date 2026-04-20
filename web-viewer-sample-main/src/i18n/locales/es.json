@@ -347,6 +347,9 @@
   "spatialSound": {
     "label": "SONIDO ESPACIAL",
     "listenButton": "Escuchar sonido espacial: {{title}}",
+    "captions": "Subtítulos",
+    "showCaptions": "Mostrar subtítulos",
+    "hideCaptions": "Ocultar subtítulos",
     "onboarding": {
       "title": "¿Cómo funciona?",
       "description": "Puedes rotar y/o hacer clic y arrastrar en tu pantalla (arriba/abajo e izquierda/derecha) para ver el espectáculo con una vista de 360°.",

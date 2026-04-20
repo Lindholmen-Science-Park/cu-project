@@ -347,6 +347,9 @@
   "spatialSound": {
     "label": "RUMSLIGT LJUD",
     "listenButton": "Lyssna på rumsligt ljud: {{title}}",
+    "captions": "Undertexter",
+    "showCaptions": "Visa undertexter",
+    "hideCaptions": "Dölj undertexter",
     "onboarding": {
       "title": "Hur fungerar det?",
       "description": "Du kan rotera och/eller klicka och dra på skärmen (upp/ned och vänster/höger) för att uppleva showen med 360°-vy.",

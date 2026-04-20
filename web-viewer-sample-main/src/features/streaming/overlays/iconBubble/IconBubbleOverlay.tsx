@@ -50,6 +50,7 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
                 title: String(cfg.title || ''),
                 soundUrl: String(cfg.soundUrl || ''),
                 soundTitle: String(cfg.soundTitle || ''),
+                captionsUrl: cfg.captionsUrl ? String(cfg.captionsUrl) : undefined,
                 primPath: cfg.primPath || undefined,
             });
             ctrl.setSpatialSoundOpen(true);

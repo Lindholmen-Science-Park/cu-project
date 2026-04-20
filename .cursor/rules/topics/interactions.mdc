@@ -229,13 +229,29 @@ Styles that use `onAction` read `ui.action` and `ui.actionPayload` from the inte
 
 ## Key files
 
+The extension is organised as a thin `extension.py` coordinator that wires focused service modules together. No module exceeds ~700 lines; the coordinator itself is ~570.
+
+### Kit extension modules (`younite.interactions_extension/`)
+
 | File | Purpose |
 |------|---------|
-| `interactions_extension/extension.py` | Core: config loading, spatial triggers, projectables, click routing |
-| `interactions_extension/approach_service.py` | Approach-before-action: walk player to target, then fire deferred actions |
-| `interactions_extension/projection_service.py` | World-to-screen coordinate projection |
-| `interactions_extension/spatial_service.py` | Per-frame proximity/volume trigger evaluation |
-| `interactions_extension/action_handler_service.py` | onClick action dispatch (Kit-side + web-side via messaging) |
+| `extension.py` | Lifecycle + coordinator: instantiates services, wires Events 2.0 subscriptions, drives the per-frame update loop, applies `LoadedConfig` to services |
+| `usd_helpers.py` | Stateless USD helpers — `resolve_prim_position`, `resolve_prim_bounds`, `resolve_prim_top`, `resolve_prim_path_from_config`, `get_stage_meters_per_unit`, `stage_has_world_children`, `find_xforms_by_glob` |
+| `rotation_service.py` | `RotationService` — queued smooth Y-axis rotations ticked each frame (e.g. NPC faces player on click) |
+| `config_loader.py` | `ConfigLoader` + `LoadedConfig` — `interactions.json` discovery + mtime/scene-change detection, v1/v2 parsing, NPC/icon/`iconGroup` template expansion, session-layer payload + Collider authoring for iconGroup |
+| `nearest_entity_tracker.py` | `NearestEntityTracker` — generic closest-entity dispatcher, parameterised by event name + payload key; one instance for NPCs, one for icons |
+| `projectables_loop.py` | `ProjectablesLoop` — per-frame projectable pipeline: range-gate, anchor adjust (Collider top for speechBubble / NPC pointer), world→screen, throttled `uiInteractionBoxesUpdate` dispatch, player-location marker injection |
+| `click_router.py` | `ClickRouter` — routes `younite.pick.response` hits via parent-path traversal to registered clickables, triggers approach-then-act or immediate action dispatch, handles NPC face-player rotation, forwards ground clicks to navigation |
+| `spatial_trigger_service.py` | `SpatialTriggerService` — per-frame proximity / volume trigger evaluation with on-enter callback |
+| `approach_service.py` | `ApproachService` — walk-then-act: walk player to target, fire deferred callback on arrival |
+| `projection_service.py` | `ProjectionService` — world-to-screen coordinate projection, Collider-corner frustum visibility test |
+| `action_handler_service.py` | `ActionHandlerService` — onClick action dispatch (Kit-side `3d` + web-side `web` targets) |
+| `interaction_marker_service.py` | `InteractionMarkerService` — 3D tetrahedron markers (NPC mode = single downward; icon mode = top + bottom with self-rotation) |
+
+### Config + web
+
+| File | Purpose |
+|------|---------|
 | `source/data/interactions.json` | Interaction point definitions (hot-reloaded) |
 | `InteractionBoxesOverlay.tsx` + `.css` | Projectable overlay rendering |
 | `useInteractionActions.ts` | Web-side pluggable action registry |

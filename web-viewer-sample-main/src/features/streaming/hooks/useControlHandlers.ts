@@ -31,6 +31,13 @@ export interface SpatialSoundEntry {
     title: string;
     soundUrl: string;
     soundTitle: string;
+    /**
+     * Optional WebVTT captions URL. The Spatial Sound Overlay's CC button is
+     * enabled when this is present and the file parses to >= 1 cue; otherwise
+     * the button stays disabled and no caption text is rendered. See
+     * `topics/spatial-audio.mdc` → "Captions" for the file naming convention.
+     */
+    captionsUrl?: string;
     primPath?: string;
 }
 

@@ -1,0 +1,700 @@
+"""Loader for ``interactions.json`` — the single source of truth for interactions.
+
+Responsibilities:
+
+* Discover the data file (carb setting + filesystem probe).
+* Re-read the file when its mtime changes or when the current scene changes.
+* Expand template entries: NPC auto-expansion, icon auto-expansion, and
+  ``iconGroup`` fan-out across matching Xforms under ``/World``.
+* For ``iconGroup`` entries, attach the shared payload + Collider via a
+  session-layer override so per-location sublayers stay minimal.
+* Parse the unified interaction-point format into a :class:`LoadedConfig`.
+
+The loader is deliberately side-effect-free with respect to the rest of the
+extension — it never touches the spatial / marker / projection services. The
+:class:`InteractionsExtension` consumes :class:`LoadedConfig` and applies it.
+
+The only intentional USD side-effect is :meth:`_attach_icon_payload`, which
+authors session-layer overrides for ``iconGroup`` templates (no persistence).
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Optional, Tuple
+
+from . import usd_helpers
+
+BoundsType = Tuple[Tuple[float, float, float], Tuple[float, float, float]]
+
+
+# ---------------------------------------------------------------------------
+# Result types
+# ---------------------------------------------------------------------------
+
+@dataclass
+class SpatialTriggerSpec:
+    """Kwargs forwarded to ``SpatialTriggerService.add_trigger``."""
+
+    trigger_id: str
+    position: Tuple[float, float, float]
+    trigger_type: str
+    radius: float
+    radius_meters: Optional[float]
+    xz_only: bool
+    one_shot: bool
+    activation: str
+    behaviors: list
+    bounds: Optional[BoundsType]
+    active: bool
+
+
+@dataclass
+class LoadedConfig:
+    """Parsed output of one ``interactions.json`` reload."""
+
+    all_points: list = field(default_factory=list)
+    projectable_points: list = field(default_factory=list)
+    click_points_by_path: dict = field(default_factory=dict)
+
+    meters_per_unit: float = 0.01
+    spatial_triggers: List[SpatialTriggerSpec] = field(default_factory=list)
+    npc_registry: dict = field(default_factory=dict)
+    icon_registry: dict = field(default_factory=dict)
+    npc_marker_paths: list = field(default_factory=list)
+    icon_marker_paths: list = field(default_factory=list)
+
+
+# ---------------------------------------------------------------------------
+# Loader
+# ---------------------------------------------------------------------------
+
+# Extensions recognised when indexing iconGroup media folders.
+# Audio/video belong to the primary media index; .vtt is the captions sidecar.
+_MEDIA_EXTS = {".wav", ".mp3", ".ogg", ".flac", ".mp4", ".webm", ".mov", ".m4v"}
+_CAPTION_EXTS = {".vtt"}
+
+
+class ConfigLoader:
+    """Stateful loader that tracks file mtime + scene changes."""
+
+    SETTINGS_KEY = "/exts/younite.interactions_extension/data_file"
+
+    def __init__(self, settings=None):
+        self._settings = settings
+
+        self._cfg_mtime: int = 0
+        self._cfg_last_check_ms: int = 0
+        self._cfg_warned_missing: bool = False
+        self._raw_cfg: Optional[dict] = None
+        self._last_scene_key: str = ""
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def reset(self) -> None:
+        """Clear caches so the next :meth:`maybe_reload` definitely reloads."""
+        self._cfg_mtime = 0
+        self._cfg_last_check_ms = 0
+        self._last_scene_key = ""
+
+    def get_config_path(self) -> str:
+        """Resolve the config file path, preferring the carb setting override."""
+        try:
+            if self._settings:
+                p = str(self._settings.get(self.SETTINGS_KEY) or "").strip()
+                if p:
+                    return p
+        except Exception:
+            pass
+
+        try:
+            from pathlib import Path
+
+            here = Path(__file__).resolve()
+            probe = here
+            for _ in range(12):
+                if probe.name.lower() == "source" and (probe / "data" / "interactions.json").exists():
+                    return str(probe / "data" / "interactions.json")
+                if probe.name.lower() == "kit-app-template-main" and (probe / "source" / "data" / "interactions.json").exists():
+                    return str(probe / "source" / "data" / "interactions.json")
+                if probe.parent == probe:
+                    break
+                probe = probe.parent
+        except Exception:
+            pass
+        return ""
+
+    def maybe_reload(self, *, now_ms: int, stage) -> Optional[LoadedConfig]:
+        """Return a :class:`LoadedConfig` if a reload happened, else ``None``.
+
+        Throttled: the on-disk mtime is only checked once per second. The
+        scene key is derived from the stage root-layer identifier, so a
+        scene switch re-applies the file against the new scene filter even
+        when the file itself is unchanged.
+        """
+        try:
+            if (now_ms - int(self._cfg_last_check_ms or 0)) < 1000:
+                return None
+            self._cfg_last_check_ms = int(now_ms)
+        except Exception:
+            self._cfg_last_check_ms = int(now_ms)
+
+        path = self.get_config_path()
+        if not path:
+            return None
+
+        candidates = self._scene_candidates_from_stage(stage)
+        scene_key = "|".join(sorted(candidates))
+
+        try:
+            import os
+
+            mtime = int(os.path.getmtime(path))
+            same_file = int(self._cfg_mtime or 0) == mtime
+            if same_file and scene_key == str(self._last_scene_key or ""):
+                return None
+            self._cfg_mtime = mtime
+        except Exception:
+            if not self._cfg_warned_missing:
+                self._cfg_warned_missing = True
+                print(f"[interactions] config missing/unreadable: {path}")
+            return None
+
+        if not same_file or self._raw_cfg is None:
+            try:
+                import json
+
+                with open(path, "r", encoding="utf-8") as f:
+                    raw = json.load(f) or {}
+                self._raw_cfg = raw
+            except Exception:
+                return None
+        else:
+            raw = self._raw_cfg or {}
+
+        result = self._parse(raw, candidates, stage)
+        self._last_scene_key = scene_key
+        return result
+
+    # ------------------------------------------------------------------
+    # Scene filtering
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _scene_candidates_from_stage(stage) -> set:
+        out: set = set()
+        try:
+            if not stage:
+                return out
+            root = stage.GetRootLayer()
+            ident = str(getattr(root, "identifier", "") or "").strip()
+            if ident:
+                out.add(ident)
+                try:
+                    import os
+
+                    base = os.path.basename(ident)
+                    if base:
+                        out.add(base)
+                        if "." in base:
+                            out.add(base.rsplit(".", 1)[0])
+                except Exception:
+                    pass
+        except Exception:
+            pass
+        return out
+
+    @staticmethod
+    def _scene_match(entry: dict, scene_candidates: set) -> bool:
+        s = entry.get("scene", None)
+        if s is None or (isinstance(s, str) and s.strip() == ""):
+            return True
+        if isinstance(s, list):
+            return any(str(v) in scene_candidates for v in s)
+        return str(s) in scene_candidates
+
+    # ------------------------------------------------------------------
+    # Parse
+    # ------------------------------------------------------------------
+
+    def _parse(self, raw: dict, scene_candidates: set, stage) -> LoadedConfig:
+        meters_per_unit = usd_helpers.get_stage_meters_per_unit(stage) if stage else 0.01
+        result = LoadedConfig(meters_per_unit=meters_per_unit)
+
+        raw_points = list(raw.get("interactionPoints") or [])
+        expanded_points: list = []
+        for pt in raw_points:
+            if not isinstance(pt, dict):
+                continue
+            if isinstance(pt.get("npcConfig"), dict):
+                expanded_points.extend(self._expand_npc_entry(pt))
+            elif str(pt.get("interactionType") or "") == "iconGroup":
+                expanded_points.extend(self._expand_icon_group_entry(pt))
+            elif isinstance(pt.get("iconConfig"), dict):
+                expanded_points.extend(self._expand_icon_entry(pt))
+            else:
+                expanded_points.append(pt)
+
+        for pt in expanded_points:
+            if not isinstance(pt, dict):
+                continue
+            if not self._scene_match(pt, scene_candidates):
+                continue
+            _id = str(pt.get("id") or "").strip()
+            if not _id:
+                continue
+
+            result.all_points.append(pt)
+
+            pos_cfg = pt.get("position") or {}
+            trigger_cfg = pt.get("trigger") or {}
+            behaviors_cfg = pt.get("behaviors") or []
+            if not isinstance(behaviors_cfg, list):
+                behaviors_cfg = [behaviors_cfg] if behaviors_cfg else []
+
+            pos_type = str(pos_cfg.get("type") or "xform")
+            trigger_type = str(trigger_cfg.get("type") or "proximity")
+            behavior_types = {str(b.get("type") or "") for b in behaviors_cfg if isinstance(b, dict)}
+
+            world_pos = None
+            bounds = None
+
+            if pos_type == "xform":
+                prim_path = usd_helpers.resolve_prim_path_from_config(pos_cfg)
+                if prim_path:
+                    world_pos = usd_helpers.resolve_prim_position(prim_path)
+            elif pos_type == "coordinates":
+                coords = pos_cfg.get("coordinates")
+                if isinstance(coords, (list, tuple)) and len(coords) >= 3:
+                    world_pos = (float(coords[0]), float(coords[1]), float(coords[2]))
+            elif pos_type == "volume":
+                prim_path = str(pos_cfg.get("primPath") or "")
+                if prim_path:
+                    world_pos, bounds = usd_helpers.resolve_prim_bounds(prim_path)
+            elif pos_type == "geoCoords":
+                print(f"[interactions] geoCoords position not yet supported, skipping: {_id}")
+                continue
+
+            if world_pos is None:
+                continue
+
+            offset = pos_cfg.get("positionOffset")
+            if isinstance(offset, (list, tuple)) and len(offset) >= 3:
+                world_pos = (
+                    world_pos[0] + float(offset[0]),
+                    world_pos[1] + float(offset[1]),
+                    world_pos[2] + float(offset[2]),
+                )
+
+            npc_cfg = pt.get("npcConfig")
+            if isinstance(npc_cfg, dict):
+                npc_prim_path = usd_helpers.resolve_prim_path_from_config(pos_cfg)
+                radius_m = trigger_cfg.get("radiusMeters")
+                result.npc_registry[_id] = {
+                    "prim_path": npc_prim_path,
+                    "radius_meters": float(radius_m) if radius_m is not None else None,
+                    "npc_config": dict(npc_cfg),
+                }
+
+            icon_cfg = pt.get("iconConfig")
+            if isinstance(icon_cfg, dict):
+                icon_prim_path = usd_helpers.resolve_prim_path_from_config(pos_cfg)
+                radius_m = trigger_cfg.get("radiusMeters")
+                icon_cfg_with_path = dict(icon_cfg)
+                if icon_prim_path:
+                    icon_cfg_with_path["primPath"] = icon_prim_path
+                result.icon_registry[_id] = {
+                    "prim_path": icon_prim_path,
+                    "radius_meters": float(radius_m) if radius_m is not None else None,
+                    "icon_config": icon_cfg_with_path,
+                }
+
+            if trigger_type == "click":
+                click_path = usd_helpers.resolve_prim_path_from_config(pos_cfg)
+                if click_path:
+                    result.click_points_by_path[click_path] = pt
+            elif trigger_type in ("proximity", "volume"):
+                activation = str(trigger_cfg.get("activation") or "always")
+                one_shot = bool(trigger_cfg.get("oneShot", False))
+                xz_only = bool(trigger_cfg.get("xzOnly", False))
+                radius = float(trigger_cfg.get("radius", 150.0) or 150.0)
+                radius_meters = trigger_cfg.get("radiusMeters")
+                radius_meters = float(radius_meters) if radius_meters is not None else None
+
+                result.spatial_triggers.append(SpatialTriggerSpec(
+                    trigger_id=_id,
+                    position=world_pos,
+                    trigger_type=trigger_type,
+                    radius=radius,
+                    radius_meters=radius_meters,
+                    xz_only=xz_only,
+                    one_shot=one_shot,
+                    activation=activation,
+                    behaviors=list(behaviors_cfg),
+                    bounds=bounds,
+                    active=(activation == "always"),
+                ))
+
+            if "projectable" in behavior_types:
+                it = str(pt.get("interactionType") or "")
+                if it not in ("npc", "icon"):
+                    result.projectable_points.append(pt)
+
+        # Collect NPC/icon prim paths for the marker service.
+        for pt in result.all_points:
+            it = str(pt.get("interactionType") or "")
+            pos_cfg = pt.get("position") or {}
+            pp = usd_helpers.resolve_prim_path_from_config(pos_cfg)
+            if not pp:
+                continue
+            if it == "npc" and pp not in result.npc_marker_paths:
+                result.npc_marker_paths.append(pp)
+            elif it == "icon" and isinstance(pt.get("iconConfig"), dict) and pp not in result.icon_marker_paths:
+                result.icon_marker_paths.append(pp)
+
+        try:
+            print(
+                f"[interactions] loaded: {len(result.all_points)} points "
+                f"(projectable={len(result.projectable_points)}, "
+                f"clickable={len(result.click_points_by_path)}, "
+                f"spatial={len(result.spatial_triggers)}, "
+                f"npc={len(result.npc_registry)}, "
+                f"icon={len(result.icon_registry)})"
+            )
+        except Exception:
+            pass
+
+        return result
+
+    # ------------------------------------------------------------------
+    # Entry expansion (NPC / icon / iconGroup)
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _expand_npc_entry(pt: dict) -> list:
+        """Auto-expand a single NPC entry into pointer + click synthetic points."""
+        npc_cfg = pt.get("npcConfig")
+        if not isinstance(npc_cfg, dict):
+            return [pt]
+
+        _id = str(pt.get("id") or "").strip()
+        pos_cfg = pt.get("position") or {}
+        scene = pt.get("scene")
+        trigger_cfg = pt.get("trigger") or {}
+        approach_cfg = pt.get("approach")
+
+        pointer_pt = {
+            "id": f"{_id}__pointer",
+            "label": npc_cfg.get("avatarName", _id),
+            "interactionType": "npc",
+            "category": "interactive",
+            "scene": scene,
+            "position": dict(pos_cfg),
+            "trigger": dict(trigger_cfg),
+            "_npc_pointer": True,
+            "behaviors": [
+                {"type": "projectable", "ui": {"style": "interactivePointer"}},
+            ],
+        }
+
+        click_pt = {
+            "id": f"{_id}__chat",
+            "label": f"{npc_cfg.get('avatarName', _id)} Chat",
+            "interactionType": "npc",
+            "category": "interactive",
+            "scene": scene,
+            "position": {k: v for k, v in pos_cfg.items() if k != "positionOffset"},
+            "trigger": {"type": "click", "activation": "always"},
+            "behaviors": [
+                {
+                    "type": "action",
+                    "actions": {
+                        "onClick": [
+                            {
+                                "target": "web",
+                                "action": "avatarChat.open",
+                                "payload": dict(npc_cfg),
+                            }
+                        ]
+                    },
+                }
+            ],
+        }
+        if approach_cfg:
+            click_pt["approach"] = dict(approach_cfg)
+
+        return [pt, pointer_pt, click_pt]
+
+    @staticmethod
+    def _expand_icon_entry(pt: dict) -> list:
+        """Auto-expand an icon entry into pointer + click synthetic points."""
+        icon_cfg = pt.get("iconConfig")
+        if not isinstance(icon_cfg, dict):
+            return [pt]
+
+        _id = str(pt.get("id") or "").strip()
+        pos_cfg = pt.get("position") or {}
+        scene = pt.get("scene")
+        trigger_cfg = pt.get("trigger") or {}
+
+        pointer_pt = {
+            "id": f"{_id}__pointer",
+            "label": icon_cfg.get("iconName", _id),
+            "interactionType": "icon",
+            "category": "interactive",
+            "scene": scene,
+            "position": dict(pos_cfg),
+            "trigger": dict(trigger_cfg),
+            "_icon_pointer": True,
+            "behaviors": [
+                {"type": "projectable", "ui": {"style": "interactivePointer"}},
+            ],
+        }
+
+        action_name = "spatialSound.open" if icon_cfg.get("mediaType") == "spatialSound" else "videobook.open"
+
+        click_payload = dict(icon_cfg)
+        prim_path = usd_helpers.resolve_prim_path_from_config(pos_cfg)
+        if prim_path:
+            click_payload["primPath"] = prim_path
+
+        click_pt = {
+            "id": f"{_id}__click",
+            "label": f"{icon_cfg.get('iconName', _id)} Click",
+            "interactionType": "icon",
+            "category": "interactive",
+            "scene": scene,
+            "position": {k: v for k, v in pos_cfg.items() if k != "positionOffset"},
+            "trigger": {"type": "click", "activation": "always"},
+            "behaviors": [
+                {
+                    "type": "action",
+                    "actions": {
+                        "onClick": [
+                            {
+                                "target": "web",
+                                "action": action_name,
+                                "payload": click_payload,
+                            }
+                        ]
+                    },
+                }
+            ],
+        }
+
+        return [pt, pointer_pt, click_pt]
+
+    def _expand_icon_group_entry(self, pt: dict) -> list:
+        """Fan out an iconGroup template across every matching Xform under /World.
+
+        Discovers prims by glob (``primNamePattern``), binds each to a media file
+        in ``soundsDir`` by leading number prefix in the prim name, attaches the
+        shared icon payload + Collider via session-layer override, and synthesises
+        a normal icon entry per match (passed through ``_expand_icon_entry`` to
+        emit pointer + click).
+        """
+        icon_cfg = pt.get("iconConfig") or {}
+        pattern = str(pt.get("primNamePattern") or "").strip()
+        if not pattern or not isinstance(icon_cfg, dict):
+            return []
+
+        matches = usd_helpers.find_xforms_by_glob(pattern)
+        if not matches:
+            if usd_helpers.stage_has_world_children():
+                print(f"[interactions] iconGroup '{pt.get('id')}': no Xforms match pattern '{pattern}'")
+            return []
+
+        media_dir = icon_cfg.get("soundsDir") or icon_cfg.get("videosDir") or ""
+        media_index = self._index_files_by_prefix(media_dir) if media_dir else {}
+        # Sidecar captions live next to the media file with the same numeric
+        # prefix and a `.vtt` extension. Optional — locations without a sidecar
+        # still expand normally; the overlay leaves the CC button disabled.
+        captions_dir = icon_cfg.get("captionsDir") or media_dir
+        captions_index = (
+            self._index_files_by_prefix(captions_dir, _CAPTION_EXTS)
+            if captions_dir else {}
+        )
+
+        media_field = "soundUrl" if icon_cfg.get("mediaType") == "spatialSound" else "videoUrl"
+        i18n_pattern = str(icon_cfg.get("i18nKeyPattern") or "interactions.{id}")
+        icon_asset = icon_cfg.get("iconAsset")
+
+        shared_icon = {
+            k: v for k, v in icon_cfg.items()
+            if k not in ("soundsDir", "videosDir", "captionsDir", "iconAsset", "i18nKeyPattern")
+        }
+
+        expanded: list = []
+        for prim_path, leaf_name in matches:
+            prefix = self._extract_number_prefix(leaf_name)
+            if prefix is None:
+                print(f"[interactions] iconGroup: cannot extract number prefix from '{leaf_name}', skipping")
+                continue
+            media_filename = media_index.get(prefix)
+            if not media_filename:
+                print(
+                    f"[interactions] iconGroup: no media file with prefix '{prefix}' in '{media_dir}' for {leaf_name}"
+                )
+                continue
+
+            if icon_asset:
+                self._attach_icon_payload(prim_path, str(icon_asset))
+
+            synth_id = f"icon_{leaf_name}"
+            i18n_base = i18n_pattern.format(id=synth_id)
+            pos_offset = (pt.get("position") or {}).get("positionOffset")
+
+            icon_payload = {
+                **shared_icon,
+                media_field: media_filename,
+                "greeting": f"{i18n_base}.greeting",
+                "title": f"{i18n_base}.title",
+                "subtitle": f"{i18n_base}.subtitle",
+                "soundTitle": f"{i18n_base}.soundTitle",
+            }
+            captions_filename = captions_index.get(prefix)
+            if captions_filename:
+                icon_payload["captionsUrl"] = captions_filename
+
+            synth_entry = {
+                "id": synth_id,
+                "interactionType": "icon",
+                "scene": pt.get("scene"),
+                "position": {
+                    "type": "xform",
+                    "primName": leaf_name,
+                    "positionOffset": pos_offset,
+                },
+                "trigger": dict(pt.get("trigger") or {}),
+                "iconConfig": icon_payload,
+            }
+            expanded.extend(self._expand_icon_entry(synth_entry))
+
+        return expanded
+
+    # ------------------------------------------------------------------
+    # iconGroup media index + session-layer payload attach
+    # ------------------------------------------------------------------
+
+    def _data_root(self):
+        """Return ``Path(source/data)`` derived from the resolved config path."""
+        try:
+            from pathlib import Path
+
+            cfg = self.get_config_path()
+            if cfg:
+                return Path(cfg).resolve().parent
+        except Exception:
+            pass
+        return None
+
+    def _index_files_by_prefix(self, rel_dir: str, extensions: Optional[set] = None) -> dict:
+        """List files in ``<data_root>/<rel_dir>`` as ``{numeric_prefix: filename}``.
+
+        ``extensions`` filters by lowercase suffix (including the dot). When
+        omitted, defaults to the audio/video media set so callers that just
+        want the primary asset don't accidentally pick up sidecar files such
+        as captions.
+        """
+        import os
+        import re
+
+        out: dict = {}
+        root = self._data_root()
+        if not root or not rel_dir:
+            return out
+        ext_filter = extensions if extensions is not None else _MEDIA_EXTS
+        try:
+            abs_dir = (root / rel_dir).resolve()
+            if not abs_dir.is_dir():
+                print(f"[interactions] iconGroup: media dir not found: {abs_dir}")
+                return out
+            for name in os.listdir(str(abs_dir)):
+                m = re.match(r"^(\d+)_", name)
+                if not m:
+                    continue
+                ext = os.path.splitext(name)[1].lower()
+                if ext_filter and ext not in ext_filter:
+                    continue
+                prefix = m.group(1)
+                # First match per (prefix, extension-set) wins — directories
+                # are not expected to contain duplicate prefixes per kind.
+                if prefix not in out:
+                    out[prefix] = name
+        except Exception:
+            pass
+        return out
+
+    @staticmethod
+    def _extract_number_prefix(leaf_name: str):
+        """Extract trailing numeric token from a prim leaf name (preserving leading zeros)."""
+        import re
+
+        m = re.search(r"_(\d+)$", leaf_name)
+        if not m:
+            m = re.search(r"(\d+)$", leaf_name)
+        return m.group(1) if m else None
+
+    def _attach_icon_payload(self, prim_path: str, asset_rel_path: str) -> None:
+        """Attach a payload reference + invisible Collider child via session-layer override.
+
+        Structural create uses raw Sdf so the parent primSpec is guaranteed
+        on the session layer before the child Cube is defined (avoids
+        _DefinePrim failures). Attribute / schema authoring then runs through
+        UsdGeom + UsdPhysics under an EditContext so the values land in the
+        composed stage correctly. Idempotent on hot-reload.
+        """
+        try:
+            import omni.usd
+            from pxr import Sdf, Usd, UsdGeom, UsdPhysics, Gf
+
+            stage = omni.usd.get_context().get_stage()
+            if stage is None:
+                return
+            prim = stage.GetPrimAtPath(prim_path)
+            if not prim or not prim.IsValid():
+                return
+
+            root = self._data_root()
+            if not root:
+                return
+            abs_asset = (root / asset_rel_path).resolve()
+            asset_str = str(abs_asset).replace("\\", "/")
+
+            session_layer = stage.GetSessionLayer()
+
+            parent_spec = Sdf.CreatePrimInLayer(session_layer, Sdf.Path(prim_path))
+            if parent_spec is None:
+                print(f"[interactions] iconGroup: cannot create primSpec on session layer for {prim_path}")
+                return
+
+            existing_assets = {str(item.assetPath) for item in
+                               list(parent_spec.payloadList.prependedItems) +
+                               list(parent_spec.payloadList.appendedItems)}
+            if asset_str not in existing_assets:
+                parent_spec.payloadList.prependedItems.append(Sdf.Payload(asset_str))
+
+            collider_path = Sdf.Path(prim_path).AppendChild("Collider")
+            if session_layer.GetPrimAtPath(collider_path) is None:
+                Sdf.PrimSpec(parent_spec, "Collider", Sdf.SpecifierDef, "Cube")
+
+                with Usd.EditContext(stage, session_layer):
+                    cube_prim = stage.GetPrimAtPath(collider_path)
+                    if cube_prim and cube_prim.IsValid():
+                        cube = UsdGeom.Cube(cube_prim)
+                        cube.AddTranslateOp().Set(Gf.Vec3d(0.0, 30.0, 0.0))
+                        cube.AddScaleOp().Set(Gf.Vec3f(20.0, 30.0, 20.0))
+                        cube.CreateVisibilityAttr().Set(UsdGeom.Tokens.invisible)
+                        try:
+                            collision = UsdPhysics.CollisionAPI.Apply(cube_prim)
+                            collision.CreateCollisionEnabledAttr().Set(True)
+                        except Exception:
+                            pass
+                        try:
+                            from pxr import PhysxSchema
+                            PhysxSchema.PhysxCollisionAPI.Apply(cube_prim)
+                        except Exception:
+                            pass
+        except Exception as ex:
+            print(f"[interactions] iconGroup: _attach_icon_payload failed for {prim_path}: {ex}")
