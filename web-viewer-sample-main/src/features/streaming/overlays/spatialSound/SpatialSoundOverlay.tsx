@@ -11,7 +11,7 @@ import './SpatialSoundOverlay.css';
 
 const nucleusSoundModules: Record<string, string> = {};
 const rawNucleusSounds = import.meta.glob(
-    '@nucleus-sounds/*.{wav,mp3,ogg,flac}',
+    '@nucleus-sounds/*.{wav,mp3,ogg,flac,vtt}',
     { eager: true, import: 'default' },
 );
 for (const [path, url] of Object.entries(rawNucleusSounds)) {
@@ -20,6 +20,7 @@ for (const [path, url] of Object.entries(rawNucleusSounds)) {
 }
 
 function resolveSoundSource(source: string): string {
+    if (!source) return source;
     if (source.startsWith('http://') || source.startsWith('https://')) return source;
     return nucleusSoundModules[source] || source;
 }
@@ -56,21 +57,27 @@ const SpatialSoundOverlayInner: React.FC = () => {
     const seekBarRef = useRef<HTMLDivElement>(null);
 
     const resolvedSource = resolveSoundSource(entry.soundUrl);
+    const resolvedCaptions = entry.captionsUrl ? resolveSoundSource(entry.captionsUrl) : undefined;
 
     const [phase, setPhase] = useState<'onboarding' | 'player'>('onboarding');
+    const [captionsVisible, setCaptionsVisible] = useState(true);
 
     const player = useAmbisonicPlayer();
-    const { load, play, pause, seek, setRotation, isPlaying, currentTime, duration } = player;
+    const {
+        load, play, pause, seek, setRotation,
+        isPlaying, currentTime, duration,
+        hasCaptions, activeCueText,
+    } = player;
 
     const listenerYawRef = useRef(0);
     const listenerPitchRef = useRef(0);
 
-    // Load the sound file when the overlay opens / source changes.
+    // Load the sound file (and optional captions) when the overlay opens / source changes.
     useEffect(() => {
-        load(resolvedSource).catch((err) => {
+        load(resolvedSource, resolvedCaptions).catch((err) => {
             console.warn('[SpatialSoundOverlay] load failed:', err);
         });
-    }, [resolvedSource, load]);
+    }, [resolvedSource, resolvedCaptions, load]);
 
     const updateListenerOrientation = useCallback((dYaw: number, dPitch: number) => {
         listenerYawRef.current += dYaw;
@@ -223,6 +230,14 @@ const SpatialSoundOverlayInner: React.FC = () => {
                         <img className="ssp-icon" src={headphonesSvg} alt="" draggable={false} aria-hidden />
                     </div>
                 )}
+
+                {phase === 'player' && hasCaptions && captionsVisible && activeCueText && (
+                    <div className="ssp-captions" role="status" aria-live="polite">
+                        {activeCueText.split('\n').map((line, i) => (
+                            <span key={i} className="ssp-caption-line">{line}</span>
+                        ))}
+                    </div>
+                )}
             </div>
 
             {/* Bottom controls - hidden during onboarding */}
@@ -272,10 +287,12 @@ const SpatialSoundOverlayInner: React.FC = () => {
 
                     <button
                         type="button"
-                        className="ssp-ctrl-btn ssp-ctrl-btn--cc ssp-ctrl-btn--disabled"
-                        aria-label="Captions"
-                        title="Captions"
-                        disabled
+                        className={`ssp-ctrl-btn ssp-ctrl-btn--cc${captionsVisible && hasCaptions ? ' ssp-ctrl-btn--active' : ''}${!hasCaptions ? ' ssp-ctrl-btn--disabled' : ''}`}
+                        onClick={hasCaptions ? () => setCaptionsVisible((v) => !v) : undefined}
+                        aria-label={captionsVisible ? t('spatialSound.hideCaptions') : t('spatialSound.showCaptions')}
+                        aria-pressed={hasCaptions ? captionsVisible : undefined}
+                        title={t('spatialSound.captions')}
+                        disabled={!hasCaptions}
                     >
                         <img src={closedCaptioningSvg} alt="" width="20" height="20" draggable={false} aria-hidden />
                     </button>

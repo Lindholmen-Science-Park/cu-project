@@ -116,6 +116,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
                 title: String(payload.title || ''),
                 soundUrl: String(payload.soundUrl || ''),
                 soundTitle: String(payload.soundTitle || ''),
+                captionsUrl: payload.captionsUrl ? String(payload.captionsUrl) : undefined,
                 primPath: payload.primPath || (primName ? `/World/${primName}` : undefined),
             });
             ctrl.setSpatialSoundOpen(true);

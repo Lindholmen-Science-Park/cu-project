@@ -347,6 +347,9 @@
   "spatialSound": {
     "label": "SPATIAL SOUND",
     "listenButton": "Listen to spatial sound: {{title}}",
+    "captions": "Captions",
+    "showCaptions": "Show captions",
+    "hideCaptions": "Hide captions",
     "onboarding": {
       "title": "How does that work?",
       "description": "You can rotate and/or click and drag on your screen (up/down and left/right) to watch the show with a 360° view.",

@@ -347,6 +347,9 @@
   "spatialSound": {
     "label": "SON SPATIAL",
     "listenButton": "Écouter le son spatial : {{title}}",
+    "captions": "Sous-titres",
+    "showCaptions": "Afficher les sous-titres",
+    "hideCaptions": "Masquer les sous-titres",
     "onboarding": {
       "title": "Comment ça marche ?",
       "description": "Vous pouvez faire pivoter et/ou cliquer-glisser sur votre écran (haut/bas et gauche/droite) pour profiter du spectacle en vue 360°.",

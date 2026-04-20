@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import omnitoneScriptUrl from 'omnitone/build/omnitone.js?url';
 import type { FOARenderer, OmnitoneApi } from '../../../../types/omnitone';
 import { getSharedAudioContext, unlockSharedAudioContext } from '../../audio/sharedAudioContext';
+import { parseVtt, findActiveCue, type VttCue } from './parseVtt';
 
 /*
  * Omnitone ships as a UMD/IIFE script with no ESM exports, so we cannot
@@ -57,7 +58,7 @@ function loadOmnitone(): Promise<OmnitoneApi> {
 const DEG_TO_RAD = Math.PI / 180;
 
 export type AmbisonicPlayerApi = {
-    load: (url: string) => Promise<void>;
+    load: (url: string, captionsUrl?: string) => Promise<void>;
     play: () => Promise<void>;
     pause: () => void;
     seek: (seconds: number) => void;
@@ -67,6 +68,10 @@ export type AmbisonicPlayerApi = {
     duration: number;
     isSpatial: boolean;
     isReady: boolean;
+    /** True when a captions track was successfully loaded for the current source. */
+    hasCaptions: boolean;
+    /** Active cue text at the current playhead, or empty string when no cue is active. */
+    activeCueText: string;
 };
 
 function buildRotationMatrix3(yawRad: number, pitchRad: number): Float32Array {
@@ -97,6 +102,8 @@ export function useAmbisonicPlayer(): AmbisonicPlayerApi {
     const [duration, setDuration] = useState(0);
     const [isSpatial, setIsSpatial] = useState(false);
     const [isReady, setIsReady] = useState(false);
+    const [hasCaptions, setHasCaptions] = useState(false);
+    const [activeCueText, setActiveCueText] = useState('');
 
     const ctxRef = useRef<AudioContext | null>(null);
     const bufferRef = useRef<AudioBuffer | null>(null);
@@ -110,6 +117,8 @@ export function useAmbisonicPlayer(): AmbisonicPlayerApi {
     const rotYawRef = useRef(0);
     const rotPitchRef = useRef(0);
     const loadPromiseRef = useRef<Promise<void> | null>(null);
+    const cuesRef = useRef<VttCue[]>([]);
+    const lastCueTextRef = useRef('');
 
     const stopRafLoop = useCallback(() => {
         if (rafRef.current != null) {
@@ -129,6 +138,16 @@ export function useAmbisonicPlayer(): AmbisonicPlayerApi {
             const t = pauseOffsetRef.current + (ctx.currentTime - startCtxTimeRef.current);
             const clamped = Math.min(Math.max(t, 0), buf.duration);
             setCurrentTime(clamped);
+
+            const cues = cuesRef.current;
+            if (cues.length) {
+                const active = findActiveCue(cues, clamped);
+                const next = active ? active.text : '';
+                if (next !== lastCueTextRef.current) {
+                    lastCueTextRef.current = next;
+                    setActiveCueText(next);
+                }
+            }
         }
         rafRef.current = requestAnimationFrame(tick);
     }, []);
@@ -170,16 +189,46 @@ export function useAmbisonicPlayer(): AmbisonicPlayerApi {
         sourceRef.current = null;
     }, []);
 
-    const load = useCallback(async (url: string) => {
+    const loadCaptions = useCallback(async (captionsUrl: string | undefined) => {
+        cuesRef.current = [];
+        lastCueTextRef.current = '';
+        setActiveCueText('');
+        setHasCaptions(false);
+        if (!captionsUrl) return;
+        try {
+            const res = await fetch(captionsUrl);
+            if (!res.ok) {
+                console.warn(`[useAmbisonicPlayer] captions fetch ${res.status}: ${captionsUrl}`);
+                return;
+            }
+            const text = await res.text();
+            const cues = parseVtt(text);
+            if (cues.length) {
+                cuesRef.current = cues;
+                setHasCaptions(true);
+            } else {
+                console.warn('[useAmbisonicPlayer] captions file parsed but contained zero cues');
+            }
+        } catch (err) {
+            console.warn('[useAmbisonicPlayer] captions fetch failed', err);
+        }
+    }, []);
+
+    const load = useCallback(async (url: string, captionsUrl?: string) => {
         setIsReady(false);
         const loadTask = (async () => {
             await ensureContext();
+
+            // Captions and audio fetch are independent — kick the captions
+            // request off in parallel so we don't pay its latency twice.
+            const captionsTask = loadCaptions(captionsUrl);
 
             let response: Response;
             try {
                 response = await fetch(url);
             } catch (err) {
                 console.error('[useAmbisonicPlayer] fetch failed', err);
+                await captionsTask;
                 return;
             }
             const arrayBuf = await response.arrayBuffer();
@@ -204,11 +253,12 @@ export function useAmbisonicPlayer(): AmbisonicPlayerApi {
                 console.warn(`[useAmbisonicPlayer] unexpected channel count ${channels}; playing as-is without spatialization`);
             }
 
+            await captionsTask;
             setIsReady(true);
         })();
         loadPromiseRef.current = loadTask;
         await loadTask;
-    }, [ensureContext, ensureFoa]);
+    }, [ensureContext, ensureFoa, loadCaptions]);
 
     const play = useCallback(async () => {
         // Files can be large (100+ MB); if a user clicks the start button before
@@ -268,6 +318,16 @@ export function useAmbisonicPlayer(): AmbisonicPlayerApi {
         setIsPlaying(false);
         setCurrentTime(pauseOffsetRef.current);
         stopRafLoop();
+        // Re-evaluate the cue at the paused position so the caption matches the
+        // visible playhead even with the rAF loop stopped.
+        if (cuesRef.current.length) {
+            const active = findActiveCue(cuesRef.current, pauseOffsetRef.current);
+            const next = active ? active.text : '';
+            if (next !== lastCueTextRef.current) {
+                lastCueTextRef.current = next;
+                setActiveCueText(next);
+            }
+        }
     }, [stopCurrentSource, stopRafLoop]);
 
     const seek = useCallback((seconds: number) => {
@@ -279,6 +339,14 @@ export function useAmbisonicPlayer(): AmbisonicPlayerApi {
         isPlayingRef.current = false;
         pauseOffsetRef.current = target;
         setCurrentTime(target);
+        if (cuesRef.current.length) {
+            const active = findActiveCue(cuesRef.current, target);
+            const next = active ? active.text : '';
+            if (next !== lastCueTextRef.current) {
+                lastCueTextRef.current = next;
+                setActiveCueText(next);
+            }
+        }
         if (wasPlaying) {
             void play();
         } else {
@@ -323,5 +391,7 @@ export function useAmbisonicPlayer(): AmbisonicPlayerApi {
         duration,
         isSpatial,
         isReady,
+        hasCaptions,
+        activeCueText,
     };
 }

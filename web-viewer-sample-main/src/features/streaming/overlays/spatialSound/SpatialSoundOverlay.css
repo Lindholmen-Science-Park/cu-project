@@ -310,10 +310,53 @@
     border-color: rgba(255, 255, 255, 0.8);
 }
 
+.ssp-ctrl-btn--cc.ssp-ctrl-btn--active {
+    background: rgba(220, 255, 125, 0.18);
+    border-color: #DCFF7D;
+}
+
+.ssp-ctrl-btn--cc.ssp-ctrl-btn--active img {
+    filter: none;
+}
+
 .ssp-ctrl-btn--cc.ssp-ctrl-btn--disabled {
     opacity: 0.35;
     cursor: default;
     pointer-events: none;
+}
+
+/* Captions readout — sits below the rings, above the bottom controls.
+   Pointer-events disabled so the drag-to-look gesture on the visualization
+   passes straight through. */
+.ssp-captions {
+    position: absolute;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    max-width: min(640px, calc(100% - 48px));
+    padding: 0 16px;
+    pointer-events: none;
+    z-index: 2;
+}
+
+.ssp-caption-line {
+    display: inline-block;
+    padding: 6px 12px;
+    background: rgba(0, 0, 0, 0.72);
+    color: #fff;
+    font-family: Lexend, sans-serif;
+    font-weight: 500;
+    font-size: 18px;
+    line-height: 130%;
+    letter-spacing: 0.01em;
+    text-align: center;
+    border-radius: 6px;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
 }
 
 /* Focus-visible */
@@ -462,5 +505,15 @@
 
     .ssp-onboarding-desc {
         font-size: 14px;
+    }
+
+    .ssp-caption-line {
+        font-size: 14px;
+        padding: 4px 10px;
+    }
+
+    .ssp-captions {
+        bottom: 12px;
+        gap: 2px;
     }
 }
