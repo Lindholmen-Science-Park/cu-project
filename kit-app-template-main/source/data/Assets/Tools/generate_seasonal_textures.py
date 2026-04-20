@@ -179,9 +179,13 @@ def make_fall(arr: np.ndarray) -> np.ndarray:
     return out
 
 
-FROST_COLOR = np.array([180, 190, 210], dtype=np.float32)
-FROST_BLEND = 0.10
-FROST_BRIGHTEN = 1.03
+FROST_COLOR = np.array([160, 170, 185], dtype=np.float32)
+FROST_BLEND = 0.08
+FROST_BRIGHTEN = 0.50
+
+BRANCH_FROST_COLOR = np.array([230, 235, 245], dtype=np.float32)
+BRANCH_FROST_BLEND = 0.50
+BRANCH_FROST_BRIGHTEN = 1.20
 
 
 LEAF_HUE_LOW = 25
@@ -215,13 +219,27 @@ def make_winter(arr: np.ndarray) -> np.ndarray:
     leaves = _leaf_mask(right[:, :, :3], right[:, :, 3])
     right[leaves] = 0
 
-    branch = (right[:, :, 3] > 0)
-    branch_rgb = right[:, :, :3].astype(np.float32)
-    branch_rgb[branch] = (
-        branch_rgb[branch] * FROST_BRIGHTEN * (1.0 - FROST_BLEND)
+    opaque = (right[:, :, 3] > 0).astype(np.float32)
+    from PIL import ImageFilter, Image as _Img
+    kernel_size = 31
+    density = np.array(
+        _Img.fromarray((opaque * 255).astype(np.uint8), "L").filter(
+            ImageFilter.BoxBlur(kernel_size // 2)
+        )
+    ).astype(np.float32) / 255.0
+    is_bark = (right[:, :, 3] > 0) & (density > 0.7)
+    is_branch = (right[:, :, 3] > 0) & ~is_bark
+
+    right_rgb = right[:, :, :3].astype(np.float32)
+    right_rgb[is_bark] = (
+        right_rgb[is_bark] * FROST_BRIGHTEN * (1.0 - FROST_BLEND)
         + FROST_COLOR * FROST_BLEND
     )
-    right[:, :, :3] = np.clip(branch_rgb, 0, 255).astype(np.uint8)
+    right_rgb[is_branch] = (
+        right_rgb[is_branch] * BRANCH_FROST_BRIGHTEN * (1.0 - BRANCH_FROST_BLEND)
+        + BRANCH_FROST_COLOR * BRANCH_FROST_BLEND
+    )
+    right[:, :, :3] = np.clip(right_rgb, 0, 255).astype(np.uint8)
 
     transparent = right[:, :, 3] == 0
     right[transparent, :3] = 0
