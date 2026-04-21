@@ -79,6 +79,17 @@ All prim visibility and payload load/unload operations **must** go through the P
 ### World State Sync
 All new world-affecting features must publish their state to `WorldStateSyncService`. Never rely solely on browser-side `useState` for world state persistence. See `world-state-sync.mdc`.
 
+### No Absolute Paths in Committed Files
+Anything that gets committed to the repo — USD files (`.usda`/`.usdc`), JSON configs, scripts that produce committed output — **must use relative paths only**. Absolute paths like `D:/dev/goteverse_omniverse_study/...` work on the author's machine and silently break for every teammate whose project sits at a different drive or directory (red error materials, missing references, "MDL not found" / "Unable to find SdrShaderNode" in Hydra, broken payload loads).
+
+Common offenders to watch for:
+
+- **`Usd.Stage.Flatten()` / `Export()`** — Flatten resolves every reference against the local filesystem, so the resulting layer embeds machine-specific paths in every `asset` / `asset[]` attribute (MDL `info:mdl:sourceAsset`, texture inputs, references, payloads). Any script that flattens or exports USD must relativize asset attributes before/after writing. See `bake_skinning.py`'s `_relativize_layer_assets` helper as the reference implementation, and `seated-crowd.mdc` § "Critical pitfall: baked `.usdc` files must contain relative asset paths" for the full failure-mode write-up.
+- **Hardcoded paths in Python tools** — Derive from `os.path.dirname(os.path.abspath(__file__))` and `os.path.normpath(os.path.join(...))`, never from a literal absolute string. Acceptable: `os.environ` lookups for things explicitly configured at runtime (e.g. `OV_DATA_ROOT`).
+- **`@D:/...@` references in `.usda` files** — Always author as `@./relative.usd@` or `@../sibling/foo.usd@`. If `usdcat` ever shows you a stray absolute reference in a hand-written `.usda`, fix it before committing.
+
+When unsure, run `verify_mdl_refs.py` (or the same `os.path.isabs()` + `os.path.isfile()` check it uses) on the produced files — it counts every absolute on-disk path and tells you exactly which attribute is wrong. Unreal-style metadata strings such as `info:unreal:sourceAsset = "/Game/AXYZAssets/..."` look absolute but are not file paths and must be left alone — the `os.path.isfile` filter is what distinguishes the two.
+
 ---
 
 ## Launch & Build

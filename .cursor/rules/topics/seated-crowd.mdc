@@ -11,6 +11,9 @@ The stadium is populated by ~11.5k static (frozen-pose) sitting characters place
 | File | Role |
 |------|------|
 | `Assets/People/PeopleSitting/generate_seated_pointinstancer.py` | Generator. Reads the seat instancer, applies offsets, emits the USD. |
+| `Assets/People/PeopleSitting/bake_skinning.py` | Bakes UsdSkel-skinned characters into static frozen-pose `.usdc` (one per prototype). Final pass relativizes every `asset` path so the files are portable across machines — see "baked `.usdc` files must contain *relative* asset paths" pitfall below. |
+| `Assets/People/PeopleSitting/relativize_baked_paths.py` | One-shot/idempotent rewriter. Reuses `bake_skinning._relativize_layer_assets` to fix already-baked files in place when their asset paths are absolute (legacy bakes, or sanity check after a pull). |
+| `Assets/People/PeopleSitting/verify_mdl_refs.py` | Diagnostic. Walks every Shader prim in the baked files + `seated_people.usda`, prints which MDLs they reference, whether each resolves on disk, and counts how many `asset` attribute values are absolute paths (broken down by extension). Run after a bake or rewrite to confirm portability. |
 | `Assets/People/PeopleSitting/baked/char_NN_*_baked.usdc` | Frozen-pose baked meshes (the actual prototype geometry). |
 | `Assets/People/PeopleSitting/characters/char_NN_*.usda` | `instanceable=true` wrappers around the baked meshes. **Used by `interactions_extension` for single drop-in characters — NOT by the crowd.** See pitfall below. |
 | `Instances/seated_people.usda` | Generator output. Single PointInstancer with `crowd_density` VariantSet. |
@@ -88,6 +91,34 @@ The wrappers set `instanceable = true` on the Character Xform. That's exactly wh
 - The collapse only becomes visible after Hydra recomposes, which means it can take a `crowd_density` flip (or an LOD switch, or any other VariantSet change) before the user sees it.
 
 Bypassing the wrapper avoids the issue and saves a level of indirection. The baked `.usdc` files contain the same geometry + materials with `instanceable = false` (default), and PointInstancer is already doing the instancing for us.
+
+## Critical pitfall: baked `.usdc` files must contain *relative* asset paths
+
+`bake_skinning.py` calls `Usd.Stage.Flatten()` to produce each `char_NN_*_baked.usdc`. Flatten resolves every reference / asset path against the local filesystem, which means without intervention the produced file embeds **absolute paths** to every MDL and texture:
+
+```
+info:mdl:sourceAsset = @D:/dev/goteverse_omniverse_study/.../Materials/MI_xxx.mdl@
+inputs:Diffuse       = @D:/dev/goteverse_omniverse_study/.../Materials/Textures/T_xxx.png@
+```
+
+When a teammate clones the repo to a different drive or directory, none of those resolve, Hydra falls back to the red error material on every prototype, and RTX logs the unmistakable signature:
+
+```
+[Error] [omni.rtx.materials] Unable to find SdrShaderNode for prim:
+  '/.../seated_people/PeopleInstancer/Prototypes/char_NN/Looks/.../MI_xxx_Head'
+  with identifier: '<numeric-hash><MI_xxx_Head><mdl>'.
+```
+
+(The `<numeric-hash>` is Kit's content-hash of the absolute MDL path, which is why two machines with identical materials get *different* identifiers and only one of them shows the error — the failing machine's hash maps to a path that doesn't exist on disk.)
+
+**The fix** lives at the tail of the bake. `bake_skinning.py` defines `_relativize_layer_assets(usdc_path)` which walks every `asset` / `asset[]` attribute in the just-exported file, and for every value where `os.path.isabs() and os.path.isfile()` is true rewrites it to a relative path anchored at the `.usdc`'s own directory (`os.path.relpath` → forward slashes). It is called automatically at the end of `bake_one()` — no extra step needed when re-baking.
+
+Two design choices to know about:
+
+- **Unreal-style metadata strings such as `info:unreal:sourceAsset = "/Game/AXYZAssets/Materials/MI_xxx.MI_xxx"` are intentionally left alone.** They look absolute (`/Game/...`) but are not file paths — they're string metadata Kit doesn't dereference. The `os.path.isfile` filter is what excludes them; do not "improve" the helper to rewrite them on appearance alone or you'll corrupt what those strings actually mean.
+- **`relativize_baked_paths.py` (sibling script) reuses the same helper to fix files that were baked before this pass existed.** It's idempotent — running it on already-relative files is a no-op — so if you ever suspect a pulled `.usdc` has stale absolute paths (e.g. a teammate force-pushed an old bake), just run it from `Assets/People/PeopleSitting/`.
+
+This pitfall and the GeomSubset one above produce identical visual symptoms (entire crowd renders as flat red), so when you see red characters, check both: cache clear + reverify with `verify_mdl_refs.py` will tell you which one you're hitting.
 
 ## Runtime extension — `younite.people_toggle_extension`
 

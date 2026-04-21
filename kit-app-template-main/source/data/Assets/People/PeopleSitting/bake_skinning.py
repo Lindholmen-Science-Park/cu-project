@@ -21,6 +21,13 @@ For each variant we:
      static default values (no `.timeSamples`).
   6. Clear stage timeline metadata.
   7. Export to `baked/char_NN_*_baked.usdc`.
+  8. Rewrite every absolute-path `asset` attribute in the exported file
+     back to a project-relative path. `Usd.Stage.Flatten` resolves all
+     references against the local filesystem, so without this pass the
+     MDL / texture asset paths get baked as `D:/dev/.../Assets/...` on
+     whichever machine ran the bake — a colleague who pulls the repo
+     into a different drive then sees red error materials because Hydra
+     can't resolve those paths.
 
 Run from this folder with the project's Python (`pxr` must be importable):
 
@@ -128,6 +135,88 @@ def _strip_skel(stage: Usd.Stage) -> None:
             prim.SetTypeName("Xform")
 
 
+def _try_relativize(raw_path: str, anchor_dir: str) -> str:
+    """Return a forward-slash relative path from ``anchor_dir`` if ``raw_path``
+    is an absolute OS path that resolves to an existing file. Otherwise return
+    ``raw_path`` unchanged.
+
+    Why: ``Usd.Stage.Flatten`` resolves every reference/asset path to its
+    absolute location on the machine that ran the bake, which then bakes a
+    machine-specific path into the resulting ``.usdc``. When a colleague
+    pulls those files into a project at a different drive/path, MDLs and
+    textures fail to resolve and Hydra falls back to red error materials.
+
+    We only rewrite paths that:
+      * are absolute (``os.path.isabs``) and
+      * point to a real file on disk.
+
+    That deliberately ignores Unreal-style metadata paths like
+    ``/Game/AXYZAssets/Materials/...`` (no drive, no actual file), which must
+    stay verbatim because Kit treats them as plain strings.
+    """
+    try:
+        if not raw_path:
+            return raw_path
+        if not os.path.isabs(raw_path):
+            return raw_path
+        if not os.path.isfile(raw_path):
+            return raw_path
+        rel = os.path.relpath(raw_path, anchor_dir).replace("\\", "/")
+        return rel
+    except Exception:
+        return raw_path
+
+
+def _relativize_layer_assets(usdc_path: str) -> int:
+    """Open ``usdc_path`` and rewrite every ``asset`` / ``asset[]`` attribute
+    whose value is an absolute path to a real file on disk into a relative
+    path anchored at the ``.usdc``'s own directory. Saves in place. Returns
+    the number of attributes touched.
+
+    Run at the tail end of every bake so the produced files are portable
+    (no machine- or user-specific drive prefixes baked into MDL / texture
+    asset references). The same helper is reused by
+    ``relativize_baked_paths.py`` to fix files that were baked before this
+    pass existed.
+    """
+    anchor_dir = os.path.dirname(os.path.abspath(usdc_path))
+
+    stage = Usd.Stage.Open(usdc_path)
+    if stage is None:
+        return 0
+
+    touched = 0
+    for prim in stage.Traverse():
+        for attr in prim.GetAttributes():
+            tn = attr.GetTypeName()
+            if tn == Sdf.ValueTypeNames.Asset:
+                v = attr.Get()
+                if v is None:
+                    continue
+                new_path = _try_relativize(v.path, anchor_dir)
+                if new_path != v.path:
+                    attr.Set(Sdf.AssetPath(new_path))
+                    touched += 1
+            elif tn == Sdf.ValueTypeNames.AssetArray:
+                arr = attr.Get()
+                if arr is None:
+                    continue
+                changed = False
+                new_arr = []
+                for ap in arr:
+                    new_path = _try_relativize(ap.path, anchor_dir)
+                    if new_path != ap.path:
+                        changed = True
+                    new_arr.append(Sdf.AssetPath(new_path))
+                if changed:
+                    attr.Set(Sdf.AssetPathArray(new_arr))
+                    touched += 1
+
+    if touched:
+        stage.GetRootLayer().Save()
+    return touched
+
+
 def _freeze_mesh_attrs(stage: Usd.Stage, freeze_time: float) -> int:
     """For every Mesh in the stage, sample `points`/`normals`/`extent` at
     `freeze_time`, write the sampled value as the static default, and clear
@@ -210,8 +299,16 @@ def bake_one(char_data, index):
 
     flat_layer.Export(out_file)
 
+    # Flatten resolves every reference to its absolute path on the baking
+    # machine; rewrite those back to project-relative paths so the file is
+    # portable across users / drives.
+    relativized = _relativize_layer_assets(out_file)
+
     size_mb = os.path.getsize(out_file) / (1024 * 1024)
-    print(f"      froze {frozen} mesh attrs, wrote {size_mb:.2f} MB")
+    print(
+        f"      froze {frozen} mesh attrs, "
+        f"relativized {relativized} asset paths, wrote {size_mb:.2f} MB"
+    )
 
 
 def main():
