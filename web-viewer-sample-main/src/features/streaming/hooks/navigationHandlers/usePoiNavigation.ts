@@ -49,6 +49,15 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
     const [poiRouteSource, setPoiRouteSource] = useState<PoiRouteSource | null>(null);
     const [poiRouteDisplayLabel, setPoiRouteDisplayLabel] = useState<string | null>(null);
     const [mapMarkerDirectionsPreview, setMapMarkerDirectionsPreview] = useState<MapMarkerDirectionsPreview | null>(null);
+    /**
+     * Directions panel swap toggle (swap start ↔ end). Lifted to the
+     * navigation hook so the bird-eye route overlay can mirror the swap on
+     * the map markers (flag vs. user-location pulse) — when the user clicks
+     * the swap arrow in the panel, the icons on the map should follow.
+     * Resets to false whenever the preview changes (different POI/seat or
+     * the panel closes).
+     */
+    const [mapMarkerDirectionsSwapped, setMapMarkerDirectionsSwapped] = useState<boolean>(false);
     const lastPoiPrimPathRef = useRef<string | null>(null);
     const lastPoiDisplayNameRef = useRef<string | null>(null);
     /**
@@ -285,6 +294,7 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
     /** Hide the map-marker directions panel without stopping the active route. */
     const clearMapMarkerDirectionsPreview = useCallback(() => {
         setMapMarkerDirectionsPreview(null);
+        setMapMarkerDirectionsSwapped(false);
     }, []);
 
     /**
@@ -358,6 +368,8 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
         poiRouteSource,
         poiRouteDisplayLabel,
         mapMarkerDirectionsPreview,
+        mapMarkerDirectionsSwapped,
+        setMapMarkerDirectionsSwapped,
         clearMapMarkerDirectionsPreview,
         openSeatDirectionsPreview,
         adoptPoiRouteTarget,

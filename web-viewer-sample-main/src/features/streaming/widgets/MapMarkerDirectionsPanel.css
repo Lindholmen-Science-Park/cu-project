@@ -1,19 +1,12 @@
+/* Root wrapper is non-interactive so the area above the bottom sheet stays
+ * clickable / draggable (e.g. bird-eye drag-pan keeps working while the
+ * panel is open). Only the sheet itself re-enables pointer events.
+ */
 .map-marker-directions {
   position: fixed;
   inset: 0;
   z-index: 1250;
   pointer-events: none;
-}
-
-.map-marker-directions__backdrop {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  padding: 0;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  pointer-events: auto;
 }
 
 .map-marker-directions__sheet {

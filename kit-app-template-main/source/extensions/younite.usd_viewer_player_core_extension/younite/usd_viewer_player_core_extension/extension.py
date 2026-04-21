@@ -3,7 +3,7 @@ import omni.ext
 from .inputs import PlayerInputController
 from .inputs.mobile import WebInputWiring, WebJoystickInput
 from .inputs.point_click import NavigationOrchestratorService, PointClickAutoMover, TouchLookHandler
-from .movement_modes import ManualMovementRouter
+from .movement_modes import BirdEyeFramer, ManualMovementRouter
 from .player_core import JumpController, PhysxBootstrap, MovementSpeedTuner
 from .runtime.update_loop import PlayerUpdateLoop
 from .services import PlayerLocationService
@@ -97,6 +97,53 @@ class PlayerCoreExtension(omni.ext.IExt):
             pass
 
         self._manual_movement = ManualMovementRouter(self)
+
+        self._bird_eye_framer = BirdEyeFramer(self)
+        self._bird_eye_frame_subs = []
+        try:
+            import carb
+            import carb.eventdispatcher
+            import omni.kit.app as kit_app
+
+            _ed = carb.eventdispatcher.get_eventdispatcher()
+            for evt_name in ("birdEyeFrameTarget", "birdEyeFrameRestore"):
+                try:
+                    kit_app.register_event_alias(
+                        carb.events.type_from_string(evt_name), evt_name
+                    )
+                except Exception:
+                    pass
+
+            def _on_frame_target(_evt):
+                try:
+                    self._bird_eye_framer.frame()
+                except Exception as e:
+                    print(f"[player_core] birdEyeFrameTarget handler failed: {e}")
+
+            def _on_frame_restore(_evt):
+                try:
+                    self._bird_eye_framer.restore()
+                except Exception as e:
+                    print(f"[player_core] birdEyeFrameRestore handler failed: {e}")
+
+            self._bird_eye_frame_subs.append(
+                _ed.observe_event(
+                    observer_name="younite.usd_viewer_player_core_extension/birdEyeFrameTarget",
+                    event_name="birdEyeFrameTarget",
+                    on_event=_on_frame_target,
+                    order=0,
+                )
+            )
+            self._bird_eye_frame_subs.append(
+                _ed.observe_event(
+                    observer_name="younite.usd_viewer_player_core_extension/birdEyeFrameRestore",
+                    event_name="birdEyeFrameRestore",
+                    on_event=_on_frame_restore,
+                    order=0,
+                )
+            )
+        except Exception as e:
+            print(f"[player_core] bird-eye framer event subscribe failed: {e}")
 
         # Navigation/mode orchestrator with mode-change callback for lazy CCT
         self._nav_orchestrator = None
@@ -535,6 +582,12 @@ class PlayerCoreExtension(omni.ext.IExt):
         self._nav_orchestrator = None
 
         self._immediate_view_sub = None
+
+        try:
+            self._bird_eye_frame_subs = []
+        except Exception:
+            pass
+        self._bird_eye_framer = None
 
         try:
             if getattr(self, "_player_location_service", None):

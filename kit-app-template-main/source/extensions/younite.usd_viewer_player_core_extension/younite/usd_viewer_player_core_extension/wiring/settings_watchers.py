@@ -68,6 +68,17 @@ class SettingsWatchers:
                             mm = getattr(h, "_manual_movement", None)
                             if mm and hasattr(mm, "reset"):
                                 mm.reset()
+                        # Drop any in-flight bird-eye framer state on view
+                        # switch — TeleportService already zeroed the camera's
+                        # local rotation, so we just need to forget the saved
+                        # original to avoid restoring stale state on the next
+                        # bird-eye open.
+                        try:
+                            framer = getattr(h, "_bird_eye_framer", None)
+                            if framer:
+                                framer.snap_restore()
+                        except Exception:
+                            pass
                         # Sync PlayerInputController's yaw/pitch with the
                         # camera prim after teleport (TeleportService resets the
                         # camera rotation to (0,0,0) but does not update the

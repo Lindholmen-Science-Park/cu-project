@@ -60,23 +60,45 @@ class BirdEyeUsdTranslateMover:
                 f = (1.0 if movement_state.get("W", False) else 0.0) + (-1.0 if movement_state.get("S", False) else 0.0)
                 r = (1.0 if movement_state.get("D", False) else 0.0) + (-1.0 if movement_state.get("A", False) else 0.0)
 
-            yaw_deg = float(fallback_yaw_deg or 0.0)
-            # Read yaw from camera prim if possible
+            # Derive pan basis from the camera's *world* orientation, not its
+            # local RotateXYZ op. In bird-eye the camera's local rotation is
+            # zeroed on teleport while the player body carries the spawn
+            # rotation, so reading `rot[1]` would give 0 and pan directions
+            # would lock to world +Z / -X regardless of which way the user is
+            # actually looking. ComputeLocalToWorldTransform picks up rotation
+            # at any level of the transform hierarchy, so this works
+            # correctly after any spawn or runtime camera-angle change.
+            #
+            # USD camera convention: local -Z is forward, +X is right, +Y is up.
+            # We project those world vectors onto the XZ ground plane so panning
+            # always follows the screen-up / screen-right direction.
+            forward_dir: Gf.Vec3d = Gf.Vec3d(0.0, 0.0, 1.0)
+            right_dir: Gf.Vec3d = Gf.Vec3d(1.0, 0.0, 0.0)
+            basis_from_matrix = False
             try:
                 if camera_path:
                     cam_prim = stage.GetPrimAtPath(str(camera_path))
                     if cam_prim and cam_prim.IsValid():
                         cam_xf = UsdGeom.Xformable(cam_prim)
-                        rot_op = cam_xf.GetRotateXYZOp()
-                        if rot_op:
-                            rot = rot_op.Get()
-                            yaw_deg = float(rot[1])
+                        cam_m = cam_xf.ComputeLocalToWorldTransform(Usd.TimeCode.Default())
+                        fwd_w = cam_m.TransformDir(Gf.Vec3d(0.0, 0.0, -1.0))
+                        rgt_w = cam_m.TransformDir(Gf.Vec3d(1.0, 0.0, 0.0))
+                        fwd_xz = Gf.Vec3d(float(fwd_w[0]), 0.0, float(fwd_w[2]))
+                        rgt_xz = Gf.Vec3d(float(rgt_w[0]), 0.0, float(rgt_w[2]))
+                        fl = fwd_xz.GetLength()
+                        rl = rgt_xz.GetLength()
+                        if fl > 1e-6 and rl > 1e-6:
+                            forward_dir = fwd_xz / fl
+                            right_dir = rgt_xz / rl
+                            basis_from_matrix = True
             except Exception:
                 pass
 
-            yaw_rad = math.radians(yaw_deg)
-            forward_dir = Gf.Vec3d(-math.sin(yaw_rad), 0.0, math.cos(yaw_rad))
-            right_dir = Gf.Vec3d(-math.cos(yaw_rad), 0.0, -math.sin(yaw_rad))
+            if not basis_from_matrix:
+                # Fallback: use the yaw the caller supplied (input controller).
+                yaw_rad = math.radians(float(fallback_yaw_deg or 0.0))
+                forward_dir = Gf.Vec3d(-math.sin(yaw_rad), 0.0, math.cos(yaw_rad))
+                right_dir = Gf.Vec3d(-math.cos(yaw_rad), 0.0, -math.sin(yaw_rad))
 
             tr_op = xform.GetTranslateOp() or xform.AddTranslateOp()
             cur_local = tr_op.Get() if tr_op.Get() else Gf.Vec3d(0.0, 0.0, 0.0)
