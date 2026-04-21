@@ -19,6 +19,7 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 - **Turn-by-turn navigation** (polyline guide, RDP simplification, turn detection, seat pill) → `navigation-turn-by-turn.mdc`
 - **Route measurement** (distance/time, move-to-x, routes to exits) → `route-measurement.mdc`
 - **Bird's-eye route overlay** (NavMesh path → RDP → per-frame projection → SVG polyline, corridor waypoint support) → `bird-eye-route.mdc`
+- **Bird-eye map controls** (drag-pan "grab the world", cinematic camera tilt while panels are open, endpoint icon swap, inert-backdrop rule) → `bird-eye-map-controls.mdc`
 - **Seat navigation** (seat pipeline, auto-move, highlighting, layout variants, arrival celebration) → `seat-navigation.mdc`
 - **OSM city navigation** (Dijkstra shortest path, road network, offline data generation) → `osm-navigation.mdc`
 - **Sound NavMesh areas** (fixed-size radial zones, raycasting, cost sliders) → `sound-areas.mdc`

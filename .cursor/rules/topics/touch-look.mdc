@@ -93,6 +93,10 @@ Placed cameras (`placed_cam_*`) use a separate message `placedCameraRotate` hand
 | Desktop mouse (Kit carb) | native carb mouse move | `keyboard_mouse_input.py` `_on_mouse_event` (sensitivity 0.1) |
 | Viewport default gestures | disabled | `viewport_safety_extension` removes scroll zoom, RMB look, MMB pan |
 
+## Bird-eye view: same `touchLookDelta` events, different consumer
+
+When `viewType === "birdEye"`, `PlayerInputController.update()` re-routes the same `touchLookDelta` deltas into `movement_state["forward"]` / `["right"]` (with sign inversion for "grab the world" panning) and feeds them to `BirdEyeUsdTranslateMover` instead of the camera RotateXYZ pipeline. See `bird-eye-map-controls.mdc` for the basis derivation, sign convention, and the cinematic tilt that runs on top of it while a bottom sheet is open.
+
 ## Key files
 
 | File | Role |

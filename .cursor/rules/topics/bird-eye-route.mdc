@@ -196,10 +196,14 @@ When `mapMarkerDirectionsPreview` is active (and not `movingToPoiId`), the overl
 
 | Marker | Icon | Background | Position |
 |---|---|---|---|
-| Start | `user-location.svg` (map pin) | White circle | First projected point |
-| Destination | `flag-pennant.svg` (flag) | Lemon `#DCFF7D` circle | Last projected point |
+| Start | `cu/figma-export-icons/MapPinSimpleArea.svg` (dark-purple pin) | White circle | First projected point |
+| Destination | `directions-icons/flag-pennant.svg` (dark-purple flag) | Lemon `#DCFF7D` circle | Last projected point |
 
-Both have a triangular pointer beneath the icon circle. The start marker additionally has a lime ground ring. Icons are in `streaming/widgets/directions-icons/`.
+Both have a triangular pointer beneath the icon circle. The start marker additionally has a lime ground ring.
+
+When the user clicks the swap arrow in the directions panel, the icons mirror onto the opposite endpoints (geometry stays the same — only the icon `src` swaps). The `swapped` flag is read from `nav.mapMarkerDirectionsSwapped`. See `bird-eye-map-controls.mdc` for the state-lift and overlay wiring.
+
+The lemon "current location" pulse marker (`InteractionBoxesOverlay` `userLocation` projectable) is **hidden** while the directions panel is open — the start bubble takes its place. Outside of the directions session it remains visible as the player's current-location indicator.
 
 ### Shared utility
 
@@ -257,7 +261,7 @@ Three buttons in the "Bird's Eye Routes" section (visible only when `currentCame
 | `bird_eye_route_projector.py` | RDP simplification, per-frame projection (no pathfinding) |
 | `navmesh_route_extension/extension.py` | Event handlers, start/end resolution, waypoint computation, bird-eye wiring |
 | `BirdEyeRouteOverlay.tsx` + `.css` | SVG polyline rendering + endpoint bubbles |
-| `directions-icons/` (`flag-pennant.svg`, `user-location.svg`) | Bubble marker icons |
+| `directions-icons/flag-pennant.svg` + `cu/figma-export-icons/MapPinSimpleArea.svg` | Bubble marker icons (flag for destination, dark-purple pin for start) |
 | `overlayUtils.ts` | Shared `computeVideoContentRect` utility |
 | `useControlHandlers.ts` | `BirdEyeRouteData` state |
 | `interactionHandlers.ts` | `birdEyeRouteOverlay` event handler |
@@ -422,4 +426,5 @@ The block in `feature_commands_service.py:_async_seat_directions_start` (~line 5
 - Camera teleport (FP state capture, user location marker): `.cursor/rules/topics/camera-teleport.mdc`
 - Seat navigation (seat lookup, auto-move): `.cursor/rules/topics/seat-navigation.mdc`
 - Map markers (bird's eye overlays, same projection approach): `.cursor/rules/topics/map-markers.mdc`
+- Bird-eye map controls (drag-pan, cinematic tilt while panel open, marker icon swap): `.cursor/rules/topics/bird-eye-map-controls.mdc`
 - Resolution streaming (viewport sync, NDC mapping): `.cursor/rules/topics/resolution-streaming.mdc`

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useControl, useEnvironment, useNavigation } from '../contexts';
 import { sendMessage } from '../messaging';
@@ -8,7 +8,7 @@ import closeUrl from './directions-icons/close.svg';
 import personWalkUrl from './directions-icons/person-walk.svg';
 import wheelchairUrl from './directions-icons/wheelchair.svg';
 import gearUrl from './directions-icons/gear.svg';
-import userLocationUrl from './directions-icons/user-location.svg';
+import userLocationUrl from '../../cu/figma-export-icons/MapPinSimpleArea.svg';
 import flagPennantUrl from './directions-icons/flag-pennant.svg';
 import swapVertUrl from './directions-icons/swap-vert.svg';
 import navigationUrl from './directions-icons/navigation.svg';
@@ -27,6 +27,18 @@ const MapMarkerDirectionsPanel: React.FC = () => {
     const preview = nav.mapMarkerDirectionsPreview;
     const visible = !!preview && !nav.movingToPoiId;
 
+    // Bird-eye cinematic tilt while the panel is shown — Kit tilts the camera
+    // further down so the player marker pulls above the bottom sheet, then
+    // restores on close. No-op if we're not in bird-eye view (Kit guards it).
+    useEffect(() => {
+        if (!visible) return;
+        if (env.currentCamera !== 'bird_eye') return;
+        try { sendMessage('birdEyeFrameTarget', {}); } catch { /* ignore */ }
+        return () => {
+            try { sendMessage('birdEyeFrameRestore', {}); } catch { /* ignore */ }
+        };
+    }, [visible, env.currentCamera]);
+
     const destinationLabel = preview?.displayLabel || nav.poiRouteDisplayLabel || t('search.findToilet');
     const travelMode: 'foot' | 'wheelchair' =
         nav.navmeshMode === 'wheelchair' ? 'wheelchair' : 'foot';
@@ -40,14 +52,17 @@ const MapMarkerDirectionsPanel: React.FC = () => {
         },
         [nav],
     );
-    const [swapped, setSwapped] = useState(false);
-    // Reset swap state when the directions session changes (closed, or
-    // re-opened for a different POI/seat) — otherwise a previously swapped
-    // POI session would carry the swap into the next destination.
+    // Swap state is lifted to the navigation hook so the bird-eye route
+    // overlay can mirror the swap on the map markers (flag vs. user-location
+    // pulse). Reset whenever the directions session changes (closed, or
+    // re-opened for a different POI/seat) so a previously swapped POI
+    // session does not carry into the next destination.
+    const swapped = nav.mapMarkerDirectionsSwapped;
+    const setSwapped = nav.setMapMarkerDirectionsSwapped;
     const previewRouteKey = preview?.routeKey ?? null;
     useEffect(() => {
         setSwapped(false);
-    }, [previewRouteKey]);
+    }, [previewRouteKey, setSwapped]);
 
     const dismiss = useCallback(() => {
         // Stop both routes — the directions panel is shared between POI and
@@ -242,12 +257,6 @@ const MapMarkerDirectionsPanel: React.FC = () => {
             aria-modal="true"
             aria-labelledby="map-marker-directions-title"
         >
-            <button
-                type="button"
-                className="map-marker-directions__backdrop"
-                aria-label={t('people.closePanel')}
-                onClick={dismiss}
-            />
             <div className="map-marker-directions__sheet">
                 <div className="map-marker-directions__handle" aria-hidden />
                 <div className="map-marker-directions__toolbar">

@@ -101,11 +101,13 @@ class PlayerInputController:
             t_yaw, t_pitch = self._touch_look.consume_delta()
             if abs(t_yaw) > 1e-6 or abs(t_pitch) > 1e-6:
                 bird_eye_touch_active = True
-                # Map-pan style (inverted): dragging "grabs" the world.
-                #   drag right → player moves left (world slides right)
-                #   drag up   → player moves backward (world slides up)
-                movement_state["forward"] = float(t_pitch)
-                movement_state["right"] = float(t_yaw)
+                # Map-pan "grab the world" style:
+                #   drag left  → player moves right (world slides left under finger)
+                #   drag up    → player moves down  (world slides up under finger)
+                # i.e. the player moves opposite to the drag direction so the
+                # ground feels anchored to the cursor/finger.
+                movement_state["forward"] = -float(t_pitch)
+                movement_state["right"] = -float(t_yaw)
                 movement_state["_bird_eye_touch_drag"] = True
 
         if self._movement_callback:

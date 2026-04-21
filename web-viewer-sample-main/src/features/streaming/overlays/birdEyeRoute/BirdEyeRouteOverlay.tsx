@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useControl, useEnvironment, useNavigation, useStream } from '../../contexts';
 import { computeVideoContentRect, type ContentRect } from '../overlayUtils';
 import flagPennantUrl from '../../widgets/directions-icons/flag-pennant.svg';
-import mapPinUrl from '../../widgets/directions-icons/user-location.svg';
+import mapPinUrl from '../../../cu/figma-export-icons/MapPinSimpleArea.svg';
 import './BirdEyeRouteOverlay.css';
 
 const VIDEO_ID = 'remote-video';
@@ -22,6 +22,12 @@ const BirdEyeRouteOverlay: React.FC = () => {
     const data = ctrl.birdEyeRoutePoints;
     const directionsPreview =
         nav.mapMarkerDirectionsPreview != null && !nav.movingToPoiId;
+    // When the user flips the start/end inputs in the directions panel, the
+    // panel-side icons swap. The map markers must follow so the same
+    // semantics ("which end is the destination") are presented consistently.
+    // The route polyline is always Kit's first→last path, so we just swap
+    // which icon goes on which endpoint without touching the geometry.
+    const swapped = nav.mapMarkerDirectionsSwapped;
 
     useEffect(() => {
         const video = document.getElementById(VIDEO_ID) as HTMLVideoElement | null;
@@ -111,7 +117,13 @@ const BirdEyeRouteOverlay: React.FC = () => {
                         className="bird-eye-route-bubble bird-eye-route-bubble--start"
                         style={{ left: layout.first.x, top: layout.first.y }}
                     >
-                        <img src={mapPinUrl} alt="" width={22} height={22} draggable={false} />
+                        <img
+                            src={swapped ? flagPennantUrl : mapPinUrl}
+                            alt=""
+                            width={22}
+                            height={22}
+                            draggable={false}
+                        />
                         <span className="bird-eye-route-bubble__pointer" aria-hidden />
                         <span className="bird-eye-route-bubble__ground" aria-hidden>
                             <span className="bird-eye-route-bubble__ground-dot" />
@@ -121,7 +133,13 @@ const BirdEyeRouteOverlay: React.FC = () => {
                         className="bird-eye-route-bubble bird-eye-route-bubble--destination"
                         style={{ left: layout.last.x, top: layout.last.y }}
                     >
-                        <img src={flagPennantUrl} alt="" width={22} height={22} draggable={false} />
+                        <img
+                            src={swapped ? mapPinUrl : flagPennantUrl}
+                            alt=""
+                            width={22}
+                            height={22}
+                            draggable={false}
+                        />
                         <span className="bird-eye-route-bubble__pointer" aria-hidden />
                     </div>
                 </>

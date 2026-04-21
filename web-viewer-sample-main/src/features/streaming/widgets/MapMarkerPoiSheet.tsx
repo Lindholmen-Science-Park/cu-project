@@ -1,6 +1,6 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useControl, useNavigation } from '../contexts';
+import { useControl, useEnvironment, useNavigation } from '../contexts';
 import { sendMessage } from '../messaging';
 import { beginViewTransition } from '../viewTransition';
 import closeXUrl from './restroom-icons/close-x.svg';
@@ -16,8 +16,21 @@ const MapMarkerPoiSheet: React.FC = () => {
     const ctrl = useControl();
     const nav = useNavigation();
 
+    const env = useEnvironment();
     const sheet = nav.mapMarkerSheet;
     const close = nav.closeMapMarkerSheet;
+
+    // Bird-eye cinematic tilt while the small POI sheet is open — same
+    // contract as the Directions panel. Restored on close.
+    const sheetVisible = !!sheet;
+    useEffect(() => {
+        if (!sheetVisible) return;
+        if (env.currentCamera !== 'bird_eye') return;
+        try { sendMessage('birdEyeFrameTarget', {}); } catch { /* ignore */ }
+        return () => {
+            try { sendMessage('birdEyeFrameRestore', {}); } catch { /* ignore */ }
+        };
+    }, [sheetVisible, env.currentCamera]);
 
     const handleTeleport = useCallback(() => {
         if (!sheet?.spawnPoint) return;
@@ -70,7 +83,8 @@ const MapMarkerPoiSheet: React.FC = () => {
             aria-labelledby="cu-map-marker-sheet-title"
             style={{ background: 'transparent', zIndex: 1200 }}
         >
-            <button type="button" className="cu-restroom-widget__sheet-backdrop" aria-label={t('people.closePanel')} onClick={close} />
+            {/* No backdrop — tap-outside-to-close would block bird-eye drag-pan on the area
+                above the sheet. User dismisses via the visible X button in the sheet header. */}
             <div className="cu-restroom-widget__sheet" role="region" aria-labelledby="cu-map-marker-sheet-title">
                 <div className="cu-restroom-widget__sheet-handle" aria-hidden />
                 <div className="cu-restroom-widget__sheet-head">

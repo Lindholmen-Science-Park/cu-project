@@ -66,6 +66,18 @@ class PlayerUpdateLoop:
             if mc:
                 mc.update(dt)
 
+            # Bird-eye cinematic tilt animation (panel open / close).
+            # Runs after the movement controller so its writes to the camera's
+            # local RotateXYZ are not stomped by the same-frame look pipeline.
+            # The framer never blocks input — manual drag-pan stays free
+            # while the tilt animates, by design.
+            try:
+                framer = getattr(h, "_bird_eye_framer", None)
+                if framer:
+                    framer.update(dt)
+            except Exception:
+                pass
+
             # If manual movement is active, cancel any running point&click auto-move path.
             try:
                 manual_active = bool(getattr(h, "_manual_move_active", False))
