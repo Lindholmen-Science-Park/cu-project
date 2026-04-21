@@ -201,11 +201,13 @@ SVG icons live in `features/cu/figma-export-icons/`.
 
 ### User location marker (bird's eye)
 
-A lemon-colored (`#DCFF7D`) pin icon projected onto the bird's eye view showing where the player was in first person. Uses the existing interactions extension projectable overlay pipeline — no new event system needed.
+A lemon-colored (`#DCFF7D`) arrow icon projected onto the bird's eye view showing where the player was in first person **and the direction they were facing**. Uses the existing interactions extension projectable overlay pipeline — no new event system needed.
 
-**Kit injection** (`interactions_extension/extension.py`, `_on_update`): when `/younite/camera/viewType` is `"birdEye"` and `/younite/player/lastFpPosValid` is true, reads the stored position from carb settings, projects it to screen coordinates, and inserts a `userLocation`-styled item at position 0 of the items array (renders first in DOM → behind other markers).
+**Kit injection** (`interactions_extension/projectables_loop.py`, `_maybe_inject_player_marker`): when `/younite/player/lastFpPosValid` is true, reads the stored position from carb settings, projects it to screen coordinates, and inserts a `userLocation`-styled item at position 0 of the items array (renders first in DOM → behind other markers). Visibility gating (bird's eye only, hidden during directions preview) is handled web-side via `hiddenStyles`.
 
-**Web rendering** (`InteractionBoxesOverlay.tsx`): `userLocation` style renderer — a simple `<img>` using `userLocation.svg`. Hidden via `hiddenStyles` when `currentCamera !== 'bird_eye'`.
+To transfer the looking direction, the same method reconstructs the player's first-person forward vector by composing the stored `lastFpBodyRot[X/Y/Z]` **and** `lastFpCamRot[X/Y]` Euler angles. Important: in this kit's first-person controller the *body* rotation is typically `(0, 0, 0)` and the look yaw lives on the *camera* (`camRotY`) — using body rotation alone yields a constant arrow direction. Camera is parented under body, so world forward = `body_rot * cam_rot * (0, 0, -1)` (USD camera convention: -Z=forward, Y=up). The Y component of the resulting forward vector is dropped (yaw-only / horizontal heading; pitch is irrelevant for a top-down marker), then a short offset point (100 USD units along the X-Z forward) is projected to screen, and `ui.headingDeg` is emitted as the CSS `rotate()` angle between the two screen points (0° = screen-up, CW positive). Robust to any camera orientation since the heading is computed in screen space.
+
+**Web rendering** (`InteractionBoxesOverlay.tsx`): `userLocation` style renderer — an `<img>` using `location_arrow.svg` wrapped with `transform: rotate(${headingDeg + USER_LOCATION_ARROW_SVG_OFFSET_DEG}deg)`. The SVG offset constant (~39.2°) compensates for the Figma arrow's natural orientation (tip is 39.2° CCW of straight-up). Hidden via `hiddenStyles` when `currentCamera !== 'bird_eye'`.
 
 **CSS** (`InteractionBoxesOverlay.css`): `.ibox-user-location` uses `z-index: 0` (not negative — negative z-index paints behind the parent stacking context and becomes invisible). DOM ordering via `items.insert(0, ...)` ensures it appears behind map markers.
 
