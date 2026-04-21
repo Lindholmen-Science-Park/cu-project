@@ -41,12 +41,14 @@
     "tabWorld3d": "3D world",
     "visualSettings": "Visual settings",
     "audioSettings": "Audio settings",
-    "textSize": "Size",
+    "textSize": "Font size",
     "textSizeAria": "Text size: {{pct}}%",
     "environmentSoundsAria": "Environment sounds volume: {{pct}}%",
     "fullScreenNarration": "Full screen narration",
     "narrateTextByDefault": "Narrate text by default",
-    "playSound": "Play sound",
+    "volume": "Volume",
+    "environmentSound": "Environment sound",
+    "soundEffects": "Sound effects",
     "environmentSounds": "Environment sounds",
     "preferencesPlaceholder": "More preference options will appear here in a future update.",
     "prefsPreferTitle": "I prefer",
@@ -55,6 +57,7 @@
     "prefsElevators": "Elevators",
     "prefsAccessibleToilets": "Accessible toilets",
     "prefsChangingTables": "Changing tables",
+    "prefsBabyChangingTables": "Baby changing tables",
     "prefsCalmAreas": "Calm areas",
     "prefsWheelchairAccess": "Wheelchairs accessibility",
     "prefsCrowdedAreas": "Crowded areas",
@@ -66,7 +69,18 @@
     "world3dLook": "3D world look",
     "cameraHeight": "Camera height",
     "crowd": "Crowd",
-    "displayCrowd": "Display crowd"
+    "displayCrowd": "Show crowd",
+    "timeOfDay": "Time of the day",
+    "timeOfDay0800": "08h00",
+    "timeOfDay1200": "12h00",
+    "timeOfDay1600": "16h00",
+    "timeOfDay1900": "19h00",
+    "timeOfDay0000": "00h00",
+    "display": "Display",
+    "showSigns": "Show signs",
+    "exploringMode": "Exploring mode",
+    "walking": "Walking",
+    "wheelchair": "Wheelchair"
   },
   "controls": {
     "openControls": "Open controls",
@@ -357,6 +371,18 @@
       "subtitle": "A 360° look at the arena entrance before the show.",
       "soundTitle": "Horseshow entrance",
       "videoTitle": "Horseshow entrance"
+    },
+    "icon_headphones": {
+      "bubbleLine1": "Listen to spatial sound:"
+    },
+    "icon_vr": {
+      "bubbleLine1": "View 360° video:",
+      "greeting": "Experience the VR tour",
+      "title": "VR Experience",
+      "subtitle": "Explore immersive virtual reality content for the venue.",
+      "chapter_intro": "Introduction",
+      "chapter_tour_360": "360° Tour",
+      "chapter_highlights": "Highlights"
     }
   },
   "spatialSound": {
