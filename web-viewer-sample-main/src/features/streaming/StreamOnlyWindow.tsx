@@ -14,6 +14,7 @@ import { registerViewTransitionBegin, useViewTransitionController } from './view
 import LoadingOverlay from './components/LoadingOverlay';
 import PlacementButtons from './components/PlacementButtons';
 
+import { aiLanguageFor } from '../../services/aiLanguage';
 import { useCustomEventHandler } from './hooks/useCustomEventHandler';
 import { useAmbientSoundEngine } from './hooks/useAmbientSoundEngine';
 import {
@@ -102,7 +103,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
  * This is where the event handler wiring and rendering happens.
  */
 const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const { mode: appMode } = useAppMode();
     const appModeRef = useRef<AppMode>(appMode);
     appModeRef.current = appMode;
@@ -350,15 +351,30 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
             } else if (evt.event_type === 'ai.agent.response') {
                 chat.setAvatarAgentTyping(false);
                 const text = p.text ?? '';
-                if (text) chat.conversation.addMessage(avatarId, { role: 'assistant', text });
+                if (text) {
+                    // AI replies in the language we asked for in the request.
+                    // Prefer the backend-echoed `language` when present; fall
+                    // back to whatever `aiLanguageFor` mapped the UI to (en/sv
+                    // for now). This drives the "Listen" voice so French/
+                    // Spanish UIs don't try to pronounce English text with a
+                    // French/Spanish voice.
+                    const lang = String(p.language ?? aiLanguageFor(i18n.language));
+                    chat.conversation.addMessage(avatarId, { role: 'assistant', text, lang });
+                }
             } else if (evt.event_type === 'ai.agent.error') {
                 chat.setAvatarAgentTyping(false);
-                const errText = p.text ?? t('streaming.genericError');
-                chat.conversation.addMessage(avatarId, { role: 'assistant', text: errText, isError: true });
+                // Backend may send an error string in the AI's reply language;
+                // when it doesn't, we substitute a UI-localized message.
+                const backendText = typeof p.text === 'string' ? p.text : '';
+                const errText = backendText || t('streaming.genericError');
+                const lang = backendText
+                    ? String(p.language ?? aiLanguageFor(i18n.language))
+                    : i18n.language;
+                chat.conversation.addMessage(avatarId, { role: 'assistant', text: errText, isError: true, lang });
             }
         };
         combinedHandleCustomEvent(handler);
-    }, [combinedHandleCustomEvent, chat, t]);
+    }, [combinedHandleCustomEvent, chat, t, i18n.language]);
 
     useEffect(() => {
         if (stream.loadingPhase.phase === 'ready') env.setActiveFixedCamera(null);
@@ -469,11 +485,21 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
 
     return (
         <div style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', padding: 0, margin: 0, overflow: 'hidden' }}>
+            {/* WCAG 2.4.1 — skip past the chrome straight to the main viewer */}
+            <a href="#main-content" className="skip-to-content">
+                {t('app.skipToContent')}
+            </a>
+
             <LoadingOverlay />
 
             <PlacementButtons />
 
-            <div id="streamonly-wrapper" style={{ width: '100vw', height: '100vh', visibility: stream.streamReady ? 'visible' : 'hidden', position: 'absolute', top: 0, left: 0 }}>
+            <main
+                id="main-content"
+                aria-label={t('app.mainLandmark')}
+                tabIndex={-1}
+                style={{ display: 'contents' }}
+            ><div id="streamonly-wrapper" style={{ width: '100vw', height: '100vh', visibility: stream.streamReady ? 'visible' : 'hidden', position: 'absolute', top: 0, left: 0 }}>
                 <SharedWidgetLayer />
 
                 <SharedOverlayLayer
@@ -533,7 +559,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
                 />
 
                 {appMode === 'cu' && <CuViewLayer />}
-            </div>
+            </div></main>
 
             {env.currentCamera === 'space' && (
                 <GlobeViewOverlay onExitToView={handleGlobeExit} />

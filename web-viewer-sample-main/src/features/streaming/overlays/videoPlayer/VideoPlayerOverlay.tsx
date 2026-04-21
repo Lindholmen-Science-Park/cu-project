@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useControl } from '../../contexts';
 import { sendMessage } from '../../messaging';
 import './VideoPlayerOverlay.css';
@@ -32,15 +33,22 @@ function resolveVideoSource(source: string): string {
 
 const VideoPlayerOverlayInner: React.FC = () => {
     const ctrl = useControl();
+    const { t } = useTranslation();
     const config = ctrl.videoPlayerConfig!;
     const onClose = ctrl.handleVideoClose;
     const onComplete = ctrl.handleVideoComplete;
     const videoRef = useRef<HTMLVideoElement>(null);
+    const containerRef = useRef<HTMLDivElement>(null);
+    const closeBtnRef = useRef<HTMLButtonElement>(null);
     const [isPlaying, setIsPlaying] = useState(false);
     const [currentTime, setCurrentTime] = useState(0);
     const [duration, setDuration] = useState(0);
     const [showControls, setShowControls] = useState(true);
     const controlsTimerRef = useRef<number | null>(null);
+
+    const closeLabel = t('video.close');
+    const playLabel = t('video.play');
+    const pauseLabel = t('video.pause');
 
     const resolvedSource = resolveVideoSource(config.source);
 
@@ -119,10 +127,31 @@ const VideoPlayerOverlayInner: React.FC = () => {
         return `${m}:${s.toString().padStart(2, '0')}`;
     };
 
+    /**
+     * Reveal controls whenever any keyboard focus moves into the overlay so
+     * keyboard / screen-reader users get the same affordances as mouse users
+     * (WCAG 2.1.1, 2.4.7).
+     */
+    const handleFocusIn = useCallback(() => {
+        setShowControls(true);
+        if (controlsTimerRef.current) window.clearTimeout(controlsTimerRef.current);
+    }, []);
+
+    // Move initial focus to the close button so Esc / Tab cycle starts inside
+    // the modal (WCAG 2.4.3 Focus Order).
+    useEffect(() => {
+        closeBtnRef.current?.focus();
+    }, []);
+
     return (
         <div
+            ref={containerRef}
             className="video-overlay"
+            role="dialog"
+            aria-modal="true"
+            aria-label={t('video.watchTitle', { title: config.title })}
             onMouseMove={resetControlsTimer}
+            onFocus={handleFocusIn}
             onClick={(e) => {
                 if (e.target === e.currentTarget) handleClose();
             }}
@@ -131,18 +160,23 @@ const VideoPlayerOverlayInner: React.FC = () => {
                 <div className="video-overlay-header">
                     <div className="video-overlay-title">{config.title}</div>
                     <button
+                        ref={closeBtnRef}
+                        type="button"
                         className="video-overlay-close"
                         onClick={handleClose}
-                        title="Close video (Esc)"
+                        title={`${closeLabel} (Esc)`}
+                        aria-label={closeLabel}
                     >
-                        &times;
+                        <span aria-hidden>&times;</span>
                     </button>
                 </div>
 
-                <div
-                    className="video-overlay-player"
-                    onClick={togglePlayPause}
-                >
+                {/*
+                  Play/pause is exposed as a real button overlaid on the video
+                  rather than relying on a click handler on the surrounding div
+                  so keyboard users can reach and toggle it (WCAG 2.1.1).
+                */}
+                <div className="video-overlay-player">
                     <video
                         ref={videoRef}
                         src={resolvedSource}
@@ -153,26 +187,38 @@ const VideoPlayerOverlayInner: React.FC = () => {
                         onLoadedMetadata={handleLoadedMetadata}
                         autoPlay
                         playsInline
+                        aria-label={config.title}
                     />
 
-                    {!isPlaying && (
-                        <div className="video-overlay-play-btn">
-                            <svg viewBox="0 0 24 24" width="64" height="64">
-                                <polygon points="5,3 19,12 5,21" fill="white" />
-                            </svg>
-                        </div>
-                    )}
+                    <button
+                        type="button"
+                        className={`video-overlay-play-overlay${isPlaying ? ' video-overlay-play-overlay--playing' : ''}`}
+                        onClick={(e) => { e.stopPropagation(); togglePlayPause(); }}
+                        aria-label={isPlaying ? pauseLabel : playLabel}
+                        aria-pressed={isPlaying}
+                    >
+                        {!isPlaying && (
+                            <span className="video-overlay-play-btn" aria-hidden>
+                                <svg viewBox="0 0 24 24" width="64" height="64">
+                                    <polygon points="5,3 19,12 5,21" fill="white" />
+                                </svg>
+                            </span>
+                        )}
+                    </button>
                 </div>
 
                 <div className={`video-overlay-controls ${showControls ? 'visible' : ''}`}>
                     <button
+                        type="button"
                         className="video-control-btn"
                         onClick={(e) => { e.stopPropagation(); togglePlayPause(); }}
-                        title={isPlaying ? 'Pause' : 'Play'}
+                        title={isPlaying ? pauseLabel : playLabel}
+                        aria-label={isPlaying ? pauseLabel : playLabel}
+                        aria-pressed={isPlaying}
                     >
-                        {isPlaying ? '⏸' : '▶'}
+                        <span aria-hidden>{isPlaying ? '⏸' : '▶'}</span>
                     </button>
-                    <span className="video-time">
+                    <span className="video-time" aria-hidden>
                         {formatTime(currentTime)}
                     </span>
                     <input
@@ -184,16 +230,23 @@ const VideoPlayerOverlayInner: React.FC = () => {
                         value={currentTime}
                         onChange={handleSeek}
                         onClick={(e) => e.stopPropagation()}
+                        aria-label={t('video.videoLabel')}
+                        aria-valuemin={0}
+                        aria-valuemax={Math.max(0, duration)}
+                        aria-valuenow={currentTime}
+                        aria-valuetext={`${formatTime(currentTime)} / ${formatTime(duration)}`}
                     />
-                    <span className="video-time">
+                    <span className="video-time" aria-hidden>
                         {formatTime(duration)}
                     </span>
                     <button
+                        type="button"
                         className="video-control-btn"
                         onClick={(e) => { e.stopPropagation(); handleClose(); }}
-                        title="Close"
+                        title={closeLabel}
+                        aria-label={closeLabel}
                     >
-                        ✕
+                        <span aria-hidden>✕</span>
                     </button>
                 </div>
             </div>

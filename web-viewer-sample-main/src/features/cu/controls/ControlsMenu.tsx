@@ -73,6 +73,20 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
         return () => window.removeEventListener('keydown', onKeyDown);
     }, [isSearchOverlayOpen]);
 
+    // Escape closes the whole ControlsMenu when no inner overlay handled it
+    // first (WCAG 2.1.1 Keyboard / dialog dismissal pattern).
+    useEffect(() => {
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key !== 'Escape') return;
+            // The search overlay handler above stops propagation, so by the time
+            // we get here we know no inner overlay claimed the key press.
+            if (isSearchOverlayOpen) return;
+            onClose();
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [isSearchOverlayOpen, onClose]);
+
     // Stop voice recognition when search overlay closes
     useEffect(() => {
         if (!isSearchOverlayOpen) voiceSearch.cleanup();
@@ -461,13 +475,25 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                                 ? 'cu-controls-menu-search-send-btn'
                                 : 'cu-controls-menu-search-mic-btn'
                         }`}
-                        title={dockSearchHasText ? t('common.send') : t('controls.voiceSearch')}
-                        aria-label={dockSearchHasText ? t('controls.sendSearch') : t('controls.voiceSearch')}
+                        title={dockSearchHasText
+                            ? t('common.send')
+                            : voiceSearch.isListening
+                                ? t('controls.voiceSearchListening')
+                                : t('controls.voiceSearchHold')}
+                        aria-label={dockSearchHasText
+                            ? t('controls.sendSearch')
+                            : voiceSearch.isListening
+                                ? t('controls.voiceSearchListening')
+                                : t('controls.voiceSearchHold')}
+                        aria-pressed={dockSearchHasText ? undefined : voiceSearch.isListening}
                         onMouseDown={(e) => {
                             if (dockSearchHasText) e.preventDefault();
                         }}
                         onPointerDown={(e) => {
                             if (dockSearchHasText) return;
+                            // Push-to-talk: pointer interactions only. Keyboard
+                            // activations come through onClick (detail === 0).
+                            if (e.pointerType === '') return;
                             e.preventDefault();
                             e.stopPropagation();
                             if (!isSearchOverlayOpen) {
@@ -479,6 +505,7 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                         }}
                         onPointerUp={(e) => {
                             if (dockSearchHasText) return;
+                            if (e.pointerType === '') return;
                             e.preventDefault();
                             e.stopPropagation();
                             voiceSearch.stop();
@@ -489,9 +516,25 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                             e.stopPropagation();
                             voiceSearch.stop();
                         }}
-                        onClick={dockSearchHasText ? handleDockSendClick : (e) => {
+                        onClick={(e) => {
+                            if (dockSearchHasText) {
+                                handleDockSendClick(e);
+                                return;
+                            }
                             e.preventDefault();
                             e.stopPropagation();
+                            // Keyboard-activated click (Enter/Space) — pointer
+                            // events synthesise click with detail > 0, so this
+                            // path lets keyboard users toggle voice search per
+                            // WCAG 2.1.1 (Keyboard).
+                            if (e.detail === 0) {
+                                if (!isSearchOverlayOpen) {
+                                    flushSync(() => setIsSearchOverlayOpen(true));
+                                    queueMicrotask(() => voiceSearch.toggle());
+                                } else {
+                                    voiceSearch.toggle();
+                                }
+                            }
                         }}
                     >
                         {dockSearchHasText ? (

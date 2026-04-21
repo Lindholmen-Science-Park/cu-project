@@ -4,30 +4,7 @@ import { useAppUI, useChat, useControl, useStream } from '../../contexts';
 import './NpcBubbleOverlay.css';
 import imageAvatarSvg from '../interactionBoxes/image-avatar.svg';
 import type { NearestNpcInfo } from '../../hooks/useControlHandlers';
-
-function pickFemaleSpeechVoice(): SpeechSynthesisVoice | null {
-    if (typeof window === 'undefined' || !window.speechSynthesis) return null;
-    const voices = window.speechSynthesis.getVoices();
-    if (!voices.length) return null;
-
-    const nameHints =
-        /female|woman|zira|samantha|karen|moira|fiona|serena|martha|victoria|amy|joanna|ivy|kimberly|linda|susan|hazel|sonia|mathilde|ines|celine/i;
-    const byName = voices.find((v) => nameHints.test(v.name));
-    if (byName) return byName;
-
-    const enFemale = voices.find(
-        (v) =>
-            v.lang.toLowerCase().startsWith('en') &&
-            (/female/i.test(v.name) || /woman/i.test(v.name))
-    );
-    if (enFemale) return enFemale;
-
-    return (
-        voices.find((v) => v.lang.toLowerCase().startsWith('en')) ??
-        voices.find((v) => v.default) ??
-        voices[0]
-    );
-}
+import { speakText, type SpeechController } from '../../../../services/speechSynthesis';
 
 function SpeakerIcon() {
     return (
@@ -40,67 +17,38 @@ function SpeakerIcon() {
 }
 
 const NpcBubbleOverlayInner: React.FC<{ npc: NearestNpcInfo }> = ({ npc }) => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const appUI = useAppUI();
     const chat = useChat();
     const [ttsPlaying, setTtsPlaying] = useState(false);
-    const ttsVoiceRef = useRef<SpeechSynthesisVoice | null>(null);
+    const ttsControllerRef = useRef<SpeechController | null>(null);
 
     const cfg = npc.npcConfig;
 
     const greeting = t(cfg.greeting || '');
 
+    // Cancel any in-flight utterance on unmount.
     useEffect(() => {
-        if (typeof window === 'undefined' || !window.speechSynthesis) return;
-        const synth = window.speechSynthesis;
-        const warm = () => {
-            const list = synth.getVoices();
-            if (list.length) ttsVoiceRef.current = pickFemaleSpeechVoice();
-        };
-        warm();
-        synth.addEventListener('voiceschanged', warm);
         return () => {
-            synth.removeEventListener('voiceschanged', warm);
-            try { synth.cancel(); } catch {}
+            ttsControllerRef.current?.cancel();
         };
     }, []);
 
     const handleSpeak = useCallback((e: React.MouseEvent) => {
         e.stopPropagation();
-        if (typeof window === 'undefined' || !window.speechSynthesis) return;
-        const synth = window.speechSynthesis;
-        const plain = greeting.replace(/\s*\n+\s*/g, ' ').trim();
-        if (!plain) return;
-
         if (ttsPlaying) {
-            try { synth.cancel(); } catch {}
+            ttsControllerRef.current?.cancel();
             setTtsPlaying(false);
             return;
         }
-
-        try {
-            synth.cancel();
-            synth.resume();
-            const voices = synth.getVoices();
-            let voice = ttsVoiceRef.current;
-            const voiceStillValid = voice !== null && voices.some((v) => v.voiceURI === voice!.voiceURI);
-            if (!voiceStillValid) {
-                voice = pickFemaleSpeechVoice();
-                ttsVoiceRef.current = voice;
-            }
-
-            const utter = new SpeechSynthesisUtterance(plain);
-            utter.rate = 0.92;
-            utter.pitch = 1.06;
-            if (voice) utter.voice = voice;
-            utter.onend = () => setTtsPlaying(false);
-            utter.onerror = () => setTtsPlaying(false);
-            synth.speak(utter);
-            setTtsPlaying(true);
-        } catch {
-            setTtsPlaying(false);
-        }
-    }, [greeting, ttsPlaying]);
+        ttsControllerRef.current = speakText(greeting, {
+            uiLang: i18n.language,
+            voiceProfile: cfg.voiceProfile,
+            onStart: () => setTtsPlaying(true),
+            onEnd: () => setTtsPlaying(false),
+            onError: () => setTtsPlaying(false),
+        });
+    }, [greeting, ttsPlaying, i18n.language, cfg.voiceProfile]);
 
     const handleClick = useCallback(() => {
         chat.interactionActions.dispatch('overlay', 'avatarChat.open', cfg as Record<string, any>);
@@ -116,8 +64,8 @@ const NpcBubbleOverlayInner: React.FC<{ npc: NearestNpcInfo }> = ({ npc }) => {
                 <button
                     type="button"
                     className={`npc-bubble-speaker${ttsPlaying ? ' npc-bubble-speaker--playing' : ''}`}
-                    title="Listen"
-                    aria-label="Listen"
+                    title={ttsPlaying ? t('common.stopListening') : t('common.listen')}
+                    aria-label={ttsPlaying ? t('common.stopListening') : t('common.listen')}
                     aria-pressed={ttsPlaying}
                     onClick={handleSpeak}
                 >

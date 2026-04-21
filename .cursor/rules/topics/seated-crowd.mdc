@@ -1,5 +1,5 @@
 ---
-description: Static seated crowd in the stadium — UsdGeomPointInstancer of ~11.5k frozen-pose characters bound to the seat instancer, crowd density VariantSet (none/sparse/medium/dense/full), runtime extension wiring, NavMesh exclusion, the GeomSubset / instanceable wrapper pitfall, and the per-seat character hide that pairs with seat-navigation highlighting. Read when changing seated-people placement, density variants, prototypes, the crowd toggle UI/event flow, or the seat-navigation crowd-character hide.
+description: Static seated crowd in the stadium — UsdGeomPointInstancer of ~11.5k frozen-pose characters bound to the seat instancer, crowd density VariantSet (none/sparse/medium/dense/full), runtime extension wiring, NavMesh exclusion, the three "red characters" pitfalls (GeomSubset/instanceable wrapper under PointInstancer; absolute MDL/texture paths baked into `.usdc`; MDL plugin chain missing from prod kit deps), and the per-seat character hide that pairs with seat-navigation highlighting. Read when changing seated-people placement, density variants, prototypes, the crowd toggle UI/event flow, or the seat-navigation crowd-character hide — or when triaging "Unable to find SdrShaderNode" / red-material errors on the crowd.
 ---
 
 # Seated Crowd
@@ -118,7 +118,13 @@ Two design choices to know about:
 - **Unreal-style metadata strings such as `info:unreal:sourceAsset = "/Game/AXYZAssets/Materials/MI_xxx.MI_xxx"` are intentionally left alone.** They look absolute (`/Game/...`) but are not file paths — they're string metadata Kit doesn't dereference. The `os.path.isfile` filter is what excludes them; do not "improve" the helper to rewrite them on appearance alone or you'll corrupt what those strings actually mean.
 - **`relativize_baked_paths.py` (sibling script) reuses the same helper to fix files that were baked before this pass existed.** It's idempotent — running it on already-relative files is a no-op — so if you ever suspect a pulled `.usdc` has stale absolute paths (e.g. a teammate force-pushed an old bake), just run it from `Assets/People/PeopleSitting/`.
 
-This pitfall and the GeomSubset one above produce identical visual symptoms (entire crowd renders as flat red), so when you see red characters, check both: cache clear + reverify with `verify_mdl_refs.py` will tell you which one you're hitting.
+This pitfall, the GeomSubset one above, and the **missing-MDL-plugin-deps-in-prod-kit** pitfall (see `streaming-profiles.mdc` § "Critical pitfall: production kit must explicitly list every runtime-required extension") all produce the same visual symptom — entire crowd renders as flat red — and the same `[omni.rtx.materials] Unable to find SdrShaderNode` log line. Triage decision tree when you see red characters:
+
+| Quick check | If… | Cause | Fix |
+|---|---|---|---|
+| `python verify_mdl_refs.py` reports any **real-file absolute paths** in the baked `.usdc` | yes | Stale absolute paths from an old bake | Run `python relativize_baked_paths.py` (or rebake) |
+| `usdcat` the seated_people.usda — does any prototype reference an `instanceable=true` wrapper? | yes | GeomSubset binding lost under PointInstancer prototype | Switch the `PROTOTYPES` list back to `baked/char_NN_*_baked.usdc` directly (it should already be) |
+| Reproduces only on a fresh-clone or post-`cleanbuild.bat` machine that ran `startstream_prod.bat` first, and goes away after running `startstream.bat` once | yes | Missing MDL plugin chain in the prod kit's resolution closure | Already fixed via explicit deps in `younite.usd_viewer_streaming_base.kit`. If a new render-related symptom appears after a Kit SDK bump, repeat the same pattern — see `streaming-profiles.mdc` § "Critical pitfall: production kit must explicitly list every runtime-required extension". |
 
 ## Runtime extension — `younite.people_toggle_extension`
 

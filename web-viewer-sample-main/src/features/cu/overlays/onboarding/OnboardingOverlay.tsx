@@ -6,6 +6,7 @@ import aLetterSvg from '../../figma-export-icons/a_letter.svg';
 import { useTranslation } from 'react-i18next';
 import { sendMessage } from '../../../streaming/messaging';
 import { useAppUI } from '../../../streaming/contexts';
+import { aiLanguageFor } from '../../../../services/aiLanguage';
 import './OnboardingOverlay.css';
 
 import screen1Url from '../../../streaming/overlays/avatarChat/backgrounds/screen1.png';
@@ -37,9 +38,7 @@ const OnboardingOverlay: React.FC = () => {
     const handleLanguageChange = useCallback((id: SettingsLanguageId) => {
         setLanguage(id);
         const lang = SETTINGS_LANGUAGES.find((o) => o.id === id);
-        const AI_SUPPORTED_LANGS = ['en', 'sv'];
-        const aiLang = lang?.i18nCode && AI_SUPPORTED_LANGS.includes(lang.i18nCode) ? lang.code.toLowerCase() : 'en';
-        sendMessage('ai.agent.setLanguage', { language: aiLang });
+        sendMessage('ai.agent.setLanguage', { language: aiLanguageFor(lang?.i18nCode) });
         if (lang?.i18nCode) i18n.changeLanguage(lang.i18nCode);
     }, [i18n]);
 
@@ -83,8 +82,36 @@ const OnboardingOverlay: React.FC = () => {
         ? `translateX(calc(${trackPct}% + ${dragPx}px))`
         : `translateX(${trackPct}%)`;
 
+    /**
+     * Keyboard arrows move between slides anywhere on the overlay (WCAG 2.1.1
+     * Keyboard). Pointer/swipe still works via the existing handlers above.
+     */
+    const onOverlayKeyDown = useCallback(
+        (e: React.KeyboardEvent<HTMLDivElement>) => {
+            if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                goTo(slide + 1);
+            } else if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                goTo(slide - 1);
+            } else if (e.key === 'Home') {
+                e.preventDefault();
+                goTo(0);
+            } else if (e.key === 'End') {
+                e.preventDefault();
+                goTo(SLIDE_COUNT - 1);
+            }
+        },
+        [goTo, slide],
+    );
+
     return (
-        <div className="onboarding-overlay" aria-label={t('onboarding.ariaLabel')}>
+        <div
+            className="onboarding-overlay"
+            aria-label={t('onboarding.ariaLabel')}
+            aria-roledescription="carousel"
+            onKeyDown={onOverlayKeyDown}
+        >
             <div
                 className={`onboarding-track${dragging ? ' onboarding-track--dragging' : ''}`}
                 style={{ transform: trackTransform }}
@@ -94,7 +121,14 @@ const OnboardingOverlay: React.FC = () => {
                 onPointerCancel={onPointerUp}
             >
                 {/* Slide 1: Language */}
-                <div className="onboarding-slide">
+                <div
+                    className="onboarding-slide"
+                    role="tabpanel"
+                    id="onboarding-panel-0"
+                    aria-labelledby="onboarding-tab-0"
+                    aria-roledescription="slide"
+                    aria-hidden={slide !== 0}
+                >
                     <div className="onboarding-avatar-bg" aria-hidden="true">
                         <img className="onboarding-avatar-img" src={SLIDE_AVATARS[0].src} alt="" draggable={false} />
                     </div>
@@ -113,7 +147,14 @@ const OnboardingOverlay: React.FC = () => {
                 </div>
 
                 {/* Slide 2: Welcome */}
-                <div className="onboarding-slide">
+                <div
+                    className="onboarding-slide"
+                    role="tabpanel"
+                    id="onboarding-panel-1"
+                    aria-labelledby="onboarding-tab-1"
+                    aria-roledescription="slide"
+                    aria-hidden={slide !== 1}
+                >
                     <div className="onboarding-avatar-bg" aria-hidden="true">
                         <img className="onboarding-avatar-img" src={SLIDE_AVATARS[1].src} alt="" draggable={false} />
                     </div>
@@ -131,7 +172,14 @@ const OnboardingOverlay: React.FC = () => {
                 </div>
 
                 {/* Slide 3: Start exploring */}
-                <div className="onboarding-slide">
+                <div
+                    className="onboarding-slide"
+                    role="tabpanel"
+                    id="onboarding-panel-2"
+                    aria-labelledby="onboarding-tab-2"
+                    aria-roledescription="slide"
+                    aria-hidden={slide !== 2}
+                >
                     <div className="onboarding-avatar-bg" aria-hidden="true">
                         <img className="onboarding-avatar-img onboarding-avatar-img--mirrored" src={SLIDE_AVATARS[2].src} alt="" draggable={false} />
                     </div>
@@ -161,14 +209,35 @@ const Dots: React.FC<{ current: number; onDotClick: (idx: number) => void }> = (
 }) => {
     const { t } = useTranslation();
     return (
-        <div className="onboarding-dots" role="tablist" aria-label={t('onboarding.slidesAriaLabel')}>
+        <div
+            className="onboarding-dots"
+            role="tablist"
+            aria-label={t('onboarding.slidesAriaLabel')}
+            onKeyDown={(e) => {
+                let next = current;
+                if (e.key === 'ArrowRight') next = (current + 1) % SLIDE_COUNT;
+                else if (e.key === 'ArrowLeft') next = (current - 1 + SLIDE_COUNT) % SLIDE_COUNT;
+                else if (e.key === 'Home') next = 0;
+                else if (e.key === 'End') next = SLIDE_COUNT - 1;
+                else return;
+                e.preventDefault();
+                onDotClick(next);
+                e.currentTarget
+                    .querySelector<HTMLButtonElement>(`[data-slide-idx="${next}"]`)
+                    ?.focus();
+            }}
+        >
             {Array.from({ length: SLIDE_COUNT }, (_, i) => (
                 <button
                     key={i}
                     type="button"
                     role="tab"
+                    id={`onboarding-tab-${i}`}
+                    data-slide-idx={i}
                     aria-selected={current === i}
+                    aria-controls={`onboarding-panel-${i}`}
                     aria-label={t('onboarding.slide', { number: i + 1 })}
+                    tabIndex={current === i ? 0 : -1}
                     className={`onboarding-dot${current === i ? ' onboarding-dot--active' : ''}`}
                     onClick={(e) => {
                         e.stopPropagation();

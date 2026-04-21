@@ -94,6 +94,8 @@ When another developer pulls a Kit SDK update from git:
 
 The build will fetch the new SDK version, download updated extensions, and regenerate the `.kit` file version locks automatically.
 
+> **⚠️ Common gotcha after a SDK bump + clean build:** if a teammate runs `startstream_prod.bat` *first* (skipping dev), they may see red "fallback" materials with `[omni.rtx.materials] Unable to find SdrShaderNode` errors. This happens when the prod resolution closure doesn't reach an extension that prod actually needs at runtime — a clean `_build/` plus a SDK-bumped registry can change which extensions get pulled transitively. **Fix:** add the missing extension(s) to `younite.usd_viewer_streaming_base.kit` `[dependencies]` so prod doesn't depend on transitive resolution. We've already done this for the MDL chain (`omni.mdl`, `omni.mdl.neuraylib`, `omni.mdl.usd_converter`, `omni.kit.material.library`, `omni.kit.usd.mdl`). See `streaming-profiles.mdc` § *Critical pitfall: production kit must explicitly list every runtime-required extension* for the full triage procedure.
+
 ---
 
 ## Extension Checklist

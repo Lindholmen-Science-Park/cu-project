@@ -1,4 +1,4 @@
-import { useRef, useCallback, useEffect } from 'react';
+import { useRef, useCallback, useEffect, useState } from 'react';
 
 type RecInstance = {
     lang: string;
@@ -21,6 +21,7 @@ export function useVoiceSearch(onTextUpdate: (text: string) => void) {
     const recognitionRef = useRef<{ stop: () => void } | null>(null);
     const onTextUpdateRef = useRef(onTextUpdate);
     onTextUpdateRef.current = onTextUpdate;
+    const [isListening, setIsListening] = useState(false);
 
     const stop = useCallback(() => {
         try {
@@ -28,6 +29,7 @@ export function useVoiceSearch(onTextUpdate: (text: string) => void) {
         } catch {
             /* ignore */
         }
+        setIsListening(false);
     }, []);
 
     const cleanup = useCallback(() => {
@@ -70,18 +72,35 @@ export function useVoiceSearch(onTextUpdate: (text: string) => void) {
             };
             rec.onerror = () => {
                 recognitionRef.current = null;
+                setIsListening(false);
             };
             rec.onend = () => {
                 recognitionRef.current = null;
+                setIsListening(false);
             };
             recognitionRef.current = rec;
             rec.start();
+            setIsListening(true);
         } catch {
             recognitionRef.current = null;
+            setIsListening(false);
         }
     }, []);
 
+    /**
+     * Toggle for keyboard / single-tap users. Works as a click-to-toggle
+     * companion to the existing push-to-talk pointerdown/pointerup flow,
+     * so keyboard users can activate the mic with Enter / Space.
+     */
+    const toggle = useCallback(() => {
+        if (recognitionRef.current) {
+            stop();
+        } else {
+            start();
+        }
+    }, [start, stop]);
+
     useEffect(() => () => cleanup(), [cleanup]);
 
-    return { start, stop, cleanup };
+    return { start, stop, toggle, cleanup, isListening };
 }

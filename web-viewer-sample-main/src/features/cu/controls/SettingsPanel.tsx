@@ -17,6 +17,7 @@ import PreferencesGrids from './PreferencesGrids';
 import { ThemeCloudSunIcon, ThemeMoonIcon } from '../ThemeAppearanceIcons';
 import { useTranslation } from 'react-i18next';
 import { sendMessage } from '../../streaming/messaging';
+import { aiLanguageFor } from '../../../services/aiLanguage';
 import {
     SettingsAboutChevronIcon,
     SettingsEnvTrackDotIcon,
@@ -93,14 +94,20 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
         Math.min(100, Math.max(0, readNum(CU_SETTINGS_ENV_VOLUME_KEY, 70))),
     );
 
+    // WCAG 2.1.1 — Escape closes the modal Settings dialog.
+    useEffect(() => {
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') onClose();
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [onClose]);
+
     const handleLanguageChange = useCallback(
         (id: SettingsLanguageId) => {
             setSettingsLanguage(id);
             const lang = SETTINGS_LANGUAGES.find((o) => o.id === id);
-            const AI_SUPPORTED_LANGS = ['en', 'sv'];
-            const aiLang =
-                lang?.i18nCode && AI_SUPPORTED_LANGS.includes(lang.i18nCode) ? lang.code.toLowerCase() : 'en';
-            sendMessage('ai.agent.setLanguage', { language: aiLang });
+            sendMessage('ai.agent.setLanguage', { language: aiLanguageFor(lang?.i18nCode) });
             if (lang?.i18nCode) i18n.changeLanguage(lang.i18nCode);
         },
         [i18n],
@@ -191,11 +198,38 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     </button>
                 </div>
                 <nav className="cu-settings-tabs-wrap" aria-label={t('settings.title')}>
-                    <div className="cu-settings-tabs" role="tablist">
+                    <div
+                        className="cu-settings-tabs"
+                        role="tablist"
+                        aria-label={t('settings.title')}
+                        // WCAG 2.1.1 — arrow keys move tab focus, per the
+                        // WAI-ARIA Authoring Practices "Tabs" pattern.
+                        onKeyDown={(e) => {
+                            const order: SettingsTab[] = ['general', 'preferences', 'world3d'];
+                            const currentIdx = order.indexOf(activeTab);
+                            if (currentIdx < 0) return;
+                            let nextIdx = currentIdx;
+                            if (e.key === 'ArrowRight') nextIdx = (currentIdx + 1) % order.length;
+                            else if (e.key === 'ArrowLeft') nextIdx = (currentIdx - 1 + order.length) % order.length;
+                            else if (e.key === 'Home') nextIdx = 0;
+                            else if (e.key === 'End') nextIdx = order.length - 1;
+                            else return;
+                            e.preventDefault();
+                            setActiveTab(order[nextIdx]);
+                            const target = e.currentTarget.querySelector<HTMLButtonElement>(
+                                `[data-tab-id="${order[nextIdx]}"]`,
+                            );
+                            target?.focus();
+                        }}
+                    >
                         <button
                             type="button"
                             role="tab"
+                            id="cu-settings-tab-general"
+                            data-tab-id="general"
                             aria-selected={activeTab === 'general'}
+                            aria-controls="cu-settings-panel-general"
+                            tabIndex={activeTab === 'general' ? 0 : -1}
                             className={`cu-settings-tab${activeTab === 'general' ? ' cu-settings-tab--active' : ''}`}
                             onClick={() => setActiveTab('general')}
                         >
@@ -204,7 +238,11 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                         <button
                             type="button"
                             role="tab"
+                            id="cu-settings-tab-preferences"
+                            data-tab-id="preferences"
                             aria-selected={activeTab === 'preferences'}
+                            aria-controls="cu-settings-panel-preferences"
+                            tabIndex={activeTab === 'preferences' ? 0 : -1}
                             className={`cu-settings-tab${activeTab === 'preferences' ? ' cu-settings-tab--active' : ''}`}
                             onClick={() => setActiveTab('preferences')}
                         >
@@ -213,7 +251,11 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                         <button
                             type="button"
                             role="tab"
+                            id="cu-settings-tab-world3d"
+                            data-tab-id="world3d"
                             aria-selected={activeTab === 'world3d'}
+                            aria-controls="cu-settings-panel-world3d"
+                            tabIndex={activeTab === 'world3d' ? 0 : -1}
                             className={`cu-settings-tab${activeTab === 'world3d' ? ' cu-settings-tab--active' : ''}`}
                             onClick={() => setActiveTab('world3d')}
                         >
@@ -228,7 +270,12 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     className={`cu-settings-stack${activeTab === 'world3d' ? ' cu-settings-stack--world3d' : ''}`}
                 >
                     {activeTab === 'general' && (
-                        <>
+                        <div
+                            role="tabpanel"
+                            id="cu-settings-panel-general"
+                            aria-labelledby="cu-settings-tab-general"
+                            tabIndex={0}
+                        >
                             <section className="cu-settings-section" aria-labelledby="cu-settings-grp-global">
                                 <div className="cu-settings-switch-host">
                                     <h2
@@ -287,6 +334,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                                 aria-valuemin={85}
                                                 aria-valuemax={115}
                                                 aria-valuenow={textSizePct}
+                                                aria-valuetext={t('settings.textSizeAria', { pct: textSizePct })}
                                                 aria-label={t('settings.textSize')}
                                             />
                                             <span
@@ -375,6 +423,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                                 aria-valuemin={0}
                                                 aria-valuemax={100}
                                                 aria-valuenow={envVolume}
+                                                aria-valuetext={t('settings.environmentSoundsAria', { pct: envVolume })}
                                                 aria-label={t('settings.environmentSounds')}
                                             />
                                             <span
@@ -425,25 +474,39 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                     )}
                                 </div>
                             </section>
-                        </>
+                        </div>
                     )}
 
                     {activeTab === 'preferences' && (
-                        <section className="cu-settings-section cu-settings-section--prefs" aria-labelledby="cu-settings-prefs-heading">
-                            <h2 className="cu-settings-sr-only" id="cu-settings-prefs-heading">
-                                {t('settings.tabPreferences')}
-                            </h2>
-                            <PreferencesGrids />
-                        </section>
+                        <div
+                            role="tabpanel"
+                            id="cu-settings-panel-preferences"
+                            aria-labelledby="cu-settings-tab-preferences"
+                            tabIndex={0}
+                        >
+                            <section className="cu-settings-section cu-settings-section--prefs" aria-labelledby="cu-settings-prefs-heading">
+                                <h2 className="cu-settings-sr-only" id="cu-settings-prefs-heading">
+                                    {t('settings.tabPreferences')}
+                                </h2>
+                                <PreferencesGrids />
+                            </section>
+                        </div>
                     )}
 
                     {activeTab === 'world3d' && (
-                        <section className="cu-settings-section cu-settings-section--world3d" aria-labelledby="cu-settings-world-heading">
-                            <h2 className="cu-settings-sr-only" id="cu-settings-world-heading">
-                                {t('settings.tabWorld3d')}
-                            </h2>
-                            <World3dSettings />
-                        </section>
+                        <div
+                            role="tabpanel"
+                            id="cu-settings-panel-world3d"
+                            aria-labelledby="cu-settings-tab-world3d"
+                            tabIndex={0}
+                        >
+                            <section className="cu-settings-section cu-settings-section--world3d" aria-labelledby="cu-settings-world-heading">
+                                <h2 className="cu-settings-sr-only" id="cu-settings-world-heading">
+                                    {t('settings.tabWorld3d')}
+                                </h2>
+                                <World3dSettings />
+                            </section>
+                        </div>
                     )}
                 </div>
             </div>

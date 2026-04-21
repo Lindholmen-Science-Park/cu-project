@@ -152,6 +152,7 @@ const CUControls: React.FC = () => {
                     className={`cu-hamburger ${isMenuOpen ? 'open' : ''}`}
                     onClick={toggleMenu}
                     title={t('controls.openControls')}
+                    aria-label={t('controls.openControls')}
                     type="button"
                     aria-expanded={isMenuOpen}
                     aria-controls="cu-controls-menu-dialog"
@@ -166,6 +167,9 @@ const CUControls: React.FC = () => {
                     className={`cu-icon-btn ${isPeopleOpen ? 'active' : ''}`}
                     onClick={togglePeople}
                     title={t('controls.peopleGroups')}
+                    aria-label={t('controls.peopleGroups')}
+                    aria-expanded={isPeopleOpen}
+                    aria-pressed={isPeopleOpen}
                 >
                     <PeopleIcon />
                 </button>
@@ -177,8 +181,12 @@ const CUControls: React.FC = () => {
                     className="cu-view-toggle-btn"
                     onClick={handleViewToggle}
                     title={env.currentCamera === 'bird_eye'
-                        ? t('controls.enterFirstPerson', 'Enter first person')
-                        : t('controls.enterOverview', 'Enter overview')}
+                        ? t('controls.enterFirstPerson')
+                        : t('controls.enterOverview')}
+                    aria-label={env.currentCamera === 'bird_eye'
+                        ? t('controls.enterFirstPerson')
+                        : t('controls.enterOverview')}
+                    aria-pressed={env.currentCamera !== 'bird_eye'}
                 >
                     <img
                         className="cu-view-toggle-icon"

@@ -7,7 +7,7 @@ description: Localization (i18n) — i18next setup, translation files, language 
 CU frontend localization via **i18next** + **react-i18next**. All CU UI strings are translated; the dev UI is intentionally left hardcoded in English.
 
 **Supported languages**: English (`en`), Swedish (`sv`), French (`fr`), Spanish (`es`).
-**AI API languages**: Only `en` and `sv` — others fall back to `en` on the API side.
+**AI API languages**: Only `en` and `sv` — others fall back to `en` via the shared `aiLanguageFor()` helper in `services/aiLanguage.ts` (never duplicate this list elsewhere).
 
 ## Key files
 
@@ -27,7 +27,7 @@ CU frontend localization via **i18next** + **react-i18next**. All CU UI strings 
 
 1. **Startup** — `i18n/index.ts` initializes with `fallbackLng: 'en'`. Language detection is disabled (empty `order`/`caches`), so every session starts English.
 2. **Language change** — Dropdown calls `i18n.changeLanguage(code)`. All components using `useTranslation()` / `t()` re-render with the new locale.
-3. **AI API fallback** — `handleLanguageChange` checks `AI_SUPPORTED_LANGS = ['en', 'sv']`. Unsupported codes send `'en'` to `ai.agent.setLanguage`; the UI stays in the selected language.
+3. **AI API fallback** — `services/aiLanguage.ts` exports `aiLanguageFor(uiLang)` (single source of truth, knows only `en`/`sv`). All outgoing AI request payloads include `language: aiLanguageFor(i18n.language)` (`ai.agent.setLanguage`, `ai.agent.request`, `ai.chat.request`). Incoming `ai.agent.response` messages are tagged with the same lang so the TTS "Listen" button uses the correct voice — see `text-to-speech.mdc`. The UI itself stays in the selected language.
 4. **Interaction strings (i18n key pattern)** — NPC and icon interaction entries in `interactions.json` store **i18n key references** (e.g. `"greeting": "interactions.avatar_red.greeting"`) instead of literal text. Frontend components resolve these via `t(cfg.greeting)`. Translations live in the `"interactions"` section of each locale file.
 5. **Area/object interaction strings** — `InteractionBoxesOverlay` still uses the `title_{lang}` fallback pattern via `resolveLocalized()` for area/object interaction payloads. These may be migrated to the i18n key pattern in the future.
 6. **Chat greeting** — `welcomeAvatarChatConfig` in `ChatContext.tsx` is a `useMemo` using `t('interactions.avatar_red.*')` keys. `AvatarChatOverlay` dynamically patches the first displayed message with the current translation.

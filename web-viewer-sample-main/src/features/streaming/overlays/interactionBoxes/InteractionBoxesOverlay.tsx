@@ -7,6 +7,26 @@ import type { MapMarkerSheetData } from '../../hooks/navigationHandlers/useMapMa
 import interactivePointerSvg from './interactive-pointer.svg';
 import imageAvatarSvg from './image-avatar.svg';
 import userLocationSvg from '../../../cu/figma-export-icons/userLocation.svg';
+import {
+  speakText,
+  parseVoiceProfile,
+  type AvatarVoiceProfile,
+  type SpeechController,
+} from '../../../../services/speechSynthesis';
+
+/**
+ * Map raw severity strings (from Kit/interactions.json) to a display label and
+ * (separately) to an accessible long-form for the badge so screen readers don't
+ * just announce "INFO" / "DANGER" without context.
+ */
+type SeverityKey = 'info' | 'warning' | 'danger' | 'success';
+function normalizeSeverity(raw: string | undefined): SeverityKey {
+  const v = String(raw ?? '').toLowerCase();
+  if (v === 'warning' || v === 'warn') return 'warning';
+  if (v === 'critical' || v === 'danger' || v === 'error') return 'danger';
+  if (v === 'success' || v === 'ok') return 'success';
+  return 'info';
+}
 
 type ScreenPt = { x: number; y: number };
 type ViewportSize = { width: number; height: number };
@@ -83,115 +103,138 @@ function InteractionBubbleSpeakerIcon() {
   );
 }
 
-function pickFemaleSpeechVoice(): SpeechSynthesisVoice | null {
-  if (typeof window === 'undefined' || !window.speechSynthesis) return null;
-  const voices = window.speechSynthesis.getVoices();
-  if (!voices.length) return null;
+type RendererStrings = {
+  listen: string;
+  stopListening: string;
+  watch: string;
+  severityLabel: (key: SeverityKey) => string;
+  severityBadge: (key: SeverityKey) => string;
+};
 
-  const nameHints =
-    /female|woman|zira|samantha|karen|moira|fiona|serena|martha|victoria|amy|joanna|ivy|kimberly|linda|susan|hazel|sonia|mathilde|ines|celine/i;
-  const byName = voices.find((v) => nameHints.test(v.name));
-  if (byName) return byName;
-
-  const enFemale = voices.find(
-    (v) =>
-      v.lang.toLowerCase().startsWith('en') &&
-      (/female/i.test(v.name) || /woman/i.test(v.name))
-  );
-  if (enFemale) return enFemale;
-
-  return (
-    voices.find((v) => v.lang.toLowerCase().startsWith('en')) ??
-    voices.find((v) => v.default) ??
-    voices[0]
-  );
-}
-
-const STYLE_RENDERERS: Record<string, (c: CardData) => JSX.Element> = {
-  infoCard: (c) => (
-    <div key={c.key} className="ibox-card" style={{ left: c.x, top: c.y }}>
-      <div className="ibox-header">
-        <p className="ibox-title">{c.title}</p>
-        <span className={`ibox-badge ${c.severity.toLowerCase()}`}>
-          {c.severity.toUpperCase()}
-        </span>
-      </div>
-      {c.subtitle ? <p className="ibox-subtitle">{c.subtitle}</p> : null}
-      {c.body ? <p className="ibox-body">{c.body}</p> : null}
-    </div>
-  ),
-  speechBubble: (c) => (
-    <div
-      key={c.key}
-      className={`ibox-speech-bubble ${c.ui?.action ? 'ibox-speech-bubble--clickable' : ''}`}
-      style={{ left: c.x, top: c.y }}
-      onClick={() => {
-        if (c.ui?.action) {
-          c.onAction?.(String(c.ui.action), (c.ui.actionPayload || {}) as Record<string, any>);
+function buildStyleRenderers(
+  strings: RendererStrings,
+): Record<string, (c: CardData) => JSX.Element> {
+  return {
+    infoCard: (c) => {
+      const sev = normalizeSeverity(c.severity);
+      return (
+        <div key={c.key} className="ibox-card" style={{ left: c.x, top: c.y }}>
+          <div className="ibox-header">
+            <p className="ibox-title">{c.title}</p>
+            <span
+              className={`ibox-badge ${sev}`}
+              role="status"
+              aria-label={strings.severityBadge(sev)}
+            >
+              {strings.severityLabel(sev).toUpperCase()}
+            </span>
+          </div>
+          {c.subtitle ? <p className="ibox-subtitle">{c.subtitle}</p> : null}
+          {c.body ? <p className="ibox-body">{c.body}</p> : null}
+        </div>
+      );
+    },
+    speechBubble: (c) => (
+      <div
+        key={c.key}
+        className={`ibox-speech-bubble ${c.ui?.action ? 'ibox-speech-bubble--clickable' : ''}`}
+        style={{ left: c.x, top: c.y }}
+        role={c.ui?.action ? 'button' : undefined}
+        tabIndex={c.ui?.action ? 0 : undefined}
+        onKeyDown={
+          c.ui?.action
+            ? (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  c.onAction?.(String(c.ui!.action), (c.ui!.actionPayload || {}) as Record<string, any>);
+                }
+              }
+            : undefined
         }
-      }}
-    >
-      <p className="ibox-speech-text">{c.title}</p>
-    </div>
-  ),
-  speechBubbleBottom: (c) => (
-    <div
-      key={c.key}
-      className={`ibox-speech-bottom-wrap ${c.ui?.action ? 'ibox-speech-bubble--clickable' : ''}`}
-      onClick={() => {
-        if (c.ui?.action) {
-          c.onAction?.(String(c.ui.action), (c.ui.actionPayload || {}) as Record<string, any>);
-        }
-      }}
-    >
-      <span className="ibox-speech-bottom-avatar-wrap" aria-hidden>
-        <img className="ibox-speech-bottom-avatar" src={imageAvatarSvg} alt="" draggable={false} />
-      </span>
-      <div className="ibox-speech-bubble ibox-speech-bubble--bottom">
+        onClick={() => {
+          if (c.ui?.action) {
+            c.onAction?.(String(c.ui.action), (c.ui.actionPayload || {}) as Record<string, any>);
+          }
+        }}
+      >
         <p className="ibox-speech-text">{c.title}</p>
-        <button
-          type="button"
-          className={`ibox-speech-bottom-speaker${c.ttsPlaying ? ' ibox-speech-bottom-speaker--playing' : ''}`}
-          title="Listen"
-          aria-label="Listen"
-          aria-pressed={c.ttsPlaying === true}
-          onClick={(e) => {
-            e.stopPropagation();
-            c.onSpeak?.();
+      </div>
+    ),
+    speechBubbleBottom: (c) => {
+      const speakerLabel = c.ttsPlaying ? strings.stopListening : strings.listen;
+      return (
+        <div
+          key={c.key}
+          className={`ibox-speech-bottom-wrap ${c.ui?.action ? 'ibox-speech-bubble--clickable' : ''}`}
+          role={c.ui?.action ? 'button' : undefined}
+          tabIndex={c.ui?.action ? 0 : undefined}
+          onKeyDown={
+            c.ui?.action
+              ? (e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    c.onAction?.(String(c.ui!.action), (c.ui!.actionPayload || {}) as Record<string, any>);
+                  }
+                }
+              : undefined
+          }
+          onClick={() => {
+            if (c.ui?.action) {
+              c.onAction?.(String(c.ui.action), (c.ui.actionPayload || {}) as Record<string, any>);
+            }
           }}
         >
-          <InteractionBubbleSpeakerIcon />
-        </button>
+          <span className="ibox-speech-bottom-avatar-wrap" aria-hidden>
+            <img className="ibox-speech-bottom-avatar" src={imageAvatarSvg} alt="" draggable={false} />
+          </span>
+          <div className="ibox-speech-bubble ibox-speech-bubble--bottom">
+            <p className="ibox-speech-text">{c.title}</p>
+            <button
+              type="button"
+              className={`ibox-speech-bottom-speaker${c.ttsPlaying ? ' ibox-speech-bottom-speaker--playing' : ''}`}
+              title={speakerLabel}
+              aria-label={speakerLabel}
+              aria-pressed={c.ttsPlaying === true}
+              onClick={(e) => {
+                e.stopPropagation();
+                c.onSpeak?.();
+              }}
+            >
+              <InteractionBubbleSpeakerIcon />
+            </button>
+          </div>
+        </div>
+      );
+    },
+    interactivePointer: (c) => (
+      <div key={c.key} className="ibox-interactive-pointer-wrap" style={{ left: c.x, top: c.y }}>
+        <img className="ibox-interactive-pointer-icon" src={interactivePointerSvg} alt="" draggable={false} />
       </div>
-    </div>
-  ),
-  interactivePointer: (c) => (
-    <div key={c.key} className="ibox-interactive-pointer-wrap" style={{ left: c.x, top: c.y }}>
-      <img className="ibox-interactive-pointer-icon" src={interactivePointerSvg} alt="" draggable={false} />
-    </div>
-  ),
-  videoTrigger: (c) => {
-    const action = c.ui?.action || 'video.open';
-    const payload = c.ui?.actionPayload || {};
-    return (
-      <div key={c.key} className="ibox-video-trigger" style={{ left: c.x, top: c.y }}>
-        <p className="ibox-video-trigger-title">{c.title}</p>
-        <button
-          className="ibox-video-trigger-btn"
-          onClick={() => c.onAction?.(action, payload)}
-        >
-          <svg viewBox="0 0 24 24" width="14" height="14"><polygon points="5,3 19,12 5,21" fill="currentColor" /></svg>
-          Watch
-        </button>
+    ),
+    videoTrigger: (c) => {
+      const action = c.ui?.action || 'video.open';
+      const payload = c.ui?.actionPayload || {};
+      return (
+        <div key={c.key} className="ibox-video-trigger" style={{ left: c.x, top: c.y }}>
+          <p className="ibox-video-trigger-title">{c.title}</p>
+          <button
+            type="button"
+            className="ibox-video-trigger-btn"
+            onClick={() => c.onAction?.(action, payload)}
+          >
+            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden><polygon points="5,3 19,12 5,21" fill="currentColor" /></svg>
+            {strings.watch}
+          </button>
+        </div>
+      );
+    },
+    userLocation: (c) => (
+      <div key={c.key} className="ibox-user-location" style={{ left: c.x, top: c.y }}>
+        <img className="ibox-user-location-icon" src={userLocationSvg} alt="" draggable={false} />
       </div>
-    );
-  },
-  userLocation: (c) => (
-    <div key={c.key} className="ibox-user-location" style={{ left: c.x, top: c.y }}>
-      <img className="ibox-user-location-icon" src={userLocationSvg} alt="" draggable={false} />
-    </div>
-  ),
-};
+    ),
+  };
+}
 
 const AUTOMOVE_BOTTOM_EXCLUSION_PX = 220;
 
@@ -253,6 +296,7 @@ function MapMarkerPin({
       role="button"
       tabIndex={0}
       aria-pressed={findSeat ? sheetSelected : undefined}
+      aria-label={c.title}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
@@ -263,7 +307,12 @@ function MapMarkerPin({
         onActivate(c);
       }}
     >
-      {iconSrc ? <img className="ibox-map-marker-icon" src={iconSrc} alt={c.title} /> : null}
+      {/*
+        Adjacent label already announces the marker name, so the icon is
+        decorative (alt=""). This avoids duplicate "<title> <title>"
+        announcements in screen readers (WCAG 1.1.1).
+      */}
+      {iconSrc ? <img className="ibox-map-marker-icon" src={iconSrc} alt="" /> : null}
       <span className="ibox-map-marker-label">{c.title}</span>
     </div>
   );
@@ -322,12 +371,19 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
 
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [contentRect, setContentRect] = useState<ContentRect | null>(null);
-  const ttsVoiceRef = useRef<SpeechSynthesisVoice | null>(null);
+  const ttsControllerRef = useRef<SpeechController | null>(null);
   const [ttsPlayingCardKey, setTtsPlayingCardKey] = useState<string | null>(null);
 
-  /** Resolve a localized field from the interaction UI object (e.g. title_sv). */
+  /**
+   * Resolve a localized field from the interaction UI object.
+   *
+   * Kit emits per-language overrides via the `<field>_<lang>` convention
+   * (e.g. `title_sv`, `subtitle_fr`, `body_es`, `severity_sv`). We cover the
+   * full set we surface in the UI here, with English (the bare field) as the
+   * fallback so untranslated fields still render rather than disappearing.
+   */
   const resolveLocalized = useCallback((ui: Record<string, any>, field: string): string | undefined => {
-    const lang = i18n.language;
+    const lang = (i18n.language || 'en').split('-')[0];
     if (lang && lang !== 'en') {
       const localized = ui[`${field}_${lang}`];
       if (localized) return String(localized);
@@ -335,54 +391,41 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
     return ui[field] != null ? String(ui[field]) : undefined;
   }, [i18n.language]);
 
-  const handleSpeakToggle = useCallback((cardKey: string, text: string) => {
-    if (typeof window === 'undefined' || !window.speechSynthesis) return;
-    const synth = window.speechSynthesis;
-    const plain = String(text || '').replace(/\s*\n+\s*/g, ' ').trim();
-    if (!plain) return;
+  const handleSpeakToggle = useCallback(
+    (cardKey: string, text: string, voiceProfile?: AvatarVoiceProfile) => {
+      if (ttsPlayingCardKey === cardKey) {
+        ttsControllerRef.current?.cancel();
+        setTtsPlayingCardKey(null);
+        return;
+      }
+      ttsControllerRef.current = speakText(text, {
+        uiLang: i18n.language,
+        voiceProfile,
+        onStart: () => setTtsPlayingCardKey(cardKey),
+        onEnd: () => setTtsPlayingCardKey((prev) => (prev === cardKey ? null : prev)),
+        onError: () => setTtsPlayingCardKey((prev) => (prev === cardKey ? null : prev)),
+      });
+    },
+    [ttsPlayingCardKey, i18n.language],
+  );
 
-    if (ttsPlayingCardKey === cardKey) {
-      try { synth.cancel(); } catch {}
-      setTtsPlayingCardKey(null);
-      return;
-    }
+  // Build localized renderers once per language change.
+  const styleRenderers = useMemo(() => {
+    const sevLabel = (key: SeverityKey) => t(`severity.${key}`);
+    const sevBadge = (key: SeverityKey) => t(`severity.${key}Badge`);
+    return buildStyleRenderers({
+      listen: t('common.listen'),
+      stopListening: t('common.stopListening'),
+      watch: t('video.play'),
+      severityLabel: sevLabel,
+      severityBadge: sevBadge,
+    });
+  }, [t]);
 
-    try { synth.cancel(); } catch {}
-    synth.resume();
-    const voices = synth.getVoices();
-    let voice = ttsVoiceRef.current;
-    const voiceStillValid = voice !== null && voices.some((v) => v.voiceURI === voice!.voiceURI);
-    if (!voiceStillValid) {
-      voice = pickFemaleSpeechVoice();
-      ttsVoiceRef.current = voice;
-    }
-
-    const utter = new SpeechSynthesisUtterance(plain);
-    utter.rate = 0.92;
-    utter.pitch = 1.06;
-    if (voice) utter.voice = voice;
-    utter.onend = () => setTtsPlayingCardKey(null);
-    utter.onerror = () => setTtsPlayingCardKey(null);
-    try {
-      synth.speak(utter);
-      setTtsPlayingCardKey(cardKey);
-    } catch {
-      setTtsPlayingCardKey(null);
-    }
-  }, [ttsPlayingCardKey]);
-
+  // Cancel any in-flight utterance on unmount.
   useEffect(() => {
-    if (typeof window === 'undefined' || !window.speechSynthesis) return;
-    const synth = window.speechSynthesis;
-    const warm = () => {
-      const list = synth.getVoices();
-      if (list.length) ttsVoiceRef.current = pickFemaleSpeechVoice();
-    };
-    warm();
-    synth.addEventListener('voiceschanged', warm);
     return () => {
-      synth.removeEventListener('voiceschanged', warm);
-      try { synth.cancel(); } catch {}
+      ttsControllerRef.current?.cancel();
     };
   }, []);
 
@@ -455,9 +498,14 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
         const y = yClient - rootRect.top;
 
         const ui = (it.ui || {}) as Record<string, any>;
-        const severity = (ui.severity || 'info') as string;
+        // Severity is also localized (Kit may emit `severity_sv` etc.) so the
+        // displayed badge label matches the rest of the card. Falls back to
+        // the raw English value when no localized form exists.
+        const severity = (resolveLocalized(ui, 'severity') || 'info') as string;
         const style = (ui.style || 'infoCard') as string;
         const localTitle = resolveLocalized(ui, 'title') || it.id;
+        const localSubtitle = resolveLocalized(ui, 'subtitle');
+        const localBody = resolveLocalized(ui, 'body') || '';
         const mapMarkerPayload: MapMarkerSheetData | undefined =
           style === 'mapMarker'
             ? {
@@ -474,14 +522,16 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
           y,
           id: it.id,
           title: localTitle,
-          subtitle: ui.subtitle,
-          body: ui.body || '',
+          subtitle: localSubtitle,
+          body: localBody,
           severity,
           style,
           ui,
           mapMarkerPayload,
           onAction,
-          onSpeak: style === 'speechBubbleBottom' ? () => handleSpeakToggle(it.id, localTitle) : undefined,
+          onSpeak: style === 'speechBubbleBottom'
+            ? () => handleSpeakToggle(it.id, localTitle, parseVoiceProfile(ui?.voice ?? ui?.voiceProfile))
+            : undefined,
           ttsPlaying: style === 'speechBubbleBottom' ? ttsPlayingCardKey === it.id : false,
         };
       })
@@ -507,7 +557,7 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
             />
           );
         }
-        const renderer = STYLE_RENDERERS[c.style] || STYLE_RENDERERS.infoCard;
+        const renderer = styleRenderers[c.style] || styleRenderers.infoCard;
         return renderer(c);
       })}
     </div>

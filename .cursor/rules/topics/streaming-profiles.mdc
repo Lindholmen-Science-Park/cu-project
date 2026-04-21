@@ -65,3 +65,43 @@ All shared settings (renderer, livestream, PhysX, viewport, fog, DLSS, etc.) liv
 - `premake5.lua`: `define_app` for base and dev (plus composer) so batch files and symlinks are generated.
 - `repo.toml` `[repo_precache_exts].apps`: lists base and dev so precache / version lock runs for each.
 - The precache tooling auto-injects a `BEGIN GENERATED PART` version lock block into each `.kit` file. This is normal and should not be manually edited.
+
+## Critical pitfall: production kit must explicitly list every runtime-required extension
+
+**Symptom:** A teammate clones the repo (or deletes `_build/` after a Kit version bump), runs `startstream_prod.bat` *without ever running `startstream.bat` first*, and sees red "fallback" materials on parts of the scene that use MDL materials (notably the seated crowd). The Kit log spams:
+
+```
+[Error] [omni.rtx.materials] Unable to find SdrShaderNode for prim: '...' with identifier: '<hash><MaterialName><mdl>'
+```
+
+After they run `startstream.bat` (dev) once, prod starts working too — and stays working.
+
+**Root cause:** Kit's MDL plugin chain (`omni.mdl`, `omni.mdl.neuraylib`, `omni.mdl.usd_converter`, `omni.kit.material.library`, `omni.kit.usd.mdl`) is what reads `info:mdl:sourceAsset` attributes in USD and registers `SdrShaderNode` entries that Hydra then binds. If those extensions aren't loaded, Hydra has nothing to bind and falls back to the red error material.
+
+These extensions are normally pulled in *transitively* by editor/composer-only extensions (e.g. `omni.kit.window.material`, `omni.kit.material.library` consumers). They are **not** transitively required by the lean production extension list (`omni.hydra.rtx`, `omni.kit.renderer.core`, etc.). So:
+
+- `repo.bat build` runs `repo precache_exts` against all three apps in `repo.toml` (`composer`, `streaming_base`, `streaming_dev`) — composer/dev pull them, base does not.
+- The downloaded extensions land in the **shared** `_build/.../release/extscache/` and stay there.
+- Once cached, *any* subsequent `repo launch <kit>` finds them and Kit auto-loads them as transitive deps of `omni.hydra.rtx`. Prod silently works because the cache is already warm.
+- After **a Kit version bump + `_build/` delete**, the cache is empty. If the teammate's first command is `startstream_prod.bat`, only the prod-app precache resolves; the MDL chain is never fetched. Prod loads, can't find the shader nodes, renders red.
+
+**Mitigation (already applied):** `younite.usd_viewer_streaming_base.kit` now explicitly lists the MDL chain in `[dependencies]`:
+
+```toml
+"omni.mdl" = {}
+"omni.mdl.neuraylib" = {}
+"omni.mdl.usd_converter" = {}
+"omni.kit.material.library" = {}
+"omni.kit.usd.mdl" = {}
+```
+
+This guarantees they are part of the prod resolution closure and get fetched/cached/loaded even on a prod-only fresh build.
+
+**Rule of thumb after a Kit SDK bump:** when adding any new feature that uses MDL materials, USD shader graphs, render-settings extensions, or other "editor-adjacent" Kit subsystems, **explicitly list the underlying runtime extension in base.kit `[dependencies]`** rather than relying on transitive resolution. The transitive graph is *not* stable across Kit versions, and silent breakage on fresh prod builds is the price of relying on it. If you see "Unable to find SdrShaderNode", "missing render setting", or similar runtime resolver errors in prod but not dev, this is the pattern to suspect first.
+
+**Triage checklist (for the next time it happens):**
+
+1. Reproduce on a clean machine: `git clean -xdf _build/` then `startstream_prod.bat`. If it red-materials, you have a missing prod dep.
+2. Compare `_build/.../release/extscache/` between a working machine and the broken one. Anything related to the failing subsystem (`omni.mdl.*`, `omni.rtx.*`, `omni.kit.material.*`, etc.) that's present on the working box but missing on the broken one is your missing dep.
+3. Add the missing extension(s) to `younite.usd_viewer_streaming_base.kit` `[dependencies]`. Re-run `repo.bat build` to refresh `extscache/` and the version lock.
+4. Verify with `git clean -xdf _build/ && startstream_prod.bat` on the previously-broken machine.

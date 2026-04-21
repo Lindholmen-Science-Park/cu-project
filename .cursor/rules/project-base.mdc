@@ -79,6 +79,11 @@ All prim visibility and payload load/unload operations **must** go through the P
 ### World State Sync
 All new world-affecting features must publish their state to `WorldStateSyncService`. Never rely solely on browser-side `useState` for world state persistence. See `world-state-sync.mdc`.
 
+### Accessibility (WCAG)
+The CU mode is mobile-first and public-facing — all new CU UI **and any text Kit projects to the frontend** (via `interactions.json` etc.) must follow WCAG 2.1/2.2 AA. Before implementing UI work, consider semantic HTML, ARIA, keyboard reachability + `Escape` dismissal, `:focus-visible`, color-contrast, 44×44 px touch targets, `prefers-reduced-motion`, full localization (every string via `t()`), and TTS voice-language matching the text language.
+
+**Escalation rule**: if a proposed design conflicts with a WCAG criterion, do **not** silently ship a workaround. Stop, name the criterion + the conflict, suggest WCAG-compliant alternatives, and ask the user to discuss with the designer before implementing. Reusable patterns and the full checklist live in `wcag-accessibility.mdc`; TTS specifics in `text-to-speech.mdc`.
+
 ### No Absolute Paths in Committed Files
 Anything that gets committed to the repo — USD files (`.usda`/`.usdc`), JSON configs, scripts that produce committed output — **must use relative paths only**. Absolute paths like `D:/dev/goteverse_omniverse_study/...` work on the author's machine and silently break for every teammate whose project sits at a different drive or directory (red error materials, missing references, "MDL not found" / "Unable to find SdrShaderNode" in Hydra, broken payload loads).
 

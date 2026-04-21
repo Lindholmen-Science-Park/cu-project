@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useState, useCallback, useMemo, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { sendMessage } from '../messaging';
+import { aiLanguageFor } from '../../../services/aiLanguage';
+import { parseVoiceProfile } from '../../../services/speechSynthesis';
 import { useConversationStore } from '../hooks/useConversationStore';
 import { useInteractionActions } from '../hooks/useInteractionActions';
 import type { AvatarChatConfig, AvatarChatMessage } from '../overlays/avatarChat/AvatarChatOverlay';
@@ -9,6 +11,12 @@ import { useStream } from './StreamContext';
 import { useSpatialSound } from './SpatialSoundContext';
 import { useVideo360 } from './Video360Context';
 
+// NOTE: avatar identity (id, name, image, primPath, chatBackgroundImage) lives
+// in Kit's `interactions.json` (`avatar_red.npcConfig`). We mirror just enough
+// here to drive the search-bar "welcome" entry point, which has no real
+// interaction click. Voice character is intentionally NOT mirrored — voice
+// data flows through the `avatarChat.open` payload from Kit, so adding a
+// frontend default would silently override the Kit-side source of truth.
 const WELCOME_AVATAR_CHAT_BASE = {
     avatarId: 'red' as const,
     avatarName: 'Red',
@@ -39,7 +47,7 @@ export interface ChatContextType {
 const ChatContext = createContext<ChatContextType | null>(null);
 
 export function ChatProvider({ children }: { children: React.ReactNode }) {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const ctrl = useControl();
     const stream = useStream();
     const spatialSound = useSpatialSound();
@@ -66,8 +74,18 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         interactionActions.register('avatarChat.open', (_interactableId: string, payload: any) => {
             const avatarId = String(payload.avatarId || '');
 
+            // Voice character lives in `interactions.json` (avatar's
+            // `npcConfig.voice`). `undefined` means "no preference" → the
+            // shared TTS layer falls back to NEUTRAL_VOICE_PROFILE. The
+            // frontend deliberately doesn't pick a default so Kit stays
+            // the single source of truth for per-avatar voice data.
+            const voiceProfile = parseVoiceProfile(payload.voice ?? payload.voiceProfile);
+
             if (avatarId === WELCOME_AVATAR_CHAT_BASE.avatarId) {
-                ctrl.setAvatarChatConfig(welcomeAvatarChatConfig);
+                // Red uses the i18n-resolved welcome config (Kit ships i18n
+                // keys for greeting / quickActions), but voice still comes
+                // from the Kit payload so it doesn't get re-duplicated here.
+                ctrl.setAvatarChatConfig({ ...welcomeAvatarChatConfig, voiceProfile });
                 ctrl.setAvatarChatOpen(true);
                 setChatOpenSource('npc');
                 return;
@@ -82,6 +100,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
                 quickActions: Array.isArray(payload.quickActions) ? payload.quickActions : [],
                 primPath: payload.primPath || `/World/${name}`,
                 chatBackgroundImage: payload.chatBackgroundImage,
+                voiceProfile,
             };
             ctrl.setAvatarChatConfig(config);
             ctrl.setAvatarChatOpen(true);
@@ -220,8 +239,9 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         sendMessage('ai.agent.request', {
             text,
             avatarId: ctrl.avatarChatConfig!.avatarId,
+            language: aiLanguageFor(i18n.language),
         });
-    }, [ctrl.avatarChatConfig]);
+    }, [ctrl.avatarChatConfig, i18n.language]);
 
     const handleChatQuickAction = useCallback((actionId: string) => {
         const action = ctrl.avatarChatConfig!.quickActions?.find(a => a.id === actionId);
@@ -229,8 +249,9 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
             text: action?.label ?? actionId,
             avatarId: ctrl.avatarChatConfig!.avatarId,
             quickActionId: actionId,
+            language: aiLanguageFor(i18n.language),
         });
-    }, [ctrl.avatarChatConfig]);
+    }, [ctrl.avatarChatConfig, i18n.language]);
 
     const handleChatUserMessage = useCallback((msg: AvatarChatMessage) => {
         conversation.addMessage(ctrl.avatarChatConfig!.avatarId, msg);
@@ -240,8 +261,12 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         const avatarId = welcomeAvatarChatConfig.avatarId;
         conversation.addMessage(avatarId, { role: 'user', text });
         setSentFromSearchView(true);
-        sendMessage('ai.agent.request', { text, avatarId });
-    }, [conversation, welcomeAvatarChatConfig.avatarId]);
+        sendMessage('ai.agent.request', {
+            text,
+            avatarId,
+            language: aiLanguageFor(i18n.language),
+        });
+    }, [conversation, welcomeAvatarChatConfig.avatarId, i18n.language]);
 
     const handleOpenAssistantChat = useCallback(() => {
         ctrl.setAvatarChatConfig(welcomeAvatarChatConfig);

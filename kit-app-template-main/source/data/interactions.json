@@ -171,6 +171,7 @@
         "avatarImage": "red_image.png",
         "chatBackgroundImage": "red.svg",
         "greeting": "interactions.avatar_red.greeting",
+        "voice": "female",
         "quickActions": [
           { "id": "navigate_help", "label": "interactions.avatar_red.quickAction_navigate_help" },
           { "id": "horseshow_info", "label": "interactions.avatar_red.quickAction_horseshow_info" }

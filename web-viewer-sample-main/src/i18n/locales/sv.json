@@ -1,4 +1,9 @@
 {
+  "app": {
+    "documentTitle": "Goteverse — Göteborg",
+    "skipToContent": "Hoppa till huvudinnehåll",
+    "mainLandmark": "Huvudvy"
+  },
   "common": {
     "back": "Tillbaka",
     "close": "Stäng",
@@ -7,7 +12,9 @@
     "stop": "Stopp",
     "dismiss": "Avfärda",
     "off": "AV",
-    "on": "PÅ"
+    "on": "PÅ",
+    "listen": "Lyssna",
+    "stopListening": "Sluta lyssna"
   },
   "onboarding": {
     "ariaLabel": "Välkomstintroduktion",
@@ -35,6 +42,8 @@
     "visualSettings": "Visuella inställningar",
     "audioSettings": "Ljudinställningar",
     "textSize": "Storlek",
+    "textSizeAria": "Textstorlek: {{pct}}%",
+    "environmentSoundsAria": "Omgivningsljud volym: {{pct}}%",
     "fullScreenNarration": "Helskärmsuppläsning",
     "narrateTextByDefault": "Läs upp text som standard",
     "playSound": "Spela ljud",
@@ -85,7 +94,12 @@
     "openChat": "Öppna chatt",
     "movementMode": "Rörelseläge",
     "walkingMode": "Gång",
-    "closeMovementMenu": "Stäng rörelsemeny"
+    "closeMovementMenu": "Stäng rörelsemeny",
+    "enterFirstPerson": "Aktivera förstapersonsvy",
+    "enterOverview": "Aktivera översiktsvy",
+    "voiceSearchHold": "Röstsökning (håll för att tala)",
+    "voiceSearchListening": "Röstsökning lyssnar, släpp för att stoppa",
+    "voiceSearchToggle": "Växla röstsökning"
   },
   "search": {
     "findSeat": "Hitta min plats",
@@ -180,6 +194,8 @@
     "navmeshRebakingHint": "Navigeringsnätet uppdateras, vänta"
   },
   "streaming": {
+    "endStream": "Avsluta ström",
+    "connecting": "Ansluter till ström\u2026",
     "spectatorMode": "Åskådarläge",
     "readyToJoin": "Redo att gå med i sessionen",
     "joinSession": "Gå med i session",
@@ -376,8 +392,33 @@
     "askQuestion": "Ställ din fråga",
     "sendMessage": "Skicka meddelande",
     "voiceInput": "Röstinmatning",
+    "voiceInputHold": "Röstinmatning (håll för att tala)",
+    "voiceInputListening": "Röstinmatning lyssnar, släpp för att stoppa",
+    "voiceInputToggle": "Växla röstinmatning",
     "openChat": "Öppna chatt",
     "openChatWithGuide": "Öppna chatt med guide",
     "welcomeAvatar": "Välkomstavatar"
+  },
+  "video": {
+    "play": "Spela",
+    "pause": "Pausa",
+    "close": "Stäng video",
+    "watchTitle": "Titta: {{title}}",
+    "videoLabel": "Videospelare"
+  },
+  "severity": {
+    "info": "Info",
+    "warning": "Varning",
+    "danger": "Fara",
+    "success": "Klart",
+    "infoBadge": "Information",
+    "warningBadge": "Varning",
+    "dangerBadge": "Viktigt",
+    "successBadge": "Klart"
+  },
+  "carousel": {
+    "previous": "Föregående bild",
+    "next": "Nästa bild",
+    "goToSlide": "Gå till bild {{number}}"
   }
 }

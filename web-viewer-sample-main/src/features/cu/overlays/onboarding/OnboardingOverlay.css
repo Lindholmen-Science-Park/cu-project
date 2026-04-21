@@ -211,12 +211,21 @@
 }
 
 .onboarding-dot {
+    /*
+     * WCAG 2.5.5 (Target Size, Level AAA) requires interactive targets to be
+     * at least 44×44 CSS pixels. The visible dot stays 9×9 for the original
+     * design, but the actual touch/click hit area is expanded via a fully
+     * transparent border so it meets the minimum without changing layout.
+     */
+    box-sizing: content-box;
     width: 9px;
     height: 9px;
     border-radius: 50%;
-    border: none;
+    border: 18px solid transparent;
     padding: 0;
     background: var(--Medium-Purple, #5421cc);
+    background-clip: padding-box;
+    margin: -18px -18px; /* compensate so visible dot spacing matches the original 24px gap */
     cursor: pointer;
     transition: background 0.25s ease;
     -webkit-tap-highlight-color: transparent;

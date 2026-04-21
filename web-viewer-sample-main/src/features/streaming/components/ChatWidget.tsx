@@ -7,6 +7,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import './ChatWidget.css';
 import i18n from '../../../i18n';
 import { sendMessage } from '../messaging';
+import { aiLanguageFor } from '../../../services/aiLanguage';
 import { beginViewTransition } from '../viewTransition';
 
 interface ChatMessage {
@@ -125,7 +126,11 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ isActive, onCustomEvent }) => {
 		setTyping(true);
 		setInput('');
 
-		sendMessage('ai.chat.request', { text, sessionId: sessionIdRef.current });
+		sendMessage('ai.chat.request', {
+			text,
+			sessionId: sessionIdRef.current,
+			language: aiLanguageFor(i18n.language),
+		});
 		
 		setTimeout(() => {
 			inputRef.current?.focus();

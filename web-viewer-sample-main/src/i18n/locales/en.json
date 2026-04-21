@@ -1,4 +1,9 @@
 {
+  "app": {
+    "documentTitle": "Goteverse — Gothenburg",
+    "skipToContent": "Skip to main content",
+    "mainLandmark": "Main viewer"
+  },
   "common": {
     "back": "Back",
     "close": "Close",
@@ -7,7 +12,9 @@
     "stop": "Stop",
     "dismiss": "Dismiss",
     "off": "OFF",
-    "on": "ON"
+    "on": "ON",
+    "listen": "Listen",
+    "stopListening": "Stop listening"
   },
   "onboarding": {
     "ariaLabel": "Welcome onboarding",
@@ -35,6 +42,8 @@
     "visualSettings": "Visual settings",
     "audioSettings": "Audio settings",
     "textSize": "Size",
+    "textSizeAria": "Text size: {{pct}}%",
+    "environmentSoundsAria": "Environment sounds volume: {{pct}}%",
     "fullScreenNarration": "Full screen narration",
     "narrateTextByDefault": "Narrate text by default",
     "playSound": "Play sound",
@@ -85,7 +94,12 @@
     "openChat": "Open Chat",
     "movementMode": "Movement mode",
     "walkingMode": "Walking",
-    "closeMovementMenu": "Close movement menu"
+    "closeMovementMenu": "Close movement menu",
+    "enterFirstPerson": "Enter first person view",
+    "enterOverview": "Enter overview",
+    "voiceSearchHold": "Voice search (hold to talk)",
+    "voiceSearchListening": "Voice search listening, release to stop",
+    "voiceSearchToggle": "Toggle voice search"
   },
   "search": {
     "findSeat": "Find my seat",
@@ -180,6 +194,8 @@
     "navmeshRebakingHint": "Navigation mesh is updating, please wait"
   },
   "streaming": {
+    "endStream": "End Stream",
+    "connecting": "Connecting to stream\u2026",
     "spectatorMode": "Spectator Mode",
     "readyToJoin": "Ready to join the session",
     "joinSession": "Join Session",
@@ -376,8 +392,33 @@
     "askQuestion": "Ask me your question",
     "sendMessage": "Send message",
     "voiceInput": "Voice input",
+    "voiceInputHold": "Voice input (hold to talk)",
+    "voiceInputListening": "Voice input listening, release to stop",
+    "voiceInputToggle": "Toggle voice input",
     "openChat": "Open chat",
     "openChatWithGuide": "Open chat with guide",
     "welcomeAvatar": "Welcome avatar"
+  },
+  "video": {
+    "play": "Play",
+    "pause": "Pause",
+    "close": "Close video",
+    "watchTitle": "Watch: {{title}}",
+    "videoLabel": "Video player"
+  },
+  "severity": {
+    "info": "Info",
+    "warning": "Warning",
+    "danger": "Danger",
+    "success": "Success",
+    "infoBadge": "Information",
+    "warningBadge": "Warning",
+    "dangerBadge": "Important",
+    "successBadge": "Success"
+  },
+  "carousel": {
+    "previous": "Previous slide",
+    "next": "Next slide",
+    "goToSlide": "Go to slide {{number}}"
   }
 }

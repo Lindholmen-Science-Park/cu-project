@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
     CU_SLIDER_MIN_MINUTES,
@@ -65,6 +65,15 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose, onOpenSettings, over
     const { navmeshMode, navmeshBaking, handleNavmeshModeChange } = useNavigation();
     const { peopleVisible, handlePeopleToggle } = useControl();
     const { t } = useTranslation();
+
+    // WCAG 2.1.1 — Escape closes the dialog from anywhere on the page.
+    useEffect(() => {
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') onClose();
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [onClose]);
 
     return (
         <div

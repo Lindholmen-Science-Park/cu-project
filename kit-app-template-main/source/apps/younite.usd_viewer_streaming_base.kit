@@ -24,6 +24,21 @@ template_name = "omni.usd_viewer"
 "omni.graph.action" = {}
 "omni.hydra.rtx" = {}
 "omni.hydra.usdrt_delegate" = {}
+# MDL / material plugin chain — REQUIRED so Hydra can register SdrShaderNodes
+# for `info:mdl:sourceAsset` references in our scene .usdc files (e.g. seated
+# crowd materials). These are normally pulled in transitively, but on a fresh
+# clone where the user only ever runs `startstream_prod.bat` (or after a Kit
+# version bump that invalidates `_build/.../release/extscache/`), the prod
+# dependency closure misses them — Hydra then can't translate MDL references
+# and every affected mesh renders as the fallback red error material with
+# "[omni.rtx.materials] Unable to find SdrShaderNode" log spam. Listing them
+# explicitly here guarantees `repo precache_exts` and the runtime resolver
+# both pick them up without needing dev/composer to be built first.
+"omni.mdl" = {}
+"omni.mdl.neuraylib" = {}
+"omni.mdl.usd_converter" = {}
+"omni.kit.material.library" = {}
+"omni.kit.usd.mdl" = {}
 "omni.kit.manipulator.camera" = {} # Right mouse click and other editor mouse controlling
 "omni.kit.renderer.core" = {}
 "omni.kit.sequencer.core" = {}

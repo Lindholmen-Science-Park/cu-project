@@ -56,11 +56,12 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 - **Interactions framework** (spatial triggers, click detection, Collider convention, overlays, `interactions.json`) → `interactions.mdc`
 - **NPC avatar interactions** (face-player rotation, chat overlay, avatar images, data-driven NPCs) → `interactions-avatars.mdc`
 - **Map markers** (bird's eye markers, spawn point teleport, projectable style) → `map-markers.mdc`
-- **Seated crowd** (~11.5k static sitting characters as a single PointInstancer, crowd_density VariantSet, baked-prototype/wrapper pitfall, NavMesh exclusion, per-seat character hide on seat-nav highlight) → `seated-crowd.mdc`
+- **Seated crowd** (~11.5k static sitting characters as a single PointInstancer, crowd_density VariantSet, three red-character pitfalls (GeomSubset under PointInstancer, absolute MDL paths in baked `.usdc`, missing prod-kit MDL deps) with triage decision tree, NavMesh exclusion, per-seat character hide on seat-nav highlight) → `seated-crowd.mdc`
 - **Video playback** (pre-rendered overlay, Kit video catalog, trigger boxes) → `video-playback.mdc`
 - **Spatial audio** (ambisonic overlay via Omnitone FOA, browser-side ambient emitter engine, JSON-driven `sound_emitters.json` + matching empty Xforms, `playerPose` dispatch) → `spatial-audio.mdc`
 - **360° video** (browser-side equirectangular sphere via Three.js, iconGroup template, per-session onboarding, mount-ordering trap, optional WebVTT captions) → `360-video.mdc`
 - **AI Agent** (external API chat, per-avatar sessions, credentials, error handling) → `ai-agent.mdc`
+- **Text-to-Speech** ("Listen" buttons, `AvatarVoiceProfile`, per-avatar voice data in `interactions.json`, voice vs text language separation, AI reply lang tagging) → `text-to-speech.mdc`
 - **POI data pipeline** (data-driven restrooms/quiet zones/exits, JSON schemas, Kit enrichment, web filtering, adding new POI types) → `poi-data-pipeline.mdc`
 - **Incidents** (NavMesh-blocking obstacles, shape selection, size presets) → `incidents.mdc`
 - **Maintenance bots** (incident orchestrator, bot spawning, travel time dispatch, deferred rebake) → `maintenance-bots.mdc`
@@ -70,12 +71,13 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 
 - **Stage init** (loading phases, readyForPlayer, scene.loaded, USD time range) → `stage-init.mdc`
 - **Events API** (1.0 vs 2.0, stage-event bridge, migration rules, NVST_R_BUSY) → `events-api.mdc`
-- **Streaming profiles** (dev vs prod, extension separation, adding new extensions) → `streaming-profiles.mdc`
+- **Streaming profiles** (dev vs prod, extension separation, adding new extensions, MDL/material plugin chain must be explicit in prod kit deps to avoid red-material / "Unable to find SdrShaderNode" failures on prod-only fresh builds) → `streaming-profiles.mdc`
 - **Resolution streaming** (viewport sync, safeTerminateStream, NDC mapping, reconnect) → `resolution-streaming.mdc`
 - **Payload Orchestrator** (centralised visibility/payload queue, frame-budgeted execution) → `payload-orchestrator.mdc`
 - **World state sync** (Kit-side registry, reconnect snapshot, `worldStateSync` event) → `world-state-sync.mdc`
 - **React Contexts** (6 domain contexts, provider hierarchy, adding new state) → `react-contexts.mdc`
 - **Localization** (i18next, EN/SV/FR/ES, language selector, AI API fallback) → `localization.mdc`
+- **WCAG accessibility** (required patterns for CU UI: semantic HTML, ARIA, keyboard, focus, touch targets, motion, localization, TTS; checklist for new features; how to escalate design conflicts) → `wcag-accessibility.mdc`
 - **Kit SDK update** (version pins, repo tool deps, generated blocks, clean build, upstream diff checklist) → `kit-sdk-update.mdc`
 - **Platform restrictions** (vGPU limitations, CUDA interop, blocked features) → `platform-restrictions.mdc`
 - **Nucleus integration** (pull-to-local sync, local wrappers, adding Nucleus sources) → `nucleus-integration.mdc`

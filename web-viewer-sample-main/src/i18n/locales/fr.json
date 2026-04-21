@@ -1,4 +1,9 @@
 {
+  "app": {
+    "documentTitle": "Goteverse — Göteborg",
+    "skipToContent": "Aller au contenu principal",
+    "mainLandmark": "Vue principale"
+  },
   "common": {
     "back": "Retour",
     "close": "Fermer",
@@ -7,7 +12,9 @@
     "stop": "Arrêter",
     "dismiss": "Ignorer",
     "off": "OFF",
-    "on": "ON"
+    "on": "ON",
+    "listen": "Écouter",
+    "stopListening": "Arrêter l'écoute"
   },
   "onboarding": {
     "ariaLabel": "Introduction de bienvenue",
@@ -35,6 +42,8 @@
     "visualSettings": "Paramètres visuels",
     "audioSettings": "Paramètres audio",
     "textSize": "Taille",
+    "textSizeAria": "Taille du texte : {{pct}}%",
+    "environmentSoundsAria": "Volume des sons d'environnement : {{pct}}%",
     "fullScreenNarration": "Narration plein écran",
     "narrateTextByDefault": "Narrer le texte par défaut",
     "playSound": "Lecture du son",
@@ -85,7 +94,12 @@
     "openChat": "Ouvrir le chat",
     "movementMode": "Mode de déplacement",
     "walkingMode": "Marche",
-    "closeMovementMenu": "Fermer le menu de déplacement"
+    "closeMovementMenu": "Fermer le menu de déplacement",
+    "enterFirstPerson": "Activer la vue à la première personne",
+    "enterOverview": "Activer la vue d'ensemble",
+    "voiceSearchHold": "Recherche vocale (maintenir pour parler)",
+    "voiceSearchListening": "Recherche vocale active, relâcher pour arrêter",
+    "voiceSearchToggle": "Activer/désactiver la recherche vocale"
   },
   "search": {
     "findSeat": "Trouver ma place",
@@ -180,6 +194,8 @@
     "navmeshRebakingHint": "Maillage de navigation en cours de mise à jour, veuillez patienter"
   },
   "streaming": {
+    "endStream": "Terminer la diffusion",
+    "connecting": "Connexion à la diffusion\u2026",
     "spectatorMode": "Mode spectateur",
     "readyToJoin": "Prêt à rejoindre la session",
     "joinSession": "Rejoindre la session",
@@ -376,8 +392,33 @@
     "askQuestion": "Posez votre question",
     "sendMessage": "Envoyer le message",
     "voiceInput": "Saisie vocale",
+    "voiceInputHold": "Saisie vocale (maintenir pour parler)",
+    "voiceInputListening": "Saisie vocale active, relâcher pour arrêter",
+    "voiceInputToggle": "Activer/désactiver la saisie vocale",
     "openChat": "Ouvrir le chat",
     "openChatWithGuide": "Ouvrir le chat avec le guide",
     "welcomeAvatar": "Avatar de bienvenue"
+  },
+  "video": {
+    "play": "Lire",
+    "pause": "Pause",
+    "close": "Fermer la vidéo",
+    "watchTitle": "Regarder : {{title}}",
+    "videoLabel": "Lecteur vidéo"
+  },
+  "severity": {
+    "info": "Info",
+    "warning": "Avertissement",
+    "danger": "Danger",
+    "success": "Succès",
+    "infoBadge": "Information",
+    "warningBadge": "Avertissement",
+    "dangerBadge": "Important",
+    "successBadge": "Succès"
+  },
+  "carousel": {
+    "previous": "Diapositive précédente",
+    "next": "Diapositive suivante",
+    "goToSlide": "Aller à la diapositive {{number}}"
   }
 }

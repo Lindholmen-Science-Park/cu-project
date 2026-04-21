@@ -8,6 +8,11 @@ import cuListSvg from '../../../cu/List.svg';
 import PanelCloseButton from '../../../cu/controls/PanelCloseButton';
 import { useChat, useControl } from '../../contexts';
 import { sendMessage } from '../../messaging';
+import {
+    speakText,
+    type AvatarVoiceProfile,
+    type SpeechController,
+} from '../../../../services/speechSynthesis';
 import redAvatarImageUrl from '../../../../../../kit-app-template-main/source/data/Assets/Avatars/red_image.png';
 
 const MAX_WORD_LENGTH = 60;
@@ -93,32 +98,6 @@ const AvatarPortrait = React.forwardRef<HTMLSpanElement, { src: string; alt: str
     },
 );
 
-/** Same female-preference TTS voice selection as `CUControls` search assistant */
-function pickFemaleSpeechVoice(): SpeechSynthesisVoice | null {
-    if (typeof window === 'undefined' || !window.speechSynthesis) return null;
-    const voices = window.speechSynthesis.getVoices();
-    if (!voices.length) return null;
-
-    const nameHints =
-        /female|woman|zira|samantha|karen|moira|fiona|serena|martha|victoria|amy|joanna|ivy|kimberly|linda|susan|hazel|sonia|mathilde|ines|celine/i;
-
-    const byName = voices.find((v) => nameHints.test(v.name));
-    if (byName) return byName;
-
-    const enFemale = voices.find(
-        (v) =>
-            v.lang.toLowerCase().startsWith('en') &&
-            (/female/i.test(v.name) || /woman/i.test(v.name))
-    );
-    if (enFemale) return enFemale;
-
-    return (
-        voices.find((v) => v.lang.toLowerCase().startsWith('en')) ??
-        voices.find((v) => v.default) ??
-        voices[0]
-    );
-}
-
 /** Figma Group 181 — speaker + wave bars; currentColor for theme / Listen button states */
 function AvatarChatSpeakerIcon() {
     return (
@@ -154,6 +133,15 @@ export interface AvatarChatMessage {
     text: string;
     quickActions?: QuickAction[];
     isError?: boolean;
+    /**
+     * BCP-47 language tag of `text`. Set this when the message text isn't in
+     * the UI language — currently only AI replies in fr/es UIs, where the AI
+     * backend forces en/sv (see {@link aiLanguageFor}). Used by the "Listen"
+     * button so a French UI doesn't try to pronounce English text with a
+     * French voice. When unset, the listen button assumes the message is in
+     * the current UI language.
+     */
+    lang?: string;
 }
 
 export interface AvatarChatConfig {
@@ -166,6 +154,14 @@ export interface AvatarChatConfig {
     primPath?: string;
     /** Full-body character image shown behind the chat when opened from NPC click (not search). Per-avatar so each NPC can have its own. */
     chatBackgroundImage?: string;
+    /**
+     * Per-character voice settings for the "Listen" buttons. Keeps a given
+     * avatar consistent across UI languages (e.g. Red sounds female in both
+     * English and Swedish). Sourced from `interactions.json`'s `npcConfig.voice`
+     * on the Kit side — when omitted, the shared TTS layer falls back to the
+     * neutral profile (OS default voice for the spoken language).
+     */
+    voiceProfile?: AvatarVoiceProfile;
 }
 
 const AvatarChatOverlayInner: React.FC = () => {
@@ -181,7 +177,7 @@ const AvatarChatOverlayInner: React.FC = () => {
     const typing = chat.avatarAgentTyping;
     const hideBackdrop = chat.chatOpenSource === 'search';
     const showCharacterBackground = chat.chatOpenSource === 'npc';
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const [input, setInput] = useState('');
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const messagesContainerRef = useRef<HTMLDivElement>(null);
@@ -189,7 +185,8 @@ const AvatarChatOverlayInner: React.FC = () => {
     const sheetRef = useRef<HTMLDivElement>(null);
     const greetingSeeded = useRef(false);
     const avatarFocusRef = useRef<HTMLSpanElement>(null);
-    const avatarChatVoiceRef = useRef<SpeechSynthesisVoice | null>(null);
+    const previouslyFocusedRef = useRef<HTMLElement | null>(null);
+    const speechControllerRef = useRef<SpeechController | null>(null);
     const avatarMicRecognitionRef = useRef<{ stop: () => void } | null>(null);
     const avatarMicStreamRef = useRef<MediaStream | null>(null);
     const [avatarMicRecording, setAvatarMicRecording] = useState(false);
@@ -305,6 +302,10 @@ const AvatarChatOverlayInner: React.FC = () => {
     }, [messages, typing]);
 
     useEffect(() => {
+        // WCAG 2.4.3 (Focus Order) + APG dialog pattern: remember the element
+        // that opened the chat so we can restore focus to it on close.
+        previouslyFocusedRef.current =
+            (document.activeElement as HTMLElement | null) ?? null;
         // Opening focus: avatar first (requested UX), then sheet/input fallback.
         requestAnimationFrame(() => {
             if (avatarFocusRef.current) {
@@ -320,6 +321,10 @@ const AvatarChatOverlayInner: React.FC = () => {
         sendMessage('movementInputControl', { enabled: false });
         return () => {
             sendMessage('movementInputControl', { enabled: true });
+            const opener = previouslyFocusedRef.current;
+            if (opener && document.body.contains(opener)) {
+                try { opener.focus({ preventScroll: true }); } catch { opener.focus(); }
+            }
         };
     }, []);
 
@@ -334,23 +339,10 @@ const AvatarChatOverlayInner: React.FC = () => {
     }, [handleDismiss]);
 
     useEffect(() => {
-        if (typeof window === 'undefined' || !window.speechSynthesis) return;
-        const synth = window.speechSynthesis;
-        const warm = () => {
-            const list = synth.getVoices();
-            if (list.length) {
-                avatarChatVoiceRef.current = pickFemaleSpeechVoice();
-            }
-        };
-        warm();
-        synth.addEventListener('voiceschanged', warm);
+        // Cancel any in-flight utterance when the overlay unmounts.
         return () => {
-            synth.removeEventListener('voiceschanged', warm);
-            try {
-                synth.cancel();
-            } catch {
-                /* ignore */
-            }
+            speechControllerRef.current?.cancel();
+            speechControllerRef.current = null;
         };
     }, []);
 
@@ -491,40 +483,28 @@ const AvatarChatOverlayInner: React.FC = () => {
         return !next || next.role !== 'assistant';
     };
 
-    const handleListenClick = (text: string, messageIndex: number) => {
-        if (typeof window === 'undefined' || !window.speechSynthesis) return;
-        const synth = window.speechSynthesis;
-
+    const handleListenClick = (text: string, messageIndex: number, msgLang?: string) => {
         if (ttsPlayingMessageIndex === messageIndex) {
-            try { synth.cancel(); } catch {}
+            speechControllerRef.current?.cancel();
+            speechControllerRef.current = null;
             setTtsPlayingMessageIndex(null);
             return;
         }
-        try { synth.cancel(); } catch {}
-        synth.resume();
-        const voices = synth.getVoices();
-        let voice = avatarChatVoiceRef.current;
-        const voiceStillValid =
-            voice !== null && voices.some((v) => v.voiceURI === voice!.voiceURI);
-        if (!voiceStillValid) {
-            voice = pickFemaleSpeechVoice();
-            avatarChatVoiceRef.current = voice;
-        }
+        speechControllerRef.current?.cancel();
         const plain = text.replace(/\s*\n+\s*/g, ' ').trim();
         if (!plain) return;
-
-        const utter = new SpeechSynthesisUtterance(plain);
-        utter.rate = 0.92;
-        utter.pitch = 1.06;
-        if (voice) utter.voice = voice;
-        utter.onend = () => setTtsPlayingMessageIndex(null);
-        utter.onerror = () => setTtsPlayingMessageIndex(null);
-        try {
-            synth.speak(utter);
-            setTtsPlayingMessageIndex(messageIndex);
-        } catch {
-            setTtsPlayingMessageIndex(null);
-        }
+        // Voice language must match the language of the *text*, not the UI:
+        // AI replies in fr/es UIs come back in English (backend doesn't yet
+        // support those locales), so pronouncing them with a French voice
+        // would mangle the words. Fall back to UI language for everything
+        // else (i18n greetings, user input, quick-action labels).
+        speechControllerRef.current = speakText(plain, {
+            uiLang: msgLang ?? i18n.language,
+            voiceProfile: config.voiceProfile,
+            onStart: () => setTtsPlayingMessageIndex(messageIndex),
+            onEnd: () => setTtsPlayingMessageIndex(null),
+            onError: () => setTtsPlayingMessageIndex(null),
+        });
     };
 
     return (
@@ -615,7 +595,7 @@ const AvatarChatOverlayInner: React.FC = () => {
                                                                 title={t('avatar.listen')}
                                                                 aria-label={t('avatar.listen')}
                                                                 aria-pressed={ttsPlayingMessageIndex === i}
-                                                                onClick={() => handleListenClick(m.text, i)}
+                                                                onClick={() => handleListenClick(m.text, i, m.lang)}
                                                             >
                                                                 <AvatarChatSpeakerIcon />
                                                             </button>

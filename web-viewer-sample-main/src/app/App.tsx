@@ -18,6 +18,7 @@
 import 'bootstrap/dist/css/bootstrap.min.css';
 import { AppStreamer } from '@nvidia/omniverse-webrtc-streaming-library';
 import React, { useState, useEffect, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { safeTerminateStream } from '../features/streaming/streamUtils';
 import "./App.css";
 import StreamOnlyWindow from '../features/streaming/StreamOnlyWindow';
@@ -85,6 +86,7 @@ export enum Forms {
 
 
 const App: React.FC = () => {
+    const { t } = useTranslation();
     const [currentForm, setCurrentForm] = useState<Forms>(
         StreamConfig.source === "local" ? Forms.Stream : Forms.StreamURLs
     );
@@ -348,18 +350,27 @@ const App: React.FC = () => {
             {StreamConfig.source === "stream" &&
                 <button className="nvidia-button"
                 onClick={resetStream}
+                type="button"
+                aria-label={t('streaming.endStream')}
                 style={{ position: "absolute", right: "15px", top:"8px", width: "250px", visibility: streamStatus === StreamStatus.INITIALIZING || streamStatus === StreamStatus.INITIALIZED? "visible": "hidden" }}
                 >
-                End Stream
+                {t('streaming.endStream')}
                 </button>
             }
-            
+
             { /* Idle Form */}
             {currentForm === Forms.IDLE &&
                 <div>
-                    <div className="loading-indicator-label">
-                        {connectionText}          
-                        <div className="spinner-border" role="status" style={{ marginTop: 10, visibility: streamStatus === (StreamStatus.INITIALIZING) ? 'visible': 'hidden'}} />
+                    <div className="loading-indicator-label" aria-live="polite">
+                        {connectionText}
+                        <div
+                            className="spinner-border"
+                            role="status"
+                            aria-label={connectionText || t('streaming.connecting')}
+                            style={{ marginTop: 10, visibility: streamStatus === (StreamStatus.INITIALIZING) ? 'visible': 'hidden'}}
+                        >
+                            <span className="sr-only">{connectionText || t('streaming.connecting')}</span>
+                        </div>
                     </div>
                 </div>
             }
