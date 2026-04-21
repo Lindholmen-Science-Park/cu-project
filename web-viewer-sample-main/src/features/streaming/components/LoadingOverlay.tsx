@@ -23,15 +23,20 @@ const LoadingOverlay: React.FC = () => {
         color: '#ffffff',
         zIndex: 1000,
     }}>
-        <div style={{
-            width: '50px',
-            height: '50px',
-            border: '4px solid #333',
-            borderTop: '4px solid #76b900',
-            borderRadius: '50%',
-            animation: 'spin 1s linear infinite',
-            marginBottom: '20px',
-        }} />
+        <div
+            className="essential-motion"
+            role="progressbar"
+            aria-label={stream.loadingText}
+            style={{
+                width: '50px',
+                height: '50px',
+                border: '4px solid #333',
+                borderTop: '4px solid #76b900',
+                borderRadius: '50%',
+                animation: 'spin 1s linear infinite',
+                marginBottom: '20px',
+            }}
+        />
         <div style={{
             fontSize: '18px',
             fontWeight: '500',

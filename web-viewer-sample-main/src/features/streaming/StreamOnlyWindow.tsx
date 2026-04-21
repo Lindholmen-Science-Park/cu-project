@@ -388,18 +388,26 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
 
     const seatNavigationOverlayProps = useMemo(() => {
         if (appUI.seatStreamOverlayActive) {
+            // Bird-eye seat-directions swap mode: the seat is the route
+            // ORIGIN, not the destination — the player is walking back to
+            // their previous FP position. We use the presence of
+            // `seatRouteDisplayLabel` (set to "Current position" only in the
+            // swap path) as the swap signal so:
+            //   - the header label reads "Current position" instead of the seat
+            //   - the turn-by-turn approach pill reads "x m to destination"
+            //     instead of "x m to your seat" (Kit still tags the route as
+            //     `destinationKind: 'seat'` because it's the same route id).
+            const isSeatSwap = nav.seatRouteDisplayLabel != null;
             return {
                 isMoving: !!nav.movingToSeatId,
                 seatLabel: nav.activeSeatRouteId!,
-                // Bird-eye seat-directions swap mode overrides the pill
-                // label with "Current position" — destination is the
-                // player's previous spot, not the seat.
                 displayLabel: nav.seatRouteDisplayLabel ?? undefined,
                 onPlay: nav.handleSeatMoveStart,
                 onStop: nav.handleSeatMoveStop,
                 onDismiss: nav.handleSeatRouteDismiss,
                 routeMeasure: nav.routeMeasureByRouteId['seat_nav'],
                 routeMeasureEnabled: nav.routeMeasureEnabled,
+                approachUsesGenericLabel: isSeatSwap,
             };
         }
         if (appUI.restroomStreamOverlayActive) {

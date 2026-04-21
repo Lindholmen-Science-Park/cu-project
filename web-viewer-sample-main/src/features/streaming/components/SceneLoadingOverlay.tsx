@@ -24,15 +24,20 @@ const SceneLoadingOverlay: React.FC = () => {
         color: '#ffffff',
         zIndex: 1000,
     }}>
-        <div style={{
-            width: '48px',
-            height: '48px',
-            border: '4px solid rgba(255,255,255,0.25)',
-            borderTop: '4px solid #76b900',
-            borderRadius: '50%',
-            animation: 'spin 1s linear infinite',
-            marginBottom: '16px',
-        }} />
+        <div
+            className="essential-motion"
+            role="progressbar"
+            aria-label={message || t('loading.loadingScene')}
+            style={{
+                width: '48px',
+                height: '48px',
+                border: '4px solid rgba(255,255,255,0.25)',
+                borderTop: '4px solid #76b900',
+                borderRadius: '50%',
+                animation: 'spin 1s linear infinite',
+                marginBottom: '16px',
+            }}
+        />
         <div style={{
             fontSize: '16px',
             fontWeight: 500,
