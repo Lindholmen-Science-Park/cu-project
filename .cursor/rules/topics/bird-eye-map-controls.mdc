@@ -143,9 +143,23 @@ CSS:
 }
 ```
 
-`MapMarkerPoiSheet` follows the same pattern — its inline style sets `background: transparent` on the dialog root and there is no backdrop button. (`RestroomWidget` still uses an interactive backdrop because it appears in first-person view where there is no underlying drag-pan to preserve.)
+`MapMarkerPoiSheet` follows the same contract but with one extra wrinkle: it reuses the `.cu-restroom-widget` class from `RestroomWidget.css`, which has `position: fixed; inset: 0;` (correct for the full-screen restroom panel — wrong for our bird-eye context). We can't change that shared class without breaking the restroom widget, so the POI sheet overrides at the inline-style level:
+
+```tsx
+<div className="cu-restroom-widget cu-restroom-widget--sheet-open"
+     style={{ background: 'transparent', zIndex: 1200, pointerEvents: 'none' }}>
+  <div className="cu-restroom-widget__sheet"
+       style={{ pointerEvents: 'auto' }}>
+    {/* ...sheet content... */}
+  </div>
+</div>
+```
+
+There is also no backdrop button. (`RestroomWidget` itself still uses an interactive backdrop because it appears in first-person view where there is no underlying drag-pan to preserve.)
 
 > Anti-pattern: re-introducing a tap-outside-to-close `<button class="*-backdrop">` over the bird-eye stream silently breaks drag-pan above the sheet.
+>
+> Anti-pattern: forgetting the inline `pointerEvents` override on `MapMarkerPoiSheet` — the shared `.cu-restroom-widget` rule will silently capture the whole viewport even though the sheet looks fine, and the symptom is "tilt animates correctly but the map won't drag".
 
 ---
 

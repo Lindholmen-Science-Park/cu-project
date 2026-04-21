@@ -81,11 +81,21 @@ const MapMarkerPoiSheet: React.FC = () => {
             role="dialog"
             aria-modal="true"
             aria-labelledby="cu-map-marker-sheet-title"
-            style={{ background: 'transparent', zIndex: 1200 }}
+            // The shared `.cu-restroom-widget` rule covers the whole viewport
+            // (position: fixed; inset: 0) which is correct for the full
+            // restroom panel but blocks bird-eye drag-pan above the bottom
+            // sheet here. Make the root inert and re-enable pointer events on
+            // just the sheet below so taps on the X button still work.
+            style={{ background: 'transparent', zIndex: 1200, pointerEvents: 'none' }}
         >
             {/* No backdrop — tap-outside-to-close would block bird-eye drag-pan on the area
                 above the sheet. User dismisses via the visible X button in the sheet header. */}
-            <div className="cu-restroom-widget__sheet" role="region" aria-labelledby="cu-map-marker-sheet-title">
+            <div
+                className="cu-restroom-widget__sheet"
+                role="region"
+                aria-labelledby="cu-map-marker-sheet-title"
+                style={{ pointerEvents: 'auto' }}
+            >
                 <div className="cu-restroom-widget__sheet-handle" aria-hidden />
                 <div className="cu-restroom-widget__sheet-head">
                     <h2 id="cu-map-marker-sheet-title" className="cu-restroom-widget__sheet-title">

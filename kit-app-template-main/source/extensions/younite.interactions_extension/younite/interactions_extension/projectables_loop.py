@@ -249,6 +249,8 @@ class ProjectablesLoop:
         """Inject the first-person player-location marker at the start of ``items``.
 
         Web side filters visibility based on the currently active camera.
+        Heading (``ui.headingDeg``) is added when computable so the web overlay
+        can rotate the arrow icon to match the direction the player was facing.
         """
         try:
             import carb
@@ -259,21 +261,110 @@ class ProjectablesLoop:
             fpx = float(s.get("/younite/player/lastFpPosX") or 0)
             fpy = float(s.get("/younite/player/lastFpPosY") or 0)
             fpz = float(s.get("/younite/player/lastFpPosZ") or 0)
-            fp_world = (fpx, fpy, fpz)
             fp_screen, fp_in_view = self._projection.world_to_screen(
-                world=fp_world, viewport_api=viewport_api, usd_context=usd_context,
+                world=(fpx, fpy, fpz), viewport_api=viewport_api, usd_context=usd_context,
             )
-            if fp_screen is not None and fp_in_view:
-                items.insert(0, {
-                    "id": "player_location_marker",
-                    "path": "/VirtualInteractions/player_location_marker",
-                    "world": {"x": fpx, "y": fpy, "z": fpz},
-                    "screen": {"x": int(fp_screen[0]), "y": int(fp_screen[1])},
-                    "inView": True,
-                    "ui": {"style": "userLocation", "title": ""},
-                })
+            if fp_screen is None or not fp_in_view:
+                return
+
+            ui: dict = {"style": "userLocation", "title": ""}
+            heading_deg = self._compute_player_marker_heading_deg(
+                settings=s,
+                fp_pos=(fpx, fpy, fpz),
+                fp_screen=fp_screen,
+                viewport_api=viewport_api,
+                usd_context=usd_context,
+            )
+            if heading_deg is not None:
+                ui["headingDeg"] = heading_deg
+
+            items.insert(0, {
+                "id": "player_location_marker",
+                "path": "/VirtualInteractions/player_location_marker",
+                "world": {"x": fpx, "y": fpy, "z": fpz},
+                "screen": {"x": int(fp_screen[0]), "y": int(fp_screen[1])},
+                "inView": True,
+                "ui": ui,
+            })
         except Exception:
             pass
+
+    # On-screen heading helper ------------------------------------------------
+    # USD units offset along the player's horizontal forward used to project a
+    # second screen point and derive the on-screen rotation. 100 units ≈ 1 m
+    # for typical stages — large enough for numerical stability, small enough
+    # that perspective skew on the heading is negligible at bird's-eye altitude.
+    _PLAYER_FORWARD_OFFSET_UNITS = 100.0
+
+    def _compute_player_marker_heading_deg(
+        self,
+        *,
+        settings,
+        fp_pos: Tuple[float, float, float],
+        fp_screen,
+        viewport_api,
+        usd_context,
+    ) -> Optional[float]:
+        """Return the player's horizontal look direction as a CSS rotation angle.
+
+        Composes body + camera rotation (camera is parented under body) from
+        carb-stored Euler angles, drops the Y (up) component to get a pure
+        horizontal forward, projects an offset point to screen, and returns
+        ``atan2(dx, -dy)`` so 0° = screen-up and positive = clockwise — the
+        convention used by CSS ``transform: rotate()``.
+
+        Note: in this kit's FP controller the body rotation is typically
+        ``(0, 0, 0)`` and the look yaw lives on ``camRotY``. Composing both
+        keeps us correct if the controller ever rotates the body too.
+        """
+        try:
+            import math
+            from pxr import Gf
+
+            body_rot_x = float(settings.get("/younite/player/lastFpBodyRotX") or 0.0)
+            body_rot_y = float(settings.get("/younite/player/lastFpBodyRotY") or 0.0)
+            body_rot_z = float(settings.get("/younite/player/lastFpBodyRotZ") or 0.0)
+            cam_rot_x = float(settings.get("/younite/player/lastFpCamRotX") or 0.0)
+            cam_rot_y = float(settings.get("/younite/player/lastFpCamRotY") or 0.0)
+
+            body_rot = (
+                Gf.Rotation(Gf.Vec3d.XAxis(), body_rot_x)
+                * Gf.Rotation(Gf.Vec3d.YAxis(), body_rot_y)
+                * Gf.Rotation(Gf.Vec3d.ZAxis(), body_rot_z)
+            )
+            cam_rot = (
+                Gf.Rotation(Gf.Vec3d.XAxis(), cam_rot_x)
+                * Gf.Rotation(Gf.Vec3d.YAxis(), cam_rot_y)
+            )
+            fwd_world = (cam_rot * body_rot).TransformDir(Gf.Vec3d(0.0, 0.0, -1.0))
+
+            fwd_x = float(fwd_world[0])
+            fwd_z = float(fwd_world[2])
+            horiz_len = math.hypot(fwd_x, fwd_z)
+            if horiz_len <= 1e-6:
+                return None
+            fwd_x /= horiz_len
+            fwd_z /= horiz_len
+
+            offset = self._PLAYER_FORWARD_OFFSET_UNITS
+            fwd_world_pt = (
+                fp_pos[0] + fwd_x * offset,
+                fp_pos[1],  # horizontal heading only — keep Y (up) unchanged
+                fp_pos[2] + fwd_z * offset,
+            )
+            fwd_screen, _ = self._projection.world_to_screen(
+                world=fwd_world_pt, viewport_api=viewport_api, usd_context=usd_context,
+            )
+            if fwd_screen is None:
+                return None
+
+            dx = float(fwd_screen[0]) - float(fp_screen[0])
+            dy = float(fwd_screen[1]) - float(fp_screen[1])
+            if (dx * dx + dy * dy) <= 1e-4:
+                return None
+            return float(math.degrees(math.atan2(dx, -dy)))
+        except Exception:
+            return None
 
     @staticmethod
     def _now_ms() -> int:

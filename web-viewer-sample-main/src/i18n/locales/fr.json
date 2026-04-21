@@ -41,12 +41,14 @@
     "tabWorld3d": "Monde 3D",
     "visualSettings": "Paramètres visuels",
     "audioSettings": "Paramètres audio",
-    "textSize": "Taille",
+    "textSize": "Taille de police",
     "textSizeAria": "Taille du texte : {{pct}}%",
     "environmentSoundsAria": "Volume des sons d'environnement : {{pct}}%",
     "fullScreenNarration": "Narration plein écran",
     "narrateTextByDefault": "Narrer le texte par défaut",
-    "playSound": "Lecture du son",
+    "volume": "Volume",
+    "environmentSound": "Son d’ambiance",
+    "soundEffects": "Effets sonores",
     "environmentSounds": "Sons d’ambiance",
     "preferencesPlaceholder": "D’autres préférences seront ajoutées dans une prochaine mise à jour.",
     "prefsPreferTitle": "Je préfère",
@@ -55,6 +57,7 @@
     "prefsElevators": "Ascenseurs",
     "prefsAccessibleToilets": "Toilettes accessibles",
     "prefsChangingTables": "Tables à langer",
+    "prefsBabyChangingTables": "Tables à langer bébé",
     "prefsCalmAreas": "Zones calmes",
     "prefsWheelchairAccess": "Accessibilité fauteuil roulant",
     "prefsCrowdedAreas": "Zones bondées",
@@ -66,7 +69,18 @@
     "world3dLook": "Apparence du monde 3D",
     "cameraHeight": "Hauteur de la caméra",
     "crowd": "Foule",
-    "displayCrowd": "Afficher la foule"
+    "displayCrowd": "Afficher la foule",
+    "timeOfDay": "Moment de la journée",
+    "timeOfDay0800": "08h00",
+    "timeOfDay1200": "12h00",
+    "timeOfDay1600": "16h00",
+    "timeOfDay1900": "19h00",
+    "timeOfDay0000": "00h00",
+    "display": "Affichage",
+    "showSigns": "Afficher les panneaux",
+    "exploringMode": "Mode d’exploration",
+    "walking": "Marche",
+    "wheelchair": "Fauteuil roulant"
   },
   "controls": {
     "openControls": "Ouvrir les contrôles",
@@ -357,6 +371,18 @@
       "subtitle": "Un aperçu à 360° de l'entrée de l'arène avant le spectacle.",
       "soundTitle": "Entrée du spectacle équestre",
       "videoTitle": "Entrée du spectacle équestre"
+    },
+    "icon_headphones": {
+      "bubbleLine1": "Écouter le son spatial :"
+    },
+    "icon_vr": {
+      "bubbleLine1": "Voir la vidéo 360° :",
+      "greeting": "Découvrez la visite VR",
+      "title": "Expérience VR",
+      "subtitle": "Explorez du contenu immersif en réalité virtuelle pour le lieu.",
+      "chapter_intro": "Introduction",
+      "chapter_tour_360": "Visite 360°",
+      "chapter_highlights": "Points forts"
     }
   },
   "spatialSound": {

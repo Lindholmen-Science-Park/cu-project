@@ -7,8 +7,9 @@ import {
     CU_SETTINGS_TEXT_SIZE_KEY,
     CU_SETTINGS_FULLSCREEN_NARRATION_KEY,
     CU_SETTINGS_NARRATE_DEFAULT_KEY,
-    CU_SETTINGS_PLAY_SOUND_KEY,
     CU_SETTINGS_ENV_VOLUME_KEY,
+    CU_SETTINGS_ENVIRONMENT_SOUND_ENABLED_KEY,
+    CU_SETTINGS_SOUND_EFFECTS_ENABLED_KEY,
 } from '../constants';
 import SettingsSwitch from './SettingsSwitch';
 import SettingsTrackSwitch from './SettingsTrackSwitch';
@@ -89,7 +90,12 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
     const [narrateByDefault, setNarrateByDefault] = useState(() =>
         readBool(CU_SETTINGS_NARRATE_DEFAULT_KEY, true),
     );
-    const [playSound, setPlaySound] = useState(() => readBool(CU_SETTINGS_PLAY_SOUND_KEY, false));
+    const [environmentSoundEnabled, setEnvironmentSoundEnabled] = useState(() =>
+        readBool(CU_SETTINGS_ENVIRONMENT_SOUND_ENABLED_KEY, true),
+    );
+    const [soundEffectsEnabled, setSoundEffectsEnabled] = useState(() =>
+        readBool(CU_SETTINGS_SOUND_EFFECTS_ENABLED_KEY, true),
+    );
     const [envVolume, setEnvVolume] = useState(() =>
         Math.min(100, Math.max(0, readNum(CU_SETTINGS_ENV_VOLUME_KEY, 70))),
     );
@@ -140,12 +146,16 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
     }, [narrateByDefault]);
 
     useEffect(() => {
-        persist(CU_SETTINGS_PLAY_SOUND_KEY, String(playSound));
-    }, [playSound]);
-
-    useEffect(() => {
         persist(CU_SETTINGS_ENV_VOLUME_KEY, String(envVolume));
     }, [envVolume]);
+
+    useEffect(() => {
+        persist(CU_SETTINGS_ENVIRONMENT_SOUND_ENABLED_KEY, String(environmentSoundEnabled));
+    }, [environmentSoundEnabled]);
+
+    useEffect(() => {
+        persist(CU_SETTINGS_SOUND_EFFECTS_ENABLED_KEY, String(soundEffectsEnabled));
+    }, [soundEffectsEnabled]);
 
     useEffect(() => {
         const onKeyDown = (e: KeyboardEvent) => {
@@ -277,38 +287,43 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                             tabIndex={0}
                         >
                             <section className="cu-settings-section" aria-labelledby="cu-settings-grp-global">
-                                <div className="cu-settings-switch-host">
+                                <div className="cu-settings-switch-host cu-settings-switch-host--global">
                                     <h2
                                         className="cu-settings-card-title cu-settings-switch-host-title"
                                         id="cu-settings-grp-global"
                                     >
                                         {t('settings.global')}
                                     </h2>
-                            <SettingsSwitch
-                                id="cu-settings-theme"
-                                label={t('settings.themeAppearance')}
-                                checked={settingsLightMode}
-                                onChange={setSettingsLightMode}
-                                variant="theme"
-                                leftContent={
-                                            <>
-                                                <ThemeMoonIcon className="cu-settings-switch-seg-icon" />
-                                                <span className="cu-settings-switch-seg-text">{t('settings.dark')}</span>
-                                            </>
-                                        }
-                                        rightContent={
-                                            <>
-                                                <ThemeCloudSunIcon className="cu-settings-switch-seg-icon" />
-                                                <span className="cu-settings-switch-seg-text">{t('settings.light')}</span>
-                                            </>
-                                        }
-                                    />
-                                    <LanguageDropdown value={settingsLanguage} onChange={handleLanguageChange} />
+                                    <div className="cu-settings-global-theme-lang">
+                                        <SettingsSwitch
+                                            id="cu-settings-theme"
+                                            label={t('settings.themeAppearance')}
+                                            checked={settingsLightMode}
+                                            onChange={setSettingsLightMode}
+                                            variant="theme"
+                                            leftContent={
+                                                <>
+                                                    <ThemeMoonIcon className="cu-settings-switch-seg-icon" />
+                                                    <span className="cu-settings-switch-seg-text">{t('settings.dark')}</span>
+                                                </>
+                                            }
+                                            rightContent={
+                                                <>
+                                                    <ThemeCloudSunIcon className="cu-settings-switch-seg-icon" />
+                                                    <span className="cu-settings-switch-seg-text">{t('settings.light')}</span>
+                                                </>
+                                            }
+                                        />
+                                        <LanguageDropdown value={settingsLanguage} onChange={handleLanguageChange} />
+                                    </div>
                                 </div>
                             </section>
 
-                            <section className="cu-settings-section" aria-labelledby="cu-settings-grp-visual">
-                                <div className="cu-settings-switch-host">
+                            <section
+                                className="cu-settings-section cu-settings-section--visual"
+                                aria-labelledby="cu-settings-grp-visual"
+                            >
+                                <div className="cu-settings-switch-host cu-settings-switch-host--visual">
                                     <h2 className="cu-settings-card-title cu-settings-switch-host-title" id="cu-settings-grp-visual">
                                         {t('settings.visualSettings')}
                                     </h2>
@@ -384,28 +399,23 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                 </div>
                             </section>
 
-                            <section className="cu-settings-section" aria-labelledby="cu-settings-grp-audio">
-                                <div className="cu-settings-switch-host">
+                            <section
+                                className="cu-settings-section cu-settings-section--audio"
+                                aria-labelledby="cu-settings-grp-audio"
+                            >
+                                <div className="cu-settings-switch-host cu-settings-switch-host--audio">
                                     <h2 className="cu-settings-card-title cu-settings-switch-host-title" id="cu-settings-grp-audio">
                                         {t('settings.audioSettings')}
                                     </h2>
-                                    <div className="cu-settings-toggle-row">
-                                        <span className="cu-settings-toggle-row-label">{t('settings.playSound')}</span>
-                                        <span className="cu-settings-toggle-row-state" aria-hidden={true}>
-                                            {playSound ? t('common.on') : t('common.off')}
-                                        </span>
-                                        <SettingsTrackSwitch
-                                            id="cu-settings-play-sound"
-                                            label={t('settings.playSound')}
-                                            checked={playSound}
-                                            onChange={setPlaySound}
-                                        />
-                                    </div>
-                                    <div className="cu-settings-slider-block">
+                                    <div
+                                        className={`cu-settings-slider-block${
+                                            !environmentSoundEnabled ? ' cu-settings-slider-block--disabled' : ''
+                                        }`}
+                                    >
                                         <div className="cu-settings-slider-label-row">
-                                            <span className="cu-settings-slider-label">{t('settings.environmentSounds')}</span>
+                                            <span className="cu-settings-slider-label">{t('settings.volume')}</span>
                                         </div>
-                                        <div className="cu-settings-slider-rail cu-settings-slider-rail--environment">
+                                        <div className="cu-settings-slider-rail cu-settings-slider-rail--volume">
                                             <span
                                                 className="cu-settings-volume-icon cu-settings-volume-icon--env-start"
                                                 aria-hidden
@@ -414,12 +424,13 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                             </span>
                                             <input
                                                 type="range"
-                                                className="cu-settings-range cu-settings-range--environment"
+                                                className="cu-settings-range cu-settings-range--volume"
                                                 min={0}
                                                 max={100}
                                                 step={1}
                                                 value={envVolume}
                                                 onChange={onEnvVolumeInput}
+                                                disabled={!environmentSoundEnabled}
                                                 aria-valuemin={0}
                                                 aria-valuemax={100}
                                                 aria-valuenow={envVolume}
@@ -432,20 +443,39 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                             >
                                                 <SettingsSpeakerHighIcon />
                                             </span>
-                                            <div className="cu-settings-env-track-dots" aria-hidden="true">
-                                                <span className="cu-settings-env-track-dot-wrap">
-                                                    <SettingsEnvTrackDotIcon />
-                                                </span>
-                                                <span className="cu-settings-env-track-dot-wrap">
-                                                    <SettingsEnvTrackDotIcon />
-                                                </span>
-                                            </div>
                                         </div>
+                                    </div>
+                                    <div className="cu-settings-toggle-row">
+                                        <span className="cu-settings-toggle-row-label">{t('settings.environmentSound')}</span>
+                                        <span className="cu-settings-toggle-row-state" aria-hidden={true}>
+                                            {environmentSoundEnabled ? t('common.on') : t('common.off')}
+                                        </span>
+                                        <SettingsTrackSwitch
+                                            id="cu-settings-environment-sound"
+                                            label={t('settings.environmentSound')}
+                                            checked={environmentSoundEnabled}
+                                            onChange={setEnvironmentSoundEnabled}
+                                        />
+                                    </div>
+                                    <div className="cu-settings-toggle-row">
+                                        <span className="cu-settings-toggle-row-label">{t('settings.soundEffects')}</span>
+                                        <span className="cu-settings-toggle-row-state" aria-hidden={true}>
+                                            {soundEffectsEnabled ? t('common.on') : t('common.off')}
+                                        </span>
+                                        <SettingsTrackSwitch
+                                            id="cu-settings-sound-effects"
+                                            label={t('settings.soundEffects')}
+                                            checked={soundEffectsEnabled}
+                                            onChange={setSoundEffectsEnabled}
+                                        />
                                     </div>
                                 </div>
                             </section>
 
-                            <section className="cu-settings-section" aria-labelledby="cu-settings-grp-about">
+                            <section
+                                className="cu-settings-section cu-settings-section--about"
+                                aria-labelledby="cu-settings-grp-about"
+                            >
                                 <div className="cu-settings-switch-host cu-settings-about-host">
                                     <button
                                         type="button"

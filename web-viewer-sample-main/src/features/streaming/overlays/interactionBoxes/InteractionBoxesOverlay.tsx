@@ -6,7 +6,16 @@ import { useAppUI, useChat, useControl, useEnvironment, useNavigation, useStream
 import type { MapMarkerSheetData } from '../../hooks/navigationHandlers/useMapMarkerPoiNavigation';
 import interactivePointerSvg from './interactive-pointer.svg';
 import imageAvatarSvg from './image-avatar.svg';
-import userLocationSvg from '../../../cu/figma-export-icons/userLocation.svg';
+import userLocationSvg from '../../../cu/figma-export-icons/location_arrow.svg';
+
+/**
+ * The location-arrow SVG (Figma export) points ~39.2° counter-clockwise of
+ * straight-up in its natural orientation — that's the screen angle between
+ * its base→tip axis and the SVG y-axis. Kit emits ``headingDeg`` in CSS
+ * rotate() convention (0° = screen-up, CW positive); adding this offset
+ * makes the arrow tip align with the published heading.
+ */
+const USER_LOCATION_ARROW_SVG_OFFSET_DEG = 39.2;
 import {
   speakText,
   parseVoiceProfile,
@@ -228,11 +237,22 @@ function buildStyleRenderers(
         </div>
       );
     },
-    userLocation: (c) => (
-      <div key={c.key} className="ibox-user-location" style={{ left: c.x, top: c.y }}>
-        <img className="ibox-user-location-icon" src={userLocationSvg} alt="" draggable={false} />
-      </div>
-    ),
+    userLocation: (c) => {
+      const rawHeading = Number((c.ui as Record<string, any> | undefined)?.headingDeg);
+      const headingDeg = Number.isFinite(rawHeading) ? rawHeading : 0;
+      const rotation = headingDeg + USER_LOCATION_ARROW_SVG_OFFSET_DEG;
+      return (
+        <div key={c.key} className="ibox-user-location" style={{ left: c.x, top: c.y }}>
+          <img
+            className="ibox-user-location-icon"
+            src={userLocationSvg}
+            alt=""
+            draggable={false}
+            style={{ transform: `rotate(${rotation}deg)` }}
+          />
+        </div>
+      );
+    },
   };
 }
 

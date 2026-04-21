@@ -20,18 +20,20 @@ type PreferId =
     | 'elevators'
     | 'accessible_toilets'
     | 'changing_tables'
+    | 'baby_changing'
     | 'calm_areas'
     | 'wheelchair_access';
 
 type AvoidId = 'crowded_areas' | 'stairs' | 'loud_noises' | 'strobe_lights';
 
 const PREFER_ORDER: PreferId[] = [
+    'wheelchair_access',
     'escalators',
     'elevators',
     'accessible_toilets',
-    'changing_tables',
     'calm_areas',
-    'wheelchair_access',
+    'changing_tables',
+    'baby_changing',
 ];
 
 const AVOID_ORDER: AvoidId[] = ['crowded_areas', 'stairs', 'loud_noises', 'strobe_lights'];
@@ -41,6 +43,7 @@ const PREFER_IMG: Record<PreferId, string> = {
     elevators: prefElevator,
     accessible_toilets: prefToilet,
     changing_tables: prefChanging,
+    baby_changing: prefChanging,
     calm_areas: prefCalm,
     wheelchair_access: prefWheelchair,
 };
@@ -110,6 +113,7 @@ const PreferencesGrids: React.FC = () => {
             elevators: 'settings.prefsElevators',
             accessible_toilets: 'settings.prefsAccessibleToilets',
             changing_tables: 'settings.prefsChangingTables',
+            baby_changing: 'settings.prefsBabyChangingTables',
             calm_areas: 'settings.prefsCalmAreas',
             wheelchair_access: 'settings.prefsWheelchairAccess',
         };
@@ -132,7 +136,11 @@ const PreferencesGrids: React.FC = () => {
                 <h2 className="cu-settings-prefs-section-title" id="cu-settings-prefs-prefer-title">
                     {t('settings.prefsPreferTitle')}
                 </h2>
-                <div className="cu-settings-prefs-grid" role="radiogroup" aria-label={t('settings.prefsPreferTitle')}>
+                <div
+                    className="cu-settings-prefs-grid cu-settings-prefs-grid--prefer"
+                    role="radiogroup"
+                    aria-label={t('settings.prefsPreferTitle')}
+                >
                     {PREFER_ORDER.map((id) => {
                         const selected = prefer === id;
                         return (
