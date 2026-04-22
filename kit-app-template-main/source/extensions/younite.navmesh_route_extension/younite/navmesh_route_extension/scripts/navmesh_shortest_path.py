@@ -581,6 +581,13 @@ def _build_area_costs(inav, navmesh, camera_area_costs: Optional[Dict[str, float
     Build area_costs array for query_shortest_path.
     Uses camera_area_costs overrides for named areas (e.g. cctv1_navmesh_area),
     otherwise uses default area costs from the stage.
+
+    Negative defaults (e.g. ``incident_blocked`` with ``defaultCost = -1``) are
+    passed through as-is — the navmesh treats negative ``area_costs`` entries
+    as non-walkable, identical to the per-area ``defaultCost`` semantics. The
+    previous clamp to ``1.0`` silently re-enabled walking through incidents
+    and any other "non-walkable" area whenever an explicit ``area_costs``
+    list was provided to ``query_shortest_path``.
     """
     area_count = navmesh.get_area_count()
     area_costs = []
@@ -591,7 +598,7 @@ def _build_area_costs(inav, navmesh, camera_area_costs: Optional[Dict[str, float
         else:
             try:
                 default_cost = inav.get_area_default_cost(i)
-                area_costs.append(float(default_cost) if default_cost >= 0 else 1.0)
+                area_costs.append(float(default_cost))
             except Exception:
                 area_costs.append(1.0)
     return area_costs

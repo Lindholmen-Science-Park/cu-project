@@ -20,6 +20,21 @@ This means **every area name referenced by a `nav:area` attribute must already b
 4. **Mesh prims** need `prepend apiSchemas = ["MaterialBindingAPI", "NavMeshAreaAPI"]` and `string nav:area = "<area_name>"` matching a registered definition.
 5. **Cost overrides** are applied at query time via `query_shortest_path(area_costs=[...])` — no rebake needed for cost changes. Rebake **is** required when adding/removing area meshes.
 
+## Cost-list contract: preserve negative defaults
+
+When you build an `area_costs` list to pass to `query_shortest_path`, the value at each index **overrides** the area's bake-time `defaultCost`. The navmesh treats negative entries (typically `-1`) as **non-walkable**, identical to how it treats negative `defaultCost`.
+
+This means any helper that constructs an `area_costs` list **must pass negative defaults through unchanged**. The canonical reference is `_build_area_costs` in `younite.navmesh_route_extension/scripts/navmesh_shortest_path.py`:
+
+```python
+default_cost = inav.get_area_default_cost(i)
+area_costs.append(float(default_cost))   # ← preserve the sign; do NOT clamp to 1.0
+```
+
+Clamping negative costs to a positive value (e.g. `1.0`) silently re-enables walking through every non-walkable area (`incident_blocked`, `camera_depth_obstacle`, …) the moment any caller passes a non-empty `area_costs` list — the navmesh still bakes them as blocked, but the query overrides the block. This was the cause of a regression where incidents stopped being avoided after the dual-mode bake refactor (because every route now goes through `calculate_path_points` with a populated `area_costs`).
+
+If you ever add a new helper that builds an `area_costs` list (or a new override dict like `camera_area_costs` / `sound_area_costs`), make sure negative defaults survive the merge.
+
 ## Shared vs per-instance area names
 
 - **Incidents**: all use shared `incident_blocked` area name (cost = -1, non-walkable). No slot limit.
