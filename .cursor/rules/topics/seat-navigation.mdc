@@ -47,13 +47,38 @@ interface SeatQuery {
 }
 ```
 
-**Section input**: One letter only (Unicode letter class, `maxLength={1}`). Longer pasted values are truncated client-side; initial draft is normalized on load.
+**CU dropdowns (cascading)**: In CU mode all three fields are dropdowns powered by the offline-generated **`seat_hierarchy.json`** (see "Seat hierarchy data" below). Section options are the keys of `walking` / `wheelchair`; choosing a section populates Row (walking only) → choosing a row populates Seat. Picking an upstream value resets every downstream value (`onSectionChange` clears row + seat; `onRowChange` clears seat). Stale draft values that no longer exist in the active list are auto-cleared by guard `useEffect`s (mode switch, hierarchy regeneration, etc.). The shared dropdown chrome lives in `SeatChoiceDropdown.tsx` and reuses the same `cu-seat-panel__section-lang-dropdown` styles for all three fields.
 
-**Wheelchair mode**: When the accessibility mode is set to `wheelchair`, the Row input is hidden and `row` is automatically set to `"WC"`. Only Section and Seat need to be filled. The Seat field is **digits-only** in the UI (same as walking seat/row -- ticket shows the number only). The widget prepends **`R`** when building `SeatQuery.seat` for messaging (e.g. user types `1` -> payload `seat: "R1"` -> Kit id `C-WC-R1`). `activeSeatRouteId` / form-dismiss matching use the full id including `R`. Placeholder copy uses a numeric example (e.g. `"ex: 1"`). Legacy drafts or pasted values like `R1` are normalized to digits in state when entering wheelchair mode.
+**Dev / default panel**: Keeps the legacy free-text `<input>` fields (digits-only filter for row + seat). Used in dev mode only.
 
-**Section filtering in wheelchair mode**: The `SectionLetterDropdown` restricts the section list to `CU_WHEELCHAIR_SECTION_LETTERS` (`['C', 'D', 'G', 'J', 'K', 'R', 'T']` -- sections with `tier: "wheelchair"` seats in `extracted_seats_with_rows.json`). In walking mode, all 26 letters (`CU_STADIUM_SECTION_LETTERS`) are shown. If the user has a section selected that is not in the wheelchair list when switching to wheelchair mode, the section is auto-cleared.
+**Wheelchair mode**: When the accessibility mode is set to `wheelchair`, the Row dropdown is hidden and `row` is automatically set to `"WC"`. Only Section and Seat are shown. The Seat dropdown shows **digits-only** values (R prefix is stripped offline by `build_seat_hierarchy.py`); the widget prepends **`R`** when building `SeatQuery.seat` for messaging (e.g. user picks `1` -> payload `seat: "R1"` -> Kit id `C-WC-R1`). `activeSeatRouteId` / form-dismiss matching use the full id including `R`. Legacy drafts or pasted values like `R1` are normalized to digits in state when entering wheelchair mode.
+
+**Section filtering in wheelchair mode**: The Section dropdown switches to `CU_WHEELCHAIR_SECTION_LETTERS` (sections with `tier: "wheelchair"` seats — currently `['C', 'D', 'G', 'J', 'K', 'R', 'T']`). In walking mode it switches to `CU_STADIUM_SECTION_LETTERS` (the 19 sections that actually contain navigable non-wheelchair seats — derived from the hierarchy, **not** the full 26-letter alphabet). If the user has a section selected that is not in the active list, it's auto-cleared (along with row + seat).
 
 The backend's `_resolve_seat_number(payload)` helper builds the seat ID string (`"Section-Row-Seat"`) from the structured fields. It also supports legacy `seatNumber` string payloads for backward compatibility.
+
+## Seat hierarchy data (web dropdowns)
+
+The CU dropdowns are powered by a small JSON file generated offline from the master seat list:
+
+| File | Role |
+|---|---|
+| `data/Assets/Seats/Tools/build_seat_hierarchy.py` | Reads `extracted_seats_with_rows.json`, writes the compact tree to the frontend |
+| `web-viewer-sample-main/src/features/streaming/widgets/seat-navigate/data/seat_hierarchy.json` | Generated tree (~56 KB). **Vite imports it directly** — no runtime fetch. |
+| `widgets/seat-navigate/constants.ts` | Loads the JSON, exposes `CU_STADIUM_SECTION_LETTERS`, `CU_WHEELCHAIR_SECTION_LETTERS`, and `getWalking{Rows,Seats}For…` / `getWheelchairSeatsForSection` helpers |
+
+Structure:
+
+```json
+{
+  "walking":    { "A": { "1": ["1","2",…], "2": [...], … }, … },
+  "wheelchair": { "C": ["1","2","3","4","5","6"], "D": ["7","8",…], … }
+}
+```
+
+Companion (MEDFOLJARE) seats are excluded — they are visual-only and not navigable. Wheelchair seat numbers are stored without the `R` prefix because the UI shows digits only.
+
+**Regenerate** when the source DXF / `extracted_seats_with_rows.json` changes: the file is rebuilt automatically by the full `python rebuild_seats.py` pipeline (Step 4), or manually via `python build_seat_hierarchy.py` from `data/Assets/Seats/Tools/`. The generated JSON is committed.
 
 ## Offline data generation pipeline
 
@@ -271,7 +296,7 @@ Other POIs still use the **1 m** threshold for manual `navmeshRouteArrival`, gat
 
 **File**: `widgets/SeatNavigateWidget.tsx`
 
-The widget presents **Section** (single letter), **Row**, **Seat** in walking mode; in **wheelchair** mode, Row is hidden, row defaults to `"WC"`, the section dropdown is restricted to wheelchair-eligible sections (`CU_WHEELCHAIR_SECTION_LETTERS`), and Seat accepts digits only while the app sends `R` + digits to Kit.
+The widget presents three cascading dropdowns (CU mode) — **Section**, **Row**, **Seat** — in walking mode; in **wheelchair** mode, Row is hidden, row defaults to `"WC"`, the Section dropdown is restricted to wheelchair-eligible sections (`CU_WHEELCHAIR_SECTION_LETTERS`), and Seat shows digits only while the app sends `R` + digits to Kit. See "Structured seat input (SeatQuery)" above for the cascading-reset / type-ahead contract; the dev panel keeps the legacy free-text inputs.
 
 Two action buttons (both disabled until all fields are filled):
 - **Get directions** -- calculates a NavMesh route (`seatNavigate` event)
@@ -476,9 +501,12 @@ The seat widget includes **"Avoid crowds"** and **"Avoid noise"** toggle buttons
 | `inputs/point_click/auto_mover.py` | `PointClickAutoMover` -- `lightweight_arrival` -> `arrived`; no final translate after `stop(arrived)` |
 | `navigation_orchestrator_service.py` | `_face_route_direction`, `face_toward_world_xz`, observes `playerFaceWorldXZ`; `stop_face_turn_if_active` |
 | **Web frontend** | |
-| `SeatNavigateWidget.tsx` | Section (1 letter) / Row / Seat inputs; WC mode hides row, filters sections, digits-only seat + `R` prefix on send; Get directions + Teleport; `SeatFormBody.tsx` |
-| `seat-navigate/constants.ts` | `CU_STADIUM_SECTION_LETTERS` (A-Z) and `CU_WHEELCHAIR_SECTION_LETTERS` (C, D, G, J, K, R, T) |
-| `SectionLetterDropdown.tsx` | Section picker dropdown; uses `isWheelchair` prop to switch between full and wheelchair section lists |
+| `SeatNavigateWidget.tsx` | Owns section/row/seat state; computes `availableRows` + `availableSeats` via `useMemo` from `seat_hierarchy.json`; cascading reset on section/row change; auto-clears stale picks; WC mode hides row, filters sections, prepends `R` to seat on send; Get directions + Teleport |
+| `SeatFormBody.tsx` | CU mode renders three `SeatChoiceDropdown`s (section/row/seat); dev mode keeps free-text inputs with digits-only filter |
+| `SeatChoiceDropdown.tsx` | Generic dropdown used for section/row/seat in CU mode; reuses `cu-seat-panel__section-lang-dropdown` styles; auto-disables when options are empty; supports placeholder, error state. Full native-`<select>`-style keyboard: type-ahead (printable chars, 700 ms idle reset, repeat-key cycles matches), `ArrowUp`/`Down` (wraps), `Home`/`End`, `Enter`/`Space` to commit, `Escape` to close. Active option is communicated via `aria-activedescendant` and `.cu-lang-dropdown-option--active`. |
+| `seat-navigate/data/seat_hierarchy.json` | Generated hierarchy `{ walking: {section: {row: [seats]}}, wheelchair: {section: [seats]} }`; built by `build_seat_hierarchy.py` |
+| `seat-navigate/constants.ts` | Loads hierarchy; exports `CU_STADIUM_SECTION_LETTERS`, `CU_WHEELCHAIR_SECTION_LETTERS`, and `getWalkingRowsForSection` / `getWalkingSeatsForRow` / `getWheelchairSeatsForSection` |
+| `data/Assets/Seats/Tools/build_seat_hierarchy.py` | Offline pipeline step 4 (in `rebuild_seats.py`) — converts `extracted_seats_with_rows.json` -> compact `seat_hierarchy.json` (drops MEDFOLJARE, strips `R` prefix from wheelchair seats) |
 | `AppStream.tsx` | `formatSeatLabel` (WC + `R\d+` -> show digits only); stream seat navigation overlay + arrival card labels |
 | `StreamOnlyWindow.tsx` | State, handlers, event routing for seat nav + auto-move + variant query |
 | `UIControls.tsx` | Floating move button, layout variant selector, route measure display |

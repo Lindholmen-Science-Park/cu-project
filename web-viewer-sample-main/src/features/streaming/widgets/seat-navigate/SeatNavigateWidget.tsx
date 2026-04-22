@@ -1,11 +1,17 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppMode } from '../../../../context/AppModeContext';
 import { useNavigation, useAppUI, useEnvironment } from '../../contexts';
 import { sendMessage } from '../../messaging';
 import { beginViewTransition } from '../../viewTransition';
 import { SeatQuery } from './types';
-import { CU_WHEELCHAIR_SECTION_LETTERS } from './constants';
+import {
+    CU_STADIUM_SECTION_LETTERS,
+    CU_WHEELCHAIR_SECTION_LETTERS,
+    getWalkingRowsForSection,
+    getWalkingSeatsForRow,
+    getWheelchairSeatsForSection,
+} from './constants';
 import { requestSeatTeleportFromBirdEyeCheck } from './seatBirdEyeTeleportRpc';
 import { useBottomSheet } from './hooks/useBottomSheet';
 import { useCuModeSwitching } from './hooks/useCuModeSwitching';
@@ -125,9 +131,50 @@ const SeatNavigateWidget: React.FC = () => {
         expandFromPeek();
     }, [isCu, hideBottomSheetHandlebar, expandFromPeek]);
 
-    // Input validation — section is a single letter in this venue
-    const onSectionChange = (raw: string) =>
-        setSection(raw.replace(/[^\p{L}]/gu, '').slice(0, 1));
+    /**
+     * Cascading option lists for the dropdowns. The Section list itself comes
+     * from the constants module (separate per mode); the Row and Seat lists
+     * shrink as the user picks upstream.
+     */
+    const availableRows = useMemo(() => {
+        if (isWheelchair) return [];
+        const upper = section.trim().toUpperCase();
+        return upper ? getWalkingRowsForSection(upper) : [];
+    }, [isWheelchair, section]);
+
+    const availableSeats = useMemo(() => {
+        const upper = section.trim().toUpperCase();
+        if (!upper) return [];
+        if (isWheelchair) return getWheelchairSeatsForSection(upper);
+        const trimmedRow = row.trim();
+        return trimmedRow ? getWalkingSeatsForRow(upper, trimmedRow) : [];
+    }, [isWheelchair, section, row]);
+
+    // Section dropdown emits an exact section letter (or '' to clear); the
+    // legacy single-letter validation is preserved as a defensive guard for
+    // stale drafts coming from the URL / context.
+    const onSectionChange = useCallback((raw: string) => {
+        const next = raw.replace(/[^\p{L}]/gu, '').slice(0, 1).toUpperCase();
+        setSection((prev) => {
+            if (prev === next) return prev;
+            // Cascade: changing section invalidates both downstream picks.
+            setRow('');
+            setSeat('');
+            return next;
+        });
+    }, []);
+
+    const onRowChange = useCallback((raw: string) => {
+        setRow((prev) => {
+            if (prev === raw) return prev;
+            setSeat('');
+            return raw;
+        });
+    }, []);
+
+    const onSeatChange = useCallback((raw: string) => {
+        setSeat(raw);
+    }, []);
 
     // Migrate legacy wheelchair drafts like "R1" to digits-only display
     useEffect(() => {
@@ -139,15 +186,40 @@ const SeatNavigateWidget: React.FC = () => {
         });
     }, [isWheelchair]);
 
-    // Clear section when switching to wheelchair mode if current section has no wheelchair seats
+    // Clear stale section when the active section list no longer contains it
+    // (mode switch, or the section is removed from the hierarchy after a data
+    // regeneration). Also clears row + seat to avoid mismatched residue.
     useEffect(() => {
-        if (!isWheelchair) return;
-        setSection((s) => {
-            const upper = s.trim().toUpperCase();
-            return upper && !CU_WHEELCHAIR_SECTION_LETTERS.includes(upper) ? '' : s;
-        });
-    }, [isWheelchair]);
-    const onDigitsOnlyChange = (raw: string, setter: (v: string) => void) => setter(raw.replace(/\D/g, ''));
+        const list = isWheelchair ? CU_WHEELCHAIR_SECTION_LETTERS : CU_STADIUM_SECTION_LETTERS;
+        const upper = section.trim().toUpperCase();
+        if (upper && !list.includes(upper)) {
+            setSection('');
+            setRow('');
+            setSeat('');
+        }
+    }, [isWheelchair, section]);
+
+    // Clear stale row when the available row list (driven by the current
+    // section) no longer contains it.
+    useEffect(() => {
+        if (isWheelchair) {
+            if (row !== '') setRow('');
+            return;
+        }
+        const trimmed = row.trim();
+        if (trimmed && !availableRows.includes(trimmed)) {
+            setRow('');
+            setSeat('');
+        }
+    }, [isWheelchair, row, availableRows]);
+
+    // Clear stale seat when the available seat list no longer contains it.
+    useEffect(() => {
+        const trimmed = seat.trim();
+        if (trimmed && !availableSeats.includes(trimmed)) {
+            setSeat('');
+        }
+    }, [seat, availableSeats]);
 
     // Sync draft to parent
     useEffect(() => {
@@ -319,9 +391,11 @@ const SeatNavigateWidget: React.FC = () => {
             section={section}
             row={row}
             seat={seat}
+            availableRows={availableRows}
+            availableSeats={availableSeats}
             onSectionChange={onSectionChange}
-            onRowChange={(v) => onDigitsOnlyChange(v, setRow)}
-            onSeatChange={(v) => onDigitsOnlyChange(v, setSeat)}
+            onRowChange={onRowChange}
+            onSeatChange={onSeatChange}
             onEnterSubmit={handleGo}
             disabled={!!cuMode.cuInteractLocked}
             seatInputError={seatInputError}
