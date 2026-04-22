@@ -1,27 +1,24 @@
+/*
+ * Wrapper for view-transition opacity transitions. The actual visual is the
+ * <LoadingScreen> child (brand purple + arcs + spinner + label + footer) —
+ * this layer only animates opacity in/out and toggles pointer-events.
+ *
+ * Higher z-index than LoadingScreen's own (10000) so it always sits above
+ * other overlays while the transition is running.
+ */
 .view-transition-layer {
     position: fixed;
     inset: 0;
     z-index: 10100;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(0, 0, 0, 0.98);
     opacity: 0;
     pointer-events: none;
     transition: none;
 }
 
-.view-transition-layer__label {
-    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-    font-size: 15px;
-    font-weight: 600;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: rgba(255, 255, 255, 0.92);
-    opacity: 0;
-    transition: opacity 0.25s ease;
-    pointer-events: none;
-    user-select: none;
+/* The inner LoadingScreen is fixed-positioned and fills its parent stacking
+   context — but during fade we want the wrapper's opacity to drive it. */
+.view-transition-layer > .loading-screen {
+    position: absolute;
 }
 
 .view-transition-layer--fadeOut {
@@ -36,29 +33,17 @@
     transition: none;
 }
 
-.view-transition-layer--solid .view-transition-layer__label {
-    opacity: 1;
-}
-
-/* Never capture hits while fading in: opacity hits 0 before transitionend in some cases,
-   leaving an invisible blocking layer if pointer-events stayed auto (see useViewTransitionController fallback). */
+/* Never capture hits while fading in: opacity hits 0 before transitionend in some
+   cases, leaving an invisible blocking layer if pointer-events stayed auto
+   (see useViewTransitionController fallback). */
 .view-transition-layer--fadeIn {
     opacity: 0;
     pointer-events: none;
     transition: opacity var(--vt-fade-in, 1s) ease;
 }
 
-.view-transition-layer--fadeIn .view-transition-layer__label {
-    opacity: 0;
-    transition: opacity 0.2s ease;
-}
-
 .view-transition-layer--idle {
     opacity: 0;
     pointer-events: none;
     transition: none;
-}
-
-.view-transition-layer--idle .view-transition-layer__label {
-    opacity: 0;
 }

@@ -31,6 +31,7 @@ import arrowElbowUpRightSvg from './icons/arrow-elbow-up-right.svg';
 import seatArrivalCelebrationImg from './assets/seat-arrival-celebration.png';
 import type { RouteMeasure } from './types';
 import BirdEyeRouteOverlay from './overlays/birdEyeRoute/BirdEyeRouteOverlay';
+import { LoadingScreen } from './components/loading';
 
 /** Remaining walk ETA for the seat nav card (Kit *Actual* updates while moving; sub-minute routes must not read as "1 min"). */
 function formatSeatNavTimeRemainingLabel(totalSeconds: number, t: TFunction): string {
@@ -973,31 +974,7 @@ const AppStream: React.FC<AppStreamProps> = ({
         return (
             <>
             {resolutionAdjusting && (
-                <div style={{
-                    position: 'absolute',
-                    top: 0, left: 0, right: 0, bottom: 0,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    backgroundColor: '#1a1a1a',
-                    color: '#ffffff',
-                    zIndex: 1000,
-                }}>
-                    <div style={{
-                        width: '40px',
-                        height: '40px',
-                        border: '4px solid #333',
-                        borderTop: '4px solid #76b900',
-                        borderRadius: '50%',
-                        animation: 'spin 1s linear infinite',
-                        marginBottom: '16px',
-                    }} />
-                    <div style={{ fontSize: '16px', fontWeight: '500' }}>
-                        Readjusting screen resolution…
-                    </div>
-                    <style>{`@keyframes spin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}`}</style>
-                </div>
+                <LoadingScreen message={t('loading.readjustingResolution')} />
             )}
             <div
                 key={'stream-canvas'}

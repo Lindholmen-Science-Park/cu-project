@@ -241,7 +241,11 @@
     "waitingForStreamBegin": "Waiting for stream to begin",
     "loadingAsset": "Loading Asset...",
     "assetLoaded": "Asset loaded",
-    "changingSeason": "Changing season\u2026"
+    "changingSeason": "Changing season\u2026",
+    "changingWeather": "Changing weather\u2026",
+    "readjustingResolution": "Readjusting screen resolution\u2026",
+    "euCofunded": "Co-funded by the European Union",
+    "euDisclaimer": "Co-funded by the European Union. Views and opinions expressed are however those of the author(s) only and do not necessarily reflect those of the European Union. Neither the European Union nor the granting authority can be held responsible for them."
   },
   "seat": {
     "section": "Section",

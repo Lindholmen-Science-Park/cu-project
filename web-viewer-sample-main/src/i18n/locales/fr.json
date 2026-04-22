@@ -241,7 +241,11 @@
     "waitingForStreamBegin": "En attente du début du flux",
     "loadingAsset": "Chargement de la ressource...",
     "assetLoaded": "Ressource chargée",
-    "changingSeason": "Changement de saison\u2026"
+    "changingSeason": "Changement de saison\u2026",
+    "changingWeather": "Changement de météo\u2026",
+    "readjustingResolution": "Réajustement de la résolution de l'écran\u2026",
+    "euCofunded": "Cofinancé par l'Union européenne",
+    "euDisclaimer": "Cofinancé par l'Union européenne. Les points de vue et les opinions exprimés n'engagent toutefois que leur(s) auteur(s) et ne reflètent pas nécessairement ceux de l'Union européenne. Ni l'Union européenne ni l'autorité subventionnaire ne peuvent en être tenues pour responsables."
   },
   "seat": {
     "section": "Section",
