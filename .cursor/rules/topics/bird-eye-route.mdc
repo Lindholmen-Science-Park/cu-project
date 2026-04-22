@@ -319,6 +319,8 @@ Player-distance computation for the list itself (the per-item time/distance) use
 
 A flag pin is shown immediately on sheet open via the `birdEyePinShowAtPrim` event (Web → Kit), so the user sees the destination on the map before pressing either Get-directions or Teleport. The pin lifecycle uses the same `set_pin_marker` / `birdEyePinDismiss` pipeline as the ad-hoc click pin (see `bird-eye-pin-anywhere.mdc`).
 
+**Reverse routes (POI → outdoor last-FP)** are now produced by the same symmetric `plan_route_to_position` as forward routes: the corridor router picks the best entrance to **exit** through (closest entrance to the FP destination by NavMesh distance), instead of looping out at whatever ring waypoint happens to be XZ-nearest to the FP. No payload change — this is automatic and transparent to the panel. See `waypoint-routing.mdc` → "Bidirectional endpoint selection".
+
 ### Swap mode behaviour
 
 When the user swaps inputs the destination becomes the player's previously-stored FP position (carb settings `lastFpPos*`):

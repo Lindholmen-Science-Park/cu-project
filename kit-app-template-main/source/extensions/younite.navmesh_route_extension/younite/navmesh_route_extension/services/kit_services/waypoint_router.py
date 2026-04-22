@@ -227,46 +227,50 @@ def _nearest_ring_by_navmesh(
     return best_idx, best_nm
 
 
-def _best_start_index(
+def _best_ring_index(
     ring: List[Tuple[str, Tuple[float, float, float]]],
-    player_pos: Tuple[float, float, float],
-    end_idx: int,
+    anchor_pos: Tuple[float, float, float],
+    other_idx: int,
 ) -> Tuple[int, float]:
-    """Pick the cost-optimised ring start for an inside-the-building player.
+    """Pick the cost-optimised ring node near ``anchor_pos`` toward ``other_idx``.
 
-    Scores by ``XZ(player → candidate) + ring_travel(candidate → exit)``,
+    Scores by ``XZ(anchor → candidate) + ring_travel(candidate → other_idx)``,
     then validates the top candidates with a NavMesh ratio check: if the
     walkable distance is much longer than the XZ straight line
     (``> _WALL_CHECK_RATIO``), the path likely crosses a wall and the
     candidate is skipped.
 
-    Called by ``_pick_start_point`` only when the player is already
-    inside (ring is closer than entrance).
+    Direction-agnostic: ``_ring_travel_distance`` returns the shorter arc,
+    so the same cost function works for the start side
+    (``anchor = player``, ``other_idx = end_idx``) and the end side
+    (``anchor = target``, ``other_idx = start_idx``). Called by
+    ``_pick_endpoint`` only when the anchor is already inside the ring
+    (ring is closer than any entrance).
 
     Returns ``(ring_index, navmesh_approach_distance)``.
     """
     n = len(ring)
-    scored = sorted(range(n), key=lambda i: _dist_xz(player_pos, ring[i][1]))
+    scored = sorted(range(n), key=lambda i: _dist_xz(anchor_pos, ring[i][1]))
     candidates = scored[: min(_START_CANDIDATES, n)]
 
     by_cost = sorted(
         candidates,
-        key=lambda i: _dist_xz(player_pos, ring[i][1]) + _ring_travel_distance(ring, i, end_idx),
+        key=lambda i: _dist_xz(anchor_pos, ring[i][1]) + _ring_travel_distance(ring, i, other_idx),
     )
 
     queries = 0
     for idx in by_cost:
         if queries >= _MAX_VALIDATION_QUERIES:
             break
-        xz = _dist_xz(player_pos, ring[idx][1])
-        nm = _navmesh_distance(player_pos, ring[idx][1])
+        xz = _dist_xz(anchor_pos, ring[idx][1])
+        nm = _navmesh_distance(anchor_pos, ring[idx][1])
         queries += 1
         if xz < SKIP_THRESHOLD_CM or (xz > 0 and nm / xz <= _WALL_CHECK_RATIO):
             chosen = ring[idx][0]
             nearest = ring[candidates[0]][0]
             if idx != candidates[0]:
                 print(
-                    f"[waypoint_router] Start '{chosen}' beats nearest "
+                    f"[waypoint_router] Ring node '{chosen}' beats nearest "
                     f"'{nearest}' (XZ cost, NavMesh validated)"
                 )
             return idx, nm
@@ -330,46 +334,57 @@ def _navmesh_distance(
     return navmesh_path_length_cm(a, b)
 
 
-def _pick_start_point(
+def _pick_endpoint(
     ring: List[Tuple[str, Tuple[float, float, float]]],
     entrances: List[Tuple[str, Tuple[float, float, float]]],
-    player_pos: Tuple[float, float, float],
-    end_idx: int,
+    pos: Tuple[float, float, float],
+    other_idx: int,
+    *,
+    label: str = "Start",
 ) -> Tuple[int, Optional[Tuple[float, float, float]]]:
-    """Decide whether to start from an entrance or directly on the ring.
+    """Decide whether ``pos`` joins the ring directly or via an entrance.
 
-    Returns ``(ring_start_idx, entrance_pos_or_None)``.  When
-    ``entrance_pos`` is not ``None`` the caller prepends it to the
-    via-point list before the ring waypoints.
+    Direction-agnostic: works for both the **start** side (``pos = player``,
+    entrance prepended to via-list) and the **end** side (``pos = target``,
+    entrance appended to via-list). The cost function in ``_best_ring_index``
+    is symmetric (``XZ(pos → cand) + ring_travel(cand → other_idx)``) and
+    ``_ring_travel_distance`` returns the shorter arc, so the same selection
+    logic produces the right answer in both directions.
+
+    Returns ``(ring_idx, entrance_pos_or_None)``.  When ``entrance_pos`` is
+    not ``None`` the caller pre/appends it around the ring portion of the
+    via-list.
 
     Decision model (all by NavMesh walking distance):
 
-    1. What is the nearest ring waypoint I can walk to?
-    2. What is the nearest entrance waypoint I can walk to?
+    1. What is the nearest ring waypoint I can walk to from ``pos``?
+    2. What is the nearest entrance waypoint I can walk to from ``pos``?
     3. If the entrance is closer → go via entrance, then join the ring
        from the entrance (``_nearest_ring_by_navmesh``).
-    4. If the ring is closer → I'm already inside (or past the
-       entrance), use cost-optimised ring start directly.
+    4. If the ring is closer → ``pos`` is already inside (or past the
+       entrance), use cost-optimised ring node directly.
+
+    ``label`` is purely for log clarity (e.g. ``"Start"`` / ``"End"``).
     """
     if not entrances:
-        ring_start, _ = _best_start_index(ring, player_pos, end_idx)
-        return ring_start, None
+        ring_idx, _ = _best_ring_index(ring, pos, other_idx)
+        return ring_idx, None
 
     # Nearest ring waypoint by NavMesh walk (no destination bias).
-    ring_join_idx, nm_ring = _nearest_ring_by_navmesh(ring, player_pos)
+    ring_join_idx, nm_ring = _nearest_ring_by_navmesh(ring, pos)
 
     # Nearest entrance by NavMesh walk.
     best_ent_i = 0
     best_ent_nm = float("inf")
     for i, (_, epos) in enumerate(entrances):
-        nm = _navmesh_distance(player_pos, epos)
+        nm = _navmesh_distance(pos, epos)
         if nm < best_ent_nm:
             best_ent_nm = nm
             best_ent_i = i
     ent_name, ent_pos = entrances[best_ent_i]
 
     print(
-        f"[waypoint_router] NavMesh walk — nearest ring "
+        f"[waypoint_router] {label}: NavMesh walk — nearest ring "
         f"'{ring[ring_join_idx][0]}': {nm_ring:.0f} cm, "
         f"entrance '{ent_name}': {best_ent_nm:.0f} cm"
     )
@@ -378,19 +393,19 @@ def _pick_start_point(
     if best_ent_nm < nm_ring:
         ring_from_ent, _ = _nearest_ring_by_navmesh(ring, ent_pos)
         print(
-            f"[waypoint_router] Using entrance '{ent_name}', "
-            f"ring join '{ring[ring_from_ent][0]}'"
+            f"[waypoint_router] {label}: using entrance '{ent_name}', "
+            f"ring node '{ring[ring_from_ent][0]}'"
         )
         return ring_from_ent, ent_pos
 
     # Ring closer → already inside / past entrance.
-    # Use cost-optimised ring start (considers destination).
-    ring_start, _ = _best_start_index(ring, player_pos, end_idx)
+    # Use cost-optimised ring node (considers the other endpoint).
+    ring_idx, _ = _best_ring_index(ring, pos, other_idx)
     print(
-        f"[waypoint_router] Ring closer — using cost-optimised "
-        f"start '{ring[ring_start][0]}'"
+        f"[waypoint_router] {label}: ring closer — using cost-optimised "
+        f"node '{ring[ring_idx][0]}'"
     )
-    return ring_start, None
+    return ring_idx, None
 
 
 def plan_route_to_position(
@@ -400,12 +415,18 @@ def plan_route_to_position(
     """Return via-points for corridor-guided routing to an arbitrary position.
 
     Unlike ``plan_route`` this does **not** use a section letter or branch
-    chains.  The ring exit is simply the nearest ring waypoint to
-    ``target_pos``.  Used for restrooms, exits, or any non-seat POI that
-    sits on the main corridor level.
+    chains.  Both endpoints are picked symmetrically by ``_pick_endpoint``
+    (NavMesh-distance entrance vs ring decision), so the route enters AND
+    exits the corridor structure through the best available entrance —
+    forward (outdoor → POI) and reverse (POI → outdoor) routes are
+    handled the same way.
 
-    Returns an empty list when waypoints are unavailable or the target is
-    closer than the ring entry point.
+    Used for restrooms, quiet zones, exits, or any non-seat POI that sits
+    on the main corridor level.
+
+    Returns an empty list when waypoints are unavailable or the
+    skip-entirely shortcut fires (target is closer than the ring entry
+    point and neither side needs an entrance).
     """
     ctx = omni.usd.get_context()
     stage = ctx.get_stage() if ctx else None
@@ -418,34 +439,81 @@ def plan_route_to_position(
     if not ring or len(ring) < 2:
         return []
 
-    end_idx = _nearest_index(ring, target_pos)
-    print(
-        f"[waypoint_router] POI target -> nearest ring "
-        f"'{ring[end_idx][0]}' (index {end_idx})"
+    # Chicken-and-egg: `_best_ring_index` cost uses `ring_travel(cand →
+    # other_idx)`, so each pick needs the other endpoint's ring index.
+    # Pick the start with a cheap XZ-nearest end anchor, then recompute
+    # the end properly once `start_idx` is locked. One pass — no
+    # convergence loop.
+    end_anchor = _nearest_index(ring, target_pos)
+    start_idx, entrance_in = _pick_endpoint(
+        ring, entrances, player_pos, end_anchor, label="Start",
+    )
+    end_idx, entrance_out = _pick_endpoint(
+        ring, entrances, target_pos, start_idx, label="End",
     )
 
-    start_idx, entrance_pos = _pick_start_point(
-        ring, entrances, player_pos, end_idx,
-    )
+    # Edge case: both endpoints route through the SAME entrance (e.g.
+    # POI just inside E1, FP just outside E1). The ring portion would
+    # be a wasted loop — collapse to a single via through the shared
+    # entrance and let raw NavMesh handle the legs on either side.
+    if (
+        entrance_in is not None
+        and entrance_out is not None
+        and entrance_in == entrance_out
+    ):
+        ent_name = _resolve_name(entrance_in)
+        print(
+            f"[waypoint_router] Both ends share entrance '{ent_name}', "
+            f"collapsing to single via point"
+        )
+        return [entrance_in]
 
     via: List[Tuple[float, float, float]] = []
 
-    if entrance_pos is not None:
-        via.append(entrance_pos)
+    if entrance_in is not None:
+        via.append(entrance_in)
 
     if start_idx == end_idx:
+        # Single shared ring node — include unless it's redundantly
+        # close to BOTH endpoints (same trailing-skip logic, applied
+        # symmetrically).
         wp_pos = ring[start_idx][1]
-        if _dist_xz(player_pos, wp_pos) >= SKIP_THRESHOLD_CM:
+        too_close_to_player = _dist_xz(player_pos, wp_pos) < SKIP_THRESHOLD_CM
+        too_close_to_target = _dist_xz(target_pos, wp_pos) < SKIP_THRESHOLD_CM
+        keep = not (too_close_to_player and too_close_to_target)
+        # Also keep when an entrance is involved on either side (the
+        # ring node is the entrance's join point, useful for routing).
+        if keep or entrance_in is not None or entrance_out is not None:
             via.append(wp_pos)
     else:
         indices = _ring_path(len(ring), start_idx, end_idx)
+        # Leading start ring waypoint: skip if player is already near it
+        # (entry shortcut). Always emit when we came in via an entrance —
+        # that's the entrance's ring join point.
         start_wp_pos = ring[start_idx][1]
-        if _dist_xz(player_pos, start_wp_pos) >= SKIP_THRESHOLD_CM:
+        if entrance_in is not None or _dist_xz(player_pos, start_wp_pos) >= SKIP_THRESHOLD_CM:
             via.append(start_wp_pos)
-        for idx in indices:
+        # Intermediate ring waypoints (everything except `end_idx`).
+        for idx in indices[:-1]:
             via.append(ring[idx][1])
+        # Trailing end ring waypoint: skip if target is already near it
+        # (mirror of the leading skip). Always emit when we exit via an
+        # entrance — that's the entrance's ring join point.
+        end_wp_pos = ring[end_idx][1]
+        if entrance_out is not None or _dist_xz(target_pos, end_wp_pos) >= SKIP_THRESHOLD_CM:
+            via.append(end_wp_pos)
 
-    if via and entrance_pos is None:
+    if entrance_out is not None:
+        # Defensive dedup: if the previous append already produced this
+        # exact position (degenerate equality), don't repeat.
+        if not via or via[-1] != entrance_out:
+            via.append(entrance_out)
+
+    # Skip-entirely shortcut: only fires when NEITHER side routes
+    # through an entrance (pure inside-the-ring hop). When an entrance
+    # is involved on either side, the player must visit it regardless
+    # of straight-line distance.
+    if via and entrance_in is None and entrance_out is None:
         dist_to_target = _dist_xz(player_pos, target_pos)
         dist_to_ring_entry = _dist_xz(player_pos, via[0])
         if dist_to_target < dist_to_ring_entry:
@@ -493,8 +561,11 @@ def plan_route(
     if end_idx is None:
         return []
 
-    start_idx, entrance_pos = _pick_start_point(
-        ring, entrances, player_pos, end_idx,
+    # Seat path stays start-side-asymmetric for now: the seat itself is
+    # the canonical exit (always inside, branch-chained), so an end-side
+    # entrance has no meaning. Forward sanity unchanged.
+    start_idx, entrance_pos = _pick_endpoint(
+        ring, entrances, player_pos, end_idx, label="Start",
     )
 
     # For upper sections, optimise the ring exit by checking ±1 neighbours.

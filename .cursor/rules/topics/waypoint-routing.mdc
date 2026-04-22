@@ -33,19 +33,28 @@ All are `/World/nav_waypoint_*` Xform prims resolved on the composed stage.
 
 ## Three-tier routing (entrance → ring → branches)
 
-### Entrance-aware start selection (`_pick_start_point`)
+### Bidirectional endpoint selection (`_pick_endpoint`)
 
-Decision model — all by **NavMesh walking distance** (no XZ heuristics for inside/outside detection):
+Both endpoints — start (player) and end (target) — are picked by the **same** direction-agnostic helper `_pick_endpoint(ring, entrances, pos, other_idx, label=...)`. Decision model — all by **NavMesh walking distance** (no XZ heuristics for inside/outside detection):
 
-1. **Nearest ring** — `_nearest_ring_by_navmesh(ring, player_pos)` evaluates the top `_START_CANDIDATES` (5) XZ-nearest ring waypoints, queries NavMesh distance for the top `_MAX_VALIDATION_QUERIES` (3), and picks the one with the shortest actual walk.
-2. **Nearest entrance** — NavMesh distance to each entrance waypoint; pick the closest.
-3. **Compare** — if the entrance is NavMesh-closer → go via entrance. If the ring is closer → the player is already inside (or past the entrance); use `_best_start_index` for cost-optimised ring start.
+1. **Nearest ring** — `_nearest_ring_by_navmesh(ring, pos)` evaluates the top `_START_CANDIDATES` (5) XZ-nearest ring waypoints, queries NavMesh distance for the top `_MAX_VALIDATION_QUERIES` (3), and picks the one with the shortest actual walk.
+2. **Nearest entrance** — NavMesh distance from `pos` to each entrance waypoint; pick the closest.
+3. **Compare** — if the entrance is NavMesh-closer → route via that entrance. If the ring is closer → `pos` is already inside (or past the entrance); use `_best_ring_index` for cost-optimised ring node.
 
 When the entrance wins:
-- The entrance position is prepended to the via-points.
-- `_nearest_ring_by_navmesh(ring, ent_pos)` finds the ring waypoint with shortest **corridor walk** from the entrance (no destination bias, no XZ shortcuts through the arena). This becomes the ring join point.
+- For the **start** call: the entrance position is **prepended** to the via-points.
+- For the **end** call: the entrance position is **appended** to the via-points.
+- `_nearest_ring_by_navmesh(ring, ent_pos)` finds the ring waypoint with shortest **corridor walk** from the entrance (no destination bias, no XZ shortcuts through the arena). This becomes the ring join/exit point.
 
-This naturally handles "am I past the entrance?" — if you're inside the building, the ring is closer by NavMesh walk, so the entrance is never considered.
+This naturally handles "am I past the entrance?" on either side — if `pos` is inside, the ring is closer by NavMesh walk, so the entrance is never considered for that side. Forward (outdoor → POI) and reverse (POI → outdoor) routes are now built by the same code path: forward picks `entrance_in` on the start, `None` on the end; reverse picks `None` on the start, `entrance_out` on the end. Same primitives, same cost function, just two calls.
+
+#### Chicken-and-egg note
+
+`_best_ring_index`'s cost is `XZ(pos → cand) + ring_travel(cand → other_idx)`, so each pick needs the other endpoint's ring index. `plan_route_to_position` resolves this in one pass (no convergence loop):
+
+1. Compute a cheap **end anchor** = `_nearest_index(ring, target_pos)` (XZ-nearest, no NavMesh queries).
+2. Pick the start using that anchor as `other_idx`.
+3. Pick the end properly using the now-locked `start_idx` as `other_idx`.
 
 ### Ring + branches
 
@@ -73,9 +82,15 @@ Main corridor ring (angular-sorted):
 
 For upper-level sections, the initial ring exit is the ring waypoint nearest the staircase. However, `plan_route` checks **±1 ring neighbours** and picks whichever minimises `ring_travel(start → candidate) + XZ(candidate → staircase)`. This prevents overshooting past the staircase when approaching from the opposite direction.
 
-### Ring-entry shortcut
+### Symmetric leading / trailing skips and skip-entirely shortcut
 
-After building the full via-point list, `plan_route` compares `XZ(player → seat)` vs `XZ(player → via[0])` (first ring waypoint). If the seat is closer than the ring entry, the player is already near the destination and waypoints are skipped — returns `[]` for direct NavMesh routing. This only applies when the player is inside (no entrance waypoint).
+`plan_route_to_position` applies three direction-symmetric prunings around the ring portion:
+
+1. **Leading skip** (start side): if `player_pos` is within `SKIP_THRESHOLD_CM` (200 cm) of `ring[start_idx]` AND no entrance was prepended, drop the leading ring waypoint. (When `entrance_in` is set, the ring node is the entrance's join point and is always emitted.)
+2. **Trailing skip** (end side, mirror): if `target_pos` is within `SKIP_THRESHOLD_CM` of `ring[end_idx]` AND no entrance will be appended, drop the trailing ring waypoint. (When `entrance_out` is set, the end ring node is the entrance's join point and is always emitted.)
+3. **Skip-entirely shortcut**: after the via-list is built, if **neither** entrance is involved and `XZ(player → target) < XZ(player → via[0])` (target is closer than the first ring waypoint), waypoints are dropped — return `[]` for direct NavMesh routing.
+
+`plan_route` (seat path) keeps the older single-sided ring-entry shortcut: `XZ(player → seat)` vs `XZ(player → via[0])`. Seat path is intentionally start-side-asymmetric (the seat itself is the canonical exit, no end-side entrance has meaning).
 
 | Upper section | Branch chain (both off ring) |
 |---|---|
@@ -139,14 +154,14 @@ Defined in `UPPER_SECTION_BRANCH` dict and `_BRANCH_OFF_RING` set in `waypoint_r
 - **`_scan_waypoints(stage)`** — finds all `/World/nav_waypoint_*` prims, extracts world positions.
 - **`_build_caches(stage)`** — scans all waypoints; separates entrance waypoints (auto-detected by `_ENTRANCE_PREFIX`), filters out branch + entrance names, sorts the remaining into the corridor ring by angular position; also builds `_all_waypoints` lookup dict and `_entrances` list. Cached until `invalidate()`.
 - **`_navmesh_distance(a, b)`** — actual walkable distance via `navmesh_path_length_cm()` (lightweight query, skips full `calculate_path_points` pipeline). Returns `float('inf')` on failure.
-- **`_nearest_ring_by_navmesh(ring, pos)`** — finds the ring waypoint with shortest NavMesh walk from `pos`. Evaluates top `_START_CANDIDATES` XZ-nearest, queries NavMesh for top `_MAX_VALIDATION_QUERIES`. No destination bias. Returns `(ring_index, navmesh_distance_cm)`. Used for ring joining from entrance and for entrance-vs-ring detection.
-- **`_pick_start_point(ring, entrances, player_pos, end_idx)`** — entrance vs ring by NavMesh walking distance. Nearest entrance closer → entrance + ring join. Ring closer → inside, use `_best_start_index`. Returns `(ring_start_idx, entrance_pos_or_None)`.
-- **`_best_start_index(ring, player_pos, end_idx)`** — cost-optimised ring start for inside players. Scores top `_START_CANDIDATES` (5) nearest ring waypoints as `XZ(player → candidate) + ring_travel_distance(candidate → exit)`. Validates with NavMesh wall-check ratio. Called by `_pick_start_point` only when the ring wins.
+- **`_nearest_ring_by_navmesh(ring, pos)`** — finds the ring waypoint with shortest NavMesh walk from `pos`. Evaluates top `_START_CANDIDATES` XZ-nearest, queries NavMesh for top `_MAX_VALIDATION_QUERIES`. No destination bias. Returns `(ring_index, navmesh_distance_cm)`. Used for ring joining from entrance and for entrance-vs-ring detection (both sides).
+- **`_pick_endpoint(ring, entrances, pos, other_idx, *, label="Start")`** — direction-agnostic entrance-vs-ring decision. Nearest entrance closer → entrance + ring join. Ring closer → already inside, use `_best_ring_index`. Called twice by `plan_route_to_position` (`label="Start"` then `label="End"`); called once by `plan_route` (seat path, `label="Start"`). `label` is purely for log clarity. Returns `(ring_idx, entrance_pos_or_None)`.
+- **`_best_ring_index(ring, anchor_pos, other_idx)`** — cost-optimised ring node near `anchor_pos`. Scores top `_START_CANDIDATES` (5) nearest ring waypoints as `XZ(anchor → candidate) + ring_travel_distance(candidate → other_idx)`. Validates with NavMesh wall-check ratio. Direction-agnostic — `_ring_travel_distance` returns the shorter arc, so the same cost function works for both start (`anchor=player`, `other_idx=end_idx`) and end (`anchor=target`, `other_idx=start_idx`).
 - **`_ring_travel_distance(ring, from_idx, to_idx)`** — sum of XZ distances between consecutive waypoints along the shorter ring traversal.
 - **`_exit_index_for_section(ring, section, all_wps)`** — for upper sections, finds the nearest ring waypoint to the staircase access point (dynamically by position); for ring sections, returns the index of `nav_waypoint_{section}`.
 - **`_ring_path(ring_len, from_idx, to_idx)`** — returns the shorter traversal (CW or CCW) around the ring.
-- **`plan_route_to_position(player_pos, target_pos)`** — generic entry point for non-seat POIs (restrooms, quiet zones, exits). Ring exit is the nearest ring waypoint to `target_pos`. No section letter or branch chains. Applies the same ring-entry shortcut check. Used by `_on_calc` for `poi_nav` / `quiet_zone_nav` and by `compute_routes_to_exits` for waypoint-based distance estimation.
-- **`plan_route(player_pos, seat_pos, section)`** — seat-specific entry point; calls `_pick_start_point`, builds ring path, optimises exit ±1 for upper sections, appends branch chain. Before returning, applies the **ring-entry shortcut**: if the seat is XZ-closer than the first via-point, returns `[]` (direct NavMesh routing). Returns ordered via-point positions.
+- **`plan_route_to_position(player_pos, target_pos)`** — generic entry point for non-seat POIs (restrooms, quiet zones, exits). **Bidirectional**: picks both endpoints with `_pick_endpoint`, so the route can enter AND exit the corridor through the best entrance. Forward routes (outdoor → POI) and reverse routes (POI → outdoor) are produced by the same code path. Edge cases handled inline: `entrance_in == entrance_out` collapses to a single via-point; `start_idx == end_idx` with no entrances skips the redundant ring node when both endpoints are within `SKIP_THRESHOLD_CM`. Used by `_on_calc` for `poi_nav` / `quiet_zone_nav` and by `compute_routes_to_exits` for waypoint-based distance estimation.
+- **`plan_route(player_pos, seat_pos, section)`** — seat-specific entry point; calls `_pick_endpoint(label="Start")`, builds ring path, optimises exit ±1 for upper sections, appends branch chain. Intentionally **start-side-only** (no end-side `_pick_endpoint`): the seat is the canonical exit and an end-side entrance has no meaning. Before returning, applies the legacy single-sided ring-entry shortcut: if the seat is XZ-closer than the first via-point, returns `[]` (direct NavMesh routing). Returns ordered via-point positions.
 
 ## navmesh_route_service.py via-point handling
 
@@ -163,7 +178,7 @@ Defined in `UPPER_SECTION_BRANCH` dict and `_BRANCH_OFF_RING` set in `waypoint_r
 | `SKIP_THRESHOLD_CM` | `waypoint_router.py` | 200 | Skip waypoint if player is already this close |
 | `_ENTRANCE_PREFIX` | `waypoint_router.py` | `"nav_waypoint_entrance_"` | Prefix for auto-detecting entrance waypoints |
 | `_START_CANDIDATES` | `waypoint_router.py` | 5 | Number of nearby ring waypoints evaluated for cost-based start selection |
-| `_WALL_CHECK_RATIO` | `waypoint_router.py` | 3.0 | If NavMesh/XZ distance ratio exceeds this, path likely crosses a wall; used in `_best_start_index` to validate ring-start candidates (inside players only) |
+| `_WALL_CHECK_RATIO` | `waypoint_router.py` | 3.0 | If NavMesh/XZ distance ratio exceeds this, path likely crosses a wall; used in `_best_ring_index` to validate ring-node candidates (when the anchor is already inside) |
 | `_MAX_VALIDATION_QUERIES` | `waypoint_router.py` | 3 | Cap on NavMesh queries during ring-start candidate validation |
 | `VIA_POINT_REACHED_CM` | `navmesh_route_service.py` | 300 | Drop waypoint during pruning if player is this close |
 | `UPPER_SECTION_BRANCH` | `waypoint_router.py` | dict | Upper section → branch chain `[staircase, section]` |
