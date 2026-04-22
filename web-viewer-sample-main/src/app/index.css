@@ -140,7 +140,15 @@ button:focus-visible {
     outline-offset: 2px;
 }
 
-/* Honor reduced-motion for our generic transitions and animations. */
+/*
+ * Honor reduced-motion for decorative transitions and animations.
+ *
+ * Essential progress indicators (loading spinners, recording pulses, etc.)
+ * MUST keep animating even when the user prefers reduced motion — otherwise
+ * the user has no way to tell the app isn't frozen (WCAG 4.1.3 Status
+ * Messages, WCAG 2.2.1 Timing Adjustable). Mark such elements with the
+ * `essential-motion` class to opt out of the global rule.
+ */
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
@@ -149,6 +157,18 @@ button:focus-visible {
         animation-iteration-count: 1 !important;
         transition-duration: 0.001ms !important;
         scroll-behavior: auto !important;
+    }
+    /*
+     * NOTE: do NOT use `revert` here — it reverts to the user-agent default
+     * (`0s` / `1`), which kills the animation just as effectively as the
+     * kill-switch above. Restore explicit, sane defaults instead. Author
+     * styles can still override with their own `!important` if needed.
+     */
+    .essential-motion,
+    .essential-motion::before,
+    .essential-motion::after {
+        animation-duration: 1s !important;
+        animation-iteration-count: infinite !important;
     }
 }
 

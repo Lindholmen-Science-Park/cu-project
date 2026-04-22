@@ -216,32 +216,85 @@
      * at least 44×44 CSS pixels. The visible dot stays 9×9 for the original
      * design, but the actual touch/click hit area is expanded via a fully
      * transparent border so it meets the minimum without changing layout.
+     *
+     * `background-clip: padding-box` keeps the colour fill confined to the
+     * inner 9×9 area so the 18 px transparent border never paints — this is
+     * load-bearing and is re-asserted with `!important` everywhere to defeat
+     * any UA / library override on interaction states.
      */
     box-sizing: content-box;
     width: 9px;
     height: 9px;
     border-radius: 50%;
-    border: 18px solid transparent;
+    border: 18px solid transparent !important;
     padding: 0;
-    background: var(--Medium-Purple, #5421cc);
-    background-clip: padding-box;
+    background-color: var(--Medium-Purple, #5421cc);
+    background-clip: padding-box !important;
+    background-image: none !important;
     margin: -18px -18px; /* compensate so visible dot spacing matches the original 24px gap */
     cursor: pointer;
-    transition: background 0.25s ease;
+    transition: background-color 0.25s ease;
+    /* Strip iOS/Android default <button> chrome that can flash a fill on tap. */
+    -webkit-appearance: none;
+    appearance: none;
     -webkit-tap-highlight-color: transparent;
+    /* No need for the 300 ms "double-tap to zoom" delay on a tab control. */
+    touch-action: manipulation;
+    /*
+     * Without this, double-clicking/tapping the dot draws a text-selection
+     * rectangle on the 45×45 hit area (the visible box behind the 9×9 dot).
+     */
+    -webkit-user-select: none;
+    user-select: none;
 }
 
-.onboarding-dot:focus {
-    outline: none;
-}
-
-.onboarding-dot:focus-visible {
-    outline: 2px solid var(--Lemon, #dcff7d);
-    outline-offset: 2px;
-}
-
+/*
+ * Use `background-color` (longhand) — the `background:` shorthand would reset
+ * `background-clip` back to `border-box`, causing the yellow to fill the
+ * entire 45×45 hit area instead of the visible 9×9 padding-box.
+ */
 .onboarding-dot--active {
-    background: var(--Lemon, #dcff7d);
+    background-color: var(--Lemon, #dcff7d);
+}
+
+/*
+ * Kill every inherited interaction effect (Bootstrap reboot box-shadow,
+ * browser-default focus ring, mobile <button> tap fill) for ALL pointer
+ * interaction states. The dot's own colour change (purple ⇄ yellow) IS the
+ * visual feedback — no halo, no border-paint, no extra ring. Keyboard users
+ * still get a clear yellow ring via :focus-visible further below.
+ */
+.onboarding-dot:hover,
+.onboarding-dot:focus,
+.onboarding-dot:active,
+.onboarding-dot--active:hover,
+.onboarding-dot--active:focus,
+.onboarding-dot--active:active {
+    outline: none !important;
+    box-shadow: none !important;
+    background-image: none !important;
+    border-color: transparent !important;
+}
+
+/*
+ * Keyboard focus indicator (WCAG 2.4.7). Pointer interaction never reaches
+ * this rule because we preventDefault() on mousedown in the TSX, so the
+ * button is never focused by mouse/touch.
+ *
+ * On touch-primary devices (no hover capability), some Chromium builds still
+ * (incorrectly) match :focus-visible on tap — hide the ring there because
+ * the dot's colour change already indicates the active page, and a stuck
+ * yellow ring on the just-tapped dot reads as a bug to users.
+ */
+.onboarding-dot:focus-visible {
+    outline: 2px solid var(--Lemon, #dcff7d) !important;
+    outline-offset: 2px;
+    box-shadow: none !important;
+}
+@media (hover: none) and (pointer: coarse) {
+    .onboarding-dot:focus-visible {
+        outline: none !important;
+    }
 }
 
 /* ── Reduced motion ── */

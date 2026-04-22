@@ -243,6 +243,18 @@ const Dots: React.FC<{ current: number; onDotClick: (idx: number) => void }> = (
                         e.stopPropagation();
                         onDotClick(i);
                     }}
+                    /*
+                     * Prevent the button from receiving focus from a pointer
+                     * (mouse/touch). `mousedown.preventDefault()` is the only
+                     * reliably-specced way to skip focus-on-click — touch
+                     * platforms synthesise mousedown, so this covers both.
+                     * Keyboard activation (Tab + Enter/Space, Arrow keys)
+                     * still focuses the dot because it goes through keydown,
+                     * not mousedown.
+                     */
+                    onMouseDown={(e) => {
+                        e.preventDefault();
+                    }}
                 />
             ))}
         </div>
