@@ -123,9 +123,15 @@ Routes incoming web/chat events to `CameraService`. For view switches and FP ent
 
 **`_async_non_fp_view_switch`** — calls `switch_camera_view` (synchronous), awaits LOD predicate, waits `_STREAM_SETTLE_FRAMES` render frames, then dispatches `viewTransitionReady`.
 
-**`_async_first_person_enter`** — serialized via `asyncio.Lock`. Applies FP view type, awaits LOD predicate (`full` variant), awaits navmesh bake (first time only via `first_person_navmesh_bridge`), teleports (restoring stored FP state if available, see below), waits `_STREAM_SETTLE_FRAMES` render frames, then dispatches `viewTransitionReady`. Returns `True` on success, `False` on failure.
+**`_async_first_person_enter(spawn_point, *, dispatch_ready=True, start_pose=None)`** — serialized via `asyncio.Lock`. Applies FP view type, awaits LOD predicate (`full` variant), awaits navmesh bake (first time only via `first_person_navmesh_bridge`), teleports, waits `_STREAM_SETTLE_FRAMES` render frames, then dispatches `viewTransitionReady`. Returns `True` on success, `False` on failure.
 
-**`dispatch_ready=False` (deferred ready dispatch).** The bird-eye-directions flows (`_async_seat_directions_start`, `_async_map_marker_directions_start`) call `_async_first_person_enter(spawn_point, dispatch_ready=False)` and then **`await self._await_navmesh_route_settled(route_id, timeout_sec=20.0)`** before manually calling `self._dispatch_view_transition_ready('firstPerson', success)`. This keeps the black "Switching to first person…" overlay up until the route polyline is genuinely drawable in the new view, so the user never sees an empty FP scene that pops a route in late. Failure paths still dispatch `viewTransitionReady` (otherwise the overlay would hang forever); on a route failure the user **stays in first person** and the panel-level error surfaces — we deliberately do not roll back to bird-eye. See `bird-eye-route.mdc` → "Route ready gating" for the matching web-side gate that withholds the play FAB until `navmeshRouteReady` arrives.
+**Teleport precedence (single code path through `_apply_transform_to_player`).** All teleport variants — Foyer / seat / restroom / pin — land in the same player+camera state shape (translate + body rotation + camera reset to identity + movement-controller reset); only the input data differs. Resolved in this order inside the helper:
+
+1. **`start_pose`** `(x, y, z, body_yaw_deg)` — arbitrary world pose. Used when the destination has no authored `PlayerSpawnPoint_*` (restrooms / quiet zones / pin-anywhere). Routes through `TeleportService.teleport_to_pose`. The caller computes `body_yaw_deg` (typically `atan2(-dx, -dz)` from start toward the route's other endpoint, so the dashed bird-eye polyline leads forward — never behind the player).
+2. **`spawn_point`** (named) — authored spawn-point teleport (Foyer and other map-marker POIs). Reads translate + rotation from USD via `TeleportService.teleport_to_spawn_point`.
+3. **Stored FP** — "back to previous location" toggle. Restores the captured first-person pose via `teleport_to_coordinates` + `_restore_fp_rotation` when neither of the above is provided.
+
+**`dispatch_ready=False` (deferred ready dispatch).** The bird-eye-directions flows (`_async_seat_directions_start`, `_async_map_marker_directions_start`) call `_async_first_person_enter(spawn_point, dispatch_ready=False, start_pose=...)` and then **`await self._await_navmesh_route_settled(route_id, timeout_sec=20.0)`** before manually calling `self._dispatch_view_transition_ready('firstPerson', success)`. This keeps the black "Switching to first person…" overlay up until the route polyline is genuinely drawable in the new view, so the user never sees an empty FP scene that pops a route in late. Failure paths still dispatch `viewTransitionReady` (otherwise the overlay would hang forever); on a route failure the user **stays in first person** and the panel-level error surfaces — we deliberately do not roll back to bird-eye. See `bird-eye-route.mdc` → "Route ready gating" for the matching web-side gate that withholds the play FAB until `navmeshRouteReady` arrives.
 
 LOD predicate polling uses `view_transition_readiness.await_stadium_lod_for_view_type()` with a monotonic deadline as safety cap. Teleport correctness is not re-verified — `move_player_to_spawnpoint` is synchronous and its return value indicates success.
 
@@ -147,12 +153,13 @@ When the user toggles from first person to bird's eye (or any non-FP view), `Fea
 - **WorldStateSyncService** (`lastFirstPersonPosition`): position-only `{x, y, z}` dict pushed to the web for display-copy state. Rotation is Kit-internal only.
 - Passing `None` to `_store_fp_state` sets `lastFpPosValid = False` without clearing individual keys.
 
-**Restore flow** (`_async_first_person_enter`):
-1. If `spawn_point` is provided (named teleport like Foyer) → `stored = None`, uses spawn point transform + rotation
-2. If `spawn_point` is empty (toggle back from bird's eye) → reads stored state from carb settings
-3. If stored state exists → `teleport_to_coordinates(x, y, z)` positions the player, then `_restore_fp_rotation` applies body rotation via USD xform ops, camera rotation via RotateXYZ, and dispatches `immediateViewAngles` to sync the movement controller
-4. If no stored state (first launch, cleared) → falls back to `PlayerSpawnPoint_01`
-5. In all cases, `_store_fp_state(None)` invalidates stored state after teleport
+**Restore flow** (`_async_first_person_enter`, after the `start_pose` precedence above):
+1. If `start_pose` was provided (POI / pin) → `teleport_to_pose` applied; stored state is ignored.
+2. Else if `spawn_point` is provided (named teleport like Foyer) → `stored = None`, uses spawn point transform + rotation.
+3. Else (toggle back from bird's eye) → reads stored state from carb settings.
+4. If stored state exists → `teleport_to_coordinates(x, y, z)` positions the player, then `_restore_fp_rotation` applies body rotation via USD xform ops, camera rotation via RotateXYZ, and dispatches `immediateViewAngles` to sync the movement controller.
+5. If no stored state (first launch, cleared) → falls back to `PlayerSpawnPoint_01`.
+6. In all cases, `_store_fp_state(None)` invalidates stored state after teleport.
 
 **Key constraint**: `_store_fp_state(None)` must NOT happen in `_on_camera_view_switch` before the async coroutine runs — doing so would wipe the state before `_async_first_person_enter` can read it. Instead, invalidation happens after the teleport inside the coroutine.
 
@@ -226,7 +233,11 @@ Handles the physical repositioning of `/World/PlayerCharacter`.
 4. Resets camera rotation to `(0, 0, 0)`
 5. Calls movement controller reset callback
 
-**`teleport_to_coordinates(x, y, z, *, camera_local_yaw_deg=None)`** — direct CCT teleport without spawn point lookup. Used by seat and POI teleports. Optional **`camera_local_yaw_deg`** sets first-person camera yaw at spawn and dispatches **`younite.player.immediateViewAngles`** (see `.cursor/rules/topics/poi-teleport.mdc`). Seat teleport uses it for bowl-facing; POI teleport currently omits it.
+**`teleport_to_coordinates(x, y, z, *, camera_local_yaw_deg=None)`** — direct CCT teleport without spawn point lookup. Used by seat and POI "Take Me There" teleports. **Translate-only** (does NOT touch body rotation — the body keeps whatever rotation was already there). Optional **`camera_local_yaw_deg`** sets first-person camera yaw at spawn and dispatches **`younite.player.immediateViewAngles`** (see `.cursor/rules/topics/poi-teleport.mdc`). Seat teleport uses it for bowl-facing; POI "Take Me There" omits it (player keeps current orientation).
+
+**`teleport_to_pose(x, y, z, *, body_yaw_deg=0.0)`** — world-space pose teleport. Wraps `_apply_transform_to_player` with `(translate, RotateXYZ(0, body_yaw_deg, 0))` so it applies **the same machinery as `teleport_to_spawn_point`** — sets translate, body rotation, resets camera RotateXYZ to identity, fixes scale + xform op order, fires the movement-controller reset callback. Use this for any "land at an arbitrary world pose" case where the destination has no authored spawn point (navmesh POIs like restrooms / quiet zones, ad-hoc bird-eye pins). The caller decides the body yaw — typically `atan2(-dx, -dz)` from the destination toward the route's other endpoint, so the player faces the dashed polyline forward. Driven by `_async_first_person_enter`'s `start_pose` parameter; not called directly from event handlers.
+
+**Why the two coordinate APIs.** `teleport_to_coordinates` is the right fit for "Take Me There" buttons where the user is already in first-person and we don't want to disturb the camera they were looking around with — we only update position (and optionally yaw, for seats facing the bowl). `teleport_to_pose` is the right fit for view-transition flows (bird-eye → FP for restroom / pin / quiet-zone directions) because the FP camera state from before bird-eye no longer makes sense and the player must land oriented along the route. Choosing the wrong one was a bug class historically — the "wrong-direction restroom navigation" symptom came from using `teleport_to_coordinates` (which left bird-eye body rotation on the player) where `teleport_to_pose` was needed.
 
 ## View-type propagation to player core
 

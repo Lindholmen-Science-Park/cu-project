@@ -20,10 +20,12 @@ Instant teleport to any point of interest — seats, exits, restrooms, or future
 
 | Flavour | Event | Lookup | Used by |
 |---|---|---|---|
-| **Seat teleport** | `seatTeleport` | `seat_lookup.json` (seat ID → world coords) | `SeatNavigateWidget` |
-| **POI teleport** | `poiTeleport` | USD stage prim transform (`ComputeLocalToWorldTransform`) | `PoiRoutesWidget` (exits, restrooms, quiet zones, any Xform-based POI) |
+| **Seat teleport** | `seatTeleport` | `seat_lookup.json` (seat ID → world coords) | `SeatNavigateWidget`, `SeatNavigateWidget` (FP "Take Me There") |
+| **POI teleport** | `poiTeleport` | USD stage prim transform (`ComputeLocalToWorldTransform`) | `PoiRoutesWidget` (exits, restrooms, quiet zones, any Xform-based POI), `MapMarkerPoiSheet` (bird-eye restroom / quiet-zone sheets) |
 
-Both call `TeleportService.teleport_to_coordinates(...)`. **Seat** teleports may pass **`camera_local_yaw_deg=`** so the player spawns already facing the bowl center; **POI** teleports still use position-only `(x, y, z)` unless extended later.
+Both call `TeleportService.teleport_to_coordinates(...)`. **Seat** teleports may pass **`camera_local_yaw_deg=`** so the player spawns already facing the bowl center; **POI** teleports use position-only `(x, y, z)` — the player keeps their current orientation.
+
+> "Take Me There" (these two events) is the **stay-in-FP, just-move-position** path. The visually-similar bird-eye → FP "Teleport me there" button on `MapMarkerPoiSheet` for restrooms / quiet zones also dispatches `poiTeleport`, but the surrounding view-transition flow does an FP-enter via `_async_first_person_enter(start_pose=…)` first — that path uses `TeleportService.teleport_to_pose` (camera reset + body rotation toward route endpoint) and is documented in `camera-teleport.mdc`. Do not conflate the two: `teleport_to_coordinates` preserves the camera rotation the user was looking around with; `teleport_to_pose` resets it deliberately because we just left bird-eye.
 
 ## Architecture overview
 
@@ -65,20 +67,24 @@ POI path (generic — exits, restrooms, quiet zones, future types):
   viewTransitionReady → fade-in overlay
 ```
 
-## TeleportService.teleport_to_coordinates
+## TeleportService API surface
 
-**File**: `stage_core_extension/services/kit_services/teleport_service.py`
+**File**: `stage_core_extension/services/kit_services/teleport_service.py`. Three teleport entry points; all wrap PhysX CCT + USD xform writes. The same singleton is shared (camera switching, FP-enter, "Take Me There") — access via `teleport_registry.get_teleport_service()`.
 
-**Signature**: `teleport_to_coordinates(x, y, z, *, camera_local_yaw_deg=None)`.
+| Method | Touches body rot? | Resets camera? | Use case |
+|---|---|---|---|
+| `teleport_to_spawn_point(name)` | yes — read from spawn USD | yes (RotateXYZ → 0) | Foyer / Arena / authored map markers |
+| `teleport_to_pose(x, y, z, *, body_yaw_deg=0)` | yes — `(0, body_yaw_deg, 0)` | yes (RotateXYZ → 0) | Synthesized spawn for navmesh POIs without authored spawn (restrooms / quiet zones / pin) — caller computes `body_yaw_deg` to face the route's other endpoint |
+| `teleport_to_coordinates(x, y, z, *, camera_local_yaw_deg=None)` | **no** | only camera if `camera_local_yaw_deg` set (then dispatches `immediateViewAngles`) | "Take Me There" inside FP (seat / POI lists); do not use for view-transition flows — the body keeps whatever rotation was already there |
 
-Sets the player's USD translate op and optionally syncs the PhysX CCT. If **`camera_local_yaw_deg`** is set (first-person **camera-local** yaw, degrees — matches `RotateXYZ` pitch/yaw order on `first_person_camera`):
+**`teleport_to_spawn_point` / `teleport_to_pose` share `_apply_transform_to_player`** internally (translate, body rotation, camera reset to identity, scale, xform op order, movement-controller reset callback). The Foyer / restroom / pin flows therefore land in identical player+camera state shapes — only the input data (translate + body yaw) differs. See `camera-teleport.mdc` → "TeleportService" for the full breakdown of why the two coordinate APIs exist.
+
+**`teleport_to_coordinates` camera-yaw branch.** When **`camera_local_yaw_deg`** is set (first-person **camera-local** yaw, degrees — matches `RotateXYZ` pitch/yaw order on `first_person_camera`):
 
 1. After position (and optional `movement_controller_reset_callback`), writes **`first_person_camera`** `RotateXYZ` to `(0, yaw, 0)`.
 2. Dispatches **`younite.player.immediateViewAngles`** `{ yaw, pitch: 0 }`.
 
 **Player core** (`extension.py`) observes that event: **`NavigationOrchestratorService.stop_face_turn_if_active()`** then **`PlayerInputController.set_view_angles`**, so internal yaw matches USD and no smooth-turn fights the teleport.
-
-The same singleton is used by camera switching and direct teleports. Access via `teleport_registry.get_teleport_service()`.
 
 ## Seat teleport (Kit backend)
 
@@ -120,7 +126,7 @@ This handler is type-agnostic — works for any Xform prim (exits, restrooms, ki
 
 **Props**: `onSeatTeleport?: (query: SeatQuery) => void` — see `.cursor/rules/topics/seat-navigation.mdc` for input limits and WC behaviour.
 
-### PoiRoutesWidget (shared list component)
+### PoiRoutesWidget (shared list component, in-FP "Take Me There")
 
 **File**: `widgets/PoiRoutesWidget.tsx`
 
@@ -132,9 +138,24 @@ Optional `hideUnreachable` prop (default `false`). When `true`, items with `succ
 
 Widgets that use `PoiRoutesWidget` and inherit teleport:
 - `ExitsWidget` — passes `onTeleport` through
-- `RestroomWidget` — passes `onTeleport` through
-- `QuietZoneWidget` — passes `onTeleport` through; also sets `hideUnreachable={accessibilityMode === 'wheelchair'}`
+- `RestroomWidget` — passes `onTeleport` through (FP only — the bird-eye click branch is described below)
+- `QuietZoneWidget` — passes `onTeleport` through (FP only); also sets `hideUnreachable={accessibilityMode === 'wheelchair'}`
 - Future POI widgets — just pass `onTeleport` to get teleport for free
+
+### MapMarkerPoiSheet (bird-eye sheet for restroom / quiet-zone / map markers)
+
+**File**: `widgets/MapMarkerPoiSheet.tsx`
+
+In **bird-eye view**, clicking a list item in `RestroomWidget` / `QuietZoneWidget` does NOT open the FP "Take Me There" / "Move to" pair. Instead the widget closes its list and opens the same sheet that map-markers (Foyer / Arena) use, carrying a **`useNavmeshPoiTeleport: true`** flag in `MapMarkerSheetData`. The flag flips the sheet's two action buttons:
+
+| Button | Sheet payload field used | Event sent | Result |
+|---|---|---|---|
+| Teleport me there | `primPath` | `poiTeleport` (this topic) | Same generic `_on_poi_teleport` handler — wraps in `beginViewTransition` so we get the FP-enter overlay |
+| Get directions | `primPath` (as `endpointPath`) + view-transition | `mapMarkerDirectionsStart` (see `bird-eye-route.mdc`) | Bird-eye → FP with body-yaw aligned to route via `start_pose` |
+
+The `useNavmeshPoiTeleport` flag also unlocks the swap arrow on `MapMarkerDirectionsPanel` for these POIs (their reverse direction `pin → stored FP` is supported via `startEndpointPath`). For map-markers without a `useNavmeshPoiTeleport` flag (Foyer / Arena), the swap path uses the authored `spawnPoint` instead.
+
+A **flag pin** is also injected at the POI's prim location while the sheet is open via the `birdEyePinShowAtPrim` event (Web → Kit) — the user sees the destination on the map before pressing either button. Dismissing the sheet without committing fires `birdEyePinDismiss`, same lifecycle as the ad-hoc pin from `bird-eye-pin-anywhere.mdc`.
 
 ### Navigation hooks (where teleports are sent)
 
@@ -185,7 +206,7 @@ For a non-prim-based POI (like seats, which use a lookup JSON), add a dedicated 
 
 | File | Role |
 |---|---|
-| `teleport_service.py` | `teleport_to_coordinates(..., camera_local_yaw_deg=)` — position + optional spawn yaw |
+| `teleport_service.py` | `teleport_to_spawn_point` / `teleport_to_pose` / `teleport_to_coordinates` — see API surface table above |
 | `seat_lookup.py` | Bbox center XZ + `camera_local_yaw_to_face_world_xz` for seat teleport facing |
 | `player_core/extension.py` | Subscribes to `younite.player.immediateViewAngles` |
 | `navigation_orchestrator_service.py` | `face_toward_world_xz`, `playerFaceWorldXZ`, `stop_face_turn_if_active` |

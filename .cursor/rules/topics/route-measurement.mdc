@@ -45,7 +45,24 @@ Uses `routeId = "exit_nav"` (same pattern as seat navigation with `"seat_nav"`).
 - **`compute_routes_to_exits(player_ref, exit_refs, *, camera_area_costs, sound_area_costs, speed_m_per_s)`**  
   One-shot: player → each exit; returns list of result dicts sorted by best time (for exit widget).
 
+`player_ref` may be either a USD prim path (e.g. `"/World/PlayerCharacter"`) or a `(x, y, z)` tuple — the service accepts both for any-source player position. See "Bird-eye player ref" below.
+
 Stage units are centimeters; speeds in m/s.
+
+### Bird-eye player ref (POI lists)
+
+In bird-eye view `/World/PlayerCharacter` is the orbit camera, **not on the navmesh**, so any `compute_routes_to_exits(...)` call using it fails every segment with `"Segment failed in multi-segment measure"` and the search-card distance/time previews come back blank.
+
+The `_on_routes_to_pois_request` handler in `navmesh_route_extension/extension.py` resolves the player reference through a small helper `_resolve_player_ref_for_poi_lists()` that picks:
+
+| Active view | Player ref returned |
+|---|---|
+| `firstPerson` (or unknown / `lastFpPosValid` false) | `"/World/PlayerCharacter"` (USD prim path — service derives current position) |
+| `birdEye` and `lastFpPosValid` is true | `(lastFpPosX, lastFpPosY, lastFpPosZ)` tuple from `/younite/player/lastFp*` carb settings |
+
+This is the same `lastFp*` carb-setting block that `bird-eye-route.mdc` reads for `_resolve_bird_eye_start` and that `interactions_extension/projectables_loop.py` reads for the user-location arrow on the bird-eye stream — kept in one place because every "where was the player last grounded?" question needs the same answer.
+
+The exits-list handler (`_on_routes_to_exits_request`) currently still uses the default `/World/PlayerCharacter` ref because the exits sheet is FP-only; if exits are ever surfaced in the bird-eye search overlay too, route through the same helper.
 
 ### Crowd/sound breakdown logic
 

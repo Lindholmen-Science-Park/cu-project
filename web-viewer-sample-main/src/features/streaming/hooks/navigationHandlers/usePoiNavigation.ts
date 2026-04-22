@@ -9,6 +9,13 @@ export type ForceActivatePoiOpts = {
     displayLabel?: string | null;
     /** Map marker POI spawn name (e.g. `PlayerSpawnPoint_Foyer`) for bird's-eye dashed route overlay */
     birdEyeEndSpawnPoint?: string | null;
+    /**
+     * True for navmesh POIs reached via `poiTeleport { primPath }` (no
+     * `PlayerSpawnPoint_*`). Enables the directions panel swap to teleport
+     * to the POI by resolving its prim xform on Kit (see
+     * `mapMarkerDirectionsStart.startEndpointPath`).
+     */
+    useNavmeshPoiTeleport?: boolean;
 };
 
 /** Survives transient Kit clears of `activePoiRouteId` so the Directions UI stays open. */
@@ -20,6 +27,13 @@ export type MapMarkerDirectionsPreview =
         displayLabel: string;
         /** POI's spawn point (e.g. `PlayerSpawnPoint_Foyer`) — needed when the user swaps the inputs and wants the POI to be the start. */
         spawnPoint: string | null;
+        /**
+         * True when the POI has no `PlayerSpawnPoint_*` (restrooms /
+         * quiet zones). The directions panel still allows swap, sending
+         * `startEndpointPath: primPath` so Kit teleports there by
+         * resolving the prim's xform.
+         */
+        useNavmeshPoiTeleport?: boolean;
     }
     | {
         kind: 'seat';
@@ -192,6 +206,7 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
                 primPath,
                 displayLabel: String(opts?.displayLabel ?? ''),
                 spawnPoint: opts?.birdEyeEndSpawnPoint?.trim() || null,
+                useNavmeshPoiTeleport: opts?.useNavmeshPoiTeleport === true,
             });
         } else {
             setMapMarkerDirectionsPreview(null);

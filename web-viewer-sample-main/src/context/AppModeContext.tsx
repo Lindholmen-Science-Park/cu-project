@@ -12,14 +12,8 @@ const AppModeContext = createContext<AppModeContextValue>({
     setMode: () => {},
 });
 
-function resolveInitialMode(): AppMode {
-    const param = new URLSearchParams(window.location.search).get('mode');
-    if (param === 'dev') return 'dev';
-    return 'cu';
-}
-
 export const AppModeProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-    const [mode, setModeState] = useState<AppMode>(resolveInitialMode);
+    const [mode, setModeState] = useState<AppMode>('cu');
 
     const setMode = useCallback((next: AppMode) => {
         setModeState(next);

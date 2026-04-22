@@ -1045,6 +1045,29 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     except Exception:
                         pass
 
+            def _resolve_player_ref_for_poi_lists():
+                """Pick the player position to measure POI routes from.
+
+                In bird-eye view ``/World/PlayerCharacter`` is the orbit
+                camera, which is not on the navmesh — every measure would
+                fail with "Segment failed in multi-segment measure". Fall
+                back to the stored last first-person position when bird-eye
+                is active so search-card distance/time previews keep
+                working from where the user actually is in the world.
+                """
+                try:
+                    s = carb.settings.get_settings()
+                    view_type = str(s.get("/younite/camera/viewType") or "firstPerson")
+                    if view_type == "birdEye" and s.get("/younite/player/lastFpPosValid"):
+                        return (
+                            float(s.get("/younite/player/lastFpPosX") or 0),
+                            float(s.get("/younite/player/lastFpPosY") or 0),
+                            float(s.get("/younite/player/lastFpPosZ") or 0),
+                        )
+                except Exception:
+                    pass
+                return "/World/PlayerCharacter"
+
             def _on_routes_to_pois_request(evt):
                 """Generic POI route handler. Payload: { poiType }"""
                 try:
@@ -1060,7 +1083,10 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     refs = _discover_pois(cfg["prefix"], data_lookup=cfg.get("_data_lookup"))
                     from younite.messaging_core_extension.message_utils import dispatch_to_events2
                     use_wp = cfg.get("use_waypoints", False)
-                    results = self._svc.compute_routes_to_exits(list(refs), use_waypoints=use_wp)
+                    player_ref = _resolve_player_ref_for_poi_lists()
+                    results = self._svc.compute_routes_to_exits(
+                        list(refs), player_ref=player_ref, use_waypoints=use_wp,
+                    )
                     _enrich_results(results, cfg.get("_data_lookup"))
                     max_results = cfg.get("max_results", 10)
                     dispatch_to_events2("navmeshRoutesToPoisResult", {
@@ -1295,8 +1321,42 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 if pts_3d:
                     self._bird_eye_route.on_route_computed(pts_3d)
 
+            def _on_bird_eye_pin_show_at_prim(evt):
+                """Show the bird-eye flag bubble at a known POI prim's xform.
+
+                Used by the search-card flow (restrooms / quiet zones) so
+                the user gets a visual anchor on the bird-eye map for the
+                selected POI before they commit to "Get directions". The
+                marker uses the same projector channel as the pin-anywhere
+                flag, so the bubble tracks the world position as the user
+                pans / zooms. Cleared by ``birdEyeRouteClear`` (fired on
+                sheet dismiss) or replaced by the route's destination
+                bubble when "Get directions" runs (every
+                ``birdEyeRouteRequest`` clears the pin marker first).
+                """
+                try:
+                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    prim_path = str(payload.get("primPath") or payload.get("prim_path") or "").strip()
+                    if not prim_path:
+                        return
+                    import omni.usd
+                    from pxr import UsdGeom
+                    stage = omni.usd.get_context().get_stage()
+                    if not stage:
+                        return
+                    prim = stage.GetPrimAtPath(prim_path)
+                    if not prim or not prim.IsValid():
+                        return
+                    xformable = UsdGeom.Xformable(prim)
+                    world_mtx = xformable.ComputeLocalToWorldTransform(0)
+                    pos = world_mtx.ExtractTranslation()
+                    self._bird_eye_route.set_pin_marker((float(pos[0]), float(pos[1]), float(pos[2])))
+                except Exception as e:
+                    print(f"[navmesh_route] birdEyePinShowAtPrim failed: {e}")
+
             _observe("birdEyeRouteRequest", _on_bird_eye_route_request)
             _observe("birdEyeRouteClear", _on_bird_eye_route_clear)
+            _observe("birdEyePinShowAtPrim", _on_bird_eye_pin_show_at_prim)
 
             self._subs.append(
                 ed.observe_event(

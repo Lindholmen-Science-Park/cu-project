@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PoiResult } from '../types';
-import { useNavigation, useAppUI } from '../contexts';
+import { useNavigation, useAppUI, useEnvironment } from '../contexts';
+import { sendMessage } from '../messaging';
 import closeXUrl from './restroom-icons/close-x.svg';
 import filterBarCloseUrl from './restroom-icons/filter-bar-close.svg';
 import filterTypeUnisexUrl from './restroom-icons/filter-type-unisex.svg';
@@ -93,7 +94,9 @@ function formatDistanceMeters(d: number): string {
 const RestroomWidget: React.FC = () => {
     const nav = useNavigation();
     const appUI = useAppUI();
+    const env = useEnvironment();
     const { t } = useTranslation();
+    const isBirdEye = env.currentCamera === 'bird_eye';
 
     const {
         restroomResults: results,
@@ -358,10 +361,34 @@ const RestroomWidget: React.FC = () => {
                                         className={`cu-restroom-card${isActive ? ' cu-restroom-card--active' : ''}`}
                                         disabled={!r.success || !primPath}
                                         onClick={() => {
-                                            if (r.success && primPath) {
-                                                lastPoiDisplayNameRef.current = r.metadata?.display_name ?? null;
-                                                onItemClick(primPath, key);
+                                            if (!r.success || !primPath) return;
+                                            const displayName = r.metadata?.display_name ?? title;
+                                            lastPoiDisplayNameRef.current = displayName;
+                                            // Bird-eye: skip the FP route (PlayerCharacter is the
+                                            // orbit camera, not on the navmesh) and reuse the same
+                                            // bottom sheet flow as the Foyer / arena map markers —
+                                            // Get directions draws the dashed bird-eye polyline +
+                                            // opens MapMarkerDirectionsPanel; Teleport me there
+                                            // fades to first-person and dispatches `poiTeleport`.
+                                            if (isBirdEye) {
+                                                onClose();
+                                                nav.openMapMarkerSheet({
+                                                    id: key,
+                                                    title: displayName,
+                                                    spawnPoint: '',
+                                                    primPath,
+                                                    isAccessible: r.metadata?.is_accessible === true,
+                                                    useNavmeshPoiTeleport: true,
+                                                });
+                                                // Show the destination flag immediately so the user knows
+                                                // where the POI is on the bird-eye map before "Get
+                                                // directions". The pin is cleared on sheet dismiss
+                                                // (birdEyePinDismiss) or replaced by the route's
+                                                // destination bubble on Get directions.
+                                                try { sendMessage('birdEyePinShowAtPrim', { primPath }); } catch { /* ignore */ }
+                                                return;
                                             }
+                                            onItemClick(primPath, key);
                                         }}
                                     >
                                         <div className="cu-restroom-card__icon-wrap">

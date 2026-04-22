@@ -1,6 +1,10 @@
 import React, { createContext, useContext, useState, useCallback, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
 import { useNavigation } from './NavigationContext';
 import { useStream } from './StreamContext';
+import { useEnvironment } from './EnvironmentContext';
+
+/** Stable interaction id of the bird-eye arena map marker (see `interactions.json`). */
+const ARENA_MAP_MARKER_ID = 'map_marker_arena';
 
 export interface AppUIContextType {
     isViewer: boolean;
@@ -49,6 +53,7 @@ export function AppUIProvider({ isViewer, children }: {
 }) {
     const nav = useNavigation();
     const stream = useStream();
+    const env = useEnvironment();
 
     const [onboardingVisible, setOnboardingVisible] = useState(true);
     const handleOnboardingDone = useCallback(() => setOnboardingVisible(false), []);
@@ -143,9 +148,17 @@ export function AppUIProvider({ isViewer, children }: {
     }, []);
 
     const handleSearchChipNavigate = useCallback((intent: 'seat' | 'restroom' | 'quiet') => {
+        const isBirdEye = env.currentCamera === 'bird_eye';
         if (intent === 'seat') {
             if (nav.restroomWidgetOpen) nav.handleRestroomWidgetClose();
             if (nav.quietZoneWidgetOpen) nav.handleQuietZoneWidgetClose();
+            // Bird-eye: highlight the arena pin so the visual state matches
+            // tapping the in-world "Find my seat" map marker (see
+            // `InteractionBoxesOverlay.handleMapMarkerActivate`). Search
+            // overlay close is handled by ControlsMenu.
+            if (isBirdEye) {
+                nav.openFindMySeatFromBirdEyeMap(ARENA_MAP_MARKER_ID);
+            }
             setSeatForceExpandSignal((s) => s + 1);
             setSeatPanelStickyOpen(true);
             nav.setSeatWidgetOpen(true);
@@ -158,7 +171,7 @@ export function AppUIProvider({ isViewer, children }: {
             if (nav.restroomWidgetOpen) nav.handleRestroomWidgetClose();
             nav.handleOpenQuietZoneWidget();
         }
-    }, [nav, closeSeatPanel]);
+    }, [nav, closeSeatPanel, env.currentCamera]);
 
     // Sync effects
     useEffect(() => {

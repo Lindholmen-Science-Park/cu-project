@@ -26,6 +26,14 @@ export type MapMarkerSheetData = {
     osmCoords?: Array<{ x: number; y: number; z: number }>;
     /** Name of the arena entrance waypoint the OSM leg connects to. */
     entranceName?: string;
+    /**
+     * Set when the destination is a navmesh POI (e.g. a restroom or quiet
+     * zone) that has no `PlayerSpawnPoint_*` companion. The sheet uses
+     * `poiTeleport { primPath }` instead of `teleportToSpawnpoint` for the
+     * teleport button — visit logic on Kit derives the snap position from
+     * the prim's xform.
+     */
+    useNavmeshPoiTeleport?: boolean;
 };
 
 export function useMapMarkerPoiNavigation() {

@@ -419,6 +419,7 @@ class FeatureCommandsService:
         spawn_point: str,
         *,
         dispatch_ready: bool = True,
+        start_pose: "tuple[float, float, float, float] | None" = None,
     ) -> bool:
         """Apply FP view + LOD, wait for navmesh (first time), then teleport. Serialized for chat triple-events.
 
@@ -429,6 +430,22 @@ class FeatureCommandsService:
         ``_await_navmesh_route_settled``). Returns True on success, False on
         failure (in which case the failure event was already dispatched here
         so the overlay never gets stuck).
+
+        Teleport precedence (one path through the same
+        ``TeleportService._apply_transform_to_player`` machinery so Foyer /
+        seat / restroom all behave identically — translate, body rotation,
+        camera reset to identity and movement-controller reset all match):
+
+          1. ``start_pose`` ``(x, y, z, body_yaw_deg)``: arbitrary world pose.
+             Used when the destination has no authored ``PlayerSpawnPoint_*``
+             — restrooms / quiet zones / pin-anywhere — and the caller has
+             already computed the body yaw (typically facing the route's
+             other endpoint so the dashed path leads forward, not behind
+             the player).
+          2. ``spawn_point`` (named): authored spawn-point teleport (Foyer /
+             other map-marker POIs).
+          3. stored FP: "back to previous location" — restores the captured
+             first-person pose if neither of the above is provided.
         """
         from ...first_person_navmesh_bridge import await_first_person_navmesh_prepare
         from .view_transition_readiness import await_stadium_lod_for_view_type
@@ -447,18 +464,30 @@ class FeatureCommandsService:
                     )
                 await await_first_person_navmesh_prepare()
 
-                stored = None if spawn_point else self._read_stored_fp_state()
-                if stored:
-                    pos = stored["pos"]
+                if start_pose is not None:
                     ts = getattr(cam, "_teleport_service", None)
                     if ts:
-                        ts.teleport_to_coordinates(pos[0], pos[1], pos[2])
+                        ts.teleport_to_pose(
+                            float(start_pose[0]),
+                            float(start_pose[1]),
+                            float(start_pose[2]),
+                            body_yaw_deg=float(start_pose[3]),
+                        )
                     else:
                         cam.move_player_to_spawnpoint("PlayerSpawnPoint_01", apply_gravity=None)
-                    self._restore_fp_rotation(stored)
                 else:
-                    target = spawn_point or "PlayerSpawnPoint_01"
-                    cam.move_player_to_spawnpoint(target, apply_gravity=None)
+                    stored = None if spawn_point else self._read_stored_fp_state()
+                    if stored:
+                        pos = stored["pos"]
+                        ts = getattr(cam, "_teleport_service", None)
+                        if ts:
+                            ts.teleport_to_coordinates(pos[0], pos[1], pos[2])
+                        else:
+                            cam.move_player_to_spawnpoint("PlayerSpawnPoint_01", apply_gravity=None)
+                        self._restore_fp_rotation(stored)
+                    else:
+                        target = spawn_point or "PlayerSpawnPoint_01"
+                        cam.move_player_to_spawnpoint(target, apply_gravity=None)
 
                 self._store_fp_state(None)
 
@@ -523,6 +552,12 @@ class FeatureCommandsService:
 
             start_pos = _coerce_vec(payload.get("startPos"))
             end_pos_explicit = _coerce_vec(payload.get("endPos"))
+            # Optional: resolve start position from a USD prim's xform (used
+            # by the navmesh-POI swap flow — restrooms / quiet zones have
+            # no `PlayerSpawnPoint_*` so they can't go through `start_spawn`,
+            # but they have a `primPath` we can teleport to like the
+            # pin-anywhere `start_pos` override).
+            start_endpoint_path = str(payload.get("startEndpointPath") or "").strip()
 
             # Outside-navmesh pin: the caller ships the OSM bridge polyline
             # (entrance waypoint → pinned click, anchored at click). When
@@ -552,6 +587,7 @@ class FeatureCommandsService:
                     start_pos,
                     end_pos_explicit,
                     osm_coords,
+                    start_endpoint_path,
                 )
             )
         except Exception:
@@ -566,6 +602,7 @@ class FeatureCommandsService:
         start_pos: "list[float] | None" = None,
         end_pos_explicit: "list[float] | None" = None,
         osm_coords: "list[list[float]] | None" = None,
+        start_endpoint_path: str = "",
     ) -> None:
         try:
             if self._world_state:
@@ -585,29 +622,90 @@ class FeatureCommandsService:
                     pos = stored.get("pos") or (0.0, 0.0, 0.0)
                     end_pos = [float(pos[0]), float(pos[1]), float(pos[2])]
 
+            # Navmesh-POI swap: resolve start position from a USD prim's
+            # xform when the caller passed `startEndpointPath` instead of
+            # explicit `startPos`. Restrooms / quiet zones use this — they
+            # have no `PlayerSpawnPoint_*` so they can't go through the
+            # `start_spawn` named-spawn path. Resolved BEFORE the FP-enter
+            # so we can fold it into `start_pose` below, and the
+            # FP-enter's own `_STREAM_SETTLE_FRAMES` settle renders the
+            # camera at the final POI pose — fade-in fades into the
+            # destination view, no intermediate spawn-at-last-location
+            # flash, no follow-up override teleport.
+            if start_endpoint_path and start_pos is None:
+                try:
+                    import omni.usd
+                    from pxr import UsdGeom
+
+                    stage = omni.usd.get_context().get_stage()
+                    if stage:
+                        prim = stage.GetPrimAtPath(start_endpoint_path)
+                        if prim and prim.IsValid():
+                            xformable = UsdGeom.Xformable(prim)
+                            world_mtx = xformable.ComputeLocalToWorldTransform(0)
+                            pos = world_mtx.ExtractTranslation()
+                            start_pos = [float(pos[0]), float(pos[1]), float(pos[2])]
+                except Exception as exc:
+                    print(f"[feature_commands] startEndpointPath resolve failed: {exc}")
+
+            # Build the unified `start_pose` (x, y, z, body_yaw_deg) for the
+            # FP-enter teleport. This is the single code path through
+            # `TeleportService.teleport_to_pose` — same machinery as
+            # `teleport_to_spawn_point` (sets translate, body yaw, resets
+            # camera to identity, fixes xform op order, resets the movement
+            # controller) so Foyer / seat / restroom / pin all land in
+            # exactly the same player+camera state shape, only the data
+            # (position + body yaw) differs.
+            #
+            # Body yaw faces the route's other endpoint so the dashed path
+            # leads forward, not behind the player. World yaw of 0 = facing
+            # -Z; rotating around +Y is +yaw; `atan2(-dx, -dz)` is the world
+            # yaw whose forward (-Z rotated by yaw) points from start
+            # toward target. Falls back to 0 when no destination is known
+            # yet (e.g. forward-direction, no swap) — that case still has a
+            # valid body rotation (identity) which the post-teleport route
+            # calc and user input will refine.
+            start_pose: "tuple[float, float, float, float] | None" = None
+            if start_pos is not None:
+                # Pick the facing target. Priority:
+                #   1. route destination (`end_pos`) — POI / pin swaps
+                #   2. next OSM waypoint — outside-navmesh pin walk
+                # Falls back to identity if neither is known.
+                face_target: "list[float] | None" = None
+                if end_pos is not None:
+                    face_target = end_pos
+                elif osm_coords and len(osm_coords) >= 2:
+                    face_target = osm_coords[-1]
+                body_yaw = 0.0
+                if face_target is not None:
+                    try:
+                        import math
+                        dx = float(face_target[0]) - float(start_pos[0])
+                        dz = float(face_target[2]) - float(start_pos[2])
+                        if dx * dx + dz * dz >= 1e-12:
+                            body_yaw = math.degrees(math.atan2(-dx, -dz))
+                    except Exception as exc:
+                        print(f"[feature_commands] body yaw resolve failed: {exc}")
+                start_pose = (
+                    float(start_pos[0]),
+                    float(start_pos[1]),
+                    float(start_pos[2]),
+                    float(body_yaw),
+                )
+
             # Defer the `viewTransitionReady` signal — the black overlay must
             # stay up until the route below has actually been calculated, so
             # the user fades into a scene with the path visible (no flicker
             # of an empty FAB / no-op play button while waypoints are still
             # being generated). On failure we still dispatch ready below so
             # the user never gets stuck on a black screen.
-            fp_ok = await self._async_first_person_enter(start_spawn, dispatch_ready=False)
+            fp_ok = await self._async_first_person_enter(
+                start_spawn,
+                dispatch_ready=False,
+                start_pose=start_pose,
+            )
             if not fp_ok:
                 return
-
-            # Pin-anywhere swap: after FP-enter placed the player at the
-            # stored FP location, override to the pin's world position so the
-            # route runs from pin → previous location. Runs AFTER FP-enter so
-            # LOD / navmesh prep already completed.
-            if start_pos is not None:
-                try:
-                    ts = getattr(self._camera, "_teleport_service", None) if self._camera else None
-                    if ts:
-                        ts.teleport_to_coordinates(
-                            float(start_pos[0]), float(start_pos[1]), float(start_pos[2])
-                        )
-                except Exception as exc:
-                    print(f"[feature_commands] pin start_pos teleport failed: {exc}")
 
             from younite.messaging_core_extension.message_utils import dispatch_to_events2
 

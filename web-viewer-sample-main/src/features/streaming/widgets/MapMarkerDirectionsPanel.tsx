@@ -7,7 +7,6 @@ import arrowLeftUrl from './directions-icons/arrow-left.svg';
 import closeUrl from './directions-icons/close.svg';
 import personWalkUrl from './directions-icons/person-walk.svg';
 import wheelchairUrl from './directions-icons/wheelchair.svg';
-import gearUrl from './directions-icons/gear.svg';
 import userLocationUrl from '../../cu/figma-export-icons/MapPinSimpleArea.svg';
 import flagPennantUrl from './directions-icons/flag-pennant.svg';
 import swapVertUrl from './directions-icons/swap-vert.svg';
@@ -193,20 +192,47 @@ const MapMarkerDirectionsPanel: React.FC = () => {
             }
 
             // POI directions
-            const startSpawnPoint = effectiveSwap ? (preview.spawnPoint ?? '') : '';
+            //
+            // Swap variants:
+            //   - classic POI (Foyer): teleport via its `PlayerSpawnPoint_*`
+            //     during FP-enter (`startSpawnPoint`)
+            //   - navmesh POI (restroom / quiet zone): no spawnpoint —
+            //     ship the prim path as `startEndpointPath` so Kit
+            //     resolves the prim's xform after FP-enter and teleports
+            //     there (mirrors the pin-anywhere `startPos` flow). Empty
+            //     `startSpawnPoint` makes Kit FP-enter at stored FP first
+            //     (cheap LOD/navmesh prep) before the override teleport.
+            const useNavmeshPoiTeleport = !!preview.useNavmeshPoiTeleport;
+            const startSpawnPoint = effectiveSwap && !useNavmeshPoiTeleport
+                ? (preview.spawnPoint ?? '')
+                : '';
             const endpointPath = effectiveSwap ? '' : preview.primPath;
+            const startEndpointPath = effectiveSwap && useNavmeshPoiTeleport
+                ? preview.primPath
+                : '';
             try {
                 sendMessage('mapMarkerDirectionsStart', {
                     routeId: 'poi_nav',
                     startSpawnPoint,
                     endpointPath,
                     endUseStoredFp,
+                    startEndpointPath,
                 });
             } catch { /* ignore */ }
         };
 
-        // POI swap requires the POI to have a spawnpoint — otherwise we can't teleport there.
-        if (preview.kind === 'poi' && effectiveSwap && !preview.spawnPoint) return;
+        // POI swap requires either a spawnpoint (classic Foyer flow) OR a
+        // navmesh-POI prim Kit can teleport to via `startEndpointPath`
+        // (restroom / quiet zone). Otherwise we have no way to teleport
+        // the player to the start of the route.
+        if (
+            preview.kind === 'poi'
+            && effectiveSwap
+            && !preview.spawnPoint
+            && !preview.useNavmeshPoiTeleport
+        ) {
+            return;
+        }
 
         // Hide the directions panel for good — the route is drawn and the user
         // is now in first-person. We do not flip `movingToPoiId` because
@@ -320,7 +346,10 @@ const MapMarkerDirectionsPanel: React.FC = () => {
     // `bird-eye-pin-anywhere.mdc`.
     const canSwap =
         preview?.kind === 'seat'
-        || Boolean(preview?.kind === 'poi' && preview.spawnPoint)
+        || Boolean(
+            preview?.kind === 'poi'
+            && (preview.spawnPoint || preview.useNavmeshPoiTeleport),
+        )
         || preview?.kind === 'pin';
     const toggleSwap = useCallback(() => {
         if (!canSwap) return;
@@ -387,13 +416,6 @@ const MapMarkerDirectionsPanel: React.FC = () => {
                                 <span>{t('search.directionsWheelchair')}</span>
                             </button>
                         </div>
-                        <button
-                            type="button"
-                            className="map-marker-directions__tab map-marker-directions__tab--settings"
-                            aria-label={t('search.directionsSettings')}
-                        >
-                            <img src={gearUrl} alt="" width={16} height={16} draggable={false} />
-                        </button>
                     </div>
 
                     <div className="map-marker-directions__route-block">

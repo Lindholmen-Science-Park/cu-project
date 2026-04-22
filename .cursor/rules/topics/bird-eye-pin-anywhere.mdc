@@ -157,7 +157,7 @@ Fallback: if the mode cache is empty (extension not yet warm), it acquires the r
 `MapMarkerDirectionsPreview` gets a third `kind: 'pin'` variant carrying `worldPos`, `isInsideNavmesh`, `osmCoords`, `entranceName`. The bird-eye route overlay and panel read the same shape for POIs, seats, and pins — the swap arrow mirrors icons generically (`nav.mapMarkerDirectionsSwapped`).
 
 **Swap semantics for pins:**
-- **Inside-navmesh pins** — full swap: inputs flip, map markers flip, Start navigation goes `pin → stored FP` (teleport-to-pin + walk back).
+- **Inside-navmesh pins** — full swap: inputs flip, map markers flip, Start navigation goes `pin → stored FP` (teleport-to-pin + walk back). The teleport-to-pin step uses the unified **`start_pose`** path on `_async_first_person_enter` (see `camera-teleport.mdc`), so the player lands at the pin facing the stored-FP endpoint — the dashed polyline always leads forward into view, never behind. This replaced an earlier two-step "teleport then look around" sequence that briefly left the player facing the wrong direction.
 - **Outside-navmesh pins** — visual-only swap: inputs and map markers flip so the user can confirm they've understood the start/end, but Start navigation **always** fires forward (`current → pin`). The OSM auto-mover doesn't drive reverse routes yet, and silently treating swap as forward is less surprising than a disabled Start button. `effectiveSwap = preview.kind === 'pin' && !preview.isInsideNavmesh ? false : swapped;` is the single place that encodes this.
 
 ### Deferred route draw (pin sheet = markers only)
@@ -223,10 +223,10 @@ This keeps the flag on the user's actual final pinned destination regardless of 
 
 No new Kit service — the existing `PointClickAutoMover` already walks any polyline fed through `navmeshRouteWaypoints`. The outside-pin branch in `_async_map_marker_directions_start` simply:
 
-1. FP-enters at a known indoor spawn (`PlayerSpawnPoint_Foyer`) for LOD/navmesh prep
-2. Teleports to the entrance (via the existing `start_pos` teleport after FP-enter)
-3. Dispatches `navigationStateSet { autoMove: true, routeId: 'poi_nav' }` **without** `endPos` / `endpointPath` so the orchestrator doesn't trigger a doomed navmesh route calc to an outside point
-4. Dispatches synthetic `navmeshRouteWaypoints { routeId: 'poi_nav', success: true, points: osm_coords }` — the auto-mover's `on_route_waypoints` picks it up and starts walking
+1. Builds **`start_pose = (entrance_x, entrance_y, entrance_z, body_yaw_toward_last_osm_point)`** so the player lands at the entrance already facing the OSM polyline.
+2. Calls `_async_first_person_enter('PlayerSpawnPoint_Foyer', dispatch_ready=False, start_pose=start_pose)` — the FP-enter does LOD/navmesh prep at the Foyer spawn (cheap), then `teleport_to_pose` moves the player to the entrance with the right body yaw in a single transform write. (Earlier iterations did a separate post-FP-enter `teleport_to_coordinates` to the entrance, which left the player rotated for bird-eye and produced a visible "spawn at Foyer / flash to entrance" frame — replaced by the unified `start_pose` path.)
+3. Dispatches `navigationStateSet { autoMove: true, routeId: 'poi_nav' }` **without** `endPos` / `endpointPath` so the orchestrator doesn't trigger a doomed navmesh route calc to an outside point.
+4. Dispatches synthetic `navmeshRouteWaypoints { routeId: 'poi_nav', success: true, points: osm_coords }` — the auto-mover's `on_route_waypoints` picks it up and starts walking.
 
 Arrival fires through the normal `_on_auto_move_complete` path (POI-style celebration) because `routeId == 'poi_nav'`.
 
