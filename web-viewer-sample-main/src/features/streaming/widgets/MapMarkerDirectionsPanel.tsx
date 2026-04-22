@@ -80,19 +80,28 @@ const MapMarkerDirectionsPanel: React.FC = () => {
     const onStartNavigation = useCallback(() => {
         if (!preview) return;
 
+        // Outside-navmesh pins allow a VISUAL swap but the actual Start
+        // action always fires forward (current → pin) — OSM auto-move
+        // doesn't support reverse driving today, and silently ignoring
+        // swap is less surprising than a dead Start button. See the
+        // `canSwap` comment below.
+        const isOutsidePin =
+            preview.kind === 'pin' && !preview.isInsideNavmesh;
+        const effectiveSwap = isOutsidePin ? false : swapped;
+
         // Direction is read straight off the swap state of the inputs:
         //   not swapped → top "Current position" (= no teleport, enter FP at
         //                 stored previous location), bottom = destination
         //                 (POI primPath or seat coords)
         //   swapped     → top destination (teleport to it), bottom
         //                 "Current position" (navigate back to where the player was)
-        const endUseStoredFp = swapped;
+        const endUseStoredFp = effectiveSwap;
 
         // Capture stored FP NOW (before Kit invalidates it on teleport) for
         // the swap case — both POI and seat flows need it as the route's
         // resolved end position so play/pause buttons recalculate correctly.
         let resolvedEndPos: [number, number, number] | null = null;
-        if (swapped) {
+        if (effectiveSwap) {
             const fp = env.firstPersonLocation;
             if (!fp) return;
             resolvedEndPos = [fp.x, fp.y, fp.z];
@@ -128,16 +137,64 @@ const MapMarkerDirectionsPanel: React.FC = () => {
                             seat: preview.seatQuery.seat,
                             useWaypoints: preview.seatQuery.useWaypoints !== false,
                         },
-                        startIsSeat: swapped,
+                        startIsSeat: effectiveSwap,
                         endUseStoredFp,
                     });
                 } catch { /* ignore */ }
                 return;
             }
 
+            if (preview.kind === 'pin') {
+                // Ad-hoc pin directions — `mapMarkerDirectionsStart` is
+                // extended to accept `startPos` / `endPos` world vectors so
+                // the existing FP-enter + navmesh-calc pipeline is reused.
+                //   not swapped: startPos = current (no teleport), endPos = pin
+                //   swapped    : startPos = pin (teleport to it), endPos = stored FP
+                const pinPos = [preview.worldPos.x, preview.worldPos.y, preview.worldPos.z];
+
+                // Outside-navmesh pin: Kit can't path-find from the
+                // player to the pin on the navmesh, so we ship the OSM
+                // polyline. Kit FP-enters at the known Foyer spawn (any
+                // indoor spawn works — it's only to run the LOD /
+                // navmesh prep), then teleports to the entrance world
+                // position (osmCoords[0]) before feeding the polyline to
+                // the auto-mover (bypassing navmesh route calc —
+                // Phase 3c). Using `startPos` (existing pipeline) keeps
+                // this self-contained without needing entrance spawns in
+                // the USD scene. `effectiveSwap` is always false for
+                // outside pins — the visual swap from the panel is
+                // purely cosmetic here.
+                if (!preview.isInsideNavmesh && preview.osmCoords && preview.osmCoords.length > 0) {
+                    const ent = preview.osmCoords[0];
+                    try {
+                        sendMessage('mapMarkerDirectionsStart', {
+                            routeId: 'poi_nav',
+                            startSpawnPoint: 'PlayerSpawnPoint_Foyer',
+                            endpointPath: '',
+                            endUseStoredFp: false,
+                            startPos: [ent.x, ent.y, ent.z],
+                            osmCoords: preview.osmCoords,
+                        });
+                    } catch { /* ignore */ }
+                    return;
+                }
+
+                try {
+                    sendMessage('mapMarkerDirectionsStart', {
+                        routeId: 'poi_nav',
+                        startSpawnPoint: '',
+                        endpointPath: '',
+                        endUseStoredFp: effectiveSwap,
+                        startPos: effectiveSwap ? pinPos : null,
+                        endPos: effectiveSwap ? null : pinPos,
+                    });
+                } catch { /* ignore */ }
+                return;
+            }
+
             // POI directions
-            const startSpawnPoint = swapped ? (preview.spawnPoint ?? '') : '';
-            const endpointPath = swapped ? '' : preview.primPath;
+            const startSpawnPoint = effectiveSwap ? (preview.spawnPoint ?? '') : '';
+            const endpointPath = effectiveSwap ? '' : preview.primPath;
             try {
                 sendMessage('mapMarkerDirectionsStart', {
                     routeId: 'poi_nav',
@@ -149,7 +206,7 @@ const MapMarkerDirectionsPanel: React.FC = () => {
         };
 
         // POI swap requires the POI to have a spawnpoint — otherwise we can't teleport there.
-        if (preview.kind === 'poi' && swapped && !preview.spawnPoint) return;
+        if (preview.kind === 'poi' && effectiveSwap && !preview.spawnPoint) return;
 
         // Hide the directions panel for good — the route is drawn and the user
         // is now in first-person. We do not flip `movingToPoiId` because
@@ -170,17 +227,38 @@ const MapMarkerDirectionsPanel: React.FC = () => {
             // swap case the destination is the player's previous position
             // (mirror the panel's "Current position" input label), not the
             // POI we started from.
-            const destLabel = swapped
+            const destLabel = effectiveSwap
                 ? t('search.directionsCurrentPosition')
                 : (preview.displayLabel || nav.poiRouteDisplayLabel || null);
             nav.adoptPoiRouteTarget(preview.routeKey, {
-                primPath: swapped ? null : preview.primPath,
+                primPath: effectiveSwap ? null : preview.primPath,
                 endPos: resolvedEndPos,
                 displayLabel: destLabel,
             });
             // Close the ready gate — Kit (`mapMarkerDirectionsStart`)
             // calculates the route AFTER the FP-enter, so the play FAB
             // must wait for `navmeshRouteReady` before showing.
+            nav.markRouteCalculating('poi_nav');
+        } else if (preview.kind === 'pin') {
+            // Same contract as the POI case, but destination / start are
+            // world positions instead of prim paths. Swap resolves the
+            // destination to the stored FP ("Current position"); otherwise
+            // it's the pin itself. For outside-navmesh pins `effectiveSwap`
+            // is always false — navigation goes forward regardless of the
+            // panel's visual swap state (see comment above).
+            const pinPos: [number, number, number] = [
+                preview.worldPos.x,
+                preview.worldPos.y,
+                preview.worldPos.z,
+            ];
+            const destLabel = effectiveSwap
+                ? t('search.directionsCurrentPosition')
+                : (preview.displayLabel || null);
+            nav.adoptPoiRouteTarget(preview.routeKey, {
+                primPath: null,
+                endPos: effectiveSwap ? resolvedEndPos : pinPos,
+                displayLabel: destLabel,
+            });
             nav.markRouteCalculating('poi_nav');
         } else {
             // Seat key matches the format used everywhere else
@@ -201,8 +279,8 @@ const MapMarkerDirectionsPanel: React.FC = () => {
             // ("Current position") instead of the formatted seat label.
             // The paired setter keeps the ref + state in sync.
             nav.setSeatRouteSwapState({
-                fromSeat: swapped,
-                displayLabel: swapped ? t('search.directionsCurrentPosition') : null,
+                fromSeat: effectiveSwap,
+                displayLabel: effectiveSwap ? t('search.directionsCurrentPosition') : null,
             });
             // Close the ready gate — Kit's `seatDirectionsStart` calculates
             // the route AFTER FP-enter, so the play FAB must wait for
@@ -234,8 +312,16 @@ const MapMarkerDirectionsPanel: React.FC = () => {
     }, [preview, swapped, env, nav, t, ctrl]);
 
     // Seats can always be swapped (we always know how to teleport there); POIs
-    // require a spawnpoint to teleport to.
-    const canSwap = preview?.kind === 'seat' || Boolean(preview?.kind === 'poi' && preview.spawnPoint);
+    // require a spawnpoint to teleport to. Ad-hoc pins: inside-navmesh pins
+    // swap for real (teleport to pin, walk to stored FP); outside-navmesh
+    // pins allow a PURELY VISUAL swap so the map markers / panel inputs
+    // mirror — actual navigation always fires forward (current → pin) since
+    // the OSM auto-mover only supports that direction today. See
+    // `bird-eye-pin-anywhere.mdc`.
+    const canSwap =
+        preview?.kind === 'seat'
+        || Boolean(preview?.kind === 'poi' && preview.spawnPoint)
+        || preview?.kind === 'pin';
     const toggleSwap = useCallback(() => {
         if (!canSwap) return;
         setSwapped((s) => !s);

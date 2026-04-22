@@ -506,12 +506,52 @@ class FeatureCommandsService:
             endpoint_path = str(payload.get("endpointPath") or "").strip()
             end_use_stored_fp = bool(payload.get("endUseStoredFp"))
 
-            if not endpoint_path and not end_use_stored_fp:
+            # Bird-eye "pin anywhere" flow: start and/or end are world
+            # positions instead of spawn points / POI prims. Either or both
+            # may be set. Accepts [x, y, z] lists or {x, y, z} dicts.
+            def _coerce_vec(raw) -> "list[float] | None":
+                if raw is None:
+                    return None
+                try:
+                    if isinstance(raw, dict):
+                        return [float(raw.get("x")), float(raw.get("y")), float(raw.get("z"))]
+                    if isinstance(raw, (list, tuple)) and len(raw) >= 3:
+                        return [float(raw[0]), float(raw[1]), float(raw[2])]
+                except (TypeError, ValueError):
+                    return None
+                return None
+
+            start_pos = _coerce_vec(payload.get("startPos"))
+            end_pos_explicit = _coerce_vec(payload.get("endPos"))
+
+            # Outside-navmesh pin: the caller ships the OSM bridge polyline
+            # (entrance waypoint → pinned click, anchored at click). When
+            # present we skip the navmesh route calc entirely and drive the
+            # existing PointClickAutoMover with a synthetic waypoints event
+            # — it already walks any polyline, so no new service needed.
+            osm_coords_raw = payload.get("osmCoords")
+            osm_coords: "list[list[float]] | None" = None
+            if isinstance(osm_coords_raw, (list, tuple)):
+                parsed: "list[list[float]]" = []
+                for item in osm_coords_raw:
+                    v = _coerce_vec(item)
+                    if v is not None:
+                        parsed.append(v)
+                if len(parsed) >= 2:
+                    osm_coords = parsed
+
+            if not endpoint_path and not end_use_stored_fp and not end_pos_explicit and osm_coords is None:
                 return
 
             asyncio.ensure_future(
                 self._async_map_marker_directions_start(
-                    route_id, start_spawn, endpoint_path, end_use_stored_fp
+                    route_id,
+                    start_spawn,
+                    endpoint_path,
+                    end_use_stored_fp,
+                    start_pos,
+                    end_pos_explicit,
+                    osm_coords,
                 )
             )
         except Exception:
@@ -523,6 +563,9 @@ class FeatureCommandsService:
         start_spawn: str,
         endpoint_path: str,
         end_use_stored_fp: bool,
+        start_pos: "list[float] | None" = None,
+        end_pos_explicit: "list[float] | None" = None,
+        osm_coords: "list[list[float]] | None" = None,
     ) -> None:
         try:
             if self._world_state:
@@ -531,8 +574,12 @@ class FeatureCommandsService:
                 except Exception:
                     pass
 
-            end_pos = None
-            if end_use_stored_fp:
+            # Resolve the route's end position. Precedence:
+            #   1. explicit `endPos` (pin-anywhere flow)
+            #   2. stored FP (swap cases)
+            #   3. `endpointPath` (classic POI flow)
+            end_pos = list(end_pos_explicit) if end_pos_explicit is not None else None
+            if end_pos is None and end_use_stored_fp:
                 stored = self._read_stored_fp_state()
                 if stored:
                     pos = stored.get("pos") or (0.0, 0.0, 0.0)
@@ -548,11 +595,56 @@ class FeatureCommandsService:
             if not fp_ok:
                 return
 
+            # Pin-anywhere swap: after FP-enter placed the player at the
+            # stored FP location, override to the pin's world position so the
+            # route runs from pin → previous location. Runs AFTER FP-enter so
+            # LOD / navmesh prep already completed.
+            if start_pos is not None:
+                try:
+                    ts = getattr(self._camera, "_teleport_service", None) if self._camera else None
+                    if ts:
+                        ts.teleport_to_coordinates(
+                            float(start_pos[0]), float(start_pos[1]), float(start_pos[2])
+                        )
+                except Exception as exc:
+                    print(f"[feature_commands] pin start_pos teleport failed: {exc}")
+
+            from younite.messaging_core_extension.message_utils import dispatch_to_events2
+
+            # Outside-navmesh pin: skip navmesh routing and feed the OSM
+            # bridge polyline directly to the auto-mover via a synthetic
+            # `navmeshRouteWaypoints` event. The player has just landed at
+            # the entrance (via FP-enter + the `start_pos` teleport above)
+            # so the first OSM point ≈ player position and the walk
+            # begins immediately. The auto-mover already handles arrival
+            # + completion. We intentionally do NOT send `endPos` /
+            # `endpointPath` in `navigationStateSet` — the orchestrator
+            # would then try to compute a navmesh route to the pin
+            # (which is outside the navmesh) and spam errors. Without
+            # those fields, `_apply_state` is a no-op but still forwards
+            # `autoMove` / `routeId` to the auto-mover.
+            if osm_coords:
+                try:
+                    dispatch_to_events2("navigationStateSet", {
+                        "movementMode": "pointClick",
+                        "autoMove": True,
+                        "routeId": route_id,
+                    })
+                    dispatch_to_events2("navmeshRouteWaypoints", {
+                        "routeId": route_id,
+                        "success": True,
+                        "points": osm_coords,
+                    })
+                except Exception as exc:
+                    print(f"[feature_commands] osm auto-move start failed: {exc}")
+                self._dispatch_view_transition_ready(
+                    "firstPerson", True, "", spawn_point=start_spawn or "",
+                )
+                return
+
             if not endpoint_path and not end_pos:
                 self._dispatch_view_transition_ready("firstPerson", True, "", spawn_point=start_spawn or "")
                 return
-
-            from younite.messaging_core_extension.message_utils import dispatch_to_events2
 
             route_payload = {
                 "routeId": route_id,

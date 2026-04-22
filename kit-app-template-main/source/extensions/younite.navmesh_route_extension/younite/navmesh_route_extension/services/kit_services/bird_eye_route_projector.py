@@ -23,6 +23,19 @@ UPDATE_INTERVAL_MS = 100
 class BirdEyeRouteProjector:
     def __init__(self):
         self._waypoints: List[Vec3] = []
+        # Optional secondary polyline (currently used by BirdEyePinService
+        # for the OSM bridge: entrance waypoint → pinned outside location).
+        # Projected alongside ``_waypoints`` every frame and shipped as a
+        # separate ``osmPoints`` array so the web overlay can render it
+        # with a distinct style. Cleared independently.
+        self._osm_segment: List[Vec3] = []
+        # Optional single-point pin marker (used by BirdEyePinService to
+        # show a flag on the bird-eye overview where the user tapped,
+        # BEFORE they commit to directions). Projected each frame and
+        # shipped as a ``pinMarker`` field alongside the polylines so
+        # ``BirdEyeRouteOverlay`` can render a solo bubble without any
+        # route line.
+        self._pin_marker_world: Optional[Vec3] = None
         self._last_sent_ms: float = 0
         self._update_sub = None
 
@@ -38,6 +51,56 @@ class BirdEyeRouteProjector:
     def shutdown(self):
         self._update_sub = None
         self._waypoints = []
+        self._osm_segment = []
+        self._pin_marker_world = None
+
+    def set_pin_marker(self, world: Optional[Vec3]) -> None:
+        """Store a single bird-eye pin marker to project alongside the polylines.
+
+        Pass ``None`` to disable. The world position is projected every
+        frame just like the route waypoints, so the bubble tracks the
+        clicked location as the user pans/zooms the bird-eye view.
+        """
+        if world is None:
+            self._pin_marker_world = None
+        else:
+            self._pin_marker_world = (float(world[0]), float(world[1]), float(world[2]))
+        self._last_sent_ms = 0
+
+    def clear_pin_marker(self) -> None:
+        self._pin_marker_world = None
+        self._last_sent_ms = 0
+        self._dispatch_if_empty()
+
+    def _dispatch_if_empty(self) -> None:
+        """Emit one empty overlay if all three channels are now empty.
+
+        ``_on_update`` early-returns as soon as all channels are empty,
+        which means the web overlay would otherwise retain the last
+        non-empty dispatch. This method guarantees the client sees the
+        cleared state immediately.
+        """
+        if not self._waypoints and not self._osm_segment and self._pin_marker_world is None:
+            self._dispatch_overlay([], [], None)
+
+    def set_osm_segment(self, points_3d: List[Vec3]) -> None:
+        """Store an auxiliary polyline (OSM bridge) to project alongside the main route.
+
+        The points are NOT RDP-simplified — OSM node spacing is already
+        sparse (5-20 m), and dropping nodes would visibly flatten bends
+        on the bird-eye map. Caller is responsible for appending the
+        final click location when anchoring the visible tail.
+        """
+        if not points_3d:
+            self._osm_segment = []
+            return
+        self._osm_segment = list(points_3d)
+        self._last_sent_ms = 0
+
+    def clear_osm_segment(self) -> None:
+        self._osm_segment = []
+        self._last_sent_ms = 0
+        self._dispatch_if_empty()
 
     def on_route_computed(self, points_3d: List[Vec3]) -> None:
         """Receive computed 3D waypoints from NavMeshRouteService, apply RDP, store for projection."""
@@ -52,7 +115,6 @@ class BirdEyeRouteProjector:
                 keep = douglas_peucker_indices(points_3d, RDP_EPSILON_CM)
                 points_3d = [points_3d[i] for i in keep]
 
-            print(f"[bird_eye_route] {len(points_3d)} waypoints after RDP")
             self._waypoints = points_3d
             self._last_sent_ms = 0
         except Exception as e:
@@ -62,10 +124,14 @@ class BirdEyeRouteProjector:
     def clear_route(self):
         self._waypoints = []
         self._last_sent_ms = 0
-        self._dispatch_overlay([])
+        # Do NOT wipe `_osm_segment` or `_pin_marker_world` here — both have
+        # independent lifetimes (the pin sheet may still be open after a
+        # navmesh route was cancelled). BirdEyePinService calls
+        # ``clear_osm_segment`` / ``clear_pin_marker`` explicitly.
+        self._dispatch_overlay([], [], None)
 
     def _on_update(self, _event):
-        if not self._waypoints:
+        if not self._waypoints and not self._osm_segment and self._pin_marker_world is None:
             return
 
         now_ms = time.monotonic() * 1000.0
@@ -83,13 +149,18 @@ class BirdEyeRouteProjector:
         self._last_sent_ms = now_ms
 
         try:
-            projected = self._project_waypoints()
-            if projected is not None:
-                self._dispatch_overlay(projected)
+            main_proj = self._project_waypoints(self._waypoints) if self._waypoints else []
+            osm_proj = self._project_waypoints(self._osm_segment) if self._osm_segment else []
+            pin_proj = None
+            if self._pin_marker_world is not None:
+                solo = self._project_waypoints([self._pin_marker_world])
+                if solo:
+                    pin_proj = solo[0]
+            self._dispatch_overlay(main_proj or [], osm_proj or [], pin_proj)
         except Exception:
             pass
 
-    def _project_waypoints(self) -> Optional[list]:
+    def _project_waypoints(self, source: Optional[List[Vec3]] = None) -> Optional[list]:
         from omni.kit.viewport.utility import get_active_viewport
         import omni.usd
         from pxr import Gf, UsdGeom
@@ -120,8 +191,10 @@ class BirdEyeRouteProjector:
         except Exception:
             pass
 
+        points = source if source is not None else self._waypoints
+
         result = []
-        for wp in self._waypoints:
+        for wp in points:
             pos = Gf.Vec3d(wp[0], wp[1], wp[2])
 
             if camera_inv:
@@ -155,14 +228,23 @@ class BirdEyeRouteProjector:
         return None
 
     @staticmethod
-    def _dispatch_overlay(points: list):
+    def _dispatch_overlay(
+        points: list,
+        osm_points: Optional[list] = None,
+        pin_marker: Optional[dict] = None,
+    ):
         try:
             from younite.messaging_core_extension.message_utils import dispatch_to_events2
             res = BirdEyeRouteProjector._get_resolution()
             viewport = {"width": res[0], "height": res[1]} if res else None
-            dispatch_to_events2("birdEyeRouteOverlay", {
+            payload = {
                 "points": points,
                 "viewport": viewport,
-            })
+            }
+            if osm_points:
+                payload["osmPoints"] = osm_points
+            if pin_marker is not None:
+                payload["pinMarker"] = pin_marker
+            dispatch_to_events2("birdEyeRouteOverlay", payload)
         except Exception:
             pass

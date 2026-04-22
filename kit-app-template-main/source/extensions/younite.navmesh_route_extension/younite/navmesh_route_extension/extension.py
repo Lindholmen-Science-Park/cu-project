@@ -21,6 +21,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
         )
         from .services.kit_services.navmesh_mode_cache import NavMeshModeCache
         from .services.kit_services.bird_eye_route_projector import BirdEyeRouteProjector
+        from .services.kit_services.bird_eye_pin_service import BirdEyePinService
 
         self._svc = NavMeshRouteService()
         self._bird_eye_route = BirdEyeRouteProjector()
@@ -31,6 +32,15 @@ class NavMeshRouteExtension(omni.ext.IExt):
         # switches are instant pointer swaps, not 10-20 s rebakes.
         self._mode_cache = NavMeshModeCache()
         self._svc.set_mode_cache(self._mode_cache)
+
+        # Bird-eye pin service — listens for `younite.pick.result` with
+        # intent `birdEyePin`, snaps to nearest waypoint/spawn magnet
+        # when inside the navmesh, or bridges via OSM when outside.
+        self._bird_eye_pin = BirdEyePinService(
+            mode_cache=self._mode_cache,
+            route_projector=self._bird_eye_route,
+        )
+        self._bird_eye_pin.start()
 
         # -- Bake orchestrator + providers --
         self._camera_provider = CameraAreaProvider()
@@ -1144,6 +1154,40 @@ class NavMeshRouteExtension(omni.ext.IExt):
             def _on_bird_eye_route_request(evt):
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
 
+                # Any full route request replaces the solo pin marker —
+                # the overlay's route bubbles provide their own endpoint
+                # icons so the stand-alone pin flag would double up with
+                # the destination bubble.
+                try:
+                    self._bird_eye_route.clear_pin_marker()
+                except Exception:
+                    pass
+
+                # Bird-eye pin anywhere: the directions request may carry an
+                # OSM polyline (entrance → outside-navmesh pin). Push it to
+                # the projector here — NOT on pin placement — so the dashed
+                # OSM leg only appears once the user commits to directions.
+                osm_coords = payload.get("osmCoords")
+                if isinstance(osm_coords, list) and osm_coords:
+                    try:
+                        parsed = []
+                        for p in osm_coords:
+                            if isinstance(p, dict):
+                                parsed.append((float(p.get("x")), float(p.get("y")), float(p.get("z"))))
+                            elif isinstance(p, (list, tuple)) and len(p) >= 3:
+                                parsed.append((float(p[0]), float(p[1]), float(p[2])))
+                        if parsed:
+                            self._bird_eye_route.set_osm_segment(parsed)
+                    except Exception as e:
+                        print(f"[navmesh_route] bird_eye_route: osmCoords parse failed: {e}")
+                else:
+                    # No OSM leg on this request → wipe any stale one. Keeps
+                    # the overlay in sync with the current pin session.
+                    try:
+                        self._bird_eye_route.clear_osm_segment()
+                    except Exception:
+                        pass
+
                 start_ref = _resolve_bird_eye_start(payload)
                 end_pos = _parse_vec3(payload, ["endPos"])
                 end_sp = payload.get("endSpawnPoint")
@@ -1217,8 +1261,6 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     else:
                         wps = waypoint_router.plan_route_to_position(player_t, target_t)
 
-                    if wps:
-                        print(f"[navmesh_route] bird_eye_route: {len(wps)} corridor waypoints")
                     return wps if wps else None
                 except Exception as e:
                     print(f"[navmesh_route] bird_eye_route waypoint calc failed: {e}")
@@ -1227,6 +1269,17 @@ class NavMeshRouteExtension(omni.ext.IExt):
             def _on_bird_eye_route_clear(evt):
                 self._svc.stop_route("bird_eye")
                 self._bird_eye_route.clear_route()
+                # Bird-eye pin anywhere cleanup — any dismiss / route-wipe
+                # from the web should also drop the pin marker and OSM
+                # preview, otherwise they'd linger as the user pans around.
+                try:
+                    self._bird_eye_route.clear_pin_marker()
+                except Exception:
+                    pass
+                try:
+                    self._bird_eye_route.clear_osm_segment()
+                except Exception:
+                    pass
 
             def _on_bird_eye_waypoints(evt):
                 """Internal: intercept navmeshRouteWaypoints for bird_eye routeId."""
@@ -1366,6 +1419,12 @@ class NavMeshRouteExtension(omni.ext.IExt):
         except Exception:
             pass
         self._bird_eye_route = None
+        try:
+            if getattr(self, "_bird_eye_pin", None):
+                self._bird_eye_pin.stop()
+        except Exception:
+            pass
+        self._bird_eye_pin = None
         try:
             if getattr(self, "_svc", None):
                 self._svc.stop_route_calculation()

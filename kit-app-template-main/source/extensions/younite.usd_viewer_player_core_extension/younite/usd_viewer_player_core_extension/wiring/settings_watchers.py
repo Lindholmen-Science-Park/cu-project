@@ -79,6 +79,17 @@ class SettingsWatchers:
                                 framer.snap_restore()
                         except Exception:
                             pass
+                    # Always drop any session-layer focal length override on
+                    # view-type change — first-person and bird-eye share the
+                    # same camera prim, so a leftover bird-eye zoom would
+                    # silently zoom first-person too. Idempotent when no
+                    # override is in flight.
+                    try:
+                        zoom = getattr(h, "_bird_eye_zoom", None)
+                        if zoom:
+                            zoom.snap_restore()
+                    except Exception:
+                        pass
                         # Sync PlayerInputController's yaw/pitch with the
                         # camera prim after teleport (TeleportService resets the
                         # camera rotation to (0,0,0) but does not update the

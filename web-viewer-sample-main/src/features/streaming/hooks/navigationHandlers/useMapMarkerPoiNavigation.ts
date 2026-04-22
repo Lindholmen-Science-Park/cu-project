@@ -7,6 +7,25 @@ export type MapMarkerSheetData = {
     spawnPoint: string;
     primPath: string;
     isAccessible?: boolean;
+    /**
+     * Ad-hoc "pin anywhere" pin dispatched by Kit's `birdEyePinSheet`. When
+     * true, `worldPos` holds the snapped coordinate and the sheet uses
+     * world-position routing/teleport instead of `primPath`/`spawnPoint`.
+     */
+    isAdHocPin?: boolean;
+    worldPos?: { x: number; y: number; z: number };
+    /** False when the pin landed outside the navmesh (OSM-bridge mode). */
+    isInsideNavmesh?: boolean;
+    /** Internal magnet name (`nav_waypoint_A`, `PlayerSpawnPoint_Foyer`…); empty when no magnet snapped. */
+    magnetName?: string;
+    /**
+     * OSM polyline from the nearest arena entrance waypoint to the pin.
+     * Present only when `isInsideNavmesh === false`; drives the outside
+     * leg of the multi-segment bird-eye route overlay.
+     */
+    osmCoords?: Array<{ x: number; y: number; z: number }>;
+    /** Name of the arena entrance waypoint the OSM leg connects to. */
+    entranceName?: string;
 };
 
 export function useMapMarkerPoiNavigation() {

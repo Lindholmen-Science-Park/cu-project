@@ -322,6 +322,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setMovementSpeed: env.setMovementSpeed,
         setFirstPersonLocation: env.setFirstPersonLocation,
         setBirdEyeRoutePoints: ctrl.setBirdEyeRoutePoints,
+        openMapMarkerSheet: nav.openMapMarkerSheet,
     });
 
     const combinedHandleCustomEvent = useMemo(
@@ -530,6 +531,11 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
                     nextClickPlacesCamera={ctrl.nextClickPlacesCamera}
                     osmNavigateActive={nav.osmNavigateOpen && !!nav.osmSelectedPoiId}
                     isBirdEye={env.currentCamera === 'bird_eye'}
+                    birdEyeRouteActive={
+                        !!ctrl.birdEyeRoutePoints &&
+                        (((ctrl.birdEyeRoutePoints.points?.length ?? 0) > 0) ||
+                            ((ctrl.birdEyeRoutePoints.osmPoints?.length ?? 0) > 0))
+                    }
                     incidentSizePreset={ctrl.incidentSizePreset}
                     incidentShape={ctrl.incidentShape}
                     onMarkerClickConsumed={ctrl.handleMarkerClickConsumed}

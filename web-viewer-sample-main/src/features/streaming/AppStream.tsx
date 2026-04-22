@@ -119,6 +119,17 @@ interface AppStreamProps {
     pointClickEnabled?: boolean;
     osmNavigateActive?: boolean;
     isBirdEye?: boolean;
+    /**
+     * Bird-eye pin-anywhere is suppressed once a route polyline is already
+     * drawn on the map (user has clicked "Get directions"). Without this
+     * gate, taps on the streamed video re-snap the pin to the closest
+     * waypoint and silently mutate the active route — the directions panel
+     * is locked to its target at this point so re-pinning has no effect
+     * the user can act on. The pin-marker-only phase (sheet open, no route
+     * yet) still re-pins so the user can pick a different target before
+     * confirming.
+     */
+    birdEyeRouteActive?: boolean;
     isViewer?: boolean;
     onLoadingStatus?: (text: string) => void;
     activeFixedCamera?: string | null;
@@ -213,6 +224,7 @@ const AppStream: React.FC<AppStreamProps> = ({
     pointClickEnabled = false,
     osmNavigateActive = false,
     isBirdEye = false,
+    birdEyeRouteActive = false,
     isViewer = false,
     onLoadingStatus,
     activeFixedCamera = null,
@@ -549,6 +561,9 @@ const AppStream: React.FC<AppStreamProps> = ({
 
     // Pointer gesture handler: tap = pick request, hold+drag = touch look (camera rotation).
     // Works with both mouse (left button) and touch for mobile-first UX.
+    // Bird-eye-only: a 2-finger pinch drives birdEyeZoomLevel (Kit-side
+    // session-layer focal length override), and the wheel does the same on
+    // desktop. While pinch is active, single-finger drag-pan is suppressed.
     useEffect(() => {
         if (!streamReady || isViewer) return;
 
@@ -556,6 +571,10 @@ const AppStream: React.FC<AppStreamProps> = ({
         if (!video) return;
 
         const DRAG_THRESHOLD_PX = 8;
+        // Match BirdEyeZoomService.{MIN,MAX}_LEVEL — keep these in sync.
+        const ZOOM_MIN = 1.0;
+        const ZOOM_MAX = 4.0;
+        const ZOOM_WHEEL_STEP = 0.12;
         let activePointerId: number | null = null;
         let startX = 0;
         let startY = 0;
@@ -563,8 +582,41 @@ const AppStream: React.FC<AppStreamProps> = ({
         let lastY = 0;
         let isDragging = false;
 
+        // Multi-touch pinch tracking (bird-eye zoom only).
+        const pinchPointers = new Map<number, { x: number; y: number }>();
+        let pinchActive = false;
+        let pinchStartDist = 0;
+        let pinchStartLevel = 1.0;
+        let zoomLevel = 1.0;
+
+        const sendZoomLevel = (level: number) => {
+            const clamped = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, level));
+            if (Math.abs(clamped - zoomLevel) < 0.01) return;
+            zoomLevel = clamped;
+            try {
+                sendCustomMessage('birdEyeZoomLevel', { level: clamped });
+            } catch {}
+        };
+
         const handlePointerDown = (evt: PointerEvent) => {
             if (evt.button !== 0) return;
+            // Track every pointer for pinch detection (bird-eye only).
+            if (isBirdEye && (evt.pointerType === 'touch' || evt.pointerType === 'pen')) {
+                pinchPointers.set(evt.pointerId, { x: evt.clientX, y: evt.clientY });
+                if (pinchPointers.size === 2) {
+                    // Promote to pinch — abandon any in-flight drag/tap.
+                    pinchActive = true;
+                    isDragging = false;
+                    activePointerId = null;
+                    const pts = Array.from(pinchPointers.values());
+                    const dx = pts[0].x - pts[1].x;
+                    const dy = pts[0].y - pts[1].y;
+                    pinchStartDist = Math.max(1, Math.hypot(dx, dy));
+                    pinchStartLevel = zoomLevel;
+                    evt.preventDefault();
+                    return;
+                }
+            }
             if (activePointerId !== null) return;
             evt.preventDefault();
             activePointerId = evt.pointerId;
@@ -575,6 +627,19 @@ const AppStream: React.FC<AppStreamProps> = ({
         };
 
         const handlePointerMove = (evt: PointerEvent) => {
+            // Pinch update: any tracked pointer moving while pinch is active.
+            if (pinchActive && pinchPointers.has(evt.pointerId)) {
+                pinchPointers.set(evt.pointerId, { x: evt.clientX, y: evt.clientY });
+                if (pinchPointers.size >= 2) {
+                    const pts = Array.from(pinchPointers.values()).slice(0, 2);
+                    const dx = pts[0].x - pts[1].x;
+                    const dy = pts[0].y - pts[1].y;
+                    const dist = Math.max(1, Math.hypot(dx, dy));
+                    sendZoomLevel(pinchStartLevel * (dist / pinchStartDist));
+                    evt.preventDefault();
+                }
+                return;
+            }
             if (evt.pointerId !== activePointerId) return;
             evt.preventDefault();
 
@@ -612,6 +677,18 @@ const AppStream: React.FC<AppStreamProps> = ({
         };
 
         const handlePointerUp = (evt: PointerEvent) => {
+            // Clean up pinch tracking first. Only suppress the normal tap/drag
+            // path if this pointer was part of an *active* pinch — a single
+            // tracked finger that never promoted to pinch must still dispatch
+            // its tap/click (otherwise bird-eye pin + drag-pan break on touch).
+            const wasTrackedForPinch = pinchPointers.delete(evt.pointerId);
+            const endedPinch = wasTrackedForPinch && pinchActive;
+            if (pinchPointers.size < 2) {
+                pinchActive = false;
+            }
+            if (endedPinch) {
+                return;
+            }
             if (evt.pointerId !== activePointerId) return;
             const wasDragging = isDragging;
             activePointerId = null;
@@ -687,7 +764,26 @@ const AppStream: React.FC<AppStreamProps> = ({
                         ndcX,
                         ndcY,
                     });
-                } else if (!isBirdEye) {
+                } else if (isBirdEye) {
+                    // Pin-anywhere on the bird-eye map. Kit decides whether
+                    // the click landed inside the navmesh (snap to nearest
+                    // waypoint / spawn point) or outside (OSM bridge), and
+                    // replies with `birdEyePinSheet` to open the sheet.
+                    //
+                    // Suppress while a route polyline is already drawn —
+                    // the directions panel is locked to its target so
+                    // re-pinning would silently mutate the active route
+                    // (closest-waypoint snap) without any visible effect.
+                    if (birdEyeRouteActive) {
+                        return;
+                    }
+                    sendCustomMessage("younite.pick.request", {
+                        requestId: `bep_${base}`,
+                        intent: "birdEyePin",
+                        ndcX,
+                        ndcY,
+                    });
+                } else {
                     sendCustomMessage("younite.pick.request", {
                         requestId: `pc_${base}`,
                         intent: "pointClick",
@@ -702,24 +798,40 @@ const AppStream: React.FC<AppStreamProps> = ({
         };
 
         const handlePointerCancel = (evt: PointerEvent) => {
+            pinchPointers.delete(evt.pointerId);
+            if (pinchPointers.size < 2) {
+                pinchActive = false;
+            }
             if (evt.pointerId !== activePointerId) return;
             activePointerId = null;
             isDragging = false;
             try { video.releasePointerCapture(evt.pointerId); } catch {}
         };
 
+        const handleWheel = (evt: WheelEvent) => {
+            if (!isBirdEye) return;
+            evt.preventDefault();
+            // Wheel up (deltaY < 0) = zoom in. Trackpad pinch on macOS surfaces
+            // as ctrlKey + wheel — give it a finer step so it doesn't snap.
+            const stepScale = evt.ctrlKey ? 0.4 : 1.0;
+            const sign = evt.deltaY < 0 ? 1 : -1;
+            sendZoomLevel(zoomLevel + sign * ZOOM_WHEEL_STEP * stepScale);
+        };
+
         video.addEventListener('pointerdown', handlePointerDown);
         video.addEventListener('pointermove', handlePointerMove);
         video.addEventListener('pointerup', handlePointerUp);
         video.addEventListener('pointercancel', handlePointerCancel);
+        video.addEventListener('wheel', handleWheel, { passive: false });
 
         return () => {
             video.removeEventListener('pointerdown', handlePointerDown);
             video.removeEventListener('pointermove', handlePointerMove);
             video.removeEventListener('pointerup', handlePointerUp);
             video.removeEventListener('pointercancel', handlePointerCancel);
+            video.removeEventListener('wheel', handleWheel);
         };
-    }, [streamReady, isViewer, nextClickPlacesMarker, nextClickPlacesIncident, nextClickPlacesCamera, incidentSizePreset, incidentShape, onMarkerClickConsumed, onIncidentClickConsumed, onCameraClickConsumed, pointClickEnabled, osmNavigateActive, isBirdEye, activeFixedCamera, invertTouchLook, usdEditIntent, vertexDragActive]);
+    }, [streamReady, isViewer, nextClickPlacesMarker, nextClickPlacesIncident, nextClickPlacesCamera, incidentSizePreset, incidentShape, onMarkerClickConsumed, onIncidentClickConsumed, onCameraClickConsumed, pointClickEnabled, osmNavigateActive, isBirdEye, birdEyeRouteActive, activeFixedCamera, invertTouchLook, usdEditIntent, vertexDragActive]);
 
     // ui.ready is sent by handleStreamStarted (useStreamConnection) when onStarted()
     // fires below. Do NOT send a second ui.ready here — each reconnection (e.g. resize)

@@ -229,3 +229,4 @@ osm_route_drawer.clear_route(stage)
 - Geo POI data: `younite.geo_poi_extension`, `source/data/geo_layer/example_geo_data.json`
 - Coordinate conversion: `GeoCoordinateService` in `younite.usd_viewer_stage_core_extension`
 - Payload orchestrator (visibility): `.cursor/rules/topics/payload-orchestrator.mdc`
+- Bird-eye pin anywhere (OSM bridge when user taps outside the arena NavMesh — reuses `OsmGraphService` for entrance-to-click routing and drives auto-move via synthetic `navmeshRouteWaypoints`): `.cursor/rules/topics/bird-eye-pin-anywhere.mdc`

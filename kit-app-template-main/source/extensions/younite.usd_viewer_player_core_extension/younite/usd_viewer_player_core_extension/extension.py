@@ -3,7 +3,7 @@ import omni.ext
 from .inputs import PlayerInputController
 from .inputs.mobile import WebInputWiring, WebJoystickInput
 from .inputs.point_click import NavigationOrchestratorService, PointClickAutoMover, TouchLookHandler
-from .movement_modes import BirdEyeFramer, ManualMovementRouter
+from .movement_modes import BirdEyeFramer, BirdEyeZoomService, ManualMovementRouter
 from .player_core import JumpController, PhysxBootstrap, MovementSpeedTuner
 from .runtime.update_loop import PlayerUpdateLoop
 from .services import PlayerLocationService
@@ -99,6 +99,7 @@ class PlayerCoreExtension(omni.ext.IExt):
         self._manual_movement = ManualMovementRouter(self)
 
         self._bird_eye_framer = BirdEyeFramer(self)
+        self._bird_eye_zoom = BirdEyeZoomService(self)
         self._bird_eye_frame_subs = []
         try:
             import carb
@@ -106,7 +107,7 @@ class PlayerCoreExtension(omni.ext.IExt):
             import omni.kit.app as kit_app
 
             _ed = carb.eventdispatcher.get_eventdispatcher()
-            for evt_name in ("birdEyeFrameTarget", "birdEyeFrameRestore"):
+            for evt_name in ("birdEyeFrameTarget", "birdEyeFrameRestore", "birdEyeZoomLevel"):
                 try:
                     kit_app.register_event_alias(
                         carb.events.type_from_string(evt_name), evt_name
@@ -126,6 +127,15 @@ class PlayerCoreExtension(omni.ext.IExt):
                 except Exception as e:
                     print(f"[player_core] birdEyeFrameRestore handler failed: {e}")
 
+            def _on_zoom_level(evt):
+                try:
+                    from younite.messaging_core_extension.message_utils import normalize_event_payload
+                    pl = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    level = pl.get("level", pl.get("zoomLevel", 1.0))
+                    self._bird_eye_zoom.set_zoom_level(float(level))
+                except Exception as e:
+                    print(f"[player_core] birdEyeZoomLevel handler failed: {e}")
+
             self._bird_eye_frame_subs.append(
                 _ed.observe_event(
                     observer_name="younite.usd_viewer_player_core_extension/birdEyeFrameTarget",
@@ -139,6 +149,14 @@ class PlayerCoreExtension(omni.ext.IExt):
                     observer_name="younite.usd_viewer_player_core_extension/birdEyeFrameRestore",
                     event_name="birdEyeFrameRestore",
                     on_event=_on_frame_restore,
+                    order=0,
+                )
+            )
+            self._bird_eye_frame_subs.append(
+                _ed.observe_event(
+                    observer_name="younite.usd_viewer_player_core_extension/birdEyeZoomLevel",
+                    event_name="birdEyeZoomLevel",
+                    on_event=_on_zoom_level,
                     order=0,
                 )
             )
@@ -587,6 +605,12 @@ class PlayerCoreExtension(omni.ext.IExt):
             self._bird_eye_frame_subs = []
         except Exception:
             pass
+        try:
+            if getattr(self, "_bird_eye_zoom", None):
+                self._bird_eye_zoom.snap_restore()
+        except Exception:
+            pass
+        self._bird_eye_zoom = None
         self._bird_eye_framer = None
 
         try:

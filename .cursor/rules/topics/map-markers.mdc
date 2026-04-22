@@ -91,3 +91,4 @@ Images in `source/data/map_markers/` are served to the web frontend via Vite:
 - USD sublayers: `.cursor/rules/topics/sublayers.mdc`
 - Teleport service: `younite.usd_viewer_stage_core_extension/.../teleport_service.py`
 - User location marker (player position pin in bird's eye, same overlay system): `.cursor/rules/topics/camera-teleport.mdc` § "User location marker"
+- Bird-eye pin anywhere (ad-hoc pin dropped by tap + directions panel integration): `.cursor/rules/topics/bird-eye-pin-anywhere.mdc`

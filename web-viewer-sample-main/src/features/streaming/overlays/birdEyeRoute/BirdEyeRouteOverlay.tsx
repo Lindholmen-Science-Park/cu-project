@@ -72,8 +72,7 @@ const BirdEyeRouteOverlay: React.FC = () => {
         if (
             stream.sceneLoading ||
             env.currentCamera !== 'bird_eye' ||
-            !data?.points?.length ||
-            data.points.length < 2 ||
+            !data ||
             !data.viewport ||
             data.viewport.width <= 0 ||
             data.viewport.height <= 0 ||
@@ -81,6 +80,16 @@ const BirdEyeRouteOverlay: React.FC = () => {
         ) {
             return null;
         }
+
+        const navPts = data.points ?? [];
+        const osmPts = data.osmPoints ?? [];
+        const pinMarker = data.pinMarker ?? null;
+        // Require at least one drawable polyline (a segment needs ≥2
+        // points) OR a solo pin marker (pin sheet before directions).
+        const hasNav = navPts.length >= 2;
+        const hasOsm = osmPts.length >= 2;
+        const hasAnyPoly = hasNav || hasOsm;
+        if (!hasAnyPoly && !pinMarker) return null;
 
         const vp = data.viewport;
         const rootRect = rootRef.current?.getBoundingClientRect() ?? { left: 0, top: 0 };
@@ -91,31 +100,68 @@ const BirdEyeRouteOverlay: React.FC = () => {
             return { x: xClient - rootRect.left, y: yClient - rootRect.top };
         };
 
-        const mapped = data.points.map((p) => mapPt(p.sx, p.sy));
-        const polylinePoints = mapped.map((p) => `${p.x},${p.y}`).join(' ');
+        const navMapped = hasNav ? navPts.map((p) => mapPt(p.sx, p.sy)) : [];
+        const osmMapped = hasOsm ? osmPts.map((p) => mapPt(p.sx, p.sy)) : [];
 
-        const first = mapped[0];
-        const last = mapped[mapped.length - 1];
+        const navPoly = hasNav ? navMapped.map((p) => `${p.x},${p.y}`).join(' ') : '';
+        const osmPoly = hasOsm ? osmMapped.map((p) => `${p.x},${p.y}`).join(' ') : '';
 
-        return { polylinePoints, first, last, showBubbles: directionsPreview };
+        // Endpoint bubbles straddle both segments — start = player end
+        // (first nav point if we have one, else first osm point), end =
+        // pinned destination (last osm point if OSM present, else last
+        // nav point). This keeps the bubbles anchored to the user's
+        // actual start and final destination regardless of which leg(s)
+        // are present.
+        const first = hasAnyPoly ? (hasNav ? navMapped[0] : osmMapped[0]) : null;
+        const last = hasAnyPoly ? (hasOsm ? osmMapped[osmMapped.length - 1] : navMapped[navMapped.length - 1]) : null;
+
+        // Pin-only mode: no polyline (pin sheet is open, Get directions
+        // not clicked yet). Render a single flag bubble at the projected
+        // pin position so the user sees where they tapped. The player
+        // marker continues to show via the userLocation projectable.
+        const pinOnly = !hasAnyPoly && pinMarker !== null;
+        const pinMapped = pinMarker ? mapPt(pinMarker.sx, pinMarker.sy) : null;
+
+        return {
+            navPoly,
+            osmPoly,
+            first,
+            last,
+            showBubbles: hasAnyPoly && directionsPreview,
+            pinOnly,
+            pinMapped,
+        };
     }, [stream.sceneLoading, env.currentCamera, data, contentRect, directionsPreview]);
 
     if (!layout) return null;
 
+    const showRouteBubbles = layout.showBubbles && layout.first && layout.last;
+    const showPinOnly = layout.pinOnly && layout.pinMapped;
+    const ariaHidden = !showRouteBubbles && !showPinOnly;
+
     return (
-        <div ref={rootRef} className="bird-eye-route-overlay" aria-hidden={!layout.showBubbles}>
+        <div ref={rootRef} className="bird-eye-route-overlay" aria-hidden={ariaHidden}>
             <svg className="bird-eye-route-overlay__svg" width="100%" height="100%">
-                <polyline
-                    className="bird-eye-route-overlay__track"
-                    fill="none"
-                    points={layout.polylinePoints}
-                />
+                {layout.navPoly ? (
+                    <polyline
+                        className="bird-eye-route-overlay__track"
+                        fill="none"
+                        points={layout.navPoly}
+                    />
+                ) : null}
+                {layout.osmPoly ? (
+                    <polyline
+                        className="bird-eye-route-overlay__track bird-eye-route-overlay__track--osm"
+                        fill="none"
+                        points={layout.osmPoly}
+                    />
+                ) : null}
             </svg>
-            {layout.showBubbles ? (
+            {showRouteBubbles ? (
                 <>
                     <div
                         className="bird-eye-route-bubble bird-eye-route-bubble--start"
-                        style={{ left: layout.first.x, top: layout.first.y }}
+                        style={{ left: layout.first!.x, top: layout.first!.y }}
                     >
                         <img
                             src={swapped ? flagPennantUrl : mapPinUrl}
@@ -131,7 +177,7 @@ const BirdEyeRouteOverlay: React.FC = () => {
                     </div>
                     <div
                         className="bird-eye-route-bubble bird-eye-route-bubble--destination"
-                        style={{ left: layout.last.x, top: layout.last.y }}
+                        style={{ left: layout.last!.x, top: layout.last!.y }}
                     >
                         <img
                             src={swapped ? mapPinUrl : flagPennantUrl}
@@ -143,6 +189,25 @@ const BirdEyeRouteOverlay: React.FC = () => {
                         <span className="bird-eye-route-bubble__pointer" aria-hidden />
                     </div>
                 </>
+            ) : null}
+            {showPinOnly ? (
+                // Pin sheet is open, Get directions not pressed yet —
+                // render the destination flag without any polyline. The
+                // player marker continues to show via the userLocation
+                // projectable (InteractionBoxesOverlay).
+                <div
+                    className="bird-eye-route-bubble bird-eye-route-bubble--destination"
+                    style={{ left: layout.pinMapped!.x, top: layout.pinMapped!.y }}
+                >
+                    <img
+                        src={flagPennantUrl}
+                        alt=""
+                        width={22}
+                        height={22}
+                        draggable={false}
+                    />
+                    <span className="bird-eye-route-bubble__pointer" aria-hidden />
+                </div>
             ) : null}
         </div>
     );

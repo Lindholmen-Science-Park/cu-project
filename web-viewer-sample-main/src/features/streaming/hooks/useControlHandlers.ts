@@ -24,6 +24,14 @@ export interface BirdEyeRoutePoint {
 
 export interface BirdEyeRouteData {
     points: BirdEyeRoutePoint[];
+    /** Optional secondary polyline — the OSM bridge leg for outside-navmesh pins. */
+    osmPoints?: BirdEyeRoutePoint[];
+    /**
+     * Optional single-point pin marker — set while the bird-eye pin sheet
+     * is open BEFORE the user commits to directions. Rendered by
+     * `BirdEyeRouteOverlay` as a solo flag bubble without any polyline.
+     */
+    pinMarker?: { sx: number; sy: number } | null;
     viewport: { width: number; height: number } | null;
 }
 

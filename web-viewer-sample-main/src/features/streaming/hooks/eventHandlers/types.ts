@@ -5,6 +5,7 @@ import type { VideoConfig } from '../../overlays/videoPlayer/VideoPlayerOverlay'
 import type { NearestNpcInfo, NearestIconInfo, BirdEyeRouteData } from '../useControlHandlers';
 import type { WeatherOption, SeasonOption } from '../../../cu/types';
 import type { AppMode } from '../../../../context/AppModeContext';
+import type { MapMarkerSheetData } from '../navigationHandlers/useMapMarkerPoiNavigation';
 
 export interface EventStateSetters {
     appModeRef: React.MutableRefObject<AppMode>;
@@ -118,4 +119,6 @@ export interface EventStateSetters {
     setMovementSpeed?: React.Dispatch<React.SetStateAction<number>>;
     setFirstPersonLocation?: React.Dispatch<React.SetStateAction<{ x: number; y: number; z: number } | null>>;
     setBirdEyeRoutePoints?: React.Dispatch<React.SetStateAction<BirdEyeRouteData | null>>;
+    /** Opens the bird-eye map-marker sheet. Wired in `StreamOnlyWindow.tsx` so Kit's `birdEyePinSheet` can reach the nav hook. */
+    openMapMarkerSheet?: (data: MapMarkerSheetData) => void;
 }

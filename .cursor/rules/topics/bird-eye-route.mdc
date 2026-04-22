@@ -427,4 +427,5 @@ The block in `feature_commands_service.py:_async_seat_directions_start` (~line 5
 - Seat navigation (seat lookup, auto-move): `.cursor/rules/topics/seat-navigation.mdc`
 - Map markers (bird's eye overlays, same projection approach): `.cursor/rules/topics/map-markers.mdc`
 - Bird-eye map controls (drag-pan, cinematic tilt while panel open, marker icon swap): `.cursor/rules/topics/bird-eye-map-controls.mdc`
+- Bird-eye pin anywhere (focalLength zoom, click-anywhere pin, OSM bridge, multi-segment overlay — the projector's `set_osm_segment` and `MapMarkerDirectionsPreview` `pin` kind are both defined there): `.cursor/rules/topics/bird-eye-pin-anywhere.mdc`
 - Resolution streaming (viewport sync, NDC mapping): `.cursor/rules/topics/resolution-streaming.mdc`

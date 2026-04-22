@@ -25,6 +25,16 @@
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.15));
 }
 
+/* OSM bridge leg (outside-navmesh pins) — wider gaps + slightly pale
+   shade to differentiate from the navmesh-computed indoor leg without
+   competing with it. Reads as "this segment will be auto-walked for
+   you" since the player can't free-roam through OSM space yet. */
+.bird-eye-route-overlay__track--osm {
+  stroke: #eaffad;
+  stroke-dasharray: 2 18;
+  opacity: 0.85;
+}
+
 /* Teardrop bubble: bottom center of wrapper sits on route vertex */
 .bird-eye-route-bubble {
   position: absolute;

@@ -222,5 +222,6 @@ No outbound events from the framer — the tilt is fire-and-forget from the pane
 
 - Touch look general pipeline: `.cursor/rules/topics/touch-look.mdc`
 - Bird-eye route overlay (polyline + bubble rendering): `.cursor/rules/topics/bird-eye-route.mdc`
+- Bird-eye pin anywhere (zoom via focalLength, click-anywhere pin, OSM bridge): `.cursor/rules/topics/bird-eye-pin-anywhere.mdc`
 - Map markers (projectable overlays in bird-eye): `.cursor/rules/topics/map-markers.mdc`
 - Camera teleport (view switching, FP entry): `.cursor/rules/topics/camera-teleport.mdc`
