@@ -317,6 +317,134 @@ class NavMeshRouteService:
             print(f"[NAVMESH_ROUTE] set_route_for_id error: {e}")
             return False
 
+    def set_route_with_preset(
+        self,
+        route_id: str,
+        polyline: List[Tuple[float, float, float]],
+        *,
+        segment_speeds: Optional[List[float]] = None,
+        distance_meters: Optional[float] = None,
+        estimated_time_seconds: Optional[float] = None,
+        path_prim: Optional[str] = None,
+        curve_width: Optional[float] = None,
+        draw_path: bool = True,
+        face_direction: bool = True,
+        auto_move: bool = False,
+    ) -> bool:
+        """Create/update a route using a *pre-computed* polyline.
+
+        This is the integration point for hybrid-navigation callers (the
+        bird-eye directions composer, mainly) that produce a route from
+        outside the NavMesh-only pathfinder but still want the full route
+        engine experience: waypoint dispatch to the auto-mover, measure
+        events for the web badge, lightweight arrival detection, draw
+        path curve, face-direction on first dispatch.
+
+        The engine bypasses NavMesh queries entirely — periodic recalc
+        is disabled since there's no underlying source to re-resolve
+        against. Play / Pause is handled the same way as NavMesh-only
+        routes (``navigationStateSet`` → auto-mover flips ``_auto_move``
+        and reactivates from its cached waypoints; see
+        ``auto_mover.on_navigation_state``).
+
+        Args:
+            route_id: Route key (e.g. ``"poi_nav"``). Reused across
+                Play / Pause cycles.
+            polyline: World-space path points (cm), length ≥ 2.
+            segment_speeds: Optional per-segment speed multipliers.
+                Length must equal ``len(polyline) - 1``; shorter / longer
+                lists are dropped silently (auto-mover then uses 1.0
+                everywhere).
+            distance_meters / estimated_time_seconds: Pre-computed
+                measure; surfaces in ``navmeshRouteMeasure`` for the
+                web UI. Omit to suppress the badge.
+            face_direction: On first dispatch, ask the orchestrator to
+                rotate the player toward the first segment. Same flag
+                ``set_route_for_id`` uses.
+            auto_move: Initial auto-move state. Normally the directions
+                flow creates the route with ``False`` (draw only; user
+                clicks Play to start walking).
+        """
+        try:
+            rid = str(route_id or "default")
+            if not polyline or len(polyline) < 2:
+                print(f"[NAVMESH_ROUTE] set_route_with_preset: polyline too short ({len(polyline or [])})")
+                return False
+
+            norm_poly = [(float(p[0]), float(p[1]), float(p[2])) for p in polyline]
+            norm_speeds: Optional[List[float]] = None
+            if segment_speeds is not None:
+                expected = len(norm_poly) - 1
+                if len(segment_speeds) == expected:
+                    norm_speeds = [max(0.01, float(s)) for s in segment_speeds]
+
+            if face_direction:
+                self._face_pending_routes.add(rid)
+
+            if not path_prim:
+                path_prim = f"/World/NavmeshRoutes/{_safe_prim_name(rid)}"
+
+            # Start ref stays on the live player prim so arrival tracking
+            # works off the player's current position, not the polyline
+            # start (which is set at route creation time and never
+            # updated). End ref mirrors the polyline terminus as a tuple.
+            start_ref: Vec3Ref = "/World/PlayerCharacter"
+            end_ref: Vec3Ref = norm_poly[-1]
+
+            cfg = RouteConfig(
+                route_id=rid,
+                start_ref=start_ref,
+                end_ref=end_ref,
+                start_use_ground=True,
+                draw_path=bool(draw_path),
+                path_prim=str(path_prim),
+                curve_width=float(curve_width) if curve_width is not None else 10.0,
+                # No NavMesh source → nothing to periodically recompute
+                # against. Play / Pause reactivates the auto-mover from
+                # cached waypoints without bouncing through the engine.
+                enable_periodic_recalc=False,
+                # Keep the default lightweight-measure interval + position
+                # threshold; the engine still runs the measure loop to
+                # emit remaining-distance updates and detect arrival.
+                recalc_interval=5.0,
+                position_recalc_threshold=10.0,
+                via_points=[],
+                get_navmesh_override=lambda _rid=rid: self._navmesh_override_for_route(_rid),
+                get_navmesh_mode=lambda: self._navmesh_mode_name(),
+                preset_polyline=norm_poly,
+                preset_segment_speeds=norm_speeds,
+                preset_distance_meters=distance_meters,
+                preset_estimated_time_seconds=estimated_time_seconds,
+            )
+
+            existing_route = self._routes.get(rid)
+            route = existing_route
+            is_player_route = rid in ("player", "default")
+            if route is None:
+                route = RouteInstance(
+                    config=cfg,
+                    get_camera_area_costs=lambda _p=is_player_route: dict(self._camera_area_costs) if (self._player_costs_active if _p else self._crowd_costs_active) else {},
+                    get_sound_area_costs=lambda _p=is_player_route: dict(self._sound_area_costs) if (self._player_costs_active if _p else self._sound_costs_active) else {},
+                    get_route_measure_enabled=lambda: self._route_measure_enabled,
+                    dispatch_waypoints=self._dispatch_waypoints,
+                )
+                route._auto_move_active = bool(auto_move)
+                self._routes[rid] = route
+                route.start()
+                dispatch_to_events2("navmeshRouteStatus", {"routeId": rid, "active": True})
+                return True
+
+            route._auto_move_active = bool(auto_move)
+            route.update_config(cfg=cfg)
+            # Force immediate dispatch so the web UI sees the preset
+            # right away (no periodic loop for preset routes).
+            route.recalc_now()
+            dispatch_to_events2("navmeshRouteStatus", {"routeId": rid, "active": True})
+            return True
+        except Exception as e:
+            print(f"[NAVMESH_ROUTE] set_route_with_preset error: {e}")
+            return False
+
     # --------- Event dispatch ---------
 
     def _dispatch_waypoints(
@@ -351,6 +479,17 @@ class NavMeshRouteService:
             "success": bool(success),
             "points": [[p[0], p[1], p[2]] for p in pts],
         }
+        # Per-segment speed multipliers (preset routes only). Attached to
+        # the same event so auto_mover.on_route_waypoints picks them up
+        # atomically with the waypoints — avoids a window where it walks
+        # with stale speeds.
+        if (
+            success
+            and route_inst is not None
+            and route_inst._last_segment_speeds
+            and len(route_inst._last_segment_speeds) == max(0, len(pts) - 1)
+        ):
+            payload["segmentSpeeds"] = list(route_inst._last_segment_speeds)
         if error:
             payload["error"] = str(error)
         if success and route_id in self._face_pending_routes:

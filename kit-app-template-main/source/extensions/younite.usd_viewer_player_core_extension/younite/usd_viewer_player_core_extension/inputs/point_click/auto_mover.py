@@ -51,6 +51,13 @@ class PointClickAutoMover:
         self._on_complete = on_complete
 
         self._waypoints: List[Tuple[float, float, float]] = []
+        # Per-segment speed multiplier. ``len(_segment_speeds) == len(_waypoints) - 1``.
+        # ``_segment_speeds[i]`` scales the base move speed for the segment
+        # ``waypoints[i] → waypoints[i+1]``. Defaults to 1.0 for every segment
+        # when the producer omits `segmentSpeeds`. Used by the OSM bridge to
+        # speed up the long entrance ↔ pin crossings (set by
+        # `feature_commands_service` when priming the OSM polyline).
+        self._segment_speeds: List[float] = []
         self._wp_idx = 0
         self._last_updated_ms = int(time.time() * 1000)
         self._smoothed_yaw: float | None = None
@@ -65,6 +72,7 @@ class PointClickAutoMover:
         rid = self._route_id
         self._active = False
         self._waypoints = []
+        self._segment_speeds = []
         self._wp_idx = 0
         self._smoothed_yaw = None
         # Do NOT force-enable manual input here; that is controlled by navigation state / UI.
@@ -82,6 +90,16 @@ class PointClickAutoMover:
         """
         Consume normalized `navigationStateSet` payload from orchestrator.
         Keys used: movementMode, autoMove, routeId.
+
+        Resume semantics: when ``autoMove`` flips False→True and we still
+        have cached waypoints from a previous route dispatch, reactivate
+        immediately without waiting for a fresh ``navmeshRouteWaypoints``
+        event. This is the hot path for preset routes (bird-eye
+        directions composer) where Play / Pause doesn't recompute — the
+        polyline is static and stored once at route creation. NavMesh
+        routes benefit too: a follow-up recompute will overwrite
+        ``_waypoints`` before any movement is visible, so starting a
+        tick earlier costs nothing and removes a perceptible lag.
         """
         try:
             if "movementMode" in payload:
@@ -89,9 +107,17 @@ class PointClickAutoMover:
                 if not self._enabled:
                     self.stop()
             if "autoMove" in payload:
+                was_auto = bool(self._auto_move)
                 self._auto_move = bool(payload.get("autoMove"))
                 if not self._auto_move:
                     self.stop()
+                elif (
+                    not was_auto
+                    and self._enabled
+                    and self._waypoints
+                    and int(self._wp_idx) < len(self._waypoints)
+                ):
+                    self._active = True
             if "routeId" in payload:
                 rid = str(payload.get("routeId") or "").strip()
                 if rid:
@@ -130,6 +156,21 @@ class PointClickAutoMover:
                 return
 
             self._waypoints = waypoints
+
+            # Optional per-segment speed multipliers. Length must match
+            # `len(waypoints) - 1`; otherwise we drop them and default to
+            # 1.0 everywhere (silently — bad data shouldn't break walking).
+            seg_speeds_raw = payload.get("segmentSpeeds")
+            seg_speeds: List[float] = []
+            if isinstance(seg_speeds_raw, (list, tuple)):
+                expected = len(waypoints) - 1
+                if len(seg_speeds_raw) == expected:
+                    try:
+                        seg_speeds = [max(0.01, float(s)) for s in seg_speeds_raw]
+                    except (TypeError, ValueError):
+                        seg_speeds = []
+            self._segment_speeds = seg_speeds
+
             self._wp_idx = 0
             self._smoothed_yaw = None  # reset smoothing for new path
             if self._enabled and self._auto_move:
@@ -231,14 +272,17 @@ class PointClickAutoMover:
             # the full distance budget for this frame.
 
             idx = int(self._wp_idx)
-            pos_x, pos_z = cur[0], cur[2]
+            pos_x, pos_y, pos_z = cur[0], cur[1], cur[2]
 
             # Advance past the current target if we've reached it (one at a
             # time to avoid cutting corners through walls).  Snap to the
             # reached waypoint so the budget walk starts ON the polyline
             # instead of taking a straight-line shortcut through geometry.
+            # Y is snapped too so the next segment's height interpolation
+            # starts from the waypoint's Y (not the player's stale Y).
             if idx < len(self._waypoints) and self._dist_xz(cur, self._waypoints[idx]) <= float(self._arrive_threshold):
                 pos_x = self._waypoints[idx][0]
+                pos_y = self._waypoints[idx][1]
                 pos_z = self._waypoints[idx][2]
                 idx += 1
             if idx >= len(self._waypoints):
@@ -254,33 +298,61 @@ class PointClickAutoMover:
                 self.stop(_reason="arrived")
                 return True
 
-            move_speed = 300.0 * float(self._get_speed_multiplier() or 1.0)
-            budget = float(move_speed) * float(dt)
+            base_speed = 300.0 * float(self._get_speed_multiplier() or 1.0)
+            # Time-budget walk (instead of distance-budget) so per-segment
+            # speed multipliers compose correctly when the budget spans
+            # multiple segments — each segment consumes
+            # ``seg_len / (base_speed * seg_mult)`` of the budget.
+            time_budget = float(dt)
+            seg_speeds = self._segment_speeds
 
-            # Walk along the polyline, consuming budget segment by segment
-            while budget > 1e-6 and idx < len(self._waypoints):
+            while time_budget > 1e-6 and idx < len(self._waypoints):
                 tgt = self._waypoints[idx]
                 seg_dx = tgt[0] - pos_x
+                seg_dy = tgt[1] - pos_y
                 seg_dz = tgt[2] - pos_z
+                # Distance is measured on XZ only — Y is driven by the
+                # polyline's vertical profile (terrain, indoor floors, OSM
+                # node elevation), not player movement. Otherwise a steep
+                # segment would count as "longer" and slow the walk.
                 seg_len = math.sqrt(seg_dx * seg_dx + seg_dz * seg_dz)
 
                 if seg_len < 1e-6:
-                    # Already at this waypoint, advance
+                    # Already at this waypoint (XZ), advance. Sync Y so a
+                    # pure-Y waypoint difference doesn't leave the player
+                    # floating above / below the next segment start.
+                    pos_y = tgt[1]
                     idx += 1
                     continue
 
-                if budget >= seg_len:
-                    # Can reach this waypoint — consume it and move on
+                # Segment ``idx-1 → idx`` uses ``seg_speeds[idx-1]``. Falls
+                # back to 1.0 when no speed table was supplied or when we're
+                # mopping up from an arbitrary spawn position before idx 1.
+                seg_idx = max(0, idx - 1)
+                seg_mult = (
+                    seg_speeds[seg_idx]
+                    if seg_speeds and seg_idx < len(seg_speeds)
+                    else 1.0
+                )
+                seg_speed = base_speed * seg_mult
+                if seg_speed <= 1e-6:
+                    # Defensive: a zero-speed segment would deadlock the loop.
+                    idx += 1
+                    continue
+                time_to_complete = seg_len / seg_speed
+
+                if time_budget >= time_to_complete:
                     pos_x = tgt[0]
+                    pos_y = tgt[1]
                     pos_z = tgt[2]
-                    budget -= seg_len
+                    time_budget -= time_to_complete
                     idx += 1
                 else:
-                    # Partial segment — move as far as budget allows
-                    t = budget / seg_len
+                    t = time_budget / time_to_complete
                     pos_x += seg_dx * t
+                    pos_y += seg_dy * t
                     pos_z += seg_dz * t
-                    budget = 0.0
+                    time_budget = 0.0
 
             self._wp_idx = idx
 
@@ -291,10 +363,13 @@ class PointClickAutoMover:
                 self.stop(_reason="arrived")
                 return True
 
-            # Determine the current target waypoint for height and camera
+            # Track the camera target (for yaw look-ahead). Y is driven by
+            # the interpolated ``pos_y`` above — lifting it straight from
+            # the next waypoint caused a visible ground-snap whenever the
+            # polyline crossed a height change (OSM terrain, navmesh→OSM
+            # bridge), because the Y jumped a full segment ahead of the XZ
+            # motion instead of gliding with it.
             cam_target_idx = min(idx, len(self._waypoints) - 1)
-            tgt = self._waypoints[cam_target_idx]
-            new_y = float(tgt[1])
 
             # --- Camera yaw: look-ahead + exponential smoothing ---
             # If the user is swiping (hold+drag), let them control the camera
@@ -345,7 +420,7 @@ class PointClickAutoMover:
                             pass
 
                         # Look-ahead: aim at a point further along the path
-                        new_cur = (pos_x, new_y, pos_z)
+                        new_cur = (pos_x, pos_y, pos_z)
                         la_x, la_z = self._look_ahead_direction(new_cur, cam_target_idx)
 
                         # World-space yaw toward look-ahead point, converted to camera-local.
@@ -381,11 +456,13 @@ class PointClickAutoMover:
                 except Exception:
                     pass
 
-            # Apply final position
+            # Apply final position. ``pos_y`` is the per-frame interpolated
+            # height (see time-budget loop) — not the target waypoint's Y,
+            # which would snap the player's head at every segment boundary.
             tr_op = xf.GetTranslateOp()
             if not tr_op:
                 tr_op = xf.AddTranslateOp()
-            tr_op.Set(Gf.Vec3d(float(pos_x), float(new_y), float(pos_z)))
+            tr_op.Set(Gf.Vec3d(float(pos_x), float(pos_y), float(pos_z)))
             return True
         except Exception:
             return True

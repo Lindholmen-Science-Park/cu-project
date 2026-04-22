@@ -381,11 +381,11 @@ const quietStreamOverlayActive =
 - The play FAB and stream nav overlay only appear once a real polyline exists, so clicking it always works.
 - `navmeshRouteError` keeps the gate closed — the panel inline-errors, no FAB ever flashes.
 
-**Bird-eye → FP black-screen handoff.** This is the dynamic counterpart on the Kit side; both `_async_map_marker_directions_start` and `_async_seat_directions_start` in `feature_commands_service.py` use it:
+**Bird-eye → FP black-screen handoff.** This is the dynamic counterpart on the Kit side; both `MapMarkerDirectionsHandler._run` (in `feature_commands_service/map_marker_directions.py`) and `SeatDirectionsHandler._run_directions` (in `feature_commands_service/seat_directions.py`) use it:
 
-1. They call `_async_first_person_enter(spawn_point, dispatch_ready=False)` — same LOD/navmesh prep as a normal FP teleport, **but `viewTransitionReady` is held back**.
-2. After `seatDirectionsResolved` / `mapMarkerDirectionsStart` triggers `navmeshRouteCalculate`, they `await self._await_navmesh_route_settled(route_id, timeout_sec=20.0)` which resolves on the next `navmeshRouteWaypoints` event for that id (or times out / errors).
-3. Only **then** do they call `_dispatch_view_transition_ready('firstPerson', success)` so the black overlay fades out into a scene that already has the polyline drawn.
+1. They call `svc.async_first_person_enter(spawn_point, dispatch_ready=False)` — same LOD/navmesh prep as a normal FP teleport, **but `viewTransitionReady` is held back**.
+2. After `seatDirectionsResolved` / `mapMarkerDirectionsStart` triggers `navmeshRouteCalculate` (or, for map-marker, `NavMeshRouteService.set_route_with_preset`), they `await svc.await_navmesh_route_settled(route_id, timeout_sec=20.0)` which resolves on the next `navmeshRouteWaypoints` event for that id (or times out / errors).
+3. Only **then** do they call `svc.dispatch_view_transition_ready('firstPerson', success)` so the black overlay fades out into a scene that already has the polyline drawn.
 
 Failure handling: if pathfinding fails, the helper still dispatches `viewTransitionReady` (so the user is not stranded on the black screen) and the inline error surfaces. **The user stays in first-person — we do not roll back to bird-eye on route failure.** The character is positioned at the FP entry point with the panel-level error available; rolling back the camera would be more disorienting than leaving them where they landed.
 
@@ -404,7 +404,7 @@ Same `waypoint_router` calls live in four spots with slightly different inputs:
 | `extension.py` `_compute_poi_waypoints` (~line 156) | `/World/PlayerCharacter` prim | no (uses `plan_route_to_position`) | no |
 | `extension.py` `_compute_bird_eye_waypoints` (~line 1103) | `/World/PlayerCharacter` prim | optional | no |
 | `extension.py` `_on_seat_navigate` (~line 528, **inline**) | `/World/PlayerCharacter` prim | yes | no |
-| `feature_commands_service.py` `_async_seat_directions_start` (~line 609, **inline**) | `stored_fp_pos` (carb settings) | yes | yes (swap) |
+| `feature_commands_service/seat_directions.py` `SeatDirectionsHandler._run_directions` (**inline**) | `stored_fp_pos` (carb settings) | yes | yes (swap) |
 
 The ideal consolidation would be a `waypoint_router.plan_seat_route(player_pos_or_path, seat_pos, section, reverse=False)` helper that internally resolves the `/World/PlayerCharacter` prim if a string is passed. That removes ~30 lines of inline boilerplate from each call site and makes the swap reversal a single parameter. Touches `extension.py` (pre-existing) so left for a dedicated refactor.
 
@@ -416,7 +416,7 @@ A small `finalizeSeatArrival(s, { reason, fromSeat, manualNearDestination })` he
 
 ### 3. Bird-eye seat highlight comments duplicate context
 
-The block in `feature_commands_service.py:_async_seat_directions_start` (~line 574) and the matching note in `extension.py:_on_bird_eye_route_request` (where the highlight call was removed) both explain the same LOD-deactivation reasoning. If the seat-directions flow is ever consolidated into a single service, the explanation should live on `seat_highlight.py` (or its docstring).
+The block in `feature_commands_service/seat_directions.py:SeatDirectionsHandler._run_directions` and the matching note in `extension.py:_on_bird_eye_route_request` (where the highlight call was removed) both explain the same LOD-deactivation reasoning. If the seat-directions flow is ever consolidated into a single service, the explanation should live on `seat_highlight.py` (or its docstring).
 
 ## Related
 

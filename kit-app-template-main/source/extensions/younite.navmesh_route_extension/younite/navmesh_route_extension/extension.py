@@ -22,6 +22,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
         from .services.kit_services.navmesh_mode_cache import NavMeshModeCache
         from .services.kit_services.bird_eye_route_projector import BirdEyeRouteProjector
         from .services.kit_services.bird_eye_pin_service import BirdEyePinService
+        from .services.kit_services.route_composer import RouteComposer
 
         self._svc = NavMeshRouteService()
         self._bird_eye_route = BirdEyeRouteProjector()
@@ -32,6 +33,22 @@ class NavMeshRouteExtension(omni.ext.IExt):
         # switches are instant pointer swaps, not 10-20 s rebakes.
         self._mode_cache = NavMeshModeCache()
         self._svc.set_mode_cache(self._mode_cache)
+
+        # Unified route composer. Shared by the bird-eye preview and
+        # the map-marker directions flow (via the cross-extension
+        # accessor below) so both drive identical A → B logic covering
+        # same-island NavMesh, OSM bridges, and cross-island routes.
+        self._route_composer = RouteComposer(mode_cache=self._mode_cache)
+        try:
+            from .services.kit_services.route_composer import (
+                set_route_composer,
+                set_route_service,
+            )
+
+            set_route_composer(self._route_composer)
+            set_route_service(self._svc)
+        except Exception:
+            pass
 
         # Bird-eye pin service — listens for `younite.pick.result` with
         # intent `birdEyePin`, snaps to nearest waypoint/spawn magnet
@@ -628,6 +645,13 @@ class NavMeshRouteExtension(omni.ext.IExt):
             def _on_route_waypoints(evt):
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
                 route_id = str(payload.get("routeId") or payload.get("route_id") or "")
+                success = payload.get("success", True)
+                pts = payload.get("points")
+                pt_count = len(pts) if isinstance(pts, list) else 0
+                print(
+                    f"[ready_dbg] navmeshRouteWaypoints observed: "
+                    f"routeId={route_id!r} success={success} pts={pt_count}"
+                )
                 # Success branch: relay a lightweight `navmeshRouteReady` ping
                 # so the web side knows the route is *drawable* (waypoints
                 # generated). The web uses this to gate the "play" auto-move
@@ -636,13 +660,14 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 # confirmed and flicker on failure. Limited to user-facing
                 # named routes to keep the channel quiet (transient `bird_eye`
                 # / `default` / `player` routes are spammy and irrelevant).
-                if payload.get("success", True):
+                if success:
                     if route_id in ("seat_nav", "poi_nav", "quiet_zone_nav", "exit_nav"):
                         try:
                             from younite.messaging_core_extension.message_utils import dispatch_to_events2
+                            print(f"[ready_dbg] dispatching navmeshRouteReady routeId={route_id!r}")
                             dispatch_to_events2("navmeshRouteReady", {"routeId": route_id})
-                        except Exception:
-                            pass
+                        except Exception as exc:
+                            print(f"[ready_dbg] navmeshRouteReady dispatch failed: {exc}")
                     return
                 error_msg = str(payload.get("error") or "Route calculation failed")
                 if error_msg in ("stopped", "recalculating"):
@@ -1151,6 +1176,33 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     pass
                 return "/World/PlayerCharacter"
 
+            def _resolve_bird_eye_world(ref):
+                """Resolve a ref (tuple Vec3 or prim path str) to a world Vec3.
+
+                Composer needs concrete world positions. Bird-eye start /
+                end refs are a mix of explicit ``[x, y, z]`` tuples (pin-
+                anywhere, stored FP), prim paths (``/World/<spawn>``,
+                POI prims), or already-resolved tuples (seat lookup).
+                """
+                if isinstance(ref, tuple):
+                    return (float(ref[0]), float(ref[1]), float(ref[2]))
+                if isinstance(ref, (list,)) and len(ref) >= 3:
+                    return (float(ref[0]), float(ref[1]), float(ref[2]))
+                if isinstance(ref, str):
+                    try:
+                        import omni.usd
+                        from .scripts.navmesh_shortest_path import resolve_position
+
+                        stage = omni.usd.get_context().get_stage()
+                        if stage is None:
+                            return None
+                        gf = resolve_position(stage, ref, use_ground=False)
+                        return (float(gf[0]), float(gf[1]), float(gf[2]))
+                    except Exception as exc:
+                        print(f"[navmesh_route] bird_eye_route: resolve ref '{ref}' failed: {exc}")
+                        return None
+                return None
+
             def _on_bird_eye_route_request(evt):
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
 
@@ -1163,32 +1215,19 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 except Exception:
                     pass
 
-                # Bird-eye pin anywhere: the directions request may carry an
-                # OSM polyline (entrance → outside-navmesh pin). Push it to
-                # the projector here — NOT on pin placement — so the dashed
-                # OSM leg only appears once the user commits to directions.
-                osm_coords = payload.get("osmCoords")
-                if isinstance(osm_coords, list) and osm_coords:
-                    try:
-                        parsed = []
-                        for p in osm_coords:
-                            if isinstance(p, dict):
-                                parsed.append((float(p.get("x")), float(p.get("y")), float(p.get("z"))))
-                            elif isinstance(p, (list, tuple)) and len(p) >= 3:
-                                parsed.append((float(p[0]), float(p[1]), float(p[2])))
-                        if parsed:
-                            self._bird_eye_route.set_osm_segment(parsed)
-                    except Exception as e:
-                        print(f"[navmesh_route] bird_eye_route: osmCoords parse failed: {e}")
-                else:
-                    # No OSM leg on this request → wipe any stale one. Keeps
-                    # the overlay in sync with the current pin session.
-                    try:
-                        self._bird_eye_route.clear_osm_segment()
-                    except Exception:
-                        pass
+                # Any prior bird-eye route in the engine is from a
+                # pre-composer world and the engine's periodic recalc
+                # can still dispatch stale `navmeshRouteWaypoints` for
+                # ``bird_eye``. Stop it so the projector is driven
+                # solely by the composed result below.
+                try:
+                    self._svc.stop_route("bird_eye")
+                except Exception:
+                    pass
 
                 start_ref = _resolve_bird_eye_start(payload)
+                start_world = _resolve_bird_eye_world(start_ref)
+
                 end_pos = _parse_vec3(payload, ["endPos"])
                 end_sp = payload.get("endSpawnPoint")
                 end_seat = payload.get("endSeatNumber")
@@ -1215,21 +1254,141 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 else:
                     end_ref = "/World/PlayerCharacter"
 
-                via_points = None
+                end_world = _resolve_bird_eye_world(end_ref)
+
+                print(
+                    f"[birdeye_dbg] request: start_ref={start_ref!r} end_ref={end_ref!r} "
+                    f"start_world={start_world!r} end_world={end_world!r} "
+                    f"useWaypoints={use_waypoints}"
+                )
+
+                if start_world is None or end_world is None:
+                    print("[birdeye_dbg] aborting: start_world or end_world is None")
+                    try:
+                        self._bird_eye_route.clear_route()
+                        self._bird_eye_route.clear_osm_segment()
+                        self._bird_eye_route.clear_route_endpoints()
+                    except Exception:
+                        pass
+                    return
+
+                # Waypoint corridor mode (seat routing with `useWaypoints`)
+                # is a different algorithm (multi-leg corridor ring) that
+                # the composer does not model. Keep the legacy route-engine
+                # path for this one case — it already works, and the
+                # corridor plan's leg quality is important for seat UX.
                 if use_waypoints:
                     via_points = _compute_bird_eye_waypoints(start_ref, end_ref, payload)
+                    # Single navmesh leg, no OSM segment.
+                    try:
+                        self._bird_eye_route.clear_osm_segment()
+                    except Exception:
+                        pass
+                    # The route engine will push its own polyline via
+                    # ``_on_bird_eye_waypoints`` below. Seed the endpoint
+                    # anchors from the requested start/end so the first
+                    # frame already has correct bubble positions even
+                    # before the engine finishes a round trip.
+                    try:
+                        self._bird_eye_route.set_route_endpoints(start_world, end_world)
+                    except Exception:
+                        pass
+                    self._svc.set_route_for_id(
+                        "bird_eye",
+                        start_ref,
+                        end_ref,
+                        draw_path=False,
+                        auto_move=False,
+                        enable_periodic_recalc=True,
+                        start_use_ground=True,
+                        face_direction=False,
+                        via_points=via_points if via_points else None,
+                    )
+                    return
 
-                self._svc.set_route_for_id(
-                    "bird_eye",
-                    start_ref,
-                    end_ref,
-                    draw_path=False,
-                    auto_move=False,
-                    enable_periodic_recalc=True,
-                    start_use_ground=True,
-                    face_direction=False,
-                    via_points=via_points if via_points else None,
+                # Unified composer path: same-island → single navmesh leg,
+                # cross-OSM → OSM leg(s), cross-island → navmesh + OSM +
+                # navmesh. The projector accepts a single polyline per
+                # channel, so we concatenate any multi-leg results.
+                composer = getattr(self, "_route_composer", None)
+                if composer is None:
+                    print("[navmesh_route] bird_eye_route: composer unavailable")
+                    try:
+                        self._bird_eye_route.clear_route()
+                        self._bird_eye_route.clear_osm_segment()
+                        self._bird_eye_route.clear_route_endpoints()
+                    except Exception:
+                        pass
+                    return
+
+                composed = composer.compose(start_world, end_world)
+                if composed is None or not composed.polyline:
+                    print(
+                        f"[birdeye_dbg] composer returned no route "
+                        f"(composed={composed is not None})"
+                    )
+                    try:
+                        self._bird_eye_route.clear_route()
+                        self._bird_eye_route.clear_osm_segment()
+                        self._bird_eye_route.clear_route_endpoints()
+                    except Exception:
+                        pass
+                    return
+
+                nm_pts = composed.navmesh_points
+                osm_pts = composed.osm_points
+                print(
+                    f"[birdeye_dbg] composed ok: legs={len(composed.legs)} "
+                    f"polyline={len(composed.polyline)} "
+                    f"nm_pts={len(nm_pts)} osm_pts={len(osm_pts)} "
+                    f"start_island={composed.start_island} end_island={composed.end_island}"
                 )
+
+                try:
+                    if nm_pts:
+                        self._bird_eye_route.on_route_computed(nm_pts)
+                    else:
+                        self._bird_eye_route.clear_route()
+                    if osm_pts:
+                        self._bird_eye_route.set_osm_segment(osm_pts)
+                    else:
+                        self._bird_eye_route.clear_osm_segment()
+                    # Endpoint bubbles — the overlay otherwise picks
+                    # ``navmesh_points[0]`` as the "start" anchor, which
+                    # is the bridge vertex (shared between legs) rather
+                    # than the user's actual start position for
+                    # OSM→NavMesh and cross-island routes. Pass the
+                    # composed polyline's first / last vertex explicitly
+                    # so the flag + map-pin bubbles sit on the true
+                    # endpoints regardless of leg ordering.
+                    poly = composed.polyline
+                    if poly and len(poly) >= 2:
+                        self._bird_eye_route.set_route_endpoints(poly[0], poly[-1])
+                    else:
+                        self._bird_eye_route.clear_route_endpoints()
+                except Exception as exc:
+                    print(f"[navmesh_route] bird_eye_route: projector push failed: {exc}")
+
+                # Route measurement so the POI directions panel can show
+                # distance / ETA. We dispatch against ``poi_nav`` (not
+                # ``bird_eye``) because that is the route id the web
+                # panel listens to; the preview and the eventually-
+                # started route share the same destination so the values
+                # carry over verbatim.
+                try:
+                    from younite.messaging_core_extension.message_utils import (
+                        dispatch_to_events2 as _d2e,
+                    )
+                    _d2e("navmeshRouteMeasure", {
+                        "routeId": "poi_nav",
+                        "success": True,
+                        "distanceMetersBase": composed.distance_meters,
+                        "estimatedTimeSecondsBase": composed.estimated_time_seconds,
+                        "distanceMetersActual": composed.distance_meters,
+                        "estimatedTimeSecondsActual": composed.estimated_time_seconds,
+                    })
+                except Exception:
+                    pass
 
             def _compute_bird_eye_waypoints(start_ref, end_ref, payload):
                 """Compute corridor waypoints for bird's-eye route."""
@@ -1270,14 +1429,19 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 self._svc.stop_route("bird_eye")
                 self._bird_eye_route.clear_route()
                 # Bird-eye pin anywhere cleanup — any dismiss / route-wipe
-                # from the web should also drop the pin marker and OSM
-                # preview, otherwise they'd linger as the user pans around.
+                # from the web should also drop the pin marker, OSM
+                # preview, and endpoint anchors, otherwise they'd linger
+                # as the user pans around.
                 try:
                     self._bird_eye_route.clear_pin_marker()
                 except Exception:
                     pass
                 try:
                     self._bird_eye_route.clear_osm_segment()
+                except Exception:
+                    pass
+                try:
+                    self._bird_eye_route.clear_route_endpoints()
                 except Exception:
                     pass
 
@@ -1388,6 +1552,16 @@ class NavMeshRouteExtension(omni.ext.IExt):
             )
 
             set_first_person_navmesh_prepare(None)
+        except Exception:
+            pass
+        try:
+            from .services.kit_services.route_composer import (
+                set_route_composer,
+                set_route_service,
+            )
+
+            set_route_composer(None)
+            set_route_service(None)
         except Exception:
             pass
         try:

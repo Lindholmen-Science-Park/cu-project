@@ -106,14 +106,23 @@ const BirdEyeRouteOverlay: React.FC = () => {
         const navPoly = hasNav ? navMapped.map((p) => `${p.x},${p.y}`).join(' ') : '';
         const osmPoly = hasOsm ? osmMapped.map((p) => `${p.x},${p.y}`).join(' ') : '';
 
-        // Endpoint bubbles straddle both segments — start = player end
-        // (first nav point if we have one, else first osm point), end =
-        // pinned destination (last osm point if OSM present, else last
-        // nav point). This keeps the bubbles anchored to the user's
-        // actual start and final destination regardless of which leg(s)
-        // are present.
-        const first = hasAnyPoly ? (hasNav ? navMapped[0] : osmMapped[0]) : null;
-        const last = hasAnyPoly ? (hasOsm ? osmMapped[osmMapped.length - 1] : navMapped[navMapped.length - 1]) : null;
+        // Endpoint bubbles anchor to the composed polyline's true
+        // first/last vertex. Kit ships those explicitly as
+        // ``startMarker`` / ``endMarker`` so we pin the correct
+        // endpoints regardless of leg order — picking from the
+        // separate nav/osm arrays misplaces the start bubble on
+        // OSM→NavMesh and cross-island routes (``navMapped[0]`` is
+        // the bridge handover point, not the user's actual start).
+        // Fall back to the leg-arrays heuristic if Kit is an older
+        // version that did not yet ship the markers.
+        const startExplicit = data.startMarker ? mapPt(data.startMarker.sx, data.startMarker.sy) : null;
+        const endExplicit = data.endMarker ? mapPt(data.endMarker.sx, data.endMarker.sy) : null;
+        const first = hasAnyPoly
+            ? startExplicit ?? (hasNav ? navMapped[0] : osmMapped[0])
+            : null;
+        const last = hasAnyPoly
+            ? endExplicit ?? (hasOsm ? osmMapped[osmMapped.length - 1] : navMapped[navMapped.length - 1])
+            : null;
 
         // Pin-only mode: no polyline (pin sheet is open, Get directions
         // not clicked yet). Render a single flag bubble at the projected

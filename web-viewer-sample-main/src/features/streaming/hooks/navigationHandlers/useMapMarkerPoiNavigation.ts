@@ -14,18 +14,16 @@ export type MapMarkerSheetData = {
      */
     isAdHocPin?: boolean;
     worldPos?: { x: number; y: number; z: number };
-    /** False when the pin landed outside the navmesh (OSM-bridge mode). */
+    /**
+     * False when the pin landed outside the navmesh. Only used by the
+     * pin sheet to gate the teleport button — outside pins can still
+     * be navigated to (the Kit-side `RouteComposer` composes a
+     * NavMesh+OSM path), but teleporting would drop the player in
+     * dead geometry with no navmesh to move on.
+     */
     isInsideNavmesh?: boolean;
     /** Internal magnet name (`nav_waypoint_A`, `PlayerSpawnPoint_Foyer`…); empty when no magnet snapped. */
     magnetName?: string;
-    /**
-     * OSM polyline from the nearest arena entrance waypoint to the pin.
-     * Present only when `isInsideNavmesh === false`; drives the outside
-     * leg of the multi-segment bird-eye route overlay.
-     */
-    osmCoords?: Array<{ x: number; y: number; z: number }>;
-    /** Name of the arena entrance waypoint the OSM leg connects to. */
-    entranceName?: string;
 };
 
 export function useMapMarkerPoiNavigation() {

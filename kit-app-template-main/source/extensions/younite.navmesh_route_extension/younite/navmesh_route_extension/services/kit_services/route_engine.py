@@ -81,9 +81,31 @@ class RouteConfig:
     # logging only. Returns None if the mode cache isn't wired up.
     get_navmesh_mode: Optional[Callable[[], Optional[str]]] = None
 
+    # ── Preset polyline (non-NavMesh source) ────────────────────────────
+    # When ``preset_polyline`` is set, the engine treats the route as
+    # pre-computed and skips NavMesh pathfinding entirely. Used by the
+    # bird-eye directions composer to publish hybrid NavMesh+OSM routes
+    # through the exact same pipeline (dispatch_waypoints, draw_path,
+    # lightweight arrival detection) as NavMesh-only routes so the web
+    # UI and auto-mover behaviour stay identical.
+    #
+    # ``preset_segment_speeds`` is a per-segment speed multiplier list
+    # of length ``len(polyline) - 1``; the auto-mover uses it to speed
+    # up OSM legs relative to NavMesh legs. ``preset_distance_meters``
+    # and ``preset_estimated_time_seconds`` feed the web "distance /
+    # ETA" badge via ``navmeshRouteMeasure``.
+    preset_polyline: Optional[List[Tuple[float, float, float]]] = None
+    preset_segment_speeds: Optional[List[float]] = None
+    preset_distance_meters: Optional[float] = None
+    preset_estimated_time_seconds: Optional[float] = None
+
     def __post_init__(self):
         if self.via_points is None:
             self.via_points = []
+
+    @property
+    def has_preset(self) -> bool:
+        return bool(self.preset_polyline) and len(self.preset_polyline) >= 2
 
 
 class RouteInstance:
@@ -111,6 +133,11 @@ class RouteInstance:
         self._dirty = True
         self._auto_move_active = False
         self._last_path_points: List[Tuple[float, float, float]] = []
+        # Per-segment speed multipliers for the last dispatched path. Only
+        # populated for preset routes (composer output); NavMesh-only routes
+        # leave this empty so the auto-mover falls back to a single
+        # constant speed.
+        self._last_segment_speeds: List[float] = []
         self._last_start_pos: Optional[Tuple[float, float, float]] = None
         self._last_end_pos: Optional[Tuple[float, float, float]] = None
         self._initial_task = None
@@ -492,6 +519,56 @@ class RouteInstance:
         return True, all_points, None
 
     def _compute_and_optionally_draw(self) -> Tuple[bool, List[Tuple[float, float, float]], Optional[str], Optional[RouteMeasure]]:
+        # Non-preset paths never ship segment speeds; clear here so an
+        # older preset lingering on the instance doesn't leak into a new
+        # NavMesh-only recalc (e.g. if the caller swaps modes mid-life).
+        if not self._cfg.has_preset:
+            self._last_segment_speeds = []
+        # Preset fast-path. The composer (or any other caller) has handed
+        # us a pre-built polyline plus measure — skip NavMesh query, just
+        # draw and forward. Keeps the dispatch_waypoints/measure/arrival
+        # pipeline identical for callers regardless of how the path was
+        # produced.
+        if self._cfg.has_preset:
+            points = [
+                (float(p[0]), float(p[1]), float(p[2]))
+                for p in (self._cfg.preset_polyline or [])
+            ]
+            if self._cfg.draw_path and points:
+                from pxr import Gf
+                pts_gf = [Gf.Vec3f(float(p[0]), float(p[1]), float(p[2])) for p in points]
+                ok, draw_err = draw_path_curve(
+                    pts_gf,
+                    path_prim=self._cfg.path_prim,
+                    curve_width=self._cfg.curve_width,
+                )
+                if not ok:
+                    print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] Draw failed: {draw_err}")
+
+            measure: Optional[RouteMeasure] = None
+            if self._cfg.preset_distance_meters is not None:
+                dist_m = float(self._cfg.preset_distance_meters)
+                time_s = float(self._cfg.preset_estimated_time_seconds or 0.0)
+                measure = RouteMeasure(
+                    distance_meters_base=dist_m,
+                    estimated_time_seconds_base=time_s,
+                    distance_meters_actual=dist_m,
+                    estimated_time_seconds_actual=time_s,
+                )
+
+            self._last_path_points = points
+            # Speeds are copied out so the service layer can attach them to
+            # the outgoing navmeshRouteWaypoints payload. Length is
+            # validated in the service (must match ``len(points) - 1``).
+            self._last_segment_speeds = list(self._cfg.preset_segment_speeds or [])
+            # Refresh position cache from the live stage refs (typically
+            # /World/PlayerCharacter + end-of-polyline tuple) so
+            # ``_emit_lightweight_measure`` tracks actual player motion
+            # rather than the static polyline start.
+            self._cache_positions()
+            self._dirty = False
+            return True, points, None, measure
+
         cam_costs = self._get_camera_area_costs() or {}
         snd_costs = self._get_sound_area_costs() or {}
         all_costs: Dict[str, float] = {}
@@ -714,15 +791,18 @@ class RouteInstance:
 
     async def _initial_calc(self) -> None:
         try:
-            from .navmesh_bake_utils import wait_for_navmesh_ready
+            # Preset routes (composer output) don't query NavMesh at all,
+            # so skip the bake wait — the polyline is already authored.
+            if not self._cfg.has_preset:
+                from .navmesh_bake_utils import wait_for_navmesh_ready
 
-            # If the mode cache already has a handle for this route, skip the
-            # blocking wait entirely — the cached mesh is valid even if a
-            # concurrent orchestrator rebake is in flight for the "active"
-            # NavMesh; routing continues on the existing cached meshes.
-            if self._resolve_navmesh_override() is None:
-                if not await wait_for_navmesh_ready(log_prefix=f"NAVMESH_ROUTE:{self._cfg.route_id}"):
-                    print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] Timeout waiting for navmesh bake; attempting anyway...")
+                # If the mode cache already has a handle for this route, skip the
+                # blocking wait entirely — the cached mesh is valid even if a
+                # concurrent orchestrator rebake is in flight for the "active"
+                # NavMesh; routing continues on the existing cached meshes.
+                if self._resolve_navmesh_override() is None:
+                    if not await wait_for_navmesh_ready(log_prefix=f"NAVMESH_ROUTE:{self._cfg.route_id}"):
+                        print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] Timeout waiting for navmesh bake; attempting anyway...")
             if self._cfg.route_id == "player":
                 g = self._next_player_calc_gen()
                 await self._do_player_compute_for_gen(g)

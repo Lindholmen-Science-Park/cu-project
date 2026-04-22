@@ -331,6 +331,11 @@
   outline-offset: 2px;
 }
 
+.map-marker-directions__swap:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
 .map-marker-directions__start-btn {
   display: flex;
   align-self: stretch;

@@ -30,25 +30,17 @@ export type MapMarkerDirectionsPreview =
     }
     | {
         /**
-         * Ad-hoc "pin anywhere" destination from the bird-eye click-anywhere
-         * flow. `worldPos` is the snapped coordinate (magnet target inside
-         * the navmesh, or the raw click outside). When
-         * `isInsideNavmesh === false` the `osmCoords` polyline renders as
-         * the outside leg of the multi-segment bird-eye route overlay.
+         * Ad-hoc "pin anywhere" destination from the bird-eye click-
+         * anywhere flow. `worldPos` is the snapped coordinate (magnet
+         * target inside the navmesh, or the nearest OSM node outside).
+         * Route composition (NavMesh-only / OSM-bridged / cross-island)
+         * is handled entirely by the Kit-side `RouteComposer`, so the
+         * web side only needs the destination position.
          */
         kind: 'pin';
         routeKey: string;
         displayLabel: string;
         worldPos: { x: number; y: number; z: number };
-        isInsideNavmesh: boolean;
-        osmCoords: Array<{ x: number; y: number; z: number }> | null;
-        /**
-         * Arena entrance waypoint name (`nav_waypoint_entrance_*`) the OSM
-         * leg connects to. Passed through to `mapMarkerDirectionsStart` as
-         * `startSpawnPoint` so FP-enter lands at the entrance before the
-         * OSM auto-move kicks in (Phase 3c). `null` for inside-navmesh pins.
-         */
-        entranceName: string | null;
     };
 
 /**
@@ -220,27 +212,25 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
     }, [activePoiRouteId, movingToPoiId, markRouteCalculating]);
 
     /**
-     * Activate a NavMesh (or OSM-bridged) route to an ad-hoc bird-eye pin —
-     * the click-anywhere counterpart of `forceActivatePoiRoute`. Shares the
-     * `poi_nav` routeId so play/pause + directions panel plumbing works
-     * identically; the key differences are:
+     * Activate a route to an ad-hoc bird-eye pin — the click-anywhere
+     * counterpart of `forceActivatePoiRoute`. Shares the `poi_nav`
+     * routeId so play/pause + directions panel plumbing works identically.
      *
-     * * destination is a world position (`endPos`) instead of a prim path;
-     * * outside-navmesh pins skip the direct `navmeshRouteCalculate` and
-     *   rely on the OSM overlay from the sheet payload + Phase 3 auto-move.
+     * The destination is a world position; Kit's `RouteComposer`
+     * computes a walkable polyline (NavMesh-only, OSM-bridged, or
+     * cross-island NavMesh↔OSM↔NavMesh) and feeds the bird-eye
+     * projector + the auto-mover cache.
      *
-     * See `bird_eye_pin_service.py` (Kit) for the pin payload contract.
+     * See `bird_eye_pin_service.py` (Kit) for the pin sheet contract
+     * and `route_composer.py` for the routing cases it handles.
      */
     const forceActivatePinRoute = useCallback(
         (args: {
             id: string;
             title: string;
             worldPos: { x: number; y: number; z: number };
-            isInsideNavmesh: boolean;
-            osmCoords: Array<{ x: number; y: number; z: number }> | null;
-            entranceName?: string | null;
         }) => {
-            const { id: key, title, worldPos, isInsideNavmesh, osmCoords, entranceName } = args;
+            const { id: key, title, worldPos } = args;
             if (movingToPoiId) {
                 try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
                 setMovingToPoiId(null);
@@ -259,39 +249,14 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
                 routeKey: key,
                 displayLabel: title,
                 worldPos,
-                isInsideNavmesh,
-                osmCoords,
-                entranceName: entranceName ?? null,
             });
-            if (isInsideNavmesh) {
-                try {
-                    sendMessage('birdEyeRouteRequest', {
-                        startPos: null,
-                        endPos: [worldPos.x, worldPos.y, worldPos.z],
-                    });
-                } catch {
-                    /* ignore */
-                }
-            } else if (osmCoords && osmCoords.length > 0) {
-                // Outside-navmesh: the OSM path's first point is the entrance
-                // waypoint (BirdEyePinService `_osm_plan` starts the OSM leg
-                // from the entrance). Ask Kit to compute the navmesh leg from
-                // the player to that entrance AND push the OSM polyline into
-                // the projector's secondary channel so BirdEyeRouteOverlay
-                // renders both segments as the preview. The OSM leg is
-                // deferred until this moment (not drawn on pin placement);
-                // the Kit extension owns the `osmCoords → set_osm_segment`
-                // wiring inside `_on_bird_eye_route_request`.
-                const ent = osmCoords[0];
-                try {
-                    sendMessage('birdEyeRouteRequest', {
-                        startPos: null,
-                        endPos: [ent.x, ent.y, ent.z],
-                        osmCoords,
-                    });
-                } catch {
-                    /* ignore */
-                }
+            try {
+                sendMessage('birdEyeRouteRequest', {
+                    startPos: null,
+                    endPos: [worldPos.x, worldPos.y, worldPos.z],
+                });
+            } catch {
+                /* ignore */
             }
         },
         [activePoiRouteId, movingToPoiId, markRouteCalculating],
@@ -323,8 +288,31 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
         }
         if (!routeKey || (!primPath && !endPos)) return;
 
-        // endPos takes precedence (swapped map-marker case where the destination
-        // is a world position, not a USD prim).
+        // Directions-panel flows (mapMarker source) run through the
+        // Kit-side route engine via ``set_route_with_preset`` — the
+        // composed polyline + per-segment speeds are cached in a
+        // RouteInstance and the auto-mover already has the waypoints
+        // from the initial dispatch. Play is just a state flip:
+        // ``navigationStateSet { autoMove: true }`` reactivates the
+        // auto-mover from its cached waypoints (see
+        // ``auto_mover.on_navigation_state`` resume branch). No
+        // recompute, no second round-trip — matches the seat_nav
+        // Play path.
+        if (poiRouteSource === 'mapMarker') {
+            try {
+                sendMessage('navigationStateSet', {
+                    movementMode: 'pointClick',
+                    autoMove: true,
+                    routeId: 'poi_nav',
+                });
+            } catch { /* ignore */ }
+            setMovingToPoiId(routeKey);
+            return;
+        }
+
+        // Search-source routes (restroom widget) are pure navmesh and
+        // rely on `navmeshRouteCalculate` for the periodic recalc —
+        // the route engine owns the polyline there.
         const calcPayload: Record<string, unknown> = {
             routeId: 'poi_nav',
             startpointPath: '/World/PlayerCharacter',
@@ -349,15 +337,33 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
         try { sendMessage('navmeshRouteCalculate', calcPayload); } catch {}
         setMovingToPoiId(routeKey);
         try { sendMessage('navigationStateSet', navStatePayload); } catch {}
-    }, [activePoiRouteId, mapMarkerDirectionsPreview]);
+    }, [activePoiRouteId, mapMarkerDirectionsPreview, poiRouteSource]);
 
     const handlePoiMoveStop = useCallback(() => {
         if (!movingToPoiId) return;
         const primPath = lastPoiPrimPathRef.current;
         const endPos = lastPoiEndPosRef.current;
+
+        // Directions-panel flows: Pause is purely a state flip.
+        // ``navigationStateSet { autoMove: false }`` tells the auto-
+        // mover to stop; the Kit-side RouteInstance stays alive so
+        // the next Play can re-activate from its cached waypoints
+        // without re-composing. The route polyline (spheres + web
+        // overlay) stays visible so the user can see where they were
+        // heading.
+        if (poiRouteSource === 'mapMarker') {
+            try {
+                sendMessage('navigationStateSet', {
+                    movementMode: 'pointClick',
+                    autoMove: false,
+                    routeId: 'poi_nav',
+                });
+            } catch { /* ignore */ }
+            setMovingToPoiId(null);
+            return;
+        }
+
         try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
-        // Re-draw the static route to whatever the active destination is
-        // (world position takes precedence over prim path).
         const calcPayload: Record<string, unknown> | null =
             endPos
                 ? {
@@ -383,7 +389,7 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
         }
         try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false, routeId: 'player', endPos: null, endpointPath: null }); } catch {}
         setMovingToPoiId(null);
-    }, [movingToPoiId]);
+    }, [movingToPoiId, poiRouteSource]);
 
     const handleRestroomWidgetClose = useCallback(() => {
         clearPoiRouteState();
@@ -436,11 +442,25 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
                 primPath?: string | null;
                 endPos?: [number, number, number] | null;
                 displayLabel?: string | null;
+                /**
+                 * Route source. Directions-panel flows (POI / seat / pin)
+                 * must pass ``'mapMarker'`` so Play / Pause toggles the
+                 * shared RouteInstance's auto-move flag via
+                 * ``navigationStateSet`` instead of re-invoking
+                 * ``navmeshRouteCalculate`` (which would recompute a
+                 * pure-NavMesh path and fail for OSM-bridged or cross-
+                 * island routes). Defaults to the current source
+                 * (no change).
+                 */
+                source?: PoiRouteSource | null;
             },
         ) => {
             setActivePoiRouteId(routeKey);
             lastPoiPrimPathRef.current = target.primPath ?? null;
             lastPoiEndPosRef.current = target.endPos ?? null;
+            if (target.source !== undefined && target.source !== null) {
+                setPoiRouteSource(target.source);
+            }
             // Allow callers to override the destination label. The pill
             // (poiRouteDisplayLabel state) and the arrival overlay
             // (lastPoiDisplayNameRef) must stay in sync — they always

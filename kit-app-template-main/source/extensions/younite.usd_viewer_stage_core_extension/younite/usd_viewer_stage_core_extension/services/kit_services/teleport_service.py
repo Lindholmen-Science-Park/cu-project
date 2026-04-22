@@ -145,6 +145,28 @@ class TeleportService:
                 camera_rotate_op = camera_xform.AddRotateXYZOp()
             camera_rotate_op.Set(Gf.Vec3d(0.0, 0.0, 0.0))
 
+        # Sync PlayerInputController to the camera we just wrote. The
+        # controller stores ``_yaw`` / ``_pitch`` internally and writes
+        # ``rot_op.Set(pitch, yaw, 0)`` on every frame that has mouse
+        # / touch deltas, ignoring whatever we just authored on the
+        # prim. Without this sync, the first user swipe after a spawn
+        # teleport snaps the camera to ``stale_yaw + dx`` (the leftover
+        # yaw from the previous FP session) instead of the expected
+        # ``0 + dx``, producing the visible "jump to different
+        # direction on first click" after a bird-eye → teleport-here
+        # flow.
+        try:
+            from younite.messaging_core_extension.message_utils import (
+                dispatch_to_events2,
+            )
+
+            dispatch_to_events2(
+                "younite.player.immediateViewAngles",
+                {"yaw": 0.0, "pitch": 0.0},
+            )
+        except Exception:
+            pass
+
         if self._movement_controller_reset_callback:
             try:
                 self._movement_controller_reset_callback()
@@ -183,7 +205,28 @@ class TeleportService:
         z: float,
         *,
         camera_local_yaw_deg: Optional[float] = None,
+        world_body_yaw_deg: Optional[float] = None,
     ) -> bool:
+        """Teleport the player (and optionally orient them).
+
+        Args:
+            camera_local_yaw_deg: If provided, set the first-person
+                camera's *local* yaw to this value. Useful when the
+                player body should stay put and only the camera should
+                rotate.
+            world_body_yaw_deg: If provided, rotate the player body to
+                face this world-space yaw (degrees, Kit convention:
+                +Z is 0°, +X is 90°) *and* zero out the camera's local
+                yaw so the view axis equals the body axis. This is the
+                right mode for "face along a path after teleport"
+                because the body rotation accumulates with the camera's
+                local rotation — setting camera local alone (without
+                touching body yaw) means the final world yaw is
+                ``body_yaw + camera_local_yaw``, and every spawn point
+                has a different body yaw. When both arguments are
+                provided, ``world_body_yaw_deg`` wins (it assigns body
+                and camera together for a deterministic view).
+        """
         try:
             import omni.usd as _omni_usd
 
@@ -215,7 +258,46 @@ class TeleportService:
                 except Exception:
                     pass
 
-            if camera_local_yaw_deg is not None:
+            # Resolve effective yaw. ``world_body_yaw_deg`` takes
+            # precedence because it guarantees a deterministic view
+            # axis regardless of the previous spawn rotation.
+            if world_body_yaw_deg is not None:
+                try:
+                    stage = _omni_usd.get_context().get_stage()
+                    if stage:
+                        # Player body yaw = target world yaw.
+                        player_rot = (
+                            player_xform.GetRotateXYZOp()
+                            or player_xform.AddRotateXYZOp()
+                        )
+                        player_rot.Set(Gf.Vec3d(0.0, float(world_body_yaw_deg), 0.0))
+
+                        # Zero the camera's local rotation so world yaw
+                        # equals body yaw. Without this, the camera's
+                        # leftover local yaw from the last FP session
+                        # would stack on top and offset the view.
+                        cam_path = f"{player_path}/first_person_camera"
+                        cam_prim = stage.GetPrimAtPath(cam_path)
+                        if cam_prim and cam_prim.IsValid():
+                            cam_xf = UsdGeom.Xformable(cam_prim)
+                            cam_rot = cam_xf.GetRotateXYZOp() or cam_xf.AddRotateXYZOp()
+                            cam_rot.Set(Gf.Vec3d(0.0, 0.0, 0.0))
+                    # Sync the input controller: its internal ``_yaw``
+                    # drives the per-frame camera-local rotation, so we
+                    # must reset it to 0 too or the next frame will
+                    # stomp the zero we just wrote.
+                    try:
+                        from younite.messaging_core_extension.message_utils import dispatch_to_events2
+
+                        dispatch_to_events2(
+                            "younite.player.immediateViewAngles",
+                            {"yaw": 0.0, "pitch": 0.0},
+                        )
+                    except Exception:
+                        pass
+                except Exception:
+                    pass
+            elif camera_local_yaw_deg is not None:
                 try:
                     stage = _omni_usd.get_context().get_stage()
                     if stage:

@@ -1,0 +1,300 @@
+---
+description: RouteComposer — unified A-to-B walkable route planner spanning NavMesh islands and the OSM city graph; produces a ComposedRoute with flat polyline + per-segment speed multipliers; used by the directions-panel flow, bird-eye preview, and future A-to-B navigation features (search POI, seat, exit)
+globs:
+  - "**/route_composer*"
+  - "**/route_composer/**"
+  - "**/feature_commands_service*"
+  - "**/feature_commands_service/**"
+  - "**/navmesh_route_extension/extension*"
+alwaysApply: false
+---
+
+# RouteComposer
+
+Unified A → B walkable route planner. Given two world positions, produces a single `ComposedRoute` covering any combination of NavMesh "islands" and the OSM city graph — same-island NavMesh, NavMesh → OSM, OSM → NavMesh, OSM → OSM, or cross-island NavMesh → OSM → NavMesh.
+
+Replaces the case-by-case branching previously duplicated across `MapMarkerDirectionsHandler._run`, the old OSM auto-bridge, and `extension._on_bird_eye_route_request`. One composer → one polyline → one dispatch path.
+
+**Home**: `kit-app-template-main/source/extensions/younite.navmesh_route_extension/younite/navmesh_route_extension/services/kit_services/route_composer/`
+
+The module was refactored from a monolithic `route_composer.py` into a Python package for readability. All public names (`RouteComposer`, `ComposedLeg`, `ComposedRoute`, `get_route_composer`, `set_route_composer`, `set_route_service`, and the tunable constants) are re-exported from `__init__.py` so callers keep `from ...kit_services.route_composer import RouteComposer`.
+
+| Submodule | Role |
+|---|---|
+| `composer.py` | `RouteComposer` class + private leg helpers (`_same_navmesh`, `_navmesh_to_osm`, `_osm_to_navmesh`, `_osm_to_osm`, `_cross_navmesh`, `_finalize`) |
+| `types.py` | `ComposedLeg` / `ComposedRoute` dataclasses and their convenience properties |
+| `geometry.py` | Shared math helpers (`_nearest_navmesh_point`, `_is_segment_on_navmesh`, `_dedupe_close`, `_candidate_bridges`, …) |
+| `registry.py` | Process-wide singleton: `get_route_composer()` / `set_route_composer()` / `set_route_service()` |
+| `__init__.py` | Re-exports the public API |
+
+---
+
+## Why
+
+Goteverse is moving from a single-arena model (Scandinavium) to a multi-destination digital twin (Scandinavium, Art Museum, …). Navigation primitives must work A → B regardless of whether A and B are:
+
+- on the same NavMesh (arena interior)
+- on different NavMeshes ("cross-island" trips)
+- outside any NavMesh (city streets — OSM graph only)
+- mixed (NavMesh ↔ OSM boundary traversal)
+
+Before the composer, every caller branched on these cases itself and the OSM bridge had two separate implementations (one for the bird-eye preview, one for the auto-mover). Adding a new destination meant touching both. The composer centralises the branching behind `compose(start_world, end_world) → ComposedRoute | None`.
+
+---
+
+## Data types
+
+```python
+@dataclass
+class ComposedLeg:
+    kind: str             # "navmesh" or "osm"
+    island: Optional[str] # e.g. "scandinavium"; None for OSM legs
+    points: List[Vec3]    # >= 2 world-space points
+
+@dataclass
+class ComposedRoute:
+    legs: List[ComposedLeg]
+    polyline: List[Vec3]        # flat stitched polyline (shared boundaries deduped)
+    segment_speeds: List[float] # per-segment speed multiplier; len == len(polyline) - 1
+    start_island: Optional[str]
+    end_island: Optional[str]
+```
+
+**Convenience properties** (computed on read):
+
+| Property | Purpose |
+|---|---|
+| `has_navmesh` / `has_osm` | Predicates for quick branching |
+| `navmesh_points` / `osm_points` | All NavMesh / OSM points concatenated — feeds the two `BirdEyeRouteProjector` channels |
+| `distance_cm` / `distance_meters` | Sum of XZ segment lengths — used for `navmeshRouteMeasure` |
+| `estimated_time_seconds` | Honours `segment_speeds` and `DEFAULT_WALK_SPEED_M_PER_S` |
+
+Cross-island routes currently concatenate all NavMesh legs into a single `navmesh_points` list (projector renders it as one polyline). Acceptable for now because only Scandinavium ships today; when a second NavMesh goes live and cross-island preview needs two visually distinct NavMesh segments, upgrade the projector to accept a list of legs.
+
+---
+
+## Public API
+
+```python
+composer = RouteComposer(mode_cache=<NavMeshModeCache | None>)
+route = composer.compose(start_world, end_world)
+if route is not None:
+    polyline = route.polyline
+    speeds   = route.segment_speeds
+    dist_m   = route.distance_meters
+    nm_pts   = route.navmesh_points
+    osm_pts  = route.osm_points
+```
+
+`compose()` returns `None` whenever any required leg fails (NavMesh unreachable, OSM graph unavailable, no entrance in scope). Callers must handle the `None` case — the composer never partially succeeds.
+
+### Cross-extension singleton
+
+`FeatureCommandsService`'s directions handlers (in `younite.usd_viewer_stage_core_extension`) and the navmesh route extension itself must share the same composer instance so mode-cache state stays consistent. The navmesh route extension sets the singleton on startup:
+
+```python
+# extension.py on_startup
+from .services.kit_services.route_composer import (
+    RouteComposer, set_route_composer, set_route_service,
+)
+self._route_composer = RouteComposer(mode_cache=self._navmesh_mode_cache)
+set_route_composer(self._route_composer)
+set_route_service(self._navmesh_route_service)  # lets callers install preset routes
+```
+
+Consumers grab it through `get_route_composer()`. A fallback (no mode cache) is constructed lazily if startup has not registered one yet — harmless for single-mode deployments.
+
+---
+
+## Algorithm
+
+```
+compose(start, end)
+   │
+   ├─ start_island = _identify_island(start)     # navmesh closest-point + entrance name lookup
+   ├─ end_island   = _identify_island(end)
+   │
+   ├── both same island        → _same_navmesh    (single NavMesh leg)
+   ├── cross-island            → _cross_navmesh   (NavMesh → OSM → NavMesh)
+   ├── inside start, outside   → _navmesh_to_osm  (NavMesh leg to entrance + OSM leg)
+   ├── outside start, inside   → _osm_to_navmesh  (OSM leg to entrance + NavMesh leg)
+   └── both outside            → _osm_to_osm      (single OSM leg)
+```
+
+### Island identification
+
+`_identify_island(pos)` runs the NavMesh containment test via `query_closest_point` and the 50 cm XZ tolerance. If walkable, the nearest entrance waypoint's island prefix determines the island. Entrance naming:
+
+- **Modern**: `nav_waypoint_entrance_<island>_<idx>` — e.g. `nav_waypoint_entrance_artmuseum_01`
+- **Legacy**: `nav_waypoint_entrance_<idx>` — maps to `DEFAULT_ISLAND = "scandinavium"` so existing entrances keep working without renaming a single prim.
+
+If walkable but no entrance exists at all, falls back to `DEFAULT_ISLAND`.
+
+### Entrance selection
+
+For NavMesh ↔ OSM transitions the composer picks the entrance **closest to the outside point**, not the inside one. This keeps the OSM leg tidy — no awkward detour around the arena shell. Cross-island uses the closest entrance to each endpoint in its respective island.
+
+### NavMesh leg
+
+`_navmesh_leg(start, end)` wraps `navmesh_shortest_path.calculate_path_points` with:
+
+- `start_use_ground=False` (we already have validated Y from the composer inputs)
+- `apply_navmesh_validated_straighten=True` — same quality as player / seat / exit routes
+- `navmesh_override=<active cached mesh>` — respects the current mode (walking / wheelchair)
+
+Returns `None` on any failure — the composer aborts the whole route (no partial fallback).
+
+### OSM leg
+
+`_osm_leg(start, end)` lazily loads `OsmGraphService`, converts world → local frame via `/World/OSM_Roads` translate offset, runs Dijkstra, and converts back. Single shared graph instance across calls.
+
+### Stitching
+
+`_finalize()` concatenates leg polylines dropping shared boundary vertices, and builds a parallel `segment_speeds` array with `OSM_SEGMENT_SPEED = 5.0` for OSM segments and `NAVMESH_SEGMENT_SPEED = 1.0` for NavMesh. If lengths desync (empty / one-point legs) the speeds array is dropped and the auto-mover defaults to `1.0`.
+
+---
+
+## Callers
+
+### Directions-panel commit (`MapMarkerDirectionsHandler._run`)
+
+Used when the user presses "Start Navigation" on the map-marker directions panel (POI or ad-hoc pin, forward or swap). The handler (in `feature_commands_service/map_marker_directions.py`) composes the route **before** the FP teleport so it can set the initial body yaw from the polyline, then installs the composed polyline as a preset on the existing `RouteEngine` via `NavMeshRouteService.set_route_with_preset` — no separate cache, no separate dispatch path, no duplicate sphere drawing:
+
+```python
+# directions_utils.compose_route() — wraps get_route_composer().compose()
+composed = compose_route(start_world, end_world)
+if composed is None or len(composed.polyline) < 2:
+    self._svc.dispatch_view_transition_ready("firstPerson", False, "no route")
+    return
+
+# Clear any stale orchestrator state, then install the preset on the
+# existing RouteEngine. Same engine that "find my seat" uses, so
+# play/pause, turn-by-turn and arrival handling all come for free.
+preset_route(
+    route_id="poi_nav",
+    polyline=composed.polyline,
+    segment_speeds=composed.segment_speeds,
+    distance_meters=composed.distance_meters,
+    estimated_time_seconds=composed.estimated_time_seconds,
+)
+```
+
+`preset_route()` (in `directions_utils.py`) resolves `NavMeshRouteService` from the composer registry and calls `set_route_with_preset(route_id, polyline, segment_speeds, distance, time)`. The engine then:
+
+- dispatches `navmeshRouteWaypoints` with the polyline and `segmentSpeeds`
+- draws the in-world sphere trail
+- dispatches `navmeshRouteMeasure` for the directions panel pill
+- drives `navigationStateSet` and the auto-mover's time-budget walking
+
+Play / Pause flow through the standard `navigationStateSet { routeId, autoMove }` event — same as seat and POI navigation. The old `osmAutoMoveSet` event and `_osm_active_polyline` cache were removed in the unification refactor.
+
+### Bird-eye preview (`extension._on_bird_eye_route_request`)
+
+Used whenever the web asks for a dashed preview polyline on the bird-eye overlay — POI, seat, pin, stored FP, or any combination. After stopping any prior bird_eye route in the engine and resolving start/end world positions:
+
+```python
+composed = composer.compose(start_world, end_world)
+if composed is None:
+    projector.clear_route()
+    projector.clear_osm_segment()
+    return
+
+nm_pts  = composed.navmesh_points
+osm_pts = composed.osm_points
+if nm_pts:  projector.on_route_computed(nm_pts)
+else:       projector.clear_route()
+if osm_pts: projector.set_osm_segment(osm_pts)
+else:       projector.clear_osm_segment()
+
+dispatch_to_events2("navmeshRouteMeasure", { ... composed.distance_meters ... })
+```
+
+The dispatched `navmeshRouteMeasure` targets `routeId: "poi_nav"` (not `bird_eye`) because that is the route id the web directions-panel pill listens to.
+
+**Special case — `useWaypoints=True`** (seat corridor routing): the composer does not model the corridor ring plan. This flow keeps the legacy route-engine path so seat UX quality is preserved.
+
+---
+
+## Tunables (all in `route_composer/composer.py`)
+
+| Constant | Value | Purpose |
+|---|---|---|
+| `NAVMESH_TOLERANCE_CM` | 50.0 | XZ tolerance for "is this position on a NavMesh?" — mirrors `BirdEyePinService.INSIDE_TOLERANCE_CM` |
+| `OSM_SEGMENT_SPEED` | 5.0 | Per-segment speed multiplier for OSM crossings (≈15 m/s on top of the ~3 m/s base) |
+| `NAVMESH_SEGMENT_SPEED` | 1.0 | Per-segment speed multiplier for NavMesh segments (base speed) |
+| `DEFAULT_WALK_SPEED_M_PER_S` | 1.3 | Base walking speed for the ETA estimate; matches `route_measure_service.DEFAULT_WALK_SPEED_M_PER_S` |
+| `DEFAULT_ISLAND` | `"scandinavium"` | Legacy fallback for entrance waypoints without an island prefix |
+| `_ENTRANCE_PREFIX` | `"nav_waypoint_entrance_"` | Entrance prim name prefix |
+
+---
+
+## Failure modes
+
+All return `None` from `compose()` and the caller handles it:
+
+| Failure | Cause |
+|---|---|
+| NavMesh leg failed | `calculate_path_points` returned `success=False` (endpoint off-mesh, query disconnected) |
+| OSM graph unavailable | `OsmGraphService.load()` failed or the graph is not yet loaded |
+| No OSM path | `shortest_path()` returned empty / zero-distance (endpoints disconnected in the graph) |
+| No entrance in scope | `_scan_entrances()` returned empty for the required island |
+
+Callers either dispatch a visible error (`navmeshRouteError`, `birdEyePinError`) or just lift the view-transition overlay and let the user try again.
+
+---
+
+## Adding a new A → B navigation feature
+
+Pattern for any future "walk from A to B" flow (search POI, seat selector from bird-eye, exit routing, …):
+
+```python
+composer = get_route_composer()
+composed = composer.compose(start_world, end_world)
+if composed is None:
+    # handle failure
+    return
+
+# Auto-mover dispatch — works for any route shape, no branching needed.
+dispatch_to_events2("navmeshRouteWaypoints", {
+    "routeId": my_route_id,
+    "success": True,
+    "points": [list(p) for p in composed.polyline],
+    "segmentSpeeds": composed.segment_speeds,
+})
+
+# Optional bird-eye preview — same data, split into channels.
+projector.on_route_computed(composed.navmesh_points)
+projector.set_osm_segment(composed.osm_points)
+
+# Optional distance / ETA for a panel pill.
+dispatch_to_events2("navmeshRouteMeasure", {
+    "routeId": my_route_id, "success": True,
+    "distanceMetersBase":         composed.distance_meters,
+    "estimatedTimeSecondsBase":   composed.estimated_time_seconds,
+    "distanceMetersActual":       composed.distance_meters,
+    "estimatedTimeSecondsActual": composed.estimated_time_seconds,
+})
+```
+
+No per-feature branching on "is this on-mesh / off-mesh / cross-island"; the composer handled it.
+
+---
+
+## Known limitations / future work
+
+- **Cross-island preview on the overlay** — both NavMesh legs currently concatenate into `navmesh_points`; the projector will render them as one polyline (no visible gap for the OSM leg between two NavMeshes). Acceptable for now because production is single-island. Upgrade the projector to accept a list of NavMesh legs when a second arena goes live.
+- **Waypoint corridor routing** — `extension._on_bird_eye_route_request` keeps the legacy route-engine path for `useWaypoints=True`. The composer does not model the corridor ring plan (multi-leg via-points, turn densification). Fold it in when the seat UX needs composer-sourced preview mileage.
+- **NavMesh leg quality** — only single-mesh validated straightening. If a future cross-island route produces a visibly zigzag NavMesh leg, extend `_navmesh_leg` to also apply Laplacian smoothing.
+- **OSM graph selection** — one graph (Gothenburg) shared across calls. If new cities are added, expand `OsmGraphService` to select the relevant graph per island pair.
+- **Failure recovery** — any failed leg aborts the whole route. A fallback policy (e.g. "if the NavMesh leg to the entrance fails, try the next-nearest entrance") could be added once the multi-island dataset exposes which entrances actually reach which parts of an island.
+
+---
+
+## Related
+
+- Bird-eye pin anywhere (the main consumer today): `.cursor/rules/topics/bird-eye-pin-anywhere.mdc`
+- NavMesh path refinement (validated straightening, smoothing): `.cursor/rules/topics/navmesh-path-refinement.mdc`
+- Dual-mode NavMesh cache (walking vs wheelchair): `.cursor/rules/topics/navmesh-dual-mode.mdc`
+- OSM city navigation (graph, Dijkstra, offset convention): `.cursor/rules/topics/osm-navigation.mdc`
+- Waypoint routing (corridor graph, `plan_route`): `.cursor/rules/topics/waypoint-routing.mdc`
+- Route measurement (distance / ETA contract): `.cursor/rules/topics/route-measurement.mdc`
