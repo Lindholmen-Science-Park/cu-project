@@ -236,9 +236,19 @@ The basename must match the video filename (sans extension). `interactions.json`
 
 Explicit `iconConfig.captionsUrl` (used by spatialSound / video360 plumbing — see `topics/spatial-audio.mdc` and `topics/360-video.mdc`) still wins, so a Kit-side payload can override the convention if needed.
 
-Native HTML5 `<track kind="subtitles">` drives rendering — `::cue` styling lives in `VideoBookPlayer.css` (`--vbook-cue-font-size`). The `<track>` element is **re-keyed** on locale change so the browser reloads the new VTT, and a `useEffect` re-applies `TextTrack.mode = 'showing' | 'hidden'` to preserve the user's CC on/off choice across that remount (otherwise the track resets to `'disabled'`).
+Native HTML5 `<track kind="subtitles">` loads the VTT for cue timing, but **on-screen** copy is drawn in a custom strip (`VideoBookPlayer.css`, `.vbp-caption-line`) so Lexend and the chip frame match design; native `::cue` styling is not used. The `<track>` element is **re-keyed** on locale change so the browser reloads the new VTT, and a `useEffect` re-applies `TextTrack.mode = 'showing' | 'hidden'` to preserve the user's CC on/off choice across that remount (otherwise the track resets to `'disabled'`).
 
 The `nucleus/videos/captions/` subtree is allow-listed in `.gitignore` (the rest of `nucleus/videos/` is excluded), so lightweight VTT sidecars travel with the repo while the heavy MP4s stay on the Nucleus server.
+
+#### Caption size (Figma; shared with 360° and spatial sound)
+
+Videobook, 360° video, and spatial-sound players share the same **three** caption size steps, driven by `captionSizeIndex` in `VideoBookSettingsContext` (slider in `VideoBookSettingsPanel`, step table in `web-viewer-sample-main/src/features/cu/videobook/videoBookSettings.ts` as `CAPTION_SIZE_STEPS`). Each overlay sets `data-caption-size={captionSizeIndex}` on its caption container; CSS scales `.vbp-caption-line` / `.v360-caption-line` / `.ssp-caption-line` accordingly.
+
+- **Small** (index 0) — 14px, line-height 130%, Lexend, weight 400, letter-spacing 0
+- **Default** (index 1) — 18px, line-height 130%
+- **Large** (index 2) — 30px, line-height 120%
+
+See `react-contexts.mdc` for where `VideoBookSettingsProvider` sits in the tree. `topics/360-video.mdc` and `topics/spatial-audio.mdc` point at the same tokens for their overlays.
 
 ## Key files
 

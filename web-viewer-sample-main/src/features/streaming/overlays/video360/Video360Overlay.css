@@ -286,20 +286,20 @@
     font-weight: 400;
     font-size: 18px;
     line-height: 130%;
+    letter-spacing: 0;
     text-align: center;
     border-radius: 6px;
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
 }
 
-/* Caption font-size steps — kept in sync with `CAPTION_SIZE_STEPS` in
-   `videoBookSettings.ts`. The settings panel writes `captionSizeIndex` to context;
-   the overlay forwards it as `data-caption-size`, and these selectors scale the line. */
+/* Same caption tokens as videobook / spatial (see `videoBookSettings.ts`). */
 .v360-captions[data-caption-size="0"] .v360-caption-line {
-    font-size: 15px;
+    font-size: 14px;
 }
 
 .v360-captions[data-caption-size="2"] .v360-caption-line {
-    font-size: 23px;
+    font-size: 30px;
+    line-height: 120%;
 }
 
 /* Bottom controls — auto-hide chrome that fades in with `--visible`. */
@@ -458,7 +458,6 @@
     }
 
     .v360-caption-line {
-        font-size: 14px;
         padding: 4px 10px;
     }
 

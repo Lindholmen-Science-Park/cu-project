@@ -5,11 +5,13 @@ globs: web-viewer-sample-main/src/features/**/*.tsx,web-viewer-sample-main/src/f
 
 # React Context Architecture
 
-All shared web-side state lives in **8 domain-specific React Contexts** under
+All shared web-side state lives in **9 domain-specific React Contexts** under
 `web-viewer-sample-main/src/features/streaming/contexts/`. Six broad-domain
-contexts cover most of the app; two narrow per-overlay contexts
-(`SpatialSoundContext`, `Video360Context`) own overlay-specific state
-(entry, open flag, per-session onboarding).
+contexts cover most of the app; three narrow feature contexts
+(`SpatialSoundContext`, `Video360Context`, `VideoBookSettingsContext`) hold
+overlay-specific or session media preferences (the first two: entry, open flag,
+per-session onboarding; `VideoBookSettingsContext`: shared videobook / 360 /
+spatial caption size and related controls).
 
 ## Provider Hierarchy
 
@@ -25,6 +27,8 @@ StreamProvider              → stream connection, loading phases
                               hasOnboarded (per session)
           Video360Provider  → 360° video overlay entry, isOpen,
                               hasOnboarded (per session)
+          VideoBookSettingsProvider → session media prefs: caption size index,
+                              mute, CC, autoplay, playback speed (see below)
             ChatProvider    → conversation store, AI chat, interaction actions
               AppUIProvider → isViewer, onboarding, scenes, viewport,
                               seat ceremony
@@ -80,7 +84,7 @@ Each context file in `contexts/` exports three things:
 
 Barrel file: `contexts/index.ts` re-exports everything.
 
-## The 8 Contexts
+## The 9 Contexts
 
 ### `StreamContext` — connection lifecycle
 - `streamReady`, `sceneLoading`, `loadingText`, `loadingPhase`
@@ -155,6 +159,18 @@ See `spatial-audio.mdc` for the full pipeline.
 
 See `360-video.mdc` for the full pipeline.
 
+### `VideoBookSettingsContext` — session media preferences (web streaming tree)
+- `captionSizeIndex` (0/1/2) — small / default / large caption typography; used by
+  `VideoBookSettingsPanel` and by `data-caption-size` on caption strips in
+  `VideoBookPlayer`, `Video360Overlay`, and `SpatialSoundOverlay` (shared Figma
+  tokens: `video-playback.mdc` § Caption size).
+- `autoplayEnabled`, `muted`, `captionsOn`, `playbackSpeedIndex` — same session
+  lifetime as the caption index; videobook player and settings panel read/write
+  these. 360° / spatial use caption size (and where applicable CC) from here.
+- File: `contexts/VideoBookSettingsContext.tsx` — `useVideoBookSettings()`. Provider
+  is mounted in `StreamOnlyWindow.tsx` between `Video360Provider` and
+  `ChatProvider` so `ChatContext` and all underlays can consume it.
+
 ### `AppUIContext` — app-level & seat ceremony
 - `isViewer`, `onboardingVisible`, `handleOnboardingDone`
 - `invertTouchLook`, `handleInvertTouchLookToggle`
@@ -166,7 +182,7 @@ See `360-video.mdc` for the full pipeline.
 
 ## Adding New State
 
-1. **Identify the domain** — which of the 8 contexts does it belong to?
+1. **Identify the domain** — which of the 9 contexts does it belong to?
 2. **Add to the hook** — e.g. add a `useState` to `useEnvironmentHandlers`.
    The context type updates automatically (`ReturnType<typeof hook>`).
 3. **Consume** — any component calls `useEnvironment()` and sees the new field.
@@ -195,7 +211,7 @@ Kit interaction actions that call into it).
 ## Kit → React Event Bridge
 
 `useCustomEventHandler` in `StreamOnlyWindowInner` wires Kit events to context
-setters. It receives setters from all 6 contexts and maps incoming event types
+setters. It receives setters from the context hooks it wires and maps incoming event types
 to state updates. When adding a new Kit event:
 
 1. Add a setter to the appropriate hook (e.g. `useControlHandlers`)

@@ -140,6 +140,7 @@ Keep all four locales in sync — every key referenced by the synthesised entrie
 - `captionsUrl` flows through the `video360.open` payload → `Video360Entry.captionsUrl` → `useVideoSphere.load(url, captionsUrl?)`.
 - The hook fetches and parses in parallel with the video metadata wait. The rAF tick updates `activeCueText` via `findActiveCue` (shared with spatial sound — same `parseVtt.ts`).
 - CC button states: no VTT → disabled, VTT + on → active, VTT + off → outline.
+- **Caption size** — same Figma steps and `VideoBookSettingsContext.captionSizeIndex` as the videobook: `data-caption-size` on `.v360-captions` in `Video360Overlay.tsx` (typography: `Video360Overlay.css` / `.v360-caption-line`). See `video-playback.mdc` § Caption size.
 
 Translated captions: per-locale subfolder convention (e.g. `nucleus/videos/captions/en/1_horseshow_entre.vtt`), resolved at expansion time. The `captionsUrl` plumbing is already locale-agnostic.
 
@@ -244,7 +245,7 @@ See "Authoring a new 360° video" above. No code changes.
 Add `sessionStorage.getItem/setItem` in `Video360Context`'s `useState` initialiser and `markOnboarded`. Don't route through `worldStateSync`.
 
 ### Render captions in a different position
-`.v360-captions` in `Video360Overlay.css`. Short-viewport media query already overrides for landscape phones — mirror any size changes there.
+Use `.v360-captions` in `Video360Overlay.css` for position and `bottom` / `--with-controls` offsets. The short-viewport media query tweaks padding and spacing only; **font sizes** follow the same caption tokens as the videobook in all viewports (see `video-playback.mdc` § Caption size).
 
 ### Non-equirect projection (cubemap, fisheye, etc.)
 Replace the `SphereGeometry` + `MeshBasicMaterial` block in `useVideoSphere.mount()`. `VideoTexture` itself is projection-agnostic. Cubemap source → `THREE.CubeTexture` + skybox material + custom UVs for the strip/tile layout.

@@ -336,24 +336,23 @@
     background: rgba(0, 0, 0, 0.72);
     color: #fff;
     font-family: Lexend, sans-serif;
-    font-weight: 500;
+    font-weight: 400;
     font-size: 18px;
     line-height: 130%;
-    letter-spacing: 0.01em;
+    letter-spacing: 0;
     text-align: center;
     border-radius: 6px;
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
 }
 
-/* Caption font-size driven by `data-caption-size` (0 = small, 1 = default,
-   2 = large) — bound to `captionSizeIndex` from `VideoBookSettingsContext` so
-   the slider in the shared settings panel applies here too. */
+/* Same caption tokens as videobook / 360° (see `videoBookSettings.ts`). */
 .ssp-captions[data-caption-size="0"] .ssp-caption-line {
-    font-size: 15px;
+    font-size: 14px;
 }
 
 .ssp-captions[data-caption-size="2"] .ssp-caption-line {
-    font-size: 23px;
+    font-size: 30px;
+    line-height: 120%;
 }
 
 /* Focus rings live in `MediaPlayerControls.css` (.mpc-btn:focus-visible). */
@@ -494,7 +493,6 @@
     }
 
     .ssp-caption-line {
-        font-size: 14px;
         padding: 4px 10px;
     }
 
@@ -505,13 +503,5 @@
 
     .ssp-captions--with-controls {
         bottom: 140px;
-    }
-
-    .ssp-captions[data-caption-size="0"] .ssp-caption-line {
-        font-size: 12px;
-    }
-
-    .ssp-captions[data-caption-size="2"] .ssp-caption-line {
-        font-size: 17px;
     }
 }
