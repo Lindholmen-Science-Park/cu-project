@@ -410,6 +410,9 @@
     "captions": "Sous-titres",
     "showCaptions": "Afficher les sous-titres",
     "hideCaptions": "Masquer les sous-titres",
+    "mute": "Couper le son",
+    "unmute": "Activer le son",
+    "openSettings": "Ouvrir les paramètres audio",
     "onboarding": {
       "title": "Comment ça marche ?",
       "description": "Vous pouvez faire pivoter et/ou cliquer-glisser sur votre écran (haut/bas et gauche/droite) pour profiter du spectacle en vue 360°.",
@@ -423,6 +426,9 @@
     "captions": "Sous-titres",
     "showCaptions": "Afficher les sous-titres",
     "hideCaptions": "Masquer les sous-titres",
+    "mute": "Couper le son",
+    "unmute": "Activer le son",
+    "openSettings": "Ouvrir les paramètres vidéo",
     "onboarding": {
       "title": "Comment ça marche ?",
       "description": "Vous pouvez faire pivoter votre appareil ou cliquer-glisser sur votre écran (haut/bas et gauche/droite) pour regarder autour de vous dans la vidéo 360°.",

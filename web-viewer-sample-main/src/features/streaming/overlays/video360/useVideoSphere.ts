@@ -130,6 +130,28 @@ export function useVideoSphere() {
         v.currentTime = Math.max(0, Math.min(t, v.duration || t));
     }, []);
 
+    /**
+     * Mirror the volume preference (`VideoBookSettingsContext.muted`) onto the hidden
+     * `<video>` element. Safe to call before `mount()` / `load()` — the next
+     * `ensureVideo()` call uses whatever was last written.
+     */
+    const setMuted = useCallback((next: boolean) => {
+        const v = ensureVideo();
+        v.muted = next;
+    }, [ensureVideo]);
+
+    /**
+     * Apply a `playbackRate` to the hidden `<video>` element. Also updates
+     * `defaultPlaybackRate` so the user's preference survives any browser-side reset
+     * (e.g. media-session interruptions on mobile).
+     */
+    const setPlaybackRate = useCallback((rate: number) => {
+        if (!Number.isFinite(rate) || rate <= 0) return;
+        const v = ensureVideo();
+        v.playbackRate = rate;
+        v.defaultPlaybackRate = rate;
+    }, [ensureVideo]);
+
     const setRotation = useCallback((yawDeg: number, pitchDeg: number) => {
         yawRef.current = yawDeg;
         pitchRef.current = Math.max(-89, Math.min(89, pitchDeg));
@@ -262,6 +284,8 @@ export function useVideoSphere() {
         play,
         pause,
         seek,
+        setMuted,
+        setPlaybackRate,
         setRotation,
         addRotation,
         isPlaying,

@@ -24,7 +24,9 @@
     to   { opacity: 1; }
 }
 
-/* Top bar — close button. Matches ssp-top-bar. */
+/* Top bar — close + settings buttons. Matches the videobook player's auto-hide
+   behaviour: in onboarding phase always visible; in player phase fades in/out with
+   the rest of the chrome via the `--visible` modifier. */
 .v360-top-bar {
     position: fixed;
     top: 0;
@@ -36,6 +38,12 @@
     justify-content: flex-end;
     padding: max(48px, env(safe-area-inset-top, 0px)) var(--page-edge-right, 16px) 0 var(--page-edge-left, 16px);
     pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.v360-top-bar--visible {
+    opacity: 1;
 }
 
 .v360-top-bar-right {
@@ -46,10 +54,18 @@
     pointer-events: auto;
 }
 
+.v360-top-bar:not(.v360-top-bar--visible) .v360-top-bar-right {
+    pointer-events: none;
+}
+
 .v360-close-btn {
     width: 48px;
     height: 48px;
 }
+
+/* Settings button now provided by `MediaSettingsButton` (`.mpc-btn--settings`).
+   The shared base styles ship 48×48 white circle with a Dark-Purple sliders glyph
+   identical to the videobook player's settings chip. */
 
 /* Transient intro title overlay — sits above the playing sphere, then
    fades out via the `--hidden` modifier. Pointer-events disabled so the
@@ -237,7 +253,9 @@
 }
 
 /* Captions — sits above the bottom controls, pointer-events disabled so
-   the drag-to-look gesture passes through to the sphere canvas. */
+   the drag-to-look gesture passes through to the sphere canvas. The
+   `--with-controls` modifier lifts the strip above the controls when the
+   user is interacting (matches the videobook caption behaviour). */
 .v360-captions {
     position: absolute;
     left: 50%;
@@ -252,15 +270,20 @@
     padding: 0 16px;
     pointer-events: none;
     z-index: 2;
+    transition: bottom 0.3s ease;
+}
+
+.v360-captions--with-controls {
+    bottom: 200px;
 }
 
 .v360-caption-line {
     display: inline-block;
-    padding: 6px 12px;
+    padding: 8px 12px;
     background: rgba(0, 0, 0, 0.72);
     color: #fff;
     font-family: Lexend, sans-serif;
-    font-weight: 500;
+    font-weight: 400;
     font-size: 18px;
     line-height: 130%;
     text-align: center;
@@ -268,7 +291,18 @@
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
 }
 
-/* Bottom controls — same skeleton as ssp-controls. */
+/* Caption font-size steps — kept in sync with `CAPTION_SIZE_STEPS` in
+   `videoBookSettings.ts`. The settings panel writes `captionSizeIndex` to context;
+   the overlay forwards it as `data-caption-size`, and these selectors scale the line. */
+.v360-captions[data-caption-size="0"] .v360-caption-line {
+    font-size: 15px;
+}
+
+.v360-captions[data-caption-size="2"] .v360-caption-line {
+    font-size: 23px;
+}
+
+/* Bottom controls — auto-hide chrome that fades in with `--visible`. */
 .v360-controls {
     position: fixed;
     bottom: 0;
@@ -280,6 +314,13 @@
     align-items: center;
     padding: 0 var(--page-edge-right, 16px) max(24px, env(safe-area-inset-bottom, 24px)) var(--page-edge-left, 16px);
     background: linear-gradient(0deg, rgba(0, 0, 0, 0.7) 0%, transparent 100%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+}
+
+.v360-controls--visible {
+    opacity: 1;
     pointer-events: auto;
 }
 
@@ -370,73 +411,18 @@
     max-width: min(420px, var(--page-max-width-gutter, 100%));
 }
 
-.v360-transport .v360-ctrl-btn--cc {
+/* Mute on the left, CC on the right — bracketing the central play button. The
+   visual styling of every transport button itself comes from `MediaPlayerControls`
+   (`.mpc-btn--*`); we only pin them in absolute positions here so the play button
+   stays optically centred. */
+.v360-transport .mpc-btn--mute {
+    position: absolute;
+    left: 0;
+}
+
+.v360-transport .mpc-btn--cc {
     position: absolute;
     right: 0;
-}
-
-.v360-ctrl-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: none;
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-    transition: background 0.15s ease, transform 0.1s ease, border-color 0.15s ease;
-    padding: 0;
-}
-
-.v360-ctrl-btn:active {
-    transform: scale(0.9);
-}
-
-.v360-ctrl-btn--lg {
-    width: 64px;
-    height: 64px;
-    border-radius: 50%;
-    background: #fff;
-    color: var(--Dark-Purple, #351a84);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-}
-
-.v360-ctrl-btn--lg:hover {
-    background: #f0f0f0;
-}
-
-.v360-ctrl-btn--cc {
-    width: 40px;
-    height: 40px;
-    border-radius: 80px;
-    background: transparent;
-    border: 1px solid rgba(255, 255, 255, 0.5);
-}
-
-.v360-ctrl-btn--cc img {
-    filter: brightness(0) invert(1);
-}
-
-.v360-ctrl-btn--cc:hover {
-    border-color: rgba(255, 255, 255, 0.8);
-}
-
-.v360-ctrl-btn--cc.v360-ctrl-btn--active {
-    background: rgba(220, 255, 125, 0.18);
-    border-color: #DCFF7D;
-}
-
-.v360-ctrl-btn--cc.v360-ctrl-btn--active img {
-    filter: none;
-}
-
-.v360-ctrl-btn--cc.v360-ctrl-btn--disabled {
-    opacity: 0.35;
-    cursor: default;
-    pointer-events: none;
-}
-
-.v360-ctrl-btn:focus-visible {
-    outline: 2px solid #DCFF7D;
-    outline-offset: 2px;
 }
 
 /* Responsive — landscape / short viewports. */
@@ -447,16 +433,6 @@
 
     .v360-controls {
         padding-bottom: 12px;
-    }
-
-    .v360-ctrl-btn--lg {
-        width: 52px;
-        height: 52px;
-    }
-
-    .v360-ctrl-btn--cc {
-        width: 36px;
-        height: 36px;
     }
 
     .v360-onboarding-card {
@@ -489,5 +465,9 @@
     .v360-captions {
         bottom: 12px;
         gap: 2px;
+    }
+
+    .v360-captions--with-controls {
+        bottom: 140px;
     }
 }

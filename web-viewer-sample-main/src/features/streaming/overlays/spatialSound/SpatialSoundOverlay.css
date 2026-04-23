@@ -15,7 +15,10 @@
     to   { opacity: 1; }
 }
 
-/* Top bar */
+/* Top bar — fades in/out with the rest of the chrome via the `--visible` modifier.
+   Matches the videobook + 360° overlay so all three immersive surfaces share the
+   same auto-hide rhythm. Stays mounted (not unmounted) so the close + settings
+   buttons can re-appear instantly when the user taps. */
 .ssp-top-bar {
     position: fixed;
     top: 0;
@@ -27,6 +30,12 @@
     justify-content: flex-end;
     padding: max(48px, env(safe-area-inset-top, 0px)) var(--page-edge-right, 16px) 0 var(--page-edge-left, 16px);
     pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.18s ease;
+}
+
+.ssp-top-bar--visible {
+    opacity: 1;
 }
 
 .ssp-top-bar-right {
@@ -37,10 +46,20 @@
     pointer-events: auto;
 }
 
+/* While the top bar is faded out, its descendants must not intercept clicks
+   (the overlay tap should reach the visualization to wake the chrome). */
+.ssp-top-bar:not(.ssp-top-bar--visible) .ssp-top-bar-right {
+    pointer-events: none;
+}
+
 .ssp-close-btn {
     width: 48px;
     height: 48px;
 }
+
+/* Settings button now provided by `MediaSettingsButton` (`.mpc-btn--settings`).
+   Same 48×48 white circle / Dark-Purple sliders glyph used by the videobook +
+   360° overlays — defined once in `MediaPlayerControls.css`. */
 
 /* Header text area */
 .ssp-header {
@@ -156,7 +175,8 @@
     user-select: none;
 }
 
-/* Bottom controls */
+/* Bottom controls — fade in/out with the chrome. `pointer-events` flips so the
+   visualization underneath can receive the wake-tap when the controls are hidden. */
 .ssp-controls {
     position: fixed;
     bottom: 0;
@@ -168,6 +188,13 @@
     align-items: center;
     padding: 0 var(--page-edge-right, 16px) max(24px, env(safe-area-inset-bottom, 24px)) var(--page-edge-left, 16px);
     background: linear-gradient(0deg, rgba(0, 0, 0, 0.7) 0%, transparent 100%);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.18s ease;
+}
+
+.ssp-controls--visible {
+    opacity: 1;
     pointer-events: auto;
 }
 
@@ -251,7 +278,8 @@
     letter-spacing: 0.02em;
 }
 
-/* Transport buttons — play centered, CC pinned right */
+/* Transport buttons — play centered, mute pinned left, CC pinned right.
+   Same three-button layout the videobook + 360° overlay use. */
 .ssp-transport {
     position: relative;
     display: flex;
@@ -261,73 +289,23 @@
     max-width: min(420px, var(--page-max-width-gutter, 100%));
 }
 
-.ssp-transport .ssp-ctrl-btn--cc {
+/* Mute / Play / CC visual styling all comes from `MediaPlayerControls`
+   (`.mpc-btn--*`). Here we only pin mute on the left and CC on the right so the
+   centred play button reads optically centred. */
+.ssp-transport .mpc-btn--mute {
+    position: absolute;
+    left: 0;
+}
+
+.ssp-transport .mpc-btn--cc {
     position: absolute;
     right: 0;
 }
 
-.ssp-ctrl-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: none;
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-    transition: background 0.15s ease, transform 0.1s ease, border-color 0.15s ease;
-    padding: 0;
-}
-
-.ssp-ctrl-btn:active {
-    transform: scale(0.9);
-}
-
-.ssp-ctrl-btn--lg {
-    width: 64px;
-    height: 64px;
-    border-radius: 50%;
-    background: #fff;
-    color: var(--Dark-Purple, #351a84);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-}
-
-.ssp-ctrl-btn--lg:hover {
-    background: #f0f0f0;
-}
-
-.ssp-ctrl-btn--cc {
-    width: 40px;
-    height: 40px;
-    border-radius: 80px;
-    background: transparent;
-    border: 1px solid rgba(255, 255, 255, 0.5);
-}
-
-.ssp-ctrl-btn--cc img {
-    filter: brightness(0) invert(1);
-}
-
-.ssp-ctrl-btn--cc:hover {
-    border-color: rgba(255, 255, 255, 0.8);
-}
-
-.ssp-ctrl-btn--cc.ssp-ctrl-btn--active {
-    background: rgba(220, 255, 125, 0.18);
-    border-color: #DCFF7D;
-}
-
-.ssp-ctrl-btn--cc.ssp-ctrl-btn--active img {
-    filter: none;
-}
-
-.ssp-ctrl-btn--cc.ssp-ctrl-btn--disabled {
-    opacity: 0.35;
-    cursor: default;
-    pointer-events: none;
-}
-
 /* Captions readout — sits below the rings, above the bottom controls.
    Pointer-events disabled so the drag-to-look gesture on the visualization
-   passes straight through. */
+   passes straight through. `bottom` animates so captions can lift to clear
+   the chrome when the user wakes the controls (matches the videobook + 360°). */
 .ssp-captions {
     position: absolute;
     left: 50%;
@@ -342,6 +320,14 @@
     padding: 0 16px;
     pointer-events: none;
     z-index: 2;
+    transition: bottom 0.18s ease;
+}
+
+/* When the bottom controls are visible, lift captions above them so the seek
+   bar / time / transport row don't cover the cue. Tuned to roughly match the
+   chrome height (≈ 180px including safe-area padding on common mobile UAs). */
+.ssp-captions--with-controls {
+    bottom: 200px;
 }
 
 .ssp-caption-line {
@@ -359,11 +345,18 @@
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
 }
 
-/* Focus-visible */
-.ssp-ctrl-btn:focus-visible {
-    outline: 2px solid #DCFF7D;
-    outline-offset: 2px;
+/* Caption font-size driven by `data-caption-size` (0 = small, 1 = default,
+   2 = large) — bound to `captionSizeIndex` from `VideoBookSettingsContext` so
+   the slider in the shared settings panel applies here too. */
+.ssp-captions[data-caption-size="0"] .ssp-caption-line {
+    font-size: 15px;
 }
+
+.ssp-captions[data-caption-size="2"] .ssp-caption-line {
+    font-size: 23px;
+}
+
+/* Focus rings live in `MediaPlayerControls.css` (.mpc-btn:focus-visible). */
 
 /* Onboarding card */
 .ssp-onboarding-card {
@@ -475,19 +468,12 @@
         padding-bottom: 12px;
     }
 
-    .ssp-ctrl-btn--lg {
-        width: 52px;
-        height: 52px;
-    }
-
-    .ssp-ctrl-btn--cc {
-        width: 36px;
-        height: 36px;
-    }
-
     .ssp-transport {
         gap: 8px;
     }
+
+    /* Settings/play/mute/CC sizing at this breakpoint lives in
+       `MediaPlayerControls.css` so all three players shrink in lockstep. */
 
     .ssp-onboarding-card {
         padding: 24px 18px;
@@ -515,5 +501,17 @@
     .ssp-captions {
         bottom: 12px;
         gap: 2px;
+    }
+
+    .ssp-captions--with-controls {
+        bottom: 140px;
+    }
+
+    .ssp-captions[data-caption-size="0"] .ssp-caption-line {
+        font-size: 12px;
+    }
+
+    .ssp-captions[data-caption-size="2"] .ssp-caption-line {
+        font-size: 17px;
     }
 }

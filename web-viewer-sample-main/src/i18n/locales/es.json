@@ -410,6 +410,9 @@
     "captions": "Subtítulos",
     "showCaptions": "Mostrar subtítulos",
     "hideCaptions": "Ocultar subtítulos",
+    "mute": "Silenciar",
+    "unmute": "Activar sonido",
+    "openSettings": "Abrir ajustes de audio",
     "onboarding": {
       "title": "¿Cómo funciona?",
       "description": "Puedes rotar y/o hacer clic y arrastrar en tu pantalla (arriba/abajo e izquierda/derecha) para ver el espectáculo con una vista de 360°.",
@@ -423,6 +426,9 @@
     "captions": "Subtítulos",
     "showCaptions": "Mostrar subtítulos",
     "hideCaptions": "Ocultar subtítulos",
+    "mute": "Silenciar",
+    "unmute": "Activar sonido",
+    "openSettings": "Abrir ajustes de vídeo",
     "onboarding": {
       "title": "¿Cómo funciona?",
       "description": "Puedes rotar tu dispositivo o hacer clic y arrastrar en tu pantalla (arriba/abajo e izquierda/derecha) para mirar alrededor dentro del vídeo 360°.",

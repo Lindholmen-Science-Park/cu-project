@@ -63,6 +63,12 @@ export type AmbisonicPlayerApi = {
     pause: () => void;
     seek: (seconds: number) => void;
     setRotation: (yawDeg: number, pitchDeg: number) => void;
+    /**
+     * Mute / unmute the output by flipping the post-renderer gain node between 0 and 1.
+     * Bypassing the in-flight buffer source means the playhead keeps advancing — the
+     * user just hears silence — so we don't desync from the rest of the player state.
+     */
+    setMuted: (muted: boolean) => void;
     isPlaying: boolean;
     currentTime: number;
     duration: number;
@@ -110,6 +116,16 @@ export function useAmbisonicPlayer(): AmbisonicPlayerApi {
     const sourceRef = useRef<AudioBufferSourceNode | null>(null);
     const foaRef = useRef<FOARenderer | null>(null);
     const foaReadyRef = useRef(false);
+    /**
+     * Single GainNode sitting between the renderer/source and `ctx.destination`. Gives
+     * us a clean, sample-accurate mute toggle that survives reload/seek/spatial-vs-stereo
+     * branch changes — both connect their tail end to this node instead of the
+     * destination directly. Initial gain = current `mutedRef.current` value so a mute
+     * preference applied before audio actually starts is honoured the first frame the
+     * source hits the graph.
+     */
+    const gainRef = useRef<GainNode | null>(null);
+    const mutedRef = useRef(false);
     const pauseOffsetRef = useRef(0);
     const startCtxTimeRef = useRef(0);
     const isPlayingRef = useRef(false);
@@ -162,6 +178,13 @@ export function useAmbisonicPlayer(): AmbisonicPlayerApi {
         if (!ctxRef.current) {
             ctxRef.current = getSharedAudioContext();
         }
+        if (!gainRef.current) {
+            const ctx = ctxRef.current;
+            const gain = ctx.createGain();
+            gain.gain.value = mutedRef.current ? 0 : 1;
+            gain.connect(ctx.destination);
+            gainRef.current = gain;
+        }
         await unlockSharedAudioContext();
     }, []);
 
@@ -171,7 +194,10 @@ export function useAmbisonicPlayer(): AmbisonicPlayerApi {
         const Omnitone = await loadOmnitone();
         const foa = Omnitone.createFOARenderer(ctx, { ambisonicOrder: 1 });
         await foa.initialize();
-        foa.output.connect(ctx.destination);
+        // Route through the mute gain so toggling mute affects spatial playback too.
+        // `ensureContext()` always runs before `ensureFoa()` (callers await it in
+        // `load()`), so `gainRef.current` is guaranteed non-null here.
+        foa.output.connect(gainRef.current!);
         foaRef.current = foa;
         foaReadyRef.current = true;
         const yaw = rotYawRef.current * DEG_TO_RAD;
@@ -285,7 +311,8 @@ export function useAmbisonicPlayer(): AmbisonicPlayerApi {
             (src as any).channelInterpretation = 'discrete';
             src.connect(foaRef.current!.input);
         } else {
-            src.connect(ctx.destination);
+            // Stereo/mono path also goes through the mute gain (vs. straight to destination).
+            src.connect(gainRef.current ?? ctx.destination);
         }
 
         const offset = Math.min(Math.max(pauseOffsetRef.current, 0), buf.duration);
@@ -355,6 +382,18 @@ export function useAmbisonicPlayer(): AmbisonicPlayerApi {
         }
     }, [play, stopCurrentSource, stopRafLoop]);
 
+    /**
+     * Flip the mute gain. Stored in `mutedRef` so a preference applied before
+     * `ensureContext()` runs is honoured the moment the gain node is created.
+     * Uses an immediate value write rather than a ramp — captions card already
+     * gives the user instant visual feedback so we want the audio to match it.
+     */
+    const setMuted = useCallback((muted: boolean) => {
+        mutedRef.current = muted;
+        const gain = gainRef.current;
+        if (gain) gain.gain.value = muted ? 0 : 1;
+    }, []);
+
     const setRotation = useCallback((yawDeg: number, pitchDeg: number) => {
         rotYawRef.current = yawDeg;
         rotPitchRef.current = pitchDeg;
@@ -374,6 +413,11 @@ export function useAmbisonicPlayer(): AmbisonicPlayerApi {
             if (foa) {
                 try { foa.output.disconnect(); } catch { /* ignore */ }
             }
+            const gain = gainRef.current;
+            if (gain) {
+                try { gain.disconnect(); } catch { /* ignore */ }
+            }
+            gainRef.current = null;
             foaRef.current = null;
             foaReadyRef.current = false;
             bufferRef.current = null;
@@ -386,6 +430,7 @@ export function useAmbisonicPlayer(): AmbisonicPlayerApi {
         pause,
         seek,
         setRotation,
+        setMuted,
         isPlaying,
         currentTime,
         duration,

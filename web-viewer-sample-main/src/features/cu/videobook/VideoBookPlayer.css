@@ -155,14 +155,7 @@
     background: #ffffff;
 }
 
-/* Middle: same shell as CU People / Groups — white circle + sliders */
-.vbp-top-bar-right .vbp-top-people-btn.cu-icon-btn {
-    background: #ffffff;
-}
-
-.vbp-top-bar-right .vbp-top-people-btn.cu-icon-btn:hover {
-    background: #f0f0f0;
-}
+/* Middle (settings): now provided by `MediaSettingsButton`/`mpc-btn--settings`. */
 
 /* Bottom: lavender squircle + videobook glyph (hero asset) */
 .vbp-chapters-btn {
@@ -344,69 +337,8 @@
     transform: scale(0.9);
 }
 
-/* Mute toggle: matches Figma `sound-mute-player` (40×40 circle, off-white border) */
-.vbp-ctrl-btn--mute {
-    width: 40px;
-    height: 40px;
-    border-radius: 80px;
-    background: transparent;
-    border: 1px solid #f6f6f6;
-    color: #f6f6f6;
-}
-
-.vbp-ctrl-btn--mute:hover {
-    border-color: #ffffff;
-    background: rgba(255, 255, 255, 0.1);
-}
-
-.vbp-ctrl-btn--mute.vbp-ctrl-btn--active {
-    background: #ffffff;
-    border-color: #ffffff;
-    color: var(--Dark-Purple, #351a84);
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
-}
-
-.vbp-ctrl-btn--cc {
-    width: 40px;
-    height: 40px;
-    border-radius: 80px;
-    background: transparent;
-    border: 1px solid rgba(255, 255, 255, 0.5);
-    color: #ffffff;
-}
-
-/**
- * Closed-caption glyph rendered as a CSS mask so the chip colour follows the button's
- * `color` (`currentColor`). The asset is a single path that draws the chip outline +
- * `CC` cutouts; whatever sits behind the mask shows through the cutouts (the button bg
- * in our case), so a Dark-Purple mask on a white button reads as "purple chip with
- * white CC inside" — matching the Figma active state without touching the SVG file.
- */
-.vbp-cc-icon {
-    display: inline-block;
-    width: 20px;
-    height: 20px;
-    background-color: currentColor;
-    -webkit-mask: url('../../cu/figma-export-icons/ClosedCaptioning.svg') center / contain no-repeat;
-    mask: url('../../cu/figma-export-icons/ClosedCaptioning.svg') center / contain no-repeat;
-}
-
-.vbp-ctrl-btn--cc:hover {
-    border-color: rgba(255, 255, 255, 0.8);
-}
-
-.vbp-ctrl-btn--cc.vbp-ctrl-btn--active {
-    background: #ffffff;
-    border-color: #ffffff;
-    color: var(--Dark-Purple, #351A84);
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
-}
-
-.vbp-ctrl-btn--cc.vbp-ctrl-btn--disabled {
-    opacity: 0.35;
-    cursor: default;
-    pointer-events: none;
-}
+/* Mute / CC / Play / Settings buttons live in `MediaPlayerControls` (.mpc-btn--*).
+   The transport row only needs to know about the videobook-only chapter-skip buttons. */
 
 .vbp-ctrl-btn--md {
     width: 50px;
@@ -420,20 +352,7 @@
     background: rgba(255, 255, 255, 0.1);
 }
 
-.vbp-ctrl-btn--lg {
-    width: 64px;
-    height: 64px;
-    border-radius: 50%;
-    background: #fff;
-    color: var(--Dark-Purple, #351a84);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-}
-
-.vbp-ctrl-btn--lg:hover {
-    background: #f0f0f0;
-}
-
-/* Focus-visible for all buttons */
+/* Focus-visible for the chapter-skip buttons */
 .vbp-ctrl-btn:focus-visible,
 .vbp-chapters-btn:focus-visible {
     outline: 2px solid #DCFF7D;
@@ -446,20 +365,9 @@
         padding-bottom: 12px;
     }
 
-    .vbp-ctrl-btn--lg {
-        width: 52px;
-        height: 52px;
-    }
-
     .vbp-ctrl-btn--md {
         width: 42px;
         height: 42px;
-    }
-
-    .vbp-ctrl-btn--mute,
-    .vbp-ctrl-btn--cc {
-        width: 36px;
-        height: 36px;
     }
 
     .vbp-caption-line {

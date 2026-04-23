@@ -410,6 +410,9 @@
     "captions": "Captions",
     "showCaptions": "Show captions",
     "hideCaptions": "Hide captions",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "openSettings": "Open audio settings",
     "onboarding": {
       "title": "How does that work?",
       "description": "You can rotate and/or click and drag on your screen (up/down and left/right) to watch the show with a 360° view.",
@@ -423,6 +426,9 @@
     "captions": "Captions",
     "showCaptions": "Show captions",
     "hideCaptions": "Hide captions",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "openSettings": "Open video settings",
     "onboarding": {
       "title": "How does that work?",
       "description": "You can rotate your device or click and drag on your screen (up/down and left/right) to look around inside the 360° video.",

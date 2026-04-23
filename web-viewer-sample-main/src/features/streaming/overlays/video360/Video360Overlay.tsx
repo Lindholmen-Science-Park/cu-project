@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useVideo360 } from '../../contexts';
+import { useVideo360, useVideoBookSettings } from '../../contexts';
 import { sendMessage } from '../../messaging';
 import {
     requestOrientationPermission,
@@ -8,7 +8,14 @@ import {
     isDeviceOrientationSupported,
 } from '../../hooks/useDeviceOrientation';
 import PanelCloseButton from '../../../cu/controls/PanelCloseButton';
-import closedCaptioningSvg from '../../../cu/figma-export-icons/ClosedCaptioning.svg';
+import {
+    MediaSettingsButton,
+    MediaMuteButton,
+    MediaCaptionsButton,
+    MediaPlayPauseButton,
+} from '../../../cu/controls/MediaPlayerControls';
+import VideoBookSettingsPanel from '../../../cu/videobook/VideoBookSettingsPanel';
+import { PLAYBACK_SPEED_STEPS } from '../../../cu/videobook/videoBookSettings';
 import { useVideoSphere } from './useVideoSphere';
 import './Video360Overlay.css';
 
@@ -71,6 +78,14 @@ const Phone360Icon: React.FC = () => (
     </svg>
 );
 
+
+/**
+ * How long the bottom controls + top bar stay visible after the last interaction
+ * before fading out. Matches the videobook player so the two video experiences
+ * share the same auto-hide rhythm.
+ */
+const V360_CONTROLS_AUTO_HIDE_MS = 3000;
+
 type Phase = 'onboarding' | 'player';
 
 const Video360OverlayInner: React.FC = () => {
@@ -83,17 +98,30 @@ const Video360OverlayInner: React.FC = () => {
     const resolvedSource = resolveVideoSource(entry.videoUrl);
     const resolvedCaptions = entry.captionsUrl ? resolveVideoSource(entry.captionsUrl) : undefined;
 
+    // Session-scoped player preferences shared with the videobook (same context, same
+    // values). The 360° overlay deliberately ignores `autoplayEnabled` because there
+    // are no chapters to flow continuously through.
+    const {
+        muted, setMuted,
+        captionsOn, setCaptionsOn,
+        captionSizeIndex,
+        playbackSpeedIndex,
+    } = useVideoBookSettings();
+
     // Skip onboarding on subsequent opens within the same provider lifetime
     // (== one streaming session). Tracked on the Video360Context so other
     // components could read it too, and so it survives the overlay's own
     // mount/unmount cycle (close → reopen) without leaking across sessions.
     const [phase, setPhase] = useState<Phase>(() => (video360.hasOnboarded ? 'player' : 'onboarding'));
-    const [captionsVisible, setCaptionsVisible] = useState(true);
     const [titleOverlayVisible, setTitleOverlayVisible] = useState(false);
+    const [showControls, setShowControls] = useState(true);
+    const [settingsOpen, setSettingsOpen] = useState(false);
+    const controlsTimerRef = useRef<number | null>(null);
 
     const sphere = useVideoSphere();
     const {
         mount, load, play, pause, seek, addRotation,
+        setMuted: setVideoMuted, setPlaybackRate,
         isPlaying, isReady, currentTime, duration,
         hasCaptions, activeCueText,
     } = sphere;
@@ -114,6 +142,60 @@ const Video360OverlayInner: React.FC = () => {
         sphereContainerRef.current = node;
         if (node) mount(node);
     }, [mount]);
+
+    // Mirror the session-scoped mute preference onto the hidden `<video>` element.
+    // Re-applied on `resolvedSource` change so reopens with a fresh element pick up
+    // the user's last choice without a flash of unmuted audio.
+    useEffect(() => {
+        setVideoMuted(muted);
+    }, [muted, resolvedSource, setVideoMuted]);
+
+    // Same for playbackRate — captions are timed off `currentTime` so they automatically
+    // follow whatever rate the video plays at.
+    useEffect(() => {
+        const rate = PLAYBACK_SPEED_STEPS[playbackSpeedIndex]?.rate ?? 1;
+        setPlaybackRate(rate);
+    }, [playbackSpeedIndex, resolvedSource, setPlaybackRate]);
+
+    /**
+     * Show the bottom controls / top bar and (re)arm the auto-hide. Called from a
+     * single-tap on the sphere area and from the seek/pointer interactions. Same 3s
+     * timeout as the videobook player so the two surfaces feel identical. Auto-hide
+     * runs in both play and pause states — the user's intent is purely "did I want to
+     * see the chrome right now" and not "is the video moving".
+     */
+    const resetControlsTimer = useCallback(() => {
+        setShowControls(true);
+        if (controlsTimerRef.current) window.clearTimeout(controlsTimerRef.current);
+        controlsTimerRef.current = window.setTimeout(() => {
+            setShowControls(false);
+        }, V360_CONTROLS_AUTO_HIDE_MS);
+    }, []);
+
+    useEffect(() => () => {
+        if (controlsTimerRef.current) window.clearTimeout(controlsTimerRef.current);
+    }, []);
+
+    /** Sphere tap = "wake the chrome". Never affects play/pause — that's the play button. */
+    const handleSphereTap = useCallback(() => {
+        resetControlsTimer();
+    }, [resetControlsTimer]);
+
+    const toggleMuted = useCallback(() => setMuted(!muted), [muted, setMuted]);
+
+    const toggleCaptions = useCallback(() => {
+        if (!hasCaptions) return;
+        setCaptionsOn(!captionsOn);
+    }, [captionsOn, hasCaptions, setCaptionsOn]);
+
+    const handleOpenSettings = useCallback(() => {
+        setSettingsOpen(true);
+    }, []);
+
+    const handleCloseSettings = useCallback(() => {
+        setSettingsOpen(false);
+        resetControlsTimer();
+    }, [resetControlsTimer]);
 
     // Device orientation drives the camera locally — Kit must not move while
     // the overlay is open, hence `suppressKitDispatch: true`.
@@ -231,14 +313,27 @@ const Video360OverlayInner: React.FC = () => {
     const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
     const titleText = t(entry.videoTitle) || t(entry.title);
 
+    // While settings is open: hide the in-overlay top bar + bottom controls so the
+    // panel reads as a true modal layer (matches the videobook behavior).
+    const chromeVisible = phase === 'player' && showControls && !settingsOpen;
+
     return (
         <div className={`v360-overlay v360-overlay--${phase}`}>
-            <div className="v360-top-bar">
+            <div
+                className={`v360-top-bar${phase !== 'player' || chromeVisible ? ' v360-top-bar--visible' : ''}`}
+                aria-hidden={phase === 'player' && !chromeVisible ? true : undefined}
+            >
                 <div className="v360-top-bar-right">
                     <PanelCloseButton
                         className="v360-close-btn"
                         onClick={(e) => { e.stopPropagation(); handleClose(); }}
                     />
+                    {phase === 'player' && (
+                        <MediaSettingsButton
+                            onClick={(e) => { e.stopPropagation(); handleOpenSettings(); }}
+                            ariaLabel={t('video360.openSettings', 'Open video settings')}
+                        />
+                    )}
                 </div>
             </div>
 
@@ -268,11 +363,17 @@ const Video360OverlayInner: React.FC = () => {
                             header for why we mustn't construct the Three.js scene
                             against an unloaded <video>. While not ready (typically
                             <1 frame on warm reopen, longer on cold start) we show
-                            a lightweight loading state. */}
+                            a lightweight loading state.
+
+                            `onClick` is the tap-to-toggle-chrome handler. Drag
+                            handlers stay on `onPointerDown/Move/Up` and are unaffected
+                            (a click only fires when no drag-distance threshold was
+                            crossed). */}
                         {isReady ? (
                             <div
                                 ref={sphereHostRef}
                                 className="v360-sphere"
+                                onClick={handleSphereTap}
                                 onPointerDown={handleDragDown}
                                 onPointerMove={handleDragMove}
                                 onPointerUp={handleDragUp}
@@ -293,8 +394,13 @@ const Video360OverlayInner: React.FC = () => {
                             <span className="v360-label">{t('video360.label')}</span>
                             <h1 className="v360-title">{titleText}</h1>
                         </div>
-                        {hasCaptions && captionsVisible && activeCueText && (
-                            <div className="v360-captions" role="status" aria-live="polite">
+                        {hasCaptions && captionsOn && activeCueText && (
+                            <div
+                                className={`v360-captions${chromeVisible ? ' v360-captions--with-controls' : ''}`}
+                                role="status"
+                                aria-live="polite"
+                                data-caption-size={captionSizeIndex}
+                            >
                                 {activeCueText.split('\n').map((line, i) => (
                                     <span key={i} className="v360-caption-line">{line}</span>
                                 ))}
@@ -305,7 +411,11 @@ const Video360OverlayInner: React.FC = () => {
             </div>
 
             {phase === 'player' && (
-                <div className="v360-controls" onClick={(e) => e.stopPropagation()}>
+                <div
+                    className={`v360-controls${chromeVisible ? ' v360-controls--visible' : ''}`}
+                    onClick={(e) => e.stopPropagation()}
+                    aria-hidden={!chromeVisible}
+                >
                     <div className="v360-seek-row">
                         <div className="v360-seek-dot-left" aria-hidden />
                         <div
@@ -331,37 +441,35 @@ const Video360OverlayInner: React.FC = () => {
                     </div>
 
                     <div className="v360-transport">
-                        <button
-                            type="button"
-                            className="v360-ctrl-btn v360-ctrl-btn--lg"
-                            onClick={togglePlayPause}
-                            aria-label={isPlaying ? 'Pause' : 'Play'}
-                        >
-                            {isPlaying ? (
-                                <svg viewBox="0 0 24 24" width="30" height="30" fill="none" aria-hidden>
-                                    <rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor" />
-                                    <rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor" />
-                                </svg>
-                            ) : (
-                                <svg viewBox="0 0 24 24" width="30" height="30" fill="none" aria-hidden>
-                                    <polygon points="6,3 20,12 6,21" fill="currentColor" />
-                                </svg>
-                            )}
-                        </button>
+                        <MediaMuteButton
+                            className="v360-transport-btn"
+                            muted={muted}
+                            onClick={(e) => { e.stopPropagation(); toggleMuted(); resetControlsTimer(); }}
+                            ariaLabel={muted ? t('video360.unmute', 'Unmute') : t('video360.mute', 'Mute')}
+                        />
 
-                        <button
-                            type="button"
-                            className={`v360-ctrl-btn v360-ctrl-btn--cc${captionsVisible && hasCaptions ? ' v360-ctrl-btn--active' : ''}${!hasCaptions ? ' v360-ctrl-btn--disabled' : ''}`}
-                            onClick={hasCaptions ? () => setCaptionsVisible((v) => !v) : undefined}
-                            aria-label={captionsVisible ? t('video360.hideCaptions') : t('video360.showCaptions')}
-                            aria-pressed={hasCaptions ? captionsVisible : undefined}
+                        <MediaPlayPauseButton
+                            className="v360-transport-btn"
+                            isPlaying={isPlaying}
+                            onClick={togglePlayPause}
+                            ariaLabel={isPlaying ? 'Pause' : 'Play'}
+                        />
+
+                        <MediaCaptionsButton
+                            className="v360-transport-btn"
+                            captionsOn={captionsOn}
+                            hasCaptions={hasCaptions}
+                            onClick={(e) => { e.stopPropagation(); toggleCaptions(); resetControlsTimer(); }}
+                            ariaLabel={captionsOn ? t('video360.hideCaptions') : t('video360.showCaptions')}
                             title={t('video360.captions')}
-                            disabled={!hasCaptions}
-                        >
-                            <img src={closedCaptioningSvg} alt="" width="20" height="20" draggable={false} aria-hidden />
-                        </button>
+                        />
                     </div>
                 </div>
+            )}
+
+            {/* Shared video settings panel — autoplay card hidden for 360° (no chapters). */}
+            {settingsOpen && (
+                <VideoBookSettingsPanel onClose={handleCloseSettings} showAutoplay={false} />
             )}
         </div>
     );

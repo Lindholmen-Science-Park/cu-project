@@ -11,26 +11,42 @@ import {
 import './VideoBookSettingsPanel.css';
 
 /**
- * Video Book settings panel.
+ * Shared media player settings panel — used by the videobook (`VideoBookOverlay`),
+ * the 360° video overlay (`Video360Overlay`), and the spatial sound overlay
+ * (`SpatialSoundOverlay`). Every control is bound to `VideoBookSettingsContext` so
+ * the choices survive view transitions, panel re-mounts, and even player close/reopen
+ * within the same browser session (refreshing the page resets to the defaults — no
+ * localStorage involved).
  *
- * Every control is bound to `VideoBookSettingsContext` so the choices survive view
- * transitions and videobook close/reopen within the same browser session (refreshing
- * the page resets to the defaults — no localStorage involved).
- *
- * Three cards per Figma:
- *   1. Captions font size — Aa↔Aa range slider, bound to `captionSizeIndex`. The player
- *      reflects the value via the `data-caption-size` attribute on its caption strip.
+ * Cards per Figma:
+ *   1. Captions font size — Aa↔Aa range slider, bound to `captionSizeIndex`. Each player
+ *      reflects the value via a `data-caption-size` attribute on its caption strip.
+ *      **Always rendered** — captions exist on every surface that uses this panel.
  *   2. Playback autoplay  — ON/OFF PillSwitch bound to `autoplayEnabled`; flips the
- *      player's continuous-through-chapters mode mid-playback (replaces the in-player
- *      "Autoplay" button that used to sit next to mute).
- *   3. Playback speed     — slow↔fast range slider bound to `playbackSpeedIndex`; the
- *      player applies it to `HTMLVideoElement.playbackRate`.
+ *      videobook's "play continuously through every chapter" mode mid-playback.
+ *      **Hidden when `showAutoplay={false}`** — 360° videos and spatial sound have no
+ *      chapters so the concept doesn't apply.
+ *   3. Playback speed     — slow↔fast range slider bound to `playbackSpeedIndex`; each
+ *      player applies it to `HTMLMediaElement.playbackRate`.
+ *      **Hidden when `showPlaybackSpeed={false}`** — spatial sound is non-time-scrubbed
+ *      audio where rate-changing isn't a designed-for affordance.
  *
- * Renders as a top-aligned modal floating over the videobook menu / player. Backdrop
- * click and Escape key both dismiss.
+ * Renders as a top-aligned modal floating over the host overlay. Backdrop click and
+ * Escape key both dismiss.
  */
 export interface VideoBookSettingsPanelProps {
     onClose: () => void;
+    /**
+     * Whether to render the "Playback autoplay" card. Defaults to `true` (videobook
+     * usage). Set `false` for surfaces that don't have chapter boundaries to play
+     * continuously through (360° video, spatial sound).
+     */
+    showAutoplay?: boolean;
+    /**
+     * Whether to render the "Playback speed" card. Defaults to `true`. Set `false` for
+     * the spatial sound overlay where playback-rate isn't an exposed control.
+     */
+    showPlaybackSpeed?: boolean;
 }
 
 /**
@@ -138,7 +154,11 @@ function PillSwitch({
     );
 }
 
-const VideoBookSettingsPanel: React.FC<VideoBookSettingsPanelProps> = ({ onClose }) => {
+const VideoBookSettingsPanel: React.FC<VideoBookSettingsPanelProps> = ({
+    onClose,
+    showAutoplay = true,
+    showPlaybackSpeed = true,
+}) => {
     const { t } = useTranslation();
     const {
         captionSizeIndex,
@@ -214,42 +234,47 @@ const VideoBookSettingsPanel: React.FC<VideoBookSettingsPanelProps> = ({ onClose
                     </div>
                 </section>
 
-                {/* Card 2 — Playback autoplay (always Lighter Purple per Figma) */}
-                <section className="vbsp-card vbsp-card--autoplay">
-                    <header className="vbsp-card-header">
-                        <h3 className="vbsp-card-title">
-                            {t('videobook.videoSettings.playbackAutoplay')}
-                        </h3>
-                        <PillSwitch
-                            checked={autoplayEnabled}
-                            onChange={setAutoplayEnabled}
-                            label={t('videobook.videoSettings.playbackAutoplay')}
-                        />
-                    </header>
-                    <p className="vbsp-card-hint">{t('videobook.videoSettings.playbackAutoplayHint')}</p>
-                </section>
+                {/* Card 2 — Playback autoplay (videobook-only; 360° videos have no chapters) */}
+                {showAutoplay && (
+                    <section className="vbsp-card vbsp-card--autoplay">
+                        <header className="vbsp-card-header">
+                            <h3 className="vbsp-card-title">
+                                {t('videobook.videoSettings.playbackAutoplay')}
+                            </h3>
+                            <PillSwitch
+                                checked={autoplayEnabled}
+                                onChange={setAutoplayEnabled}
+                                label={t('videobook.videoSettings.playbackAutoplay')}
+                            />
+                        </header>
+                        <p className="vbsp-card-hint">{t('videobook.videoSettings.playbackAutoplayHint')}</p>
+                    </section>
+                )}
 
-                {/* Card 3 — Playback speed (3 discrete steps, mirrors the captions card) */}
-                <section className="vbsp-card vbsp-card--speed">
-                    <h3 className="vbsp-card-title">{t('videobook.videoSettings.playbackSpeed')}</h3>
-                    <div className="vbsp-slider-row">
-                        <SpeedMinIcon />
-                        <RangeWithDots
-                            min={0}
-                            max={PLAYBACK_SPEED_STEPS.length - 1}
-                            step={1}
-                            value={playbackSpeedIndex}
-                            onChange={(e) =>
-                                setPlaybackSpeedIndex(Number(e.target.value) as PlaybackSpeedIndex)
-                            }
-                            ariaLabel={t('videobook.videoSettings.playbackSpeedAria', {
-                                step: t(speedStep.labelKey),
-                                speed: speedStep.rate.toFixed(2),
-                            })}
-                        />
-                        <SpeedMaxIcon />
-                    </div>
-                </section>
+                {/* Card 3 — Playback speed (3 discrete steps, mirrors the captions card).
+                    Hidden for spatial sound where rate-changing isn't an exposed affordance. */}
+                {showPlaybackSpeed && (
+                    <section className="vbsp-card vbsp-card--speed">
+                        <h3 className="vbsp-card-title">{t('videobook.videoSettings.playbackSpeed')}</h3>
+                        <div className="vbsp-slider-row">
+                            <SpeedMinIcon />
+                            <RangeWithDots
+                                min={0}
+                                max={PLAYBACK_SPEED_STEPS.length - 1}
+                                step={1}
+                                value={playbackSpeedIndex}
+                                onChange={(e) =>
+                                    setPlaybackSpeedIndex(Number(e.target.value) as PlaybackSpeedIndex)
+                                }
+                                ariaLabel={t('videobook.videoSettings.playbackSpeedAria', {
+                                    step: t(speedStep.labelKey),
+                                    speed: speedStep.rate.toFixed(2),
+                                })}
+                            />
+                            <SpeedMaxIcon />
+                        </div>
+                    </section>
+                )}
             </div>
         </div>
     );

@@ -410,6 +410,9 @@
     "captions": "Undertexter",
     "showCaptions": "Visa undertexter",
     "hideCaptions": "Dölj undertexter",
+    "mute": "Stäng av ljudet",
+    "unmute": "Sätt på ljudet",
+    "openSettings": "Öppna ljudinställningar",
     "onboarding": {
       "title": "Hur fungerar det?",
       "description": "Du kan rotera och/eller klicka och dra på skärmen (upp/ned och vänster/höger) för att uppleva showen med 360°-vy.",
@@ -423,6 +426,9 @@
     "captions": "Undertexter",
     "showCaptions": "Visa undertexter",
     "hideCaptions": "Dölj undertexter",
+    "mute": "Tyst",
+    "unmute": "Slå på ljud",
+    "openSettings": "Öppna videoinställningar",
     "onboarding": {
       "title": "Hur fungerar det?",
       "description": "Du kan rotera enheten eller klicka och dra på skärmen (upp/ned och vänster/höger) för att titta runt i 360°-videon.",
