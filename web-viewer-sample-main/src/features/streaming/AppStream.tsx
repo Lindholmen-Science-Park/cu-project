@@ -24,6 +24,8 @@ import seatNavPlayIcon from './icons/figma-5706-play.svg';
 import seatNavPauseIcon from './icons/figma-april-pause.svg';
 import speakerSimpleHighActiveSvg from './icons/speaker-simple-high-active.svg';
 import speakerSimpleHighMutedSvg from './icons/speaker-simple-high-muted.svg';
+import StreamCloseXIcon from './icons/StreamCloseXIcon';
+import FlagPennantIcon from './widgets/seat-navigate/icons/FlagPennantIcon';
 // import arrowElbowUpRightSvg from './icons/arrow-elbow-up-right.svg';
 import clockSvg from './icons/clock.svg';
 import mapPinSimpleAreaSvg from './icons/map-pin-simple-area.svg';
@@ -1028,8 +1030,11 @@ const AppStream: React.FC<AppStreamProps> = ({
                         <div className="stream-seat-nav-info__shell">
                             <div className="stream-seat-nav-info__route-row">
                                 <div className="stream-seat-nav-info__header-row">
-                                    <div className="cu-seat-panel__status">
-                                        {formatSeatLabel(seatArrivalLabel, t)}
+                                    <div className="stream-seat-nav-info__title-block">
+                                        <FlagPennantIcon className="stream-seat-nav-info__route-flag" />
+                                        <div className="cu-seat-panel__status">
+                                            {formatSeatLabel(seatArrivalLabel, t)}
+                                        </div>
                                     </div>
                                     <div className="stream-seat-nav-info__actions">
                                         <button
@@ -1069,16 +1074,11 @@ const AppStream: React.FC<AppStreamProps> = ({
                                         <button
                                             type="button"
                                             className="stream-seat-nav-info__close"
-                                            title={t('common.dismiss')}
-                                            aria-label="Dismiss arrival"
+                                            title={t('seat.dismissArrival')}
+                                            aria-label={t('seat.dismissArrival')}
                                             onClick={() => onArrivalDismiss?.()}
                                         >
-                                            <span
-                                                className="stream-seat-nav-info__close-char"
-                                                aria-hidden="true"
-                                            >
-                                                ×
-                                            </span>
+                                            <StreamCloseXIcon className="stream-seat-nav-info__close-icon" />
                                         </button>
                                     </div>
                                 </div>
@@ -1095,8 +1095,11 @@ const AppStream: React.FC<AppStreamProps> = ({
                         <div className="stream-seat-nav-info__shell">
                             <div className="stream-seat-nav-info__route-row">
                                 <div className="stream-seat-nav-info__header-row">
-                                    <div className="cu-seat-panel__status">
-                                        {poiArrivalLabel}
+                                    <div className="stream-seat-nav-info__title-block">
+                                        <FlagPennantIcon className="stream-seat-nav-info__route-flag" />
+                                        <div className="cu-seat-panel__status">
+                                            {poiArrivalLabel}
+                                        </div>
                                     </div>
                                     <div className="stream-seat-nav-info__actions">
                                         <button
@@ -1136,16 +1139,11 @@ const AppStream: React.FC<AppStreamProps> = ({
                                         <button
                                             type="button"
                                             className="stream-seat-nav-info__close"
-                                            title={t('common.dismiss')}
-                                            aria-label="Dismiss arrival"
+                                            title={t('seat.dismissArrival')}
+                                            aria-label={t('seat.dismissArrival')}
                                             onClick={() => onPoiArrivalDismiss?.()}
                                         >
-                                            <span
-                                                className="stream-seat-nav-info__close-char"
-                                                aria-hidden="true"
-                                            >
-                                                ×
-                                            </span>
+                                            <StreamCloseXIcon className="stream-seat-nav-info__close-icon" />
                                         </button>
                                     </div>
                                 </div>
@@ -1173,9 +1171,12 @@ const AppStream: React.FC<AppStreamProps> = ({
                             <div className="stream-seat-nav-info__shell">
                                 <div className="stream-seat-nav-info__route-row">
                                     <div className="stream-seat-nav-info__header-row">
-                                        <div className="cu-seat-panel__status">
-                                            {seatNavigationOverlay.displayLabel ??
-                                                formatSeatLabel(seatNavigationOverlay.seatLabel, t)}
+                                        <div className="stream-seat-nav-info__title-block">
+                                            <FlagPennantIcon className="stream-seat-nav-info__route-flag" />
+                                            <div className="cu-seat-panel__status">
+                                                {seatNavigationOverlay.displayLabel ??
+                                                    formatSeatLabel(seatNavigationOverlay.seatLabel, t)}
+                                            </div>
                                         </div>
                                         <div className="stream-seat-nav-info__actions">
                                             <button
@@ -1215,16 +1216,11 @@ const AppStream: React.FC<AppStreamProps> = ({
                                             <button
                                                 type="button"
                                                 className="stream-seat-nav-info__close"
-                                                title="Close seat route"
-                                                aria-label="Close seat route"
+                                                title={t('seat.closeSeatRoute')}
+                                                aria-label={t('seat.closeSeatRoute')}
                                                 onClick={() => seatNavigationOverlay.onDismiss()}
                                             >
-                                                <span
-                                                    className="stream-seat-nav-info__close-char"
-                                                    aria-hidden="true"
-                                                >
-                                                    ×
-                                                </span>
+                                                <StreamCloseXIcon className="stream-seat-nav-info__close-icon" />
                                             </button>
                                         </div>
                                     </div>
