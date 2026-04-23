@@ -19,9 +19,9 @@ Vec3 = Tuple[float, float, float]
 # Tunables
 # ────────────────────────────────────────────────────────────────────
 
-# XZ tolerance (cm) for "is this position on the NavMesh?". Matches
-# BirdEyePinService.INSIDE_TOLERANCE_CM so pin-placement and composer
-# agree on island membership.
+# XZ tolerance (cm) for "is this position on the NavMesh?" in the
+# RouteComposer. Bird-eye pin placement uses nearest-magnet distance
+# instead; keep this aligned with walkable-surface checks only.
 NAVMESH_TOLERANCE_CM = 50.0
 
 # Legacy entrances (`nav_waypoint_entrance_<idx>`) have no island token

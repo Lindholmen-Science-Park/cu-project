@@ -1,5 +1,5 @@
 ---
-description: Bird-eye "Pin Anywhere" — zoom via focalLength, click-anywhere pinning with magnet snap (waypoint / named spawn point) inside NavMesh or nearest OSM node outside, solo pin-marker channel on the projector, directions panel hand-off to the RouteComposer for unified multi-leg route planning, cached composed polyline replayed for Play/Pause
+description: Bird-eye "Pin Anywhere" — zoom via focalLength, click-anywhere pinning with magnet snap when nearest waypoint/spawn is within MAX_MAGNET_SNAP_XZ_CM else nearest OSM node, solo pin-marker channel on the projector, directions panel hand-off to the RouteComposer for unified multi-leg route planning, cached composed polyline replayed for Play/Pause
 globs:
   - "**/bird_eye_zoom_service*"
   - "**/bird_eye_pin_service*"
@@ -15,7 +15,7 @@ alwaysApply: false
 Three sub-features that turn the bird-eye overview into an interactive map:
 
 1. **Zoom** — wheel / pinch adjusts the bird-eye camera's `focalLength` on the session layer.
-2. **Click-anywhere pinning** — a tap on the stream places a pin at the 3D click point, snapped either to the nearest "magnet" (waypoint or named spawn point) when the click is inside the NavMesh, or to the nearest OSM road node when it is outside, and opens the POI sheet.
+2. **Click-anywhere pinning** — a tap on the stream places a pin snapped to the nearest magnet (waypoint or named spawn) in **XZ** when within `MAX_MAGNET_SNAP_XZ_CM`; otherwise to the nearest OSM road node, and opens the POI sheet.
 3. **Directions** — the "Get directions" button hands the pin's world position to the **RouteComposer** (see `route-composer.mdc`), which computes a walkable polyline covering any combination of NavMesh and OSM legs. Play / Pause replay the composer's cached polyline.
 
 All three phases reuse existing infrastructure: the POI sheet, the bird-eye directions panel, the `PointClickAutoMover`, the bird-eye route projector, the `OsmGraphService` (for the outside-click snap) and the `RouteComposer` (for everything else).
@@ -32,13 +32,13 @@ younite.picking_extension — raycasts, emits younite.pick.result
        ▼
 BirdEyePinService._on_pick_result              (navmesh_route_extension)
        │
-       ├─ _navmesh_containment()  — INavMesh.query_closest_point, 50 cm XZ tolerance
+       ├─ _nearest_magnet_with_xz_dist2()  — nearest nav_waypoint_* / PlayerSpawnPoint_*
        │
-       ├─ INSIDE  → _handle_inside() → _nearest_magnet() (waypoint / named spawn point)
-       │          → projector.set_pin_marker(pos)
-       │          → dispatch 'birdEyePinSheet' (magnet pos + label + isInsideNavmesh:true)
+       ├─ XZ distance ≤ MAX_MAGNET_SNAP_XZ_CM
+       │       → _emit_magnet_pin() → projector.set_pin_marker(pos)
+       │       → dispatch 'birdEyePinSheet' (magnet pos + label + isInsideNavmesh:true)
        │
-       └─ OUTSIDE → _handle_outside() → _snap_to_osm() (nearest OSM graph node)
+       └─ else → _handle_outside() → _snap_to_osm() (nearest OSM graph node)
                   → projector.set_pin_marker(snapped)
                   → dispatch 'birdEyePinSheet' (snapped pos + label + isInsideNavmesh:false)
        │
@@ -108,20 +108,16 @@ The web side never knows whether a route is NavMesh-only, OSM-bridged, or cross-
 
 The branch is **suppressed once a route polyline is already drawn** on the bird-eye overlay (`birdEyeRouteActive`) — the directions panel is already locked to its target, and re-pinning would silently mutate the destination with no way for the user to confirm it.
 
-### Magnet targets (inside NavMesh)
+### Magnet targets (in-arena snap)
 
 | Magnet | USD prim | Label source |
 |---|---|---|
 | Corridor waypoint | `nav_waypoint_*` (from `waypoint_router._scan_waypoints`) | `_waypoint_label()` — entrance suffix → "Entrance N", single-letter → "Section X", two-letter → "Near X / Y" |
 | Named spawn point | `/World/PlayerSpawnPoint_<Name>` (digit-suffixed are camera spawns, skipped) | `_SPAWN_POINT_LABELS` table, else humanized suffix |
 
-`_nearest_magnet()` returns `(name, world_pos, is_spawn_point)` for the nearest by XZ. The pin lands **on** the magnet (snap effect); the pick position itself is discarded.
+`_nearest_magnet_with_xz_dist2()` returns the nearest magnet by **horizontal** distance from the 3D hit (roof clicks use the same plan-view column as ground). If that squared XZ distance is ≤ `MAX_MAGNET_SNAP_XZ_CM`², the pin lands **on** the magnet; otherwise the click is treated as outside (OSM snap). Adding waypoints shrinks dead zones inside that radius without navmesh queries.
 
-### NavMesh containment test
-
-`_navmesh_containment()` uses `navmesh_mode_cache.get_active_navmesh().query_closest_point(target)` and compares the XZ distance of the returned point to the click. `< INSIDE_TOLERANCE_CM = 50` (cm) means inside. Fallback to the raw `omni.anim.navigation.core` interface if the mode cache isn't warm; if that also fails the click is treated as outside.
-
-### Outside-NavMesh snap
+### Outside (no nearby magnet) snap
 
 `_snap_to_osm()` runs `OsmGraphService.nearest_node(click - roadsOffset, mode=self._active_osm_mode(), component=main_component)` and re-applies the offset. The pin lands on the closest **mode-reachable** OSM graph node (using the node's authored Y so the flag sits on the road plane, not on a roof / lawn / waterway picked by the raycast).
 
@@ -281,7 +277,7 @@ All three channels have independent lifetimes (the pin sheet may still be open a
 
 | File | Constant | Value | Purpose |
 |---|---|---|---|
-| `bird_eye_pin_service.py` | `INSIDE_TOLERANCE_CM` | 50.0 | XZ distance at which `query_closest_point` is still "on" the navmesh |
+| `bird_eye_pin_service.py` | `MAX_MAGNET_SNAP_XZ_CM` | 2500.0 | Max horizontal distance from click to nearest waypoint/spawn for in-arena pin (25 m) |
 | `route_composer/composer.py` | `NAVMESH_TOLERANCE_CM` | 50.0 | Mirror for the composer's "is this position on a NavMesh?" check |
 | `route_composer/composer.py` | `OSM_SEGMENT_SPEED` | 5.0 | Per-segment speed boost for OSM crossings |
 | `route_composer/composer.py` | `NAVMESH_SEGMENT_SPEED` | 1.0 | Base speed multiplier for NavMesh segments |
@@ -293,6 +289,7 @@ All three channels have independent lifetimes (the pin sheet may still be open a
 
 ## Known limitations / future work
 
+- **Magnet radius vs city clicks** — a large `MAX_MAGNET_SNAP_XZ_CM` keeps roof/centre picks on arena magnets; a click on nearby streets inside that radius still snaps to an arena waypoint. Tighten the constant or add a second rule (e.g. prim/bounds) if that becomes common.
 - **Pause / resume positioning** — re-feeding the polyline from index 0 teleports the route cursor back to the start; the player walks back before resuming forward. Revisit with polyline trimming if it becomes annoying.
 - **Arrival celebration for outside pins** — fires the generic POI celebration via `on_auto_move_complete`. A "you arrived at your pin" variant would be nicer.
 - **Entrance spawn points** — Kit falls back to `PlayerSpawnPoint_Foyer` + teleport to the entrance when no specific start spawn is authored. If entrance-adjacent spawn points are added later, the panel could pass them as `startSpawnPoint` directly to skip the teleport.

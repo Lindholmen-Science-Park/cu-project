@@ -2,16 +2,14 @@
 
 Handles ``younite.pick.result`` with intent ``birdEyePin``:
 
-* Runs a NavMesh-containment test on ``hit.world`` using the cached
-  walking navmesh handle (``navmesh_mode_cache.get_active_navmesh``) —
-  if ``query_closest_point`` returns a point within
-  :const:`INSIDE_TOLERANCE_CM` (XZ) of the click, the click is
-  considered inside the arena.
-* **Inside path** → find the nearest *magnet* (a ``nav_waypoint_*`` prim
-  or a named ``PlayerSpawnPoint_*`` Xform), build a display label, and
-  dispatch ``birdEyePinSheet`` back to the web viewer.
-* **Outside path** → snap the click to the nearest OSM graph node so
-  the pin lands on something walkable, and dispatch the sheet.
+* Finds the nearest *magnet* in XZ — a ``nav_waypoint_*`` prim or a
+  named ``PlayerSpawnPoint_*`` Xform. If that horizontal distance is
+  within :const:`MAX_MAGNET_SNAP_XZ_CM`, the click is treated as an
+  in-arena pin (roof and façade clicks use the same plan-view distance
+  as ground clicks).
+* **Inside path** → snap to that magnet, label, dispatch ``birdEyePinSheet``.
+* **Outside path** → no magnet close enough → snap the click to the
+  nearest OSM graph node and dispatch the sheet.
 
 Route composition is deferred to the ``RouteComposer`` — the pin
 itself only needs to know *where* to place a magnet-snapped point
@@ -22,7 +20,8 @@ with the pin's world position and the composer does the rest.
 The service reuses existing infrastructure:
 
 * ``waypoint_router._scan_waypoints`` for the ``nav_waypoint_*`` list.
-* ``NavMeshModeCache.get_active_navmesh`` for the navmesh handle.
+* ``NavMeshModeCache`` is still injected for other callers; pin
+  classification no longer queries the navmesh.
 * ``OsmGraphService`` (instantiated lazily; loads the prebuilt
   Gothenburg graph once) — used for the outside-click snap only.
 """
@@ -30,11 +29,11 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional, Tuple
 
-# XZ distance (stage units = cm) at which query_closest_point is still
-# considered "on" the navmesh. The NavMesh mesh has some drift from the
-# rendered ground — ~30 cm in open corridors — so a small epsilon is
-# required. Beyond this, the click is considered outside (→ OSM).
-INSIDE_TOLERANCE_CM: float = 50.0
+# Maximum horizontal distance (stage units = cm) from the click to the
+# nearest waypoint / named spawn magnet for an in-arena pin. Larger values
+# cover roof-centre → nearest entrance; smaller values reduce accidental
+# snaps when clicking plaza/street geometry near the arena.
+MAX_MAGNET_SNAP_XZ_CM: float = 2500.0  # 25 m
 
 # Friendly display-name overrides for raw waypoints. `nav_waypoint_AB`
 # reads as "A / B" to users. Missing entries fall through to the
@@ -215,9 +214,14 @@ class BirdEyePinService:
             # (e.g. user pins outside, then re-pins inside).
             self._clear_projector_pin_state()
 
-            inside, snap_world = self._navmesh_containment(click_world)
-            if inside:
-                self._handle_inside(click_world, snap_world)
+            found = self._nearest_magnet_with_xz_dist2(click_world)
+            if found is not None:
+                name, pos, is_spawn, xz_d2 = found
+                max_r2 = MAX_MAGNET_SNAP_XZ_CM * MAX_MAGNET_SNAP_XZ_CM
+                if xz_d2 <= max_r2:
+                    self._emit_magnet_pin(name, pos, is_spawn)
+                else:
+                    self._handle_outside(click_world)
             else:
                 self._handle_outside(click_world)
         except Exception as e:
@@ -225,77 +229,15 @@ class BirdEyePinService:
             self._dispatch_error("Pin service failed while handling the click.")
 
     # ------------------------------------------------------------------
-    # NavMesh containment (inside / outside)
+    # Inside branch — magnet snap (nearest waypoint / spawn in XZ)
     # ------------------------------------------------------------------
 
-    def _navmesh_containment(
-        self, world: Tuple[float, float, float]
-    ) -> Tuple[bool, Tuple[float, float, float]]:
-        """Return ``(is_inside, snapped_world)``.
-
-        ``snapped_world`` is the closest navmesh point (used by the
-        inside branch when the raycast hit Y is slightly off the
-        walkable floor). Falls back to the raw click when the navmesh
-        is unavailable.
-        """
-        try:
-            import carb
-
-            navmesh = None
-            if self._mode_cache is not None:
-                navmesh = self._mode_cache.get_active_navmesh()
-            if navmesh is None:
-                # Fall back to the active handle if the cache is not ready.
-                try:
-                    import omni.anim.navigation.core as nav_mod
-
-                    inav = nav_mod.acquire_interface()
-                    if inav:
-                        navmesh = inav.get_navmesh()
-                except Exception:
-                    navmesh = None
-
-            if navmesh is None:
-                return False, world
-
-            target = carb.Float3(float(world[0]), float(world[1]), float(world[2]))
-            result = navmesh.query_closest_point(target=target)
-            if result is None:
-                return False, world
-            cp, _ = result
-            dx = float(cp.x) - float(world[0])
-            dz = float(cp.z) - float(world[2])
-            dist2 = dx * dx + dz * dz
-            inside = dist2 <= (INSIDE_TOLERANCE_CM * INSIDE_TOLERANCE_CM)
-            snapped = (float(cp.x), float(cp.y), float(cp.z))
-            return inside, snapped
-        except Exception as e:
-            print(f"[bird_eye_pin] containment test failed: {e}")
-            return False, world
-
-    # ------------------------------------------------------------------
-    # Inside branch — magnet snap
-    # ------------------------------------------------------------------
-
-    def _handle_inside(
+    def _emit_magnet_pin(
         self,
-        click_world: Tuple[float, float, float],
-        snap_world: Tuple[float, float, float],
+        name: str,
+        pos: Tuple[float, float, float],
+        is_spawn: bool,
     ) -> None:
-        magnet = self._nearest_magnet(snap_world)
-        if magnet is None:
-            # Walkable but no magnet in scope — ship the raw snap.
-            self._push_pin_marker_to_projector(snap_world)
-            self._dispatch_sheet(
-                world=snap_world,
-                title="Pinned location",
-                spawn_point="",
-                magnet_name="",
-                is_inside=True,
-            )
-            return
-
-        name, pos, is_spawn = magnet
         title = _spawn_point_label(name) if is_spawn else _waypoint_label(name)
         spawn_point = name if is_spawn else ""
         self._push_pin_marker_to_projector(pos)
@@ -307,11 +249,11 @@ class BirdEyePinService:
             is_inside=True,
         )
 
-    def _nearest_magnet(
+    def _nearest_magnet_with_xz_dist2(
         self, pos: Tuple[float, float, float]
-    ) -> Optional[Tuple[str, Tuple[float, float, float], bool]]:
-        """Return ``(name, world_pos, is_spawn_point)`` of the nearest magnet."""
-        best: Optional[Tuple[str, Tuple[float, float, float], bool]] = None
+    ) -> Optional[Tuple[str, Tuple[float, float, float], bool, float]]:
+        """Nearest magnet by XZ and its squared horizontal distance, or ``None``."""
+        best: Optional[Tuple[str, Tuple[float, float, float], bool, float]] = None
         best_d2 = float("inf")
 
         for name, wp in self._iter_waypoints():
@@ -320,7 +262,7 @@ class BirdEyePinService:
             d2 = dx * dx + dz * dz
             if d2 < best_d2:
                 best_d2 = d2
-                best = (name, wp, False)
+                best = (name, wp, False, d2)
 
         for name, sp in self._iter_named_spawn_points():
             dx = sp[0] - pos[0]
@@ -328,7 +270,7 @@ class BirdEyePinService:
             d2 = dx * dx + dz * dz
             if d2 < best_d2:
                 best_d2 = d2
-                best = (name, sp, True)
+                best = (name, sp, True, d2)
 
         return best
 
