@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useCallback, useMemo, useEf
 import { useTranslation } from 'react-i18next';
 import { sendMessage } from '../messaging';
 import { aiLanguageFor } from '../../../services/aiLanguage';
-import { parseVoiceProfile } from '../../../services/speechSynthesis';
+import { parseVoiceProfile, FEMALE_VOICE_PROFILE } from '../../../services/speechSynthesis';
 import { useConversationStore } from '../hooks/useConversationStore';
 import { useInteractionActions } from '../hooks/useInteractionActions';
 import type { AvatarChatConfig, AvatarChatMessage } from '../overlays/avatarChat/AvatarChatOverlay';
@@ -11,18 +11,32 @@ import { useStream } from './StreamContext';
 import { useSpatialSound } from './SpatialSoundContext';
 import { useVideo360 } from './Video360Context';
 
-// NOTE: avatar identity (id, name, image, primPath, chatBackgroundImage) lives
-// in Kit's `interactions.json` (`avatar_red.npcConfig`). We mirror just enough
-// here to drive the search-bar "welcome" entry point, which has no real
-// interaction click. Voice character is intentionally NOT mirrored — voice
-// data flows through the `avatarChat.open` payload from Kit, so adding a
-// frontend default would silently override the Kit-side source of truth.
+// NOTE: avatar identity (id, name, image, primPath, chatBackgroundImage,
+// voiceProfile) lives in Kit's `interactions.json` (`avatar_red.npcConfig`).
+// We mirror just enough here to drive the search-bar "welcome" entry point,
+// which has no real interaction click — without this mirror the search-bar
+// chat would have no avatar config to attach to.
+//
+// Voice is mirrored alongside the rest because the search-bar entry path
+// never receives a Kit `avatarChat.open` payload, so without a frontend
+// default the chat falls through to NEUTRAL_VOICE_PROFILE → the OS default
+// voice, which on most machines is male (mismatching Red's character).
+// Whenever Kit *does* send an `avatarChat.open` payload (NPC click path),
+// the parsed payload voice still overrides this default — see line ~88 —
+// so Kit remains the source of truth for runtime voice changes.
+//
+// TODO(multi-avatar): when a second chat-capable NPC is added, drop this
+// constant entirely. Have Kit pick one NPC as the "search assistant" (e.g.
+// via an `isSearchAssistant: true` flag in interactions.json) and ship its
+// full config to the frontend at scene-ready time, so all avatar identity
+// (name, image, voice, …) is data-driven from Kit instead of hardcoded.
 const WELCOME_AVATAR_CHAT_BASE = {
     avatarId: 'red' as const,
     avatarName: 'Red',
     avatarImage: 'red_image.png',
     primPath: '/World/Red',
     chatBackgroundImage: 'red.svg',
+    voiceProfile: FEMALE_VOICE_PROFILE,
 };
 
 export interface ChatContextType {
