@@ -19,6 +19,16 @@ function formatTime(s: number): string {
     return secs > 0 ? `${mins} min ${secs} sec` : `${mins} min`;
 }
 
+type OsmMode = 'walking' | 'wheelchair' | 'car';
+
+// Display labels (Figma). Keep in lockstep with the internal values on
+// the Kit side — "walking" / "wheelchair" / "car".
+const MODE_OPTIONS: Array<{ value: OsmMode; label: string }> = [
+    { value: 'walking', label: 'By foot' },
+    { value: 'wheelchair', label: 'Wheelchair' },
+    { value: 'car', label: 'Car' },
+];
+
 const OsmNavigateWidget: React.FC = () => {
     const nav = useNavigation();
     const appUI = useAppUI();
@@ -26,7 +36,9 @@ const OsmNavigateWidget: React.FC = () => {
         osmSelectedPoiId: selectedPoiId,
         osmRouteInfo: routeInfo,
         osmMapVisible: mapVisible,
+        osmSelectedMode: selectedMode,
         handleOsmPoiSelect: onPoiSelect,
+        handleOsmModeSelect: onModeSelect,
         handleOsmClear: onClear,
         handleOsmNavigateClose: onClose,
         handleOsmToggleMap: onToggleMap,
@@ -89,6 +101,44 @@ const OsmNavigateWidget: React.FC = () => {
                 >
                     X
                 </button>
+            </div>
+
+            {/* Movement mode toggle (dev-only; production uses the CU accessibility mode) */}
+            <div style={{ marginBottom: 12 }}>
+                <label style={{ fontSize: 12, color: '#999', display: 'block', marginBottom: 4 }}>Movement</label>
+                <div
+                    role="group"
+                    aria-label="Movement mode"
+                    style={{
+                        display: 'flex',
+                        borderRadius: 6,
+                        overflow: 'hidden',
+                        border: '1px solid #444',
+                    }}
+                >
+                    {MODE_OPTIONS.map((opt) => {
+                        const active = selectedMode === opt.value;
+                        return (
+                            <button
+                                key={opt.value}
+                                onClick={() => onModeSelect(opt.value)}
+                                style={{
+                                    flex: 1,
+                                    padding: '6px 8px',
+                                    background: active ? 'rgba(100, 200, 255, 0.22)' : '#2a2a36',
+                                    color: active ? '#76c8ff' : '#ccc',
+                                    border: 'none',
+                                    borderRight: '1px solid #444',
+                                    cursor: 'pointer',
+                                    fontSize: 12,
+                                    fontWeight: active ? 600 : 400,
+                                }}
+                            >
+                                {opt.label}
+                            </button>
+                        );
+                    })}
+                </div>
             </div>
 
             {/* POI selector */}

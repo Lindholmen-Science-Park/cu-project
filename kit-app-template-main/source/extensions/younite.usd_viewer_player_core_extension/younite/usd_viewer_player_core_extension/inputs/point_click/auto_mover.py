@@ -5,6 +5,12 @@ import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 
+# Path-class transition logging. Flip to False to silence the per-segment
+# console prints (the `playerPathClassChange` event is still dispatched
+# either way — the log is purely a developer convenience).
+_LOG_PATH_CLASS: bool = True
+
+
 class PointClickAutoMover:
     """
     Point&click waypoint follower (player only).
@@ -58,6 +64,12 @@ class PointClickAutoMover:
         # speed up the long entrance ↔ pin crossings (set by
         # `feature_commands_service` when priming the OSM polyline).
         self._segment_speeds: List[float] = []
+        # Per-segment path classes (``"navmesh"`` / ``"pedestrian"`` /
+        # ``"bridge"`` / ...). ``len(_segment_classes) == len(_waypoints) - 1``
+        # or empty when the producer omits it. Drives the transition log
+        # + ``playerPathClassChange`` event below.
+        self._segment_classes: List[str] = []
+        self._last_class: Optional[str] = None
         self._wp_idx = 0
         self._last_updated_ms = int(time.time() * 1000)
         self._smoothed_yaw: float | None = None
@@ -73,6 +85,8 @@ class PointClickAutoMover:
         self._active = False
         self._waypoints = []
         self._segment_speeds = []
+        self._segment_classes = []
+        self._last_class = None
         self._wp_idx = 0
         self._smoothed_yaw = None
         # Do NOT force-enable manual input here; that is controlled by navigation state / UI.
@@ -195,9 +209,22 @@ class PointClickAutoMover:
                         seg_speeds = []
             self._segment_speeds = seg_speeds
 
+            # Optional per-segment path classes — parallel to segmentSpeeds.
+            # Same length contract; mismatches silently drop the table so
+            # missing data never breaks playback (the transition detector
+            # below just no-ops when the table is empty).
+            seg_classes_raw = payload.get("segmentClasses")
+            seg_classes: List[str] = []
+            if isinstance(seg_classes_raw, (list, tuple)):
+                expected = len(waypoints) - 1
+                if len(seg_classes_raw) == expected:
+                    seg_classes = [str(c or "") for c in seg_classes_raw]
+            self._segment_classes = seg_classes
+
             if not same_path:
                 self._wp_idx = 0
                 self._smoothed_yaw = None  # reset smoothing for new path
+                self._last_class = None  # re-emit initial class on first tick
             else:
                 # Clamp existing index defensively (length matches by
                 # construction here, but keep the guard).
@@ -280,6 +307,46 @@ class PointClickAutoMover:
         if mag < 1e-6:
             return 0.0, -1.0
         return dx / mag, dz / mag
+
+    # ------------------------------------------------------------------
+    # Path-class transition event
+    # ------------------------------------------------------------------
+
+    def _emit_path_class_change(
+        self, prev: Optional[str], nxt: str, seg_idx: int,
+    ) -> None:
+        """Log + dispatch a ``playerPathClassChange`` event.
+
+        Best-effort: the Events 2.0 dispatcher may not be loaded during
+        early-startup ticks; silently swallow import errors so a missing
+        messaging extension never breaks locomotion.
+        """
+        total = len(self._segment_classes)
+        if _LOG_PATH_CLASS:
+            print(
+                f"[PathClass] {prev} → {nxt} "
+                f"(seg {seg_idx}/{total}, route={self._route_id})"
+            )
+        try:
+            from younite.messaging_core_extension.message_utils import (
+                dispatch_to_events2,
+                register_outbound_events,
+            )
+        except Exception:
+            return
+        try:
+            register_outbound_events(["playerPathClassChange"])
+            dispatch_to_events2(
+                "playerPathClassChange",
+                {
+                    "prev": prev,
+                    "next": nxt,
+                    "segIdx": seg_idx,
+                    "routeId": self._route_id,
+                },
+            )
+        except Exception:
+            pass
 
     # ------------------------------------------------------------------
     # Main per-frame update
@@ -395,6 +462,18 @@ class PointClickAutoMover:
                     time_budget = 0.0
 
             self._wp_idx = idx
+
+            # Path-class transition detection. The segment the player is
+            # currently traversing is ``idx - 1`` (clamped to 0 for the
+            # pre-first-waypoint mop-up). Fires once per change including
+            # the initial class on route start — ``_last_class`` is reset
+            # to ``None`` in ``on_route_waypoints`` / ``stop``.
+            if self._segment_classes:
+                seg_i = max(0, min(idx - 1, len(self._segment_classes) - 1))
+                cls = self._segment_classes[seg_i] or ""
+                if cls and cls != self._last_class:
+                    self._emit_path_class_change(self._last_class, cls, seg_i)
+                    self._last_class = cls
 
             if idx >= len(self._waypoints):
                 # Arrived at final waypoint. Do not apply tr_op.Set below: on_complete

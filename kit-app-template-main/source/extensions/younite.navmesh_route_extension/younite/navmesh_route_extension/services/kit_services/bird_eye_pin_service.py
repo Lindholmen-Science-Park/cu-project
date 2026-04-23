@@ -434,10 +434,15 @@ class BirdEyePinService:
         if graph is None:
             return None
         ox, _, oz = self._get_osm_roads_offset()
-        main = getattr(graph, "main_component_id", None)
+        # Use the active CU accessibility mode (walking / wheelchair) so
+        # a wheelchair user placing a pin near a staircase-only node
+        # snaps onto the nearest wheelchair-reachable walkway instead.
+        mode = self._active_osm_mode()
+        main = graph.main_component_id(mode) if hasattr(graph, "main_component_id") else None
         nid = graph.nearest_node(
             click_world[0] - ox,
             click_world[2] - oz,
+            mode=mode,
             component=main,
         )
         if not nid:
@@ -447,6 +452,19 @@ class BirdEyePinService:
             return None
         nx, ny, nz = coords
         return (nx + ox, ny, nz + oz)
+
+    def _active_osm_mode(self) -> str:
+        """Return the CU's active accessibility mode for OSM queries."""
+        cache = self._mode_cache
+        if cache is None:
+            return "walking"
+        try:
+            mode = cache.get_active_mode()
+        except Exception:
+            return "walking"
+        if mode in ("walking", "wheelchair"):
+            return mode
+        return "walking"
 
     def _ensure_osm_graph(self):
         if self._osm_graph is not None and self._osm_graph.is_loaded:

@@ -105,6 +105,53 @@ class _ComposeContext:
             return False
 
 
+# XZ tolerance (cm²) for matching a stitched-polyline point back to the
+# raw OSM path to recover its edge class. 25 cm matches the dedupe_close
+# floor — below that threshold dedupe would have collapsed the points.
+_OSM_CLASS_MATCH_TOL2 = 25.0 * 25.0
+
+
+def _osm_leg_classes(
+    stitched: List[Vec3],
+    raw_osm_pts: List[Vec3],
+    raw_osm_classes: List[str],
+) -> List[str]:
+    """Return a class string for every segment in ``stitched``.
+
+    Padding + trim + dedupe can insert synthetic endpoints (bridge /
+    start / end) and drop interior ones; we recover each segment's
+    class by looking its endpoints up in the original Dijkstra output.
+    Synthetic edges — where either endpoint fails to match a raw OSM
+    node — are tagged ``"bridge"`` so consumers can style the handover
+    specially.
+    """
+    if len(stitched) < 2:
+        return []
+    # Build a small index of raw_osm_pts keyed by rounded (x, z) for
+    # constant-time lookup. Fall back to linear scan if a miss.
+    out: List[str] = []
+    for a, b in zip(stitched, stitched[1:]):
+        ia = _match_osm_index(a, raw_osm_pts)
+        ib = _match_osm_index(b, raw_osm_pts)
+        if ia is not None and ib is not None and ib == ia + 1 and ia < len(raw_osm_classes):
+            out.append(raw_osm_classes[ia])
+        else:
+            out.append("bridge")
+    return out
+
+
+def _match_osm_index(p: Vec3, raw: List[Vec3]) -> Optional[int]:
+    """Return the index of ``p`` in ``raw`` by XZ closeness, or None."""
+    best_i = None
+    best_d = _OSM_CLASS_MATCH_TOL2
+    for i, q in enumerate(raw):
+        d = xz_dist2(p, q)
+        if d < best_d:
+            best_d = d
+            best_i = i
+    return best_i
+
+
 class RouteComposer:
     """Plan a walkable route between any two world positions.
 
@@ -125,6 +172,30 @@ class RouteComposer:
     def __init__(self, *, mode_cache=None):
         self._mode_cache = mode_cache
         self._osm = OsmLegPlanner(forward_bias_cm=self._OSM_ENTRY_FORWARD_BIAS_CM)
+
+    # ────────────────────────────────────────────────────────────
+    # Mode resolution
+    # ────────────────────────────────────────────────────────────
+
+    def _active_osm_mode(self) -> str:
+        """Return the OSM routing mode that should apply to this compose.
+
+        Production CU flows automatically pick up the user's
+        accessibility choice via :class:`NavMeshModeCache` — the same
+        source of truth the dual-mode NavMesh uses. Falls back to
+        ``"walking"`` when the cache is missing or returns an unknown
+        mode string (so we never pass ``None`` into the OSM planner).
+        """
+        cache = self._mode_cache
+        if cache is None:
+            return "walking"
+        try:
+            mode = cache.get_active_mode()
+        except Exception:
+            return "walking"
+        if mode in ("walking", "wheelchair", "car"):
+            return mode
+        return "walking"
 
     # ────────────────────────────────────────────────────────────
     # Public API
@@ -606,24 +677,29 @@ class RouteComposer:
     def _navmesh_to_osm(
         self, start: Vec3, end: Vec3, start_island: str, ctx: _ComposeContext,
     ) -> Optional[ComposedRoute]:
+        mode = self._active_osm_mode()
         for label, bridge in self._candidate_bridges(end, island=start_island):
             nm = self._navmesh_leg(start, bridge, ctx)
             if nm is None:
                 continue
-            osm = self._osm.plan(bridge, end, ctx.is_stale)
-            if osm is None:
+            osm_res = self._osm.plan(bridge, end, ctx.is_stale, mode=mode)
+            if osm_res is None:
                 continue
+            osm_pts, osm_classes = osm_res
 
             # Trim the OSM hook: `nearest_node(bridge)` can sit slightly
             # behind the bridge; Dijkstra starts by retreating before
             # turning toward `end`. Stitch: bridge (handover) → OSM
             # nodes → exact pin. ``_finalize`` drops the bridge vertex
             # as the shared leg boundary.
-            osm_trimmed = trim_leading_backtrack(osm, end)
+            osm_trimmed = trim_leading_backtrack(osm_pts, end)
             osm_stitched = dedupe_close([bridge] + osm_trimmed + [end])
+            osm_leg_classes = _osm_leg_classes(
+                osm_stitched, osm_pts, osm_classes,
+            )
             legs = [
                 ComposedLeg("navmesh", start_island, nm),
-                ComposedLeg("osm", None, osm_stitched),
+                ComposedLeg("osm", None, osm_stitched, osm_leg_classes),
             ]
             return self._finalize(legs, start_island, None)
 
@@ -632,18 +708,23 @@ class RouteComposer:
     def _osm_to_navmesh(
         self, start: Vec3, end: Vec3, end_island: str, ctx: _ComposeContext,
     ) -> Optional[ComposedRoute]:
+        mode = self._active_osm_mode()
         for label, bridge in self._candidate_bridges(start, island=end_island):
             nm = self._navmesh_leg(bridge, end, ctx)
             if nm is None:
                 continue
-            osm = self._osm.plan(start, bridge, ctx.is_stale)
-            if osm is None:
+            osm_res = self._osm.plan(start, bridge, ctx.is_stale, mode=mode)
+            if osm_res is None:
                 continue
+            osm_pts, osm_classes = osm_res
 
-            osm_trimmed = trim_trailing_backtrack(osm, bridge)
+            osm_trimmed = trim_trailing_backtrack(osm_pts, bridge)
             osm_stitched = dedupe_close([start] + osm_trimmed + [bridge])
+            osm_leg_classes = _osm_leg_classes(
+                osm_stitched, osm_pts, osm_classes,
+            )
             legs = [
-                ComposedLeg("osm", None, osm_stitched),
+                ComposedLeg("osm", None, osm_stitched, osm_leg_classes),
                 ComposedLeg("navmesh", end_island, nm),
             ]
             return self._finalize(legs, None, end_island)
@@ -661,6 +742,7 @@ class RouteComposer:
         # Cross-island still needs an OSM connector on each side; we
         # stick with entrance waypoints because `query_closest_point`
         # on a multi-island mesh could snap onto the wrong island.
+        mode = self._active_osm_mode()
         start_ent = self._nearest_entrance(start, island=start_island)
         end_ent = self._nearest_entrance(end, island=end_island)
         if start_ent is None or end_ent is None:
@@ -668,13 +750,15 @@ class RouteComposer:
         _, _, se_pos = start_ent
         _, _, ee_pos = end_ent
         nm_start = self._navmesh_leg(start, se_pos, ctx)
-        osm_mid = self._osm.plan(se_pos, ee_pos, ctx.is_stale)
+        osm_res = self._osm.plan(se_pos, ee_pos, ctx.is_stale, mode=mode)
         nm_end = self._navmesh_leg(ee_pos, end, ctx)
-        if nm_start is None or osm_mid is None or nm_end is None:
+        if nm_start is None or osm_res is None or nm_end is None:
             return None
+        osm_pts, osm_classes = osm_res
+        osm_leg_classes = _osm_leg_classes(osm_pts, osm_pts, osm_classes)
         legs = [
             ComposedLeg("navmesh", start_island, nm_start),
-            ComposedLeg("osm", None, osm_mid),
+            ComposedLeg("osm", None, osm_pts, osm_leg_classes),
             ComposedLeg("navmesh", end_island, nm_end),
         ]
         return self._finalize(legs, start_island, end_island)
@@ -682,16 +766,21 @@ class RouteComposer:
     def _osm_to_osm(
         self, start: Vec3, end: Vec3, ctx: _ComposeContext,
     ) -> Optional[ComposedRoute]:
-        osm = self._osm.plan(start, end, ctx.is_stale)
-        if osm is None:
+        mode = self._active_osm_mode()
+        osm_res = self._osm.plan(start, end, ctx.is_stale, mode=mode)
+        if osm_res is None:
             return None
+        osm_pts, osm_classes = osm_res
         # Pad the polyline with the exact player-start and pin-end
         # positions so the first/last auto-mover waypoint is at the
         # user's feet / chosen destination rather than on the nearest
         # OSM node.
-        osm_stitched = dedupe_close([start] + osm + [end])
+        osm_stitched = dedupe_close([start] + osm_pts + [end])
+        osm_leg_classes = _osm_leg_classes(osm_stitched, osm_pts, osm_classes)
         return self._finalize(
-            [ComposedLeg("osm", None, osm_stitched)], None, None,
+            [ComposedLeg("osm", None, osm_stitched, osm_leg_classes)],
+            None,
+            None,
         )
 
     # ────────────────────────────────────────────────────────────
@@ -706,6 +795,8 @@ class RouteComposer:
     ) -> ComposedRoute:
         polyline: List[Vec3] = []
         speeds: List[float] = []
+        classes: List[str] = []
+        prev_leg_kind: Optional[str] = None
         for i, leg in enumerate(legs):
             pts = leg.points
             if not pts:
@@ -723,6 +814,26 @@ class RouteComposer:
             )
             speeds.extend([speed] * seg_count)
 
+            # Per-segment class. NavMesh legs emit a flat ``"navmesh"``
+            # for every segment; OSM legs bring their own edge_classes
+            # list (built in `_osm_leg_classes`). Cross-leg handover
+            # segment (the first segment of a non-first leg) is the
+            # one where the polyline crosses kinds — mark it ``"bridge"``
+            # so listeners can fire transition affordances.
+            leg_classes: List[str]
+            if leg.kind == "navmesh":
+                leg_classes = ["navmesh"] * seg_count
+            else:
+                leg_classes = list(leg.edge_classes)[:seg_count]
+                if len(leg_classes) < seg_count:
+                    leg_classes.extend(
+                        ["bridge"] * (seg_count - len(leg_classes))
+                    )
+            if i > 0 and prev_leg_kind != leg.kind and leg_classes:
+                leg_classes[0] = "bridge"
+            classes.extend(leg_classes)
+            prev_leg_kind = leg.kind
+
         # Handover speed: the cross-kind segment inherits the *outgoing*
         # leg's speed (set by the extend loop above). An earlier version
         # retuned it down to NAVMESH_SEGMENT_SPEED "so the transition
@@ -737,13 +848,19 @@ class RouteComposer:
 
         # Defensive: if lengths desync (empty legs, one-point legs),
         # drop the speed table — the auto-mover then defaults to 1.0.
-        if len(speeds) != max(0, len(polyline) - 1):
+        expected_segs = max(0, len(polyline) - 1)
+        if len(speeds) != expected_segs:
             speeds = []
+        if len(classes) != expected_segs:
+            # Fall back to a best-effort kind tag per segment; consumers
+            # that need a perfectly-aligned table degrade gracefully.
+            classes = []
 
         return ComposedRoute(
             legs=legs,
             polyline=polyline,
             segment_speeds=speeds,
+            segment_classes=classes,
             start_island=start_island,
             end_island=end_island,
         )

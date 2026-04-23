@@ -45,6 +45,8 @@ from generate_roads import (
     _lat_lon_to_ecef,
     _ecef_to_usd,
     categorise,
+    class_of,
+    wheelchair_access,
     fetch,
     _distance_cm,
 )
@@ -493,7 +495,10 @@ async def _bake():
     total_roads = 0
 
     for way in ways:
-        cat = categorise(way.get("tags", {}).get("highway", "residential"))
+        tags = way.get("tags", {})
+        cat = categorise(tags.get("highway", "residential"))
+        cls = class_of(cat)
+        access = wheelchair_access(tags)
         resolved_ids = []
 
         for nid in way.get("nodes", []):
@@ -515,8 +520,8 @@ async def _bake():
             ax, _, az = node_coords[a]
             bx, _, bz = node_coords[b]
             dist = _distance_cm(ax, az, bx, bz)
-            adjacency.setdefault(a, []).append([b, dist])
-            adjacency.setdefault(b, []).append([a, dist])
+            adjacency.setdefault(a, []).append([b, dist, cls, access])
+            adjacency.setdefault(b, []).append([a, dist, cls, access])
 
         # Build visual road with subdivision (Y is interpolated, not raycasted)
         road_points = []
@@ -613,7 +618,7 @@ async def _bake():
         graph_nodes[str(nid)] = [x, final_y, z]
 
     serialisable_adj = {
-        str(k): [[str(nb), round(d, 1)] for nb, d in neighbours]
+        str(k): [[str(nb), round(d, 1), cls, access] for nb, d, cls, access in neighbours]
         for k, neighbours in adjacency.items()
     }
 
@@ -624,6 +629,8 @@ async def _bake():
             "radius_m": 3000,
             "coord_system": "Cesium ecefToUsdTransform (world-space USD coords)",
             "terrain_baked": True,
+            "schema_version": 2,
+            "adjacency_tuple": "[neighbour_id, dist_cm, class, wheelchair_access_or_null]",
         },
         "nodes": graph_nodes,
         "adjacency": serialisable_adj,

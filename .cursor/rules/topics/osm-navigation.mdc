@@ -61,7 +61,7 @@ Two generation modes — flat (standalone Python) and terrain-following (Kit-bas
 
 **POI conversion** uses `GeoCoordinateService` from `younite.usd_viewer_stage_core_extension` — same WGS84 ENU tangent-plane math as all other extensions.
 
-### Road categories
+### Road categories (visual)
 
 | Category | OSM `highway` values | Color | Width (cm) | Y offset |
 |---|---|---|---|---|
@@ -72,8 +72,44 @@ Two generation modes — flat (standalone Python) and terrain-following (Kit-bas
 | tertiary | `tertiary` | Green | 500 | 80 |
 | residential | `residential`, `living_street`, `unclassified` | Grey | 400 | 100 |
 | pedestrian | `footway`, `pedestrian`, `path`, `cycleway` | Purple | 250 | 120 |
+| steps | `steps` | Brown | 150 | 130 |
 
 Y offsets stagger categories to prevent z-fighting. An additional 50 cm hover prevents z-fighting with the terrain surface itself (terrain-baked mode only).
+
+### Routing classes (mode-aware)
+
+The 8 visual categories collapse to 5 **routing classes** used by `OsmGraphService` (`CLASS_OF_CATEGORY` in `generate_roads.py`):
+
+| Class | Source categories |
+|---|---|
+| `pedestrian` | pedestrian |
+| `steps` | steps |
+| `residential` | tertiary, residential |
+| `arterial` | primary, secondary |
+| `highway` | motorway, trunk |
+
+### Mode cost table
+
+Each edge weight in Dijkstra is `dist_cm × MODE_COSTS[mode][class] × MODE_ACCESS_RULES[mode][wheelchair_tag]`. A `None` in either table hard-excludes the edge.
+
+| Class | walking | wheelchair | car |
+|---|---|---|---|
+| pedestrian | 1.0 | 1.0 | **None** |
+| steps | 1.2 | **None** | **None** |
+| residential | 3.0 | 3.0 | 1.5 |
+| arterial | 10.0 | 10.0 | 1.0 |
+| highway | 100.0 | 100.0 | 0.8 |
+
+`MODE_ACCESS_RULES` is keyed by the native OSM `wheelchair=*` tag per way:
+
+| Access tag | walking | wheelchair | car |
+|---|---|---|---|
+| `yes` | 1.0 | 0.9 (preference) | 1.0 |
+| `limited` | 1.0 | 1.0 | 1.0 |
+| `no` | 1.0 | **None** (excluded) | 1.0 |
+| (untagged) | 1.0 | 1.0 | 1.0 |
+
+**walking** is the production default: soft-penalties strongly prefer walkways but never hard-exclude roads, so a route is always found. **wheelchair** additionally hard-excludes `steps` and `wheelchair=no` edges. **car** hard-excludes `pedestrian` / `steps` so the dev widget's Car mode never routes onto a walkway.
 
 ### Scene integration
 
@@ -87,28 +123,45 @@ Roads are in the scene composition but **deactivated** by default (`active = fal
 
 ```json
 {
+  "meta": { "schema_version": 2, "adjacency_tuple": "[neighbour_id, dist_cm, class, wheelchair_access_or_null]", ... },
   "nodes": { "<osm_node_id>": [x, y, z], ... },
-  "adjacency": { "<osm_node_id>": [["<neighbour_id>", dist_cm], ...], ... }
+  "adjacency": {
+    "<osm_node_id>": [
+      ["<neighbour_id>", dist_cm, "pedestrian", null],
+      ["<neighbour_id>", dist_cm, "residential", "yes"],
+      ...
+    ],
+    ...
+  }
 }
 ```
 
 - Coordinates are in scene units (cm)
 - Edges are bidirectional (each direction stored explicitly)
 - Edge weights are Euclidean distance in cm between connected nodes
+- Adjacency tuples are `[neighbour_id, dist_cm, class, access]`:
+  - `class` ∈ `pedestrian` / `steps` / `residential` / `arterial` / `highway`
+  - `access` ∈ `yes` / `no` / `limited` / `null` (native OSM `wheelchair=*` tag per way)
+- `OsmGraphService.load()` is backward-compatible — 2-tuple `[nb, dist]` (pre-mode) and 3-tuple `[nb, dist, class]` graphs are accepted with sensible defaults and a single legacy warning.
 - ~81k nodes, edges derived from OSM ways within 3 km radius of reference point
+
+> **Schema change**: when upgrading from a pre-mode graph, **delete `source/data/osm/osm_cache.json`** before re-running `generate_roads.py`. The old Overpass response has no `highway=steps` ways and no `wheelchair=*` tags; without a cache flush the regenerated graph would still be class-only.
 
 ## Kit extension architecture
 
 ### OsmGraphService (`osm_graph_service.py`)
 
-Core pathfinding service. Stateless after loading — safe to call from any context.
+Core pathfinding service. Stateless after loading — safe to call from any context. Every query takes an optional `mode=` ∈ `walking` / `wheelchair` / `car` (default `walking`).
 
 **Key methods:**
 
-- **`load(graph_path=None)`** — loads `gothenburg_graph.json`; auto-discovers path if None
-- **`nearest_node(x, z) -> str | None`** — brute-force nearest node by Euclidean XZ distance (sufficient for ~81k nodes)
-- **`shortest_path(start_id, end_id) -> (list[str], float)`** — Dijkstra's algorithm using `heapq` priority queue; returns `(node_id_list, total_distance_cm)`. Empty list on failure.
-- **`path_to_coords(path) -> list[tuple[float,float,float]]`** — converts node id list to scene coordinates
+- **`load(graph_path=None)`** — loads `gothenburg_graph.json`; auto-discovers path if None. Precomputes per-mode valid-node sets and connected-component labels (so `nearest_node` in car mode cannot snap onto a footway-only node, etc.).
+- **`nearest_node(x, z, *, mode='walking', component=None) -> str | None`** — brute-force nearest **mode-reachable** node by Euclidean XZ distance. When `component` is given, it is resolved against the mode-scoped labelling.
+- **`shortest_path(start_id, end_id, *, mode='walking') -> (list[str], float)`** — mode-aware Dijkstra. Edge weight is `dist_cm × MODE_COSTS[mode][class] × MODE_ACCESS_RULES[mode][access]`; `None` in either table skips the edge. The returned distance is **true metric distance in cm** (unweighted sum), so walking-time estimates stay accurate regardless of the cost multipliers.
+- **`edge_class(a, b) -> str | None`** — class string of the edge a→b (used by `OsmLegPlanner` to attach per-segment classes to the returned polyline).
+- **`path_to_coords(path) -> list[tuple[float,float,float]]`** / **`path_to_edge_classes(path) -> list[str]`** — parallel lists for the polyline and its per-edge class tags.
+- **`main_component_id(mode='walking') -> int | None`** / **`component_of(nid, mode='walking') -> int | None`** — connected-component queries, mode-scoped.
+- **`available_modes()`** — classmethod returning `['walking', 'wheelchair', 'car']`.
 - **`estimate_walk_time(distance_cm) -> float`** — seconds at `DEFAULT_WALK_SPEED_M_PER_S = 1.3`
 - **`node_coords(nid) -> tuple | None`** — single node coordinate lookup
 - **`is_loaded`** — property, True after successful `load()`
@@ -156,15 +209,16 @@ With terrain-baked roads, the translate is `(0, 0, 0)` and offset compensation i
 ## Event flow
 
 ### Calculate route
-1. Web: user opens City Navigate widget, selects POI from dropdown
-2. Web sends `osmNavigateSetPoi { poiId }` → Kit stores target POI
-3. Web: user clicks on map → `younite.pick.request { intent: "osmNavigate", ndcX, ndcY }`
-4. Picking extension raycasts, dispatches `younite.pick.result` with `intent: "osmNavigate"` and world coords
-5. Kit: `_calculate_route(start_x, start_z)`:
-   - Finds nearest graph nodes to click point and POI destination
-   - Runs Dijkstra shortest path
+1. Web: user opens City Navigate widget, picks a movement mode (`By foot` / `Wheelchair` / `Car`), selects POI from dropdown
+2. Web sends `osmNavigateSetMode { mode }` → Kit stores `self._mode`
+3. Web sends `osmNavigateSetPoi { poiId }` → Kit stores target POI
+4. Web: user clicks on map → `younite.pick.request { intent: "osmNavigate", ndcX, ndcY }`
+5. Picking extension raycasts, dispatches `younite.pick.result` with `intent: "osmNavigate"` and world coords
+6. Kit: `_calculate_route(start_x, start_z)` (also re-runs on later `osmNavigateSetMode` via the cached `_last_click_xz`):
+   - Finds nearest **mode-reachable** graph nodes to click point and POI destination (`nearest_node(mode=self._mode)`)
+   - Runs mode-aware Dijkstra (`shortest_path(mode=self._mode)`)
    - Draws cyan route line via `osm_route_drawer.draw_route()`
-   - Dispatches `osmRouteResult` to web with distance/time
+   - Dispatches `osmRouteResult` to web with true metric distance/time
 
 ### Clear route
 1. Web: user clicks "Clear Route" or closes widget → sends `osmNavigateClear {}`
@@ -175,19 +229,31 @@ With terrain-baked roads, the translate is `(0, 0, 0)` and offset compensation i
 | Event | Direction | Payload | Purpose |
 |---|---|---|---|
 | `osmNavigateSetPoi` | Web → Kit | `{ poiId: string }` | Set destination POI |
-| `osmNavigateClear` | Web → Kit | `{}` | Clear route and deactivate road network |
+| `osmNavigateSetMode` | Web → Kit | `{ mode: "walking" \| "wheelchair" \| "car" }` | Set movement mode (dev widget only). Kit recomputes the current route with the new mode if one is drawn. |
+| `osmNavigateClear` | Web → Kit | `{}` | Clear route, reset mode to `walking`, deactivate road network |
 | `osmNavigateToggleMap` | Web → Kit | `{ visible: bool }` | Activate / deactivate road network prim |
 | `younite.pick.result` | Kit internal | `{ intent: "osmNavigate", hit: { world: {x,y,z} } }` | Click position for route start |
 | `osmRouteResult` | Kit → Web | `{ success, distanceMeters, estimatedTimeSeconds, poiId }` | Route calculation result |
+| `playerPathClassChange` | Kit → Web (outbound) | `{ prev, next, segIdx, routeId }` | Fired by `PointClickAutoMover` on every path-class transition as the player walks a route (navmesh → bridge → pedestrian → residential → …). Logged to the console behind `_LOG_PATH_CLASS = True` in `auto_mover.py`. Currently emitted but unsubscribed — the channel is pre-wired for future context-aware behaviours (street-traffic SFX, entrance affordances, mode-aware camera). |
 
 ## Frontend files
 
-- **`OsmNavigateWidget.tsx`** — floating panel: POI dropdown, route info (distance + walk time), clear button
-- **`useNavigationHandlers.ts`** — state: `osmNavigateOpen`, `osmSelectedPoiId`, `osmRouteInfo`, `osmMapVisible`; handlers: `handleOsmPoiSelect`, `handleOsmClear`, `handleOsmNavigateClose`, `handleOsmToggleMap`
+- **`OsmNavigateWidget.tsx`** — floating panel: three-button mode toggle (`By foot` / `Wheelchair` / `Car` — internal values `walking` / `wheelchair` / `car`), POI dropdown, route info (distance + walk time), clear button
+- **`useOsmNavigation.ts`** — state: `osmNavigateOpen`, `osmSelectedPoiId`, `osmSelectedMode`, `osmRouteInfo`, `osmMapVisible`; handlers: `handleOsmPoiSelect`, `handleOsmModeSelect`, `handleOsmClear`, `handleOsmNavigateClose`, `handleOsmToggleMap`. `osmSelectedMode` defaults to `walking` and resets on clear/close.
 - **`useCustomEventHandler.ts`** — processes `osmRouteResult` events
 - **`StreamOnlyWindow.tsx`** — renders widget when `osmNavigateOpen`, passes `osmNavigateActive` to `AppStream`
 - **`AppStream.tsx`** — sends pick requests with `intent: "osmNavigate"` when `osmNavigateActive`
 - **`UIControls.tsx`** — "City navigate" button in hamburger menu toggles the widget
+
+> **Display labels vs. internal identifiers**: the UI labels (`By foot`, `Wheelchair`, `Car`) are **cosmetic only**; every event payload, Kit field, and Dijkstra call uses the internal identifiers (`walking`, `wheelchair`, `car`). Do **not** rename the identifiers — they are also the dual-mode NavMesh handles and must stay consistent across `NavMeshModeCache`, `RouteConfig.get_navmesh_mode()`, and the OSM graph.
+
+## Production CU accessibility mode
+
+The existing production CU accessibility toggle (`By foot` / `Wheelchair`, wired through `NavMeshModeCache`) is automatically honoured on OSM legs — no separate production UI is needed:
+
+- `RouteComposer` resolves the active mode via `self._mode_cache.get_active_mode()` (`_active_osm_mode()` helper, defaults to `walking` if unavailable) and threads it into every `OsmLegPlanner.plan()` call site (navmesh→osm, osm→navmesh, cross-navmesh, osm→osm).
+- `bird_eye_pin_service._snap_to_osm()` reads the same mode when snapping a click to an OSM node, so outside-the-arena taps in wheelchair mode snap onto a wheelchair-reachable node and are routed over step-free paths.
+- The dev-widget `osmNavigateSetMode` event only affects the standalone dev route; it does not override production CU state.
 
 ## Expanding this feature
 
@@ -206,10 +272,13 @@ from younite.osm_navigation_extension.osm_graph_service import OsmGraphService
 
 graph = OsmGraphService()
 graph.load()
-start = graph.nearest_node(scene_x, scene_z)
-end = graph.nearest_node(dest_x, dest_z)
-path, dist_cm = graph.shortest_path(start, end)
+
+mode = "wheelchair"
+start = graph.nearest_node(scene_x, scene_z, mode=mode)
+end = graph.nearest_node(dest_x, dest_z, mode=mode)
+path, dist_cm = graph.shortest_path(start, end, mode=mode)
 coords = graph.path_to_coords(path)
+classes = graph.path_to_edge_classes(path)
 walk_seconds = graph.estimate_walk_time(dist_cm)
 ```
 

@@ -150,6 +150,10 @@ class RouteInstance:
         # cleared between recomputes so a leftover from a previous compose
         # doesn't leak into a fresh dispatch.
         self._last_segment_speeds: List[float] = []
+        # Per-segment path classes (``"navmesh"`` / ``"pedestrian"`` / ...)
+        # parallel to ``_last_segment_speeds``. Used by auto_mover for the
+        # player-path-class transition event + console log.
+        self._last_segment_classes: List[str] = []
         self._last_start_pos: Optional[Tuple[float, float, float]] = None
         self._last_end_pos: Optional[Tuple[float, float, float]] = None
         self._initial_task = None
@@ -352,6 +356,9 @@ class RouteInstance:
             self._last_segment_speeds = (
                 list(composed.segment_speeds) if composed.segment_speeds else []
             )
+            self._last_segment_classes = (
+                list(composed.segment_classes) if composed.segment_classes else []
+            )
             return True, points, None, None
         except Exception as e:
             return False, [], str(e), None
@@ -467,6 +474,7 @@ class RouteInstance:
         # Composer always emits per-segment speeds; clear the cache
         # between recomputes so nothing leaks across a config swap.
         self._last_segment_speeds = []
+        self._last_segment_classes = []
 
         start_t, end_t, err = self._resolve_endpoints()
         if err or start_t is None or end_t is None:
@@ -543,6 +551,9 @@ class RouteInstance:
         self._last_path_points = points
         self._last_segment_speeds = (
             list(composed.segment_speeds) if composed.segment_speeds else []
+        )
+        self._last_segment_classes = (
+            list(composed.segment_classes) if composed.segment_classes else []
         )
         self._cache_positions()
         self._dirty = False

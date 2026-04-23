@@ -58,11 +58,15 @@ class ComposedLeg:
         island: For navmesh legs, the island name this leg walks on
             (e.g. ``"scandinavium"``). ``None`` for OSM legs.
         points: World-space polyline vertices, at least 2 points.
+        edge_classes: For OSM legs, the class string of each edge in
+            the leg (``len == len(points) - 1``). NavMesh legs leave this
+            empty — the finalizer fills their slots with ``"navmesh"``.
     """
 
     kind: str
     island: Optional[str]
     points: List[Vec3]
+    edge_classes: List[str] = field(default_factory=list)
 
 
 @dataclass
@@ -72,11 +76,15 @@ class ComposedRoute:
     The flat ``polyline`` stitches all legs together (shared boundary
     points de-duplicated) and is the input to the PointClickAutoMover.
     ``segment_speeds`` has length ``len(polyline) - 1``.
+    ``segment_classes`` has the same length and tags each segment with
+    its path class (``"navmesh"`` / ``"pedestrian"`` / ``"residential"``
+    / ``"arterial"`` / ``"highway"`` / ``"steps"`` / ``"bridge"``).
     """
 
     legs: List[ComposedLeg]
     polyline: List[Vec3] = field(default_factory=list)
     segment_speeds: List[float] = field(default_factory=list)
+    segment_classes: List[str] = field(default_factory=list)
     start_island: Optional[str] = None
     end_island: Optional[str] = None
 

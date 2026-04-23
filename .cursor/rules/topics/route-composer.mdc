@@ -63,15 +63,17 @@ The composer doesn't know about route ids — only about the options dict. The r
 ```python
 @dataclass
 class ComposedLeg:
-    kind: str             # "navmesh" or "osm"
-    island: Optional[str] # e.g. "scandinavium"; None for OSM legs
-    points: List[Vec3]    # >= 2 world-space points
+    kind: str               # "navmesh" or "osm"
+    island: Optional[str]   # e.g. "scandinavium"; None for OSM legs
+    points: List[Vec3]      # >= 2 world-space points
+    edge_classes: List[str] # len == len(points) - 1; "navmesh"/"bridge" for NavMesh legs, OSM class strings for OSM legs
 
 @dataclass
 class ComposedRoute:
     legs: List[ComposedLeg]
-    polyline: List[Vec3]        # flat stitched polyline (shared boundaries deduped)
-    segment_speeds: List[float] # per-segment speed multiplier; len == len(polyline) - 1
+    polyline: List[Vec3]          # flat stitched polyline (shared boundaries deduped)
+    segment_speeds: List[float]   # per-segment speed multiplier; len == len(polyline) - 1
+    segment_classes: List[str]    # per-segment path class parallel to segment_speeds
     start_island: Optional[str]
     end_island: Optional[str]
 ```
@@ -84,6 +86,18 @@ class ComposedRoute:
 | `navmesh_points` / `osm_points` | All NavMesh / OSM points concatenated — feeds the two `BirdEyeRouteProjector` channels |
 | `distance_cm` / `distance_meters` | Sum of XZ segment lengths — used for `navmeshRouteMeasure` |
 | `estimated_time_seconds` | Honours `segment_speeds` and `DEFAULT_WALK_SPEED_M_PER_S` |
+
+### `segment_classes`
+
+Parallel to `segment_speeds`, one class string per segment. Possible values:
+
+| Class | Meaning |
+|---|---|
+| `navmesh` | NavMesh leg segment |
+| `bridge` | Synthetic segment connecting a NavMesh leg to an adjacent OSM leg (the entrance → first-OSM-node handover) |
+| `pedestrian` / `steps` / `residential` / `arterial` / `highway` | OSM edge class — matches `OsmGraphService.path_to_edge_classes()` |
+
+`PointClickAutoMover` consumes this channel to detect path-class transitions at runtime (e.g. `navmesh → bridge → pedestrian → residential`) and dispatches `playerPathClassChange { prev, next, segIdx, routeId }`. See `osm-navigation.mdc` for the event contract.
 
 ---
 
@@ -187,11 +201,22 @@ Matters most for **pause + free-walk recompose**: after the user pauses and wand
 
 ### OSM leg (`OsmLegPlanner.plan`)
 
-`OsmLegPlanner` lazily loads `OsmGraphService`, converts world → local frame via `/World/OSM_Roads` translate offset, runs Dijkstra with a forward-bias probe at each terminal (so `nearest_node` doesn't snap behind the bridge and produce a 180° hook), and converts back. Single shared graph instance across calls. Returns `None` on disconnected sub-graphs (parking-lot loop islands etc.) — the composer surfaces the failure as "no route", matching the city-navigate flow.
+`OsmLegPlanner` lazily loads `OsmGraphService`, converts world → local frame via `/World/OSM_Roads` translate offset, runs **mode-aware** Dijkstra with a forward-bias probe at each terminal (so `nearest_node` doesn't snap behind the bridge and produce a 180° hook), and converts back. Single shared graph instance across calls.
+
+The planner now takes `mode: str = "walking"` and returns `Optional[OsmLegResult]` where `OsmLegResult = Tuple[List[Vec3], List[str]]` — the polyline *and* its per-edge class list from `OsmGraphService.path_to_edge_classes()`. The composer uses the class list when building `ComposedLeg.edge_classes` so `segment_classes` survives the world-frame conversion and trimming.
+
+Returns `None` on disconnected sub-graphs or on endpoints that are unreachable in the current mode (e.g. a `wheelchair` query whose `nearest_node` can only find a `steps`-only node) — the composer surfaces the failure as "no route", matching the city-navigate flow.
+
+#### Mode resolution (`_active_osm_mode`)
+
+`RouteComposer._active_osm_mode()` reads `self._mode_cache.get_active_mode()` and falls back to `"walking"` if the cache isn't available or returns an unrecognised value. Every `_osm.plan(...)` call site (`_navmesh_to_osm`, `_osm_to_navmesh`, `_cross_navmesh`, `_osm_to_osm`) resolves the mode this way **once** at the top of the case handler and threads the same value into both the Dijkstra query and the forward-bias probe. There is no public per-compose-call `mode=` kwarg — the production CU mode toggle is the single source of truth. The dev widget's standalone `osmNavigateSetMode` event does **not** go through the composer; it is wired directly to `OsmNavigationExtension` for its own `OsmGraphService` calls.
 
 ### Stitching
 
-`_finalize()` concatenates leg polylines dropping shared boundary vertices, and builds a parallel `segment_speeds` array with `OSM_SEGMENT_SPEED = 5.0` for OSM segments and `NAVMESH_SEGMENT_SPEED = 1.0` for NavMesh. Cross-kind handover segments inherit the *outgoing* leg's speed so each transition matches the terrain the player is about to enter. If lengths desync (empty / one-point legs) the speeds array is dropped and the auto-mover defaults to `1.0`.
+`_finalize()` concatenates leg polylines dropping shared boundary vertices, and builds two parallel arrays:
+
+- **`segment_speeds`** — `OSM_SEGMENT_SPEED = 5.0` for OSM segments, `NAVMESH_SEGMENT_SPEED = 1.0` for NavMesh. Cross-kind handover segments inherit the *outgoing* leg's speed so each transition matches the terrain the player is about to enter. If lengths desync (empty / one-point legs) the array is dropped and the auto-mover defaults to `1.0`.
+- **`segment_classes`** — `"navmesh"` for NavMesh leg segments, `leg.edge_classes[i]` for OSM leg segments, `"bridge"` for the single cross-kind handover segment where an OSM leg joins a NavMesh leg. The helper `_osm_leg_classes()` matches stitched polyline segments back to the original OSM edge classes via `_OSM_CLASS_MATCH_TOL2`; unmatched segments fall back to `"bridge"`. Always stays length-aligned with `segment_speeds`.
 
 ---
 
@@ -349,6 +374,7 @@ dispatch_to_events2("navmeshRouteWaypoints", {
     "success": True,
     "points": [list(p) for p in composed.polyline],
     "segmentSpeeds": composed.segment_speeds,
+    "segmentClasses": composed.segment_classes,  # opt-in; enables playerPathClassChange
 })
 ```
 

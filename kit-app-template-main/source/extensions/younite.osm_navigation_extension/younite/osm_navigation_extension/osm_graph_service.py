@@ -1,31 +1,120 @@
-"""Graph-based shortest-path service over the OSM road network."""
+"""Graph-based shortest-path service over the OSM road network.
+
+The service is **mode-aware**: every edge carries both a road class
+(``pedestrian`` / ``steps`` / ``residential`` / ``arterial`` / ``highway``)
+and an optional ``wheelchair`` access flag (``yes`` / ``no`` / ``limited``
+/ ``None``, native OSM tag). ``nearest_node`` and ``shortest_path``
+accept a ``mode`` argument that looks up per-class cost multipliers in
+``MODE_COSTS`` and per-access-flag multipliers in ``MODE_ACCESS_RULES``.
+A ``None`` in either table hard-excludes the edge.
+
+Supported modes:
+    ``walking``    — default; soft-penalties prefer walkways but always
+                     return a route if one exists.
+    ``wheelchair`` — walking + hard-exclude ``steps`` and ``access='no'``.
+    ``car``        — hard-exclude ``pedestrian`` / ``steps``.
+
+Legacy graphs without the class/access fields fall back to
+``class = "residential"`` and ``access = None`` so older
+``gothenburg_graph.json`` files keep working (with a single warning).
+"""
 
 import heapq
 import json
 import math
 from collections import deque
 from pathlib import Path
-from typing import Optional
+from typing import Iterable, Optional
+
+
+# ---------------------------------------------------------------------------
+# Mode tables
+# ---------------------------------------------------------------------------
+
+# Per-class cost multiplier applied to every edge's distance. ``None``
+# = hard-exclude that class entirely for the mode.
+MODE_COSTS: dict[str, dict[str, Optional[float]]] = {
+    "walking": {
+        "pedestrian":  1.0,
+        "steps":       1.2,
+        "residential": 3.0,
+        "arterial":    10.0,
+        "highway":     100.0,
+    },
+    "wheelchair": {
+        "pedestrian":  1.0,
+        "steps":       None,  # hard-exclude stairs
+        "residential": 3.0,
+        "arterial":    10.0,
+        "highway":     100.0,
+    },
+    "car": {
+        "pedestrian":  None,  # cars never use walkways
+        "steps":       None,
+        "residential": 1.5,
+        "arterial":    1.0,
+        "highway":     0.8,
+    },
+}
+
+# Per-wheelchair-access multiplier. ``None`` = hard-exclude. The dict
+# is keyed by the string from OSM (or ``None`` when the tag is absent).
+MODE_ACCESS_RULES: dict[str, dict[Optional[str], Optional[float]]] = {
+    "walking": {
+        "yes": 1.0, "limited": 1.0, "no": 1.0, None: 1.0,
+    },
+    "wheelchair": {
+        "yes": 0.9,     # slight preference for explicit accessibility
+        "limited": 1.0,
+        "no": None,     # hard-exclude wheelchair=no edges
+        None: 1.0,      # no tag → neutral (most OSM ways are untagged)
+    },
+    "car": {
+        "yes": 1.0, "limited": 1.0, "no": 1.0, None: 1.0,
+    },
+}
+
+DEFAULT_MODE = "walking"
+
+
+def _edge_cost(
+    dist_cm: float,
+    edge_class: str,
+    access: Optional[str],
+    mode: str,
+) -> Optional[float]:
+    """Return the mode-adjusted edge weight, or ``None`` if the edge is
+    hard-excluded under *mode*."""
+    class_mult = MODE_COSTS.get(mode, MODE_COSTS[DEFAULT_MODE]).get(edge_class)
+    if class_mult is None:
+        return None
+    access_mult = (
+        MODE_ACCESS_RULES.get(mode, MODE_ACCESS_RULES[DEFAULT_MODE]).get(access)
+    )
+    if access_mult is None:
+        return None
+    return float(dist_cm) * float(class_mult) * float(access_mult)
 
 
 class OsmGraphService:
-    """Load the pre-built OSM graph and run Dijkstra queries on it."""
+    """Load the pre-built OSM graph and run mode-aware Dijkstra queries."""
 
     DEFAULT_WALK_SPEED_M_PER_S = 1.3
 
     def __init__(self):
-        self._nodes: dict[str, list[float]] = {}      # id -> [x, y, z]
-        self._adj: dict[str, list[list]] = {}          # id -> [[neighbour, dist_cm], ...]
-        # Connected-component bookkeeping. The source OSM data has
-        # small isolated sub-graphs (a lone footpath inside a park,
-        # an unlinked parking aisle, etc.) that break routing when
-        # ``nearest_node`` happens to pick one. We label every node
-        # with a component id and expose ``main_component_id`` so
-        # callers can restrict ``nearest_node`` lookups to the
-        # largest connected component as a fallback.
-        self._components: dict[str, int] = {}
-        self._main_component_id: Optional[int] = None
+        # id -> [x, y, z]
+        self._nodes: dict[str, list[float]] = {}
+        # id -> [[nb, dist_cm, class, access_or_None], ...]
+        self._adj: dict[str, list[list]] = {}
+        # Per-mode connected-component labels. Each mode gets its own
+        # labelling because the mode-filtered sub-graph can differ.
+        self._components_by_mode: dict[str, dict[str, int]] = {}
+        self._main_component_by_mode: dict[str, Optional[int]] = {}
+        # Set of nodes reachable under each mode (cached for fast
+        # ``nearest_node`` filtering).
+        self._valid_nodes_by_mode: dict[str, set[str]] = {}
         self._loaded = False
+        self._legacy_warned = False
 
     # ------------------------------------------------------------------
     # Loading
@@ -43,62 +132,109 @@ class OsmGraphService:
             data = json.load(f)
 
         self._nodes = data["nodes"]
-        self._adj = data["adjacency"]
+        self._adj = self._normalise_adjacency(data["adjacency"])
         self._loaded = True
-        self._label_components()
-        main_size = sum(1 for c in self._components.values()
-                        if c == self._main_component_id)
-        total_components = (
-            max(self._components.values()) + 1 if self._components else 0
+
+        for mode in MODE_COSTS.keys():
+            self._index_mode(mode)
+
+        total_edges = sum(len(v) for v in self._adj.values()) // 2
+        summary = ", ".join(
+            f"{m}={len(self._valid_nodes_by_mode[m])}"
+            for m in MODE_COSTS.keys()
         )
-        print(f"[OSM Graph] Loaded {len(self._nodes)} nodes, "
-              f"{sum(len(v) for v in self._adj.values()) // 2} edges, "
-              f"{total_components} components (main={main_size} nodes)")
+        print(
+            f"[OSM Graph] Loaded {len(self._nodes)} nodes, {total_edges} edges. "
+            f"Mode-valid nodes: {summary}"
+        )
         return True
 
-    def _label_components(self) -> None:
-        """BFS-flood-fill every node with a connected-component id.
+    def _normalise_adjacency(self, raw: dict) -> dict[str, list[list]]:
+        """Accept 2-tuple (legacy), 3-tuple, or 4-tuple edges.
 
-        After labelling, ``_main_component_id`` is the id of the
-        largest component — used as the routing fallback when the
-        literal nearest node sits on an isolated sub-graph.
+        Missing class defaults to ``"residential"`` (the safest pre-mode
+        default — the old graph had no car/wheelchair variants anyway).
+        Missing access defaults to ``None``.
         """
-        self._components = {}
+        normalised: dict[str, list[list]] = {}
+        for nid, edges in raw.items():
+            out: list[list] = []
+            for e in edges:
+                nb = e[0]
+                dist = float(e[1])
+                if len(e) >= 4:
+                    cls = e[2] or "residential"
+                    access = e[3] if e[3] in ("yes", "no", "limited") else None
+                elif len(e) == 3:
+                    cls = e[2] or "residential"
+                    access = None
+                else:
+                    cls = "residential"
+                    access = None
+                    if not self._legacy_warned:
+                        print(
+                            "[OSM Graph] Legacy 2-tuple adjacency detected — "
+                            "regenerate gothenburg_graph.json for mode-aware routing"
+                        )
+                        self._legacy_warned = True
+                out.append([nb, dist, cls, access])
+            normalised[nid] = out
+        return normalised
+
+    def _index_mode(self, mode: str) -> None:
+        """Build valid-node set + connected components for a single mode."""
+        valid: set[str] = set()
+        for nid, edges in self._adj.items():
+            if any(
+                _edge_cost(d, c, a, mode) is not None
+                for _nb, d, c, a in edges
+            ):
+                valid.add(nid)
+        self._valid_nodes_by_mode[mode] = valid
+
+        # BFS per mode, only across valid edges.
+        components: dict[str, int] = {}
         comp_sizes: list[int] = []
         current_id = 0
-        for start in self._nodes.keys():
-            if start in self._components:
+        for start in valid:
+            if start in components:
                 continue
-            # BFS from start
-            size = 0
             queue = deque([start])
-            self._components[start] = current_id
+            components[start] = current_id
+            size = 0
             while queue:
                 u = queue.popleft()
                 size += 1
-                for nb, _ in self._adj.get(u, []):
-                    if nb not in self._components and nb in self._nodes:
-                        self._components[nb] = current_id
-                        queue.append(nb)
+                for nb, d, c, a in self._adj.get(u, []):
+                    if nb not in valid or nb in components:
+                        continue
+                    if _edge_cost(d, c, a, mode) is None:
+                        continue
+                    components[nb] = current_id
+                    queue.append(nb)
             comp_sizes.append(size)
             current_id += 1
+        self._components_by_mode[mode] = components
         if comp_sizes:
-            self._main_component_id = max(
+            self._main_component_by_mode[mode] = max(
                 range(len(comp_sizes)), key=lambda i: comp_sizes[i]
             )
         else:
-            self._main_component_id = None
-
-    @property
-    def main_component_id(self) -> Optional[int]:
-        return self._main_component_id
-
-    def component_of(self, nid: str) -> Optional[int]:
-        return self._components.get(nid)
+            self._main_component_by_mode[mode] = None
 
     @property
     def is_loaded(self) -> bool:
         return self._loaded
+
+    def main_component_id(self, mode: str = DEFAULT_MODE) -> Optional[int]:
+        return self._main_component_by_mode.get(mode)
+
+    def component_of(self, nid: str, mode: str = DEFAULT_MODE) -> Optional[int]:
+        return self._components_by_mode.get(mode, {}).get(nid)
+
+    @classmethod
+    def available_modes(cls) -> list[str]:
+        return list(MODE_COSTS.keys())
 
     # ------------------------------------------------------------------
     # Queries
@@ -109,20 +245,31 @@ class OsmGraphService:
         x: float,
         z: float,
         *,
+        mode: str = DEFAULT_MODE,
         component: Optional[int] = None,
     ) -> Optional[str]:
         """Return the graph node id closest to scene coords *(x, z)*.
 
-        When ``component`` is given, only nodes belonging to that
-        connected component are considered — use
-        ``self.main_component_id`` as a disconnection-safe fallback.
+        Restricted to nodes that are reachable under *mode* (so a ``car``
+        query never snaps onto a footway node, and a ``wheelchair`` query
+        never snaps onto a stairs-only node). When *component* is given,
+        only nodes in that mode-scoped component are considered.
         """
         if not self._loaded:
             return None
+        valid = self._valid_nodes_by_mode.get(mode)
+        if valid is None or not valid:
+            return None
+        components = (
+            self._components_by_mode.get(mode) if component is not None else None
+        )
         best_id = None
         best_d2 = float("inf")
-        for nid, coords in self._nodes.items():
-            if component is not None and self._components.get(nid) != component:
+        for nid in valid:
+            if components is not None and components.get(nid) != component:
+                continue
+            coords = self._nodes.get(nid)
+            if coords is None:
                 continue
             dx = coords[0] - x
             dz = coords[2] - z
@@ -136,16 +283,36 @@ class OsmGraphService:
         c = self._nodes.get(nid)
         return tuple(c) if c else None
 
+    def edge_class(self, a_id: str, b_id: str) -> Optional[str]:
+        """Return the class string of the edge a→b, or ``None`` if missing."""
+        for nb, _d, cls, _a in self._adj.get(a_id, []):
+            if nb == b_id:
+                return cls
+        return None
+
     def shortest_path(
-        self, start_id: str, end_id: str
+        self,
+        start_id: str,
+        end_id: str,
+        *,
+        mode: str = DEFAULT_MODE,
     ) -> tuple[list[str], float]:
-        """Dijkstra. Returns *(node_ids, total_distance_cm)*. Empty list on failure."""
+        """Mode-aware Dijkstra. Returns *(node_ids, total_distance_cm)*.
+
+        ``total_distance_cm`` is the **true metric distance** (unweighted
+        edge lengths summed along the chosen path), not the cost-adjusted
+        Dijkstra weight — so walking-time estimates stay correct regardless
+        of mode penalties.
+        Empty list on failure.
+        """
         if not self._loaded or start_id not in self._adj or end_id not in self._adj:
             return [], 0.0
+        if mode not in MODE_COSTS:
+            mode = DEFAULT_MODE
 
         dist: dict[str, float] = {start_id: 0.0}
         prev: dict[str, str] = {}
-        pq = [(0.0, start_id)]
+        pq: list = [(0.0, start_id)]
 
         while pq:
             d, u = heapq.heappop(pq)
@@ -153,8 +320,11 @@ class OsmGraphService:
                 break
             if d > dist.get(u, float("inf")):
                 continue
-            for nb, w in self._adj.get(u, []):
-                nd = d + w
+            for nb, edge_dist, cls, access in self._adj.get(u, []):
+                cost = _edge_cost(edge_dist, cls, access, mode)
+                if cost is None:
+                    continue
+                nd = d + cost
                 if nd < dist.get(nb, float("inf")):
                     dist[nb] = nd
                     prev[nb] = u
@@ -171,11 +341,33 @@ class OsmGraphService:
         path.append(start_id)
         path.reverse()
 
-        return path, dist.get(end_id, 0.0)
+        # True metric distance along the chosen path (mode-independent),
+        # so walk-time estimates are always accurate.
+        total_cm = 0.0
+        for a, b in zip(path, path[1:]):
+            for nb, ed, _c, _ac in self._adj.get(a, []):
+                if nb == b:
+                    total_cm += ed
+                    break
+
+        return path, total_cm
 
     def path_to_coords(self, path: list[str]) -> list[tuple[float, float, float]]:
         """Convert a list of node ids to scene coordinates."""
         return [tuple(self._nodes[nid]) for nid in path if nid in self._nodes]
+
+    def path_to_edge_classes(self, path: list[str]) -> list[str]:
+        """Return the class string of each edge along *path*.
+
+        ``len(result) == max(0, len(path) - 1)``. Missing edges fall back
+        to ``"residential"`` so the list always stays aligned with the
+        coord polyline.
+        """
+        out: list[str] = []
+        for a, b in zip(path, path[1:]):
+            cls = self.edge_class(a, b)
+            out.append(cls or "residential")
+        return out
 
     def estimate_walk_time(self, distance_cm: float) -> float:
         """Return estimated walk time in seconds."""

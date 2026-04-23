@@ -123,9 +123,11 @@ The branch is **suppressed once a route polyline is already drawn** on the bird-
 
 ### Outside-NavMesh snap
 
-`_snap_to_osm()` runs `OsmGraphService.nearest_node(click - roadsOffset)` and re-applies the offset. The pin lands on the closest OSM graph node (using the node's authored Y so the flag sits on the road plane, not on a roof / lawn / waterway picked by the raycast).
+`_snap_to_osm()` runs `OsmGraphService.nearest_node(click - roadsOffset, mode=self._active_osm_mode(), component=main_component)` and re-applies the offset. The pin lands on the closest **mode-reachable** OSM graph node (using the node's authored Y so the flag sits on the road plane, not on a roof / lawn / waterway picked by the raycast).
 
-No OSM route is planned at pin time — route composition is entirely deferred to the `RouteComposer` when the user presses "Get directions".
+`_active_osm_mode()` reads the production CU accessibility state from `NavMeshModeCache.get_active_mode()` and maps it directly onto the OSM mode (`walking` / `wheelchair`); the component id is resolved against the same mode-scoped labelling, so in wheelchair mode the pin cannot snap to a foot-only node that is unreachable from the main wheelchair-connected subgraph.
+
+No OSM route is planned at pin time — route composition is entirely deferred to the `RouteComposer` when the user presses "Get directions". The composer resolves the same mode via its own `_active_osm_mode()` helper, so the snap and the composed route always agree on reachability.
 
 ### Sheet payload (`birdEyePinSheet`)
 

@@ -21,6 +21,13 @@ class OsmNavigationExtension(omni.ext.IExt):
 
         self._map_visible = False
 
+        # Current movement mode for dev City Navigate. Production CU
+        # routes do not reach this extension — they go through
+        # RouteComposer which reads its own mode from NavMeshModeCache.
+        self._mode: str = "walking"
+        # Last pick XZ so a mode toggle can recompute without a re-pick.
+        self._last_click_xz: tuple[float, float] | None = None
+
         self._subscribe()
 
         print("[OSM Nav] Extension started (graph deferred)")
@@ -157,6 +164,8 @@ class OsmNavigationExtension(omni.ext.IExt):
 
             def _on_clear(evt):
                 self._target_poi_id = None
+                self._mode = "walking"
+                self._last_click_xz = None
                 stage = omni.usd.get_context().get_stage()
                 if stage:
                     osm_route_drawer.clear_route(stage)
@@ -164,6 +173,22 @@ class OsmNavigationExtension(omni.ext.IExt):
                     self._map_visible = False
                     self._set_roads_active(False)
                 print("[OSM Nav] Route cleared")
+
+            def _on_set_mode(evt):
+                payload = normalize_event_payload(
+                    getattr(evt, "payload", None) or {}
+                )
+                mode = str(payload.get("mode") or "walking")
+                if mode not in OsmGraphService.available_modes():
+                    print(f"[OSM Nav] Unknown mode '{mode}' — "
+                          f"available: {OsmGraphService.available_modes()}")
+                    return
+                self._mode = mode
+                print(f"[OSM Nav] Mode set to '{mode}'")
+                # Recompute current route (if any) with the new mode.
+                if self._last_click_xz and self._target_poi_id:
+                    sx, sz = self._last_click_xz
+                    self._calculate_route(sx, sz)
 
             def _on_toggle_map(evt):
                 payload = normalize_event_payload(
@@ -201,6 +226,7 @@ class OsmNavigationExtension(omni.ext.IExt):
             _observe("osmNavigateSetPoi", _on_set_poi)
             _observe("osmNavigateClear", _on_clear)
             _observe("osmNavigateToggleMap", _on_toggle_map)
+            _observe("osmNavigateSetMode", _on_set_mode)
             _observe("younite.pick.result", _on_pick_result)
 
         except Exception as e:
@@ -237,6 +263,10 @@ class OsmNavigationExtension(omni.ext.IExt):
         if not self._ensure_graph() or not self._target_poi_id:
             return
 
+        # Stash every pick so a later mode-toggle can recompute without
+        # forcing the user to re-click on the map.
+        self._last_click_xz = (start_x, start_z)
+
         dest = self._poi_scene_coords.get(self._target_poi_id)
         if not dest:
             return
@@ -245,18 +275,21 @@ class OsmNavigationExtension(omni.ext.IExt):
 
         ox, _, oz = self._get_roads_offset()
 
-        start_node = self._graph.nearest_node(start_x - ox, start_z - oz)
-        end_node = self._graph.nearest_node(dest_x, dest_z)
+        mode = self._mode
+        start_node = self._graph.nearest_node(
+            start_x - ox, start_z - oz, mode=mode
+        )
+        end_node = self._graph.nearest_node(dest_x, dest_z, mode=mode)
 
         if not start_node or not end_node:
-            print("[OSM Nav] Could not find graph nodes near start/end")
+            print(f"[OSM Nav] Could not find {mode}-reachable nodes near start/end")
             self._send_result(False, 0, 0)
             return
 
-        path, dist_cm = self._graph.shortest_path(start_node, end_node)
+        path, dist_cm = self._graph.shortest_path(start_node, end_node, mode=mode)
 
         if not path:
-            print("[OSM Nav] No path found")
+            print(f"[OSM Nav] No {mode} path found")
             self._send_result(False, 0, 0)
             return
 
@@ -269,7 +302,7 @@ class OsmNavigationExtension(omni.ext.IExt):
         if stage:
             osm_route_drawer.draw_route(stage, shifted)
 
-        print(f"[OSM Nav] Route: {len(path)} nodes, "
+        print(f"[OSM Nav] Route ({mode}): {len(path)} nodes, "
               f"{dist_m:.0f} m, ~{time_s:.0f} s walk "
               f"(offset: {ox:.0f}, {oz:.0f})")
 

@@ -36,7 +36,7 @@ _WGS84_E2 = 1.0 - (_WGS84_B ** 2) / (_WGS84_A ** 2)
 HIGHWAY_FILTER = (
     "motorway|trunk|primary|secondary|tertiary|"
     "residential|unclassified|living_street|"
-    "footway|pedestrian|path|cycleway"
+    "footway|pedestrian|path|cycleway|steps"
 )
 
 ROAD_STYLES = {
@@ -47,7 +47,24 @@ ROAD_STYLES = {
     "tertiary":    {"color": (0.35, 0.80, 0.35), "width": 500,  "y_offset": 80},
     "residential": {"color": (0.72, 0.72, 0.72), "width": 400,  "y_offset": 100},
     "pedestrian":  {"color": (0.85, 0.65, 0.90), "width": 250,  "y_offset": 120},
+    "steps":       {"color": (0.60, 0.40, 0.25), "width": 150,  "y_offset": 130},
 }
+
+# Coarser class used for mode-aware routing (see osm_graph_service.MODE_COSTS).
+# Every visual category above maps to exactly one class.
+CLASS_OF_CATEGORY = {
+    "motorway":    "highway",
+    "trunk":       "highway",
+    "primary":     "arterial",
+    "secondary":   "arterial",
+    "tertiary":    "residential",
+    "residential": "residential",
+    "pedestrian":  "pedestrian",
+    "steps":       "steps",
+}
+
+# OSM wheelchair=* values we recognise. Anything else → None.
+_WHEELCHAIR_VALUES = ("yes", "no", "limited")
 
 
 # ---------------------------------------------------------------------------
@@ -115,7 +132,22 @@ def categorise(tag):
         return "residential"
     if tag in ("footway", "pedestrian", "path", "cycleway"):
         return "pedestrian"
+    if tag == "steps":
+        return "steps"
     return "residential"
+
+
+def class_of(category):
+    """Map a visual road category → routing class (5-way)."""
+    return CLASS_OF_CATEGORY.get(category, "residential")
+
+
+def wheelchair_access(tags):
+    """Return 'yes' / 'no' / 'limited' / None from way.tags['wheelchair']."""
+    val = tags.get("wheelchair")
+    if val in _WHEELCHAIR_VALUES:
+        return val
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -179,7 +211,10 @@ def build_outputs(osm_data):
     buckets = {}      # category -> [[(x,y,z), ...], ...]
 
     for way in ways:
-        cat = categorise(way.get("tags", {}).get("highway", "residential"))
+        tags = way.get("tags", {})
+        cat = categorise(tags.get("highway", "residential"))
+        cls = class_of(cat)
+        access = wheelchair_access(tags)
         road_coords = []
         resolved_ids = []
 
@@ -203,8 +238,8 @@ def build_outputs(osm_data):
             ax, _, az = node_coords[a]
             bx, _, bz = node_coords[b]
             dist = _distance_cm(ax, az, bx, bz)
-            adjacency.setdefault(a, []).append([b, dist])
-            adjacency.setdefault(b, []).append([a, dist])
+            adjacency.setdefault(a, []).append([b, dist, cls, access])
+            adjacency.setdefault(b, []).append([a, dist, cls, access])
 
     # --- build USDA text -----------------------------------------------------
     usda_lines = [
@@ -251,8 +286,10 @@ def build_outputs(osm_data):
 
     # --- build graph dict ----------------------------------------------------
     serialisable_nodes = {str(k): list(v) for k, v in node_coords.items()}
-    serialisable_adj = {str(k): [[str(nb), round(d, 1)] for nb, d in neighbours]
-                        for k, neighbours in adjacency.items()}
+    serialisable_adj = {
+        str(k): [[str(nb), round(d, 1), cls, access] for nb, d, cls, access in neighbours]
+        for k, neighbours in adjacency.items()
+    }
 
     graph = {
         "meta": {
@@ -260,6 +297,8 @@ def build_outputs(osm_data):
             "lon_ref": LON_REF,
             "radius_m": RADIUS_M,
             "coord_system": "Cesium ecefToUsdTransform (world-space USD coords)",
+            "schema_version": 2,
+            "adjacency_tuple": "[neighbour_id, dist_cm, class, wheelchair_access_or_null]",
         },
         "nodes": serialisable_nodes,
         "adjacency": serialisable_adj,

@@ -370,6 +370,15 @@ class NavMeshRouteService:
             and len(route_inst._last_segment_speeds) == max(0, len(pts) - 1)
         ):
             payload["segmentSpeeds"] = list(route_inst._last_segment_speeds)
+        # Per-segment path classes (parallel to segmentSpeeds). Used by
+        # auto_mover for path-class transition events / console logs.
+        if (
+            success
+            and route_inst is not None
+            and route_inst._last_segment_classes
+            and len(route_inst._last_segment_classes) == max(0, len(pts) - 1)
+        ):
+            payload["segmentClasses"] = list(route_inst._last_segment_classes)
         if error:
             payload["error"] = str(error)
         if success and route_id in self._face_pending_routes:
