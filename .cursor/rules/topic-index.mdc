@@ -59,7 +59,7 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 - **NPC avatar interactions** (face-player rotation, chat overlay, avatar images, data-driven NPCs) → `interactions-avatars.mdc`
 - **Map markers** (bird's eye markers, spawn point teleport, projectable style) → `map-markers.mdc`
 - **Seated crowd** (~11.5k static sitting characters as a single PointInstancer, crowd_density VariantSet, three red-character pitfalls (GeomSubset under PointInstancer, absolute MDL paths in baked `.usdc`, missing prod-kit MDL deps) with triage decision tree, NavMesh exclusion, per-seat character hide on seat-nav highlight) → `seated-crowd.mdc`
-- **Video playback** (pre-rendered overlay, Kit video catalog, trigger boxes) → `video-playback.mdc`
+- **Video playback** (pre-rendered overlay, Kit video catalog, trigger boxes, videobook + sidecar locale-aware WebVTT captions) → `video-playback.mdc`
 - **Spatial audio** (ambisonic overlay via Omnitone FOA, browser-side ambient emitter engine, JSON-driven `sound_emitters.json` + matching empty Xforms, `playerPose` dispatch) → `spatial-audio.mdc`
 - **360° video** (browser-side equirectangular sphere via Three.js, iconGroup template, per-session onboarding, mount-ordering trap, optional WebVTT captions) → `360-video.mdc`
 - **AI Agent** (external API chat, per-avatar sessions, credentials, error handling) → `ai-agent.mdc`

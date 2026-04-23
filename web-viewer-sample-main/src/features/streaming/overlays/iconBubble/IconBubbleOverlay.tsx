@@ -84,8 +84,8 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
             });
             return;
         }
-        /* Open frosted chapter menu (`vbook-backdrop`) directly — no hero splash (3D ipad uses splash via `videobook.open`). */
-        ctrl.setVideobookShowEntrySplash(false);
+        /* Same flow as 3D ipad click (`videobook.open`): hero splash → auto-open player with full autoplay. */
+        ctrl.setVideobookShowEntrySplash(true);
         ctrl.setVideobookEntry({
             id: String(cfg.iconId || ''),
             iconId: String(cfg.iconId || ''),

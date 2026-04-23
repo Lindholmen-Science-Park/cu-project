@@ -319,16 +319,28 @@
     "autoplay": "Autoplay",
     "autoplayEnable": "Enable autoplay — play full video",
     "autoplayDisable": "Disable autoplay — stop at chapter end",
+    "mute": "Mute sound",
+    "unmute": "Unmute sound",
+    "captionsShow": "Show captions",
+    "captionsHide": "Hide captions",
+    "captionsLabel": "Captions",
+    "openSettings": "Open Video Book settings",
     "overlayDevice": "Play from first chapter",
     "toolbarActions": "Video book actions",
     "videoSettings": {
       "title": "Video Book settings",
       "captionFontSize": "Captions font size",
-      "captionFontSizeAria": "Caption font size: {{pct}}%",
+      "captionFontSizeAria": "Caption font size: {{step}} ({{pct}}%)",
+      "captionFontSizeSmall": "Small",
+      "captionFontSizeDefault": "Default",
+      "captionFontSizeLarge": "Large",
       "playbackAutoplay": "Playback autoplay",
-      "playbackAutoplayHint": "Automatically replay the current video when it ends instead of stopping.",
+      "playbackAutoplayHint": "Automatically play the next video instead of going back to the menu.",
       "playbackSpeed": "Playback speed",
-      "playbackSpeedAria": "Playback speed: {{speed}}×"
+      "playbackSpeedAria": "Playback speed: {{step}} ({{speed}}×)",
+      "playbackSpeedSlow": "Slow",
+      "playbackSpeedNormal": "Normal",
+      "playbackSpeedFast": "Fast"
     }
   },
   "interactions": {

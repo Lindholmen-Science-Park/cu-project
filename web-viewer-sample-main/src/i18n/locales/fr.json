@@ -319,16 +319,28 @@
     "autoplay": "Lecture automatique",
     "autoplayEnable": "Activer la lecture automatique — vidéo entière",
     "autoplayDisable": "Désactiver la lecture automatique — arrêt à la fin du chapitre",
+    "mute": "Couper le son",
+    "unmute": "Activer le son",
+    "captionsShow": "Afficher les sous-titres",
+    "captionsHide": "Masquer les sous-titres",
+    "captionsLabel": "Sous-titres",
+    "openSettings": "Ouvrir les paramètres du Video Book",
     "overlayDevice": "Lire depuis le premier chapitre",
     "toolbarActions": "Actions du livre vidéo",
     "videoSettings": {
       "title": "Paramètres du livre vidéo",
       "captionFontSize": "Taille des sous-titres",
-      "captionFontSizeAria": "Taille des sous-titres : {{pct}} %",
+      "captionFontSizeAria": "Taille des sous-titres : {{step}} ({{pct}} %)",
+      "captionFontSizeSmall": "Petite",
+      "captionFontSizeDefault": "Par défaut",
+      "captionFontSizeLarge": "Grande",
       "playbackAutoplay": "Lecture en boucle",
-      "playbackAutoplayHint": "Relancer automatiquement la vidéo en cours à la fin au lieu de s’arrêter.",
+      "playbackAutoplayHint": "Lire automatiquement la vidéo suivante au lieu de revenir au menu.",
       "playbackSpeed": "Vitesse de lecture",
-      "playbackSpeedAria": "Vitesse de lecture : {{speed}}×"
+      "playbackSpeedAria": "Vitesse de lecture : {{step}} ({{speed}}×)",
+      "playbackSpeedSlow": "Lente",
+      "playbackSpeedNormal": "Normale",
+      "playbackSpeedFast": "Rapide"
     }
   },
   "interactions": {

@@ -36,6 +36,18 @@
     gap: 10px;
     pointer-events: auto;
     overflow: visible;
+    /* Match `.vbp-top-bar` so the stack fades in lockstep when a foreground panel hides it. */
+    transition: opacity 0.3s ease;
+}
+
+/*
+ * When the Video Book settings panel is open over the chapter menu, fade the floating stack
+ * out so its X / settings / chapters buttons don't peek out from behind the panel — same
+ * pattern as `.vbp-top-bar` getting `topBarHidden` over the player view.
+ */
+.vbook-floating-stack--hidden {
+    opacity: 0;
+    pointer-events: none;
 }
 
 /* Close — circular, white chip (mockup) */
@@ -271,77 +283,6 @@
     outline-offset: 2px;
 }
 
-/* Bottom action (Autoplay) */
-.vbook-bottom-actions {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-    width: 100%;
-    max-width: 358px;
-}
-
-.vbook-action-btn {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    flex: 0 1 auto;
-    width: fit-content;
-    max-width: min(358px, 100%);
-    align-self: center;
-    padding: 12px 18px;
-    border-radius: 32px;
-    border: none;
-    background: var(--Off-white, #f6f6f6);
-    color: var(--Dark-Purple, #351a84);
-    box-shadow: 0 2px 3px 0 rgba(0, 0, 0, 0.25);
-    cursor: pointer;
-    box-sizing: border-box;
-    transition: background 0.18s ease, box-shadow 0.18s ease, transform 0.15s ease;
-    -webkit-tap-highlight-color: transparent;
-}
-
-.vbook-action-btn-label {
-    color: var(--Dark-Purple, #351a84);
-    text-align: right;
-    font-family: Lexend, sans-serif;
-    font-size: 17px;
-    font-style: normal;
-    font-weight: 600;
-    line-height: normal;
-    min-width: 0;
-}
-
-@media (hover: hover) and (pointer: fine) {
-    .vbook-action-btn:hover {
-        background: #fff;
-        box-shadow: 0 3px 5px 0 rgba(0, 0, 0, 0.22);
-        transform: translateY(-1px);
-    }
-}
-
-.vbook-action-btn:active {
-    background: var(--Lemon, #dcff7d);
-    box-shadow: 0 2px 3px 0 rgba(0, 0, 0, 0.2);
-    transform: scale(0.98);
-}
-
-.vbook-action-btn:focus-visible {
-    outline: 2px solid var(--Dark-Purple, #351a84);
-    outline-offset: 2px;
-}
-
-.vbook-action-icon {
-    flex-shrink: 0;
-    display: block;
-    width: 24px;
-    height: 24px;
-    aspect-ratio: 1 / 1;
-    pointer-events: none;
-}
 
 /* Responsive — landscape / short viewports */
 @media (max-height: 600px) {
