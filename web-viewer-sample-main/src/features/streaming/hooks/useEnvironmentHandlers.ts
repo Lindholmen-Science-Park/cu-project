@@ -119,7 +119,8 @@ export function useEnvironmentHandlers(streamReady: boolean) {
         sendMessage('movementSpeedChange', { speed });
     }, []);
 
-    const [cameraHeight, setCameraHeight] = useState(125);
+    // Default = 1m70 character height − 15 cm eye offset = 155 cm camera height.
+    const [cameraHeight, setCameraHeight] = useState(155);
 
     const handleCameraHeightChange = useCallback((heightCm: number) => {
         setCameraHeight(heightCm);

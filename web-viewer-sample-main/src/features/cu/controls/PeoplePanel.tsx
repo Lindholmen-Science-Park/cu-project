@@ -8,9 +8,9 @@ import {
 import WeatherSeasonPicker from './WeatherSeasonPicker';
 import PanelCloseButton from './PanelCloseButton';
 import PanelSettingsButton from './PanelSettingsButton';
-import trackSvg from '../figma-export-icons/Track.svg';
 import sunHorizonSvg from '../figma-export-icons/SunHorizon.svg';
 import moonStarsSvg from '../figma-export-icons/MoonStars.svg';
+import trackSvg from '../figma-export-icons/Track.svg';
 import { useControl, useEnvironment, useNavigation } from '../../streaming/contexts';
 import './PeoplePanel.css';
 
