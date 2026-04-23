@@ -198,6 +198,51 @@ class TeleportService:
             print(f"Error teleporting player to spawn point: {e}")
             return False
 
+    def teleport_to_pose(
+        self,
+        x: float,
+        y: float,
+        z: float,
+        *,
+        body_yaw_deg: float = 0.0,
+    ) -> bool:
+        """Teleport the player to an arbitrary world-space pose (position + body yaw).
+
+        Uses the same `_apply_transform_to_player` machinery as
+        `teleport_to_spawn_point`, so body rotation, camera reset to identity,
+        scale, xform op order and the movement-controller reset all match the
+        spawn-point flow exactly. Use this whenever a destination has no
+        authored `PlayerSpawnPoint_*` (navmesh POIs such as restrooms / quiet
+        zones, ad-hoc pin teleports, etc.); the caller computes the body yaw
+        (typically facing the route destination) so the player lands oriented
+        correctly without any post-teleport camera fix-ups.
+        """
+        try:
+            import omni.usd as _omni_usd
+            stage = _omni_usd.get_context().get_stage()
+            if not stage:
+                print("[TELEPORT] No USD stage available for pose teleport")
+                return False
+
+            player_path, player_prim = self._resolve_player_path()
+            if not player_prim:
+                print("[TELEPORT] PlayerCharacter not found; cannot pose-teleport")
+                return False
+
+            spawn_translate = Gf.Vec3d(float(x), float(y), float(z))
+            spawn_rotate = Gf.Vec3d(0.0, float(body_yaw_deg), 0.0)
+            self._apply_transform_to_player(
+                player_path,
+                player_prim,
+                spawn_translate,
+                spawn_rotate,
+                "rotateXYZ",
+            )
+            return True
+        except Exception as e:
+            print(f"[TELEPORT] Pose teleport failure: {e}")
+            return False
+
     def teleport_to_coordinates(
         self,
         x: float,

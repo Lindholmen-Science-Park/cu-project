@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PoiResult } from '../types';
-import { useNavigation, useAppUI } from '../contexts';
+import { useNavigation, useAppUI, useEnvironment } from '../contexts';
+import { sendMessage } from '../messaging';
 import demoCloseXUrl from './quiet-demo-icons/X.svg';
 import demoBellSlashUrl from './quiet-demo-icons/BellSlash.svg';
 import demoMapPinUrl from './quiet-demo-icons/MapPinSimpleArea.svg';
@@ -37,7 +38,9 @@ function formatCleaning(code: unknown, t: (k: string) => string): string {
 const QuietZoneWidget: React.FC = () => {
     const nav = useNavigation();
     const appUI = useAppUI();
+    const env = useEnvironment();
     const { t } = useTranslation();
+    const isBirdEye = env.currentCamera === 'bird_eye';
 
     const {
         quietZoneResults: results,
@@ -157,10 +160,34 @@ const QuietZoneWidget: React.FC = () => {
                                         className={`cu-quiet-card${isActive ? ' cu-quiet-card--active' : ''}`}
                                         disabled={!r.success || !primPath}
                                         onClick={() => {
-                                            if (r.success && primPath) {
-                                                lastQuietZoneDisplayNameRef.current = r.metadata?.display_name ?? null;
-                                                onItemClick(primPath, key);
+                                            if (!r.success || !primPath) return;
+                                            const displayName = r.metadata?.display_name ?? title;
+                                            lastQuietZoneDisplayNameRef.current = displayName;
+                                            // Bird-eye: skip the FP route (PlayerCharacter is the
+                                            // orbit camera, not on the navmesh) and reuse the same
+                                            // bottom sheet flow as the Foyer / arena map markers —
+                                            // Get directions draws the dashed bird-eye polyline +
+                                            // opens MapMarkerDirectionsPanel; Teleport me there
+                                            // fades to first-person and dispatches `poiTeleport`.
+                                            if (isBirdEye) {
+                                                onClose();
+                                                nav.openMapMarkerSheet({
+                                                    id: key,
+                                                    title: displayName,
+                                                    spawnPoint: '',
+                                                    primPath,
+                                                    isAccessible: r.metadata?.is_accessible === true,
+                                                    useNavmeshPoiTeleport: true,
+                                                });
+                                                // Show the destination flag immediately so the user knows
+                                                // where the POI is on the bird-eye map before "Get
+                                                // directions". The pin is cleared on sheet dismiss
+                                                // (birdEyePinDismiss) or replaced by the route's
+                                                // destination bubble on Get directions.
+                                                try { sendMessage('birdEyePinShowAtPrim', { primPath }); } catch { /* ignore */ }
+                                                return;
                                             }
+                                            onItemClick(primPath, key);
                                         }}
                                     >
                                         <div className="cu-quiet-card__icon-wrap">

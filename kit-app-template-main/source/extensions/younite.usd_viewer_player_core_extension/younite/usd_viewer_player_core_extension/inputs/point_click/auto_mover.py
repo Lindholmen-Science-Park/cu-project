@@ -94,12 +94,11 @@ class PointClickAutoMover:
         Resume semantics: when ``autoMove`` flips False→True and we still
         have cached waypoints from a previous route dispatch, reactivate
         immediately without waiting for a fresh ``navmeshRouteWaypoints``
-        event. This is the hot path for preset routes (bird-eye
-        directions composer) where Play / Pause doesn't recompute — the
-        polyline is static and stored once at route creation. NavMesh
-        routes benefit too: a follow-up recompute will overwrite
-        ``_waypoints`` before any movement is visible, so starting a
-        tick earlier costs nothing and removes a perceptible lag.
+        event. The orchestrator's ``_apply_state`` will re-dispatch
+        ``navmeshRouteCalculate`` on the same tick, which keeps the
+        route engine alive and produces a fresh recompute as a follow
+        up — but the cached fast-path means there's no perceptible lag
+        between Play and the player starting to move.
         """
         try:
             if "movementMode" in payload:
@@ -117,7 +116,16 @@ class PointClickAutoMover:
                     and self._waypoints
                     and int(self._wp_idx) < len(self._waypoints)
                 ):
+                    # Fresh activation — force the next update() to re-seed
+                    # the look-ahead smoother from the current camera /
+                    # player pose. Without this, a stale ``_smoothed_yaw``
+                    # from an earlier leg (or a user swipe that happened
+                    # while paused) can freeze the camera on the initial
+                    # direction and the character visually walks sideways
+                    # until the user touches the viewport and releases.
                     self._active = True
+                    self._smoothed_yaw = None
+                    self._user_looking = False
             if "routeId" in payload:
                 rid = str(payload.get("routeId") or "").strip()
                 if rid:
@@ -155,6 +163,22 @@ class PointClickAutoMover:
             if len(waypoints) < 2:
                 return
 
+            # Preserve ``_wp_idx`` when the new dispatch is functionally
+            # the same path we're already walking. The Play-resume kick
+            # (see ``on_navigation_state``) plus the route engine's
+            # periodic recalc both re-dispatch waypoints frequently, and
+            # naively resetting ``_wp_idx`` to 0 every time would yank
+            # the player backward to the start of an in-progress walk.
+            # Match heuristic: same vertex count + endpoints within
+            # arrive_threshold. Anything else is treated as a fresh
+            # path.
+            same_path = (
+                bool(self._waypoints)
+                and len(self._waypoints) == len(waypoints)
+                and self._dist_xz(self._waypoints[0], waypoints[0]) <= float(self._arrive_threshold)
+                and self._dist_xz(self._waypoints[-1], waypoints[-1]) <= float(self._arrive_threshold)
+            )
+
             self._waypoints = waypoints
 
             # Optional per-segment speed multipliers. Length must match
@@ -171,10 +195,26 @@ class PointClickAutoMover:
                         seg_speeds = []
             self._segment_speeds = seg_speeds
 
-            self._wp_idx = 0
-            self._smoothed_yaw = None  # reset smoothing for new path
+            if not same_path:
+                self._wp_idx = 0
+                self._smoothed_yaw = None  # reset smoothing for new path
+            else:
+                # Clamp existing index defensively (length matches by
+                # construction here, but keep the guard).
+                if int(self._wp_idx) >= len(waypoints):
+                    self._wp_idx = max(0, len(waypoints) - 1)
             if self._enabled and self._auto_move:
+                # Same reason as the fast-path in ``on_navigation_state``:
+                # if this dispatch is what activates the mover (``_active``
+                # was False until now), drop any stale smoother state so
+                # the first frame picks up the live look-ahead direction
+                # instead of whatever leftover yaw we were holding from a
+                # previous route or pause window.
+                was_active = bool(self._active)
                 self._active = True
+                if not was_active:
+                    self._smoothed_yaw = None
+                    self._user_looking = False
                 # Do NOT disable manual input; point&click auto-move should coexist with WASD.
         except Exception:
             pass

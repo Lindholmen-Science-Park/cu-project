@@ -146,7 +146,6 @@
     "directionsBack": "Atrás",
     "directionsByFoot": "A pie",
     "directionsWheelchair": "Silla de ruedas",
-    "directionsSettings": "Ajustes de ruta",
     "directionsCurrentPosition": "Posición actual",
     "directionsStartNavigation": "Iniciar navegación",
     "directionsSwapStartEnd": "Intercambiar inicio y destino",
@@ -242,7 +241,11 @@
     "waitingForStreamBegin": "Esperando a que comience la transmisión",
     "loadingAsset": "Cargando recurso...",
     "assetLoaded": "Recurso cargado",
-    "changingSeason": "Cambiando de estación\u2026"
+    "changingSeason": "Cambiando de estación\u2026",
+    "changingWeather": "Cambiando el clima\u2026",
+    "readjustingResolution": "Reajustando la resolución de la pantalla\u2026",
+    "euCofunded": "Cofinanciado por la Unión Europea",
+    "euDisclaimer": "Cofinanciado por la Unión Europea. Las opiniones y los puntos de vista expresados solo comprometen a su(s) autor(es) y no reflejan necesariamente los de la Unión Europea ni los de la autoridad otorgante. Ni la Unión Europea ni la autoridad otorgante pueden ser consideradas responsables de los mismos."
   },
   "seat": {
     "section": "Sección",
@@ -250,7 +253,11 @@
     "seatLabel": "Asiento",
     "sectionPlaceholder": "ej: L",
     "sectionSelectPlaceholder": "Elegir sección",
+    "rowSelectPlaceholder": "Elegir fila",
+    "seatSelectPlaceholder": "Elegir asiento",
     "openSectionPicker": "Abrir lista de secciones",
+    "openRowPicker": "Abrir lista de filas",
+    "openSeatPicker": "Abrir lista de asientos",
     "rowPlaceholder": "ej: 8",
     "seatPlaceholderWheelchair": "ej: 14",
     "seatPlaceholder": "ej: 14",

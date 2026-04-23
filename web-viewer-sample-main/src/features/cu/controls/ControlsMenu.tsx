@@ -17,7 +17,7 @@ import searchBarMicSvg from '../search-bar-icons/Microphone.svg';
 import searchBarSearchSvg from '../search-bar-icons/Search.svg';
 import listSvg from '../List.svg';
 import PanelCloseButton from './PanelCloseButton';
-import { useChat, useAppUI, useNavigation } from '../../streaming/contexts';
+import { useChat, useAppUI, useNavigation, useEnvironment } from '../../streaming/contexts';
 import './ControlsMenu.css';
 
 interface ControlsMenuProps {
@@ -34,6 +34,7 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
     const chat = useChat();
     const appUI = useAppUI();
     const nav = useNavigation();
+    const env = useEnvironment();
 
     const onSearchChipNavigate = appUI.handleSearchChipNavigate;
     const onSendToAI = chat.handleSearchSendToAI;
@@ -136,7 +137,14 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
         setPressedCard(null);
         setActiveSearchChipIntent(intent);
         if (intent === 'seat') {
-            // Keep search + frosted controls visible; seat bottom sheet stacks above (see SeatNavigateWidget.css z-index).
+            // First-person: keep search + frosted controls visible so the seat
+            // bottom sheet stacks above (see SeatNavigateWidget.css z-index).
+            // Bird-eye: close the search overlay so the bird-eye seat-directions
+            // panel + map polyline are visible.
+            if (env.currentCamera === 'bird_eye') {
+                setIsSearchOverlayOpen(false);
+                onClose();
+            }
             onSearchChipNavigate(intent);
             return;
         }

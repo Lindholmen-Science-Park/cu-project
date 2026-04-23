@@ -1,9 +1,10 @@
 """Full seat rebuild pipeline — one command to regenerate everything.
 
-Runs three steps in order:
-  1. extract_cad_seats  — parse DXF → extracted_seats_with_rows.json
-  2. generate_instancer — build PointInstancer USD (+ availability + variant config)
-  3. create_lookup      — compute world-space seats_lookup.json from composed scene
+Runs four steps in order:
+  1. extract_cad_seats     — parse DXF → extracted_seats_with_rows.json
+  2. generate_instancer    — build PointInstancer USD (+ availability + variant config)
+  3. create_lookup         — compute world-space seats_lookup.json from composed scene
+  4. build_seat_hierarchy  — compact section/row/seat tree for the web dropdowns
 
 Usage:
     python rebuild_seats.py              # outputs .usda (text)
@@ -53,6 +54,11 @@ def main():
     # Step 3 — Build world-space lookup
     import create_lookup
     run_step("Create world-space lookup", create_lookup.main)
+
+    # Step 4 — Build the compact section/row/seat tree consumed by the web
+    # seat-finder dropdowns (Section -> Row -> Seat cascade).
+    import build_seat_hierarchy
+    run_step("Build seat hierarchy (web)", build_seat_hierarchy.main)
 
     print(f"\n{'=' * 60}")
     print("  ALL DONE — seats fully rebuilt")

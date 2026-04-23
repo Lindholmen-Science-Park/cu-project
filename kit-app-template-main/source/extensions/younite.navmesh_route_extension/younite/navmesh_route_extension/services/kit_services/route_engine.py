@@ -1,9 +1,29 @@
 """
 Route calculation engine — per-route state machine and configuration.
 
-Contains RouteConfig (dataclass) and _RouteInstance (async lifecycle, pathfinding,
-via-point pruning, measurement, arrival detection).  Used by NavMeshRouteService
-which manages multiple RouteInstances keyed by route_id.
+Contains :class:`RouteConfig` and :class:`RouteInstance` (async lifecycle,
+pathfinding, via-point pruning, measurement, arrival detection). Used by
+:class:`NavMeshRouteService` which manages multiple ``RouteInstance``
+objects keyed by ``route_id``.
+
+Single pathfinder for every route type
+--------------------------------------
+
+All routes — ``player``, ``default``, ``seat_nav``, ``find_my_seat``,
+``find_toilets``, ``quiet_zone_nav``, ``poi_nav`` (bird-eye), etc. —
+build their polyline through :class:`route_composer.RouteComposer`.
+The composer transparently handles same-island NavMesh, multi-leg
+corridor routing (when ``via_points`` are supplied), NavMesh ↔ OSM
+bridges, and cross-island routes; the engine just wires the right
+options for each route's behavioural needs.
+
+There is *no* separate "raw NavMesh" or "multi-segment" branch: those
+behaviours are now selected by passing ``via_points``,
+``camera_area_costs`` / ``sound_area_costs``, and the
+``enable_corridor_routing`` flag to :meth:`RouteComposer.compose`. The
+single engine entry point is :meth:`_compute_path` (sync) plus
+:meth:`_player_compute_in_thread` (threaded, with stale-gen
+cancellation) for point-and-click follow-ups.
 """
 from __future__ import annotations
 
@@ -11,22 +31,24 @@ import asyncio
 import functools
 import re
 from dataclasses import dataclass
-from typing import Optional, Tuple, Dict, Sequence, Union, Any, List, Callable
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
 import omni.kit.app as kit_app
 import omni.usd
-from ...scripts.navmesh_shortest_path import (
-    calculate_path_points,
-    draw_path_curve,
-    resolve_position,
-    remove_path_curve,
-)
-from .route_measure_service import (
-    RouteMeasure,
-    compute_route_measure,
-    DEFAULT_WALK_SPEED_M_PER_S,
-)
+
 from younite.messaging_core_extension.message_utils import dispatch_to_events2
+
+from ...scripts.navmesh_shortest_path import (
+    draw_path_curve,
+    remove_path_curve,
+    resolve_position,
+    smooth_path_xz,
+)
+from .route_composer import compose_with_measure, get_route_composer
+from .route_measure_service import (
+    DEFAULT_WALK_SPEED_M_PER_S,
+    RouteMeasure,
+)
 
 # Via-point within this distance (cm) is considered "reached" during pruning.
 VIA_POINT_REACHED_CM = 300.0
@@ -51,6 +73,7 @@ ROUTE_SEAT_MANUAL_NEAR_THRESHOLD_CM = 250.0
 ROUTE_ARRIVAL_VERTICAL_TOLERANCE_CM = 200.0
 
 Vec3Ref = Union[str, Sequence[float]]
+Vec3 = Tuple[float, float, float]
 
 
 def _safe_prim_name(value: str) -> str:
@@ -81,31 +104,20 @@ class RouteConfig:
     # logging only. Returns None if the mode cache isn't wired up.
     get_navmesh_mode: Optional[Callable[[], Optional[str]]] = None
 
-    # ── Preset polyline (non-NavMesh source) ────────────────────────────
-    # When ``preset_polyline`` is set, the engine treats the route as
-    # pre-computed and skips NavMesh pathfinding entirely. Used by the
-    # bird-eye directions composer to publish hybrid NavMesh+OSM routes
-    # through the exact same pipeline (dispatch_waypoints, draw_path,
-    # lightweight arrival detection) as NavMesh-only routes so the web
-    # UI and auto-mover behaviour stay identical.
-    #
-    # ``preset_segment_speeds`` is a per-segment speed multiplier list
-    # of length ``len(polyline) - 1``; the auto-mover uses it to speed
-    # up OSM legs relative to NavMesh legs. ``preset_distance_meters``
-    # and ``preset_estimated_time_seconds`` feed the web "distance /
-    # ETA" badge via ``navmeshRouteMeasure``.
-    preset_polyline: Optional[List[Tuple[float, float, float]]] = None
-    preset_segment_speeds: Optional[List[float]] = None
-    preset_distance_meters: Optional[float] = None
-    preset_estimated_time_seconds: Optional[float] = None
+    # When True the composer auto-picks corridor via-points for
+    # intra-island routes (via ``waypoint_router.plan_route_to_position``)
+    # when the caller doesn't supply ``via_points`` explicitly. Used by
+    # bird-eye / ``poi_nav`` flows so a within-arena pin still walks
+    # the entrance + ring corridor instead of cutting straight across
+    # the bowl. Player / default routes leave this False so a click on
+    # the floor produces the closest direct path. The orchestrator sets
+    # this from the ``useComposer`` payload flag dispatched by
+    # :mod:`feature_commands_service`.
+    use_composer: bool = False
 
     def __post_init__(self):
         if self.via_points is None:
             self.via_points = []
-
-    @property
-    def has_preset(self) -> bool:
-        return bool(self.preset_polyline) and len(self.preset_polyline) >= 2
 
 
 class RouteInstance:
@@ -133,10 +145,10 @@ class RouteInstance:
         self._dirty = True
         self._auto_move_active = False
         self._last_path_points: List[Tuple[float, float, float]] = []
-        # Per-segment speed multipliers for the last dispatched path. Only
-        # populated for preset routes (composer output); NavMesh-only routes
-        # leave this empty so the auto-mover falls back to a single
-        # constant speed.
+        # Per-segment speed multipliers for the last dispatched path. The
+        # composer always emits these (NavMesh segments at 1×, OSM at 5×);
+        # cleared between recomputes so a leftover from a previous compose
+        # doesn't leak into a fresh dispatch.
         self._last_segment_speeds: List[float] = []
         self._last_start_pos: Optional[Tuple[float, float, float]] = None
         self._last_end_pos: Optional[Tuple[float, float, float]] = None
@@ -242,44 +254,104 @@ class RouteInstance:
             return ""
         return f" mesh={mode}"
 
-    def _wants_validated_straighten(self) -> bool:
-        """Validated XZ straightening for walking routes (player, seat, exit, restroom, etc.)."""
-        return True
-
     def _next_player_calc_gen(self) -> int:
         self._player_calc_gen += 1
         return self._player_calc_gen
 
+    # ─────────────────────────────────────────────────────────────────
+    # Endpoint resolution
+    # ─────────────────────────────────────────────────────────────────
+
+    def _resolve_endpoints(self) -> Tuple[Optional[Vec3], Optional[Vec3], Optional[str]]:
+        """Resolve ``start_ref`` / ``end_ref`` to world-space tuples.
+
+        Returns ``(start, end, error)`` — ``error`` is non-None on any
+        failure (bad ref, missing stage, etc.) and the caller should
+        propagate it through ``dispatch_waypoints``.
+        """
+        try:
+            ctx = omni.usd.get_context()
+            stage = ctx.get_stage() if ctx else None
+            if not stage:
+                return None, None, "stage unavailable"
+            sp = resolve_position(stage, self._cfg.start_ref, use_ground=self._cfg.start_use_ground)
+            ep = resolve_position(stage, self._cfg.end_ref, use_ground=False)
+            return (
+                (float(sp[0]), float(sp[1]), float(sp[2])),
+                (float(ep[0]), float(ep[1]), float(ep[2])),
+                None,
+            )
+        except Exception as exc:
+            return None, None, f"endpoint resolve failed: {exc}"
+
+    def _resolve_player_world_pos(self) -> Optional[Vec3]:
+        """Return the player's current world position, or ``None`` on failure.
+
+        Used by the composer fast-path to feed a fresh start point every
+        recalc tick (so pause + free-walk reroutes from the player's
+        actual position, not the polyline origin).
+        """
+        try:
+            ctx = omni.usd.get_context()
+            stage = ctx.get_stage() if ctx else None
+            if not stage:
+                return None
+            start_pos = resolve_position(
+                stage, self._cfg.start_ref, use_ground=self._cfg.start_use_ground
+            )
+            return (float(start_pos[0]), float(start_pos[1]), float(start_pos[2]))
+        except Exception:
+            return None
+
+    # ─────────────────────────────────────────────────────────────────
+    # Threaded player route (non-blocking, cancellable)
+    # ─────────────────────────────────────────────────────────────────
+
     def _player_compute_in_thread(
         self,
         my_gen: int,
-        start_ref: Vec3Ref,
-        end_ref: Vec3Ref,
-        start_use_ground: bool,
+        start_pos: Vec3,
+        end_pos: Vec3,
         all_costs: Dict[str, float],
-        navmesh_override: Optional[object] = None,
-    ) -> Tuple[bool, List[Tuple[float, float, float]], Optional[str], Optional[RouteMeasure]]:
-        """Run on a worker thread. Checks gen before the expensive native call."""
+    ) -> Tuple[bool, List[Vec3], Optional[str], Optional[RouteMeasure]]:
+        """Run on a worker thread. Cancels mid-compose via ``is_stale``.
+
+        Always uses the composer (single pathfinder). For player point-
+        and-click the composer will resolve ``OSM↔NavMesh`` bridging
+        automatically if the click landed outside any island, and
+        returns a smooth NavMesh polyline for in-island clicks. The
+        validated XZ straightener gives the same per-leg quality as
+        the legacy raw-NavMesh path.
+        """
         try:
             if my_gen != self._player_calc_gen:
                 return False, [], "superseded", None
-            success, points_gf, error = calculate_path_points(
-                start_ref,
-                end_ref,
-                start_use_ground=start_use_ground,
+            composer = get_route_composer()
+            composed = composer.compose(
+                start_pos,
+                end_pos,
                 camera_area_costs=all_costs if all_costs else None,
+                # Player route never auto-corridors; a click on the
+                # floor must produce the direct path the user pointed
+                # at, not a detour through ring waypoints.
+                via_points=None,
+                enable_corridor_routing=False,
                 apply_navmesh_validated_straighten=True,
                 is_stale=lambda: my_gen != self._player_calc_gen,
-                navmesh_override=navmesh_override,
             )
             if my_gen != self._player_calc_gen:
                 return False, [], "superseded", None
-            points = [(float(p[0]), float(p[1]), float(p[2])) for p in points_gf] if success and points_gf else []
-            if not success:
-                return False, [], error, None
-            if points:
-                from ...scripts.navmesh_shortest_path import smooth_path_xz
+            if composed is None or len(composed.polyline) < 2:
+                return False, [], "no walkable route", None
+            points = [(float(p[0]), float(p[1]), float(p[2])) for p in composed.polyline]
+            # Smooth only when the polyline is purely NavMesh — OSM
+            # polylines must keep their intersection vertices intact
+            # (smoothing would cut corners through buildings).
+            if not composed.has_osm:
                 points = smooth_path_xz(points)
+            self._last_segment_speeds = (
+                list(composed.segment_speeds) if composed.segment_speeds else []
+            )
             return True, points, None, None
         except Exception as e:
             return False, [], str(e), None
@@ -287,7 +359,7 @@ class RouteInstance:
     def _apply_player_compute_result(
         self,
         ok: bool,
-        points: List[Tuple[float, float, float]],
+        points: List[Vec3],
         err: Optional[str],
         measure: Optional[RouteMeasure],
     ) -> None:
@@ -324,16 +396,22 @@ class RouteInstance:
             merged.update(cc)
         if sc:
             merged.update(sc)
+
+        # Resolve refs on the main thread (USD reads); pass world
+        # tuples to the worker so the composer doesn't need stage
+        # access from the off-main thread.
+        start_t, end_t, err = self._resolve_endpoints()
+        if err or start_t is None or end_t is None:
+            self._apply_player_compute_result(False, [], err or "endpoint resolve failed", None)
+            return
+
         loop = asyncio.get_running_loop()
-        override = self._resolve_navmesh_override()
         thread_call = functools.partial(
             self._player_compute_in_thread,
             my_gen,
-            self._cfg.start_ref,
-            self._cfg.end_ref,
-            bool(self._cfg.start_use_ground),
+            start_t,
+            end_t,
             merged,
-            override,
         )
         try:
             result = await asyncio.wait_for(
@@ -362,6 +440,133 @@ class RouteInstance:
         if err == "superseded":
             return
         self._apply_player_compute_result(ok, points, err, measure)
+
+    # ─────────────────────────────────────────────────────────────────
+    # Synchronous compute (every non-player route uses this)
+    # ─────────────────────────────────────────────────────────────────
+
+    def _compute_path(self) -> Tuple[bool, List[Vec3], Optional[str], Optional[RouteMeasure]]:
+        """Single composer-driven path computation for every non-player route.
+
+        Wires the route's options into the composer:
+
+            * ``camera_area_costs`` / ``sound_area_costs`` — per-area
+              cost overrides for crowd / quiet-zone routing
+            * ``via_points`` — caller-supplied corridor points (POI /
+              seat / search routes pre-compute these)
+            * ``enable_corridor_routing`` — opt-in auto-corridor for
+              bird-eye intra-island routes (player / default leave it off)
+            * measure breakdown via :func:`compose_with_measure` when
+              ``include_measure`` is on (default for everything except
+              player), otherwise a single ``compose()`` call
+
+        Returns ``(success, points, error, measure_or_none)`` matching
+        the historical signature so all surrounding state-machine code
+        stays unchanged.
+        """
+        # Composer always emits per-segment speeds; clear the cache
+        # between recomputes so nothing leaks across a config swap.
+        self._last_segment_speeds = []
+
+        start_t, end_t, err = self._resolve_endpoints()
+        if err or start_t is None or end_t is None:
+            return False, [], err or "endpoint resolve failed", None
+
+        # Prune via-points the player has already passed so a
+        # mid-route recalc doesn't loop them backwards.
+        via_points: Optional[List[Vec3]] = None
+        if self._cfg.via_points:
+            via_points = self._prune_passed_via_points(
+                start_t, list(self._cfg.via_points), end_t,
+            )
+
+        cam_costs = self._get_camera_area_costs() or {}
+        snd_costs = self._get_sound_area_costs() or {}
+        do_measure = self._get_route_measure_enabled()
+
+        composer = get_route_composer()
+
+        # Multi-segment via-point legs always run the composer with the
+        # cheap native straightener (matches the legacy
+        # ``_compute_multi_segment`` behaviour); single-leg routes get
+        # the validated XZ straightener for visual quality.
+        apply_validated = not bool(via_points)
+
+        if do_measure:
+            composed, measure_dict = compose_with_measure(
+                composer,
+                start_t,
+                end_t,
+                camera_area_costs=cam_costs if cam_costs else None,
+                sound_area_costs=snd_costs if snd_costs else None,
+                via_points=via_points,
+                enable_corridor_routing=bool(self._cfg.use_composer),
+                speed_m_per_s=DEFAULT_WALK_SPEED_M_PER_S,
+                apply_navmesh_validated_straighten=apply_validated,
+            )
+            if composed is None or len(composed.polyline) < 2:
+                return False, [], "no walkable route", None
+            measure = self._build_measure(measure_dict)
+        else:
+            composed = composer.compose(
+                start_t,
+                end_t,
+                camera_area_costs=cam_costs if cam_costs else None,
+                sound_area_costs=snd_costs if snd_costs else None,
+                via_points=via_points,
+                enable_corridor_routing=bool(self._cfg.use_composer),
+                apply_navmesh_validated_straighten=apply_validated,
+            )
+            if composed is None or len(composed.polyline) < 2:
+                return False, [], "no walkable route", None
+            measure = None
+
+        points: List[Vec3] = [
+            (float(p[0]), float(p[1]), float(p[2])) for p in composed.polyline
+        ]
+        # Smooth only pure-NavMesh polylines; OSM legs must keep their
+        # intersection vertices intact.
+        if points and not composed.has_osm and not via_points:
+            points = smooth_path_xz(points)
+
+        if self._cfg.draw_path and points:
+            from pxr import Gf
+            pts_gf = [Gf.Vec3f(float(p[0]), float(p[1]), float(p[2])) for p in points]
+            ok, draw_err = draw_path_curve(
+                pts_gf,
+                path_prim=self._cfg.path_prim,
+                curve_width=self._cfg.curve_width,
+            )
+            if not ok:
+                print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] Draw failed: {draw_err}")
+
+        self._last_path_points = points
+        self._last_segment_speeds = (
+            list(composed.segment_speeds) if composed.segment_speeds else []
+        )
+        self._cache_positions()
+        self._dirty = False
+        return True, points, None, measure
+
+    @staticmethod
+    def _build_measure(measure_dict: Optional[Dict[str, Optional[float]]]) -> Optional[RouteMeasure]:
+        """Convert :func:`compose_with_measure`'s dict into a ``RouteMeasure``."""
+        if not measure_dict:
+            return None
+        return RouteMeasure(
+            distance_meters_base=float(measure_dict.get("distance_meters_base") or 0.0),
+            estimated_time_seconds_base=float(measure_dict.get("estimated_time_seconds_base") or 0.0),
+            distance_meters_actual=measure_dict.get("distance_meters_actual"),
+            estimated_time_seconds_actual=measure_dict.get("estimated_time_seconds_actual"),
+            distance_meters_crowd_delta=measure_dict.get("distance_meters_crowd_delta"),
+            estimated_time_seconds_crowd_delta=measure_dict.get("estimated_time_seconds_crowd_delta"),
+            distance_meters_sound_delta=measure_dict.get("distance_meters_sound_delta"),
+            estimated_time_seconds_sound_delta=measure_dict.get("estimated_time_seconds_sound_delta"),
+        )
+
+    # ─────────────────────────────────────────────────────────────────
+    # Position caching / via-point pruning
+    # ─────────────────────────────────────────────────────────────────
 
     def _cache_positions(self) -> None:
         try:
@@ -456,186 +661,9 @@ class RouteInstance:
             print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] Pruned {prune_to} passed via-points, {len(pruned)} remaining")
         return pruned
 
-    def _compute_multi_segment(
-        self,
-        all_costs: Dict[str, float],
-        navmesh_override: Optional[object] = None,
-    ) -> Tuple[bool, List[Tuple[float, float, float]], Optional[str]]:
-        """Compute a multi-segment path through via_points and concatenate."""
-        try:
-            ctx = omni.usd.get_context()
-            stage = ctx.get_stage()
-            if stage:
-                start_pos = resolve_position(stage, self._cfg.start_ref, use_ground=self._cfg.start_use_ground)
-                player_pos = (float(start_pos[0]), float(start_pos[1]), float(start_pos[2]))
-                end_gf = resolve_position(stage, self._cfg.end_ref, use_ground=False)
-                end_pos = (float(end_gf[0]), float(end_gf[1]), float(end_gf[2]))
-                vps = self._prune_passed_via_points(player_pos, self._cfg.via_points, end_pos)
-            else:
-                vps = list(self._cfg.via_points)
-        except Exception:
-            vps = list(self._cfg.via_points)
-
-        if not vps:
-            ok, pts_gf, err = calculate_path_points(
-                self._cfg.start_ref,
-                self._cfg.end_ref,
-                start_use_ground=self._cfg.start_use_ground,
-                camera_area_costs=all_costs if all_costs else None,
-                apply_navmesh_validated_straighten=False,
-                navmesh_override=navmesh_override,
-            )
-            if not ok:
-                return False, [], err
-            return True, [(float(p[0]), float(p[1]), float(p[2])) for p in pts_gf], None
-
-        legs: List[Tuple[Any, Any, bool]] = []
-        legs.append((self._cfg.start_ref, vps[0], True))
-        for i in range(len(vps) - 1):
-            legs.append((vps[i], vps[i + 1], False))
-        legs.append((vps[-1], self._cfg.end_ref, False))
-
-        all_points: List[Tuple[float, float, float]] = []
-
-        for seg_idx, (seg_start, seg_end, use_ground) in enumerate(legs):
-            ok, pts_gf, err = calculate_path_points(
-                seg_start,
-                seg_end,
-                start_use_ground=use_ground,
-                camera_area_costs=all_costs if all_costs else None,
-                apply_navmesh_validated_straighten=False,
-                navmesh_override=navmesh_override,
-            )
-            if not ok:
-                return False, [], f"Segment {seg_idx} failed: {err}"
-
-            seg_pts = [(float(p[0]), float(p[1]), float(p[2])) for p in pts_gf]
-            if all_points and seg_pts:
-                seg_pts = seg_pts[1:]
-            all_points.extend(seg_pts)
-
-        if len(all_points) < 2:
-            return False, [], "Multi-segment path too short after concatenation"
-        return True, all_points, None
-
-    def _compute_and_optionally_draw(self) -> Tuple[bool, List[Tuple[float, float, float]], Optional[str], Optional[RouteMeasure]]:
-        # Non-preset paths never ship segment speeds; clear here so an
-        # older preset lingering on the instance doesn't leak into a new
-        # NavMesh-only recalc (e.g. if the caller swaps modes mid-life).
-        if not self._cfg.has_preset:
-            self._last_segment_speeds = []
-        # Preset fast-path. The composer (or any other caller) has handed
-        # us a pre-built polyline plus measure — skip NavMesh query, just
-        # draw and forward. Keeps the dispatch_waypoints/measure/arrival
-        # pipeline identical for callers regardless of how the path was
-        # produced.
-        if self._cfg.has_preset:
-            points = [
-                (float(p[0]), float(p[1]), float(p[2]))
-                for p in (self._cfg.preset_polyline or [])
-            ]
-            if self._cfg.draw_path and points:
-                from pxr import Gf
-                pts_gf = [Gf.Vec3f(float(p[0]), float(p[1]), float(p[2])) for p in points]
-                ok, draw_err = draw_path_curve(
-                    pts_gf,
-                    path_prim=self._cfg.path_prim,
-                    curve_width=self._cfg.curve_width,
-                )
-                if not ok:
-                    print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] Draw failed: {draw_err}")
-
-            measure: Optional[RouteMeasure] = None
-            if self._cfg.preset_distance_meters is not None:
-                dist_m = float(self._cfg.preset_distance_meters)
-                time_s = float(self._cfg.preset_estimated_time_seconds or 0.0)
-                measure = RouteMeasure(
-                    distance_meters_base=dist_m,
-                    estimated_time_seconds_base=time_s,
-                    distance_meters_actual=dist_m,
-                    estimated_time_seconds_actual=time_s,
-                )
-
-            self._last_path_points = points
-            # Speeds are copied out so the service layer can attach them to
-            # the outgoing navmeshRouteWaypoints payload. Length is
-            # validated in the service (must match ``len(points) - 1``).
-            self._last_segment_speeds = list(self._cfg.preset_segment_speeds or [])
-            # Refresh position cache from the live stage refs (typically
-            # /World/PlayerCharacter + end-of-polyline tuple) so
-            # ``_emit_lightweight_measure`` tracks actual player motion
-            # rather than the static polyline start.
-            self._cache_positions()
-            self._dirty = False
-            return True, points, None, measure
-
-        cam_costs = self._get_camera_area_costs() or {}
-        snd_costs = self._get_sound_area_costs() or {}
-        all_costs: Dict[str, float] = {}
-        if cam_costs:
-            all_costs.update(cam_costs)
-        if snd_costs:
-            all_costs.update(snd_costs)
-        do_measure = (self._cfg.route_id != "player") and self._get_route_measure_enabled()
-        override = self._resolve_navmesh_override()
-
-        has_via = bool(self._cfg.via_points)
-
-        if has_via:
-            success, points, error = self._compute_multi_segment(all_costs, navmesh_override=override)
-            measure = None
-            if success and do_measure and points:
-                from ...scripts.navmesh_shortest_path import path_length_cm, estimate_walk_time_seconds
-                len_cm = path_length_cm(points)
-                dist_m = len_cm / 100.0
-                time_s = estimate_walk_time_seconds(len_cm, DEFAULT_WALK_SPEED_M_PER_S)
-                measure = RouteMeasure(
-                    distance_meters_base=dist_m,
-                    estimated_time_seconds_base=time_s,
-                    distance_meters_actual=dist_m,
-                    estimated_time_seconds_actual=time_s,
-                )
-        elif do_measure:
-            success, points, measure, error = compute_route_measure(
-                self._cfg.start_ref,
-                self._cfg.end_ref,
-                start_use_ground=self._cfg.start_use_ground,
-                camera_area_costs=cam_costs if cam_costs else None,
-                sound_area_costs=snd_costs if snd_costs else None,
-                include_base=True,
-                speed_m_per_s=DEFAULT_WALK_SPEED_M_PER_S,
-                navmesh_override=override,
-            )
-        else:
-            success, points_gf, error = calculate_path_points(
-                self._cfg.start_ref,
-                self._cfg.end_ref,
-                start_use_ground=self._cfg.start_use_ground,
-                camera_area_costs=all_costs if all_costs else None,
-                apply_navmesh_validated_straighten=self._wants_validated_straighten(),
-                navmesh_override=override,
-            )
-            points = [(float(p[0]), float(p[1]), float(p[2])) for p in points_gf] if success and points_gf else []
-            measure = None
-
-        if not success:
-            return False, [], error, (measure if do_measure else None)
-
-        if points:
-            from ...scripts.navmesh_shortest_path import smooth_path_xz
-            points = smooth_path_xz(points)
-
-        if self._cfg.draw_path and points:
-            from pxr import Gf
-            pts_gf = [Gf.Vec3f(float(p[0]), float(p[1]), float(p[2])) for p in points]
-            ok, draw_err = draw_path_curve(pts_gf, path_prim=self._cfg.path_prim, curve_width=self._cfg.curve_width)
-            if not ok:
-                print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] Draw failed: {draw_err}")
-
-        self._last_path_points = points
-        self._cache_positions()
-        self._dirty = False
-        return True, points, None, measure
+    # ─────────────────────────────────────────────────────────────────
+    # Arrival detection (uses cached polyline; no NavMesh re-query)
+    # ─────────────────────────────────────────────────────────────────
 
     @staticmethod
     def _remaining_distance_along_path(
@@ -778,6 +806,10 @@ class RouteInstance:
             pass
         return False
 
+    # ─────────────────────────────────────────────────────────────────
+    # Lifecycle
+    # ─────────────────────────────────────────────────────────────────
+
     def recalc_now(self) -> None:
         if not self._is_active:
             return
@@ -786,28 +818,25 @@ class RouteInstance:
             g = self._next_player_calc_gen()
             asyncio.ensure_future(self._do_player_compute_for_gen(g))
             return
-        ok, points, err, measure = self._compute_and_optionally_draw()
+        ok, points, err, measure = self._compute_path()
         self._dispatch_waypoints(self._cfg.route_id, ok, points, err, measure)
 
     async def _initial_calc(self) -> None:
         try:
-            # Preset routes (composer output) don't query NavMesh at all,
-            # so skip the bake wait — the polyline is already authored.
-            if not self._cfg.has_preset:
-                from .navmesh_bake_utils import wait_for_navmesh_ready
+            from .navmesh_bake_utils import wait_for_navmesh_ready
 
-                # If the mode cache already has a handle for this route, skip the
-                # blocking wait entirely — the cached mesh is valid even if a
-                # concurrent orchestrator rebake is in flight for the "active"
-                # NavMesh; routing continues on the existing cached meshes.
-                if self._resolve_navmesh_override() is None:
-                    if not await wait_for_navmesh_ready(log_prefix=f"NAVMESH_ROUTE:{self._cfg.route_id}"):
-                        print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] Timeout waiting for navmesh bake; attempting anyway...")
+            # If the mode cache already has a handle for this route, skip the
+            # blocking wait entirely — the cached mesh is valid even if a
+            # concurrent orchestrator rebake is in flight for the "active"
+            # NavMesh; routing continues on the existing cached meshes.
+            if self._resolve_navmesh_override() is None:
+                if not await wait_for_navmesh_ready(log_prefix=f"NAVMESH_ROUTE:{self._cfg.route_id}"):
+                    print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] Timeout waiting for navmesh bake; attempting anyway...")
             if self._cfg.route_id == "player":
                 g = self._next_player_calc_gen()
                 await self._do_player_compute_for_gen(g)
                 return
-            ok, points, err, measure = self._compute_and_optionally_draw()
+            ok, points, err, measure = self._compute_path()
             self._dispatch_waypoints(self._cfg.route_id, ok, points, err, measure)
             if ok:
                 print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] Path calculated: {len(points)} waypoints (draw={self._cfg.draw_path}){self._mode_log_tag()}")
@@ -849,7 +878,7 @@ class RouteInstance:
                         g = self._next_player_calc_gen()
                         await self._do_player_compute_for_gen(g)
                     else:
-                        ok, points, err, measure = self._compute_and_optionally_draw()
+                        ok, points, err, measure = self._compute_path()
                         self._dispatch_waypoints(self._cfg.route_id, ok, points, err, measure)
                     continue
 

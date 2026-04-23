@@ -34,15 +34,21 @@ const MapMarkerPoiSheet: React.FC = () => {
 
     // Bird-eye pin marker lifetime is tied to this sheet. Kit holds the
     // solo pin marker; we clear it whenever the sheet closes WITHOUT
-    // committing to directions (X button, external close, teleport
-    // path), but NOT when we're transitioning into the directions
-    // panel — that path fires `birdEyeRouteRequest` and the composer
-    // takes over the overlay. The ref lets us skip the dismiss in that
-    // single case so we don't race the composer's own marker updates.
+    // committing to directions (X button, external close, teleport path),
+    // but NOT when we're transitioning into the directions panel — that
+    // path fires `birdEyeRouteRequest` and the RouteComposer takes over
+    // the overlay. The ref lets us skip the dismiss in that single case so
+    // we don't race the composer's own marker updates.
+    //
+    // Same lifetime applies to the destination flag we show for navmesh
+    // POIs opened from the search list (`useNavmeshPoiTeleport`) — those
+    // also push a `set_pin_marker` on Kit at sheet open, so the dismiss
+    // path needs to fire for them too.
     const transitioningToDirectionsRef = useRef(false);
     const sheetIsAdHocPin = !!sheet?.isAdHocPin;
+    const sheetUsesPinMarker = sheetIsAdHocPin || !!sheet?.useNavmeshPoiTeleport;
     useEffect(() => {
-        if (!sheetIsAdHocPin) return;
+        if (!sheetUsesPinMarker) return;
         return () => {
             if (transitioningToDirectionsRef.current) {
                 transitioningToDirectionsRef.current = false;
@@ -50,16 +56,17 @@ const MapMarkerPoiSheet: React.FC = () => {
             }
             try { sendMessage('birdEyePinDismiss', {}); } catch { /* ignore */ }
         };
-    }, [sheetIsAdHocPin]);
+    }, [sheetUsesPinMarker]);
 
     const handleTeleport = useCallback(() => {
         if (!sheet) return;
-        const { spawnPoint, isAdHocPin, worldPos, isInsideNavmesh } = sheet;
+        const { spawnPoint, isAdHocPin, worldPos, isInsideNavmesh, useNavmeshPoiTeleport, primPath } = sheet;
         // Outside-navmesh pins cannot teleport — the player would land in
         // dead geometry with no navmesh to move on. Auto-move via OSM is the
         // only supported flow there (Phase 3c).
         if (isAdHocPin && !isInsideNavmesh) return;
-        if (!spawnPoint && !(isAdHocPin && worldPos)) return;
+        const navmeshPoiTeleportable = !isAdHocPin && useNavmeshPoiTeleport && !!primPath;
+        if (!spawnPoint && !(isAdHocPin && worldPos) && !navmeshPoiTeleportable) return;
         // Teleport path short-circuits the directions route — the sheet
         // unmount cleanup fires `birdEyePinDismiss` automatically, which
         // drops the pin marker + OSM preview before the view transition.
@@ -85,6 +92,8 @@ const MapMarkerPoiSheet: React.FC = () => {
                             spawnpointName: spawnPoint,
                             viewType: 'firstPerson',
                         });
+                    } else if (navmeshPoiTeleportable) {
+                        sendMessage('poiTeleport', { primPath });
                     }
                 } catch {
                     /* ignore */
@@ -109,26 +118,40 @@ const MapMarkerPoiSheet: React.FC = () => {
             return;
         }
         if (!primPath) return;
+        // Navmesh POIs opened from the search list show a pre-route flag
+        // pin via `birdEyePinShowAtPrim` (see RestroomWidget /
+        // QuietZoneWidget). Skip the unmount-time `birdEyePinDismiss` so
+        // it doesn't race with the `birdEyeRouteRequest` Kit is about to
+        // turn into the route's destination bubble.
+        const useNavmeshPoiTeleport = !!sheet.useNavmeshPoiTeleport;
+        if (useNavmeshPoiTeleport) {
+            transitioningToDirectionsRef.current = true;
+        }
         close();
         nav.forceActivatePoiRoute(primPath, id, {
             source: 'mapMarker',
             displayLabel: title,
             birdEyeEndSpawnPoint: spawnPoint || null,
+            useNavmeshPoiTeleport,
         });
     }, [sheet, close, nav]);
 
     if (!sheet) return null;
 
-    const { title, spawnPoint, primPath, isAccessible, isAdHocPin, worldPos, isInsideNavmesh } = sheet;
-    // Teleport only makes sense for "real" POIs (spawnPoint) or for pins
-    // that landed inside the navmesh. Outside-navmesh pins rely on
-    // OSM-bridged auto-move, so the button is hidden in that case.
+    const { title, spawnPoint, primPath, isAccessible, isAdHocPin, worldPos, isInsideNavmesh, useNavmeshPoiTeleport } = sheet;
+    // Teleport only makes sense for "real" POIs (spawnPoint), navmesh POIs
+    // with a known prim path (restrooms / quiet zones reached via
+    // `poiTeleport`), or pins that landed inside the navmesh. Outside-
+    // navmesh pins rely on OSM-bridged auto-move, so the button is hidden
+    // in that case.
     const canTeleport = isAdHocPin
         ? !!(isInsideNavmesh && worldPos)
-        : Boolean(spawnPoint);
+        : Boolean(spawnPoint) || (Boolean(useNavmeshPoiTeleport) && Boolean(primPath));
     // Directions are always offered when we have a destination — Kit's
     // RouteComposer figures out whether the route needs a NavMesh leg,
     // an OSM leg, or a bridge of both, so the web side doesn't care.
+    // Navmesh POIs without a spawnpoint (`useNavmeshPoiTeleport`) ship
+    // the prim path as `startEndpointPath` in the swap case.
     const canDirections = isAdHocPin
         ? !!worldPos
         : Boolean(primPath);

@@ -24,6 +24,17 @@ export type MapMarkerSheetData = {
     isInsideNavmesh?: boolean;
     /** Internal magnet name (`nav_waypoint_A`, `PlayerSpawnPoint_Foyer`…); empty when no magnet snapped. */
     magnetName?: string;
+    /**
+     * Set when the destination is a navmesh POI (e.g. a restroom or quiet
+     * zone) that has no `PlayerSpawnPoint_*` companion. The sheet uses
+     * `poiTeleport { primPath }` instead of `teleportToSpawnpoint` for the
+     * teleport button, and the directions panel swap ships
+     * `startEndpointPath: primPath` so Kit teleports to the prim's xform.
+     * NavMesh+OSM routing to/from the POI is composed server-side by the
+     * `RouteComposer`, so no OSM preview coords need to travel through
+     * the web layer.
+     */
+    useNavmeshPoiTeleport?: boolean;
 };
 
 export function useMapMarkerPoiNavigation() {

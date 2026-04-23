@@ -16,7 +16,7 @@ Place incident obstacles from the web UI that block NavMesh pathfinding after re
 Each incident creates two child prims under `/World/Incidents/<name>`:
 
 - **`/Shape`** — visible geometry (cube, cone, or torus), offset up so it clips into the ground. Shared orange emissive material. Has `UsdPhysics.CollisionAPI` for PhysX raycasting.
-- **`/Area`** — flat `Mesh` at ground level with `NavMeshAreaAPI` + `nav:area = "incident_XX"`. Rectangular for cubes, circular (16-sided polygon) for cones/tori. This is what the NavMesh baker reads.
+- **`/Area`** — flat `Mesh` at ground level with `NavMeshAreaAPI` + `nav:area = "incident_blocked"` (the single shared non-walkable area name — see `INCIDENT_AREA_NAME` in `incident_placement_service.py`). Rectangular for cubes, circular (16-sided polygon) for cones/tori. This is what the NavMesh baker reads.
 
 Both prims are written to the **navigation sublayer** (`navigation_layer.usda`) using `Usd.EditContext`.
 
@@ -30,9 +30,11 @@ Both prims are written to the **navigation sublayer** (`navigation_layer.usda`) 
 
 All shapes receive the same orange emissive material and `CollisionAPI`.
 
-## NavMesh area slots
+## NavMesh area name
 
-Pre-registered in `main_scene.usda` under `customLayerData.navmeshSettings.areas`: `incident_01` through `incident_20`, each with `defaultCost = -1` (not walkable). The placement service assigns the next free slot automatically. Max 20 concurrent incidents.
+A single entry `incident_blocked` is pre-registered in `main_scene.usda` under `customLayerData.navmeshSettings.areas` with `defaultCost = -1` (non-walkable). All incident `Area` prims share that same `nav:area` name — there is no per-incident slot, and no slot limit.
+
+> **Query-time gotcha**: the non-walkable behavior depends on `_build_area_costs` (in `navmesh_route_extension/scripts/navmesh_shortest_path.py`) passing the negative `defaultCost` through to `query_shortest_path` unchanged. If a future change clamps negative costs to a positive number, the NavMesh will still bake the area as non-walkable but every route query will silently treat it as walkable at that positive cost — the visible symptom is "incident appears, NavMesh rebakes, route still cuts straight through it". See `navmesh-areas.mdc` for the cost-list contract.
 
 ## Event flow
 
@@ -68,8 +70,8 @@ Width/depth are sent in the pick request payload. Height is fixed at 150 (1.5m) 
 ## Key constants (`incident_placement_service.py`)
 
 - `INCIDENTS_PARENT_PATH = "/World/Incidents"`
+- `INCIDENT_AREA_NAME = "incident_blocked"` — single shared non-walkable area name used by every incident
 - `DEFAULT_WIDTH / DEFAULT_DEPTH / DEFAULT_HEIGHT` — fallback if web doesn't send dimensions
-- `MAX_INCIDENT_SLOTS = 20`
 - `GROUND_OFFSET = 0.5` — flat mesh sits 0.5 cm above ground
 - `VALID_SHAPES = ("cube", "cone", "torus")`
 

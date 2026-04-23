@@ -1,4 +1,5 @@
 import React from 'react';
+import { LoadingScreen } from '../components/loading';
 import './ViewTransitionOverlay.css';
 
 export type ViewTransitionPhase = 'idle' | 'fadeOut' | 'solid' | 'fadeIn';
@@ -12,8 +13,11 @@ export interface ViewTransitionOverlayProps {
 }
 
 /**
- * Full-screen black canvas with timed opacity transitions and optional center label.
- * Driven by {@link useViewTransitionController} for camera / spawn flows.
+ * Full-screen brand canvas with timed opacity transitions for camera / spawn
+ * flows. Driven by {@link useViewTransitionController}: idle → fadeOut →
+ * solid (Kit work happens here) → fadeIn → idle. Renders the same brand
+ * loading visual (purple + arcs + spinner + label + EU footer) as the boot
+ * and scene-loading screens.
  */
 const ViewTransitionOverlay: React.FC<ViewTransitionOverlayProps> = ({
     phase,
@@ -34,7 +38,13 @@ const ViewTransitionOverlay: React.FC<ViewTransitionOverlayProps> = ({
             aria-hidden={phase === 'idle'}
             onTransitionEnd={onOpacityTransitionEnd}
         >
-            <span className="view-transition-layer__label">{message}</span>
+            {/* Reuse the brand loading visual; the wrapper handles opacity transitions. */}
+            <LoadingScreen
+                message={message}
+                visible
+                blocking={false}
+                fadeMs={0}
+            />
         </div>
     );
 };

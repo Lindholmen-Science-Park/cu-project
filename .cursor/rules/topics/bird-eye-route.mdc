@@ -85,17 +85,17 @@ The only difference is **visualization**: walking routes draw BasisCurves in 3D;
 ## Two routing modes
 
 ### Direct route (no waypoints)
-For destinations reachable via a single NavMesh path (e.g., from player position to Foyer spawn point). `RouteInstance._compute_and_optionally_draw()` runs the standard pathfinding pipeline.
+For destinations reachable via a single NavMesh path (e.g., from player position to Foyer spawn point). `RouteInstance._compute_path()` calls `RouteComposer.compose(...)` which produces a single-leg NavMesh polyline (or a NavMesh ↔ OSM bridge if the destination is outside any island).
 
 ### Waypoint-guided route
 For destinations requiring corridor routing (e.g., seats in upper sections). When the web request includes `useWaypoints: true`:
 
 1. `_compute_bird_eye_waypoints` calls `waypoint_router.plan_route()` (with `section`) or `plan_route_to_position()` to get corridor waypoints
-2. `RouteInstance._compute_multi_segment()` calculates NavMesh legs between each pair of via-points
-3. Leg polylines are concatenated (removing duplicate junction points)
+2. `RouteInstance._compute_path()` passes the via-points to `RouteComposer.compose(via_points=…)` which builds the multi-segment NavMesh path
+3. Leg polylines are concatenated (removing duplicate junction points) inside `_finalize`
 4. The projector applies a single RDP pass on the combined polyline
 
-This reuses the same corridor waypoint graph as first-person seat navigation. See `waypoint-routing.mdc` for the graph structure.
+This reuses the same corridor waypoint graph as first-person seat navigation. See `waypoint-routing.mdc` for the graph structure and `route-composer.mdc` for the composer pipeline.
 
 ## Kit projector
 
@@ -231,6 +231,8 @@ Three buttons in the "Bird's Eye Routes" section (visible only when `currentCame
 | `birdEyeRouteClear` | Web → Kit | Clear active route |
 | `navmeshRouteWaypoints` | Kit internal | Carries computed 3D path (routeId: "bird_eye") |
 | `birdEyeRouteOverlay` | Kit → Web | Projected route points + viewport size (repeating, throttled) |
+| `mapMarkerDirectionsStart` | Web → Kit | Commit FP-enter + route. Payload accepts `startSpawnPoint` / `startPos` / `startEndpointPath` (navmesh-POI swap) and `endSpawnPoint` / `endPos` / `endpointPath` / `endUseStoredFp` / `osmCoords` (outside-navmesh pin). |
+| `birdEyePinShowAtPrim` | Web → Kit | Show a flag pin at a USD prim's xform location (used by restroom / quiet-zone bird-eye sheets and Foyer/Arena map markers). Pairs with `birdEyePinDismiss` for cleanup. |
 
 ## Reuse of existing services
 
@@ -301,11 +303,30 @@ To prevent silent label/UX drift, each kind has a **single combined setter**. Ne
 
 The seat ref is intentionally a `ref` (not state) because `seatHandlers.ts` (`seatTeleportResult`) and `navigationHandlers.ts` (arrival paths) need to read it synchronously at event-dispatch time without re-render delays. The POI display name is also a ref for the same reason — arrival happens synchronously in handlers.
 
+### Navmesh-POI variant (restroom / quiet zone)
+
+When a list-card item from `RestroomWidget` or `QuietZoneWidget` is opened on the bird-eye stream, the panel shows the same POI shape as Foyer / Arena but the destination is a **navmesh-resolved prim path**, not a `PlayerSpawnPoint_*`. Two extra fields thread through to make this work:
+
+| Field | Where | Meaning |
+|---|---|---|
+| `useNavmeshPoiTeleport: true` | `MapMarkerSheetData` (web) → `MapMarkerDirectionsPreview.poi` | The destination has no authored spawn point; resolve `start_pose` from the prim's xform instead. Also unlocks the swap arrow on the panel for these POIs. |
+| `endpointPath` | `mapMarkerDirectionsStart` payload (always set for navmesh POIs) | USD prim path of the POI (e.g. `/World/restroom_03`); Kit calls `UsdGeom.Xformable.ComputeLocalToWorldTransform` to derive `end_pos`. |
+| `startEndpointPath` | `mapMarkerDirectionsStart` payload (set on **swap**) | Same prim path used as the **start** when the user pressed swap; Kit derives `start_pos` from it the same way and builds `start_pose` for `_async_first_person_enter`. The "back to last FP" destination is already encoded by `endUseStoredFp`. |
+
+The forward direction (current FP → POI) does not need `start_pose` — the player is already in FP, so the FP-enter path resolves the start from stored state. The swapped direction (POI → last FP) **does** need `start_pose` because we have to teleport into the POI's location and orient toward `lastFpPos` before the polyline appears.
+
+Player-distance computation for the list itself (the per-item time/distance) uses **`/younite/player/lastFpPos*`** when bird-eye is the active camera — the bird-eye player position isn't on the navmesh, so falling back to the last known FP position keeps the prelist measurements meaningful. See `route-measurement.mdc` → "Bird-eye player ref" for the helper.
+
+A flag pin is shown immediately on sheet open via the `birdEyePinShowAtPrim` event (Web → Kit), so the user sees the destination on the map before pressing either Get-directions or Teleport. The pin lifecycle uses the same `set_pin_marker` / `birdEyePinDismiss` pipeline as the ad-hoc click pin (see `bird-eye-pin-anywhere.mdc`).
+
+**Reverse routes (POI → outdoor last-FP)** are now produced by the same symmetric `plan_route_to_position` as forward routes: the corridor router picks the best entrance to **exit** through (closest entrance to the FP destination by NavMesh distance), instead of looping out at whatever ring waypoint happens to be XZ-nearest to the FP. No payload change — this is automatic and transparent to the panel. See `waypoint-routing.mdc` → "Bidirectional endpoint selection".
+
 ### Swap mode behaviour
 
 When the user swaps inputs the destination becomes the player's previously-stored FP position (carb settings `lastFpPos*`):
 
-- **POI swap**: the panel passes `displayLabel = t('search.directionsCurrentPosition')` to `adoptPoiRouteTarget` so the in-flight pill and arrival overlay both read "Current position" instead of the POI name.
+- **POI swap (Foyer / Arena)**: the panel passes `displayLabel = t('search.directionsCurrentPosition')` to `adoptPoiRouteTarget` so the in-flight pill and arrival overlay both read "Current position" instead of the POI name. Start endpoint is the POI's `spawnPoint`, sent via `startSpawnPoint` on `mapMarkerDirectionsStart`.
+- **POI swap (navmesh POI: restroom / quiet zone)**: same display-label pattern, but the start endpoint is the POI's USD prim path sent via **`startEndpointPath`** (because there is no authored spawn point). Kit resolves the prim's xform to a world position and builds `start_pose` from it — see "Bird-eye → FP black-screen handoff" below for the body-yaw computation.
 - **Seat swap**: the panel passes `setSeatRouteSwapState({ fromSeat: true, displayLabel: t('search.directionsCurrentPosition') })`. The `fromSeat` ref tells `handleAutoMoveStatus` and `handleRouteArrival` to fire `schedulePoiArrival` (POI-style overlay) instead of `scheduleSeatArrivalCelebration` — because the player is arriving at their previous location, not at the seat. The seat is the *origin* in this case.
 
 ### Strict-Mode pattern in arrival handlers
@@ -383,11 +404,13 @@ const quietStreamOverlayActive =
 
 **Bird-eye → FP black-screen handoff.** This is the dynamic counterpart on the Kit side; both `MapMarkerDirectionsHandler._run` (in `feature_commands_service/map_marker_directions.py`) and `SeatDirectionsHandler._run_directions` (in `feature_commands_service/seat_directions.py`) use it:
 
-1. They call `svc.async_first_person_enter(spawn_point, dispatch_ready=False)` — same LOD/navmesh prep as a normal FP teleport, **but `viewTransitionReady` is held back**.
-2. After `seatDirectionsResolved` / `mapMarkerDirectionsStart` triggers `navmeshRouteCalculate` (or, for map-marker, `NavMeshRouteService.set_route_with_preset`), they `await svc.await_navmesh_route_settled(route_id, timeout_sec=20.0)` which resolves on the next `navmeshRouteWaypoints` event for that id (or times out / errors).
+1. They call `svc.async_first_person_enter(spawn_point, dispatch_ready=False)` — same LOD/navmesh prep as a normal FP teleport, **but `viewTransitionReady` is held back**. For POI swap / pin-anywhere / navmesh-POI (restroom / quiet zone) starts without a named spawn, the handler composes the route **first**, derives `body_yaw_deg` from the first polyline segment (`directions_utils.yaw_from_polyline`), then calls `TeleportService.teleport_to_coordinates(x, y, z, world_body_yaw_deg=yaw)` so the player lands at the route origin facing the dashed polyline. Navmesh POIs that have no `PlayerSpawnPoint_*` (restrooms / quiet zones) arrive as `startEndpointPath` on `mapMarkerDirectionsStart` and are resolved from the prim's xform before the teleport.
+2. After `seatDirectionsResolved` / `mapMarkerDirectionsStart` triggers `navmeshRouteCalculate` (with `useComposer:true` for map-marker / pin / cross-island flows), they `await svc.await_navmesh_route_settled(route_id, timeout_sec=20.0)` which resolves on the next `navmeshRouteWaypoints` event for that id (or times out / errors). The route engine's single `_compute_path()` runs `RouteComposer.compose(...)` regardless — there is no `set_route_with_preset` shortcut anymore.
 3. Only **then** do they call `svc.dispatch_view_transition_ready('firstPerson', success)` so the black overlay fades out into a scene that already has the polyline drawn.
 
 Failure handling: if pathfinding fails, the helper still dispatches `viewTransitionReady` (so the user is not stranded on the black screen) and the inline error surfaces. **The user stays in first-person — we do not roll back to bird-eye on route failure.** The character is positioned at the FP entry point with the panel-level error available; rolling back the camera would be more disorienting than leaving them where they landed.
+
+> **Anti-pattern (historic bug).** Earlier iterations used `teleport_to_coordinates` for POI / pin swaps — that only writes translate, leaving the bird-eye body rotation on the player and the camera's bird-eye pitch intact. The visible symptom was "facing completely wrong" after navigating from a restroom back to last-FP. The fix was the unified `start_pose` → `teleport_to_pose` path above; do not regress to translate-only teleports for view-transition flows.
 
 > Anti-pattern: never gate the panel's mount/visibility on `routeReadyByRouteId` directly — the panel must stay visible during the calculating window. Gate the **stream overlay / FAB** layer instead, exactly like above.
 

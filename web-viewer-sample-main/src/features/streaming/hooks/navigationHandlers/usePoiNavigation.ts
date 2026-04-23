@@ -9,6 +9,13 @@ export type ForceActivatePoiOpts = {
     displayLabel?: string | null;
     /** Map marker POI spawn name (e.g. `PlayerSpawnPoint_Foyer`) for bird's-eye dashed route overlay */
     birdEyeEndSpawnPoint?: string | null;
+    /**
+     * True for navmesh POIs reached via `poiTeleport { primPath }` (no
+     * `PlayerSpawnPoint_*`). Enables the directions panel swap to teleport
+     * to the POI by resolving its prim xform on Kit (see
+     * `mapMarkerDirectionsStart.startEndpointPath`).
+     */
+    useNavmeshPoiTeleport?: boolean;
 };
 
 /** Survives transient Kit clears of `activePoiRouteId` so the Directions UI stays open. */
@@ -20,6 +27,13 @@ export type MapMarkerDirectionsPreview =
         displayLabel: string;
         /** POI's spawn point (e.g. `PlayerSpawnPoint_Foyer`) — needed when the user swaps the inputs and wants the POI to be the start. */
         spawnPoint: string | null;
+        /**
+         * True when the POI has no `PlayerSpawnPoint_*` (restrooms /
+         * quiet zones). The directions panel still allows swap, sending
+         * `startEndpointPath: primPath` so Kit teleports there by
+         * resolving the prim's xform.
+         */
+        useNavmeshPoiTeleport?: boolean;
     }
     | {
         kind: 'seat';
@@ -184,6 +198,7 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
                 primPath,
                 displayLabel: String(opts?.displayLabel ?? ''),
                 spawnPoint: opts?.birdEyeEndSpawnPoint?.trim() || null,
+                useNavmeshPoiTeleport: opts?.useNavmeshPoiTeleport === true,
             });
         } else {
             setMapMarkerDirectionsPreview(null);
@@ -288,23 +303,34 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
         }
         if (!routeKey || (!primPath && !endPos)) return;
 
-        // Directions-panel flows (mapMarker source) run through the
-        // Kit-side route engine via ``set_route_with_preset`` — the
-        // composed polyline + per-segment speeds are cached in a
-        // RouteInstance and the auto-mover already has the waypoints
-        // from the initial dispatch. Play is just a state flip:
-        // ``navigationStateSet { autoMove: true }`` reactivates the
-        // auto-mover from its cached waypoints (see
-        // ``auto_mover.on_navigation_state`` resume branch). No
-        // recompute, no second round-trip — matches the seat_nav
-        // Play path.
+        // Directions-panel flows (mapMarker source) live on exactly the
+        // same Kit-side pipeline as seat_nav: the route engine has
+        // already built the polyline via ``set_route_for_id
+        // (use_composer=True)`` and cached it on a RouteInstance, the
+        // auto-mover has the waypoints from the initial dispatch.
+        // Play is a state flip + endpoint reassertion — we always re-
+        // send ``endPos`` / ``endpointPath`` so a stale ``end_pos`` in
+        // the orchestrator (e.g. the world location of a ground click
+        // the user made during pause) can't masquerade as poi_nav's
+        // target on the next ``_apply_state`` recompute. Mirrors the
+        // seat_nav Play contract; keeps the orchestrator stateless
+        // about per-route endpoints.
         if (poiRouteSource === 'mapMarker') {
+            const navStatePayload: Record<string, unknown> = {
+                movementMode: 'pointClick',
+                autoMove: true,
+                routeId: 'poi_nav',
+                useComposer: true,
+            };
+            if (endPos) {
+                navStatePayload.endPos = endPos;
+                navStatePayload.endpointPath = null;
+            } else if (primPath) {
+                navStatePayload.endpointPath = primPath;
+                navStatePayload.endPos = null;
+            }
             try {
-                sendMessage('navigationStateSet', {
-                    movementMode: 'pointClick',
-                    autoMove: true,
-                    routeId: 'poi_nav',
-                });
+                sendMessage('navigationStateSet', navStatePayload);
             } catch { /* ignore */ }
             setMovingToPoiId(routeKey);
             return;

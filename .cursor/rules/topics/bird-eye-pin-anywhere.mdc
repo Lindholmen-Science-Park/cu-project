@@ -59,19 +59,29 @@ MapMarkerDirectionsPanel — "Start navigation"
        │              { startPos, endPos, endUseStoredFp })
        ▼
 feature_commands_service/map_marker_directions.py::MapMarkerDirectionsHandler._run
-       │  composer.compose(start_world, end_world)   ← BEFORE teleport (needed for body yaw)
+       │  composer.compose(start_world, end_world)   ← preview-only (yaw + fail-fast)
        │  async_first_person_enter(startSpawn, dispatch_ready=False)
        │  optional teleport_to_coordinates(start_pos, world_body_yaw_deg)  (swap case)
-       │  NavMeshRouteService.set_route_with_preset('poi_nav', polyline, speeds, dist, time)
-       │    └── RouteEngine handles: waypoints dispatch + sphere trail + measure
+       │  dispatch navigationStateSet { routeId:'poi_nav', autoMove:false,
+       │                                 endPos, useComposer:true, drawPath:true }
+       │     └── orchestrator._apply_state → navmeshRouteCalculate
+       │     └── NavMeshRouteService.set_route_for_id(use_composer=True)
+       │     └── RouteInstance._compute_path → RouteComposer.compose(enable_corridor_routing=True)
+       │     └── RouteEngine: waypoints + sphere trail + measure
        │  await await_navmesh_route_settled('poi_nav')
        │  dispatch viewTransitionReady(firstPerson)
        ▼
 User presses Play / Pause
-       │  sendMessage('navigationStateSet', { routeId: 'poi_nav', autoMove: true | false })
+       │  Play : sendMessage('navigationStateSet',
+       │          { routeId:'poi_nav', autoMove:true,
+       │            endPos|endpointPath, useComposer:true })
+       │  Pause: sendMessage('navigationStateSet',
+       │          { routeId:'poi_nav', autoMove:false })
+       │  → orchestrator._apply_state re-dispatches navmeshRouteCalculate
+       │  → engine recomputes via composer (handles drift after free-walk)
        ▼
-PointClickAutoMover.on_navigation_state — same path seat / POI / toilet use
-       │  autoMove flip False→True reactivates immediately (no waypoint re-dispatch)
+PointClickAutoMover — exact same path seat / POI / toilet use
+       │  autoMove flip False→True reactivates from cached waypoints
 ```
 
 The web side never knows whether a route is NavMesh-only, OSM-bridged, or cross-island — that's the composer's job. Web only ships start / end world positions.
@@ -164,25 +174,35 @@ All route planning — inside-NavMesh only, NavMesh ↔ OSM, OSM ↔ NavMesh, OS
 
 ### Start navigation (`MapMarkerDirectionsHandler._run`)
 
-Lives in `feature_commands_service/map_marker_directions.py`. Single code path for all route shapes — no special-casing for NavMesh-only vs OSM-bridge vs cross-island, because the composer hides all of that:
+Lives in `feature_commands_service/map_marker_directions.py`. The handler is a thin wrapper — once it has teleported the player and dispatched `navigationStateSet`, the orchestrator-driven pipeline takes over and behaves *identically* to seat_nav / find-toilets / POI search:
 
-1. **Compose FIRST** via `directions_utils.compose_route(start_world, end_world)` — we need the polyline's first segment to compute the body yaw for the teleport, so compose has to run before the player moves.
+1. **Preview compose** via `directions_utils.compose_route(start_world, end_world)` — used **only** to (a) fail fast with the no-route overlay before we teleport the player, and (b) derive the body yaw for the start rotation. The route engine composes again internally; this preview compose is throwaway.
 2. **Resolve end world position** — precedence is `end_pos_explicit` > stored FP (swap) > `endpoint_path`.
 3. **`async_first_person_enter(start_spawn, dispatch_ready=False)`** — LOD + navmesh-bake prep; `viewTransitionReady` is held back so the black overlay stays up until the route is drawable.
-4. **Optional teleport to `start_pos` + yaw** for the swap case (pin is the route origin). `teleport_to_coordinates(..., world_body_yaw_deg=yaw_from_polyline(polyline))` so the player spawns facing along the first segment; the camera's local yaw is zeroed and `immediateViewAngles` resyncs the `PlayerInputController`.
-5. **`directions_utils.preset_route(route_id, polyline, segment_speeds, distance, time)`** — installs the composed polyline on the existing `RouteEngine` via `NavMeshRouteService.set_route_with_preset`. The engine itself then dispatches `navmeshRouteWaypoints`, draws the in-world sphere trail, and dispatches `navmeshRouteMeasure` — same pipeline `find-my-seat` / POI search / toilet nav use.
-6. **`await svc.await_navmesh_route_settled('poi_nav')`** — blocks on the next `navmeshRouteWaypoints` event for this route so the overlay only lifts after the route is actually drawable.
-7. **`svc.dispatch_view_transition_ready('firstPerson', success)`** — lifts the overlay.
+4. **Optional teleport to `start_pos` + yaw** for the swap case (pin is the route origin). `teleport_to_coordinates(..., world_body_yaw_deg=yaw_from_polyline(polyline))` so the player spawns facing along the first segment.
+5. **Hand off to the orchestrator** — dispatch `navigationStateSet { routeId:'poi_nav', endPos, autoMove:false, useComposer:true, drawPath:true }`. `NavigationOrchestratorService._apply_state` reads this and dispatches `navmeshRouteCalculate` (same dispatch seat_nav uses); `useComposer:true` propagates through `_on_calc` → `set_route_for_id(use_composer=True)` → `RouteInstance._compute_path` → `RouteComposer.compose(enable_corridor_routing=True, …)`. Engine then dispatches `navmeshRouteWaypoints` (with `faceDirection`, `segmentSpeeds`, measure), draws the sphere trail, and runs the lightweight arrival loop.
+6. **`await svc.await_navmesh_route_settled('poi_nav')`** — blocks on the next `navmeshRouteWaypoints` event so the black overlay only lifts after the route is actually drawable.
+7. **`svc.dispatch_view_transition_ready('firstPerson', True)`** — lifts the overlay.
 
-This unification was the point of the refactor: there is no `_osm_active_polyline` cache, no `_COMPOSED_ROUTE_PATH_PRIM`, no custom `draw_path_curve` call, and no `osmAutoMoveSet` handler any more. Everything flows through the same `RouteEngine` → `PointClickAutoMover` pipeline, so the play/pause FAB feels identical to every other route.
+The orchestrator drives Play / Pause / pause+free-walk recompose for `poi_nav` via the **exact same** `_apply_state` re-dispatch loop seat_nav uses. There is no preset-injection layer, no `set_route_with_preset`, no recompute closure, no auto-mover special case, and **no separate pathfinder** — `poi_nav` runs through the same `RouteInstance._compute_path` → `RouteComposer.compose` chain as every other route in the engine. The `useComposer` flag just flips `enable_corridor_routing` on the composer call; everything else (pause/play/recalc, smoothing, validated straightening, draw, dispatch, arrival) is unchanged.
 
 ### Per-segment speeds + time-budget walking
 
 Auto-move runs on a time budget, not a distance budget. `PointClickAutoMover` consumes `dt` seconds each frame; each segment takes `seg_len / (base_speed * seg_mult)` of the budget so the player transitions cleanly between OSM (5× = ~15 m/s) and NavMesh (1× = ~3 m/s) at the boundary. Consumers that omit `segmentSpeeds` (POI search, seat, exit, …) get the default `1.0` everywhere. The mover also interpolates `pos_y` along each segment (rather than snapping to the target waypoint's Y) so the camera glides across bridges instead of popping.
 
-### Play / Pause — unified `navigationStateSet`
+### Play / Pause / pause+free-walk recompose — unified `navigationStateSet`
 
-No bespoke Play/Pause event. The web directions panel dispatches `navigationStateSet { movementMode: 'pointClick', routeId: 'poi_nav', autoMove: true | false }` — the same event the seat / restroom / quiet-zone navigation panels use. On the Kit side `PointClickAutoMover.on_navigation_state` reactivates immediately when `autoMove` flips `False`→`True` and waypoints are already present, so there is no perceptible delay between clicking Play and the player moving (the old `osmAutoMoveSet` path had a 1-2s round-trip because it re-dispatched the waypoints).
+No bespoke Play/Pause event. The web directions panel dispatches `navigationStateSet { movementMode: 'pointClick', routeId: 'poi_nav', autoMove: true | false, … }` — the same event the seat / restroom / quiet-zone navigation panels use. The payload shape is identical to `handleSeatMoveStart` / `handleSeatMoveStop` in `useSeatNavigation.ts`; poi_nav is not special-cased anywhere in Kit.
+
+**Play always re-sends the endpoint.** `handlePoiMoveStart` (in `usePoiNavigation.ts`, `mapMarker` branch) includes `endPos` / `endpointPath` from `lastPoiEndPosRef` / `lastPoiPrimPathRef`, plus `useComposer: true`. This mirrors `handleSeatMoveStart`'s always-include-endpoint contract and is the critical invariant: a ground click during pause legitimately overwrites the orchestrator's `s.end_pos` (it becomes the player-route click target while `_ensure_auto_move` flips `route_id` to `"player"`), so on resume the web side MUST re-assert the correct poi_nav endpoint or the orchestrator would recompute poi_nav with the click location → start ≈ end → empty polyline → nothing moves. Treat the orchestrator as stateless about per-route endpoints; the web hook owns them.
+
+The complete behaviour is shared with seat_nav:
+
+- **Pause** → `navigationStateSet { routeId:'poi_nav', autoMove:false }` → `PointClickAutoMover.stop()` clears its waypoint cache → orchestrator's `_apply_state` re-dispatches `navmeshRouteCalculate` (autoMove=false, endpoint unchanged). The engine recomputes via the composer (which now starts from the player's *current* position because `start_ref="/World/PlayerCharacter"`), redraws, and emits fresh `navmeshRouteWaypoints`.
+- **Free-walk while paused** → the engine's periodic recalc loop (5 s interval, gated by `position_recalc_threshold`) re-runs `_compute_path` so the polyline tracks the player. Same loop seat_nav uses. A ground click during pause is treated as a new player-route target (standard `_ensure_auto_move` flow) — it does *not* disturb the poi_nav RouteInstance in the engine (still alive, periodic recalc continues), so Play can resume straight onto it.
+- **Play** → `navigationStateSet { routeId:'poi_nav', autoMove:true, endPos|endpointPath, useComposer:true }` → orchestrator re-dispatches `navmeshRouteCalculate` with the correct endpoint → engine emits the latest waypoints → auto-mover reactivates from the cached or freshly arriving waypoints.
+
+There is no `poi_nav`-specific resume path in the auto-mover. The `on_navigation_state` resume branch (cached fast-path reactivate) is shared with every other route type.
 
 ### Cleanup lifecycle
 
@@ -218,9 +238,11 @@ All three channels have independent lifetimes (the pin sheet may still be open a
 | `kit/.../bird_eye_pin_service.py` | Pick-result consumer; NavMesh containment; magnet scan; OSM snap; sheet dispatch |
 | `kit/.../bird_eye_route_projector.py` | Three-channel polyline / marker projection |
 | `kit/.../route_composer/` | Unified route planning package — see `route-composer.mdc` |
-| `kit/.../feature_commands_service/map_marker_directions.py` | `MapMarkerDirectionsHandler` — orchestrates compose → FP-enter → preset-install → overlay lift |
-| `kit/.../feature_commands_service/directions_utils.py` | `compose_route`, `preset_route`, `yaw_from_polyline` helpers |
-| `kit/.../navmesh_route_extension/.../navmesh_route_service.py` | `set_route_with_preset` — installs a pre-composed polyline on the engine |
+| `kit/.../feature_commands_service/map_marker_directions.py` | `MapMarkerDirectionsHandler` — orchestrates compose-preview → FP-enter → teleport → `navigationStateSet`(useComposer=True) → overlay lift |
+| `kit/.../feature_commands_service/directions_utils.py` | `compose_route`, `yaw_from_polyline` helpers (preview + start rotation only) |
+| `kit/.../navmesh_route_extension/.../navmesh_route_service.py` | `set_route_for_id(use_composer=True)` — single entry point shared with seat_nav |
+| `kit/.../navmesh_route_extension/.../route_engine.py` | `_compute_path` — single composer-driven pathfinder for every non-player route; `_player_compute_in_thread` for point-and-click |
+| `kit/.../usd_viewer_player_core_extension/.../navigation_orchestrator_service.py` | `NavigationState.use_composer` propagated through `_apply_state` → `navmeshRouteCalculate` |
 | `kit/.../navmesh_route_extension/extension.py` | `BirdEyePinService` wiring + `_on_bird_eye_route_request` composer invocation |
 | `web/.../AppStream.tsx` | Wheel / pinch zoom, `birdEyePin` pick branch |
 | `web/.../MapMarkerPoiSheet.tsx` | Teleport (inside only) / Get directions |

@@ -146,7 +146,6 @@
     "directionsBack": "Tillbaka",
     "directionsByFoot": "Till fots",
     "directionsWheelchair": "Rullstol",
-    "directionsSettings": "Ruttinställningar",
     "directionsCurrentPosition": "Nuvarande position",
     "directionsStartNavigation": "Starta navigering",
     "directionsSwapStartEnd": "Byt start och mål",
@@ -242,7 +241,11 @@
     "waitingForStreamBegin": "Väntar på att strömmen ska börja",
     "loadingAsset": "Laddar tillgång...",
     "assetLoaded": "Tillgång laddad",
-    "changingSeason": "Byter årstid\u2026"
+    "changingSeason": "Byter årstid\u2026",
+    "changingWeather": "Byter väder\u2026",
+    "readjustingResolution": "Justerar skärmupplösningen\u2026",
+    "euCofunded": "Medfinansierad av Europeiska unionen",
+    "euDisclaimer": "Medfinansierad av Europeiska unionen. De åsikter och synpunkter som uttrycks är dock endast författarnas och återspeglar inte nödvändigtvis Europeiska unionens åsikter. Varken Europeiska unionen eller den beviljande myndigheten kan hållas ansvariga för dem."
   },
   "seat": {
     "section": "Sektion",
@@ -250,7 +253,11 @@
     "seatLabel": "Plats",
     "sectionPlaceholder": "t.ex: L",
     "sectionSelectPlaceholder": "Välj sektion",
+    "rowSelectPlaceholder": "Välj rad",
+    "seatSelectPlaceholder": "Välj plats",
     "openSectionPicker": "Öppna sektionslistan",
+    "openRowPicker": "Öppna radlistan",
+    "openSeatPicker": "Öppna platslistan",
     "rowPlaceholder": "t.ex: 8",
     "seatPlaceholderWheelchair": "t.ex: 14",
     "seatPlaceholder": "t.ex: 14",

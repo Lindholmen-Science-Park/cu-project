@@ -133,56 +133,18 @@ def compose_route(start_world, end_world):
         return None
     try:
         composer = get_route_composer()
-        return composer.compose(start_world, end_world)
+        # Same options bird-eye / poi_nav routes ultimately run with
+        # in the route engine — keep the preview polyline aligned with
+        # the polyline that the auto-mover will walk after "Start
+        # Navigation".
+        return composer.compose(
+            start_world,
+            end_world,
+            enable_corridor_routing=True,
+        )
     except Exception as exc:
         print(f"[feature_commands] composer failed: {exc}")
         return None
-
-
-def preset_route(
-    *,
-    route_id: str,
-    polyline,
-    segment_speeds,
-    distance_meters: float,
-    estimated_time_seconds: float,
-) -> bool:
-    """Install a composed polyline into the shared route engine.
-
-    Looks up the ``NavMeshRouteService`` singleton from the
-    navmesh_route extension and calls ``set_route_with_preset`` — the
-    engine handles sphere drawing, waypoint dispatch, measure, and
-    arrival detection for us. Returns ``False`` if the service cannot
-    be reached (extension not loaded / startup race).
-    """
-    try:
-        from younite.navmesh_route_extension.services.kit_services.route_composer import (
-            get_route_service,
-        )
-    except Exception as exc:
-        print(f"[feature_commands] route service import failed: {exc}")
-        return False
-    try:
-        service = get_route_service()
-    except Exception as exc:
-        print(f"[feature_commands] route service lookup failed: {exc}")
-        return False
-    if service is None:
-        return False
-    try:
-        return service.set_route_with_preset(
-            route_id,
-            polyline,
-            segment_speeds=segment_speeds,
-            distance_meters=float(distance_meters),
-            estimated_time_seconds=float(estimated_time_seconds),
-            draw_path=True,
-            face_direction=True,
-            auto_move=False,
-        )
-    except Exception as exc:
-        print(f"[feature_commands] set_route_with_preset raised: {exc}")
-        return False
 
 
 __all__ = [
@@ -191,5 +153,4 @@ __all__ = [
     "get_player_world_pos",
     "resolve_prim_path_world",
     "compose_route",
-    "preset_route",
 ]

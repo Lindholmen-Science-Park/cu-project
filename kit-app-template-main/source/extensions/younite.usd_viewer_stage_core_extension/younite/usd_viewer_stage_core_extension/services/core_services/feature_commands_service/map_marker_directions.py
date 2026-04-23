@@ -11,16 +11,21 @@ handler serialises:
 2. Enter first-person view (handles LOD switch, navmesh prep, and
    view-transition signalling). Empty ``start_spawn`` falls back to
    stored FP state, mirroring the "back to previous location" button.
-3. ``RouteComposer.compose`` builds a polyline + per-segment speeds
-   that handles all five route shapes (same-island NavMesh, NavMesh
-   → OSM, OSM → NavMesh, OSM → OSM, cross-island NavMesh → OSM →
-   NavMesh).
+3. Compose the route once locally (``RouteComposer.compose``) — only
+   to validate routability before teleporting and to compute the body
+   yaw for the start rotation. The route engine composes again
+   internally; this preview compose is throwaway.
 4. Optional teleport to ``start_pos`` (pin-anywhere swap) with the
    player body yaw aligned to the first route segment.
-5. Hand the polyline to ``NavMeshRouteService.set_route_with_preset``
-   — the route engine takes over drawing / waypoints / arrival
-   detection, same pipeline as seat_nav / exit_nav.
-6. Lift the black view-transition overlay.
+5. Dispatch ``navigationStateSet`` with ``useComposer: true`` and the
+   destination world position. The orchestrator's ``_apply_state``
+   takes over from here — same pipeline as seat_nav / find-toilets.
+   The route engine builds the polyline via ``RouteComposer`` (so we
+   still get NavMesh ↔ OSM bridging) and then drives drawing,
+   waypoint dispatch, measure, arrival, and pause/play/recalc on the
+   exact same lifecycle every other route uses. No bypass, no
+   preset injection, no duplicate auto-mover plumbing.
+6. Lift the black view-transition overlay once the route has settled.
 """
 from __future__ import annotations
 
@@ -53,6 +58,24 @@ class MapMarkerDirectionsHandler:
 
             start_pos = dutil.coerce_vec(payload.get("startPos"))
             end_pos_explicit = dutil.coerce_vec(payload.get("endPos"))
+            # Resolve start position from a USD prim's xform when the
+            # caller ships `startEndpointPath` instead of explicit
+            # `startPos`. Used by the navmesh-POI swap flow: restrooms /
+            # quiet zones have no `PlayerSpawnPoint_*` so they can't go
+            # through the `startSpawnPoint` path, but they have a prim
+            # path we can teleport to exactly like a pin-anywhere
+            # `start_pos`. Resolved here (before the async run) so the
+            # downstream teleport + route compose uses a single uniform
+            # `start_pos` value regardless of how the caller addressed
+            # the start point.
+            if start_pos is None:
+                start_endpoint_path = str(
+                    payload.get("startEndpointPath") or ""
+                ).strip()
+                if start_endpoint_path:
+                    resolved = dutil.resolve_prim_path_world(start_endpoint_path)
+                    if resolved is not None:
+                        start_pos = resolved
 
             if not endpoint_path and not end_use_stored_fp and not end_pos_explicit:
                 return
@@ -154,6 +177,15 @@ class MapMarkerDirectionsHandler:
                 )
                 return
 
+            # Preview compose — only used to (a) fail fast with the
+            # no-route error overlay before teleporting the player and
+            # (b) derive the body yaw for the start rotation. The route
+            # engine will compose again internally from the same
+            # start/end via ``useComposer=True`` below; that engine
+            # compose is the authoritative polyline that drives auto-
+            # move, draw, measure, and recompute-on-pause. No risk of
+            # the two diverging because the engine's first compute uses
+            # the player's *post-teleport* position as the start.
             composed = dutil.compose_route(start_world, end_world)
             if composed is None or len(composed.polyline) < 2:
                 self._report_no_route(
@@ -164,36 +196,32 @@ class MapMarkerDirectionsHandler:
                 )
                 return
 
-            polyline = [list(p) for p in composed.polyline]
-            segment_speeds = (
-                list(composed.segment_speeds) if composed.segment_speeds else None
+            initial_yaw_deg = dutil.yaw_from_polyline(
+                [list(p) for p in composed.polyline]
             )
-
-            # Compute the facing yaw from the first meaningful segment so
-            # the player starts looking along the route. Short leading
-            # segments (<1 m) are skipped — a sub-metre hop would give a
-            # near-random yaw if the polyline happens to wiggle on the
-            # first vertex.
-            initial_yaw_deg = dutil.yaw_from_polyline(polyline)
 
             self._apply_start_rotation(
                 start_pos=start_pos,
                 initial_yaw_deg=initial_yaw_deg,
             )
 
-            # Hand the composed polyline off to the shared route engine.
-            # The engine draws the in-world sphere curve, dispatches the
-            # waypoints (with segmentSpeeds) + initial measure to the
-            # web UI, and runs the lightweight arrival detection loop —
-            # same pipeline as seat_nav / exit_nav. Play / Pause then
-            # works purely through ``navigationStateSet``: the auto-
-    # mover reactivates from its cached waypoints without a
-            # second event round-trip (see
-            # ``auto_mover.on_navigation_state`` resume branch).
+            # Hand off to the orchestrator-driven route pipeline. From
+            # here on the route lives on the *exact* same lifecycle as
+            # seat_nav / find-toilets / search-POI:
             #
-            # Pre-clear any stale orchestrator state so ``_apply_state``
-            # does not race to recompute via ``navmeshRouteCalculate``
-            # against a prior endpoint.
+            #   navigationStateSet (here)
+            #     → orchestrator._apply_state
+            #     → navmeshRouteCalculate (autoMove=False)
+            #     → set_route_for_id(use_composer=True)
+            #     → RouteComposer builds polyline (NavMesh + OSM)
+            #     → navmeshRouteWaypoints (faceDirection=True, speeds)
+            #     → auto-mover caches waypoints, awaits Play
+            #
+            # Play / Pause then flips ``autoMove`` via another
+            # navigationStateSet, which re-enters _apply_state and
+            # re-dispatches navmeshRouteCalculate — same recalc that
+            # seat_nav uses for pause+free-walk re-routing. There is no
+            # second code path for bird-eye routes.
             try:
                 from younite.messaging_core_extension.message_utils import (
                     dispatch_to_events2,
@@ -205,25 +233,30 @@ class MapMarkerDirectionsHandler:
                         "movementMode": "pointClick",
                         "autoMove": False,
                         "routeId": route_id,
-                        "endpointPath": "",
-                        "endPos": None,
+                        "endPos": [
+                            float(end_world[0]),
+                            float(end_world[1]),
+                            float(end_world[2]),
+                        ],
+                        "useComposer": True,
+                        "drawPath": True,
                     },
                 )
             except Exception as exc:
                 print(
-                    f"[feature_commands] pre-clear navigationStateSet failed: {exc}"
+                    f"[feature_commands] navigationStateSet dispatch failed: {exc}"
                 )
 
-            ok = dutil.preset_route(
-                route_id=route_id,
-                polyline=polyline,
-                segment_speeds=segment_speeds,
-                distance_meters=composed.distance_meters,
-                estimated_time_seconds=composed.estimated_time_seconds,
-            )
-            if not ok:
-                print("[feature_commands] set_route_with_preset failed")
-
+            # Hold the black view-transition overlay until the route
+            # engine has actually emitted the first waypoints — same
+            # pattern seat_directions uses. Without this the user would
+            # fade into the scene before the spheres draw and see an
+            # empty FAB / dead Play button while compose is still
+            # running.
+            try:
+                await svc.await_navmesh_route_settled(route_id)
+            except Exception:
+                pass
             svc.dispatch_view_transition_ready(
                 "firstPerson",
                 True,
