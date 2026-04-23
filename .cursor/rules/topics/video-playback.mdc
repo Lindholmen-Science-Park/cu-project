@@ -218,6 +218,28 @@ See `.cursor/rules/topics/localization.mdc` § Interaction locale keys for the f
 
 Chapter timestamps (`timestampSeconds`) support fractional seconds (hundredths). The `formatTime()` function in `VideoBookPlayer.tsx` displays time as `MM:SS:FF` where FF is hundredths of a second.
 
+### Captions (sidecar WebVTT, locale-aware)
+
+Videobook captions follow a **convention-over-configuration** pattern: drop a sidecar `.vtt` next to the video, in a per-locale subfolder named after the i18n base language code:
+
+```
+source/data/nucleus/videos/
+  security_4.mp4
+  captions/
+    en/security_4.vtt   ← shown when i18n.language is en/en-GB/...
+    sv/security_4.vtt
+    fr/security_4.vtt
+    es/security_4.vtt
+```
+
+The basename must match the video filename (sans extension). `interactions.json` does **not** need a `captionsUrl` field for this to work — `VideoBookPlayer.tsx` runs a build-time `import.meta.glob` over `nucleus/videos/captions/*/*.vtt`, and `resolveCaptionSource(videoUrl, lang)` looks up the URL using the active locale (with `en-GB → en` fallback). If no VTT exists for the active language the CC button stays disabled (greyed out), matching the spatial-sound pattern.
+
+Explicit `iconConfig.captionsUrl` (used by spatialSound / video360 plumbing — see `topics/spatial-audio.mdc` and `topics/360-video.mdc`) still wins, so a Kit-side payload can override the convention if needed.
+
+Native HTML5 `<track kind="subtitles">` drives rendering — `::cue` styling lives in `VideoBookPlayer.css` (`--vbook-cue-font-size`). The `<track>` element is **re-keyed** on locale change so the browser reloads the new VTT, and a `useEffect` re-applies `TextTrack.mode = 'showing' | 'hidden'` to preserve the user's CC on/off choice across that remount (otherwise the track resets to `'disabled'`).
+
+The `nucleus/videos/captions/` subtree is allow-listed in `.gitignore` (the rest of `nucleus/videos/` is excluded), so lightweight VTT sidecars travel with the repo while the heavy MP4s stay on the Nucleus server.
+
 ## Key files
 
 | File | Purpose |

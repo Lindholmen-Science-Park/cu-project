@@ -12,3 +12,7 @@ export {
     Video360Context, Video360Provider, useVideo360,
     type Video360ContextType, type Video360Entry,
 } from './Video360Context';
+export {
+    VideoBookSettingsContext, VideoBookSettingsProvider, useVideoBookSettings,
+    type VideoBookSettingsContextType,
+} from './VideoBookSettingsContext';

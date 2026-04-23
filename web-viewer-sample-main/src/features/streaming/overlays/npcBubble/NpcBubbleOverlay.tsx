@@ -5,16 +5,7 @@ import './NpcBubbleOverlay.css';
 import imageAvatarSvg from '../interactionBoxes/image-avatar.svg';
 import type { NearestNpcInfo } from '../../hooks/useControlHandlers';
 import { speakText, type SpeechController } from '../../../../services/speechSynthesis';
-
-function SpeakerIcon() {
-    return (
-        <svg className="npc-bubble-speaker-icon" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M10 3.5 L5.5 7 L2 7 L2 13 L5.5 13 L10 16.5 Z" fill="currentColor" />
-            <path d="M13 7.5 C13.8 8.3 14.3 9.5 14.3 10.8 C14.3 12.1 13.8 13.2 13 14" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" fill="none" />
-            <path d="M15.5 5.5 C17 7.2 18 9.4 18 11.8 C18 14.2 17 16.3 15.5 18" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" fill="none" />
-        </svg>
-    );
-}
+import TtsSpeakerIcon from '../TtsSpeakerIcon';
 
 const NpcBubbleOverlayInner: React.FC<{ npc: NearestNpcInfo }> = ({ npc }) => {
     const { t, i18n } = useTranslation();
@@ -69,7 +60,7 @@ const NpcBubbleOverlayInner: React.FC<{ npc: NearestNpcInfo }> = ({ npc }) => {
                     aria-pressed={ttsPlaying}
                     onClick={handleSpeak}
                 >
-                    <SpeakerIcon />
+                    <TtsSpeakerIcon className="npc-bubble-speaker-icon" />
                 </button>
             </div>
         </div>

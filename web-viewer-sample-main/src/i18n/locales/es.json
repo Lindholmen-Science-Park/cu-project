@@ -319,16 +319,28 @@
     "autoplay": "Reproducción automática",
     "autoplayEnable": "Activar reproducción automática — vídeo completo",
     "autoplayDisable": "Desactivar reproducción automática — parar al final del capítulo",
+    "mute": "Silenciar",
+    "unmute": "Activar sonido",
+    "captionsShow": "Mostrar subtítulos",
+    "captionsHide": "Ocultar subtítulos",
+    "captionsLabel": "Subtítulos",
+    "openSettings": "Abrir ajustes del Video Book",
     "overlayDevice": "Reproducir desde el primer capítulo",
     "toolbarActions": "Acciones del videolibro",
     "videoSettings": {
       "title": "Ajustes del videolibro",
       "captionFontSize": "Tamaño de subtítulos",
-      "captionFontSizeAria": "Tamaño de subtítulos: {{pct}} %",
+      "captionFontSizeAria": "Tamaño de subtítulos: {{step}} ({{pct}} %)",
+      "captionFontSizeSmall": "Pequeño",
+      "captionFontSizeDefault": "Predeterminado",
+      "captionFontSizeLarge": "Grande",
       "playbackAutoplay": "Repetición automática",
-      "playbackAutoplayHint": "Vuelve a reproducir el mismo vídeo al terminar en lugar de detenerse.",
+      "playbackAutoplayHint": "Reproduce automáticamente el siguiente vídeo en lugar de volver al menú.",
       "playbackSpeed": "Velocidad de reproducción",
-      "playbackSpeedAria": "Velocidad de reproducción: {{speed}}×"
+      "playbackSpeedAria": "Velocidad de reproducción: {{step}} ({{speed}}×)",
+      "playbackSpeedSlow": "Lenta",
+      "playbackSpeedNormal": "Normal",
+      "playbackSpeedFast": "Rápida"
     }
   },
   "interactions": {
@@ -398,6 +410,9 @@
     "captions": "Subtítulos",
     "showCaptions": "Mostrar subtítulos",
     "hideCaptions": "Ocultar subtítulos",
+    "mute": "Silenciar",
+    "unmute": "Activar sonido",
+    "openSettings": "Abrir ajustes de audio",
     "onboarding": {
       "title": "¿Cómo funciona?",
       "description": "Puedes rotar y/o hacer clic y arrastrar en tu pantalla (arriba/abajo e izquierda/derecha) para ver el espectáculo con una vista de 360°.",
@@ -411,6 +426,9 @@
     "captions": "Subtítulos",
     "showCaptions": "Mostrar subtítulos",
     "hideCaptions": "Ocultar subtítulos",
+    "mute": "Silenciar",
+    "unmute": "Activar sonido",
+    "openSettings": "Abrir ajustes de vídeo",
     "onboarding": {
       "title": "¿Cómo funciona?",
       "description": "Puedes rotar tu dispositivo o hacer clic y arrastrar en tu pantalla (arriba/abajo e izquierda/derecha) para mirar alrededor dentro del vídeo 360°.",

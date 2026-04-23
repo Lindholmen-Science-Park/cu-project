@@ -1,10 +1,16 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { sendMessage } from '../../streaming/messaging';
+import { useVideoBookSettings } from '../../streaming/contexts';
+import { PLAYBACK_SPEED_STEPS } from './videoBookSettings';
 import type { VideoBookEntry } from './VideoBookOverlay';
 import PanelCloseButton from '../../cu/controls/PanelCloseButton';
-import arrowClockwiseSvg from '../../cu/figma-export-icons/ArrowClockwise.svg';
-import closedCaptioningSvg from '../../cu/figma-export-icons/ClosedCaptioning.svg';
+import {
+    MediaSettingsButton,
+    MediaMuteButton,
+    MediaCaptionsButton,
+    MediaPlayPauseButton,
+} from '../../cu/controls/MediaPlayerControls';
 import '../CUControls.css';
 import './VideoBookPlayer.css';
 
@@ -33,6 +39,42 @@ function resolveVideoSource(source: string): string {
     return nucleusVideoModules[source] || kitVideoModules[source] || source;
 }
 
+/**
+ * Sidecar WebVTT captions live next to the videos under
+ * `nucleus/videos/captions/<lang>/<videoBasename>.vtt`. The expander on the Kit side does
+ * not need to know about them — the convention is purely a frontend lookup so localised
+ * captions can be shipped without touching `interactions.json`. An explicit `captionsUrl`
+ * on the entry still wins (back-compat with spatialSound / video360 plumbing).
+ */
+const captionVttModules: Record<string, Record<string, string>> = {};
+{
+    const rawCaptionVtts = import.meta.glob(
+        '../../../../../kit-app-template-main/source/data/nucleus/videos/captions/*/*.vtt',
+        { eager: true, import: 'default' },
+    );
+    for (const [path, url] of Object.entries(rawCaptionVtts)) {
+        const parts = path.split('/');
+        const filename = parts[parts.length - 1];
+        const lang = parts[parts.length - 2];
+        if (!filename || !lang) continue;
+        const base = filename.replace(/\.vtt$/i, '');
+        if (!captionVttModules[lang]) captionVttModules[lang] = {};
+        captionVttModules[lang][base] = url as string;
+    }
+}
+
+/**
+ * Resolve the captions URL for a given video filename + active locale.
+ * Falls back from regional locale ("en-GB") → base ("en"). Returns undefined when no
+ * sidecar VTT exists for that combination (the CC button stays disabled in that case).
+ */
+function resolveCaptionSource(videoSource: string, lang: string): string | undefined {
+    const filename = (videoSource.split('/').pop() || videoSource).replace(/\.[^.]+$/, '');
+    if (!filename) return undefined;
+    const base = String(lang || 'en').split('-')[0].toLowerCase();
+    return captionVttModules[base]?.[filename];
+}
+
 /** From menu chapter button: play [startSeconds, endExclusiveSeconds) — same as dot at start to dot at next chapter. */
 export interface PickedChapterSegment {
     startSeconds: number;
@@ -51,18 +93,23 @@ interface VideoBookPlayerProps {
     pickedChapterSegment?: PickedChapterSegment | null;
     onBack: () => void;
     onClose: () => void;
-}
-
-/** Same glyph as CUControls People / Groups (`cu-icon-btn`) */
-function VbpPeopleGroupsIcon() {
-    return (
-        <svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 23 23" fill="none" className="cu-icon-btn-svg" aria-hidden>
-            <path
-                d="M2.875 7.18769C2.875 6.99706 2.95073 6.81424 3.08552 6.67944C3.22032 6.54465 3.40314 6.46892 3.59377 6.46892H6.93334C7.08826 5.94995 7.40654 5.49483 7.84085 5.17124C8.27515 4.84764 8.8023 4.67285 9.3439 4.67285C9.8855 4.67285 10.4126 4.84764 10.847 5.17124C11.2813 5.49483 11.5995 5.94995 11.7545 6.46892H19.4066C19.5973 6.46892 19.7801 6.54465 19.9149 6.67944C20.0497 6.81424 20.1254 6.99706 20.1254 7.18769C20.1254 7.37832 20.0497 7.56114 19.9149 7.69593C19.7801 7.83073 19.5973 7.90645 19.4066 7.90645H11.7545C11.5995 8.42543 11.2813 8.88054 10.847 9.20414C10.4126 9.52773 9.8855 9.70252 9.3439 9.70252C8.8023 9.70252 8.27515 9.52773 7.84085 9.20414C7.40654 8.88054 7.08826 8.42543 6.93334 7.90645H3.59377C3.40314 7.90645 3.22032 7.83073 3.08552 7.69593C2.95073 7.56114 2.875 7.37832 2.875 7.18769ZM19.4066 15.0941H17.5046C17.3497 14.5751 17.0314 14.12 16.5971 13.7964C16.1628 13.4728 15.6356 13.2981 15.094 13.2981C14.5524 13.2981 14.0253 13.4728 13.591 13.7964C13.1567 14.12 12.8384 14.5751 12.6835 15.0941H3.59377C3.40314 15.0941 3.22032 15.1698 3.08552 15.3046C2.95073 15.4394 2.875 15.6223 2.875 15.8129C2.875 16.0035 2.95073 16.1863 3.08552 16.3211C3.22032 16.4559 3.40314 16.5317 3.59377 16.5317H12.6835C12.8384 17.0506 13.1567 17.5057 13.591 17.8293C14.0253 18.1529 14.5524 18.3277 15.094 18.3277C15.6356 18.3277 16.1628 18.1529 16.5971 17.8293C17.0314 17.5057 17.3497 17.0506 17.5046 16.5317H19.4066C19.5973 16.5317 19.7801 16.4559 19.9149 16.3211C20.0497 16.1863 20.1254 16.0035 20.1254 15.8129C20.1254 15.6223 20.0497 15.4394 19.9149 15.3046C19.7801 15.1698 19.5973 15.0941 19.4066 15.0941Z"
-                fill="currentColor"
-            />
-        </svg>
-    );
+    /**
+     * Open the Video Book settings panel (captions size, autoplay, playback speed). Hoisted
+     * to `VideoBookOverlay` so the same panel can render above the chapter menu too.
+     */
+    onOpenSettings?: () => void;
+    /**
+     * When true, the top-right button stack (close / settings / chapters) is hidden so it
+     * doesn't peek out from behind a foreground panel (e.g. the settings modal). Bottom
+     * controls remain visible — they're far from the panel and useful for context.
+     */
+    topBarHidden?: boolean;
+    /**
+     * Captions font-size step (0 = small / 1 = default / 2 = large). Surfaced as a
+     * `data-caption-size` attribute on the cue overlay so `VideoBookPlayer.css` can
+     * scale the cue text via attribute selectors without re-renders or inline styles.
+     */
+    captionSizeIndex?: number;
 }
 
 /** Videobook / chapters — 32×32 asset (scaled glyph, single fill). */
@@ -177,8 +224,11 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
     pickedChapterSegment = null,
     onBack,
     onClose,
+    onOpenSettings,
+    topBarHidden = false,
+    captionSizeIndex = 1,
 }) => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const videoRef = useRef<HTMLVideoElement>(null);
     /** After we pause at the menu-picked “second dot”, use normal segment rules so Play can continue. */
     const pickedSecondDotPausedRef = useRef(false);
@@ -205,15 +255,45 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
      * `playing` handlers don’t run segment enforcement with stale state for a frame after turning autoplay on.
      */
     const fullVideoModeRef = useRef(initialFullVideoAutoplay);
-    const [captionsOn, setCaptionsOn] = useState(false);
+    /**
+     * Active cue text mirrored out of the (hidden) `TextTrack`. We render captions ourselves so we
+     * can use the brand Lexend font, the dark "chip" treatment from Figma, and lift the strip above
+     * the bottom controls when they are visible — none of which native `::cue` rendering allows.
+     */
+    const [activeCueText, setActiveCueText] = useState<string>('');
     const [isSeeking, setIsSeeking] = useState(false);
+    /**
+     * Mute, captions on/off, and playback speed live in `VideoBookSettingsContext` so the
+     * choices survive view transitions and videobook close/reopen within the same session
+     * (the panel exposes speed; the in-player buttons toggle mute and CC). Caption-strip
+     * font size is also read here for the `data-caption-size` attribute below.
+     */
+    const {
+        muted,
+        setMuted,
+        captionsOn,
+        setCaptionsOn,
+        playbackSpeedIndex,
+    } = useVideoBookSettings();
 
     const chapterBoundaries = useMemo(
         () => buildChapterBoundaries(entry.chapters, duration),
         [entry.chapters, duration],
     );
 
-    const hasCaptions = !!entry.captionsUrl;
+    const captionLang = useMemo(
+        () => String(i18n.language || 'en').split('-')[0].toLowerCase(),
+        [i18n.language],
+    );
+    /**
+     * Explicit `entry.captionsUrl` (passed from the Kit-side payload) wins; otherwise we
+     * auto-discover a sidecar VTT keyed by the active locale + video basename.
+     */
+    const resolvedCaptionsUrl = useMemo(
+        () => entry.captionsUrl || resolveCaptionSource(entry.videoUrl, captionLang),
+        [entry.captionsUrl, entry.videoUrl, captionLang],
+    );
+    const hasCaptions = !!resolvedCaptionsUrl;
 
     useEffect(() => {
         if (!allowFullVideoModeToggle) {
@@ -264,13 +344,19 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
         return -1;
     }, [currentTime, sortedChapters]);
 
+    /** Show controls and (re)arm the auto-hide. Hides after the timeout in both play and pause states. */
     const resetControlsTimer = useCallback(() => {
         setShowControls(true);
         if (controlsTimerRef.current) window.clearTimeout(controlsTimerRef.current);
         controlsTimerRef.current = window.setTimeout(() => {
-            if (isPlaying) setShowControls(false);
+            setShowControls(false);
         }, 3000);
-    }, [isPlaying]);
+    }, []);
+
+    /** Tap on the video area: bring controls back and re-arm the auto-hide. Never affects play/pause — that's the play button's job only. */
+    const handleVideoAreaTap = useCallback(() => {
+        resetControlsTimer();
+    }, [resetControlsTimer]);
 
     const togglePlayPause = useCallback(() => {
         const video = videoRef.current;
@@ -309,53 +395,139 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
         seekTo(chapters[target].timestampSeconds);
     }, [sortedChapters, activeChapterIndex, seekTo]);
 
-    const toggleFullVideoAutoplay = useCallback(() => {
-        if (!allowFullVideoModeToggle) return;
-        setFullVideoMode((prev) => {
-            const next = !prev;
-            fullVideoModeRef.current = next;
-            if (next) {
-                pickedSecondDotPausedRef.current = true;
-                playToSegmentEndAfterAutoplayOffRef.current = false;
-            } else {
-                const video = videoRef.current;
-                const canDeferToSegmentEnd =
-                    video
-                    && !video.paused
-                    && Number.isFinite(duration)
-                    && duration > 0
-                    && (chapterBoundaries.length > 0 || pickedChapterSegment != null);
-                if (canDeferToSegmentEnd) {
-                    const resolved = resolveSegmentPauseState(
-                        video.currentTime,
-                        duration,
-                        chapterBoundaries,
-                        pickedChapterSegment,
-                        pickedSecondDotPausedRef.current,
-                    );
-                    if (resolved != null) {
-                        playToSegmentEndAfterAutoplayOffRef.current = true;
-                    }
+    /**
+     * Apply a target value for `fullVideoMode` and run the same side-effects the in-player
+     * Autoplay button used to perform before it was replaced by the mute button:
+     *   - turning ON: drop any deferred-pause flag and mark "we already passed our second
+     *     chapter dot" so segment enforcement doesn't snap back to the previous boundary;
+     *   - turning OFF mid-playback: keep playing to the next dot (`playToSegmentEndAfter…`)
+     *     so the transition feels smooth instead of pausing instantly mid-sentence.
+     * Ignored when the parent has disabled the toggle entirely (`allowFullVideoModeToggle`
+     * = false), which currently never happens but is preserved for future flows.
+     */
+    const applyFullVideoMode = useCallback((next: boolean) => {
+        if (!allowFullVideoModeToggle && next) return;
+        if (fullVideoModeRef.current === next) return;
+        fullVideoModeRef.current = next;
+        if (next) {
+            pickedSecondDotPausedRef.current = true;
+            playToSegmentEndAfterAutoplayOffRef.current = false;
+        } else {
+            const video = videoRef.current;
+            const canDeferToSegmentEnd =
+                video
+                && !video.paused
+                && Number.isFinite(duration)
+                && duration > 0
+                && (chapterBoundaries.length > 0 || pickedChapterSegment != null);
+            if (canDeferToSegmentEnd) {
+                const resolved = resolveSegmentPauseState(
+                    video.currentTime,
+                    duration,
+                    chapterBoundaries,
+                    pickedChapterSegment,
+                    pickedSecondDotPausedRef.current,
+                );
+                if (resolved != null) {
+                    playToSegmentEndAfterAutoplayOffRef.current = true;
                 }
             }
-            return next;
-        });
+        }
+        setFullVideoMode(next);
     }, [allowFullVideoModeToggle, chapterBoundaries, duration, pickedChapterSegment]);
 
-    const toggleCaptions = useCallback(() => {
-        const video = videoRef.current;
-        if (!video || !video.textTracks.length) return;
-        const track = video.textTracks[0];
-        const next = track.mode === 'showing' ? 'hidden' : 'showing';
-        track.mode = next;
-        setCaptionsOn(next === 'showing');
-    }, []);
+    /**
+     * Re-sync `fullVideoMode` whenever `initialFullVideoAutoplay` changes after mount —
+     * this is how the settings-panel toggle reaches us: panel writes the context value,
+     * the overlay re-passes it as the prop, and we apply it here. The first render is a
+     * no-op because `fullVideoMode` was initialised from the same prop above; subsequent
+     * changes flip the live mode with the deferred-pause logic above.
+     */
+    useEffect(() => {
+        applyFullVideoMode(initialFullVideoAutoplay);
+    }, [initialFullVideoAutoplay, applyFullVideoMode]);
 
-    /** Delegate to the main CU column’s People / Groups control (same panel as stream UI). */
-    const handlePeopleGroupsClick = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
+    const toggleMuted = useCallback(() => {
+        const video = videoRef.current;
+        if (!video) return;
+        const next = !video.muted;
+        video.muted = next;
+        setMuted(next);
+    }, [setMuted]);
+
+    const toggleCaptions = useCallback(() => {
+        setCaptionsOn(!captionsOn);
+    }, [captionsOn, setCaptionsOn]);
+
+    /**
+     * Keep `HTMLVideoElement.playbackRate` in sync with the user's chosen speed step. We
+     * also write `defaultPlaybackRate` so that any place that resets playback (e.g. some
+     * browsers after a media session interruption) restarts at the user's preferred rate
+     * instead of snapping back to 1.0×.
+     */
+    useEffect(() => {
+        const video = videoRef.current;
+        if (!video) return;
+        const step = PLAYBACK_SPEED_STEPS[playbackSpeedIndex] ?? PLAYBACK_SPEED_STEPS[1];
+        video.playbackRate = step.rate;
+        video.defaultPlaybackRate = step.rate;
+    }, [playbackSpeedIndex, resolvedSource]);
+
+    /**
+     * Drive cue scheduling via the browser's native `<track>` machinery (which parses VTT for
+     * us), but suppress the native cue rendering and mirror the active cue text into our own
+     * `activeCueText` state so we can style + position the caption strip ourselves.
+     *
+     * `mode = 'hidden'` keeps the parser running and `cuechange` firing without showing the
+     * default white-on-translucent-black box at the bottom of the video. `mode = 'disabled'`
+     * stops parsing entirely (cheap when captions are off).
+     *
+     * The `<track>` element is re-keyed on locale change so the browser refetches the new VTT;
+     * the dependency on `captionLang` / `resolvedCaptionsUrl` re-runs this effect against the
+     * fresh `TextTrack` instance after that remount.
+     */
+    useEffect(() => {
+        const video = videoRef.current;
+        if (!video || !video.textTracks.length) {
+            setActiveCueText('');
+            return;
+        }
+        const track = video.textTracks[0];
+        if (!captionsOn) {
+            track.mode = 'disabled';
+            setActiveCueText('');
+            return;
+        }
+        track.mode = 'hidden';
+        const updateCue = () => {
+            const cues = track.activeCues;
+            if (!cues || cues.length === 0) {
+                setActiveCueText('');
+                return;
+            }
+            const text = Array.from(cues)
+                .map((c) => (c as VTTCue).text || '')
+                .join('\n')
+                .replace(/<[^>]+>/g, '')
+                .trim();
+            setActiveCueText(text);
+        };
+        updateCue();
+        track.addEventListener('cuechange', updateCue);
+        return () => {
+            track.removeEventListener('cuechange', updateCue);
+        };
+    }, [captionsOn, captionLang, resolvedCaptionsUrl]);
+
+    /**
+     * Open the Video Book settings panel via the parent overlay (so the panel can also be
+     * opened from the chapter menu). Falls back to a no-op if the parent didn't pass a handler,
+     * which keeps the button defensive against props omissions.
+     */
+    const handleOpenSettings = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
         e.stopPropagation();
-        document.querySelector<HTMLButtonElement>('.cu-controls button.cu-icon-btn')?.click();
-    }, []);
+        onOpenSettings?.();
+    }, [onOpenSettings]);
 
     /** Segment mode: pause at every boundary. Menu chapter pick: hard stop on the next dot (second marker). */
     const enforceSegmentPause = useCallback(
@@ -477,15 +649,17 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
     const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
 
     return (
-        <div className="vbp-overlay" onMouseMove={resetControlsTimer} onTouchStart={resetControlsTimer}>
-            <div className="vbp-video-area" onClick={togglePlayPause}>
+        <div className="vbp-overlay" onMouseMove={resetControlsTimer}>
+            <div className="vbp-video-area" onClick={handleVideoAreaTap}>
                 <video
                     ref={videoRef}
                     src={resolvedSource}
                     autoPlay={initialFullVideoAutoplay}
+                    muted={muted}
+                    onVolumeChange={(e) => setMuted((e.currentTarget as HTMLVideoElement).muted)}
                     onPlay={() => { setIsPlaying(true); resetControlsTimer(); }}
                     onPlaying={handlePlaying}
-                    onPause={() => { setIsPlaying(false); setShowControls(true); }}
+                    onPause={() => { setIsPlaying(false); resetControlsTimer(); }}
                     onEnded={handleVideoEnded}
                     onTimeUpdate={handleTimeUpdate}
                     onSeeked={handleSeeked}
@@ -495,14 +669,29 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
                 >
                     {hasCaptions && (
                         <track
+                            key={`${captionLang}:${resolvedCaptionsUrl}`}
                             kind="subtitles"
-                            src={entry.captionsUrl}
-                            srcLang="en"
-                            label="English"
-                            default
+                            src={resolvedCaptionsUrl}
+                            srcLang={captionLang}
+                            label={captionLang.toUpperCase()}
                         />
                     )}
                 </video>
+
+                {captionsOn && activeCueText && (
+                    <div
+                        className={`vbp-captions${showControls ? ' vbp-captions--with-controls' : ''}`}
+                        data-caption-size={captionSizeIndex}
+                        aria-live="polite"
+                        aria-atomic="true"
+                    >
+                        <div className="vbp-caption-chip">
+                            {activeCueText.split('\n').map((line, i) => (
+                                <span key={i} className="vbp-caption-line">{line}</span>
+                            ))}
+                        </div>
+                    </div>
+                )}
 
                 {!isPlaying && (
                     <div className="vbp-big-play" aria-hidden>
@@ -514,21 +703,16 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
             </div>
 
             {/* Top bar */}
-            <div className={`vbp-top-bar ${showControls ? 'vbp-visible' : ''}`}>
+            <div className={`vbp-top-bar ${showControls && !topBarHidden ? 'vbp-visible' : ''}`} aria-hidden={topBarHidden || undefined}>
                 <div className="vbp-top-bar-right">
                     <PanelCloseButton
                         className="vbp-close-btn vbp-top-bar-close"
                         onClick={(e) => { e.stopPropagation(); onClose(); }}
                     />
-                    <button
-                        type="button"
-                        className="cu-icon-btn vbp-top-people-btn"
-                        onClick={handlePeopleGroupsClick}
-                        title={t('controls.peopleGroups')}
-                        aria-label={t('controls.peopleGroups')}
-                    >
-                        <VbpPeopleGroupsIcon />
-                    </button>
+                    <MediaSettingsButton
+                        onClick={handleOpenSettings}
+                        ariaLabel={t('videobook.openSettings', 'Open Video Book settings')}
+                    />
                     <button
                         type="button"
                         className="vbp-chapters-btn"
@@ -580,19 +764,15 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
 
                 {/* Transport buttons */}
                 <div className="vbp-transport">
-                    <button
-                        type="button"
-                        className={`vbp-ctrl-btn vbp-ctrl-btn--autoplay${fullVideoMode ? ' vbp-ctrl-btn--active' : ''}${!allowFullVideoModeToggle ? ' vbp-ctrl-btn--disabled' : ''}`}
+                    <MediaMuteButton
+                        className="vbp-transport-btn"
+                        muted={muted}
                         onClick={(e) => {
                             e.stopPropagation();
-                            toggleFullVideoAutoplay();
+                            toggleMuted();
                         }}
-                        aria-label={fullVideoMode ? t('videobook.autoplayDisable') : t('videobook.autoplayEnable')}
-                        title={t('videobook.autoplay')}
-                        disabled={!allowFullVideoModeToggle}
-                    >
-                        <img src={arrowClockwiseSvg} alt="" width="20" height="20" draggable={false} aria-hidden />
-                    </button>
+                        ariaLabel={muted ? t('videobook.unmute') : t('videobook.mute')}
+                    />
 
                     <button type="button" className="vbp-ctrl-btn vbp-ctrl-btn--md" onClick={skipPrev} aria-label="Previous chapter" title="Previous chapter">
                         <svg viewBox="0 0 24 24" width="26" height="26" fill="none" aria-hidden>
@@ -601,18 +781,12 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
                         </svg>
                     </button>
 
-                    <button type="button" className="vbp-ctrl-btn vbp-ctrl-btn--lg" onClick={togglePlayPause} aria-label={isPlaying ? 'Pause' : 'Play'}>
-                        {isPlaying ? (
-                            <svg viewBox="0 0 24 24" width="30" height="30" fill="none" aria-hidden>
-                                <rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor" />
-                                <rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor" />
-                            </svg>
-                        ) : (
-                            <svg viewBox="0 0 24 24" width="30" height="30" fill="none" aria-hidden>
-                                <polygon points="6,3 20,12 6,21" fill="currentColor" />
-                            </svg>
-                        )}
-                    </button>
+                    <MediaPlayPauseButton
+                        className="vbp-transport-btn"
+                        isPlaying={isPlaying}
+                        onClick={togglePlayPause}
+                        ariaLabel={isPlaying ? 'Pause' : 'Play'}
+                    />
 
                     <button type="button" className="vbp-ctrl-btn vbp-ctrl-btn--md" onClick={skipNext} aria-label="Next chapter" title="Next chapter">
                         <svg viewBox="0 0 24 24" width="26" height="26" fill="none" aria-hidden>
@@ -621,16 +795,14 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
                         </svg>
                     </button>
 
-                    <button
-                        type="button"
-                        className={`vbp-ctrl-btn vbp-ctrl-btn--cc${captionsOn ? ' vbp-ctrl-btn--active' : ''}${!hasCaptions ? ' vbp-ctrl-btn--disabled' : ''}`}
-                        onClick={hasCaptions ? toggleCaptions : undefined}
-                        aria-label={captionsOn ? 'Hide captions' : 'Show captions'}
-                        title="Captions"
-                        disabled={!hasCaptions}
-                    >
-                        <img src={closedCaptioningSvg} alt="" width="20" height="20" draggable={false} aria-hidden />
-                    </button>
+                    <MediaCaptionsButton
+                        className="vbp-transport-btn"
+                        captionsOn={captionsOn}
+                        hasCaptions={hasCaptions}
+                        onClick={toggleCaptions}
+                        ariaLabel={captionsOn ? t('videobook.captionsHide') : t('videobook.captionsShow')}
+                        title={t('videobook.captionsLabel')}
+                    />
                 </div>
             </div>
         </div>

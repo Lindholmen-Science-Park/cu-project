@@ -1,10 +1,16 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSpatialSound } from '../../contexts';
+import { useSpatialSound, useVideoBookSettings } from '../../contexts';
 import { sendMessage } from '../../messaging';
 import { requestOrientationPermission, useDeviceOrientation, isDeviceOrientationSupported } from '../../hooks/useDeviceOrientation';
 import PanelCloseButton from '../../../cu/controls/PanelCloseButton';
-import closedCaptioningSvg from '../../../cu/figma-export-icons/ClosedCaptioning.svg';
+import {
+    MediaSettingsButton,
+    MediaMuteButton,
+    MediaCaptionsButton,
+    MediaPlayPauseButton,
+} from '../../../cu/controls/MediaPlayerControls';
+import VideoBookSettingsPanel from '../../../cu/videobook/VideoBookSettingsPanel';
 import headphonesSvg from '../../../cu/figma-export-icons/headphones.svg';
 import { useAmbisonicPlayer } from './useAmbisonicPlayer';
 import './SpatialSoundOverlay.css';
@@ -50,6 +56,12 @@ const Phone360Icon: React.FC = () => (
     </svg>
 );
 
+/**
+ * Auto-hide timeout for the spatial sound chrome — matches the videobook + 360
+ * overlays so the three immersive-media surfaces all share the same fade rhythm.
+ */
+const SSP_CONTROLS_AUTO_HIDE_MS = 3000;
+
 const SpatialSoundOverlayInner: React.FC = () => {
     const { t } = useTranslation();
     const spatialSound = useSpatialSound();
@@ -59,6 +71,16 @@ const SpatialSoundOverlayInner: React.FC = () => {
     const resolvedSource = resolveSoundSource(entry.soundUrl);
     const resolvedCaptions = entry.captionsUrl ? resolveSoundSource(entry.captionsUrl) : undefined;
 
+    // Session-scoped player preferences — same context the videobook + 360 overlay use
+    // so toggling mute/captions/caption-size on one surface persists onto the others.
+    // `autoplayEnabled` and `playbackSpeedIndex` are intentionally ignored here: the
+    // spatial sound experience has no chapters and isn't designed for rate-changing.
+    const {
+        muted, setMuted,
+        captionsOn, setCaptionsOn,
+        captionSizeIndex,
+    } = useVideoBookSettings();
+
     // Skip onboarding on subsequent opens within the same provider lifetime
     // (== one streaming session). Tracked on the SpatialSoundContext so other
     // components could read it too, and so it survives the overlay's own
@@ -66,11 +88,14 @@ const SpatialSoundOverlayInner: React.FC = () => {
     const [phase, setPhase] = useState<'onboarding' | 'player'>(() =>
         spatialSound.hasOnboarded ? 'player' : 'onboarding',
     );
-    const [captionsVisible, setCaptionsVisible] = useState(true);
+    const [showControls, setShowControls] = useState(true);
+    const [settingsOpen, setSettingsOpen] = useState(false);
+    const controlsTimerRef = useRef<number | null>(null);
 
     const player = useAmbisonicPlayer();
     const {
         load, play, pause, seek, setRotation,
+        setMuted: setPlayerMuted,
         isPlaying, currentTime, duration,
         hasCaptions, activeCueText,
     } = player;
@@ -85,6 +110,48 @@ const SpatialSoundOverlayInner: React.FC = () => {
         });
     }, [resolvedSource, resolvedCaptions, load]);
 
+    // Mirror the session-scoped mute preference onto the player's gain node. The
+    // player keeps the value in a ref so this effect is safe to fire before the audio
+    // context is ready; the gain node picks up the latest value on creation.
+    useEffect(() => {
+        setPlayerMuted(muted);
+    }, [muted, resolvedSource, setPlayerMuted]);
+
+    /**
+     * Show the bottom controls / top bar and (re)arm the auto-hide. Called on a
+     * single-tap of the visualization area and on any seek/transport interaction.
+     * Same 3 s timeout as the videobook + 360° overlays — auto-hide runs in both
+     * play and pause states because the user's intent is purely "do I want to see
+     * the chrome right now" and not "is the audio moving".
+     */
+    const resetControlsTimer = useCallback(() => {
+        setShowControls(true);
+        if (controlsTimerRef.current) window.clearTimeout(controlsTimerRef.current);
+        controlsTimerRef.current = window.setTimeout(() => {
+            setShowControls(false);
+        }, SSP_CONTROLS_AUTO_HIDE_MS);
+    }, []);
+
+    useEffect(() => () => {
+        if (controlsTimerRef.current) window.clearTimeout(controlsTimerRef.current);
+    }, []);
+
+    const toggleMuted = useCallback(() => setMuted(!muted), [muted, setMuted]);
+
+    const toggleCaptions = useCallback(() => {
+        if (!hasCaptions) return;
+        setCaptionsOn(!captionsOn);
+    }, [captionsOn, hasCaptions, setCaptionsOn]);
+
+    const handleOpenSettings = useCallback(() => {
+        setSettingsOpen(true);
+    }, []);
+
+    const handleCloseSettings = useCallback(() => {
+        setSettingsOpen(false);
+        resetControlsTimer();
+    }, [resetControlsTimer]);
+
     const updateListenerOrientation = useCallback((dYaw: number, dPitch: number) => {
         listenerYawRef.current += dYaw;
         listenerPitchRef.current = Math.max(-89, Math.min(89, listenerPitchRef.current + dPitch));
@@ -97,11 +164,13 @@ const SpatialSoundOverlayInner: React.FC = () => {
 
     // Drag-to-look -> Kit camera + spatial audio listener
     const dragActive = useRef(false);
+    const dragMoved = useRef(false);
     const lastPointer = useRef({ x: 0, y: 0 });
 
     const handleVisDragDown = useCallback((e: React.PointerEvent) => {
         if (phase !== 'player' || e.button !== 0) return;
         dragActive.current = true;
+        dragMoved.current = false;
         lastPointer.current = { x: e.clientX, y: e.clientY };
         (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
     }, [phase]);
@@ -112,6 +181,7 @@ const SpatialSoundOverlayInner: React.FC = () => {
         const dy = e.clientY - lastPointer.current.y;
         lastPointer.current = { x: e.clientX, y: e.clientY };
         if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+            dragMoved.current = true;
             sendMessage('touchLookDelta', { dx, dy });
             // Match Kit's sign convention for the audio listener
             updateListenerOrientation(-dx * KIT_SENSITIVITY, -(dy * KIT_SENSITIVITY));
@@ -122,6 +192,17 @@ const SpatialSoundOverlayInner: React.FC = () => {
         dragActive.current = false;
     }, []);
 
+    /**
+     * Tap on the visualization (no drag happened) wakes the chrome — same gesture
+     * model as the videobook + 360 overlays. Drag gestures are detected via
+     * `dragMoved` and skip the wake so slow rotations don't keep flashing the UI.
+     */
+    const handleVisualizationTap = useCallback(() => {
+        if (phase !== 'player') return;
+        if (dragMoved.current) return;
+        resetControlsTimer();
+    }, [phase, resetControlsTimer]);
+
     // Movement is disabled while the overlay is open
     useEffect(() => {
         sendMessage('movementInputControl', { enabled: false });
@@ -129,6 +210,7 @@ const SpatialSoundOverlayInner: React.FC = () => {
     }, []);
 
     const handleClose = useCallback(() => {
+        if (controlsTimerRef.current) window.clearTimeout(controlsTimerRef.current);
         pause();
         spatialSound.close();
     }, [spatialSound, pause]);
@@ -195,15 +277,29 @@ const SpatialSoundOverlayInner: React.FC = () => {
 
     const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
 
+    // While settings is open: hide the in-overlay top bar + bottom controls so the
+    // panel reads as a true modal layer (matches videobook + 360 behaviour).
+    const chromeVisible = phase === 'player' && showControls && !settingsOpen;
+
     return (
         <div className="ssp-overlay">
-            {/* Top bar with close */}
-            <div className="ssp-top-bar">
+            {/* Top bar — close + settings. In onboarding always visible, in player phase
+                fades in/out with the rest of the chrome via the `--visible` modifier. */}
+            <div
+                className={`ssp-top-bar${phase !== 'player' || chromeVisible ? ' ssp-top-bar--visible' : ''}`}
+                aria-hidden={phase === 'player' && !chromeVisible ? true : undefined}
+            >
                 <div className="ssp-top-bar-right">
                     <PanelCloseButton
                         className="ssp-close-btn"
                         onClick={(e) => { e.stopPropagation(); handleClose(); }}
                     />
+                    {phase === 'player' && (
+                        <MediaSettingsButton
+                            onClick={(e) => { e.stopPropagation(); handleOpenSettings(); }}
+                            ariaLabel={t('spatialSound.openSettings', 'Open audio settings')}
+                        />
+                    )}
                 </div>
             </div>
 
@@ -213,9 +309,13 @@ const SpatialSoundOverlayInner: React.FC = () => {
                 <h1 className="ssp-title">{t(entry.soundTitle) || t(entry.title)}</h1>
             </div>
 
-            {/* Center area - onboarding card or player visualization */}
+            {/* Center area - onboarding card or player visualization. `onClick` is the
+                tap-to-toggle-chrome handler for the player phase; drag handlers stay on
+                pointer events and are unaffected (a click only fires when no drag-
+                distance threshold was crossed — `dragMoved` guards that case). */}
             <div
                 className={`ssp-visualization${phase === 'player' ? ' ssp-visualization--draggable' : ''}`}
+                onClick={handleVisualizationTap}
                 onPointerDown={handleVisDragDown}
                 onPointerMove={handleVisDragMove}
                 onPointerUp={handleVisDragUp}
@@ -248,8 +348,13 @@ const SpatialSoundOverlayInner: React.FC = () => {
                     </div>
                 )}
 
-                {phase === 'player' && hasCaptions && captionsVisible && activeCueText && (
-                    <div className="ssp-captions" role="status" aria-live="polite">
+                {phase === 'player' && hasCaptions && captionsOn && activeCueText && (
+                    <div
+                        className={`ssp-captions${chromeVisible ? ' ssp-captions--with-controls' : ''}`}
+                        role="status"
+                        aria-live="polite"
+                        data-caption-size={captionSizeIndex}
+                    >
                         {activeCueText.split('\n').map((line, i) => (
                             <span key={i} className="ssp-caption-line">{line}</span>
                         ))}
@@ -257,8 +362,12 @@ const SpatialSoundOverlayInner: React.FC = () => {
                 )}
             </div>
 
-            {/* Bottom controls - hidden during onboarding */}
-            {phase === 'player' && <div className="ssp-controls" onClick={(e) => e.stopPropagation()}>
+            {/* Bottom controls — hidden during onboarding, auto-fade in player phase. */}
+            {phase === 'player' && <div
+                className={`ssp-controls${chromeVisible ? ' ssp-controls--visible' : ''}`}
+                onClick={(e) => e.stopPropagation()}
+                aria-hidden={!chromeVisible}
+            >
                 <div className="ssp-seek-row">
                     <div className="ssp-seek-dot-left" aria-hidden />
                     <div
@@ -284,37 +393,39 @@ const SpatialSoundOverlayInner: React.FC = () => {
                 </div>
 
                 <div className="ssp-transport">
-                    <button
-                        type="button"
-                        className="ssp-ctrl-btn ssp-ctrl-btn--lg"
-                        onClick={togglePlayPause}
-                        aria-label={isPlaying ? 'Pause' : 'Play'}
-                    >
-                        {isPlaying ? (
-                            <svg viewBox="0 0 24 24" width="30" height="30" fill="none" aria-hidden>
-                                <rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor" />
-                                <rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor" />
-                            </svg>
-                        ) : (
-                            <svg viewBox="0 0 24 24" width="30" height="30" fill="none" aria-hidden>
-                                <polygon points="6,3 20,12 6,21" fill="currentColor" />
-                            </svg>
-                        )}
-                    </button>
+                    <MediaMuteButton
+                        className="ssp-transport-btn"
+                        muted={muted}
+                        onClick={(e) => { e.stopPropagation(); toggleMuted(); resetControlsTimer(); }}
+                        ariaLabel={muted ? t('spatialSound.unmute', 'Unmute') : t('spatialSound.mute', 'Mute')}
+                    />
 
-                    <button
-                        type="button"
-                        className={`ssp-ctrl-btn ssp-ctrl-btn--cc${captionsVisible && hasCaptions ? ' ssp-ctrl-btn--active' : ''}${!hasCaptions ? ' ssp-ctrl-btn--disabled' : ''}`}
-                        onClick={hasCaptions ? () => setCaptionsVisible((v) => !v) : undefined}
-                        aria-label={captionsVisible ? t('spatialSound.hideCaptions') : t('spatialSound.showCaptions')}
-                        aria-pressed={hasCaptions ? captionsVisible : undefined}
+                    <MediaPlayPauseButton
+                        className="ssp-transport-btn"
+                        isPlaying={isPlaying}
+                        onClick={togglePlayPause}
+                        ariaLabel={isPlaying ? 'Pause' : 'Play'}
+                    />
+
+                    <MediaCaptionsButton
+                        className="ssp-transport-btn"
+                        captionsOn={captionsOn}
+                        hasCaptions={hasCaptions}
+                        onClick={(e) => { e.stopPropagation(); toggleCaptions(); resetControlsTimer(); }}
+                        ariaLabel={captionsOn ? t('spatialSound.hideCaptions') : t('spatialSound.showCaptions')}
                         title={t('spatialSound.captions')}
-                        disabled={!hasCaptions}
-                    >
-                        <img src={closedCaptioningSvg} alt="" width="20" height="20" draggable={false} aria-hidden />
-                    </button>
+                    />
                 </div>
             </div>}
+
+            {/* Shared media settings panel — captions card only (no autoplay, no speed). */}
+            {settingsOpen && (
+                <VideoBookSettingsPanel
+                    onClose={handleCloseSettings}
+                    showAutoplay={false}
+                    showPlaybackSpeed={false}
+                />
+            )}
         </div>
     );
 };

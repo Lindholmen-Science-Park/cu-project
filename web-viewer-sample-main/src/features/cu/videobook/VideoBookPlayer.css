@@ -7,12 +7,75 @@
     flex-direction: column;
     background: #000;
     animation: vbp-fade-in 0.22s ease;
-    --vbook-cue-font-size: 1rem;
+    /*
+     * Approx. height the bottom controls occupy when visible (seek row + button row + safe-area).
+     * The captions strip is lifted by this amount + a small gap so it sits cleanly above the
+     * controls; tweak in lockstep with the `.vbp-controls` padding/content if the row grows.
+     */
+    --vbook-controls-block: 132px;
 }
 
-.vbp-video-area video::cue {
-    font-size: var(--vbook-cue-font-size);
+/*
+ * Custom caption strip — we drive cue scheduling via a hidden `<track>` and render the active
+ * cue text into this DOM node so we can use the brand Lexend font, the dark "chip" treatment,
+ * and lift the strip above the bottom controls when they are visible (none of which native
+ * `::cue` rendering allows). See the `useEffect` that wires `cuechange` in `VideoBookPlayer.tsx`.
+ */
+.vbp-captions {
+    position: absolute;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    width: min(358px, calc(100% - 32px));
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 5;
+    transition: bottom 0.3s ease;
 }
+
+.vbp-captions--with-controls {
+    /*
+     * Lift above the controls bar with an 8px gap. The controls bar's own bottom padding
+     * already uses `max(24px, env(safe-area-inset-bottom))`, so the safe-area is rolled
+     * into `--vbook-controls-block` rather than added a second time here.
+     */
+    bottom: calc(var(--vbook-controls-block, 132px) + 8px);
+}
+
+.vbp-caption-chip {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    width: 100%;
+    padding: 8px;
+    background: rgba(0, 0, 0, 0.7);
+    border: 1px solid rgba(168, 190, 255, 0.2);
+    border-radius: 8px;
+    text-align: left;
+}
+
+/*
+ * Cue text — base (default) typography per the videobook design spec.
+ * The `data-caption-size` attribute on the parent `.vbp-captions` overlay shifts the
+ * `font-size` two type-stops in either direction (set in `VideoBookSettingsPanel.tsx`):
+ *   - `data-caption-size="0"` → small (14px portrait / 12px landscape)
+ *   - `data-caption-size="1"` → default (18px / 14px)  ← also the no-attribute fallback
+ *   - `data-caption-size="2"` → large (22px / 16px)
+ */
+.vbp-caption-line {
+    color: #F6F6F6;
+    font-family: 'Lexend', sans-serif;
+    font-weight: 400;
+    font-size: 18px;
+    line-height: 130%;
+    letter-spacing: 0;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+.vbp-captions[data-caption-size="0"] .vbp-caption-line { font-size: 14px; }
+.vbp-captions[data-caption-size="2"] .vbp-caption-line { font-size: 22px; }
 
 @keyframes vbp-fade-in {
     from { opacity: 0; }
@@ -92,14 +155,7 @@
     background: #ffffff;
 }
 
-/* Middle: same shell as CU People / Groups — white circle + sliders */
-.vbp-top-bar-right .vbp-top-people-btn.cu-icon-btn {
-    background: #ffffff;
-}
-
-.vbp-top-bar-right .vbp-top-people-btn.cu-icon-btn:hover {
-    background: #f0f0f0;
-}
+/* Middle (settings): now provided by `MediaSettingsButton`/`mpc-btn--settings`. */
 
 /* Bottom: lavender squircle + videobook glyph (hero asset) */
 .vbp-chapters-btn {
@@ -281,69 +337,8 @@
     transform: scale(0.9);
 }
 
-.vbp-ctrl-btn--autoplay {
-    width: 40px;
-    height: 40px;
-    border-radius: 80px;
-    background: transparent;
-    border: 1px solid rgba(255, 255, 255, 0.5);
-}
-
-.vbp-ctrl-btn--autoplay img {
-    filter: brightness(0) invert(1);
-}
-
-.vbp-ctrl-btn--autoplay:hover {
-    border-color: rgba(255, 255, 255, 0.8);
-}
-
-.vbp-ctrl-btn--autoplay.vbp-ctrl-btn--active {
-    background: #fff;
-    border-color: #fff;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
-}
-
-.vbp-ctrl-btn--autoplay.vbp-ctrl-btn--active img {
-    filter: none;
-}
-
-.vbp-ctrl-btn--autoplay.vbp-ctrl-btn--disabled {
-    opacity: 0.35;
-    cursor: default;
-    pointer-events: none;
-}
-
-.vbp-ctrl-btn--cc {
-    width: 40px;
-    height: 40px;
-    border-radius: 80px;
-    background: transparent;
-    border: 1px solid rgba(255, 255, 255, 0.5);
-}
-
-.vbp-ctrl-btn--cc img {
-    filter: brightness(0) invert(1);
-}
-
-.vbp-ctrl-btn--cc:hover {
-    border-color: rgba(255, 255, 255, 0.8);
-}
-
-.vbp-ctrl-btn--cc.vbp-ctrl-btn--active {
-    background: #fff;
-    border-color: #fff;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
-}
-
-.vbp-ctrl-btn--cc.vbp-ctrl-btn--active img {
-    filter: none;
-}
-
-.vbp-ctrl-btn--cc.vbp-ctrl-btn--disabled {
-    opacity: 0.35;
-    cursor: default;
-    pointer-events: none;
-}
+/* Mute / CC / Play / Settings buttons live in `MediaPlayerControls` (.mpc-btn--*).
+   The transport row only needs to know about the videobook-only chapter-skip buttons. */
 
 .vbp-ctrl-btn--md {
     width: 50px;
@@ -357,20 +352,7 @@
     background: rgba(255, 255, 255, 0.1);
 }
 
-.vbp-ctrl-btn--lg {
-    width: 64px;
-    height: 64px;
-    border-radius: 50%;
-    background: #fff;
-    color: var(--Dark-Purple, #351a84);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-}
-
-.vbp-ctrl-btn--lg:hover {
-    background: #f0f0f0;
-}
-
-/* Focus-visible for all buttons */
+/* Focus-visible for the chapter-skip buttons */
 .vbp-ctrl-btn:focus-visible,
 .vbp-chapters-btn:focus-visible {
     outline: 2px solid #DCFF7D;
@@ -383,20 +365,25 @@
         padding-bottom: 12px;
     }
 
-    .vbp-ctrl-btn--lg {
-        width: 52px;
-        height: 52px;
-    }
-
     .vbp-ctrl-btn--md {
         width: 42px;
         height: 42px;
     }
 
-    .vbp-ctrl-btn--autoplay,
-    .vbp-ctrl-btn--cc {
-        width: 36px;
-        height: 36px;
+    .vbp-caption-line {
+        font-size: 14px;
+    }
+
+    .vbp-captions[data-caption-size="0"] .vbp-caption-line { font-size: 12px; }
+    .vbp-captions[data-caption-size="2"] .vbp-caption-line { font-size: 16px; }
+
+    .vbp-captions {
+        bottom: 12px;
+    }
+
+    .vbp-captions--with-controls {
+        /* Controls are shorter in landscape; keep the strip just above them. */
+        bottom: calc(96px + 8px);
     }
 
     .vbp-transport {

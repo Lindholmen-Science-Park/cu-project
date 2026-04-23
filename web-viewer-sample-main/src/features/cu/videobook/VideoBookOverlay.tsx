@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useControl } from '../../streaming/contexts';
+import { useControl, useVideoBookSettings } from '../../streaming/contexts';
 import PanelCloseButton from '../controls/PanelCloseButton';
 import VideoBookPlayer, { type PickedChapterSegment } from './VideoBookPlayer';
+import VideoBookSettingsPanel from './VideoBookSettingsPanel';
 import '../CUControls.css';
 import './VideoBookOverlay.css';
 
@@ -88,17 +89,6 @@ function splitTitleForSplash(title: string): { line1: string; line2: string | nu
     return { line1: title, line2: null };
 }
 
-function AutoplayIcon() {
-    return (
-        <svg className="vbook-action-icon" width="24" height="24" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
-            <path
-                d="M6.66667 1.25C5.59535 1.25 4.5481 1.56768 3.65733 2.16287C2.76656 2.75806 2.0723 3.60403 1.66232 4.5938C1.25235 5.58356 1.14508 6.67268 1.35408 7.72341C1.56309 8.77414 2.07897 9.73929 2.83651 10.4968C3.59404 11.2544 4.5592 11.7702 5.60993 11.9793C6.66066 12.1883 7.74977 12.081 8.73954 11.671C9.7293 11.261 10.5753 10.5668 11.1705 9.676C11.7657 8.78524 12.0833 7.73798 12.0833 6.66667C12.0818 5.23054 11.5106 3.85367 10.4952 2.83818C9.47966 1.82269 8.10279 1.25152 6.66667 1.25ZM8.77865 7.00937L6.07032 8.88437C6.00779 8.92761 5.93463 8.95291 5.85875 8.95755C5.78288 8.96219 5.70718 8.94598 5.63986 8.91068C5.57253 8.87538 5.51615 8.82234 5.47681 8.7573C5.43747 8.69225 5.41667 8.61768 5.41667 8.54167V4.79167C5.41667 4.71565 5.43747 4.64108 5.47681 4.57604C5.51615 4.51099 5.57253 4.45795 5.63986 4.42265C5.70718 4.38735 5.78288 4.37114 5.85875 4.37578C5.93463 4.38042 6.00779 4.40572 6.07032 4.44896L8.77865 6.32396C8.83408 6.36229 8.87939 6.4135 8.91069 6.47319C8.94198 6.53288 8.95833 6.59927 8.95833 6.66667C8.95833 6.73406 8.94198 6.80045 8.91069 6.86014C8.87939 6.91983 8.83408 6.97104 8.77865 7.00937Z"
-                fill="currentColor"
-            />
-        </svg>
-    );
-}
-
 const VideoBookOverlayInner: React.FC = () => {
     const { t } = useTranslation();
     const ctrl = useControl();
@@ -107,10 +97,27 @@ const VideoBookOverlayInner: React.FC = () => {
         ctrl.videobookShowEntrySplash ? 'splash' : 'menu',
     );
     const [startAtSeconds, setStartAtSeconds] = useState(0);
-    /** Menu / floating Autoplay: start in full continuous mode (no chapter stops). Chapter row: segment mode until user turns autoplay on in player. */
-    const [openWithFullAutoplay, setOpenWithFullAutoplay] = useState(false);
+    /**
+     * Continuous-playback mode lives in `VideoBookSettingsContext` so the settings panel
+     * (`VideoBookSettingsPanel`) and the player share one source of truth across opens
+     * and view transitions. Entry-point handlers below write to this setter to express
+     * "this opening's intent" (chapter row → segment, splash / menu Autoplay → continuous);
+     * the panel's PillSwitch writes to the same setter to flip the mode mid-playback.
+     */
+    const { autoplayEnabled, setAutoplayEnabled } = useVideoBookSettings();
     /** Dot-to-dot range for the chapter row that opened the player (sorted by time = left-to-right on the bar). */
     const [pickedChapterSegment, setPickedChapterSegment] = useState<PickedChapterSegment | null>(null);
+    /**
+     * Settings panel visibility — hoisted to the overlay so the same panel renders above
+     * the chapter menu and the in-progress player without re-mounting per view.
+     */
+    const [settingsOpen, setSettingsOpen] = useState(false);
+    /**
+     * Captions font-size lives at the app root in `VideoBookSettingsContext` so the value
+     * survives videobook close/reopen cycles within a session (refresh resets to default).
+     * The overlay just relays the current index down to the player.
+     */
+    const { captionSizeIndex } = useVideoBookSettings();
 
     const localizedEntry = useMemo(() => {
         if (!entry) return null;
@@ -140,10 +147,10 @@ const VideoBookOverlayInner: React.FC = () => {
     const goSplashToVideoAutoplay = useCallback(() => {
         ctrl.setVideobookShowEntrySplash(false);
         setPickedChapterSegment(null);
-        setOpenWithFullAutoplay(true);
+        setAutoplayEnabled(true);
         setStartAtSeconds(0);
         setActiveView('playing');
-    }, [ctrl]);
+    }, [ctrl, setAutoplayEnabled]);
 
     useEffect(() => {
         if (activeView !== 'splash') return;
@@ -161,23 +168,27 @@ const VideoBookOverlayInner: React.FC = () => {
                 startSeconds: ch.timestampSeconds,
                 endExclusiveSeconds: next != null ? next.timestampSeconds : null,
             });
-            setOpenWithFullAutoplay(false);
+            setAutoplayEnabled(false);
             setStartAtSeconds(ch.timestampSeconds);
             setActiveView('playing');
         },
-        [localizedEntry],
+        [localizedEntry, setAutoplayEnabled],
     );
 
-    /** Start at 0 with continuous playback (chapter stops off until user toggles in player). */
+    /** Start at 0 with continuous playback (chapter stops off until user toggles via the settings panel). */
     const handleAutoplay = useCallback(() => {
         setPickedChapterSegment(null);
-        setOpenWithFullAutoplay(true);
+        setAutoplayEnabled(true);
         setStartAtSeconds(0);
         setActiveView('playing');
-    }, []);
+    }, [setAutoplayEnabled]);
 
     const handleFloatingSettings = useCallback(() => {
-        document.querySelector('.vbook-bottom-actions')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        setSettingsOpen(true);
+    }, []);
+
+    const handleCloseSettings = useCallback(() => {
+        setSettingsOpen(false);
     }, []);
 
     const handlePlayerBack = useCallback(() => {
@@ -221,9 +232,6 @@ const VideoBookOverlayInner: React.FC = () => {
                         onClick={(e) => {
                             e.stopPropagation();
                             goSplashToMenu();
-                            setTimeout(() => {
-                                document.querySelector('.vbook-bottom-actions')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                            }, 0);
                         }}
                         title={t('controls.peopleGroups')}
                         aria-label={t('controls.peopleGroups')}
@@ -249,23 +257,34 @@ const VideoBookOverlayInner: React.FC = () => {
 
     if (activeView === 'playing') {
         return (
-            <VideoBookPlayer
-                entry={localizedEntry}
-                startAtSeconds={startAtSeconds}
-                fullVideoAutoplay={openWithFullAutoplay}
-                allowFullVideoModeToggle
-                pickedChapterSegment={pickedChapterSegment}
-                onBack={handlePlayerBack}
-                onClose={dismiss}
-            />
+            <>
+                <VideoBookPlayer
+                    entry={localizedEntry}
+                    startAtSeconds={startAtSeconds}
+                    fullVideoAutoplay={autoplayEnabled}
+                    allowFullVideoModeToggle
+                    pickedChapterSegment={pickedChapterSegment}
+                    onBack={handlePlayerBack}
+                    onClose={dismiss}
+                    onOpenSettings={handleFloatingSettings}
+                    topBarHidden={settingsOpen}
+                    captionSizeIndex={captionSizeIndex}
+                />
+                {settingsOpen && <VideoBookSettingsPanel onClose={handleCloseSettings} />}
+            </>
         );
     }
 
     return (
+        <>
         <div className="vbook-overlay" role="dialog" aria-modal="true" aria-label={localizedEntry.title}>
             <div className="vbook-backdrop" onClick={dismiss} />
 
-            <div className="vbook-floating-stack" onClick={(e) => e.stopPropagation()}>
+            <div
+                className={`vbook-floating-stack${settingsOpen ? ' vbook-floating-stack--hidden' : ''}`}
+                onClick={(e) => e.stopPropagation()}
+                aria-hidden={settingsOpen || undefined}
+            >
                 <PanelCloseButton
                     className="vbp-close-btn vbook-floating-close"
                     onClick={(e) => {
@@ -282,8 +301,8 @@ const VideoBookOverlayInner: React.FC = () => {
                         e.stopPropagation();
                         handleFloatingSettings();
                     }}
-                    title={t('controls.peopleGroups')}
-                    aria-label={t('controls.peopleGroups')}
+                    title={t('videobook.openSettings', 'Open Video Book settings')}
+                    aria-label={t('videobook.openSettings', 'Open Video Book settings')}
                 >
                     <CuPeopleGroupsIcon />
                 </button>
@@ -325,15 +344,10 @@ const VideoBookOverlayInner: React.FC = () => {
                             </button>
                         ))}
                 </div>
-
-                <div className="vbook-bottom-actions">
-                    <button type="button" className="vbook-action-btn" onClick={handleAutoplay}>
-                        <AutoplayIcon />
-                        <span>{t('videobook.autoplay')}</span>
-                    </button>
-                </div>
             </div>
         </div>
+        {settingsOpen && <VideoBookSettingsPanel onClose={handleCloseSettings} />}
+        </>
     );
 };
 

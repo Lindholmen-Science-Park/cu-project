@@ -319,16 +319,28 @@
     "autoplay": "Automatisk uppspelning",
     "autoplayEnable": "Slå på autoplay — hela videon",
     "autoplayDisable": "Stäng av autoplay — stanna vid kapitelslut",
+    "mute": "Stäng av ljudet",
+    "unmute": "Slå på ljudet",
+    "captionsShow": "Visa undertexter",
+    "captionsHide": "Dölj undertexter",
+    "captionsLabel": "Undertexter",
+    "openSettings": "Öppna inställningar för videobok",
     "overlayDevice": "Spela från första kapitlet",
     "toolbarActions": "Åtgärder för videobok",
     "videoSettings": {
       "title": "Videobokens inställningar",
       "captionFontSize": "Teckenstorlek för undertexter",
-      "captionFontSizeAria": "Teckenstorlek för undertexter: {{pct}} %",
+      "captionFontSizeAria": "Teckenstorlek för undertexter: {{step}} ({{pct}} %)",
+      "captionFontSizeSmall": "Liten",
+      "captionFontSizeDefault": "Standard",
+      "captionFontSizeLarge": "Stor",
       "playbackAutoplay": "Uppspelning – automatisk upprepning",
-      "playbackAutoplayHint": "Spela om samma video när den tar slut i stället för att stanna.",
+      "playbackAutoplayHint": "Spela nästa video automatiskt i stället för att gå tillbaka till menyn.",
       "playbackSpeed": "Uppspelningshastighet",
-      "playbackSpeedAria": "Uppspelningshastighet: {{speed}}×"
+      "playbackSpeedAria": "Uppspelningshastighet: {{step}} ({{speed}}×)",
+      "playbackSpeedSlow": "Långsam",
+      "playbackSpeedNormal": "Normal",
+      "playbackSpeedFast": "Snabb"
     }
   },
   "interactions": {
@@ -398,6 +410,9 @@
     "captions": "Undertexter",
     "showCaptions": "Visa undertexter",
     "hideCaptions": "Dölj undertexter",
+    "mute": "Stäng av ljudet",
+    "unmute": "Sätt på ljudet",
+    "openSettings": "Öppna ljudinställningar",
     "onboarding": {
       "title": "Hur fungerar det?",
       "description": "Du kan rotera och/eller klicka och dra på skärmen (upp/ned och vänster/höger) för att uppleva showen med 360°-vy.",
@@ -411,6 +426,9 @@
     "captions": "Undertexter",
     "showCaptions": "Visa undertexter",
     "hideCaptions": "Dölj undertexter",
+    "mute": "Tyst",
+    "unmute": "Slå på ljud",
+    "openSettings": "Öppna videoinställningar",
     "onboarding": {
       "title": "Hur fungerar det?",
       "description": "Du kan rotera enheten eller klicka och dra på skärmen (upp/ned och vänster/höger) för att titta runt i 360°-videon.",
