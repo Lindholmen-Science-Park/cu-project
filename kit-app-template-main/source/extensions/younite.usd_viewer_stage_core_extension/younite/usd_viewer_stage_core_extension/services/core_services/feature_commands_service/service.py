@@ -117,6 +117,16 @@ class FeatureCommandsService:
             _observe("movementSpeedChange", self._on_movement_speed_change)
             _observe("cameraHeightChange", self._on_camera_height_change)
             _observe("physicsControlRequest", self._on_physics_control_request)
+            _observe("mediaContentThemeSet", self._on_media_content_theme_set)
+        except Exception:
+            pass
+
+        try:
+            import carb.settings as cs
+
+            if self._world_state:
+                th = self._world_state.get_all().get("mediaContentTheme") or "horseshow"
+                cs.get_settings().set("/younite/media/contentTheme", str(th))
         except Exception:
             pass
 
@@ -445,6 +455,28 @@ class FeatureCommandsService:
                     "physicsControlResponse",
                     {"result": "success", "action": action},
                 )
+            except Exception:
+                pass
+        except Exception:
+            pass
+
+    def _on_media_content_theme_set(self, event):
+        """Switch active media pack (360° / spatial-sound iconGroup filter)."""
+        try:
+            from younite.messaging_core_extension.message_utils import (
+                normalize_event_payload,
+            )
+
+            payload = normalize_event_payload(getattr(event, "payload", None) or {})
+            theme = str(payload.get("theme") or "horseshow").strip() or "horseshow"
+
+            if self._world_state:
+                self._world_state.set("mediaContentTheme", theme)
+
+            try:
+                import carb.settings as cs
+
+                cs.get_settings().set("/younite/media/contentTheme", theme)
             except Exception:
                 pass
         except Exception:

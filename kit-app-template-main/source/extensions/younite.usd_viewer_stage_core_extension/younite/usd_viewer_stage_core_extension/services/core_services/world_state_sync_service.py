@@ -34,6 +34,9 @@ _DEFAULTS = {
     # Empty by default so the browser-side ambient engine stays dormant
     # until JSON entries (and their matching Xforms) are authored.
     "soundEmitters": [],
+    # Media packs: ``iconGroup`` templates may set ``contentThemes`` so only
+    # the active pack's 360° / spatial-sound icons expand (see interactions).
+    "mediaContentTheme": "horseshow",
 }
 
 

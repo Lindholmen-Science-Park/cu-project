@@ -45,6 +45,35 @@ export function handleInteractionEvents(event: any, s: EventStateSetters): void 
         return;
     }
 
+    if (event.event_type === 'devMediaRegistryResponse') {
+        try {
+            const p = event.payload || {};
+            const items = Array.isArray(p.items) ? p.items : [];
+            s.setMediaAdminKitRegistry?.(
+                items as Array<{
+                    pattern: string;
+                    primPath: string;
+                    primName: string;
+                    worldTranslate: [number, number, number] | null;
+                }>,
+            );
+        } catch {}
+        return;
+    }
+
+    if (event.event_type === 'devLocaleJsonWriteResult') {
+        try {
+            const p = event.payload || {};
+            const ok = !!p.ok;
+            s.setDevLocaleWriteStatus?.({
+                ok,
+                message: p.message != null ? String(p.message) : undefined,
+                error: p.error != null ? String(p.error) : undefined,
+            });
+        } catch {}
+        return;
+    }
+
     if (event.event_type === 'npcNearestUpdate') {
         try {
             const p = event.payload || {};

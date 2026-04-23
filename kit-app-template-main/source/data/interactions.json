@@ -204,6 +204,7 @@
     {
       "id": "icon_spatial_sound",
       "interactionType": "iconGroup",
+      "contentThemes": ["horseshow"],
       "scene": ["main_scene", "main_scene_light"],
       "primNamePattern": "spatial_sound_*",
       "trigger": { "type": "proximity", "radiusMeters": 3, "activation": "always" },
@@ -221,6 +222,7 @@
     {
       "id": "icon_video_360",
       "interactionType": "iconGroup",
+      "contentThemes": ["horseshow"],
       "scene": ["main_scene", "main_scene_light"],
       "primNamePattern": "video_360_*",
       "trigger": { "type": "proximity", "radiusMeters": 3, "activation": "always" },

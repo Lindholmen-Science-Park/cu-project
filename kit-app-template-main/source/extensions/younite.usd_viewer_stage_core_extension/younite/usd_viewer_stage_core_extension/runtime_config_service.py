@@ -75,4 +75,12 @@ def configure_runtime(*, settings=None) -> None:
     enable_optional_extensions()
     apply_streaming_input_settings(settings=settings)
     enable_simulation_loop(settings=settings)
+    try:
+        import carb.settings as carb_settings
+
+        s = settings if settings is not None else carb_settings.get_settings()
+        if not s.get("/younite/media/contentTheme"):
+            s.set("/younite/media/contentTheme", "horseshow")
+    except Exception:
+        pass
 

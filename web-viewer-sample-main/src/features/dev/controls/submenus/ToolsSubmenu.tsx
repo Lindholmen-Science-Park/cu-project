@@ -20,6 +20,8 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
     const onPoiMarkersToggle = ctrl.handlePoiMarkersToggle;
     const usdEditMode = ctrl.usdEditMode;
     const onUsdEditToggle = ctrl.handleUsdEditToggle;
+    const mediaAdminOpen = ctrl.mediaAdminOpen;
+    const setMediaAdminOpen = ctrl.setMediaAdminOpen;
     const cameraDepthStatus = env.cameraDepthStatus;
     const cameraDepthPointCount = env.cameraDepthPointCount;
     const cameraDepthObstacleCount = env.cameraDepthObstacleCount;
@@ -75,6 +77,18 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
                 {onUsdEditToggle && (
                     <button className={`controls-menu-button ${usdEditMode ? 'active' : ''}`} onClick={() => { onUsdEditToggle(); closeMenu(); }}>
                         <div className="controls-button-icon">{usdEditMode ? '🔴' : '🔵'}</div><span>{usdEditMode ? 'Exit USD Edit' : 'USD Editing'}</span>
+                    </button>
+                )}
+                {setMediaAdminOpen && (
+                    <button
+                        className={`controls-menu-button ${mediaAdminOpen ? 'active' : ''}`}
+                        onClick={() => {
+                            setMediaAdminOpen((o) => !o);
+                            closeMenu();
+                        }}
+                    >
+                        <div className="controls-button-icon">{mediaAdminOpen ? '📋' : '🎞️'}</div>
+                        <span>{mediaAdminOpen ? 'Close media admin' : 'Media content admin'}</span>
                     </button>
                 )}
             </div>

@@ -13,6 +13,7 @@ import { UiInteractionBoxesUpdate } from '../overlays/interactionBoxes/Interacti
 import { AvatarChatConfig } from '../overlays/avatarChat/AvatarChatOverlay';
 import { VideoConfig } from '../overlays/videoPlayer/VideoPlayerOverlay';
 import type { VideoBookEntry } from '../../cu/videobook/VideoBookOverlay';
+import type { KitRegistryItem } from '../../dev/mediaAdmin/mediaRegistryUtils';
 
 export interface BirdEyeRoutePoint {
     sx: number;
@@ -103,6 +104,19 @@ export function useControlHandlers() {
     const [editingMeshPath, setEditingMeshPath] = useState<string | null>(null);
     const [editingVertexCount, setEditingVertexCount] = useState(0);
     const [usdEditSaveStatus, setUsdEditSaveStatus] = useState<{ status: string; message?: string } | null>(null);
+
+    const [mediaAdminOpen, setMediaAdminOpen] = useState(false);
+    const [mediaContentTheme, setMediaContentTheme] = useState('horseshow');
+    const [mediaAdminKitRegistry, setMediaAdminKitRegistry] = useState<KitRegistryItem[] | null>(null);
+    const [mediaAdminKitRefreshToken, setMediaAdminKitRefreshToken] = useState(0);
+    const [devLocaleWriteStatus, setDevLocaleWriteStatus] = useState<{
+        ok: boolean;
+        message?: string;
+        error?: string;
+    } | null>(null);
+    const bumpMediaAdminKitRefresh = useCallback(() => {
+        setMediaAdminKitRefreshToken((n) => n + 1);
+    }, []);
     const [transformInfo, setTransformInfo] = useState<{ primPath: string; primName: string; x: number; y: number; z: number; rotX: number; rotY: number; rotZ: number } | null>(null);
     const [nextClickSelectsVertex, setNextClickSelectsVertex] = useState(false);
     const [nextClickSelectsPrim, setNextClickSelectsPrim] = useState(false);
@@ -487,6 +501,12 @@ export function useControlHandlers() {
         handleArmMarkerPlacement, handleShowMarkersToggle, handleMarkerNudgeTranslate, handleMarkerNudgeRotate, handleRemoveMarker,
         handleUsdEditSave, handleUsdEditResetSession, handleUsdEditHardReset,
         usdEditSaveStatus, setUsdEditSaveStatus,
+        mediaAdminOpen, setMediaAdminOpen,
+        mediaContentTheme, setMediaContentTheme,
+        mediaAdminKitRegistry, setMediaAdminKitRegistry,
+        mediaAdminKitRefreshToken,
+        bumpMediaAdminKitRefresh,
+        devLocaleWriteStatus, setDevLocaleWriteStatus,
         cleanupTimers,
     };
 }
