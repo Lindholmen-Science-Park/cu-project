@@ -87,6 +87,7 @@ class ConfigLoader:
         self._cfg_warned_missing: bool = False
         self._raw_cfg: Optional[dict] = None
         self._last_scene_key: str = ""
+        self._last_applied_theme: str = ""
 
     # ------------------------------------------------------------------
     # Public API
@@ -125,17 +126,36 @@ class ConfigLoader:
             pass
         return ""
 
-    def maybe_reload(self, *, now_ms: int, stage) -> Optional[LoadedConfig]:
+    def maybe_reload(
+        self,
+        *,
+        now_ms: int,
+        stage,
+        media_content_theme: str = "horseshow",
+        force: bool = False,
+    ) -> Optional[LoadedConfig]:
         """Return a :class:`LoadedConfig` if a reload happened, else ``None``.
 
         Throttled: the on-disk mtime is only checked once per second. The
         scene key is derived from the stage root-layer identifier, so a
         scene switch re-applies the file against the new scene filter even
         when the file itself is unchanged.
+
+        When ``media_content_theme`` changes, the cached JSON is re-parsed
+        immediately so ``iconGroup`` entries filtered by ``contentThemes``
+        update without an ``interactions.json`` mtime bump.
         """
+        theme = str(media_content_theme or "horseshow").strip() or "horseshow"
+        theme_changed = theme != str(self._last_applied_theme or "")
+
+        if not force:
+            if not theme_changed:
+                try:
+                    if (now_ms - int(self._cfg_last_check_ms or 0)) < 1000:
+                        return None
+                except Exception:
+                    pass
         try:
-            if (now_ms - int(self._cfg_last_check_ms or 0)) < 1000:
-                return None
             self._cfg_last_check_ms = int(now_ms)
         except Exception:
             self._cfg_last_check_ms = int(now_ms)
@@ -152,7 +172,7 @@ class ConfigLoader:
 
             mtime = int(os.path.getmtime(path))
             same_file = int(self._cfg_mtime or 0) == mtime
-            if same_file and scene_key == str(self._last_scene_key or ""):
+            if same_file and scene_key == str(self._last_scene_key or "") and not theme_changed:
                 return None
             self._cfg_mtime = mtime
         except Exception:
@@ -173,8 +193,9 @@ class ConfigLoader:
         else:
             raw = self._raw_cfg or {}
 
-        result = self._parse(raw, candidates, stage)
+        result = self._parse(raw, candidates, stage, theme)
         self._last_scene_key = scene_key
+        self._last_applied_theme = theme
         return result
 
     # ------------------------------------------------------------------
@@ -218,7 +239,23 @@ class ConfigLoader:
     # Parse
     # ------------------------------------------------------------------
 
-    def _parse(self, raw: dict, scene_candidates: set, stage) -> LoadedConfig:
+    @staticmethod
+    def _icon_group_matches_content_theme(pt: dict, media_content_theme: str) -> bool:
+        """If ``contentThemes`` is set, the active theme must be listed."""
+        tc = pt.get("contentThemes")
+        if tc is None:
+            return True
+        if isinstance(tc, str):
+            allowed = {tc.strip()} if str(tc).strip() else set()
+        else:
+            allowed = {str(x).strip() for x in tc if x is not None and str(x).strip()}
+        if not allowed:
+            return True
+        return str(media_content_theme or "").strip() in allowed
+
+    def _parse(
+        self, raw: dict, scene_candidates: set, stage, media_content_theme: str = "horseshow",
+    ) -> LoadedConfig:
         meters_per_unit = usd_helpers.get_stage_meters_per_unit(stage) if stage else 0.01
         result = LoadedConfig(meters_per_unit=meters_per_unit)
 
@@ -230,7 +267,9 @@ class ConfigLoader:
             if isinstance(pt.get("npcConfig"), dict):
                 expanded_points.extend(self._expand_npc_entry(pt))
             elif str(pt.get("interactionType") or "") == "iconGroup":
-                expanded_points.extend(self._expand_icon_group_entry(pt))
+                expanded_points.extend(
+                    self._expand_icon_group_entry(pt, media_content_theme)
+                )
             elif isinstance(pt.get("iconConfig"), dict):
                 expanded_points.extend(self._expand_icon_entry(pt))
             else:
@@ -491,7 +530,7 @@ class ConfigLoader:
 
         return [pt, pointer_pt, click_pt]
 
-    def _expand_icon_group_entry(self, pt: dict) -> list:
+    def _expand_icon_group_entry(self, pt: dict, media_content_theme: str = "horseshow") -> list:
         """Fan out an iconGroup template across every matching Xform under /World.
 
         Discovers prims by glob (``primNamePattern``), binds each to a media file
@@ -500,6 +539,9 @@ class ConfigLoader:
         a normal icon entry per match (passed through ``_expand_icon_entry`` to
         emit pointer + click).
         """
+        if not self._icon_group_matches_content_theme(pt, media_content_theme):
+            return []
+
         icon_cfg = pt.get("iconConfig") or {}
         pattern = str(pt.get("primNamePattern") or "").strip()
         if not pattern or not isinstance(icon_cfg, dict):

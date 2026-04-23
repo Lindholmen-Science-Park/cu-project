@@ -111,6 +111,9 @@ class MessagingCoreExtension(omni.ext.IExt):
             "seatDirectionsResolved",
             # Seat teleport preflight from bird-eye (validate before fade)
             "seatTeleportFromBirdEyeCheckResult",
+            # Dev-only media CMS (web admin panel)
+            "devMediaRegistryResponse",
+            "devLocaleJsonWriteResult",
         ]
         try:
             register_outbound_events(outbound_events)

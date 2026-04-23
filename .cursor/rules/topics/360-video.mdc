@@ -120,6 +120,21 @@ Video and optional `.vtt` are resolved via the Vite `@nucleus-videos` glob on th
 
 ---
 
+## Dev Media Admin panel (streaming dev mode)
+
+In **dev mode**, **Tools → Media content admin** opens a registry that merges:
+
+- `NN_*` clips from `nucleus/videos/` (Vite `@nucleus-videos` glob),
+- matching `/World` Xforms returned by Kit (`devMediaRegistryRequest` / `devMediaRegistryResponse`),
+- Kit-expanded interaction rows (`interactionPointsSync`),
+- i18n copy from all four `web-viewer-sample-main/src/i18n/locales/*.json` files (gap detection).
+
+Use it to spot **orphans** (video without Xform, Xform without video, or missing locale keys). **Save via Kit** merges strings into a locale file when `[settings.exts."younite.interactions_extension"] dev_locale_write_enabled = true` (enabled in `younite.usd_viewer_streaming_dev.kit`). Production profiles leave this off; use **Export JSON** to merge by hand otherwise.
+
+**Media theme**: `worldStateSync.mediaContentTheme` (default `horseshow`) filters `iconGroup` entries by optional `contentThemes` in `interactions.json`. The dev panel sends `mediaContentThemeSet` to Kit. Add a second template (e.g. hockey clips + `video_360_hk_*` prims) with `"contentThemes": ["hockey"]` when that pack is ready.
+
+---
+
 ## i18n strings
 
 | Scope | Path | Notes |
@@ -269,8 +284,9 @@ Replace the `SphereGeometry` + `MeshBasicMaterial` block in `useVideoSphere.moun
 | `web-viewer-sample-main/vite.config.ts` | `@nucleus-videos` alias → `kit-app-template-main/source/data/nucleus/videos/`. |
 | `kit-app-template-main/source/data/scenes/sublayers/video_360_locations_layer.usda` | Canonical home for `video_360_NN` Xforms. |
 | `kit-app-template-main/source/data/scenes/main_scene.usda` | Registers the locations sublayer. |
-| `kit-app-template-main/source/data/interactions.json` | Single `icon_video_360` iconGroup template entry. |
-| `kit-app-template-main/source/extensions/younite.interactions_extension/younite/interactions_extension/config_loader.py` | `_expand_icon_group_entry`: `mediaType: "video360"` → `video360.open`; injects `videoTitle` i18n key. |
+| `kit-app-template-main/source/data/interactions.json` | `icon_video_360` iconGroup template; optional `contentThemes` filters by `mediaContentTheme`. |
+| `kit-app-template-main/source/extensions/younite.interactions_extension/younite/interactions_extension/config_loader.py` | `_expand_icon_group_entry`: `mediaType: "video360"` → `video360.open`; `contentThemes` gate; injects `videoTitle` i18n key. |
+| `web-viewer-sample-main/src/features/dev/mediaAdmin/MediaAdminPanel.tsx` | Dev registry UI (360 + spatial sound tabs, theme, Kit save/export). |
 | `kit-app-template-main/source/data/nucleus/videos/` | Video storage (`NN_<name>.{mp4,webm,mov}` + optional `NN_<name>.vtt`). |
 | `web-viewer-sample-main/src/i18n/locales/{en,sv,fr,es}.json` | `video360.*` chrome keys + `interactions.icon_video_360_NN.*` per-location keys. |
 

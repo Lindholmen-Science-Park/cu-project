@@ -326,6 +326,9 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setFirstPersonLocation: env.setFirstPersonLocation,
         setBirdEyeRoutePoints: ctrl.setBirdEyeRoutePoints,
         openMapMarkerSheet: nav.openMapMarkerSheet,
+        setMediaAdminKitRegistry: ctrl.setMediaAdminKitRegistry,
+        setMediaContentTheme: ctrl.setMediaContentTheme,
+        setDevLocaleWriteStatus: ctrl.setDevLocaleWriteStatus,
     });
 
     const combinedHandleCustomEvent = useMemo(

@@ -82,6 +82,10 @@ export function handleWorldStateEvents(event: any, s: EventStateSetters): boolea
 
     if (p.movementSpeed != null && s.setMovementSpeed) s.setMovementSpeed(Number(p.movementSpeed));
 
+    if (p.mediaContentTheme != null && s.setMediaContentTheme) {
+        s.setMediaContentTheme(String(p.mediaContentTheme));
+    }
+
     if (Array.isArray(p.soundEmitters)) {
         const emitters: SoundEmitter[] = (p.soundEmitters as any[]).flatMap((e) => {
             if (!e || typeof e !== 'object') return [];

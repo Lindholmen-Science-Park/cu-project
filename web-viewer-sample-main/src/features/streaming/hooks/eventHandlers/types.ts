@@ -121,4 +121,19 @@ export interface EventStateSetters {
     setBirdEyeRoutePoints?: React.Dispatch<React.SetStateAction<BirdEyeRouteData | null>>;
     /** Opens the bird-eye map-marker sheet. Wired in `StreamOnlyWindow.tsx` so Kit's `birdEyePinSheet` can reach the nav hook. */
     openMapMarkerSheet?: (data: MapMarkerSheetData) => void;
+    setMediaAdminKitRegistry?: React.Dispatch<
+        React.SetStateAction<
+            | Array<{
+                  pattern: string;
+                  primPath: string;
+                  primName: string;
+                  worldTranslate: [number, number, number] | null;
+              }>
+            | null
+        >
+    >;
+    setMediaContentTheme?: React.Dispatch<React.SetStateAction<string>>;
+    setDevLocaleWriteStatus?: React.Dispatch<
+        React.SetStateAction<{ ok: boolean; message?: string; error?: string } | null>
+    >;
 }

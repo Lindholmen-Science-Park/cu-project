@@ -249,7 +249,10 @@ class InteractionsExtension(omni.ext.IExt):
             stage = None
         try:
             result = self._config_loader.maybe_reload(
-                now_ms=self._now_ms(), stage=stage,
+                now_ms=self._now_ms(),
+                stage=stage,
+                media_content_theme=self._read_media_content_theme(),
+                force=True,
             )
         except Exception:
             result = None
@@ -364,6 +367,8 @@ class InteractionsExtension(omni.ext.IExt):
             _observe("navigationStateSet", self._on_navigation_state)
             _observe("autoMoveStatus", self._on_auto_move_status)
             _observe("navmeshRouteWaypoints", self._on_waypoints, order=10)
+            _observe("devMediaRegistryRequest", self._on_dev_media_registry_request)
+            _observe("devLocaleJsonWrite", self._on_dev_locale_json_write)
         except Exception as e:
             print(f"[interactions] subscribe failed: {e}")
 
@@ -577,7 +582,11 @@ class InteractionsExtension(omni.ext.IExt):
 
         # Config reload: cheap pre-check once per second.
         try:
-            result = self._config_loader.maybe_reload(now_ms=now_ms, stage=stage)
+            result = self._config_loader.maybe_reload(
+                now_ms=now_ms,
+                stage=stage,
+                media_content_theme=self._read_media_content_theme(),
+            )
             if result is not None:
                 self._apply_loaded_config(result)
         except Exception:
@@ -619,3 +628,122 @@ class InteractionsExtension(omni.ext.IExt):
             return int(time.time() * 1000)
         except Exception:
             return 0
+
+    @staticmethod
+    def _read_media_content_theme() -> str:
+        try:
+            import carb.settings as cs
+
+            v = cs.get_settings().get("/younite/media/contentTheme")
+            if v:
+                return str(v).strip() or "horseshow"
+        except Exception:
+            pass
+        return "horseshow"
+
+    def _on_dev_media_registry_request(self, evt) -> None:
+        """Return matching /World Xforms + world positions for dev admin."""
+        try:
+            from younite.messaging_core_extension.message_utils import (
+                dispatch_to_events2,
+            )
+
+            payload = self._payload(evt)
+            patterns = payload.get("patterns")
+            if not isinstance(patterns, list) or not patterns:
+                patterns = ["video_360_*", "spatial_sound_*"]
+            items: list = []
+            for pat in patterns:
+                pstr = str(pat or "").strip()
+                if not pstr:
+                    continue
+                for prim_path, leaf in self._usd_helpers.find_xforms_by_glob(pstr):
+                    pos = self._usd_helpers.resolve_prim_position(prim_path)
+                    items.append(
+                        {
+                            "pattern": pstr,
+                            "primPath": prim_path,
+                            "primName": leaf,
+                            "worldTranslate": [pos[0], pos[1], pos[2]] if pos else None,
+                        }
+                    )
+            dispatch_to_events2("devMediaRegistryResponse", {"items": items})
+        except Exception as e:
+            try:
+                from younite.messaging_core_extension.message_utils import (
+                    dispatch_to_events2,
+                )
+
+                dispatch_to_events2(
+                    "devMediaRegistryResponse",
+                    {"items": [], "error": str(e)},
+                )
+            except Exception:
+                pass
+
+    def _on_dev_locale_json_write(self, evt) -> None:
+        """Merge interactions.* strings into a locale file (dev-only gate)."""
+        try:
+            from younite.messaging_core_extension.message_utils import (
+                dispatch_to_events2,
+            )
+
+            payload = self._payload(evt)
+            enabled = False
+            try:
+                if self._settings:
+                    enabled = bool(
+                        self._settings.get(
+                            "/exts/younite.interactions_extension/dev_locale_write_enabled"
+                        )
+                    )
+            except Exception:
+                pass
+            if not enabled:
+                dispatch_to_events2(
+                    "devLocaleJsonWriteResult",
+                    {"ok": False, "error": "dev_locale_write_enabled is false"},
+                )
+                return
+
+            locale = str(payload.get("locale") or "").strip().lower()
+            patch = payload.get("patch") or {}
+            inter = patch.get("interactions") if isinstance(patch, dict) else None
+            if not locale or not isinstance(inter, dict):
+                dispatch_to_events2(
+                    "devLocaleJsonWriteResult",
+                    {"ok": False, "error": "locale and patch.interactions required"},
+                )
+                return
+
+            from .dev_locale_io import resolve_interactions_config_path, write_locale_patch
+
+            cfg_path = resolve_interactions_config_path(self._settings)
+            if not cfg_path:
+                dispatch_to_events2(
+                    "devLocaleJsonWriteResult",
+                    {"ok": False, "error": "interactions.json path not resolved"},
+                )
+                return
+
+            ok, msg = write_locale_patch(
+                interactions_path=cfg_path,
+                locale=locale,
+                patch_interactions=inter,
+            )
+            dispatch_to_events2(
+                "devLocaleJsonWriteResult",
+                {"ok": ok, "message": msg},
+            )
+        except Exception as e:
+            try:
+                from younite.messaging_core_extension.message_utils import (
+                    dispatch_to_events2,
+                )
+
+                dispatch_to_events2(
+                    "devLocaleJsonWriteResult",
+                    {"ok": False, "error": str(e)},
+                )
+            except Exception:
+                pass
