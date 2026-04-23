@@ -285,6 +285,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                             id="cu-settings-panel-general"
                             aria-labelledby="cu-settings-tab-general"
                             tabIndex={0}
+                            className="cu-settings-tab-panel"
                         >
                             <section className="cu-settings-section" aria-labelledby="cu-settings-grp-global">
                                 <div className="cu-settings-switch-host cu-settings-switch-host--global">
@@ -513,6 +514,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                             id="cu-settings-panel-preferences"
                             aria-labelledby="cu-settings-tab-preferences"
                             tabIndex={0}
+                            className="cu-settings-tab-panel"
                         >
                             <section className="cu-settings-section cu-settings-section--prefs" aria-labelledby="cu-settings-prefs-heading">
                                 <h2 className="cu-settings-sr-only" id="cu-settings-prefs-heading">
@@ -529,6 +531,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                             id="cu-settings-panel-world3d"
                             aria-labelledby="cu-settings-tab-world3d"
                             tabIndex={0}
+                            className="cu-settings-tab-panel"
                         >
                             <section className="cu-settings-section cu-settings-section--world3d" aria-labelledby="cu-settings-world-heading">
                                 <h2 className="cu-settings-sr-only" id="cu-settings-world-heading">

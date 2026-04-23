@@ -4,7 +4,6 @@ import { sendMessage } from '../../streaming/messaging';
 import SettingsTrackSwitch from './SettingsTrackSwitch';
 import { CameraHeightIconHigh } from '../world3d-settings/CameraHeightIconHigh';
 import { CameraHeightIconLow } from '../world3d-settings/CameraHeightIconLow';
-import cameraTrack from '../world3d-settings/track-238.svg';
 import timeSliderTrack from '../world3d-settings/track-254.svg';
 import personWalk from '../world3d-settings/person-walk.svg';
 import moonStars from '../world3d-settings/moon-stars.svg';
@@ -14,8 +13,18 @@ import { useEnvironment } from '../../streaming/contexts';
 import { useControl } from '../../streaming/contexts';
 import { CU_SLIDER_MAX_MINUTES, CU_SLIDER_MIN_MINUTES } from '../constants';
 
-const CAMERA_HEIGHT_MIN = 80;
-const CAMERA_HEIGHT_MAX = 200;
+/**
+ * Five discrete character heights shown to the user.
+ * Camera height = character height − 15 cm ("eye" sits ~15 cm below the top
+ * of the character's head), which is what we send to Kit.
+ */
+const HEIGHT_STEPS = [
+    { label: '1m',   cameraHeight: 85  },
+    { label: '1m20', cameraHeight: 105 },
+    { label: '1m40', cameraHeight: 125 },
+    { label: '1m70', cameraHeight: 155 },
+    { label: '1m95', cameraHeight: 180 },
+] as const;
 
 const STORAGE_EXPLORING = 'cu.settings.world3dExploringMode';
 type ExploringMode = 'walking' | 'wheelchair';
@@ -59,9 +68,21 @@ const World3dSettings: React.FC = () => {
         }
     }, [exploringMode]);
 
+    // Snap current cameraHeight to the nearest step index for display.
+    const heightIndex = HEIGHT_STEPS.reduce(
+        (best, step, i) =>
+            Math.abs(step.cameraHeight - cameraHeight) <
+            Math.abs(HEIGHT_STEPS[best].cameraHeight - cameraHeight)
+                ? i
+                : best,
+        0,
+    );
+
     const onHeightInput = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const v = Number(e.target.value);
-        if (Number.isFinite(v)) handleCameraHeightChange(Math.min(CAMERA_HEIGHT_MAX, Math.max(CAMERA_HEIGHT_MIN, v)));
+        const idx = Number(e.target.value);
+        if (idx >= 0 && idx < HEIGHT_STEPS.length) {
+            handleCameraHeightChange(HEIGHT_STEPS[idx].cameraHeight);
+        }
     };
 
     const onTimeInput = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -133,39 +154,44 @@ const World3dSettings: React.FC = () => {
                 <h3 className="cu-settings-world3d-card-title" id="cu-w3d-camera-title">
                     {t('settings.cameraHeight')}
                 </h3>
-                <div className="cu-settings-world3d-slider-block">
-                    <CameraHeightIconLow className="cu-settings-world3d-eye" />
-                    <div className="cu-settings-world3d-slider-rail cu-settings-world3d-slider-rail--camera-height">
-                        <div className="cu-settings-world3d-slider-rail-track-wrap">
-                            <img
-                                className="cu-settings-world3d-track-bg"
-                                src={cameraTrack}
-                                alt=""
-                                width={238}
-                                height={6}
-                                draggable={false}
-                                aria-hidden={true}
-                            />
-                            <input
-                                type="range"
-                                className="cu-settings-world3d-range cu-settings-world3d-range--camera-height"
-                                min={CAMERA_HEIGHT_MIN}
-                                max={CAMERA_HEIGHT_MAX}
-                                step={1}
-                                value={cameraHeight}
-                                onChange={onHeightInput}
-                                aria-label={t('settings.cameraHeight')}
-                                aria-valuemin={CAMERA_HEIGHT_MIN}
-                                aria-valuemax={CAMERA_HEIGHT_MAX}
-                                aria-valuenow={cameraHeight}
-                            />
-                        </div>
-                        <div className="cu-settings-world3d-slider-rail-end-dots" aria-hidden={true}>
-                            <span className="cu-settings-world3d-slider-rail-end-dot" />
-                            <span className="cu-settings-world3d-slider-rail-end-dot" />
+                <div className="cu-settings-world3d-camera-slider-block" role="group" aria-labelledby="cu-w3d-camera-title">
+                    <div className="cu-settings-world3d-camera-slider-row">
+                        <div className="cu-settings-world3d-camera-slider-rail">
+                            <CameraHeightIconLow className="cu-settings-world3d-camera-end-icon" />
+                            <div className="cu-settings-world3d-camera-track-wrap">
+                                <img
+                                    className="cu-settings-world3d-track-bg"
+                                    src={timeSliderTrack}
+                                    alt=""
+                                    width={254}
+                                    height={6}
+                                    draggable={false}
+                                    aria-hidden={true}
+                                />
+                                <input
+                                    type="range"
+                                    id="cu-w3d-camera-height-slider"
+                                    className="cu-settings-world3d-range cu-settings-world3d-range--camera-height"
+                                    min={0}
+                                    max={HEIGHT_STEPS.length - 1}
+                                    step={1}
+                                    value={heightIndex}
+                                    onChange={onHeightInput}
+                                    aria-label={t('settings.cameraHeight')}
+                                    aria-valuemin={0}
+                                    aria-valuemax={HEIGHT_STEPS.length - 1}
+                                    aria-valuenow={heightIndex}
+                                    aria-valuetext={HEIGHT_STEPS[heightIndex].label}
+                                />
+                            </div>
+                            <CameraHeightIconHigh className="cu-settings-world3d-camera-end-icon" />
                         </div>
                     </div>
-                    <CameraHeightIconHigh className="cu-settings-world3d-eye" />
+                    <div className="cu-settings-world3d-camera-ticks" aria-hidden={true}>
+                        {HEIGHT_STEPS.map((step) => (
+                            <span key={step.label}>{step.label}</span>
+                        ))}
+                    </div>
                 </div>
             </section>
 
