@@ -391,6 +391,34 @@
       "soundTitle": "Horseshow entrance",
       "videoTitle": "Horseshow entrance"
     },
+    "icon_video_360_2": {
+      "greeting": "Watch the 360° outside tour",
+      "title": "Horseshow outside",
+      "subtitle": "A 360° view around the arena exterior.",
+      "soundTitle": "Horseshow outside",
+      "videoTitle": "Horseshow outside"
+    },
+    "icon_video_360_3": {
+      "greeting": "Watch the 360° show floor",
+      "title": "Horseshow arena",
+      "subtitle": "A 360° look inside the show ring.",
+      "soundTitle": "Horseshow arena",
+      "videoTitle": "Horseshow arena"
+    },
+    "icon_video_360_4": {
+      "greeting": "Watch the 360° jumping tour",
+      "title": "Horse jumping",
+      "subtitle": "A 360° view of the jumping event.",
+      "soundTitle": "Horse jumping",
+      "videoTitle": "Horse jumping"
+    },
+    "icon_video_360_5": {
+      "greeting": "Watch the 360° mounted games tour",
+      "title": "Mounted games",
+      "subtitle": "A 360° view of the mounted games.",
+      "soundTitle": "Mounted games",
+      "videoTitle": "Mounted games"
+    },
     "icon_headphones": {
       "bubbleLine1": "Listen to spatial sound:"
     },

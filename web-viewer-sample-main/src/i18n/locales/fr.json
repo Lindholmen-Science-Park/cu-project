@@ -391,6 +391,34 @@
       "soundTitle": "Entrée du spectacle équestre",
       "videoTitle": "Entrée du spectacle équestre"
     },
+    "icon_video_360_2": {
+      "greeting": "Visionnez la visite 360° de l'extérieur",
+      "title": "Extérieur du spectacle équestre",
+      "subtitle": "Une vue à 360° autour de l'arène.",
+      "soundTitle": "Extérieur du spectacle équestre",
+      "videoTitle": "Extérieur du spectacle équestre"
+    },
+    "icon_video_360_3": {
+      "greeting": "Visionnez la piste en 360°",
+      "title": "Arène du spectacle équestre",
+      "subtitle": "Un aperçu à 360° à l'intérieur du manège.",
+      "soundTitle": "Arène du spectacle équestre",
+      "videoTitle": "Arène du spectacle équestre"
+    },
+    "icon_video_360_4": {
+      "greeting": "Visionnez la visite 360° du saut d'obstacles",
+      "title": "Saut d'obstacles",
+      "subtitle": "Une vue à 360° de l'épreuve de saut.",
+      "soundTitle": "Saut d'obstacles",
+      "videoTitle": "Saut d'obstacles"
+    },
+    "icon_video_360_5": {
+      "greeting": "Visionnez la visite 360° des jeux équestres",
+      "title": "Jeux équestres montés",
+      "subtitle": "Une vue à 360° des jeux équestres montés.",
+      "soundTitle": "Jeux équestres montés",
+      "videoTitle": "Jeux équestres montés"
+    },
     "icon_headphones": {
       "bubbleLine1": "Écouter le son spatial :"
     },

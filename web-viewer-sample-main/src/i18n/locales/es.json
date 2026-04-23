@@ -391,6 +391,34 @@
       "soundTitle": "Entrada del espectáculo ecuestre",
       "videoTitle": "Entrada del espectáculo ecuestre"
     },
+    "icon_video_360_2": {
+      "greeting": "Mira el tour 360° del exterior",
+      "title": "Exterior del espectáculo ecuestre",
+      "subtitle": "Una vista 360° alrededor del recinto.",
+      "soundTitle": "Exterior del espectáculo ecuestre",
+      "videoTitle": "Exterior del espectáculo ecuestre"
+    },
+    "icon_video_360_3": {
+      "greeting": "Mira la pista del espectáculo en 360°",
+      "title": "Pista del espectáculo ecuestre",
+      "subtitle": "Una vista 360° dentro del ruedo.",
+      "soundTitle": "Pista del espectáculo ecuestre",
+      "videoTitle": "Pista del espectáculo ecuestre"
+    },
+    "icon_video_360_4": {
+      "greeting": "Mira el tour 360° de salto",
+      "title": "Salto ecuestre",
+      "subtitle": "Una vista 360° de la prueba de salto.",
+      "soundTitle": "Salto ecuestre",
+      "videoTitle": "Salto ecuestre"
+    },
+    "icon_video_360_5": {
+      "greeting": "Mira el tour 360° de juegos montados",
+      "title": "Juegos montados",
+      "subtitle": "Una vista 360° de los juegos montados.",
+      "soundTitle": "Juegos montados",
+      "videoTitle": "Juegos montados"
+    },
     "icon_headphones": {
       "bubbleLine1": "Escuchar sonido espacial:"
     },
