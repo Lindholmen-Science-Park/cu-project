@@ -391,6 +391,34 @@
       "soundTitle": "Hästshow entré",
       "videoTitle": "Hästshow entré"
     },
+    "icon_video_360_2": {
+      "greeting": "Se 360°-turen utanför",
+      "title": "Hästshow utomhus",
+      "subtitle": "En 360°-vy runt arenans utsida.",
+      "soundTitle": "Hästshow utomhus",
+      "videoTitle": "Hästshow utomhus"
+    },
+    "icon_video_360_3": {
+      "greeting": "Se showgolvet i 360°",
+      "title": "Hästshow arena",
+      "subtitle": "En 360°-vy inne i showringen.",
+      "soundTitle": "Hästshow arena",
+      "videoTitle": "Hästshow arena"
+    },
+    "icon_video_360_4": {
+      "greeting": "Se 360°-turen från hopptävlingen",
+      "title": "Hästhoppning",
+      "subtitle": "En 360°-vy av hopptävlingen.",
+      "soundTitle": "Hästhoppning",
+      "videoTitle": "Hästhoppning"
+    },
+    "icon_video_360_5": {
+      "greeting": "Se 360°-turen från hästlekar",
+      "title": "Hästlekar",
+      "subtitle": "En 360°-vy av hästlekarna.",
+      "soundTitle": "Hästlekar",
+      "videoTitle": "Hästlekar"
+    },
     "icon_headphones": {
       "bubbleLine1": "Lyssna på rumsligt ljud:"
     },
