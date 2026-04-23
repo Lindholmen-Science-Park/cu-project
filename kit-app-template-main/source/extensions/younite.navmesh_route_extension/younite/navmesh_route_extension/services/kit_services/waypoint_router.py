@@ -62,6 +62,61 @@ def _dist_xz(a: Tuple[float, float, float], b: Tuple[float, float, float]) -> fl
     return math.sqrt(dx * dx + dz * dz)
 
 
+def _is_behind_ring_candidate(
+    anchor_pos: Tuple[float, float, float],
+    cand_idx: int,
+    other_idx: int,
+    ring: List[Tuple[str, Tuple[float, float, float]]],
+) -> bool:
+    """True if ``anchor_pos`` is geometrically past ``ring[cand_idx]``
+    along the shorter-arc toward ``ring[other_idx]``.
+
+    Why this matters: during pause/recalc the player has typically walked
+    *along* the ring. The cost function
+    (``XZ(anchor → cand) + ring_travel(cand → other_idx)``) will often
+    happily pick a candidate just behind the player because its XZ term
+    is tiny — producing a "walk forward, turn 180, walk back" route. A
+    forward bias drops those candidates when a legitimate forward option
+    exists.
+
+    Test: ``dot((anchor - cand), (next_on_shorter_arc - cand)) > 0``.
+    If ``cand_idx == other_idx`` the candidate IS the goal — never
+    "behind".
+    """
+    if cand_idx == other_idx:
+        return False
+    path = _ring_path(len(ring), cand_idx, other_idx)
+    if not path:
+        return False
+    next_idx = path[0]
+    cand = ring[cand_idx][1]
+    nxt = ring[next_idx][1]
+    fwd_x = nxt[0] - cand[0]
+    fwd_z = nxt[2] - cand[2]
+    ax = anchor_pos[0] - cand[0]
+    az = anchor_pos[2] - cand[2]
+    return (fwd_x * ax + fwd_z * az) > 0.0
+
+
+def _is_past_entrance(
+    anchor_pos: Tuple[float, float, float],
+    ent_pos: Tuple[float, float, float],
+    ring_join_pos: Tuple[float, float, float],
+) -> bool:
+    """True if ``anchor_pos`` has crossed ``ent_pos`` into the ring area.
+
+    The entrance-to-ring-join vector is the inward direction. If the
+    anchor's offset from the entrance projects positively onto it, the
+    anchor has already passed through — routing them back through the
+    entrance is a pure detour.
+    """
+    dx = ring_join_pos[0] - ent_pos[0]
+    dz = ring_join_pos[2] - ent_pos[2]
+    px = anchor_pos[0] - ent_pos[0]
+    pz = anchor_pos[2] - ent_pos[2]
+    return (dx * px + dz * pz) > 0.0
+
+
 def _scan_waypoints(stage) -> List[Tuple[str, Tuple[float, float, float]]]:
     """Return ``[(name, (x,y,z)), ...]`` for every ``/World/nav_waypoint_*`` prim."""
     world = stage.GetPrimAtPath("/World")
@@ -258,6 +313,23 @@ def _best_ring_index(
         key=lambda i: _dist_xz(anchor_pos, ring[i][1]) + _ring_travel_distance(ring, i, other_idx),
     )
 
+    # Forward bias: drop candidates the anchor has already passed along
+    # the shorter-arc toward ``other_idx``. Keeps the legacy behaviour
+    # when no forward candidate exists (rare — degenerate geometry /
+    # anchor sitting on ``other_idx``).
+    forward_cost = [
+        i for i in by_cost
+        if not _is_behind_ring_candidate(anchor_pos, i, other_idx, ring)
+    ]
+    if forward_cost:
+        dropped = [ring[i][0] for i in by_cost if i not in forward_cost]
+        if dropped:
+            print(
+                f"[waypoint_router] Forward bias dropped behind-anchor "
+                f"candidates: {dropped}"
+            )
+        by_cost = forward_cost
+
     queries = 0
     for idx in by_cost:
         if queries >= _MAX_VALIDATION_QUERIES:
@@ -389,16 +461,26 @@ def _pick_endpoint(
         f"entrance '{ent_name}': {best_ent_nm:.0f} cm"
     )
 
-    # Entrance closer → go via entrance, join ring from there.
+    # Entrance closer → go via entrance, join ring from there —
+    # UNLESS the anchor has already crossed the entrance. During mid-
+    # route recalc the player has often just stepped past the door
+    # while the entrance is still the NavMesh-nearest point (short
+    # wall hug). Prepending it would route them 180° back out.
     if best_ent_nm < nm_ring:
         ring_from_ent, _ = _nearest_ring_by_navmesh(ring, ent_pos)
-        print(
-            f"[waypoint_router] {label}: using entrance '{ent_name}', "
-            f"ring node '{ring[ring_from_ent][0]}'"
-        )
-        return ring_from_ent, ent_pos
+        if _is_past_entrance(pos, ent_pos, ring[ring_from_ent][1]):
+            print(
+                f"[waypoint_router] {label}: entrance '{ent_name}' is "
+                f"behind anchor — skipping, routing via ring instead."
+            )
+        else:
+            print(
+                f"[waypoint_router] {label}: using entrance '{ent_name}', "
+                f"ring node '{ring[ring_from_ent][0]}'"
+            )
+            return ring_from_ent, ent_pos
 
-    # Ring closer → already inside / past entrance.
+    # Ring closer (or entrance behind) → already inside / past entrance.
     # Use cost-optimised ring node (considers the other endpoint).
     ring_idx, _ = _best_ring_index(ring, pos, other_idx)
     print(
@@ -474,17 +556,40 @@ def plan_route_to_position(
         via.append(entrance_in)
 
     if start_idx == end_idx:
-        # Single shared ring node — include unless it's redundantly
-        # close to BOTH endpoints (same trailing-skip logic, applied
-        # symmetrically).
+        # Single shared ring node. Three sub-cases:
+        #   - Neither side has an entrance: pure-inside ring hop. Keep
+        #     the ring node unless it's redundantly close to both
+        #     endpoints (symmetric trailing-skip logic).
+        #   - Exactly one side has an entrance: the shared ring node
+        #     IS that entrance's ring join. Forcing it as an explicit
+        #     via would route ``entrance → ring_join → target`` — a
+        #     pure detour whenever NavMesh ``entrance → target`` is
+        #     already a valid corridor walk (which it is on the same
+        #     island). Drop the ring node and let the NavMesh leg
+        #     hug the corridor naturally (it will pass near the ring
+        #     join anyway, just without the forced exact-hit).
+        #   - Both sides have entrances: they've already been
+        #     collapsed to a single via above if they're the same
+        #     entrance; if they're *different* entrances the ring
+        #     node is the legitimate bridge — keep it.
         wp_pos = ring[start_idx][1]
-        too_close_to_player = _dist_xz(player_pos, wp_pos) < SKIP_THRESHOLD_CM
-        too_close_to_target = _dist_xz(target_pos, wp_pos) < SKIP_THRESHOLD_CM
-        keep = not (too_close_to_player and too_close_to_target)
-        # Also keep when an entrance is involved on either side (the
-        # ring node is the entrance's join point, useful for routing).
-        if keep or entrance_in is not None or entrance_out is not None:
+        both_entrances = entrance_in is not None and entrance_out is not None
+        no_entrance = entrance_in is None and entrance_out is None
+        if no_entrance:
+            too_close_to_player = _dist_xz(player_pos, wp_pos) < SKIP_THRESHOLD_CM
+            too_close_to_target = _dist_xz(target_pos, wp_pos) < SKIP_THRESHOLD_CM
+            if not (too_close_to_player and too_close_to_target):
+                via.append(wp_pos)
+        elif both_entrances:
             via.append(wp_pos)
+        else:
+            # Single-entrance case: drop the redundant ring join.
+            ent_name = _resolve_name(entrance_in if entrance_in is not None else entrance_out)
+            print(
+                f"[waypoint_router] Shared ring node '{ring[start_idx][0]}' "
+                f"is entrance '{ent_name}'s join — dropping to avoid "
+                f"entrance→ring→target detour"
+            )
     else:
         indices = _ring_path(len(ring), start_idx, end_idx)
         # Leading start ring waypoint: skip if player is already near it
