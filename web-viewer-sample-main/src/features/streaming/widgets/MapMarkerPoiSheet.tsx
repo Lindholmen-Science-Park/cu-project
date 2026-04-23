@@ -33,13 +33,12 @@ const MapMarkerPoiSheet: React.FC = () => {
     }, [sheetVisible, env.currentCamera]);
 
     // Bird-eye pin marker lifetime is tied to this sheet. Kit holds the
-    // solo pin marker + (for outside pins) an OSM preview that gets
-    // populated when `birdEyeRouteRequest` fires on "Get directions".
-    // We want to clear both whenever the sheet closes WITHOUT committing
-    // to directions (X button, external close, teleport path), but NOT
-    // when we're transitioning into the directions panel — that path
-    // fires `birdEyeRouteRequest` which must own the OSM segment Kit
-    // just set. The ref lets us skip the dismiss in that single case.
+    // solo pin marker; we clear it whenever the sheet closes WITHOUT
+    // committing to directions (X button, external close, teleport path),
+    // but NOT when we're transitioning into the directions panel — that
+    // path fires `birdEyeRouteRequest` and the RouteComposer takes over
+    // the overlay. The ref lets us skip the dismiss in that single case so
+    // we don't race the composer's own marker updates.
     //
     // Same lifetime applies to the destination flag we show for navmesh
     // POIs opened from the search list (`useNavmeshPoiTeleport`) — those
@@ -106,23 +105,16 @@ const MapMarkerPoiSheet: React.FC = () => {
     /** Draw route on the map and open the Directions panel (no auto-move until user starts navigation). */
     const handleGetDirections = useCallback(() => {
         if (!sheet) return;
-        const { primPath, id, title, spawnPoint, isAdHocPin, worldPos, isInsideNavmesh, osmCoords, entranceName } = sheet;
+        const { primPath, id, title, spawnPoint, isAdHocPin, worldPos } = sheet;
         if (isAdHocPin) {
             if (!worldPos) return;
             // Signal the unmount cleanup to skip `birdEyePinDismiss` —
-            // the `forceActivatePinRoute` below owns the transition and
-            // the `birdEyeRouteRequest` it dispatches must not race
-            // with a pin-dismiss clearing the OSM segment Kit just set.
+            // the `forceActivatePinRoute` below owns the transition;
+            // the `birdEyeRouteRequest` it dispatches hands the overlay
+            // off to the RouteComposer which redraws everything.
             transitioningToDirectionsRef.current = true;
             close();
-            nav.forceActivatePinRoute({
-                id,
-                title,
-                worldPos,
-                isInsideNavmesh: !!isInsideNavmesh,
-                osmCoords: osmCoords ?? null,
-                entranceName: entranceName ?? null,
-            });
+            nav.forceActivatePinRoute({ id, title, worldPos });
             return;
         }
         if (!primPath) return;
@@ -155,10 +147,11 @@ const MapMarkerPoiSheet: React.FC = () => {
     const canTeleport = isAdHocPin
         ? !!(isInsideNavmesh && worldPos)
         : Boolean(spawnPoint) || (Boolean(useNavmeshPoiTeleport) && Boolean(primPath));
-    // Outside-navmesh pins route through OSM auto-move (Phase 3c) — the
-    // directions panel Start button dispatches `mapMarkerDirectionsStart`
-    // with `osmCoords` + `startSpawnPoint` (entranceName), and Kit drives
-    // the player on the OSM polyline via the existing PointClickAutoMover.
+    // Directions are always offered when we have a destination — Kit's
+    // RouteComposer figures out whether the route needs a NavMesh leg,
+    // an OSM leg, or a bridge of both, so the web side doesn't care.
+    // Navmesh POIs without a spawnpoint (`useNavmeshPoiTeleport`) ship
+    // the prim path as `startEndpointPath` in the swap case.
     const canDirections = isAdHocPin
         ? !!worldPos
         : Boolean(primPath);

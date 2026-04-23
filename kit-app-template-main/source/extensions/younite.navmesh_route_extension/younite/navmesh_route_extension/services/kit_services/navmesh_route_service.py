@@ -248,10 +248,17 @@ class NavMeshRouteService:
         face_direction: bool = False,
         via_points: Optional[List[Tuple[float, float, float]]] = None,
         auto_move: bool = False,
+        use_composer: bool = False,
     ) -> bool:
         """Create/update a route identified by route_id.
 
         start_ref/end_ref can be USD prim paths (str) or world positions (x,y,z).
+
+        ``use_composer=True`` switches the engine onto the
+        ``RouteComposer`` path (handles NavMesh ↔ OSM bridging). Used
+        by the bird-eye directions panel (``poi_nav``) so the same
+        route_id can span the city graph and still go through the
+        same pause / play / recalc / auto-move pipeline as seat_nav.
         """
         try:
             rid = str(route_id or "default")
@@ -289,6 +296,7 @@ class NavMeshRouteService:
                 via_points=resolved_via,
                 get_navmesh_override=lambda _rid=rid: self._navmesh_override_for_route(_rid),
                 get_navmesh_mode=lambda: self._navmesh_mode_name(),
+                use_composer=bool(use_composer),
             )
 
             route = existing_route
@@ -351,6 +359,17 @@ class NavMeshRouteService:
             "success": bool(success),
             "points": [[p[0], p[1], p[2]] for p in pts],
         }
+        # Per-segment speed multipliers (preset routes only). Attached to
+        # the same event so auto_mover.on_route_waypoints picks them up
+        # atomically with the waypoints — avoids a window where it walks
+        # with stale speeds.
+        if (
+            success
+            and route_inst is not None
+            and route_inst._last_segment_speeds
+            and len(route_inst._last_segment_speeds) == max(0, len(pts) - 1)
+        ):
+            payload["segmentSpeeds"] = list(route_inst._last_segment_speeds)
         if error:
             payload["error"] = str(error)
         if success and route_id in self._face_pending_routes:

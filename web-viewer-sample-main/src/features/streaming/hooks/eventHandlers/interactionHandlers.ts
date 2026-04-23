@@ -83,7 +83,6 @@ export function handleInteractionEvents(event: any, s: EventStateSetters): void 
         try {
             const p = event.payload || {};
             const wp = p.worldPos || {};
-            const osm = Array.isArray(p.osmCoords) ? p.osmCoords : null;
             if (s.openMapMarkerSheet && typeof wp.x === 'number' && typeof wp.z === 'number') {
                 s.openMapMarkerSheet({
                     id: String(p.id || `pin_${Date.now()}`),
@@ -94,16 +93,6 @@ export function handleInteractionEvents(event: any, s: EventStateSetters): void 
                     worldPos: { x: Number(wp.x), y: Number(wp.y || 0), z: Number(wp.z) },
                     isInsideNavmesh: !!p.isInsideNavmesh,
                     magnetName: String(p.magnetName || ''),
-                    osmCoords: osm
-                        ? osm
-                              .filter((c: any) => c && typeof c.x === 'number' && typeof c.z === 'number')
-                              .map((c: any) => ({
-                                  x: Number(c.x),
-                                  y: Number(c.y || 0),
-                                  z: Number(c.z),
-                              }))
-                        : undefined,
-                    entranceName: p.entranceName ? String(p.entranceName) : undefined,
                 });
             }
         } catch {}
@@ -126,11 +115,19 @@ export function handleInteractionEvents(event: any, s: EventStateSetters): void 
             // `pinMarker` is a single {sx, sy} object emitted while the
             // bird-eye pin sheet is open (before directions are requested).
             // Rendered by BirdEyeRouteOverlay as a solo flag bubble.
-            const rawPin = p.pinMarker;
-            const pinMarker =
-                rawPin && typeof rawPin === 'object' && Number.isFinite(Number(rawPin.sx)) && Number.isFinite(Number(rawPin.sy))
-                    ? { sx: Number(rawPin.sx), sy: Number(rawPin.sy) }
+            const parseMarker = (raw: any) =>
+                raw && typeof raw === 'object' && Number.isFinite(Number(raw.sx)) && Number.isFinite(Number(raw.sy))
+                    ? { sx: Number(raw.sx), sy: Number(raw.sy) }
                     : null;
+            const pinMarker = parseMarker(p.pinMarker);
+            // `startMarker` / `endMarker` pin the composed polyline's
+            // true first/last vertex. Without these, the overlay would
+            // fall back to ``navPts[0]`` / ``osmPts.last`` heuristics
+            // that misplace the start bubble on OSM→NavMesh and cross-
+            // island routes (the bridge vertex gets picked instead of
+            // the actual user start position).
+            const startMarker = parseMarker(p.startMarker);
+            const endMarker = parseMarker(p.endMarker);
             const viewport = p.viewport && p.viewport.width && p.viewport.height
                 ? { width: Number(p.viewport.width), height: Number(p.viewport.height) }
                 : null;
@@ -140,7 +137,9 @@ export function handleInteractionEvents(event: any, s: EventStateSetters): void 
                 // directions) is a valid, renderable state.
                 const hasAny = points.length > 0 || osmPoints.length > 0 || pinMarker !== null;
                 s.setBirdEyeRoutePoints(
-                    hasAny ? { points, osmPoints, pinMarker, viewport } : null,
+                    hasAny
+                        ? { points, osmPoints, pinMarker, startMarker, endMarker, viewport }
+                        : null,
                 );
             }
         } catch {}

@@ -10,21 +10,21 @@ Handles ``younite.pick.result`` with intent ``birdEyePin``:
 * **Inside path** → find the nearest *magnet* (a ``nav_waypoint_*`` prim
   or a named ``PlayerSpawnPoint_*`` Xform), build a display label, and
   dispatch ``birdEyePinSheet`` back to the web viewer.
-* **Outside path** → call ``OsmGraphService`` to plan a walk from the
-  nearest entrance waypoint to the click XZ, attach the OSM coords to
-  the sheet payload so ``BirdEyeRouteOverlay`` can render both
-  segments.
+* **Outside path** → snap the click to the nearest OSM graph node so
+  the pin lands on something walkable, and dispatch the sheet.
+
+Route composition is deferred to the ``RouteComposer`` — the pin
+itself only needs to know *where* to place a magnet-snapped point
+with a friendly label. When the user presses "Get directions" the
+web dispatches ``birdEyeRouteRequest`` / ``mapMarkerDirectionsStart``
+with the pin's world position and the composer does the rest.
 
 The service reuses existing infrastructure:
 
 * ``waypoint_router._scan_waypoints`` for the ``nav_waypoint_*`` list.
 * ``NavMeshModeCache.get_active_navmesh`` for the navmesh handle.
 * ``OsmGraphService`` (instantiated lazily; loads the prebuilt
-  Gothenburg graph once).
-
-Snap lands *on* the magnet (the plan's default). If field testing
-shows this feels jumpy, switch the pin's worldPos to ``hit.world`` and
-keep the magnet only as a label.
+  Gothenburg graph once) — used for the outside-click snap only.
 """
 from __future__ import annotations
 
@@ -35,10 +35,6 @@ from typing import Any, Dict, List, Optional, Tuple
 # rendered ground — ~30 cm in open corridors — so a small epsilon is
 # required. Beyond this, the click is considered outside (→ OSM).
 INSIDE_TOLERANCE_CM: float = 50.0
-
-# Fail fast if no entrance waypoint is within this XZ distance of the
-# click's nearest navmesh point — prevents absurdly long OSM bridges.
-ENTRANCE_SANITY_CM: float = 10_000.0  # 100 m
 
 # Friendly display-name overrides for raw waypoints. `nav_waypoint_AB`
 # reads as "A / B" to users. Missing entries fall through to the
@@ -296,7 +292,6 @@ class BirdEyePinService:
                 spawn_point="",
                 magnet_name="",
                 is_inside=True,
-                osm_coords=None,
             )
             return
 
@@ -310,7 +305,6 @@ class BirdEyePinService:
             spawn_point=spawn_point,
             magnet_name=name,
             is_inside=True,
-            osm_coords=None,
         )
 
     def _nearest_magnet(
@@ -392,12 +386,13 @@ class BirdEyePinService:
 
     def _handle_outside(self, click_world: Tuple[float, float, float]) -> None:
         # Snap the raw click to the nearest OSM node so the pin always
-        # lands somewhere reachable by the OSM auto-mover. Without this
-        # the user could pin a roof / lawn / waterway and Start navigation
-        # would silently route them to whatever node `nearest_node` picks
-        # at the next step — the flag and the actual destination would
-        # disagree. Snapping mirrors the inside-NavMesh "magnet to nearest
-        # waypoint" behaviour for visual consistency.
+        # lands somewhere reachable. Without this the user could pin a
+        # roof / lawn / waterway and Start navigation would silently
+        # route them to whatever node the composer picks — the flag and
+        # the actual destination would disagree. Snapping mirrors the
+        # inside-NavMesh "magnet to nearest waypoint" behaviour for
+        # visual consistency. Route composition (entrance + polyline)
+        # is deferred to ``RouteComposer`` on the directions request.
         snapped = self._snap_to_osm(click_world)
         if snapped is None:
             self._dispatch_error(
@@ -405,29 +400,6 @@ class BirdEyePinService:
             )
             return
 
-        entrance = self._nearest_entrance(snapped)
-        if entrance is None:
-            self._dispatch_error(
-                "No arena entrance found — OSM bridge unavailable.",
-            )
-            return
-        ent_name, ent_pos = entrance
-
-        osm_coords = self._osm_plan(ent_pos, snapped)
-        if not osm_coords:
-            self._dispatch_error(
-                "That point is too far from the OSM road network — try closer to a road.",
-            )
-            return
-
-        # The pin marker lands on the snapped OSM node. Entrance and
-        # intermediate OSM nodes ride along in ``osm_coords`` so the
-        # overlay can draw the outside leg as a second polyline later —
-        # but we do NOT push the OSM segment to the projector yet. The
-        # pin sheet should show only markers; the dashed route is drawn
-        # only after the user commits to directions (``birdEyeRouteRequest``
-        # carries ``osmCoords`` at that point and the extension pushes
-        # them to the projector).
         self._push_pin_marker_to_projector(snapped)
         self._dispatch_sheet(
             world=snapped,
@@ -435,25 +407,39 @@ class BirdEyePinService:
             spawn_point="",
             magnet_name="",
             is_inside=False,
-            osm_coords=osm_coords,
-            entrance_name=ent_name,
         )
 
     def _snap_to_osm(
         self, click_world: Tuple[float, float, float]
     ) -> Optional[Tuple[float, float, float]]:
-        """Snap a world-space click to the nearest OSM graph node.
+        """Snap a world-space click to the nearest *reachable* OSM graph node.
 
         Returns the node's world position (offset applied) or ``None`` if
         the OSM graph isn't loadable. The node's authored Y is preserved
         so the flag sits on the road plane rather than at the picked
         ground / roof Y, which can be many metres off.
+
+        Snapping is restricted to the graph's *main connected component*
+        — the source OSM data contains small isolated sub-graphs (e.g. a
+        parking-lot loop detached from the main road network) where the
+        literal nearest node looks fine on the map but has no route
+        from anywhere else. Pinning such a node produced broken
+        "Get directions" flows (no route found, player teleported into
+        a disconnected area that was often below terrain). Restricting
+        to the main component mirrors the city-navigate feature's
+        behaviour: clicks in isolated areas quietly snap to the closest
+        reachable road instead of pretending a route is possible.
         """
         graph = self._ensure_osm_graph()
         if graph is None:
             return None
         ox, _, oz = self._get_osm_roads_offset()
-        nid = graph.nearest_node(click_world[0] - ox, click_world[2] - oz)
+        main = getattr(graph, "main_component_id", None)
+        nid = graph.nearest_node(
+            click_world[0] - ox,
+            click_world[2] - oz,
+            component=main,
+        )
         if not nid:
             return None
         coords = graph.node_coords(nid)
@@ -461,28 +447,6 @@ class BirdEyePinService:
             return None
         nx, ny, nz = coords
         return (nx + ox, ny, nz + oz)
-
-    def _nearest_entrance(
-        self, pos: Tuple[float, float, float]
-    ) -> Optional[Tuple[str, Tuple[float, float, float]]]:
-        wps = self._iter_waypoints()
-        best: Optional[Tuple[str, Tuple[float, float, float]]] = None
-        best_d2 = float("inf")
-        for name, wp in wps:
-            if not name.startswith(_ENTRANCE_PREFIX):
-                continue
-            dx = wp[0] - pos[0]
-            dz = wp[2] - pos[2]
-            d2 = dx * dx + dz * dz
-            if d2 < best_d2:
-                best_d2 = d2
-                best = (name, wp)
-        if best is not None and best_d2 > ENTRANCE_SANITY_CM * ENTRANCE_SANITY_CM:
-            # Entrance exists but the click is ridiculously far — still
-            # route via it, the OSM path length check handles absurd
-            # cases by returning an empty path.
-            pass
-        return best
 
     def _ensure_osm_graph(self):
         if self._osm_graph is not None and self._osm_graph.is_loaded:
@@ -524,36 +488,6 @@ class BirdEyePinService:
         self._osm_roads_offset = (0.0, 0.0, 0.0)
         return self._osm_roads_offset
 
-    def _osm_plan(
-        self,
-        start_world: Tuple[float, float, float],
-        end_world: Tuple[float, float, float],
-    ) -> Optional[List[Tuple[float, float, float]]]:
-        graph = self._ensure_osm_graph()
-        if graph is None:
-            return None
-
-        ox, _, oz = self._get_osm_roads_offset()
-        start_id = graph.nearest_node(start_world[0] - ox, start_world[2] - oz)
-        end_id = graph.nearest_node(end_world[0] - ox, end_world[2] - oz)
-        if not start_id or not end_id:
-            return None
-
-        path_ids, dist_cm = graph.shortest_path(start_id, end_id)
-        if not path_ids or dist_cm <= 0.0:
-            return None
-
-        coords = graph.path_to_coords(path_ids)
-        if not coords:
-            return None
-
-        # No tail anchor at the raw click — outside callers snap the click
-        # to the nearest OSM node before getting here, so the last graph
-        # node already coincides with the pin position. (The legacy tail
-        # anchor existed to bridge the 5-20 m gap between an off-road
-        # click and the snapped node.)
-        return [(x + ox, y, z + oz) for (x, y, z) in coords]
-
     # ------------------------------------------------------------------
     # Dispatch
     # ------------------------------------------------------------------
@@ -566,8 +500,6 @@ class BirdEyePinService:
         spawn_point: str,
         magnet_name: str,
         is_inside: bool,
-        osm_coords: Optional[List[Tuple[float, float, float]]],
-        entrance_name: str = "",
     ) -> None:
         try:
             from younite.messaging_core_extension.message_utils import dispatch_to_events2
@@ -580,13 +512,6 @@ class BirdEyePinService:
                 "isInsideNavmesh": bool(is_inside),
                 "worldPos": {"x": float(world[0]), "y": float(world[1]), "z": float(world[2])},
             }
-            if osm_coords:
-                payload["osmCoords"] = [
-                    {"x": float(p[0]), "y": float(p[1]), "z": float(p[2])}
-                    for p in osm_coords
-                ]
-            if entrance_name:
-                payload["entranceName"] = entrance_name
             dispatch_to_events2("birdEyePinSheet", payload)
         except Exception as e:
             print(f"[bird_eye_pin] dispatch sheet failed: {e}")
@@ -600,18 +525,12 @@ class BirdEyePinService:
             pass
 
     # ------------------------------------------------------------------
-    # Projector plumbing (OSM secondary polyline + solo pin marker)
+    # Projector plumbing (pin marker only)
     # ------------------------------------------------------------------
-
-    def _push_osm_segment_to_projector(
-        self, coords: Optional[List[Tuple[float, float, float]]]
-    ) -> None:
-        if not self._route_projector or not coords:
-            return
-        try:
-            self._route_projector.set_osm_segment(coords)
-        except Exception as e:
-            print(f"[bird_eye_pin] push osm segment failed: {e}")
+    #
+    # The outside-NavMesh OSM preview polyline used to live here, but
+    # the RouteComposer now owns route shape end-to-end — the pin
+    # service is reduced to placing / clearing the solo pin marker.
 
     def _push_pin_marker_to_projector(
         self, world: Optional[Tuple[float, float, float]]
@@ -624,11 +543,14 @@ class BirdEyePinService:
             print(f"[bird_eye_pin] push pin marker failed: {e}")
 
     def _clear_projector_pin_state(self) -> None:
-        """Clear both the pin marker and the OSM preview polyline.
+        """Clear the pin marker.
 
-        Called when a new pick arrives (so a re-pin doesn't leak previous
-        state into the overlay) and when the web viewer explicitly
-        dismisses the pin sheet via ``birdEyePinDismiss``.
+        Called when a new pick arrives (so a re-pin doesn't leak
+        previous state into the overlay) and when the web viewer
+        explicitly dismisses the pin sheet via ``birdEyePinDismiss``.
+        Also wipes any lingering OSM preview the composer may have
+        left — cheap safety net so a stale route doesn't outlive the
+        pin sheet.
         """
         if not self._route_projector:
             return

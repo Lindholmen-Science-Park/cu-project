@@ -14,24 +14,25 @@ export type MapMarkerSheetData = {
      */
     isAdHocPin?: boolean;
     worldPos?: { x: number; y: number; z: number };
-    /** False when the pin landed outside the navmesh (OSM-bridge mode). */
+    /**
+     * False when the pin landed outside the navmesh. Only used by the
+     * pin sheet to gate the teleport button — outside pins can still
+     * be navigated to (the Kit-side `RouteComposer` composes a
+     * NavMesh+OSM path), but teleporting would drop the player in
+     * dead geometry with no navmesh to move on.
+     */
     isInsideNavmesh?: boolean;
     /** Internal magnet name (`nav_waypoint_A`, `PlayerSpawnPoint_Foyer`…); empty when no magnet snapped. */
     magnetName?: string;
     /**
-     * OSM polyline from the nearest arena entrance waypoint to the pin.
-     * Present only when `isInsideNavmesh === false`; drives the outside
-     * leg of the multi-segment bird-eye route overlay.
-     */
-    osmCoords?: Array<{ x: number; y: number; z: number }>;
-    /** Name of the arena entrance waypoint the OSM leg connects to. */
-    entranceName?: string;
-    /**
      * Set when the destination is a navmesh POI (e.g. a restroom or quiet
      * zone) that has no `PlayerSpawnPoint_*` companion. The sheet uses
      * `poiTeleport { primPath }` instead of `teleportToSpawnpoint` for the
-     * teleport button — visit logic on Kit derives the snap position from
-     * the prim's xform.
+     * teleport button, and the directions panel swap ships
+     * `startEndpointPath: primPath` so Kit teleports to the prim's xform.
+     * NavMesh+OSM routing to/from the POI is composed server-side by the
+     * `RouteComposer`, so no OSM preview coords need to travel through
+     * the web layer.
      */
     useNavmeshPoiTeleport?: boolean;
 };

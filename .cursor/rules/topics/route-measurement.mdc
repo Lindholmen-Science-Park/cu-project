@@ -11,7 +11,7 @@ Distance and estimated time for navmesh paths: base (no crowd costs) and actual 
 
 **Does not use other extensions.** It only uses the same extension's `scripts/navmesh_shortest_path` (`calculate_path_points`, `path_length_cm`, `estimate_walk_time_seconds`).  
 `calculate_path_points` applies the **NavMesh query + validated XZ straightening** documented in `.cursor/rules/topics/navmesh-path-refinement.mdc`.  
-When results flow through **`NavMeshRouteService._compute_and_optionally_draw`** (drawn routes, including “move to x” with path), the tuple list also gets **`smooth_path_xz`**. `compute_route_measure` itself only calls `calculate_path_points`; any extra smoothing depends on whether the caller merges that path through the route service (same as other active routes).
+When results flow through the unified **`RouteInstance._compute_path`** (drawn routes, including "move to x" with path), the polyline runs through the **`RouteComposer`**, then conditional **`smooth_path_xz`** (single-leg NavMesh-only paths). The route engine prefers `compose_with_measure()` for distance/time on drawn routes; the legacy `compute_route_measure` is now used **only** by `compute_routes_to_exits` for the bulk one-shot exits widget. See `route-composer.mdc` for the unified pipeline.
 
 The **navmesh_route_extension** that hosts it uses **younite.messaging_core_extension** to send measure events to the web (`navmeshRouteMeasure`, `navmeshRoutesToExitsResult`).
 
@@ -120,7 +120,8 @@ Additionally, when a `seat_nav` route is stopped, Kit also calls `stop_route("pl
 
 ## Who uses it
 
-- **NavMeshRouteService** (same extension): calls `compute_route_measure` for "move to x" when route measure is enabled and route_id ≠ `"player"`; calls `compute_routes_to_exits` for the exits widget. Dispatches `navmeshRouteMeasure` and `navmeshRoutesToExitsResult` via messaging. `_RouteInstance` receives separate camera/sound cost callbacks to pass them independently to the measure service.
+- **RouteEngine / RouteInstance** (`route_engine.py`, same extension): drawn routes run `compose_with_measure()` (in `route_composer/measure.py`) when route measurement is enabled and `route_id ≠ "player"`. Per-source crowd / sound deltas are derived by orchestrating up to three composer calls — see `route-composer.mdc`.
+- **NavMeshRouteService** (same extension): calls `compute_routes_to_exits` for the exits widget (still routed through the legacy `compute_route_measure` because the bulk multi-target API hasn't been folded into the composer yet). Dispatches `navmeshRouteMeasure` and `navmeshRoutesToExitsResult` via messaging.
 
 ## Cost category toggles
 

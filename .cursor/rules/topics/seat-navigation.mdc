@@ -539,9 +539,9 @@ Panel "Start navigation"
   ├─ markRouteCalculating('seat_nav')   ← closes ready gate; play FAB stays hidden
   ├─ beginViewTransition (fade)
   └─ sendMessage('seatDirectionsStart', { seatKey, startUseStoredFp, endUseStoredFp })
-          ↓ Kit: feature_commands_service._async_seat_directions_start
-            1. read stored FP pos (BEFORE _async_first_person_enter clears it)
-            2. await _async_first_person_enter("", dispatch_ready=False)
+          ↓ Kit: feature_commands_service/seat_directions.py::SeatDirectionsHandler._run_directions
+            1. read stored FP pos (BEFORE async_first_person_enter clears it)
+            2. await svc.async_first_person_enter("", dispatch_ready=False)
                   ← LOD + navmesh prep; viewTransitionReady DEFERRED
             3. if start_is_seat (swap): _dispatch_seat_teleport(seat_id) + 3-frame wait
                   (lets seatTeleport's auto-unhighlight finish before re-highlight)
@@ -549,9 +549,9 @@ Panel "Start navigation"
             5. waypoint_router.plan_route(fp_ref, seat_ref, section)  (reversed if swap)
             6. dispatch_to_events2('navmeshRouteCalculate', { routeId: 'seat_nav', viaPoints })
             7. dispatch_to_events2('seatDirectionsResolved', { kind: 'seat', seatKey, endPos })
-            8. await _await_navmesh_route_settled('seat_nav')
+            8. await svc.await_navmesh_route_settled('seat_nav')
                   ← holds the black overlay until waypoints exist (or fail)
-            9. _dispatch_view_transition_ready('firstPerson', True)  ← fade-in
+            9. svc.dispatch_view_transition_ready('firstPerson', True)  ← fade-in
           ↓ web: seatDirectionsResolved fills lastSeatPositionRef
           ↓ web: navmeshRouteReady opens the gate → seat panel hides → overlay + play FAB show
 ```
@@ -585,16 +585,16 @@ When `fromSeat` is true (swap mode) the player teleports *to* the seat as the ro
    - Inside the updater: branch on `fromSeat` — if true call `schedulePoiArrival(s, t('search.directionsCurrentPosition'))` (POI-style overlay reading "Arrived at Current position"); if false call `scheduleSeatArrivalCelebration(s)` (full-screen seat celebration)
    - The dynamic in-flight pill label is supplied by `seatRouteDisplayLabel` (set to `"Current position"` for swap, `null` otherwise so it falls back to the formatted seat label)
 
-2. **`seatTeleport` auto-unhighlight workaround** (`feature_commands_service._async_seat_directions_start`):
+2. **`seatTeleport` auto-unhighlight workaround** (`SeatDirectionsHandler._run_directions`):
    - The `seatTeleport` handler in `navmesh_route_extension/extension.py` unhighlights the seat after every teleport (correct UX for "I arrived at my seat" — wrong for swap where the seat is the *origin*)
-   - The directions service waits **3 frames** after `_dispatch_seat_teleport` so the async unhighlight completes, then re-applies `seat_highlight.highlight_seat(seat_id)` so the seat stays green throughout the seat_nav route
+   - The directions handler waits **3 frames** after `_dispatch_seat_teleport` so the async unhighlight completes, then re-applies `seat_highlight.highlight_seat(seat_id)` so the seat stays green throughout the seat_nav route
 
 ### Seat highlight LOD timing
 
 The bird-eye light LOD (`scandinavium_lod_light_overrides.usda`) deactivates `/World/Skandinavium/seats_instanced/SeatInstancer`. Writing `protoIndices` overrides on an inactive prim has no visible effect, so:
 
 - **`extension.py` `_on_bird_eye_route_request`** must NOT call `highlight_seat` for the bird-eye preview path (the seat won't render anyway in light LOD). It used to; now it doesn't.
-- **`feature_commands_service._async_seat_directions_start`** calls `highlight_seat(seat_id)` only AFTER `await self._async_first_person_enter("")`, so the highlight lands on the active full-LOD `SeatInstancer`.
+- **`SeatDirectionsHandler._run_directions`** calls `highlight_seat(seat_id)` only AFTER `await svc.async_first_person_enter("")`, so the highlight lands on the active full-LOD `SeatInstancer`.
 
 **Wheelchair seats are a known limitation**: they live under `/World/WheelchairSpots` (separate Xform prims, not the PointInstancer), so `seat_highlight.py` doesn't currently highlight them. Acceptable for now since wheelchair seats are visually marked anyway.
 
@@ -629,8 +629,8 @@ The Skandinavium LOD-swap dance in `NavMeshBakeOrchestrator._ensure_full_lod_for
 | `hooks/navigationHandlers/usePoiNavigation.ts` | `adoptPoiRouteTarget` paired setter (state + ref) |
 | `hooks/eventHandlers/seatHandlers.ts` | `seatTeleportFromBirdEyeCheckResult` handler (RPC response); `seatTeleportResult` reads `seatRouteFromSeatRef` to skip the "arrived at seat" celebration during the swap "hop" |
 | `hooks/eventHandlers/navigationHandlers.ts` | Arrival branching on `fromSeat` (POI-style swap arrival vs full seat celebration) |
-| `feature_commands_service.py:_async_seat_directions_start` (Kit) | Orchestrates: read stored FP → enter FP+LOD → swap teleport + 3-frame wait → re-highlight → waypoint plan → `navmeshRouteCalculate` + `seatDirectionsResolved` |
-| `feature_commands_service.py:_on_seat_teleport_from_bird_eye_check` (Kit) | Synchronous preflight handler |
+| `feature_commands_service/seat_directions.py:SeatDirectionsHandler._run_directions` (Kit) | Orchestrates: read stored FP → enter FP+LOD → swap teleport + 3-frame wait → re-highlight → waypoint plan → `navmeshRouteCalculate` + `seatDirectionsResolved` |
+| `feature_commands_service/seat_directions.py:SeatDirectionsHandler.on_teleport_from_bird_eye_check` (Kit) | Synchronous preflight handler |
 
 ## POI arrival race condition (restroom / quiet zone)
 

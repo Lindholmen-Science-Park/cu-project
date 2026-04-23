@@ -1,0 +1,752 @@
+"""
+:class:`RouteComposer` — unified A → B walkable path planning.
+
+Given two world positions, compose a walkable route that can span
+multiple NavMesh "islands" (independent walkable regions, e.g.
+Scandinavium, Art Museum) and the OSM city graph between/around them.
+Returns a single flat polyline + per-segment speed multipliers suitable
+for the PointClickAutoMover, plus structured leg metadata for overlays.
+
+Handles five cases:
+
+    * same-island NavMesh → NavMesh
+    * NavMesh → OSM            (inside start, outside end)
+    * OSM → NavMesh            (outside start, inside end)
+    * cross-island NavMesh → NavMesh   (via OSM bridge)
+    * OSM → OSM                (both endpoints outside any island)
+
+Single pathfinder for all routes:
+
+    * The ``RouteEngine`` always calls ``compose()`` regardless of route
+      type — point-and-click ``player`` routes, ``seat_nav``,
+      ``find_toilets``, ``poi_nav``, etc. The composer accepts cost
+      dicts (``camera_area_costs`` / ``sound_area_costs``), explicit
+      ``via_points`` (for corridor-routed POI / seat flows) and an
+      ``is_stale`` cancellation callback (for thread-cancelable player
+      compute). All previous engine branches collapse to a single
+      ``composer.compose(...)`` call.
+
+Helpers live in sibling modules:
+
+    * ``geometry`` — pure polyline / sampling helpers
+    * ``types`` — data classes + tunables
+    * ``osm`` — OSM graph + offset wrapper, OSM leg planner
+    * ``measure`` — base / actual / crowd-delta / sound-delta breakdown
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
+
+from .geometry import (
+    dedupe_close,
+    is_segment_on_navmesh,
+    trim_leading_backtrack,
+    trim_trailing_backtrack,
+    xz_dist2,
+)
+from .osm import OsmLegPlanner
+from .types import (
+    DEFAULT_ISLAND,
+    ENTRANCE_PREFIX,
+    NAVMESH_SEGMENT_SPEED,
+    NAVMESH_TOLERANCE_CM,
+    OSM_SEGMENT_SPEED,
+    ComposedLeg,
+    ComposedRoute,
+    Vec3,
+)
+
+
+@dataclass
+class _ComposeContext:
+    """Per-call options bundle threaded through the case handlers.
+
+    Created at the top of :meth:`RouteComposer.compose` so a single
+    compose call's options propagate cleanly to every leg helper
+    without polluting the public method signature with five kwargs
+    each. Stays per-call (never stored on the composer) so concurrent
+    composes from different threads/routes do not stomp on each
+    other's state.
+    """
+
+    camera_area_costs: Optional[Dict[str, float]] = None
+    sound_area_costs: Optional[Dict[str, float]] = None
+    via_points: Optional[List[Vec3]] = None
+    enable_corridor_routing: bool = False
+    apply_navmesh_validated_straighten: bool = True
+    is_stale: Optional[Callable[[], bool]] = None
+    debug_log: bool = False
+
+    @property
+    def merged_costs(self) -> Optional[Dict[str, float]]:
+        """Camera + sound costs combined into one dict, or ``None``.
+
+        ``calculate_path_points`` accepts a single ``camera_area_costs``
+        kwarg; sound and crowd costs both end up in the same area-cost
+        dictionary. Returning ``None`` (rather than an empty dict)
+        lets the underlying call skip the cost-table build entirely.
+        """
+        if not self.camera_area_costs and not self.sound_area_costs:
+            return None
+        merged: Dict[str, float] = {}
+        if self.camera_area_costs:
+            merged.update(self.camera_area_costs)
+        if self.sound_area_costs:
+            merged.update(self.sound_area_costs)
+        return merged or None
+
+    def stale(self) -> bool:
+        if self.is_stale is None:
+            return False
+        try:
+            return bool(self.is_stale())
+        except Exception:
+            return False
+
+
+class RouteComposer:
+    """Plan a walkable route between any two world positions.
+
+    ``mode_cache`` is the NavMeshModeCache — passed so the composer
+    queries the currently-active mode's mesh (walking vs wheelchair).
+    Falls back to ``omni.anim.navigation.core.get_navmesh()`` when the
+    cache is not attached.
+    """
+
+    # OSM entry-probe offset: when picking the OSM node to start the
+    # path from, we probe a point this far (cm) forward of the bridge
+    # toward the destination. `nearest_node` is pure Euclidean, so the
+    # naive call at the bridge often snaps to a node slightly behind
+    # the bridge relative to the pin — Dijkstra then has to retreat
+    # one segment before turning forward, which shows as a 180° hook.
+    _OSM_ENTRY_FORWARD_BIAS_CM = 500.0
+
+    def __init__(self, *, mode_cache=None):
+        self._mode_cache = mode_cache
+        self._osm = OsmLegPlanner(forward_bias_cm=self._OSM_ENTRY_FORWARD_BIAS_CM)
+
+    # ────────────────────────────────────────────────────────────
+    # Public API
+    # ────────────────────────────────────────────────────────────
+
+    def compose(
+        self,
+        start_world: Sequence[float],
+        end_world: Sequence[float],
+        *,
+        camera_area_costs: Optional[Dict[str, float]] = None,
+        sound_area_costs: Optional[Dict[str, float]] = None,
+        via_points: Optional[Sequence[Sequence[float]]] = None,
+        enable_corridor_routing: bool = False,
+        apply_navmesh_validated_straighten: bool = True,
+        is_stale: Optional[Callable[[], bool]] = None,
+        debug_log: bool = False,
+    ) -> Optional[ComposedRoute]:
+        """Plan a walkable route from ``start_world`` to ``end_world``.
+
+        All extra kwargs are optional and default to "no costs / no
+        via-points / no cancellation" so legacy callers (
+        ``composer.compose(start, end)``) continue to work unchanged.
+
+        Args:
+            camera_area_costs / sound_area_costs: NavMesh area cost
+                overrides — passed through to ``calculate_path_points``
+                via the merged ``camera_area_costs`` kwarg. Used by
+                ``seat_nav`` / ``find_toilets`` / ``quiet_zone_nav`` so
+                paths route around crowded camera areas and noisy
+                quiet-zone areas.
+            via_points: Explicit corridor via-points to walk through
+                (start → via[0] → via[1] → … → end). Used when the
+                caller has pre-computed a section-aware route (e.g.
+                ``feature_commands_service`` for bird-eye seat
+                directions or POI search).
+            enable_corridor_routing: When True (and ``via_points`` is
+                not supplied) and the route is intra-island, the
+                composer asks ``waypoint_router.plan_route_to_position``
+                for corridor via-points so the path follows the
+                hand-placed entrance + ring waypoints instead of
+                cutting across the bowl. Used by bird-eye / poi_nav
+                routes; left False for player point-and-click so a
+                click on the floor produces a direct path.
+            apply_navmesh_validated_straighten: If False, skip the
+                expensive O(n²) sub-query straightener — used for
+                multi-segment via-point legs to keep latency bounded.
+                Defaults to True (single-leg quality).
+            is_stale: Callback invoked before each native NavMesh
+                query. If it returns True the compose aborts and
+                returns ``None``. Used by the player-route threading
+                wrapper so a superseded click cancels mid-compose.
+            debug_log: When True, route the composer's diagnostic
+                ``[composer_dbg]`` prints. Off by default to keep
+                periodic recalc logs quiet.
+        """
+        ctx = _ComposeContext(
+            camera_area_costs=dict(camera_area_costs) if camera_area_costs else None,
+            sound_area_costs=dict(sound_area_costs) if sound_area_costs else None,
+            via_points=(
+                [(float(p[0]), float(p[1]), float(p[2])) for p in via_points]
+                if via_points
+                else None
+            ),
+            enable_corridor_routing=bool(enable_corridor_routing),
+            apply_navmesh_validated_straighten=bool(apply_navmesh_validated_straighten),
+            is_stale=is_stale,
+            debug_log=bool(debug_log),
+        )
+
+        start = (
+            float(start_world[0]),
+            float(start_world[1]),
+            float(start_world[2]),
+        )
+        end = (
+            float(end_world[0]),
+            float(end_world[1]),
+            float(end_world[2]),
+        )
+
+        if ctx.stale():
+            return None
+
+        start_island = self._identify_island(start)
+        end_island = self._identify_island(end)
+
+        if ctx.debug_log:
+            print(
+                f"[composer_dbg] compose: start={start} island={start_island} "
+                f"end={end} island={end_island}"
+            )
+
+        if ctx.stale():
+            return None
+
+        if start_island and end_island:
+            if start_island == end_island:
+                r = self._same_navmesh(start, end, start_island, ctx)
+            else:
+                r = self._cross_navmesh(start, end, start_island, end_island, ctx)
+        elif start_island and not end_island:
+            r = self._navmesh_to_osm(start, end, start_island, ctx)
+        elif (not start_island) and end_island:
+            r = self._osm_to_navmesh(start, end, end_island, ctx)
+        else:
+            r = self._osm_to_osm(start, end, ctx)
+
+        if ctx.debug_log:
+            if r is None:
+                print("[composer_dbg] compose returned None")
+            else:
+                print(
+                    f"[composer_dbg] compose result: legs={len(r.legs)} "
+                    f"polyline={len(r.polyline)} "
+                    f"nm_pts={len(r.navmesh_points)} osm_pts={len(r.osm_points)}"
+                )
+        return r
+
+    # ────────────────────────────────────────────────────────────
+    # Island identification
+    # ────────────────────────────────────────────────────────────
+
+    def _identify_island(self, pos: Vec3) -> Optional[str]:
+        """Return the island name a position belongs to, or ``None`` if OSM.
+
+        Uses the nearest entrance waypoint to resolve the island once
+        ``_is_on_navmesh`` confirms the point is walkable. Falls back
+        to ``DEFAULT_ISLAND`` if entrances exist but are unnamed.
+        """
+        if not self._is_on_navmesh(pos):
+            return None
+        nearest = self._nearest_entrance(pos, island=None)
+        if nearest is None:
+            return DEFAULT_ISLAND
+        island, _, _ = nearest
+        return island
+
+    def _is_on_navmesh(self, pos: Vec3) -> bool:
+        navmesh = self._active_navmesh()
+        if navmesh is None:
+            # No mesh → treat everything as OSM so the composer falls
+            # through to the OSM → OSM handler instead of silently
+            # dropping the request.
+            return False
+        try:
+            import carb
+
+            target = carb.Float3(pos[0], pos[1], pos[2])
+            result = navmesh.query_closest_point(target=target)
+            if result is None:
+                return False
+            cp, _ = result
+            dx = float(cp.x) - pos[0]
+            dz = float(cp.z) - pos[2]
+            d2 = dx * dx + dz * dz
+            return d2 <= (NAVMESH_TOLERANCE_CM * NAVMESH_TOLERANCE_CM)
+        except Exception:
+            return False
+
+    def _active_navmesh(self):
+        """Return the best NavMesh handle available (cache preferred)."""
+        if self._mode_cache is not None:
+            try:
+                nm = self._mode_cache.get_active_navmesh()
+                if nm is not None:
+                    return nm
+            except Exception:
+                pass
+        try:
+            import omni.anim.navigation.core as nav_mod
+
+            inav = nav_mod.acquire_interface()
+            return inav.get_navmesh() if inav else None
+        except Exception:
+            return None
+
+    # ────────────────────────────────────────────────────────────
+    # Entrance scanning
+    # ────────────────────────────────────────────────────────────
+
+    def _scan_entrances(self) -> List[Tuple[str, str, Vec3]]:
+        """Return ``[(island, name, pos), ...]`` for every entrance.
+
+        Entrance naming:
+            * ``nav_waypoint_entrance_<island>_<idx>`` — modern form
+            * ``nav_waypoint_entrance_<idx>`` — legacy, maps to
+              ``DEFAULT_ISLAND`` so Scandinavium keeps working without
+              renaming a single prim.
+        """
+        try:
+            import omni.usd
+
+            from ..waypoint_router import _scan_waypoints
+
+            stage = omni.usd.get_context().get_stage()
+            if stage is None:
+                return []
+            wps = _scan_waypoints(stage)
+        except Exception:
+            return []
+
+        out: List[Tuple[str, str, Vec3]] = []
+        for name, pos in wps:
+            if not name.startswith(ENTRANCE_PREFIX):
+                continue
+            rest = name[len(ENTRANCE_PREFIX):]
+            parts = rest.rsplit("_", 1)
+            if len(parts) == 2 and parts[0] and parts[1].isdigit():
+                island = parts[0]
+            else:
+                island = DEFAULT_ISLAND
+            out.append((island, name, pos))
+        return out
+
+    def _nearest_entrance(
+        self, pos: Vec3, *, island: Optional[str],
+    ) -> Optional[Tuple[str, str, Vec3]]:
+        best: Optional[Tuple[str, str, Vec3]] = None
+        best_d2 = float("inf")
+        for item_island, name, epos in self._scan_entrances():
+            if island is not None and item_island != island:
+                continue
+            d2 = xz_dist2(epos, pos)
+            if d2 < best_d2:
+                best_d2 = d2
+                best = (item_island, name, epos)
+        return best
+
+    # ────────────────────────────────────────────────────────────
+    # NavMesh ↔ OSM bridge selection
+    # ────────────────────────────────────────────────────────────
+
+    def _nearest_navmesh_point(self, pos: Vec3) -> Optional[Vec3]:
+        """Query the NavMesh for the closest walkable surface point to ``pos``.
+
+        Used as the bridge between NavMesh and OSM legs: for an
+        outside-the-building pin, this naturally snaps to wherever the
+        NavMesh reaches out to (a door opening, a side path, etc.),
+        which is always a better handover point than a predefined
+        entrance waypoint that might sit on the wrong side of the
+        arena shell.
+
+        Returns ``None`` if no NavMesh is loaded or the query fails;
+        callers then fall back to :meth:`_nearest_entrance`.
+        """
+        navmesh = self._active_navmesh()
+        if navmesh is None:
+            return None
+        try:
+            import carb
+
+            target = carb.Float3(pos[0], pos[1], pos[2])
+            result = navmesh.query_closest_point(target=target)
+            if result is None:
+                return None
+            cp, _ = result
+            return (float(cp.x), float(cp.y), float(cp.z))
+        except Exception:
+            return None
+
+    def _candidate_bridges(
+        self, outside_pos: Vec3, *, island: str,
+    ) -> List[Tuple[str, Vec3]]:
+        """Bridge candidates (best-first) for NavMesh↔OSM handover.
+
+        Order:
+            1. Every ``nav_waypoint_entrance_*`` for ``island``, sorted
+               by proximity to ``outside_pos``. Hand-placed at real door
+               openings — virtually always produce a corridor-respecting
+               NavMesh leg.
+            2. Nearest NavMesh surface point to ``outside_pos`` — fallback
+               for islands without entrance waypoints. Validated against
+               :meth:`_identify_island` to reject snaps onto a foreign
+               island.
+        """
+        cands: List[Tuple[str, Vec3]] = []
+
+        entrances: List[Tuple[float, str, Vec3]] = []
+        for item_island, name, epos in self._scan_entrances():
+            if item_island != island:
+                continue
+            d2 = xz_dist2(epos, outside_pos)
+            entrances.append((d2, name, epos))
+        entrances.sort(key=lambda t: t[0])
+        for _, name, epos in entrances:
+            cands.append((f"entrance:{name}", epos))
+
+        nm_pt = self._nearest_navmesh_point(outside_pos)
+        if nm_pt is not None:
+            pt_island = self._identify_island(nm_pt)
+            if pt_island == island or pt_island is None:
+                cands.append(("nm_closest", nm_pt))
+
+        return cands
+
+    # ────────────────────────────────────────────────────────────
+    # NavMesh leg
+    # ────────────────────────────────────────────────────────────
+
+    def _navmesh_leg(
+        self, start: Vec3, end: Vec3, ctx: _ComposeContext,
+    ) -> Optional[List[Vec3]]:
+        """Compute a NavMesh polyline between two world positions.
+
+        Threads ``ctx.merged_costs`` (camera + sound area cost dict)
+        and ``ctx.is_stale`` into the underlying ``calculate_path_points``
+        so the composer respects the same crowd / sound costs the
+        legacy ``compute_route_measure`` flow used.
+        """
+        if ctx.stale():
+            return None
+
+        try:
+            from ....scripts.navmesh_shortest_path import calculate_path_points
+        except Exception as exc:
+            print(f"[route_composer] navmesh import failed: {exc}")
+            return None
+
+        override = None
+        if self._mode_cache is not None:
+            try:
+                override = self._mode_cache.get_active_navmesh()
+            except Exception:
+                override = None
+
+        try:
+            success, pts, _err = calculate_path_points(
+                list(start),
+                list(end),
+                start_use_ground=False,
+                camera_area_costs=ctx.merged_costs,
+                apply_navmesh_validated_straighten=ctx.apply_navmesh_validated_straighten,
+                is_stale=ctx.is_stale,
+                navmesh_override=override,
+            )
+        except Exception:
+            return None
+
+        if not success or not pts:
+            return None
+
+        poly = [(float(p[0]), float(p[1]), float(p[2])) for p in pts]
+
+        # Off-navmesh straight-line guard. The native pathfinder will
+        # silently return a 2-point fallback polyline ``[start, end]``
+        # when the endpoints fall on disconnected navmesh components.
+        # Visually this shows up as a path that pierces straight through
+        # walls to reach a bridge point on the other side. We sample the
+        # segment and call ``query_closest_point`` on each sample: a real
+        # walkable straight line stays within tolerance of the navmesh
+        # the whole way; a fallback through walls measurably leaves it.
+        if len(poly) == 2:
+            try:
+                navmesh_for_validate = override
+                if navmesh_for_validate is None:
+                    import omni.anim.navigation.core as nav_mod
+
+                    inav = nav_mod.acquire_interface()
+                    navmesh_for_validate = inav.get_navmesh() if inav else None
+                if navmesh_for_validate is not None and not is_segment_on_navmesh(
+                    navmesh_for_validate, poly[0], poly[1],
+                ):
+                    return None
+            except Exception:
+                # Validation must never break the happy path; on
+                # failure assume the path is OK and continue.
+                pass
+
+        return poly
+
+    # ────────────────────────────────────────────────────────────
+    # Case handlers — one per start/end terrain combination
+    # ────────────────────────────────────────────────────────────
+
+    def _same_navmesh(
+        self, start: Vec3, end: Vec3, island: str, ctx: _ComposeContext,
+    ) -> Optional[ComposedRoute]:
+        """Plan an intra-island NavMesh route.
+
+        Via-point precedence:
+            1. Caller-supplied ``ctx.via_points`` (e.g. POI search,
+               bird-eye seat directions) take priority.
+            2. When ``ctx.enable_corridor_routing`` is True, the
+               corridor waypoint router
+               (``waypoint_router.plan_route_to_position``) supplies
+               via-points so the path follows the hand-placed
+               entrance + ring waypoints. Bird-eye / ``poi_nav``
+               flows opt in here so a within-arena pin doesn't cut
+               across the bowl.
+            3. Otherwise (player point-and-click, default route) the
+               composer runs a single-leg validated pathfinder
+               directly between ``start`` and ``end``.
+        """
+        via: Optional[List[Vec3]] = None
+        if ctx.via_points:
+            via = ctx.via_points
+        elif ctx.enable_corridor_routing:
+            auto = self._plan_intra_island_via(start, end)
+            via = auto if auto else None
+
+        if via:
+            return self._build_multi_segment_navmesh_route(
+                start, end, island, via, ctx,
+            )
+
+        pts = self._navmesh_leg(start, end, ctx)
+        if pts is None:
+            return None
+        legs = [ComposedLeg("navmesh", island, pts)]
+        return self._finalize(legs, island, island)
+
+    def _plan_intra_island_via(
+        self, start: Vec3, end: Vec3,
+    ) -> List[Vec3]:
+        """Waypoint-router via-points for an intra-island route, or ``[]``."""
+        try:
+            from ..waypoint_router import plan_route_to_position
+        except Exception:
+            return []
+        try:
+            via = plan_route_to_position(
+                (float(start[0]), float(start[1]), float(start[2])),
+                (float(end[0]), float(end[1]), float(end[2])),
+            )
+        except Exception:
+            return []
+        return [(float(p[0]), float(p[1]), float(p[2])) for p in (via or [])]
+
+    def _build_multi_segment_navmesh_route(
+        self,
+        start: Vec3,
+        end: Vec3,
+        island: str,
+        via: List[Vec3],
+        ctx: _ComposeContext,
+    ) -> Optional[ComposedRoute]:
+        """Walk ``start → via[0] → via[1] → … → end`` via NavMesh legs.
+
+        Each leg is individually pathfound by :meth:`_navmesh_leg` so
+        crowd / sound costs apply per-segment. Multi-segment routes
+        skip the expensive O(n²) validated straightener (the per-leg
+        result is already corridor-bounded) — caller intent matches
+        the old ``_compute_multi_segment`` behaviour.
+        """
+        # Multi-segment legs always use raw native straightening to
+        # match the legacy `_compute_multi_segment` performance.
+        # Override the ctx for these inner calls without mutating the
+        # outer ctx (other code paths still want validated straight).
+        seg_ctx = _ComposeContext(
+            camera_area_costs=ctx.camera_area_costs,
+            sound_area_costs=ctx.sound_area_costs,
+            via_points=None,
+            apply_navmesh_validated_straighten=False,
+            is_stale=ctx.is_stale,
+            debug_log=ctx.debug_log,
+        )
+
+        anchors: List[Vec3] = [start] + list(via) + [end]
+        leg_points: List[List[Vec3]] = []
+        for i in range(len(anchors) - 1):
+            seg = self._navmesh_leg(anchors[i], anchors[i + 1], seg_ctx)
+            if seg is None:
+                # Fallback: try the raw single-leg pathfinder so the
+                # caller still gets *something* rather than ``None``
+                # (the user asked for a route, a possibly-imperfect
+                # path is better than no path).
+                pts = self._navmesh_leg(start, end, ctx)
+                if pts is None:
+                    return None
+                return self._finalize(
+                    [ComposedLeg("navmesh", island, pts)], island, island,
+                )
+            leg_points.append(seg)
+
+        legs = [ComposedLeg("navmesh", island, pts) for pts in leg_points]
+        return self._finalize(legs, island, island)
+
+    def _navmesh_to_osm(
+        self, start: Vec3, end: Vec3, start_island: str, ctx: _ComposeContext,
+    ) -> Optional[ComposedRoute]:
+        for label, bridge in self._candidate_bridges(end, island=start_island):
+            nm = self._navmesh_leg(start, bridge, ctx)
+            if nm is None:
+                continue
+            osm = self._osm.plan(bridge, end, ctx.is_stale)
+            if osm is None:
+                continue
+
+            # Trim the OSM hook: `nearest_node(bridge)` can sit slightly
+            # behind the bridge; Dijkstra starts by retreating before
+            # turning toward `end`. Stitch: bridge (handover) → OSM
+            # nodes → exact pin. ``_finalize`` drops the bridge vertex
+            # as the shared leg boundary.
+            osm_trimmed = trim_leading_backtrack(osm, end)
+            osm_stitched = dedupe_close([bridge] + osm_trimmed + [end])
+            legs = [
+                ComposedLeg("navmesh", start_island, nm),
+                ComposedLeg("osm", None, osm_stitched),
+            ]
+            return self._finalize(legs, start_island, None)
+
+        return None
+
+    def _osm_to_navmesh(
+        self, start: Vec3, end: Vec3, end_island: str, ctx: _ComposeContext,
+    ) -> Optional[ComposedRoute]:
+        for label, bridge in self._candidate_bridges(start, island=end_island):
+            nm = self._navmesh_leg(bridge, end, ctx)
+            if nm is None:
+                continue
+            osm = self._osm.plan(start, bridge, ctx.is_stale)
+            if osm is None:
+                continue
+
+            osm_trimmed = trim_trailing_backtrack(osm, bridge)
+            osm_stitched = dedupe_close([start] + osm_trimmed + [bridge])
+            legs = [
+                ComposedLeg("osm", None, osm_stitched),
+                ComposedLeg("navmesh", end_island, nm),
+            ]
+            return self._finalize(legs, None, end_island)
+
+        return None
+
+    def _cross_navmesh(
+        self,
+        start: Vec3,
+        end: Vec3,
+        start_island: str,
+        end_island: str,
+        ctx: _ComposeContext,
+    ) -> Optional[ComposedRoute]:
+        # Cross-island still needs an OSM connector on each side; we
+        # stick with entrance waypoints because `query_closest_point`
+        # on a multi-island mesh could snap onto the wrong island.
+        start_ent = self._nearest_entrance(start, island=start_island)
+        end_ent = self._nearest_entrance(end, island=end_island)
+        if start_ent is None or end_ent is None:
+            return None
+        _, _, se_pos = start_ent
+        _, _, ee_pos = end_ent
+        nm_start = self._navmesh_leg(start, se_pos, ctx)
+        osm_mid = self._osm.plan(se_pos, ee_pos, ctx.is_stale)
+        nm_end = self._navmesh_leg(ee_pos, end, ctx)
+        if nm_start is None or osm_mid is None or nm_end is None:
+            return None
+        legs = [
+            ComposedLeg("navmesh", start_island, nm_start),
+            ComposedLeg("osm", None, osm_mid),
+            ComposedLeg("navmesh", end_island, nm_end),
+        ]
+        return self._finalize(legs, start_island, end_island)
+
+    def _osm_to_osm(
+        self, start: Vec3, end: Vec3, ctx: _ComposeContext,
+    ) -> Optional[ComposedRoute]:
+        osm = self._osm.plan(start, end, ctx.is_stale)
+        if osm is None:
+            return None
+        # Pad the polyline with the exact player-start and pin-end
+        # positions so the first/last auto-mover waypoint is at the
+        # user's feet / chosen destination rather than on the nearest
+        # OSM node.
+        osm_stitched = dedupe_close([start] + osm + [end])
+        return self._finalize(
+            [ComposedLeg("osm", None, osm_stitched)], None, None,
+        )
+
+    # ────────────────────────────────────────────────────────────
+    # Leg stitching / finalization
+    # ────────────────────────────────────────────────────────────
+
+    def _finalize(
+        self,
+        legs: List[ComposedLeg],
+        start_island: Optional[str],
+        end_island: Optional[str],
+    ) -> ComposedRoute:
+        polyline: List[Vec3] = []
+        speeds: List[float] = []
+        for i, leg in enumerate(legs):
+            pts = leg.points
+            if not pts:
+                continue
+            if i == 0:
+                polyline.extend(pts)
+            else:
+                # Drop the shared boundary vertex between legs.
+                polyline.extend(pts[1:])
+            seg_count = max(0, len(pts) - 1)
+            speed = (
+                OSM_SEGMENT_SPEED
+                if leg.kind == "osm"
+                else NAVMESH_SEGMENT_SPEED
+            )
+            speeds.extend([speed] * seg_count)
+
+        # Handover speed: the cross-kind segment inherits the *outgoing*
+        # leg's speed (set by the extend loop above). An earlier version
+        # retuned it down to NAVMESH_SEGMENT_SPEED "so the transition
+        # feels continuous", but the bridge→first-OSM-node segment is
+        # often 5-15 m long; walking it at 1× while every adjacent OSM
+        # segment zipped by at 5× read as a hard stop. Leaving the
+        # handover alone gives:
+        #   navmesh → osm: bridge→O1 at OSM speed (matches OSM ahead)
+        #   osm → navmesh: bridge→N1 at NavMesh speed (matches indoors)
+        # — each transition inherits the speed of the terrain the
+        # player is about to enter, which is what the user expects.
+
+        # Defensive: if lengths desync (empty legs, one-point legs),
+        # drop the speed table — the auto-mover then defaults to 1.0.
+        if len(speeds) != max(0, len(polyline) - 1):
+            speeds = []
+
+        return ComposedRoute(
+            legs=legs,
+            polyline=polyline,
+            segment_speeds=speeds,
+            start_island=start_island,
+            end_island=end_island,
+        )
+
+
+__all__ = ["RouteComposer"]

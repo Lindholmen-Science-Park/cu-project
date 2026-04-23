@@ -28,6 +28,13 @@ class NavigationState:
     # Optional costs
     camera_area_costs: Optional[Dict[str, float]] = None
 
+    # When True, the navmesh_route extension routes via the
+    # ``RouteComposer`` (NavMesh ↔ OSM bridges) instead of raw NavMesh
+    # only. Used by the bird-eye directions panel (``poi_nav``) so the
+    # same orchestrator-driven pipeline as seat_nav / find-toilets
+    # handles cross-island navigation.
+    use_composer: bool = False
+
     # Diagnostics
     last_updated_ms: int = field(default_factory=lambda: int(time.time() * 1000))
 
@@ -133,6 +140,11 @@ class NavigationOrchestratorService:
                 if s.route_id != "player":
                     old_route_id = s.route_id
                     s.route_id = "player"
+                    # Point-click player hops always use raw NavMesh —
+                    # the composer flag belongs to the previous user
+                    # route (poi_nav etc.) and would force a useless
+                    # OSM compose for an in-Scandinavium ground click.
+                    s.use_composer = False
                     try:
                         if self_ref._auto_mover and hasattr(self_ref._auto_mover, "on_navigation_state"):
                             self_ref._auto_mover.on_navigation_state({"routeId": "player"})
@@ -194,7 +206,20 @@ class NavigationOrchestratorService:
                     pass
                 if payload.get("faceDirection") and payload.get("success"):
                     try:
-                        self._face_route_direction(payload)
+                        # When auto-move is already active, the per-frame
+                        # face-turn animation fights ``PointClickAutoMover``
+                        # for the camera's yaw — they both subscribe to
+                        # ``GLOBAL_EVENT_UPDATE`` and write ``RotateXYZ[1]``
+                        # each tick, so whichever observer is registered
+                        # last wins. That intermittently leaves the camera
+                        # locked on the face-turn's fixed snapshot target
+                        # (captured from ``polyline[0] → look-ahead`` at
+                        # dispatch time) while the character starts walking
+                        # off along a different bearing. Snap instantly in
+                        # that case and let the auto-mover's smoothed
+                        # look-ahead take over from frame one.
+                        snap_instant = bool(self._state.auto_move)
+                        self._face_route_direction(payload, snap_instant=snap_instant)
                     except Exception:
                         pass
 
@@ -280,6 +305,9 @@ class NavigationOrchestratorService:
             if "cameraAreaCosts" in payload and isinstance(payload.get("cameraAreaCosts"), dict):
                 s.camera_area_costs = dict(payload.get("cameraAreaCosts") or {})
 
+            if "useComposer" in payload:
+                s.use_composer = bool(payload.get("useComposer"))
+
             # Enforce: player autoMove is only meaningful in pointClick mode.
             if s.movement_mode != "pointClick":
                 s.auto_move = False
@@ -354,6 +382,9 @@ class NavigationOrchestratorService:
 
             if isinstance(self._state.camera_area_costs, dict):
                 payload["cameraAreaCosts"] = dict(self._state.camera_area_costs)
+
+            if self._state.use_composer:
+                payload["useComposer"] = True
 
             dispatch_to_events2("navmeshRouteCalculate", payload)
         except Exception:
@@ -432,8 +463,17 @@ class NavigationOrchestratorService:
         except Exception:
             pass
 
-    def _face_route_direction(self, payload: Dict[str, Any]) -> None:
-        """Smoothly rotate the camera to face the direction of a newly calculated route."""
+    def _face_route_direction(self, payload: Dict[str, Any], *, snap_instant: bool = False) -> None:
+        """Rotate the camera to face the direction of a newly calculated route.
+
+        When ``snap_instant`` is True we bypass the animated per-frame
+        turn (see ``_start_face_turn`` / ``_on_face_turn_update``) and
+        write the target yaw in one shot. This is used on resume-style
+        dispatches where the point-click auto-mover is already active
+        and will take over per-frame rotation via its look-ahead smoother
+        — the animated face-turn would otherwise fight it and leave the
+        camera locked on a stale target for the first frames of the walk.
+        """
         points = payload.get("points")
         if not isinstance(points, list) or len(points) < 2:
             return
@@ -474,7 +514,13 @@ class NavigationOrchestratorService:
                     parent_yaw = float(rot_op.Get()[0])
 
             target_yaw = world_yaw - parent_yaw
-            self._start_face_turn(target_yaw)
+            if snap_instant:
+                # Drop any in-flight animated turn first so it doesn't
+                # keep writing its stale target over our instant snap.
+                self._stop_face_turn()
+                self._apply_yaw_instant(target_yaw)
+            else:
+                self._start_face_turn(target_yaw)
         except Exception:
             pass
 

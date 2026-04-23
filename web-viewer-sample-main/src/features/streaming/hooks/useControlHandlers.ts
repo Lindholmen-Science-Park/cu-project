@@ -32,6 +32,16 @@ export interface BirdEyeRouteData {
      * `BirdEyeRouteOverlay` as a solo flag bubble without any polyline.
      */
     pinMarker?: { sx: number; sy: number } | null;
+    /**
+     * Composed polyline's true first / last vertex, projected to screen
+     * space. Overrides the fall-back heuristic (``points[0]`` /
+     * ``osmPoints.last``) for directions-preview bubble placement on
+     * routes with multiple leg kinds (OSM→NavMesh, cross-island, etc.),
+     * where the first NavMesh vertex is the handover bridge rather
+     * than the user's start position.
+     */
+    startMarker?: { sx: number; sy: number } | null;
+    endMarker?: { sx: number; sy: number } | null;
     viewport: { width: number; height: number } | null;
 }
 

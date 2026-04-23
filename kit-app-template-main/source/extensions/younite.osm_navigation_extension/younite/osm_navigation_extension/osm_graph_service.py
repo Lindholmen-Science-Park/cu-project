@@ -3,6 +3,7 @@
 import heapq
 import json
 import math
+from collections import deque
 from pathlib import Path
 from typing import Optional
 
@@ -15,6 +16,15 @@ class OsmGraphService:
     def __init__(self):
         self._nodes: dict[str, list[float]] = {}      # id -> [x, y, z]
         self._adj: dict[str, list[list]] = {}          # id -> [[neighbour, dist_cm], ...]
+        # Connected-component bookkeeping. The source OSM data has
+        # small isolated sub-graphs (a lone footpath inside a park,
+        # an unlinked parking aisle, etc.) that break routing when
+        # ``nearest_node`` happens to pick one. We label every node
+        # with a component id and expose ``main_component_id`` so
+        # callers can restrict ``nearest_node`` lookups to the
+        # largest connected component as a fallback.
+        self._components: dict[str, int] = {}
+        self._main_component_id: Optional[int] = None
         self._loaded = False
 
     # ------------------------------------------------------------------
@@ -35,9 +45,56 @@ class OsmGraphService:
         self._nodes = data["nodes"]
         self._adj = data["adjacency"]
         self._loaded = True
+        self._label_components()
+        main_size = sum(1 for c in self._components.values()
+                        if c == self._main_component_id)
+        total_components = (
+            max(self._components.values()) + 1 if self._components else 0
+        )
         print(f"[OSM Graph] Loaded {len(self._nodes)} nodes, "
-              f"{sum(len(v) for v in self._adj.values()) // 2} edges")
+              f"{sum(len(v) for v in self._adj.values()) // 2} edges, "
+              f"{total_components} components (main={main_size} nodes)")
         return True
+
+    def _label_components(self) -> None:
+        """BFS-flood-fill every node with a connected-component id.
+
+        After labelling, ``_main_component_id`` is the id of the
+        largest component — used as the routing fallback when the
+        literal nearest node sits on an isolated sub-graph.
+        """
+        self._components = {}
+        comp_sizes: list[int] = []
+        current_id = 0
+        for start in self._nodes.keys():
+            if start in self._components:
+                continue
+            # BFS from start
+            size = 0
+            queue = deque([start])
+            self._components[start] = current_id
+            while queue:
+                u = queue.popleft()
+                size += 1
+                for nb, _ in self._adj.get(u, []):
+                    if nb not in self._components and nb in self._nodes:
+                        self._components[nb] = current_id
+                        queue.append(nb)
+            comp_sizes.append(size)
+            current_id += 1
+        if comp_sizes:
+            self._main_component_id = max(
+                range(len(comp_sizes)), key=lambda i: comp_sizes[i]
+            )
+        else:
+            self._main_component_id = None
+
+    @property
+    def main_component_id(self) -> Optional[int]:
+        return self._main_component_id
+
+    def component_of(self, nid: str) -> Optional[int]:
+        return self._components.get(nid)
 
     @property
     def is_loaded(self) -> bool:
@@ -47,13 +104,26 @@ class OsmGraphService:
     # Queries
     # ------------------------------------------------------------------
 
-    def nearest_node(self, x: float, z: float) -> Optional[str]:
-        """Return the graph node id closest to scene coords *(x, z)*."""
+    def nearest_node(
+        self,
+        x: float,
+        z: float,
+        *,
+        component: Optional[int] = None,
+    ) -> Optional[str]:
+        """Return the graph node id closest to scene coords *(x, z)*.
+
+        When ``component`` is given, only nodes belonging to that
+        connected component are considered — use
+        ``self.main_component_id`` as a disconnection-safe fallback.
+        """
         if not self._loaded:
             return None
         best_id = None
         best_d2 = float("inf")
         for nid, coords in self._nodes.items():
+            if component is not None and self._components.get(nid) != component:
+                continue
             dx = coords[0] - x
             dz = coords[2] - z
             d2 = dx * dx + dz * dz

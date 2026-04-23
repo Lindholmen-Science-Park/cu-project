@@ -4,6 +4,7 @@ globs:
   - "**/camera_service*"
   - "**/teleport_service*"
   - "**/feature_commands_service*"
+  - "**/feature_commands_service/**"
   - "**/settings_watchers*"
   - "**/player_spawnpoints_layer*"
   - "**/viewTransition*"
@@ -117,29 +118,42 @@ If the overlay stays in **`fadeIn`** without receiving **`transitionend`** on op
 
 ## FeatureCommandsService (event routing + async orchestration)
 
-**File**: `stage_core_extension/services/core_services/feature_commands_service.py`
+**Package**: `stage_core_extension/services/core_services/feature_commands_service/`
+
+A thin orchestrator split into focused submodules (was a 1474-line monolith):
+
+| Submodule | Role |
+|---|---|
+| `service.py` | `FeatureCommandsService` — event wiring, shared primitives, small inline handlers (fog / fixed camera / reset / movement speed / camera height / physics) |
+| `view_switcher.py` | `ViewSwitcher` — first-person entry + non-FP view transitions (`async_first_person_enter`, `async_non_fp_view_switch`, `on_camera_view_switch`, `on_spawnpoint_teleport`) |
+| `fp_state.py` | `FpStateStore` — FP state capture / restore (carb settings + `WorldStateSyncService`) |
+| `map_marker_directions.py` | `MapMarkerDirectionsHandler` — bird-eye directions panel (POI + pin-anywhere) |
+| `seat_directions.py` | `SeatDirectionsHandler` — bird-eye seat directions + seat teleport |
+| `directions_utils.py` | Pure helpers shared by the directions flows (polyline yaw, world-pos coerce, route compose + preset dispatch) |
 
 Routes incoming web/chat events to `CameraService`. For view switches and FP entry, orchestrates async steps and dispatches `viewTransitionReady` when the scene is ready.
 
-**`_async_non_fp_view_switch`** — calls `switch_camera_view` (synchronous), awaits LOD predicate, waits `_STREAM_SETTLE_FRAMES` render frames, then dispatches `viewTransitionReady`.
+**`ViewSwitcher.async_non_fp_view_switch`** — calls `switch_camera_view` (synchronous), awaits LOD predicate, waits `STREAM_SETTLE_FRAMES` render frames, then dispatches `viewTransitionReady`.
 
-**`_async_first_person_enter(spawn_point, *, dispatch_ready=True, start_pose=None)`** — serialized via `asyncio.Lock`. Applies FP view type, awaits LOD predicate (`full` variant), awaits navmesh bake (first time only via `first_person_navmesh_bridge`), teleports, waits `_STREAM_SETTLE_FRAMES` render frames, then dispatches `viewTransitionReady`. Returns `True` on success, `False` on failure.
+**`ViewSwitcher.async_first_person_enter`** — serialized via `asyncio.Lock` on the `ViewSwitcher` instance. Applies FP view type, awaits LOD predicate (`full` variant), awaits navmesh bake (first time only via `first_person_navmesh_bridge`), teleports (restoring stored FP state if available, see below), waits `STREAM_SETTLE_FRAMES` render frames, then dispatches `viewTransitionReady`. Returns `True` on success, `False` on failure.
 
-**Teleport precedence (single code path through `_apply_transform_to_player`).** All teleport variants — Foyer / seat / restroom / pin — land in the same player+camera state shape (translate + body rotation + camera reset to identity + movement-controller reset); only the input data differs. Resolved in this order inside the helper:
+The orchestrator exposes `svc.async_first_person_enter(...)` as a thin forwarder so the directions handlers don't reach through `svc.view_switcher.*`.
 
-1. **`start_pose`** `(x, y, z, body_yaw_deg)` — arbitrary world pose. Used when the destination has no authored `PlayerSpawnPoint_*` (restrooms / quiet zones / pin-anywhere). Routes through `TeleportService.teleport_to_pose`. The caller computes `body_yaw_deg` (typically `atan2(-dx, -dz)` from start toward the route's other endpoint, so the dashed bird-eye polyline leads forward — never behind the player).
-2. **`spawn_point`** (named) — authored spawn-point teleport (Foyer and other map-marker POIs). Reads translate + rotation from USD via `TeleportService.teleport_to_spawn_point`.
-3. **Stored FP** — "back to previous location" toggle. Restores the captured first-person pose via `teleport_to_coordinates` + `_restore_fp_rotation` when neither of the above is provided.
+**Teleport options (single code path through `_apply_transform_to_player`).** All teleport variants — Foyer / seat / restroom / pin — land in the same player+camera state shape (translate + body rotation + camera reset to identity + movement-controller reset); only the input data differs:
 
-**`dispatch_ready=False` (deferred ready dispatch).** The bird-eye-directions flows (`_async_seat_directions_start`, `_async_map_marker_directions_start`) call `_async_first_person_enter(spawn_point, dispatch_ready=False, start_pose=...)` and then **`await self._await_navmesh_route_settled(route_id, timeout_sec=20.0)`** before manually calling `self._dispatch_view_transition_ready('firstPerson', success)`. This keeps the black "Switching to first person…" overlay up until the route polyline is genuinely drawable in the new view, so the user never sees an empty FP scene that pops a route in late. Failure paths still dispatch `viewTransitionReady` (otherwise the overlay would hang forever); on a route failure the user **stays in first person** and the panel-level error surfaces — we deliberately do not roll back to bird-eye. See `bird-eye-route.mdc` → "Route ready gating" for the matching web-side gate that withholds the play FAB until `navmeshRouteReady` arrives.
+1. **Named spawn** — Foyer and other map-marker POIs go through `TeleportService.teleport_to_spawn_point(name)`, reading translate + rotation from the authored `PlayerSpawnPoint_*` prim.
+2. **Stored FP** — "back to previous location" toggle restores the captured first-person pose via `teleport_to_coordinates(x, y, z)` + `_restore_fp_rotation`.
+3. **Arbitrary world pose (post-FP-enter)** — destinations without a `PlayerSpawnPoint_*` (restrooms / quiet zones / pin-anywhere) and swap flows are handled by the directions handlers, **after** `async_first_person_enter` completes. The handler composes the route first so it can derive `body_yaw_deg` from the first polyline segment (`directions_utils.yaw_from_polyline`), then calls `TeleportService.teleport_to_coordinates(x, y, z, world_body_yaw_deg=yaw)` to both translate and orient the player so the dashed bird-eye polyline leads forward — never behind them. Navmesh POIs arrive on `mapMarkerDirectionsStart` as `startEndpointPath`; the handler resolves the prim's xform to a world-space `start_pos` before the teleport. (`TeleportService.teleport_to_pose` exists for callers that already have a yaw and want a single-method path, but directions handlers prefer `teleport_to_coordinates` because it reuses the same yaw-sync machinery used by generic spawn flows.)
+
+**`dispatch_ready=False` (deferred ready dispatch).** The bird-eye-directions handlers (`SeatDirectionsHandler._run_directions`, `MapMarkerDirectionsHandler._run`) call `svc.async_first_person_enter(spawn_point, dispatch_ready=False)` and then **`await svc.await_navmesh_route_settled(route_id, timeout_sec=20.0)`** before manually calling `svc.dispatch_view_transition_ready('firstPerson', success)`. This keeps the black "Switching to first person…" overlay up until the route polyline is genuinely drawable in the new view, so the user never sees an empty FP scene that pops a route in late. Failure paths still dispatch `viewTransitionReady` (otherwise the overlay would hang forever); on a route failure the user **stays in first person** and the panel-level error surfaces — we deliberately do not roll back to bird-eye. See `bird-eye-route.mdc` → "Route ready gating" for the matching web-side gate that withholds the play FAB until `navmeshRouteReady` arrives.
 
 LOD predicate polling uses `view_transition_readiness.await_stadium_lod_for_view_type()` with a monotonic deadline as safety cap. Teleport correctness is not re-verified — `move_player_to_spawnpoint` is synchronous and its return value indicates success.
 
 ### FP state capture/restore
 
-When the user toggles from first person to bird's eye (or any non-FP view), `FeatureCommandsService` snapshots the player's full first-person state before the camera switches. When toggling back, this state is restored so the user resumes exactly where they left off. If the user instead teleports to a named location (Foyer, Arena, etc.), the spawn point's own transform is used and any stored state is discarded.
+When the user toggles from first person to bird's eye (or any non-FP view), `ViewSwitcher.on_camera_view_switch` snapshots the player's full first-person state via `FpStateStore` before the camera switches. When toggling back, this state is restored so the user resumes exactly where they left off. If the user instead teleports to a named location (Foyer, Arena, etc.), the spawn point's own transform is used and any stored state is discarded.
 
-**State dict** returned by `_capture_fp_state()`:
+**State dict** returned by `FpStateStore.capture()`:
 ```
 {
     "x", "y", "z":        world-space translation (from XformCache)
@@ -148,44 +162,45 @@ When the user toggles from first person to bird's eye (or any non-FP view), `Fea
 }
 ```
 
-**Storage** (`_store_fp_state` / `_read_stored_fp_state`):
+**Storage** (`FpStateStore.store` / `FpStateStore.read`):
 - **Carb settings** (`/younite/player/lastFp*`): individual float keys + a `lastFpPosValid` boolean gate. Used by the interactions extension to project the user location marker (cross-extension, no import needed).
 - **WorldStateSyncService** (`lastFirstPersonPosition`): position-only `{x, y, z}` dict pushed to the web for display-copy state. Rotation is Kit-internal only.
-- Passing `None` to `_store_fp_state` sets `lastFpPosValid = False` without clearing individual keys.
+- Passing `None` to `FpStateStore.store` sets `lastFpPosValid = False` without clearing individual keys.
 
-**Restore flow** (`_async_first_person_enter`, after the `start_pose` precedence above):
-1. If `start_pose` was provided (POI / pin) → `teleport_to_pose` applied; stored state is ignored.
-2. Else if `spawn_point` is provided (named teleport like Foyer) → `stored = None`, uses spawn point transform + rotation.
-3. Else (toggle back from bird's eye) → reads stored state from carb settings.
-4. If stored state exists → `teleport_to_coordinates(x, y, z)` positions the player, then `_restore_fp_rotation` applies body rotation via USD xform ops, camera rotation via RotateXYZ, and dispatches `immediateViewAngles` to sync the movement controller.
-5. If no stored state (first launch, cleared) → falls back to `PlayerSpawnPoint_01`.
-6. In all cases, `_store_fp_state(None)` invalidates stored state after teleport.
+**Restore flow** (`ViewSwitcher.async_first_person_enter`):
+1. If `spawn_point` is provided (named teleport like Foyer) → `stored = None`, uses spawn point transform + rotation
+2. If `spawn_point` is empty (toggle back from bird's eye) → reads stored state from carb settings via `FpStateStore.read()`
+3. If stored state exists → `teleport_to_coordinates(x, y, z)` positions the player, then `FpStateStore.restore_rotation(stored)` applies body rotation via USD xform ops, camera rotation via RotateXYZ, and dispatches `immediateViewAngles` to sync the movement controller
+4. If no stored state (first launch, cleared) → falls back to `PlayerSpawnPoint_01`
+5. In all cases, `FpStateStore.store(None)` invalidates stored state after teleport
 
-**Key constraint**: `_store_fp_state(None)` must NOT happen in `_on_camera_view_switch` before the async coroutine runs — doing so would wipe the state before `_async_first_person_enter` can read it. Instead, invalidation happens after the teleport inside the coroutine.
+When the directions handlers need to land the player at a non-spawn pose (POI swap / pin / navmesh-POI), they run a follow-up `teleport_to_coordinates(..., world_body_yaw_deg=yaw)` **after** `async_first_person_enter` returns, using the first polyline segment for yaw. This cleanly reuses the restore flow above for the FP-enter step while still letting the handler aim the player along the route.
+
+**Key constraint**: `FpStateStore.store(None)` must NOT happen in `ViewSwitcher.on_camera_view_switch` before the async coroutine runs — doing so would wipe the state before `async_first_person_enter` can read it. Instead, invalidation happens after the teleport inside the coroutine.
 
 ### WorldStateSyncService integration
 
-Both `_on_camera_view_switch` and `_on_spawnpoint_teleport` push `cameraViewType` to WorldStateSyncService. This is critical for `_on_spawnpoint_teleport` — when the user clicks a map marker (e.g. Foyer) from bird's eye view, the web needs the state update to switch `currentCamera` from `'bird_eye'` to `'first_person'`, which enables point-and-click movement and updates the toggle button icon.
+Both `ViewSwitcher.on_camera_view_switch` and `ViewSwitcher.on_spawnpoint_teleport` push `cameraViewType` to WorldStateSyncService. This is critical for `on_spawnpoint_teleport` — when the user clicks a map marker (e.g. Foyer) from bird's eye view, the web needs the state update to switch `currentCamera` from `'bird_eye'` to `'first_person'`, which enables point-and-click movement and updates the toggle button icon.
 
 ### Stream settle timing
 
 All teleport operations (spawn point, seat, POI, view switch) are synchronous — the USD transform and camera are set immediately. However, `viewTransitionReady` must not fire until the NVST streaming pipeline has encoded and delivered at least one frame from the new viewpoint. Without this buffer, the web client fades in while still displaying the previous camera position.
 
-**`_STREAM_SETTLE_FRAMES = 4`** (on `FeatureCommandsService`) — the number of Kit `next_update_async()` ticks awaited after all operations complete before dispatching `viewTransitionReady`. At 30fps this is ~130ms of invisible delay while the screen is fully black. The same frame count is used in the navmesh route extension (`_dispatch_view_transition_ready_after_settle`) for seat and POI teleports. Error paths dispatch `viewTransitionReady` immediately (no settle) so the overlay never gets stuck.
+**`STREAM_SETTLE_FRAMES = 4`** (module-level in `view_switcher.py`) — the number of Kit `next_update_async()` ticks awaited after all operations complete before dispatching `viewTransitionReady`. At 30fps this is ~130ms of invisible delay while the screen is fully black. The same frame count is used in the navmesh route extension (`_dispatch_view_transition_ready_after_settle`) for seat and POI teleports. Error paths dispatch `viewTransitionReady` immediately (no settle) so the overlay never gets stuck.
 
 This is an architectural constant, not a workaround — it accounts for the inherent encode-decode latency of the NVST WebRTC streaming pipeline between Kit's renderer and the browser.
 
 | Event | Handler | Action |
 |---|---|---|
-| `cameraViewSwitchRequest` | `_on_camera_view_switch` | FP or non-FP async path |
-| `teleportToSpawnpoint` | `_on_spawnpoint_teleport` | Same, with named spawnpoint |
-| `chat.moveToSpawnpoint` | `_on_spawnpoint_teleport` | Same |
-| `chat.moveAccepted` | `_on_spawnpoint_teleport` | Same |
-| `fixedCameraSwitchRequest` | `_on_fixed_camera_switch` | `switch_to_fixed_camera(path)` |
-| `fixedCameraExitRequest` | `_on_fixed_camera_exit` | `exit_fixed_camera()` |
-| `resetStage` | `_on_reset_stage` | `reset_camera()` |
+| `cameraViewSwitchRequest` | `ViewSwitcher.on_camera_view_switch` | FP or non-FP async path |
+| `teleportToSpawnpoint` | `ViewSwitcher.on_spawnpoint_teleport` | Same, with named spawnpoint |
+| `chat.moveToSpawnpoint` | `ViewSwitcher.on_spawnpoint_teleport` | Same |
+| `chat.moveAccepted` | `ViewSwitcher.on_spawnpoint_teleport` | Same |
+| `fixedCameraSwitchRequest` | `FeatureCommandsService._on_fixed_camera_switch` | `switch_to_fixed_camera(path)` |
+| `fixedCameraExitRequest` | `FeatureCommandsService._on_fixed_camera_exit` | `exit_fixed_camera()` |
+| `resetStage` | `FeatureCommandsService._on_reset_stage` | `reset_camera()` |
 
-`_on_spawnpoint_teleport` defaults `viewType` to `"firstPerson"` when not provided. It pushes `cameraViewType` to WorldStateSyncService so the web updates `currentCamera` (critical for map marker → FP transitions).
+`ViewSwitcher.on_spawnpoint_teleport` defaults `viewType` to `"firstPerson"` when not provided. It pushes `cameraViewType` to WorldStateSyncService so the web updates `currentCamera` (critical for map marker → FP transitions).
 
 ### Fixed scene cameras
 
@@ -299,7 +314,12 @@ Each is a `def Xform` with `xformOp:translate`, rotation, and scale. Adding a ne
 |---|---|
 | `camera_service.py` | View switching, fixed cameras, `_apply_view_type` |
 | `teleport_service.py` | Spawn point resolution and player repositioning |
-| `feature_commands_service.py` | Event routing, async orchestration, FP state capture/restore, `viewTransitionReady` dispatch |
+| `feature_commands_service/service.py` | Event wiring, shared primitives (`dispatch_view_transition_ready`, `await_navmesh_route_settled`), small inline handlers |
+| `feature_commands_service/view_switcher.py` | `ViewSwitcher` — FP entry + non-FP view switch async primitives, sync handlers |
+| `feature_commands_service/fp_state.py` | `FpStateStore` — FP state capture / restore |
+| `feature_commands_service/map_marker_directions.py` | `MapMarkerDirectionsHandler` — bird-eye directions panel |
+| `feature_commands_service/seat_directions.py` | `SeatDirectionsHandler` — bird-eye seat directions + teleport |
+| `feature_commands_service/directions_utils.py` | Pure helpers shared by the directions flows |
 | `view_transition_readiness.py` | LOD predicate polling (`await_stadium_lod_for_view_type`) |
 | `first_person_navmesh_bridge.py` | Decoupled navmesh bake awaiting for FP entry |
 | `navmesh_route_extension/extension.py` | Seat/POI teleport handlers, `_dispatch_view_transition_ready_after_settle` |

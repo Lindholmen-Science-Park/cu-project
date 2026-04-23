@@ -79,14 +79,7 @@ const MapMarkerDirectionsPanel: React.FC = () => {
     const onStartNavigation = useCallback(() => {
         if (!preview) return;
 
-        // Outside-navmesh pins allow a VISUAL swap but the actual Start
-        // action always fires forward (current → pin) — OSM auto-move
-        // doesn't support reverse driving today, and silently ignoring
-        // swap is less surprising than a dead Start button. See the
-        // `canSwap` comment below.
-        const isOutsidePin =
-            preview.kind === 'pin' && !preview.isInsideNavmesh;
-        const effectiveSwap = isOutsidePin ? false : swapped;
+        const effectiveSwap = swapped;
 
         // Direction is read straight off the swap state of the inputs:
         //   not swapped → top "Current position" (= no teleport, enter FP at
@@ -144,40 +137,15 @@ const MapMarkerDirectionsPanel: React.FC = () => {
             }
 
             if (preview.kind === 'pin') {
-                // Ad-hoc pin directions — `mapMarkerDirectionsStart` is
-                // extended to accept `startPos` / `endPos` world vectors so
-                // the existing FP-enter + navmesh-calc pipeline is reused.
+                // Ad-hoc pin directions — Kit's `mapMarkerDirectionsStart`
+                // enters first-person, optionally teleports to `startPos`
+                // for the swap case, then hands off to the `RouteComposer`
+                // which produces a unified polyline (NavMesh-only, OSM
+                // bridge, or cross-island NavMesh ↔ OSM ↔ NavMesh) and
+                // caches it for Play / Pause.
                 //   not swapped: startPos = current (no teleport), endPos = pin
                 //   swapped    : startPos = pin (teleport to it), endPos = stored FP
                 const pinPos = [preview.worldPos.x, preview.worldPos.y, preview.worldPos.z];
-
-                // Outside-navmesh pin: Kit can't path-find from the
-                // player to the pin on the navmesh, so we ship the OSM
-                // polyline. Kit FP-enters at the known Foyer spawn (any
-                // indoor spawn works — it's only to run the LOD /
-                // navmesh prep), then teleports to the entrance world
-                // position (osmCoords[0]) before feeding the polyline to
-                // the auto-mover (bypassing navmesh route calc —
-                // Phase 3c). Using `startPos` (existing pipeline) keeps
-                // this self-contained without needing entrance spawns in
-                // the USD scene. `effectiveSwap` is always false for
-                // outside pins — the visual swap from the panel is
-                // purely cosmetic here.
-                if (!preview.isInsideNavmesh && preview.osmCoords && preview.osmCoords.length > 0) {
-                    const ent = preview.osmCoords[0];
-                    try {
-                        sendMessage('mapMarkerDirectionsStart', {
-                            routeId: 'poi_nav',
-                            startSpawnPoint: 'PlayerSpawnPoint_Foyer',
-                            endpointPath: '',
-                            endUseStoredFp: false,
-                            startPos: [ent.x, ent.y, ent.z],
-                            osmCoords: preview.osmCoords,
-                        });
-                    } catch { /* ignore */ }
-                    return;
-                }
-
                 try {
                     sendMessage('mapMarkerDirectionsStart', {
                         routeId: 'poi_nav',
@@ -260,6 +228,10 @@ const MapMarkerDirectionsPanel: React.FC = () => {
                 primPath: effectiveSwap ? null : preview.primPath,
                 endPos: resolvedEndPos,
                 displayLabel: destLabel,
+                // Directions panel → Kit RouteComposer → shared
+                // RouteInstance (preset). Play / Pause toggles auto-
+                // move on that instance via `navigationStateSet`.
+                source: 'mapMarker',
             });
             // Close the ready gate — Kit (`mapMarkerDirectionsStart`)
             // calculates the route AFTER the FP-enter, so the play FAB
@@ -269,9 +241,10 @@ const MapMarkerDirectionsPanel: React.FC = () => {
             // Same contract as the POI case, but destination / start are
             // world positions instead of prim paths. Swap resolves the
             // destination to the stored FP ("Current position"); otherwise
-            // it's the pin itself. For outside-navmesh pins `effectiveSwap`
-            // is always false — navigation goes forward regardless of the
-            // panel's visual swap state (see comment above).
+            // it's the pin itself. Play / Pause is keyed on
+            // `poiRouteSource === 'mapMarker'` (see usePoiNavigation) so
+            // it toggles auto-move on the shared RouteInstance via
+            // ``navigationStateSet`` regardless of route shape.
             const pinPos: [number, number, number] = [
                 preview.worldPos.x,
                 preview.worldPos.y,
@@ -284,6 +257,7 @@ const MapMarkerDirectionsPanel: React.FC = () => {
                 primPath: null,
                 endPos: effectiveSwap ? resolvedEndPos : pinPos,
                 displayLabel: destLabel,
+                source: 'mapMarker',
             });
             nav.markRouteCalculating('poi_nav');
         } else {
@@ -338,12 +312,10 @@ const MapMarkerDirectionsPanel: React.FC = () => {
     }, [preview, swapped, env, nav, t, ctrl]);
 
     // Seats can always be swapped (we always know how to teleport there); POIs
-    // require a spawnpoint to teleport to. Ad-hoc pins: inside-navmesh pins
-    // swap for real (teleport to pin, walk to stored FP); outside-navmesh
-    // pins allow a PURELY VISUAL swap so the map markers / panel inputs
-    // mirror — actual navigation always fires forward (current → pin) since
-    // the OSM auto-mover only supports that direction today. See
-    // `bird-eye-pin-anywhere.mdc`.
+    // require a spawnpoint to teleport to. Ad-hoc pins always swap —
+    // Kit's `RouteComposer` handles the reverse direction (including
+    // cross-island NavMesh ↔ OSM ↔ NavMesh bridges). See
+    // `bird-eye-pin-anywhere.mdc` and `route-composer.mdc`.
     const canSwap =
         preview?.kind === 'seat'
         || Boolean(

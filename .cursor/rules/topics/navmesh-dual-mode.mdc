@@ -85,11 +85,10 @@ All path query entry points accept `navmesh_override: Optional[INavMesh] = None`
 
 | Function | File | Purpose |
 |---|---|---|
-| `calculate_path_points` | `scripts/navmesh_shortest_path.py` | Full pathfinder pipeline |
+| `calculate_path_points` | `scripts/navmesh_shortest_path.py` | Full pathfinder pipeline (called by `RouteComposer._navmesh_leg`) |
 | `navmesh_path_length_cm` | `scripts/navmesh_shortest_path.py` | Lightweight length-only query |
-| `compute_route_measure` | `services/kit_services/route_measure_service.py` | Distance + time measurement |
-| `_measure_multi_segment` | `services/kit_services/route_measure_service.py` | Multi-leg via-point routes |
-| `compute_routes_to_exits` | `services/kit_services/route_measure_service.py` | One-shot exit list |
+| `RouteComposer.compose` / `compose_with_measure` | `services/kit_services/route_composer/` | Single composer-driven entry for all polylines + measurements |
+| `compute_routes_to_exits` | `services/kit_services/route_measure_service.py` | One-shot exit list (still uses legacy `compute_route_measure` internally) |
 
 Inside `calculate_path_points` the override is passed down to `_straighten_path` (which takes `navmesh` as a positional argument) so even the validated XZ straightening runs on the correct mesh.
 

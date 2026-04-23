@@ -6,7 +6,7 @@ description: NavMesh path refinement — native straighten, validated XZ straigh
 
 All runtime NavMesh polylines used for **walking** (point-and-click, seat/exit/NPC routes with `navmeshRouteWaypoints`, multi-segment via corridor waypoints) are produced from **`omni.anim.navigation.core`** and then refined in **`younite.navmesh_route_extension`**.  
 **Module**: `younite/navmesh_route_extension/scripts/navmesh_shortest_path.py`  
-**Route assembly & dispatch**: `services/kit_services/navmesh_route_service.py` (`_RouteInstance._compute_and_optionally_draw`)
+**Route assembly & dispatch**: `services/kit_services/route_engine.py` (`RouteInstance._compute_path` for non-player routes; `_player_compute_in_thread` for the threaded point-and-click path). All non-player legs run through `RouteComposer.compose(...)` — see `route-composer.mdc`.
 
 ## Player point-and-click pipeline (`routeId` `player`)
 
@@ -29,12 +29,12 @@ Runs **`query_shortest_path` on a background thread** via `run_in_executor` to a
 |-------|--------|------|
 | 0. Fast reject | `calculate_path_points()` | `_endpoint_snap_errors_navmesh()` — two `query_closest_point` calls vs start/end; if snapped point is farther than `PATHFIND_FAST_REJECT_XZ_CM` (default **400** cm) in **XZ**, return error **before** `query_shortest_path`. (No vertical rejection — stairs / multi-level must remain valid.) |
 | 1. Query | `calculate_path_points()` | `navmesh.query_shortest_path(..., straighten=True)` — Omniverse's built-in string-pull / funnel straightening on the polygon corridor. **Always on** for all routes. |
-| 2. Validated straighten | `calculate_path_points(..., apply_navmesh_validated_straighten=True)` | `_straighten_path(navmesh, points)` — XZ reprojection after extra NavMesh sub-queries. **`True` for all single-segment walking routes** (player via `_player_compute_in_thread`, seat/exit/restroom/NPC via `_wants_validated_straighten()` in `_compute_and_optionally_draw`). **Off** for multi-segment corridor waypoint legs only (avoids O(n²) sub-query lag on short per-leg segments). |
-| 3. Laplacian smooth | `navmesh_route_service.py` | `smooth_path_xz(points)` on the final tuple list **for every active route** after a successful compute. |
+| 2. Validated straighten | `calculate_path_points(..., apply_navmesh_validated_straighten=True)` | `_straighten_path(navmesh, points)` — XZ reprojection after extra NavMesh sub-queries. **`True` for all single-segment walking routes** (player via `_player_compute_in_thread`, seat/exit/restroom/NPC via the composer's single-leg `_navmesh_leg`). **Off** for multi-segment corridor waypoint legs only — `RouteComposer` flips it off when `via_points` are present (avoids O(n²) sub-query lag on short per-leg segments). |
+| 3. Laplacian smooth | `route_engine.py` | `smooth_path_xz(points)` on the final tuple list, applied **only when** the route has no OSM segments and no via-points (pure single-leg NavMesh). Multi-segment / OSM-bridged paths skip this stage so junction kinks are not blurred. |
 
 Distance-only callers (`waypoint_router._navmesh_distance`, `route_measure_service._measure_multi_segment`) use `navmesh_path_length_cm()` — a lightweight wrapper around `query_shortest_path` + `path_length_cm(get_points())` that skips the full `calculate_path_points` pipeline (position resolution, stage access, `Gf` conversion). The full pipeline is only used when the polyline itself is needed (route drawing, straightening).
 
-`route_measure_service.compute_route_measure` does **not** use stage 2 unless a future caller opts in.
+The composer-driven `compose_with_measure` (drawn-route distance/time) reuses the same `_navmesh_leg` as the polyline path, so stages 1–2 stay in sync between drawn and measured outputs. The legacy `route_measure_service.compute_route_measure` (still used only by the bulk exits widget) does **not** use stage 2.
 
 ## Why waypoint count must stay fixed (stages 2–3)
 
