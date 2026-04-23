@@ -64,6 +64,7 @@ export type UiInteractionBoxesUpdate = {
 };
 
 import { computeVideoContentRect, type ContentRect } from '../overlayUtils';
+import { useSmoothedOverlayPosition } from '../useSmoothedOverlayPosition';
 
 const markerImgModules = import.meta.glob(
   '../../../../../../kit-app-template-main/source/data/map_markers/*.{png,jpg,webp}',
@@ -111,6 +112,31 @@ type RendererStrings = {
   severityBadge: (key: SeverityKey) => string;
 };
 
+type SmoothedOverlayAnchorProps = React.PropsWithChildren<{
+  targetX: number;
+  targetY: number;
+  className?: string;
+  style?: React.CSSProperties;
+}> &
+  React.HTMLAttributes<HTMLDivElement>;
+
+/** Positions projected Kit UI with the same easing as map markers (stream vs compositor jitter). */
+function SmoothedOverlayAnchor({
+  targetX,
+  targetY,
+  className,
+  style,
+  children,
+  ...divProps
+}: SmoothedOverlayAnchorProps) {
+  const { x, y } = useSmoothedOverlayPosition(targetX, targetY);
+  return (
+    <div className={className} style={{ ...style, left: x, top: y }} {...divProps}>
+      {children}
+    </div>
+  );
+}
+
 function buildStyleRenderers(
   strings: RendererStrings,
 ): Record<string, (c: CardData) => JSX.Element> {
@@ -118,7 +144,7 @@ function buildStyleRenderers(
     infoCard: (c) => {
       const sev = normalizeSeverity(c.severity);
       return (
-        <div key={c.key} className="ibox-card" style={{ left: c.x, top: c.y }}>
+        <SmoothedOverlayAnchor key={c.key} className="ibox-card" targetX={c.x} targetY={c.y}>
           <div className="ibox-header">
             <p className="ibox-title">{c.title}</p>
             <span
@@ -131,14 +157,15 @@ function buildStyleRenderers(
           </div>
           {c.subtitle ? <p className="ibox-subtitle">{c.subtitle}</p> : null}
           {c.body ? <p className="ibox-body">{c.body}</p> : null}
-        </div>
+        </SmoothedOverlayAnchor>
       );
     },
     speechBubble: (c) => (
-      <div
+      <SmoothedOverlayAnchor
         key={c.key}
         className={`ibox-speech-bubble ${c.ui?.action ? 'ibox-speech-bubble--clickable' : ''}`}
-        style={{ left: c.x, top: c.y }}
+        targetX={c.x}
+        targetY={c.y}
         role={c.ui?.action ? 'button' : undefined}
         tabIndex={c.ui?.action ? 0 : undefined}
         onKeyDown={
@@ -158,7 +185,7 @@ function buildStyleRenderers(
         }}
       >
         <p className="ibox-speech-text">{c.title}</p>
-      </div>
+      </SmoothedOverlayAnchor>
     ),
     speechBubbleBottom: (c) => {
       const speakerLabel = c.ttsPlaying ? strings.stopListening : strings.listen;
@@ -207,15 +234,15 @@ function buildStyleRenderers(
       );
     },
     interactivePointer: (c) => (
-      <div key={c.key} className="ibox-interactive-pointer-wrap" style={{ left: c.x, top: c.y }}>
+      <SmoothedOverlayAnchor key={c.key} className="ibox-interactive-pointer-wrap" targetX={c.x} targetY={c.y}>
         <img className="ibox-interactive-pointer-icon" src={interactivePointerSvg} alt="" draggable={false} />
-      </div>
+      </SmoothedOverlayAnchor>
     ),
     videoTrigger: (c) => {
       const action = c.ui?.action || 'video.open';
       const payload = c.ui?.actionPayload || {};
       return (
-        <div key={c.key} className="ibox-video-trigger" style={{ left: c.x, top: c.y }}>
+        <SmoothedOverlayAnchor key={c.key} className="ibox-video-trigger" targetX={c.x} targetY={c.y}>
           <p className="ibox-video-trigger-title">{c.title}</p>
           <button
             type="button"
@@ -225,7 +252,7 @@ function buildStyleRenderers(
             <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden><polygon points="5,3 19,12 5,21" fill="currentColor" /></svg>
             {strings.watch}
           </button>
-        </div>
+        </SmoothedOverlayAnchor>
       );
     },
     userLocation: (c) => {
@@ -233,7 +260,7 @@ function buildStyleRenderers(
       const headingDeg = Number.isFinite(rawHeading) ? rawHeading : 0;
       const rotation = headingDeg + USER_LOCATION_ARROW_SVG_OFFSET_DEG;
       return (
-        <div key={c.key} className="ibox-user-location" style={{ left: c.x, top: c.y }}>
+        <SmoothedOverlayAnchor key={c.key} className="ibox-user-location" targetX={c.x} targetY={c.y}>
           <img
             className="ibox-user-location-icon"
             src={userLocationSvg}
@@ -241,7 +268,7 @@ function buildStyleRenderers(
             draggable={false}
             style={{ transform: `rotate(${rotation}deg)` }}
           />
-        </div>
+        </SmoothedOverlayAnchor>
       );
     },
   };
@@ -299,11 +326,12 @@ function MapMarkerPin({
     selectedMapMarkerId != null &&
     selectedMapMarkerId !== payload.id;
   return (
-    <div
+    <SmoothedOverlayAnchor
       className={`ibox-map-marker${findSeat ? ' ibox-map-marker--find-seat' : ''}${
         sheetSelected ? ' ibox-map-marker--find-seat-selected' : ''
       }${peerFaded ? ' ibox-map-marker--find-seat-peer' : ''}`}
-      style={{ left: c.x, top: c.y }}
+      targetX={c.x}
+      targetY={c.y}
       role="button"
       tabIndex={0}
       aria-pressed={findSeat ? sheetSelected : undefined}
@@ -325,7 +353,7 @@ function MapMarkerPin({
       */}
       {iconSrc ? <img className="ibox-map-marker-icon" src={iconSrc} alt="" /> : null}
       <span className="ibox-map-marker-label">{c.title}</span>
-    </div>
+    </SmoothedOverlayAnchor>
   );
 }
 
