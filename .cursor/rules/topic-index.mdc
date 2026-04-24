@@ -21,7 +21,7 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 - **Route measurement** (distance/time, move-to-x, routes to exits) → `route-measurement.mdc`
 - **Bird's-eye route overlay** (NavMesh path → RDP → per-frame projection → SVG polyline, corridor waypoint support) → `bird-eye-route.mdc`
 - **Bird-eye map controls** (drag-pan "grab the world", cinematic camera tilt while panels are open, endpoint icon swap, inert-backdrop rule, `birdEyePanFocusWorld` pan-to-target) → `bird-eye-map-controls.mdc`
-- **Live transit overlay** (Västtrafik Planera Resa v4 `/positions`, USD cubes, `transitLiveOverlayStatus` + dev vehicle list, `TRANSIT_LIVE_*` env) → `transit-live-overlay.mdc`
+- **Live transit overlay** (Västtrafik Planera Resa v4 `/positions`, USD cubes, `transitLiveOverlayStatus` + dev vehicle list, `TRANSIT_LIVE_*` env; Kit: `younite.open_data_live_extension`) → `transit-live-overlay.mdc`
 - **Bird-eye pin anywhere** (focalLength zoom, click-anywhere pin with magnet snap inside NavMesh / OSM node outside, directions hand-off to RouteComposer for unified multi-leg planning, cached polyline replayed for Play/Pause) → `bird-eye-pin-anywhere.mdc`
 - **Seat navigation** (seat pipeline, auto-move, highlighting, layout variants, arrival celebration) → `seat-navigation.mdc`
 - **OSM city navigation** (Dijkstra shortest path, road network, offline data generation) → `osm-navigation.mdc`
@@ -88,4 +88,4 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 - **USD sublayers** (scene composition, file conventions, existing sublayers) → `sublayers.mdc`
 - **Tile management** (distance-based culling, three-zone warmup, Payload Orchestrator integration) → `tile-management.mdc`
 - **Cesium geolocation** (GeoCoordinateService, WGS84↔USD conversion, tileset alignment) → `cesium-geolocation.mdc`
-- **IoT open data — air quality (WAQI)** (dev Kit extension, USD markers, web panel, temp/AQI toggle, markers only while panel open) → `iot-open-data-air-quality.mdc`
+- **IoT open data — air quality (WAQI)** (dev Kit `younite.open_data_live_extension`, USD markers, web panel, temp/AQI toggle, markers only while panel open) → `iot-open-data-air-quality.mdc`

@@ -1,5 +1,8 @@
 ---
 description: Dev IoT open data — WAQI air quality stations, Kit USD markers, web panel, messaging events, geo + payload orchestrator
+globs:
+  - "**/younite.open_data_live_extension/**/air_quality_stations.py"
+  - "**/IotSubmenu.tsx"
 ---
 
 # IoT open data — air quality (WAQI)
@@ -10,12 +13,12 @@ description: Dev IoT open data — WAQI air quality stations, Kit USD markers, w
 
 | Item | Location |
 |------|----------|
-| Extension | `younite.iot_open_data_extension` |
-| Lifecycle + events | `extension.py` |
-| Station geometry + highlight | `air_quality_service.py` (`AirQualityStationsService`) |
+| Extension | `younite.open_data_live_extension` (shared with live transit) |
+| Lifecycle + events | `extension.py` (IoT + transit wiring) |
+| Station geometry + highlight | `services/air_quality_stations.py` (`AirQualityStationsService`) |
 | Kit profile | `younite.usd_viewer_streaming_dev.kit` only (`order = 1205`) |
 
-**Dependencies** (see `config/extension.toml`): messaging, payload orchestrator, `usd_viewer_stage_core` (GeoCoordinateService for WGS84 → USD), `omni.usd`.
+**Dependencies** (see `config/extension.toml`): messaging, payload orchestrator, `usd_viewer_stage_core` (GeoCoordinateService for WGS84 → USD), `osm_navigation` + `omni.physx` (for the bundled transit service), `omni.usd`.
 
 **USD root**: prims under `/World/IoT_AirQuality/Stations` (see sublayer `iot_air_quality_layer.usda`). Each station is an Xform with pole, emissive “halo” sphere (AQI palette), and ground beacon. Neutral pole/beacon color; crown sphere color reflects AQI.
 
@@ -25,7 +28,7 @@ description: Dev IoT open data — WAQI air quality stations, Kit USD markers, w
 
 **Stage lifecycle**: on `omni.usd@stage_event` OPENED/CLOSED, the service clears tracked station prims.
 
-Startup failure is logged once with `[iot_open_data] startup failed: …` (no per-frame spam).
+Startup failure is logged once with `[open_data_live] startup failed: …` (no per-frame spam).
 
 ## Web
 
@@ -34,6 +37,7 @@ Startup failure is logged once with `[iot_open_data] startup failed: …` (no pe
 | WAQI client + enrichment | `web-viewer-sample-main/src/services/iot/waqiAirQuality.ts` |
 | Types / Kit payload shape | `src/types/iotAirQuality.ts` |
 | Dev menu (fetch, open list) | `src/features/dev/controls/submenus/IotSubmenu.tsx` |
+| Live transit dev block (same IoT drawer) | `src/features/dev/controls/submenus/TransitLiveDevSection.tsx` |
 | Stations panel + AQI/temp scales | `src/features/streaming/overlays/iotAirQuality/` |
 | Panel open state + dismiss | `useControlHandlers.ts` (`dismissIotAirStationsPanel`, IoT state) |
 | Overlay mount | `SharedOverlayLayer.tsx` |

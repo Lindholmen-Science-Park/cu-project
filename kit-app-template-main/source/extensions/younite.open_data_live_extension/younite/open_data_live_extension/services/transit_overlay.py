@@ -360,7 +360,7 @@ class TransitOverlayService:
 
             ed = carb.eventdispatcher.get_eventdispatcher()
             self._update_sub = ed.observe_event(
-                observer_name="younite.transit_live_overlay_extension/update_blend",
+                observer_name="younite.open_data_live_extension/update_blend",
                 event_name=omni.kit.app.GLOBAL_EVENT_UPDATE,
                 on_event=self._on_update_frame,
                 order=0,

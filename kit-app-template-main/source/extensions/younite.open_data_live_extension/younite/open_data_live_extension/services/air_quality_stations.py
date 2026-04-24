@@ -1,7 +1,8 @@
 """
 Runtime air-quality station markers under /World/IoT_AirQuality/Stations.
 
-Data source on the web side: WAQI (see dev IotSubmenu). Coordinates: WGS84 -> USD via GeoCoordinateService.
+Part of ``younite.open_data_live_extension``. Data source on the web side: WAQI (see dev IotSubmenu).
+Coordinates: WGS84 -> USD via GeoCoordinateService.
 """
 
 from __future__ import annotations

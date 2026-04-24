@@ -1,5 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { useControl } from '../../../streaming/contexts';
+import TransitLiveDevSection from './TransitLiveDevSection';
 import {
     fetchGothenburgStationsFromWaqi,
     getWaqiToken,
@@ -99,6 +100,8 @@ const IotSubmenu: React.FC<Props> = ({ closeMenu }) => {
                     {lastError}
                 </p>
             )}
+
+            <TransitLiveDevSection closeMenu={closeMenu} />
 
             <h4 className="controls-subtitle" style={{ marginTop: 14 }}>Noise (Naturvårdsverket)</h4>
             <p className="controls-iot-hint" style={{ fontSize: 12, opacity: 0.9, margin: 0 }}>
