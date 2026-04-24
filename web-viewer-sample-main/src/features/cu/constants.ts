@@ -17,6 +17,29 @@ export const DEFAULT_TIME_OF_DAY_MINUTES = 12 * 60;
 export const CU_SLIDER_MIN_MINUTES = 8 * 60;   // 08:00
 export const CU_SLIDER_MAX_MINUTES = 24 * 60;   // 00:00 (midnight)
 
+/**
+ * Five discrete character heights shown in Quick settings and 3D world settings.
+ * Camera height = character height − 15 cm (eye offset); values are what we send to Kit (cm).
+ */
+export const CU_CAMERA_HEIGHT_STEPS = [
+    { labelKey: 'settings.cameraHeightTick1m', cameraHeight: 85 },
+    { labelKey: 'settings.cameraHeightTick1m20', cameraHeight: 105 },
+    { labelKey: 'settings.cameraHeightTick1m40', cameraHeight: 125 },
+    { labelKey: 'settings.cameraHeightTick1m70', cameraHeight: 155 },
+    { labelKey: 'settings.cameraHeightTick1m95', cameraHeight: 180 },
+] as const;
+
+export function nearestCameraHeightStepIndex(cameraHeightCm: number): number {
+    return CU_CAMERA_HEIGHT_STEPS.reduce(
+        (best, step, i) =>
+            Math.abs(step.cameraHeight - cameraHeightCm) <
+            Math.abs(CU_CAMERA_HEIGHT_STEPS[best].cameraHeight - cameraHeightCm)
+                ? i
+                : best,
+        0,
+    );
+}
+
 export const SEARCH_CHIP_FIND_SEAT = 'search.findSeat';
 export const SEARCH_CHIP_FIND_TOILET = 'search.findToilet';
 export const SEARCH_CHIP_FIND_QUIET = 'search.findQuietArea';

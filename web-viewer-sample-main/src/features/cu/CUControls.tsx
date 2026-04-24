@@ -147,7 +147,8 @@ const CUControls: React.FC = () => {
 
     return (
         <div className={`cu-controls${appUI.streamNavOverlayActive ? ' cu-controls--seat-route-embed' : ''}`}>
-            {!hideCuChrome && (
+            {/* Hamburger, people, and view toggle hidden while Quick settings is open */}
+            {!hideCuChrome && !isPeopleOpen && (
                 <button
                     className={`cu-hamburger ${isMenuOpen ? 'open' : ''}`}
                     onClick={toggleMenu}
@@ -161,7 +162,7 @@ const CUControls: React.FC = () => {
                 </button>
             )}
 
-            {!hideCuChrome && (
+            {!hideCuChrome && !isPeopleOpen && (
                 <button
                     type="button"
                     className={`cu-icon-btn ${isPeopleOpen ? 'active' : ''}`}
@@ -175,7 +176,7 @@ const CUControls: React.FC = () => {
                 </button>
             )}
 
-            {!hideCuChrome && (
+            {!hideCuChrome && !isPeopleOpen && (
                 <button
                     type="button"
                     className="cu-view-toggle-btn"
@@ -200,7 +201,6 @@ const CUControls: React.FC = () => {
             {!hideCuChrome && isPeopleOpen && (
                 <PeoplePanel
                     onClose={() => setIsPeopleOpen(false)}
-                    onOpenSettings={openSettingsPanel}
                     overviewTimeOnly={env.currentCamera === 'bird_eye'}
                 />
             )}

@@ -5,20 +5,12 @@ import SettingsTrackSwitch from './SettingsTrackSwitch';
 import { SettingsIconAssets } from './settings-icons/SettingsIcons';
 import { useEnvironment } from '../../streaming/contexts';
 import { useControl } from '../../streaming/contexts';
-import { CU_SLIDER_MAX_MINUTES, CU_SLIDER_MIN_MINUTES } from '../constants';
-
-/**
- * Five discrete character heights shown to the user.
- * Camera height = character height − 15 cm ("eye" sits ~15 cm below the top
- * of the character's head), which is what we send to Kit.
- */
-const HEIGHT_STEPS = [
-    { label: '1m',   cameraHeight: 85  },
-    { label: '1m20', cameraHeight: 105 },
-    { label: '1m40', cameraHeight: 125 },
-    { label: '1m70', cameraHeight: 155 },
-    { label: '1m95', cameraHeight: 180 },
-] as const;
+import {
+    CU_SLIDER_MAX_MINUTES,
+    CU_SLIDER_MIN_MINUTES,
+    CU_CAMERA_HEIGHT_STEPS,
+    nearestCameraHeightStepIndex,
+} from '../constants';
 
 const STORAGE_EXPLORING = 'cu.settings.world3dExploringMode';
 type ExploringMode = 'walking' | 'wheelchair';
@@ -62,20 +54,12 @@ const World3dSettings: React.FC = () => {
         }
     }, [exploringMode]);
 
-    // Snap current cameraHeight to the nearest step index for display.
-    const heightIndex = HEIGHT_STEPS.reduce(
-        (best, step, i) =>
-            Math.abs(step.cameraHeight - cameraHeight) <
-            Math.abs(HEIGHT_STEPS[best].cameraHeight - cameraHeight)
-                ? i
-                : best,
-        0,
-    );
+    const heightIndex = nearestCameraHeightStepIndex(cameraHeight);
 
     const onHeightInput = (e: React.ChangeEvent<HTMLInputElement>) => {
         const idx = Number(e.target.value);
-        if (idx >= 0 && idx < HEIGHT_STEPS.length) {
-            handleCameraHeightChange(HEIGHT_STEPS[idx].cameraHeight);
+        if (idx >= 0 && idx < CU_CAMERA_HEIGHT_STEPS.length) {
+            handleCameraHeightChange(CU_CAMERA_HEIGHT_STEPS[idx].cameraHeight);
         }
     };
 
@@ -110,7 +94,7 @@ const World3dSettings: React.FC = () => {
                             draggable={false}
                         />
                         <div className="cu-settings-world3d-slider-rail cu-settings-world3d-slider-rail--time-of-day">
-                            <img className="cu-settings-world3d-track-bg" src={SettingsIconAssets.track254} alt="" width={254} height={6} draggable={false} aria-hidden={true} />
+                            <img className="cu-settings-world3d-track-bg" src={SettingsIconAssets.track254} alt="" width={230} height={6} draggable={false} aria-hidden={true} />
                             <input
                                 type="range"
                                 className="cu-settings-world3d-range cu-settings-world3d-range--time-of-day"
@@ -156,7 +140,7 @@ const World3dSettings: React.FC = () => {
                                     className="cu-settings-world3d-track-bg"
                                     src={SettingsIconAssets.track254}
                                     alt=""
-                                    width={254}
+                                    width={230}
                                     height={6}
                                     draggable={false}
                                     aria-hidden={true}
@@ -166,22 +150,22 @@ const World3dSettings: React.FC = () => {
                                     id="cu-w3d-camera-height-slider"
                                     className="cu-settings-world3d-range cu-settings-world3d-range--camera-height"
                                     min={0}
-                                    max={HEIGHT_STEPS.length - 1}
+                                    max={CU_CAMERA_HEIGHT_STEPS.length - 1}
                                     step={1}
                                     value={heightIndex}
                                     onChange={onHeightInput}
                                     aria-label={t('settings.cameraHeight')}
                                     aria-valuemin={0}
-                                    aria-valuemax={HEIGHT_STEPS.length - 1}
+                                    aria-valuemax={CU_CAMERA_HEIGHT_STEPS.length - 1}
                                     aria-valuenow={heightIndex}
-                                    aria-valuetext={HEIGHT_STEPS[heightIndex].label}
+                                    aria-valuetext={t(CU_CAMERA_HEIGHT_STEPS[heightIndex].labelKey)}
                                 />
                             </div>
                         </div>
                     </div>
                     <div className="cu-settings-world3d-camera-ticks" aria-hidden={true}>
-                        {HEIGHT_STEPS.map((step) => (
-                            <span key={step.label}>{step.label}</span>
+                        {CU_CAMERA_HEIGHT_STEPS.map((step) => (
+                            <span key={step.labelKey}>{t(step.labelKey)}</span>
                         ))}
                     </div>
                 </div>

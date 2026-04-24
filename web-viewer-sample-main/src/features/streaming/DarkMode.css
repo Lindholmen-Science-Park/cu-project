@@ -718,7 +718,8 @@ body[data-theme='dark'] .cu-figma-action-btn--featured .cu-figma-action-btn-sub 
     -webkit-backdrop-filter: blur(12px) !important;
   }
 
-  :root:not([data-theme='light']) .cu-weather-box {
+  :root:not([data-theme='light']) .cu-weather-box,
+  :root:not([data-theme='light']) .cu-seasons-box {
     border-radius: 12px !important;
     border: 1px solid rgba(216, 207, 255, 0.22) !important;
     background: transparent !important;
@@ -743,7 +744,15 @@ body[data-theme='dark'] .cu-figma-action-btn--featured .cu-figma-action-btn-sub 
     border-color: rgba(216, 207, 255, 0.45) !important;
   }
 
-  :root:not([data-theme='light']) .cu-weather-time-block,
+  :root:not([data-theme='light']) .cu-weather-time-block {
+    border-radius: 12px !important;
+    border: 1px solid rgba(216, 207, 255, 0.22) !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
   :root:not([data-theme='light']) .cu-time-slider-block {
     border: none !important;
     background: transparent !important;
@@ -754,6 +763,7 @@ body[data-theme='dark'] .cu-figma-action-btn--featured .cu-figma-action-btn-sub 
 
   :root:not([data-theme='light']) .cu-people-panel.cu-people-card *,
   :root:not([data-theme='light']) .cu-weather-box *,
+  :root:not([data-theme='light']) .cu-seasons-box *,
   :root:not([data-theme='light']) .cu-weather-time-block *,
   :root:not([data-theme='light']) .cu-time-slider-block *,
   :root:not([data-theme='light']) .cu-weather-btn,
@@ -761,36 +771,6 @@ body[data-theme='dark'] .cu-figma-action-btn--featured .cu-figma-action-btn-sub 
   :root:not([data-theme='light']) .cu-weather-sublabel,
   :root:not([data-theme='light']) .cu-time-slider-ticks span {
     color: var(--Off-white, #f6f6f6) !important;
-  }
-
-  :root:not([data-theme='light']) .cu-exploring-mode-segment {
-    background: rgba(33, 23, 64, 0.35) !important;
-    border: 1px solid var(--Dark-Purple, #351a84) !important;
-    box-shadow: none !important;
-  }
-
-  :root:not([data-theme='light']) .cu-exploring-mode-btn:not(.cu-exploring-mode-btn--active) {
-    color: rgba(200, 190, 255, 0.98) !important;
-  }
-
-  :root:not([data-theme='light']) .cu-exploring-mode-btn--active {
-    background: #351a84 !important;
-    color: var(--Off-white, #f6f6f6) !important;
-    font-family: Lexend, sans-serif !important;
-    font-size: 15px !important;
-    font-style: normal !important;
-    font-weight: 600 !important;
-    line-height: 110% !important;
-  }
-
-  :root:not([data-theme='light']) .cu-exploring-mode-btn--active:hover:not(:disabled) {
-    background: #402291 !important;
-    color: var(--Off-white, #f6f6f6) !important;
-    font-family: Lexend, sans-serif !important;
-    font-size: 15px !important;
-    font-style: normal !important;
-    font-weight: 600 !important;
-    line-height: 110% !important;
   }
 }
 
@@ -805,13 +785,33 @@ body[data-theme='dark'] .cu-people-panel.cu-people-card {
 }
 
 :root[data-theme='dark'] .cu-weather-box,
-body[data-theme='dark'] .cu-weather-box {
+:root[data-theme='dark'] .cu-seasons-box,
+body[data-theme='dark'] .cu-weather-box,
+body[data-theme='dark'] .cu-seasons-box {
   border-radius: 12px !important;
   border: 1px solid rgba(216, 207, 255, 0.22) !important;
   background: transparent !important;
   box-shadow: none !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+}
+
+/* Weather / season round toggles: no fill (align with light panel) */
+:root[data-theme='dark'] .cu-weather-btn,
+body[data-theme='dark'] .cu-weather-btn,
+:root:not([data-theme='light']) .cu-weather-btn {
+  background: transparent !important;
+  box-shadow: none !important;
+  border: 1px solid rgba(216, 207, 255, 0.4) !important;
+}
+
+:root[data-theme='dark'] .cu-weather-btn.active,
+body[data-theme='dark'] .cu-weather-btn.active,
+:root:not([data-theme='light']) .cu-weather-btn.active {
+  background: var(--Dark-Purple, #351a84) !important;
+  border: 1px solid rgba(216, 207, 255, 0.45) !important;
+  box-shadow: none !important;
+  color: #fff !important;
 }
 
 :root[data-theme='dark'] .cu-display-crowd-box,
@@ -834,8 +834,16 @@ body[data-theme='dark'] .cu-display-crowd-switch--on {
 }
 
 :root[data-theme='dark'] .cu-weather-time-block,
+body[data-theme='dark'] .cu-weather-time-block {
+  border-radius: 12px !important;
+  border: 1px solid rgba(216, 207, 255, 0.22) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
 :root[data-theme='dark'] .cu-time-slider-block,
-body[data-theme='dark'] .cu-weather-time-block,
 body[data-theme='dark'] .cu-time-slider-block {
   border: none !important;
   background: transparent !important;
@@ -846,6 +854,7 @@ body[data-theme='dark'] .cu-time-slider-block {
 
 :root[data-theme='dark'] .cu-people-panel.cu-people-card *,
 :root[data-theme='dark'] .cu-weather-box *,
+:root[data-theme='dark'] .cu-seasons-box *,
 :root[data-theme='dark'] .cu-weather-time-block *,
 :root[data-theme='dark'] .cu-time-slider-block *,
 :root[data-theme='dark'] .cu-weather-btn,
@@ -854,6 +863,7 @@ body[data-theme='dark'] .cu-time-slider-block {
 :root[data-theme='dark'] .cu-time-slider-ticks span,
 body[data-theme='dark'] .cu-people-panel.cu-people-card *,
 body[data-theme='dark'] .cu-weather-box *,
+body[data-theme='dark'] .cu-seasons-box *,
 body[data-theme='dark'] .cu-weather-time-block *,
 body[data-theme='dark'] .cu-time-slider-block *,
 body[data-theme='dark'] .cu-weather-btn,
@@ -863,95 +873,49 @@ body[data-theme='dark'] .cu-time-slider-ticks span {
   color: var(--Off-white, #f6f6f6) !important;
 }
 
-:root[data-theme='dark'] .cu-exploring-mode-segment,
-body[data-theme='dark'] .cu-exploring-mode-segment {
-  background: rgba(33, 23, 64, 0.35) !important;
-  border: 1px solid var(--Dark-Purple, #351a84) !important;
-  box-shadow: none !important;
-}
-
-:root[data-theme='dark'] .cu-exploring-mode-btn:not(.cu-exploring-mode-btn--active),
-body[data-theme='dark'] .cu-exploring-mode-btn:not(.cu-exploring-mode-btn--active) {
-  color: rgba(200, 190, 255, 0.98) !important;
-}
-
-:root[data-theme='dark'] .cu-exploring-mode-btn--active,
-body[data-theme='dark'] .cu-exploring-mode-btn--active {
-  background: #351a84 !important;
-  color: var(--Off-white, #f6f6f6) !important;
-  font-family: Lexend, sans-serif !important;
-  font-size: 15px !important;
-  font-style: normal !important;
-  font-weight: 600 !important;
-  line-height: 110% !important;
-}
-
-:root[data-theme='dark'] .cu-exploring-mode-btn--active:hover:not(:disabled),
-body[data-theme='dark'] .cu-exploring-mode-btn--active:hover:not(:disabled) {
-  background: #402291 !important;
-  color: var(--Off-white, #f6f6f6) !important;
-  font-family: Lexend, sans-serif !important;
-  font-size: 15px !important;
-  font-style: normal !important;
-  font-weight: 600 !important;
-  line-height: 110% !important;
-}
-
-/* Dark mode fix: shared close (X) + settings (gear) panel header buttons */
+/* Dark mode fix: panel close (X) header button */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .cu-panel-close-btn,
-  :root:not([data-theme='light']) .cu-panel-settings-btn {
+  :root:not([data-theme='light']) .cu-panel-close-btn {
     border: 1px solid rgba(168, 190, 255, 0.28) !important;
     background: rgba(33, 23, 64, 0.92) !important;
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25) !important;
   }
 
-  :root:not([data-theme='light']) .cu-panel-close-btn svg path,
-  :root:not([data-theme='light']) .cu-panel-settings-btn svg path {
+  :root:not([data-theme='light']) .cu-panel-close-btn svg path {
     fill: var(--Off-white, #f6f6f6) !important;
   }
 
-  :root:not([data-theme='light']) .cu-panel-close-btn:hover,
-  :root:not([data-theme='light']) .cu-panel-settings-btn:hover {
+  :root:not([data-theme='light']) .cu-panel-close-btn:hover {
     background: rgba(48, 34, 88, 0.95) !important;
     transform: scale(1.03);
   }
 
-  :root:not([data-theme='light']) .cu-panel-close-btn:focus-visible,
-  :root:not([data-theme='light']) .cu-panel-settings-btn:focus-visible {
+  :root:not([data-theme='light']) .cu-panel-close-btn:focus-visible {
     outline: 2px solid rgba(216, 207, 255, 0.65) !important;
     outline-offset: 2px;
   }
 }
 
 :root[data-theme='dark'] .cu-panel-close-btn,
-:root[data-theme='dark'] .cu-panel-settings-btn,
-body[data-theme='dark'] .cu-panel-close-btn,
-body[data-theme='dark'] .cu-panel-settings-btn {
+body[data-theme='dark'] .cu-panel-close-btn {
   border: 1px solid rgba(168, 190, 255, 0.28) !important;
   background: rgba(33, 23, 64, 0.92) !important;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25) !important;
 }
 
 :root[data-theme='dark'] .cu-panel-close-btn svg path,
-:root[data-theme='dark'] .cu-panel-settings-btn svg path,
-body[data-theme='dark'] .cu-panel-close-btn svg path,
-body[data-theme='dark'] .cu-panel-settings-btn svg path {
+body[data-theme='dark'] .cu-panel-close-btn svg path {
   fill: var(--Off-white, #f6f6f6) !important;
 }
 
 :root[data-theme='dark'] .cu-panel-close-btn:hover,
-:root[data-theme='dark'] .cu-panel-settings-btn:hover,
-body[data-theme='dark'] .cu-panel-close-btn:hover,
-body[data-theme='dark'] .cu-panel-settings-btn:hover {
+body[data-theme='dark'] .cu-panel-close-btn:hover {
   background: rgba(48, 34, 88, 0.95) !important;
   transform: scale(1.03);
 }
 
 :root[data-theme='dark'] .cu-panel-close-btn:focus-visible,
-:root[data-theme='dark'] .cu-panel-settings-btn:focus-visible,
-body[data-theme='dark'] .cu-panel-close-btn:focus-visible,
-body[data-theme='dark'] .cu-panel-settings-btn:focus-visible {
+body[data-theme='dark'] .cu-panel-close-btn:focus-visible {
   outline: 2px solid rgba(216, 207, 255, 0.65) !important;
   outline-offset: 2px;
 }

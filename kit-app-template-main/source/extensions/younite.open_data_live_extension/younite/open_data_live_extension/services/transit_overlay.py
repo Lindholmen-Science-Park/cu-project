@@ -48,6 +48,28 @@ _DEFAULT_RADIUS_KM_VASTTRAFIK = 3.2
 _VASTTRAFIK_TOKEN_URL = "https://ext-api.vasttrafik.se/token"
 _VASTTRAFIK_PLANERA_BASE_DEFAULT = "https://ext-api.vasttrafik.se/pr/v4"
 
+# Vehicle dimensions in cm (Omniverse 1 unit = 1 cm).
+# Layout: scale = (width X, height Y, length Z); +Z is local forward at yaw 0
+# (matches ``_bearing_to_yaw_deg`` and the polyline yaw convention used in
+# ``_tick_vehicle_blends`` — yaw = atan2(dx, dz)).
+# Authored as a non-uniform scale on a unit cube under each vehicle prim.
+_BUS_SCALE_CM = (250.0, 300.0, 1000.0)   # 2.5 m wide × 3 m tall × 10 m long
+_TRAM_SCALE_CM = (250.0, 320.0, 2200.0)  # placeholder; trams not currently emitted
+_BUS_COLOR = (0.2, 0.45, 1.0)            # blue
+_TRAM_COLOR = (0.15, 0.85, 0.35)         # green
+
+# Optional 3D model that replaces the cube body for buses (trams stay on the
+# cube — there is no tram asset yet). Resolved relative to the stage root layer
+# directory unless ``TRANSIT_LIVE_BUS_USD_PATH`` is set to an absolute path.
+# Setting that env to ``0`` / ``off`` / ``cube`` forces the cube fallback.
+_BUS_MODEL_RELATIVE_PATH = "Assets/Bus/bus_edited.usd"
+# ``bus_edited.usd``'s local +X is forward; our overlay yaw convention is
+# +Z forward (yaw = atan2(dx, dz), see ``_bearing_to_yaw_deg`` and the layout
+# comment above). Apply this rotateY on the body Xform so the bus nose points
+# along the polyline tangent at slot yaw=0 without baking anything into the
+# asset on disk.
+_BUS_MODEL_YAW_BIAS_DEG = -90.0
+
 
 def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     r = 6371.0
@@ -57,11 +79,6 @@ def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     dl = math.radians(lon2 - lon1)
     a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
     return 2 * r * math.asin(min(1.0, math.sqrt(a)))
-
-
-def _smoothstep01(t: float) -> float:
-    t = min(1.0, max(0.0, float(t)))
-    return t * t * (3.0 - 2.0 * t)
 
 
 def _lerp_xyz(
@@ -89,52 +106,44 @@ def _polyline_cumulative_len(poly: List[Tuple[float, float, float]]) -> List[flo
     return cum
 
 
-def _sample_polyline(
-    poly: List[Tuple[float, float, float]], cum: List[float], alpha: float
-) -> Tuple[float, float, float]:
-    """``alpha`` in [0,1] = fraction of total arc length."""
-    if not poly:
-        return (0.0, 0.0, 0.0)
-    if len(poly) == 1:
-        return poly[0]
+def _segment_at_alpha(
+    cum: List[float], alpha: float, hint_idx: int = 0
+) -> Tuple[int, float]:
+    """Locate ``alpha`` (in [0,1] of arc length) on cumulative-length array.
+
+    Returns ``(segment_idx, t_in_segment)``. ``hint_idx`` is the previously
+    returned segment idx for the same polyline; because blend ``alpha`` is
+    monotonically non-decreasing within a single tween, this turns the search
+    into amortised O(1) (was O(N) per call from index 0 every frame).
+    """
+    n = len(cum) - 1
+    if n <= 0:
+        return 0, 0.0
     total = cum[-1]
     if total < 1e-6:
-        return poly[-1]
-    target = min(1.0, max(0.0, float(alpha))) * total
-    for i in range(len(cum) - 1):
-        if target <= cum[i + 1] or i == len(cum) - 2:
-            seg = max(cum[i + 1] - cum[i], 1e-9)
-            t = (target - cum[i]) / seg
-            t = min(1.0, max(0.0, t))
-            a, b = poly[i], poly[i + 1]
-            return (
-                a[0] + t * (b[0] - a[0]),
-                a[1] + t * (b[1] - a[1]),
-                a[2] + t * (b[2] - a[2]),
-            )
-    return poly[-1]
-
-
-def _yaw_from_poly_at_alpha(
-    poly: List[Tuple[float, float, float]],
-    cum: List[float],
-    alpha: float,
-    y_fallback: float,
-) -> float:
-    if len(poly) < 2:
-        return y_fallback
-    total = cum[-1]
-    if total < 1e-6:
-        return y_fallback
-    target = min(1.0, max(0.0, float(alpha))) * total
-    for i in range(len(cum) - 1):
-        if target <= cum[i + 1] or i == len(cum) - 2:
-            a, b = poly[i], poly[i + 1]
-            dx, dz = b[0] - a[0], b[2] - a[2]
-            if dx * dx + dz * dz < 4.0:
-                return y_fallback
-            return math.degrees(math.atan2(dx, dz))
-    return y_fallback
+        return n - 1, 1.0
+    a = 0.0 if alpha < 0.0 else (1.0 if alpha > 1.0 else float(alpha))
+    target = a * total
+    i = hint_idx
+    if i < 0:
+        i = 0
+    elif i > n - 1:
+        i = n - 1
+    # Forward scan: blend alpha grows over the lifetime of a tween.
+    while i < n - 1 and cum[i + 1] < target:
+        i += 1
+    # Defensive rewind in case alpha went backwards (shouldn't normally happen).
+    while i > 0 and cum[i] > target:
+        i -= 1
+    seg = cum[i + 1] - cum[i]
+    if seg < 1e-9:
+        return i, 0.0
+    t = (target - cum[i]) / seg
+    if t < 0.0:
+        t = 0.0
+    elif t > 1.0:
+        t = 1.0
+    return i, t
 
 
 def _sanitize_token(raw: str, max_len: int = 48) -> str:
@@ -210,6 +219,10 @@ class TransitOverlayService:
             x.strip() for x in raw_tram.split(",") if x.strip()
         }
         self._known_prim_paths: Dict[str, str] = {}
+        # XformOp handle cache: vid -> {"translate_op", "rotate_op", "scale_op"}.
+        # Avoids re-resolving GetPrimAtPath / Xformable / GetOrderedXformOps per
+        # vehicle per frame (the per-frame writer was the dominant USD cost).
+        self._vehicle_handles: Dict[str, Dict[str, Any]] = {}
         self._last_error: Optional[str] = None
         self._last_vehicle_count = 0
         self._last_fetch_ms: int = 0
@@ -227,6 +240,25 @@ class TransitOverlayService:
         self._osm_grid_cell_cm: float = 30_000.0
         self._osm_spatial_key: str = ""
         self._last_vehicle_dev_list: List[Dict[str, Any]] = []
+        # EMA of observed wall-clock interval between successive successful
+        # _apply_vehicles() calls (monotonic seconds). Drives the per-tween
+        # ``dur`` so blends end roughly when the next snapshot lands —
+        # eliminating the synchronised "freeze gap" between polls.
+        self._last_apply_monotonic: Optional[float] = None
+        self._cadence_ema_s: Optional[float] = None
+        # Per-vehicle low-pass-filtered yaw (degrees). Smooths the
+        # stair-step yaw at OSM-node boundaries without hiding real turns.
+        # First-order exponential filter with time constant
+        # ``TRANSIT_LIVE_YAW_SMOOTH_TAU_S`` (default 0.15 s; 0 disables).
+        self._smoothed_yaw: Dict[str, float] = {}
+        self._last_tick_monotonic: Optional[float] = None
+        # Prim pool: hide-don't-destroy when a vehicle leaves the feed, then
+        # reuse the prim for the next new vehicle. Avoids USD composition
+        # invalidation + Hydra resync churn from constant create/destroy.
+        # Slot paths use a synthetic ``v_NNNNN`` name decoupled from feed IDs
+        # so any pooled prim can host any vehicle.
+        self._free_slots: List[str] = []
+        self._slot_counter: int = 0
 
     def _dev_vehicle_list_max(self) -> int:
         raw = os.environ.get("TRANSIT_LIVE_DEV_VEHICLE_LIST_MAX", "").strip()
@@ -382,10 +414,32 @@ class TransitOverlayService:
             pass
 
     def _blend_duration_s(self) -> float:
+        """Choose tween length so blends end roughly when the next snapshot
+        lands. Order of preference:
+
+        1. ``TRANSIT_LIVE_MOVE_BLEND_SEC`` env override (manual tuning).
+        2. Observed cadence EMA × 0.98 (true network/poll interval).
+        3. Configured ``TRANSIT_LIVE_POLL_SEC`` × 0.92 (cold-start fallback,
+           used only before the first inter-poll sample is recorded).
+        """
         raw = os.environ.get("TRANSIT_LIVE_MOVE_BLEND_SEC", "").strip()
         if raw:
             return max(0.12, float(raw))
+        if self._cadence_ema_s is not None:
+            return max(0.5, min(30.0, float(self._cadence_ema_s) * 0.98))
         return max(3.0, min(14.0, float(self._interval_s) * 0.92))
+
+    def _yaw_smooth_tau_s(self) -> float:
+        """Time constant (seconds) for the per-frame yaw low-pass filter.
+        ``0`` (or unparseable) → smoothing disabled (raw yaw is written)."""
+        raw = (os.environ.get("TRANSIT_LIVE_YAW_SMOOTH_TAU_S") or "").strip()
+        if not raw:
+            return 0.15
+        try:
+            v = float(raw)
+        except (TypeError, ValueError):
+            return 0.15
+        return max(0.0, min(2.0, v))
 
     def _blend_max_jump_cm(self) -> float:
         raw = os.environ.get("TRANSIT_LIVE_MOVE_BLEND_MAX_JUMP_CM", "").strip()
@@ -622,6 +676,51 @@ class TransitOverlayService:
             return None
         return (dedup, _polyline_cumulative_len(dedup))
 
+    def _subdivide_straight_with_osm_y(
+        self,
+        stage,
+        p0: Tuple[float, float, float],
+        p1: Tuple[float, float, float],
+    ) -> Optional[Tuple[List[Tuple[float, float, float]], List[float]]]:
+        """Insert N intermediate samples on the straight ``p0→p1`` line and
+        snap each to the OSM-terrain Y. Used as a cheap "follow the hill"
+        fallback when full pathfinding isn't done (graph budget exhausted,
+        routing failed, or routing disabled but graph still loaded).
+
+        Returns ``None`` if the OSM graph isn't available or the segment is
+        too short to bother subdividing — caller keeps the original 2-point
+        polyline in that case.
+        """
+        if not self._ensure_osm_graph():
+            return None
+        x0, y0, z0 = p0
+        x1, y1, z1 = p1
+        dx = x1 - x0
+        dz = z1 - z0
+        horiz_sq = dx * dx + dz * dz
+        # Don't bother below ~40 m horizontal travel — straight lerp of Y
+        # over that distance is visually fine even on slopes.
+        if horiz_sq < 4000.0 * 4000.0:
+            return None
+        horiz = math.sqrt(horiz_sq)
+        # ~one sample per 20 m of travel, capped at 8 segments to bound cost.
+        n_steps = int(min(8, max(2, horiz / 2000.0)))
+        out: List[Tuple[float, float, float]] = [(x0, y0, z0)]
+        offset = self._osm_y_offset_cm()
+        for k in range(1, n_steps):
+            t = k / float(n_steps)
+            ix = x0 + t * dx
+            iz = z0 + t * dz
+            iy = self._osm_terrain_y_at_world(stage, ix, iz)
+            if iy is None:
+                # Graph said "no node here" — fall back to lerp for this point.
+                iy = y0 + t * (y1 - y0)
+            else:
+                iy = iy + offset
+            out.append((ix, iy, iz))
+        out.append((x1, y1, z1))
+        return out, _polyline_cumulative_len(out)
+
     def _clear_stage_vehicles(self):
         self._stop_update_sub()
         self._prev_target_xz.clear()
@@ -645,8 +744,18 @@ class TransitOverlayService:
         except Exception:
             pass
         self._known_prim_paths.clear()
+        self._vehicle_handles.clear()
+        self._smoothed_yaw.clear()
+        # Pool is invalidated since the destroy loop above wiped every prim
+        # under _ROOT. _slot_counter intentionally keeps growing — paths
+        # stay unique even if a stale reference somewhere points at an old
+        # ``v_00042`` name.
+        self._free_slots.clear()
+        self._last_tick_monotonic = None
         self._last_vehicle_count = 0
         self._last_vehicle_dev_list = []
+        self._last_apply_monotonic = None
+        self._cadence_ema_s = None
 
     def _credentials_ok(self) -> bool:
         return _vasttrafik_env_creds_ok()
@@ -851,51 +960,199 @@ class TransitOverlayService:
         fz = -math.cos(rad)
         return math.degrees(math.atan2(fx, fz))
 
-    def _read_vehicle_xform(self, prim) -> Optional[Tuple[float, float, float, float]]:
+    def _resolve_handles_from_prim(self, prim) -> Optional[Dict[str, Any]]:
+        """Resolve translate / rotate / scale XformOps from an existing vehicle prim.
+
+        Also probes ``<prim>/body`` to determine ``body_kind``:
+
+        * ``"cube"`` — primitive ``UsdGeom.Cube`` body; pool reuse rewrites the
+          slot-level scale op + the cube's ``displayColor`` so the same cube
+          can host buses or trams interchangeably.
+        * ``"model"`` — referenced bus asset under an Xform body; pool reuse
+          must skip both writes (the model carries its own meter-scaled meshes
+          and authored materials).
+        """
         from pxr import UsdGeom
 
         try:
             xf = UsdGeom.Xformable(prim)
             ops = xf.GetOrderedXformOps()
-            if not ops:
-                return None
-            tr = ops[0].Get()
+        except Exception:
+            return None
+        if len(ops) < 2:
+            return None
+        body_kind = "cube"
+        try:
+            body = prim.GetStage().GetPrimAtPath(prim.GetPath().AppendChild("body"))
+            if body and body.IsValid() and body.GetTypeName() != "Cube":
+                body_kind = "model"
+        except Exception:
+            pass
+        return {
+            "translate_op": ops[0],
+            "rotate_op": ops[1],
+            "scale_op": ops[2] if len(ops) >= 3 else None,
+            "body_kind": body_kind,
+        }
+
+    def _ensure_handles(
+        self, stage, vid: str, prim_path: str
+    ) -> Optional[Dict[str, Any]]:
+        """Return cached XformOp handles, resolving from the prim on first hit."""
+        h = self._vehicle_handles.get(vid)
+        if h is not None:
+            return h
+        prim = stage.GetPrimAtPath(prim_path)
+        if not prim or not prim.IsValid():
+            return None
+        h = self._resolve_handles_from_prim(prim)
+        if h is not None:
+            self._vehicle_handles[vid] = h
+        return h
+
+    def _read_pose_from_handles(
+        self, handles: Dict[str, Any]
+    ) -> Optional[Tuple[float, float, float, float]]:
+        try:
+            tr = handles["translate_op"].Get()
             if tr is None:
                 return None
             x, y, z = float(tr[0]), float(tr[1]), float(tr[2])
-            yaw = 0.0
-            if len(ops) >= 2:
-                rv = ops[1].Get()
-                yaw = float(rv) if rv is not None else 0.0
+            rv = handles["rotate_op"].Get()
+            yaw = float(rv) if rv is not None else 0.0
             return (x, y, z, yaw)
         except Exception:
             return None
 
-    def _write_vehicle_xform(
+    def _write_pose(
         self,
-        stage,
-        prim_path: str,
+        handles: Dict[str, Any],
         xyz: Tuple[float, float, float],
         yaw: float,
-        size: float,
-        color: Tuple[float, float, float],
     ) -> None:
-        from pxr import Gf, UsdGeom
+        """Per-frame hot path: only translate + rotate. Scale and color are
+        authored once at spawn, never per frame."""
+        from pxr import Gf
 
-        x, y, z = xyz
-        xf_prim = stage.GetPrimAtPath(prim_path)
-        if not xf_prim or not xf_prim.IsValid():
-            return
-        xf = UsdGeom.Xformable(xf_prim)
-        ops = xf.GetOrderedXformOps()
-        if len(ops) >= 2:
-            ops[0].Set(Gf.Vec3d(x, y, z))
-            ops[1].Set(yaw)
-        cube_prim = stage.GetPrimAtPath(f"{prim_path}/body")
-        if cube_prim and cube_prim.IsValid():
-            c = UsdGeom.Cube(cube_prim)
-            c.GetSizeAttr().Set(size)
-            c.GetDisplayColorAttr().Set([Gf.Vec3f(*color)])
+        handles["translate_op"].Set(Gf.Vec3d(*xyz))
+        handles["rotate_op"].Set(yaw)
+
+    def _resolve_bus_asset_path(self, stage) -> Optional[str]:
+        """Resolve the bus model USD path (env override → stage-relative).
+
+        Order of resolution:
+
+        1. ``TRANSIT_LIVE_BUS_USD_PATH`` env. Empty / unset → step 2.
+           Values ``0`` / ``off`` / ``false`` / ``none`` / ``cube`` → ``None``
+           (forces the cube fallback for both buses and trams).
+           Absolute paths used as-is; relative paths joined to the stage root
+           layer dir (and one level up).
+        2. ``_BUS_MODEL_RELATIVE_PATH`` joined against the stage root layer dir
+           and one level up — same resolution scheme as the maintenance-bot
+           extension (``MODEL_RELATIVE_PATH``), so a checked-in stage in
+           ``source/data`` finds ``Assets/Bus/bus_edited.usd`` automatically.
+
+        Never returns an absolute path embedded in the source tree — the
+        resolved string is whatever ``os.path.join`` produces from the live
+        stage, satisfying ``project-base.mdc``'s "no absolute paths" rule.
+        """
+        raw = (os.environ.get("TRANSIT_LIVE_BUS_USD_PATH") or "").strip()
+        if raw.lower() in {"0", "off", "false", "none", "cube"}:
+            return None
+        candidates: List[str] = []
+        scene_dir: Optional[str] = None
+        try:
+            real = stage.GetRootLayer().realPath
+            if real:
+                scene_dir = os.path.dirname(real)
+        except Exception:
+            scene_dir = None
+        if raw:
+            if os.path.isabs(raw):
+                candidates.append(raw)
+            elif scene_dir:
+                candidates.append(os.path.normpath(os.path.join(scene_dir, raw)))
+                candidates.append(os.path.normpath(os.path.join(scene_dir, "..", raw)))
+        if scene_dir:
+            candidates.append(
+                os.path.normpath(os.path.join(scene_dir, _BUS_MODEL_RELATIVE_PATH))
+            )
+            candidates.append(
+                os.path.normpath(os.path.join(scene_dir, "..", _BUS_MODEL_RELATIVE_PATH))
+            )
+        for c in candidates:
+            try:
+                if os.path.isfile(c):
+                    return c
+            except Exception:
+                continue
+        return None
+
+    def _acquire_slot_for_new_vehicle(
+        self,
+        stage,
+        vid: str,
+        xyz: Tuple[float, float, float],
+        yaw: float,
+        scale_cm: Tuple[float, float, float],
+        color: Tuple[float, float, float],
+        is_tram: bool = False,
+    ) -> str:
+        """Hand a brand-new ``vid`` either a pooled-and-hidden prim or a
+        freshly created one. Records handles + path in the service maps and
+        returns the slot path. The vehicle is positioned at ``xyz`` with the
+        given pose / scale / colour and made visible.
+
+        Pooled reuse path is preferred — it avoids USD prim creation +
+        Hydra prim sync, which dominate the cost of high-churn feeds where
+        vehicles enter/leave the bbox every few polls.
+        """
+        from pxr import Gf, UsdGeom
+        from younite.payload_orchestrator_core_extension import show
+
+        while self._free_slots:
+            slot_path = self._free_slots.pop()
+            handles = self._ensure_handles(stage, vid, slot_path)
+            if handles is None:
+                # Underlying prim went missing (e.g. external edit / stage
+                # mutation). Drop and try the next pooled slot.
+                continue
+            # Cube slots: rewrite the slot-level scale + cube displayColor so
+            # the same prim can host any size / colour. Model slots: skip
+            # both — the asset carries its own meter-scaled geometry and
+            # authored materials, and we never want to squash it.
+            if handles.get("body_kind") != "model":
+                try:
+                    handles["scale_op"].Set(Gf.Vec3f(*scale_cm))
+                except Exception:
+                    pass
+                cube_prim = stage.GetPrimAtPath(f"{slot_path}/body")
+                if cube_prim and cube_prim.IsValid():
+                    try:
+                        UsdGeom.Cube(cube_prim).GetDisplayColorAttr().Set(
+                            [Gf.Vec3f(*color)]
+                        )
+                    except Exception:
+                        pass
+            self._write_pose(handles, xyz, yaw)
+            try:
+                show(slot_path, source="transit_live_overlay")
+            except Exception:
+                pass
+            self._vehicle_handles[vid] = handles
+            self._known_prim_paths[vid] = slot_path
+            return slot_path
+
+        # No reusable slot — allocate a fresh one. Counter monotonically
+        # grows so we never collide with an in-use or already-deleted name.
+        self._slot_counter += 1
+        slot_path = f"{_ROOT}/v_{self._slot_counter:05d}"
+        handles = self._create_vehicle_prim(
+            stage, slot_path, xyz, yaw, scale_cm, color, is_tram=is_tram
+        )
+        self._vehicle_handles[vid] = handles
+        self._known_prim_paths[vid] = slot_path
+        return slot_path
 
     def _create_vehicle_prim(
         self,
@@ -903,39 +1160,121 @@ class TransitOverlayService:
         prim_path: str,
         xyz: Tuple[float, float, float],
         yaw: float,
-        size: float,
+        scale_cm: Tuple[float, float, float],
         color: Tuple[float, float, float],
-    ) -> None:
-        from pxr import Gf, UsdGeom
+        is_tram: bool = False,
+    ) -> Dict[str, Any]:
+        """Idempotent spawn / rebuild for a single vehicle. Returns the
+        XformOp handles cached by the per-frame writer.
+
+        Op order on the slot Xform is ``translate · rotateY · scale``,
+        evaluated right-to-left (scale → rotate → translate in local space).
+        Two body shapes are supported, chosen at spawn time:
+
+        * **Model body** (buses only, when ``_resolve_bus_asset_path`` finds an
+          asset): ``<prim>/body`` is an ``Xform`` with ``rotateY =
+          _BUS_MODEL_YAW_BIAS_DEG`` and a reference to the bus USD's
+          ``defaultPrim``. Slot-level scale stays at ``(1,1,1)`` because the
+          asset is already self-scaled (mesh points in m × parent scale 100 →
+          cm). The body Xform's rotateY is *constant* — yaw animation still
+          happens on the slot's ``rotate_op``, the bias just reorients the
+          asset's local +X-forward to our +Z-forward convention.
+        * **Cube body** (trams, or when no asset is available): unit
+          ``UsdGeom.Cube`` driven by the slot's non-uniform scale op so each
+          axis is in cm directly (1 unit = 1 cm), with ``displayColor`` for
+          the bus / tram tint.
+        """
+        from pxr import Gf, Sdf, UsdGeom
 
         x, y, z = xyz
+        sx, sy, sz = scale_cm
         xform = UsdGeom.Xform.Define(stage, prim_path)
         xf = UsdGeom.Xformable(xform)
         xf.ClearXformOpOrder()
-        xf.AddTranslateOp(precision=UsdGeom.XformOp.PrecisionDouble).Set(Gf.Vec3d(x, y, z))
-        xf.AddRotateYOp(precision=UsdGeom.XformOp.PrecisionDouble).Set(yaw)
-        cube = UsdGeom.Cube.Define(stage, f"{prim_path}/body")
-        cube.CreateSizeAttr(size)
-        cube.GetDisplayColorAttr().Set([Gf.Vec3f(*color)])
+        translate_op = xf.AddTranslateOp(precision=UsdGeom.XformOp.PrecisionDouble)
+        rotate_op = xf.AddRotateYOp(precision=UsdGeom.XformOp.PrecisionDouble)
+        scale_op = xf.AddScaleOp(precision=UsdGeom.XformOp.PrecisionFloat)
+        translate_op.Set(Gf.Vec3d(x, y, z))
+        rotate_op.Set(yaw)
+
+        asset_path = None if is_tram else self._resolve_bus_asset_path(stage)
+        body_path = f"{prim_path}/body"
+
+        if asset_path:
+            scale_op.Set(Gf.Vec3f(1.0, 1.0, 1.0))
+            body_xform = UsdGeom.Xform.Define(stage, body_path)
+            body_xf = UsdGeom.Xformable(body_xform)
+            body_xf.ClearXformOpOrder()
+            body_xf.AddRotateYOp(precision=UsdGeom.XformOp.PrecisionDouble).Set(
+                _BUS_MODEL_YAW_BIAS_DEG
+            )
+            try:
+                body_xform.GetPrim().GetReferences().AddReference(
+                    Sdf.Reference(assetPath=asset_path)
+                )
+            except Exception as exc:
+                # If the reference fails to compose for any reason, fall back
+                # to the cube so the slot still renders something.
+                print(
+                    f"[transit_live] bus asset reference failed ({exc!r}); "
+                    "falling back to cube body."
+                )
+                stage.RemovePrim(body_path)
+                asset_path = None
+
+        if not asset_path:
+            scale_op.Set(Gf.Vec3f(sx, sy, sz))
+            cube = UsdGeom.Cube.Define(stage, body_path)
+            cube.CreateSizeAttr(1.0)
+            cube.GetDisplayColorAttr().Set([Gf.Vec3f(*color)])
+
+        return {
+            "translate_op": translate_op,
+            "rotate_op": rotate_op,
+            "scale_op": scale_op,
+            "body_kind": "model" if asset_path else "cube",
+        }
 
     def _tick_vehicle_blends(self) -> None:
+        if not self._blend:
+            return
+        from pxr import Gf, Sdf
         import omni.usd
 
         stage = omni.usd.get_context().get_stage()
         if not stage:
             return
-        now = time.time()
-        for vid in list(self._blend.keys()):
-            b = self._blend.get(vid)
-            if not b:
-                continue
+        now = time.monotonic()
+        # Frame-rate-independent yaw low-pass: alpha = 1 - exp(-dt / tau).
+        # Computed once per frame (not per vehicle) so 70 buses share the
+        # work. dt is wall-clock between successive _on_update_frame calls.
+        last_tick = self._last_tick_monotonic
+        self._last_tick_monotonic = now
+        tau = self._yaw_smooth_tau_s()
+        if tau > 0.0 and last_tick is not None:
+            dt = now - last_tick
+            if dt <= 0.0 or dt > 0.5:
+                # Long pause (paused tab, hitch) — snap rather than slewing
+                # over many frames at once.
+                yaw_alpha = 1.0
+            else:
+                yaw_alpha = 1.0 - math.exp(-dt / tau)
+        else:
+            yaw_alpha = 1.0  # smoothing off (or first frame) → write raw yaw
+        # Build the per-frame pose set first, then flush all attribute writes
+        # inside a single Sdf.ChangeBlock so Hydra observes one batched update
+        # rather than 2*N individual notifications.
+        pose_writes: List[Tuple[Dict[str, Any], Tuple[float, float, float], float]] = []
+        finished: List[str] = []
+
+        for vid, b in self._blend.items():
             prim_path = self._known_prim_paths.get(vid)
             if not prim_path:
-                self._blend.pop(vid, None)
+                finished.append(vid)
                 continue
-            prim = stage.GetPrimAtPath(prim_path)
-            if not prim or not prim.IsValid():
-                self._blend.pop(vid, None)
+            handles = self._ensure_handles(stage, vid, prim_path)
+            if handles is None:
+                finished.append(vid)
                 continue
             poly = b.get("poly")
             cum = b.get("cum")
@@ -944,10 +1283,38 @@ class TransitOverlayService:
             t0 = float(b["t0"])
             dur = max(1e-6, float(b["dur"]))
             u = (now - t0) / dur
-            sm = _smoothstep01(u)
+            # Linear easing on the arc-length parameter so velocity is
+            # constant within a tween. Smoothstep used to ease-out at u=1
+            # and ease-in at u=0 of the next blend → vehicles decelerated
+            # to a halt at every poll boundary (the visible "pulse" between
+            # cycles). With linear sm, the EMA-driven ``dur`` keeps the next
+            # blend starting just as the current one finishes, so motion is
+            # effectively continuous. The yaw start/end transitions below
+            # (sm < 0.06 / sm > 0.9) still operate on the first/last 6% of
+            # the tween, which now corresponds to the first/last 6% of time
+            # rather than of the smoothstep curve.
+            sm = 0.0 if u < 0.0 else (1.0 if u > 1.0 else u)
             if isinstance(poly, list) and isinstance(cum, list) and len(poly) >= 2 and len(cum) >= 2:
-                xyz = _sample_polyline(poly, cum, sm)
-                y_seg = _yaw_from_poly_at_alpha(poly, cum, sm, y1)
+                # Single segment lookup, reused for both position and yaw.
+                hint = int(b.get("seg_idx", 0))
+                seg_i, seg_t = _segment_at_alpha(cum, sm, hint)
+                b["seg_idx"] = seg_i
+                ax, ay, az = poly[seg_i]
+                bx, by, bz = poly[seg_i + 1]
+                xyz = (
+                    ax + seg_t * (bx - ax),
+                    ay + seg_t * (by - ay),
+                    az + seg_t * (bz - az),
+                )
+                dxs = bx - ax
+                dzs = bz - az
+                # Same "ignore micro-segment yaw" guard as the old helper
+                # (4 cm² in scene units), so jitter from near-coincident
+                # OSM nodes doesn't spin the bus.
+                if dxs * dxs + dzs * dzs < 4.0:
+                    y_seg = y1
+                else:
+                    y_seg = math.degrees(math.atan2(dxs, dzs))
                 if sm < 0.06:
                     yaw = _lerp_yaw_deg(y0, y_seg, sm / 0.06)
                 elif sm < 0.9:
@@ -967,13 +1334,38 @@ class TransitOverlayService:
                     xyz = _lerp_xyz(p0, p1, sm)
                     yaw = _lerp_yaw_deg(y0, y1, sm)
                 else:
-                    self._blend.pop(vid, None)
+                    finished.append(vid)
                     continue
-            self._write_vehicle_xform(
-                stage, prim_path, xyz, yaw, float(b["size"]), b["color"]
-            )
+            # Per-vehicle low-pass on yaw (shortest-arc lerp toward target).
+            # ``yaw_alpha == 1.0`` short-circuits to write raw yaw — used when
+            # smoothing is disabled, on the first frame, or after a hitch.
+            if yaw_alpha < 1.0:
+                prev_yaw = self._smoothed_yaw.get(vid)
+                if prev_yaw is None:
+                    smoothed = yaw
+                else:
+                    smoothed = _lerp_yaw_deg(prev_yaw, yaw, yaw_alpha)
+                self._smoothed_yaw[vid] = smoothed
+                yaw_to_write = smoothed
+            else:
+                self._smoothed_yaw[vid] = yaw
+                yaw_to_write = yaw
+            pose_writes.append((handles, xyz, yaw_to_write))
             if u >= 1.0:
-                self._blend.pop(vid, None)
+                finished.append(vid)
+
+        if pose_writes:
+            with Sdf.ChangeBlock():
+                for handles, xyz, yaw in pose_writes:
+                    handles["translate_op"].Set(Gf.Vec3d(*xyz))
+                    handles["rotate_op"].Set(yaw)
+
+        for vid in finished:
+            self._blend.pop(vid, None)
+            # Note: ``_smoothed_yaw`` is intentionally retained — the next
+            # blend on the same vehicle should start from its current
+            # smoothed orientation, not snap. It's pruned in the per-poll
+            # removal pass and on _clear_stage_vehicles.
 
     def _apply_vehicles(self, vehicles: List[Dict[str, Any]]):
         from pxr import UsdGeom
@@ -1035,6 +1427,23 @@ class TransitOverlayService:
 
         max_jump_sq = self._blend_max_jump_cm() ** 2
         near_sq = 90.0 * 90.0  # skip tween when movement < ~90 cm
+
+        # Update cadence EMA from observed wall-clock spacing between
+        # successful applies. Sanity-clamp to ignore the first call after
+        # an enable / very long stall (e.g. paused tab, network outage).
+        apply_now = time.monotonic()
+        if self._last_apply_monotonic is not None:
+            dt = apply_now - self._last_apply_monotonic
+            if 1.0 <= dt <= 120.0:
+                if self._cadence_ema_s is None:
+                    self._cadence_ema_s = dt
+                else:
+                    # ~3-sample memory: respond quickly to interval changes
+                    # (e.g. user editing TRANSIT_LIVE_POLL_SEC) without
+                    # being noisy on jitter.
+                    self._cadence_ema_s = 0.35 * dt + 0.65 * self._cadence_ema_s
+        self._last_apply_monotonic = apply_now
+
         blend_dur = self._blend_duration_s()
 
         scene_r2 = self._scene_focus_radius_sq_cm()
@@ -1079,10 +1488,11 @@ class TransitOverlayService:
                 dxs, dzs = x - ax, z - az
                 if dxs * dxs + dzs * dzs > scene_r2:
                     continue
-            prim_path = f"{_ROOT}/{vid}"
+            # Slot path is resolved later via the pool — pooled prims have
+            # synthetic ``v_NNNNN`` names decoupled from feed IDs.
             is_tram = bool(v.get("is_tram"))
-            size = 2200.0 if is_tram else 900.0
-            color = (0.15, 0.85, 0.35) if is_tram else (0.2, 0.45, 1.0)
+            scale_cm = _TRAM_SCALE_CM if is_tram else _BUS_SCALE_CM
+            color = _TRAM_COLOR if is_tram else _BUS_COLOR
             bearing = v.get("bearing")
             last_xz = self._prev_target_xz.get(vid)
             if bearing is not None:
@@ -1116,51 +1526,77 @@ class TransitOverlayService:
                         feed_meta[k] = val
 
             targets[vid] = {
-                "path": prim_path,
                 "xyz": (x, y, z),
                 "yaw": yaw,
-                "size": size,
+                "scale_cm": scale_cm,
                 "color": color,
+                "is_tram": is_tram,
                 "feedMeta": feed_meta,
             }
             seen.add(vid)
+
+        # Pool-aware removal: hide prims via the orchestrator and push the
+        # slot back to the free list. The next new vehicle reuses it instead
+        # of paying USD prim-creation + Hydra prim-sync cost.
+        from younite.payload_orchestrator_core_extension import hide as _hide
 
         to_remove = [k for k in self._known_prim_paths if k not in seen]
         for k in to_remove:
             self._blend.pop(k, None)
             self._prev_target_xz.pop(k, None)
             self._last_yaw.pop(k, None)
+            self._smoothed_yaw.pop(k, None)
+            self._vehicle_handles.pop(k, None)
             p = self._known_prim_paths.pop(k, None)
             if p:
                 try:
-                    stage.RemovePrim(p)
+                    _hide(p, source="transit_live_overlay")
                 except Exception:
                     pass
+                self._free_slots.append(p)
 
-        t_now = time.time()
+        t_now = time.monotonic()
         blend_queue: List[Tuple[str, Dict[str, Any], Tuple[float, float, float, float], float]] = []
         for vid, t in targets.items():
-            prim_path = t["path"]
             tx, ty, tz = t["xyz"]
             yaw = float(t["yaw"])
-            size = float(t["size"])
+            scale_cm = t["scale_cm"]
             color = t["color"]
-            xf_prim = stage.GetPrimAtPath(prim_path)
+            is_tram = bool(t.get("is_tram"))
 
-            if not xf_prim or not xf_prim.IsValid():
-                self._create_vehicle_prim(
-                    stage, prim_path, (tx, ty, tz), yaw, size, color
+            prim_path = self._known_prim_paths.get(vid)
+            if prim_path is None:
+                # Brand-new vehicle: claim a pooled prim if one exists,
+                # otherwise allocate a fresh slot. Pose is snapped (no tween).
+                self._acquire_slot_for_new_vehicle(
+                    stage, vid, (tx, ty, tz), yaw, scale_cm, color, is_tram=is_tram
                 )
-                self._known_prim_paths[vid] = prim_path
                 self._blend.pop(vid, None)
                 continue
 
-            cur = self._read_vehicle_xform(xf_prim)
-            if cur is None:
-                self._write_vehicle_xform(
-                    stage, prim_path, (tx, ty, tz), yaw, size, color
+            xf_prim = stage.GetPrimAtPath(prim_path)
+            if not xf_prim or not xf_prim.IsValid():
+                # Slot's underlying prim disappeared (external edit) —
+                # rebuild in place under the same path.
+                handles = self._create_vehicle_prim(
+                    stage, prim_path, (tx, ty, tz), yaw, scale_cm, color, is_tram=is_tram
                 )
-                self._known_prim_paths[vid] = prim_path
+                self._vehicle_handles[vid] = handles
+                self._blend.pop(vid, None)
+                continue
+
+            handles = self._ensure_handles(stage, vid, prim_path)
+            if handles is None:
+                handles = self._create_vehicle_prim(
+                    stage, prim_path, (tx, ty, tz), yaw, scale_cm, color, is_tram=is_tram
+                )
+                self._vehicle_handles[vid] = handles
+                self._blend.pop(vid, None)
+                continue
+
+            cur = self._read_pose_from_handles(handles)
+            if cur is None:
+                self._write_pose(handles, (tx, ty, tz), yaw)
                 self._blend.pop(vid, None)
                 continue
 
@@ -1170,19 +1606,10 @@ class TransitOverlayService:
             dz = tz - cz
             dist_sq = dx * dx + dy * dy + dz * dz
             jump_sq = dx * dx + dz * dz
-            if dist_sq <= near_sq:
-                self._write_vehicle_xform(
-                    stage, prim_path, (tx, ty, tz), yaw, size, color
-                )
-                self._known_prim_paths[vid] = prim_path
-                self._blend.pop(vid, None)
-                continue
-
-            if jump_sq > max_jump_sq:
-                self._write_vehicle_xform(
-                    stage, prim_path, (tx, ty, tz), yaw, size, color
-                )
-                self._known_prim_paths[vid] = prim_path
+            # Either tiny correction (no point tweening) or huge teleport
+            # (don't try to road-snap — just snap and reset blend).
+            if dist_sq <= near_sq or jump_sq > max_jump_sq:
+                self._write_pose(handles, (tx, ty, tz), yaw)
                 self._blend.pop(vid, None)
                 continue
 
@@ -1208,13 +1635,11 @@ class TransitOverlayService:
             cx, cy, cz, cyaw = cur4
             tx, ty, tz = t["xyz"]
             yaw = float(t["yaw"])
-            size = float(t["size"])
-            color = t["color"]
-            prim_path = t["path"]
             p0w = (cx, cy, cz)
             p1w = (tx, ty, tz)
             poly: List[Tuple[float, float, float]] = [p0w, p1w]
             cum = _polyline_cumulative_len(poly)
+            routed = False
             if graph is not None and budget > 0:
                 alt = self._try_build_osm_polyline_world(
                     graph, ox, oz, mode, p0w, p1w, main_comp
@@ -1222,6 +1647,15 @@ class TransitOverlayService:
                 if alt:
                     poly, cum = alt
                     budget -= 1
+                    routed = True
+            # Fallback: routing not done (disabled, budget gone, or failed)
+            # but the graph might still be loaded — subdivide the straight
+            # line and pin Y to the road surface so the bus follows hills
+            # instead of cutting through them.
+            if not routed:
+                sub = self._subdivide_straight_with_osm_y(stage, p0w, p1w)
+                if sub:
+                    poly, cum = sub
             self._blend[vid] = {
                 "poly": poly,
                 "cum": cum,
@@ -1229,10 +1663,12 @@ class TransitOverlayService:
                 "y1": yaw,
                 "t0": t_now,
                 "dur": blend_dur,
-                "size": size,
-                "color": color,
+                # Cached segment index — advanced in-place by the per-frame
+                # tick so polyline lookups are O(1) amortised.
+                "seg_idx": 0,
             }
-            self._known_prim_paths[vid] = prim_path
+            # _known_prim_paths[vid] was set when the slot was acquired;
+            # blending doesn't change which slot the vehicle occupies.
 
         lim_dev = self._dev_vehicle_list_max()
         dev_list: List[Dict[str, Any]] = []

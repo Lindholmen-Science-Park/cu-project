@@ -277,12 +277,13 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
 
             <div className="cu-settings-frost-body" onClick={(e) => e.stopPropagation()}>
                 <div
-                    className={`cu-settings-stack${activeTab === 'world3d' ? ' cu-settings-stack--world3d' : ''}`}
+                    className="cu-settings-stack"
                 >
                     {activeTab === 'general' && (
                         <div
                             role="tabpanel"
                             id="cu-settings-panel-general"
+                            className="cu-settings-tabpanel"
                             aria-labelledby="cu-settings-tab-general"
                             tabIndex={0}
                             className="cu-settings-tab-panel"
@@ -512,6 +513,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                         <div
                             role="tabpanel"
                             id="cu-settings-panel-preferences"
+                            className="cu-settings-tabpanel"
                             aria-labelledby="cu-settings-tab-preferences"
                             tabIndex={0}
                             className="cu-settings-tab-panel"
@@ -529,6 +531,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                         <div
                             role="tabpanel"
                             id="cu-settings-panel-world3d"
+                            className="cu-settings-tabpanel"
                             aria-labelledby="cu-settings-tab-world3d"
                             tabIndex={0}
                             className="cu-settings-tab-panel"
