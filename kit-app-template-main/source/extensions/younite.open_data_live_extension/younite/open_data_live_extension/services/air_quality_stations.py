@@ -17,7 +17,7 @@ from younite.payload_orchestrator_core_extension import batch_show_hide, show_hi
 
 STATIONS_ROOT = "/World/IoT_AirQuality/Stations"
 _IOT_MAT_ROOT = "/World/IoT_AirQuality/_IoTPreviewMaterials"
-SOURCE = "iot_open_data"
+SOURCE = "open_data_live"
 
 # Scene units are cm (metersPerUnit 0.01). Pole + crown sphere read from bird-eye without dominating the view.
 _POLE_HEIGHT_CM = 10_000.0  # 100 m

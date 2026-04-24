@@ -25,7 +25,7 @@ from .air_quality_stations import (
 
 STATIONS_ROOT = "/World/IoT_BikeShare/Stations"
 _BIKE_MAT_ROOT = "/World/IoT_BikeShare/_PreviewMaterials"
-SOURCE = "iot_open_data"
+SOURCE = "open_data_live"
 
 
 def _path_to_station_id(station_path: str) -> str:

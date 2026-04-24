@@ -67,6 +67,7 @@ In **bird's-eye** view, clicking a row sends **`birdEyeRouteClear`** then **`bir
 
 ## Related
 
+- Air + bike markers (same Kit extension): `open-data-live-waqi-gbfs.mdc`
 - Cesium / WGS84: `cesium-geolocation.mdc`
 - Bird-eye pan focus event: `bird-eye-map-controls.mdc` §5
 - Messaging: `events-api.mdc`

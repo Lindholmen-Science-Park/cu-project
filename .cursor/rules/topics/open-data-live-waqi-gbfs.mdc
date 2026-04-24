@@ -1,5 +1,5 @@
 ---
-description: Dev IoT open data — WAQI air quality + GBFS bike share, Kit USD markers, web panels (list → camera + detail), messaging, geo + payload orchestrator
+description: Open data live (dev) — WAQI air quality + GBFS bike share, Kit USD markers, web panels (list → camera + detail), messaging, geo + payload orchestrator
 globs:
   - "**/younite.open_data_live_extension/**/air_quality_stations.py"
   - "**/younite.open_data_live_extension/**/bike_share_service.py"
@@ -8,7 +8,7 @@ globs:
   - "**/iotBikeShare/**"
 ---
 
-# IoT open data — air quality (WAQI) & bike share (GBFS)
+# Open data live — WAQI air quality & GBFS bike share
 
 **Dev-only.** Open-data overlays: **WAQI** air stations and **GBFS** bike-share docks (Styr & Ställ / nextbike_zg) are fetched in the browser on demand, shown in dev overlay panels, and mirrored as runtime USD geometry in Kit. Production streaming does **not** load this extension.
 
@@ -36,7 +36,7 @@ The **dev IoT drawer (`IotSubmenu.tsx`) hosts three open-data features in one pl
 
 **Custom data** on bike station root: `iot:lat`, `iot:lon`, `iot:name`, `iot:bikes`, `iot:docks`.
 
-**Visibility**: geometry show/hide goes through `batch_show_hide` from the payload orchestrator (`SOURCE = "iot_open_data"`), not raw `MakeVisible` / `MakeInvisible`.
+**Visibility**: geometry show/hide goes through `batch_show_hide` from the payload orchestrator (`SOURCE = "open_data_live"`), not raw `MakeVisible` / `MakeInvisible`.
 
 **Stage lifecycle**: on `omni.usd@stage_event` OPENED/CLOSED, the service clears tracked station prims.
 
@@ -93,3 +93,4 @@ These markers are **ephemeral dev overlays**, not part of the production world s
 - **Payload / visibility** → `payload-orchestrator.mdc`
 - **Messaging** → `streaming-profiles.mdc` + `younite.messaging_core_extension`
 - **Sublayers** → `sublayers.mdc` (`iot_air_quality_layer.usda`, `iot_bike_share_layer.usda`)
+- **Live transit (same Kit extension)** → `transit-live-overlay.mdc`
