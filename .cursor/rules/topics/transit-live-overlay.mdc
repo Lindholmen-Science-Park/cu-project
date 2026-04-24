@@ -1,5 +1,5 @@
 ---
-description: Live transit overlay — Västtrafik Planera Resa v4 journey positions as USD cubes, streaming dev status/events, OSM placement options, web Tools list + bird-eye pan focus
+description: Live transit overlay — Västtrafik Planera Resa v4 journey positions as pooled USD bus rectangles, smooth EMA-driven blends along OSM road graph, streaming dev status/events, web Tools list + bird-eye pan focus
 globs:
   - "**/younite.open_data_live_extension/**"
   - "**/younite.usd_viewer_player_core_extension/**/extension.py"
@@ -10,7 +10,12 @@ alwaysApply: false
 
 # Live transit overlay (dev)
 
-Kit extension **`younite.open_data_live_extension`** (service: `services/transit_overlay.py`) polls **Västtrafik Travel Planner v4** `GET …/positions` (OAuth2 client credentials) and spawns **blue cubes** (trams green when flagged) under `/World/TransitLiveOverlay`. Requires **GeoCoordinateService** (Cesium georeference) on stage.
+Kit extension **`younite.open_data_live_extension`** (service: `services/transit_overlay.py`) polls **Västtrafik Travel Planner v4** `GET …/positions` (OAuth2 client credentials) and spawns vehicle prims under `/World/TransitLiveOverlay`. Each slot is an Xform with `translate · rotateY · scale` ops; the body is one of:
+
+- **Bus model** (default, when an asset is found) — the slot's `body` Xform references **`Assets/Bus/bus_edited.usd`** (resolved via `TRANSIT_LIVE_BUS_USD_PATH` env or stage-relative, see resolution rules below) with a constant `rotateY = -90°` bias to align the asset's local +X-forward to our +Z-forward yaw convention. Slot scale stays at `(1,1,1)` because the asset is already self-scaled (mesh points in m × parent scale 100 → cm, ~8 m × 2.1 m × 2.1 m).
+- **Cube fallback** — unit `UsdGeom.Cube` body driven by the slot's non-uniform scale op (10 m × 2.5 m × 3 m blue rectangle for buses; 22 m × 2.5 m × 3.2 m green rectangle for trams). Used when the asset can't be resolved, when `TRANSIT_LIVE_BUS_USD_PATH` is set to `0` / `off` / `cube`, **and always for trams** (no tram asset yet).
+
+Requires **GeoCoordinateService** (Cesium georeference) on stage.
 
 ## Credentials and API
 
@@ -34,6 +39,33 @@ Each row includes `token` (sanitized prim name), `sceneXyzCm`, `yawDeg`, plus fe
 
 **`IotSubmenu.tsx`** (section **`TransitLiveDevSection.tsx`**) — same dev UX as before: toggle + hint + scrollable list under **IoT** with air quality. In **bird’s-eye** view, tapping a row sends **`birdEyeRouteClear`** then **`birdEyePanFocusWorld`** with `{ worldPos: sceneXyzCm }` so the map pans to center that vehicle **without** drawing a walking route (see `bird-eye-map-controls.mdc` §5).
 
+## Rendering & blend architecture
+
+Each vehicle is a `UsdGeom.Xform` (translate · rotateY · scale) whose `body` child is either the bus model (an `Xform` referencing `bus_edited.usd` with a constant `rotateY = -90°` bias) or a unit `UsdGeom.Cube`. **Per-frame writes touch the slot's translate + rotate only** — scale, color, body kind and the model's yaw bias are authored once at spawn. The xform-op handles are cached per-vehicle so the per-frame tick never re-resolves prim paths or `GetOrderedXformOps()`. All per-frame attribute writes for a given tick are flushed inside a single `Sdf.ChangeBlock` so Hydra observes one batched update instead of `2 × N` notifications.
+
+**Slot pool**: prims are never destroyed during normal operation. When a vehicle leaves the feed it's hidden via the **payload orchestrator** (`hide(slot_path, source="transit_live_overlay")`) and its slot path is pushed to a free list. The next new vehicle pops a pooled slot, restores its pose, and re-`show()`s it. Pool reuse is **body-kind aware**: cube slots get the slot-level scale + cube `displayColor` rewritten so the same prim can host buses or trams interchangeably; **model slots skip both writes** (the asset carries its own meter-scaled geometry and authored materials, and we never want to squash it). The body kind is probed from `<slot>/body`'s prim type during handle resolution, so a pooled slot keeps its identity across vehicle hand-offs even if the cache was purged.
+
+Slot paths are synthetic (`/World/TransitLiveOverlay/v_NNNNN`) and decoupled from feed IDs. Full destroy (`stage.RemovePrim`) only happens in `_clear_stage_vehicles` (disable / stage close / shutdown).
+
+**Bus asset resolution** (`_resolve_bus_asset_path`):
+
+1. `TRANSIT_LIVE_BUS_USD_PATH` env. Empty / unset → step 2. Values `0` / `off` / `false` / `none` / `cube` → force cube fallback. Absolute path → used as-is. Relative → joined to the stage root layer dir, then one level up.
+2. Default `Assets/Bus/bus_edited.usd` joined against the stage root layer dir and one level up — same scheme as `younite.maintenance_bot_extension._resolve_model_path`, so any stage checked into `source/data/...` finds the asset automatically without baking absolute paths.
+
+If the reference fails to compose at spawn, the slot transparently falls back to the cube body and logs `[transit_live] bus asset reference failed (...)`.
+
+**Blend timing** — between polls, vehicles ease along an OSM road polyline from their last pose to the new API position:
+
+- Polyline source: `OsmGraphService.shortest_path` in `car` mode, capped at `TRANSIT_LIVE_OSM_ROUTE_MAX_PER_POLL` Dijkstras per poll. Polylines start at the vehicle's actual current pose and end at the new target so motion is geometrically continuous across cycles.
+- Fallback when routing isn't done (disabled, budget exhausted, or pathfinding failed): the straight `[p0, p1]` line is **subdivided** (~1 sample per 20 m, capped at 8) and Y for each intermediate point is snapped to OSM-terrain height. Buses follow hilly streets instead of cutting through them.
+- Easing is **linear** on the arc-length parameter (constant velocity within each blend). Combined with the EMA-driven `dur` below, the next blend starts as the current one finishes — no inter-cycle "freeze gap".
+- Tween duration `dur` is driven by an **EMA of observed inter-poll cadence** (`α = 0.35`, ~3-sample memory). Order of preference: `TRANSIT_LIVE_MOVE_BLEND_SEC` env override → `cadence_ema × 0.98` → cold-start fallback `interval_s × 0.92`.
+- Yaw is computed from the polyline tangent at the current arc-length, then passed through a **frame-rate-independent low-pass filter** with time constant `TRANSIT_LIVE_YAW_SMOOTH_TAU_S` (default 0.15 s). This smooths the stair-step yaw at OSM-node boundaries without hiding real turns.
+- Polyline lookup is **incremental**: each blend record carries `seg_idx` advanced in-place by the per-frame tick, so position + yaw share a single O(1)-amortised segment lookup per vehicle per frame.
+- All blend timestamps use `time.monotonic()` so NTP corrections and clock changes can't warp the curves.
+
+**OSM nearest-node** lookup uses a spatial hash (`_build_osm_spatial_index`) bucketing the graph's `valid_nodes_by_mode` into `TRANSIT_LIVE_OSM_GRID_CELL_CM` cells (default 30 000 cm = 300 m). Searches scan the 3×3 cell neighbourhood instead of all ~20 k nodes; falls back to `graph.nearest_node()` only at cell edges or empty buckets.
+
 ## Common `TRANSIT_LIVE_*` tuning
 
 | Env | Role |
@@ -42,8 +74,16 @@ Each row includes `token` (sanitized prim name), `sceneXyzCm`, `yawDeg`, plus fe
 | `TRANSIT_LIVE_RADIUS_KM` | Haversine filter (default ~3.2 km) |
 | `TRANSIT_LIVE_SCENE_RADIUS_CM` | Optional scene-space cap from anchor |
 | `TRANSIT_LIVE_POLL_SEC` / `MAX_VEHICLES` | Poll interval and cap |
-| `TRANSIT_LIVE_VEHICLE_Y_FROM_OSM` | Y from OSM graph + offset |
-| `TRANSIT_LIVE_OSM_ROUTE_BETWEEN_UPDATES` | Ease along OSM roads between polls |
+| `TRANSIT_LIVE_VEHICLE_Y_FROM_OSM` | Y from OSM graph + offset (default on) |
+| `TRANSIT_LIVE_OSM_ROUTE_BETWEEN_UPDATES` | Ease along OSM roads between polls (default on) |
+| `TRANSIT_LIVE_OSM_ROUTE_MAX_PER_POLL` | Max Dijkstras per poll (default 24) |
+| `TRANSIT_LIVE_OSM_ROUTE_MODE` | `car` / `walking` / `wheelchair` (default `car`) |
+| `TRANSIT_LIVE_OSM_GRID_CELL_CM` | Spatial-hash cell for nearest-node lookup |
+| `TRANSIT_LIVE_MOVE_BLEND_SEC` | **Override** for tween duration; bypasses EMA |
+| `TRANSIT_LIVE_MOVE_BLEND_MAX_JUMP_CM` | Snap (don't tween) if jump exceeds this |
+| `TRANSIT_LIVE_YAW_SMOOTH_TAU_S` | Yaw low-pass time constant (default 0.15 s; `0` disables) |
+| `TRANSIT_LIVE_TRAM_ROUTE_IDS` | Comma-separated route ids treated as trams (parsed but currently never matched by the Västtrafik mapping) |
+| `TRANSIT_LIVE_BUS_USD_PATH` | Override bus model USD (abs path or stage-relative). `0` / `off` / `cube` forces the cube fallback. Default: `Assets/Bus/bus_edited.usd` resolved relative to stage. |
 
 ## Key files
 
