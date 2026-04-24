@@ -85,6 +85,17 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
         : CU_STADIUM_SECTION_LETTERS;
     /** Keep stale drafts visible in the trigger so the user can see what to clear. */
     const sectionValue = sectionGlyph && sectionList.includes(sectionGlyph) ? sectionGlyph : '';
+    const showCuStatusAsTwoRows =
+        isCu &&
+        hasValidRoute &&
+        !!sectionGlyph &&
+        (!!seat.trim()) &&
+        (!isWheelchair ? !!row.trim() : true);
+
+    const cuStatusTopRow = isWheelchair
+        ? `${t('seat.section')} ${sectionGlyph},`
+        : `${t('seat.section')} ${sectionGlyph}, ${t('seat.row')} ${row.trim()},`;
+    const cuStatusBottomRow = `${t('seat.seatLabel')} ${seat.trim()}`;
 
     return (
         <div className={bodyClass}>
@@ -270,7 +281,14 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                     {isCu ? (
                         <>
                             <FlagPennantIcon />
-                            <span className="cu-seat-panel__status-text">{seatStatusText}</span>
+                            {showCuStatusAsTwoRows ? (
+                                <span className="cu-seat-panel__status-text cu-seat-panel__status-text--stacked">
+                                    <span className="cu-seat-panel__status-line">{cuStatusTopRow}</span>
+                                    <span className="cu-seat-panel__status-line">{cuStatusBottomRow}</span>
+                                </span>
+                            ) : (
+                                <span className="cu-seat-panel__status-text">{seatStatusText}</span>
+                            )}
                         </>
                     ) : (
                         seatStatusText

@@ -1,4 +1,22 @@
 import React from 'react';
+import settingsTrack254 from '../../world3d-settings/track-254.svg';
+import settingsPersonWalk from '../../world3d-settings/person-walk.svg';
+import settingsMoonStars from '../../world3d-settings/moon-stars.svg';
+import settingsSunHorizon from '../../world3d-settings/sun-horizon.svg';
+import settingsWheelchairAccessible from '../../world3d-settings/wheelchair-accessible.svg';
+import quickSunHorizon from '../../figma-export-icons/SunHorizon.svg';
+import quickMoonStars from '../../figma-export-icons/MoonStars.svg';
+
+/** Centralized settings image assets used by settings-related panels. */
+export const SettingsIconAssets = {
+    track254: settingsTrack254,
+    personWalk: settingsPersonWalk,
+    moonStars: settingsMoonStars,
+    sunHorizon: settingsSunHorizon,
+    wheelchairAccessible: settingsWheelchairAccessible,
+    quickSunHorizon,
+    quickMoonStars,
+} as const;
 
 /** Figma Globe — inherits color (e.g. Medium Purple in language row) */
 export function SettingsGlobeIcon(props: React.SVGProps<SVGSVGElement>) {

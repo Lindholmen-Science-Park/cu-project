@@ -899,6 +899,17 @@
     min-width: 0;
 }
 
+.cu-seat-panel__status-text--stacked {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    line-height: 1.35;
+}
+
+.cu-seat-panel__status-line {
+    display: block;
+}
+
 .cu-seat-panel__status--error {
     color: #c62828;
 }
