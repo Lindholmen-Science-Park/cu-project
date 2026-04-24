@@ -14,7 +14,7 @@ import { WeatherOption, SeasonOption } from '../types';
 import { useEnvironment } from '../../streaming/contexts';
 
 const WEATHER_ORDER: WeatherOption[] = ['sun', 'rain', 'fog', 'snow'];
-const SEASON_ORDER: SeasonOption[] = ['summer', 'spring', 'autumn', 'winter'];
+const SEASON_ORDER: SeasonOption[] = ['spring', 'summer', 'autumn', 'winter'];
 
 const WeatherIcon: Record<WeatherOption, React.FC> = {
     sun: CloudSunIcon,
@@ -44,12 +44,18 @@ const SEASON_I18N: Record<SeasonOption, { title: string; aria: string }> = {
     winter: { title: 'people.seasonWinter', aria: 'people.seasonAriaWinter' },
 };
 
-const WeatherSeasonPicker: React.FC = () => {
+export interface WeatherSeasonPickerProps {
+    /** When false, only the seasons row is shown (Quick settings layout). */
+    showWeather?: boolean;
+}
+
+const WeatherSeasonPicker: React.FC<WeatherSeasonPickerProps> = ({ showWeather = true }) => {
     const { weather, applyWeather, season, applySeason } = useEnvironment();
     const { t } = useTranslation();
 
     return (
         <>
+            {showWeather ? (
             <div
                 className="cu-weather-box cu-env-toggle-row"
                 role="group"
@@ -76,6 +82,7 @@ const WeatherSeasonPicker: React.FC = () => {
                     );
                 })}
             </div>
+            ) : null}
 
             <div
                 className="cu-seasons-box cu-env-toggle-row"

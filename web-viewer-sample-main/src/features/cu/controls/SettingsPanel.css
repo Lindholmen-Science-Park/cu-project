@@ -1184,7 +1184,7 @@
     position: relative;
     flex: 1 1 0;
     min-width: 0;
-    max-width: 254px;
+    max-width: 230px;
     margin-inline: auto;
     height: 35px;
     display: flex;
@@ -1204,7 +1204,7 @@
     justify-content: space-between;
     box-sizing: border-box;
     width: 100%;
-    max-width: min(280px, 100%);
+    max-width: min(230px, 100%);
     margin-inline: auto;
     padding: 0;
     user-select: none;
@@ -1246,7 +1246,7 @@
 
 .cu-settings-world3d-time-slider-stack .cu-settings-world3d-time-ticks {
     margin: 0 auto;
-    max-width: 254px;
+    max-width: 230px;
 }
 
 /* H2-20 / Lexend: 3D world settings card headings (e.g. Display, Camera height) */
@@ -1381,7 +1381,7 @@ h3.cu-settings-world3d-card-title,
 
 .cu-settings-world3d-slider-rail--time-of-day .cu-settings-world3d-track-bg,
 .cu-settings-world3d-slider-rail--time-of-day .cu-settings-world3d-range {
-    max-width: 254px;
+    max-width: 230px;
 }
 
 .cu-settings-world3d-track-bg {
@@ -1391,7 +1391,7 @@ h3.cu-settings-world3d-card-title,
     top: 50%;
     transform: translateY(-50%);
     width: 100%;
-    max-width: 254px;
+    max-width: 230px;
     margin: 0 auto;
     height: auto;
     pointer-events: none;
@@ -1402,7 +1402,7 @@ h3.cu-settings-world3d-card-title,
     position: relative;
     z-index: 1;
     width: 100%;
-    max-width: 254px;
+    max-width: 230px;
     margin: 0 auto;
     height: 35px;
     padding: 0;
@@ -1491,7 +1491,7 @@ h3.cu-settings-world3d-card-title,
     justify-content: space-between;
     align-items: flex-start;
     width: 100%;
-    max-width: 280px;
+    max-width: 230px;
     margin: 10px auto 0;
     padding: 0 4px;
     box-sizing: border-box;
