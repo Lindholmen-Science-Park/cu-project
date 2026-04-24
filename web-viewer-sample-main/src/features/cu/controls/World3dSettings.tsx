@@ -2,13 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { sendMessage } from '../../streaming/messaging';
 import SettingsTrackSwitch from './SettingsTrackSwitch';
-import { CameraHeightIconHigh } from '../world3d-settings/CameraHeightIconHigh';
-import { CameraHeightIconLow } from '../world3d-settings/CameraHeightIconLow';
-import timeSliderTrack from '../world3d-settings/track-254.svg';
-import personWalk from '../world3d-settings/person-walk.svg';
-import moonStars from '../world3d-settings/moon-stars.svg';
-import sunHorizon from '../world3d-settings/sun-horizon.svg';
-import wheelchairAccessible from '../world3d-settings/wheelchair-accessible.svg';
+import { SettingsIconAssets } from './settings-icons/SettingsIcons';
 import { useEnvironment } from '../../streaming/contexts';
 import { useControl } from '../../streaming/contexts';
 import { CU_SLIDER_MAX_MINUTES, CU_SLIDER_MIN_MINUTES } from '../constants';
@@ -108,7 +102,7 @@ const World3dSettings: React.FC = () => {
                 <div className="cu-settings-world3d-time-slider-stack">
                     <div className="cu-settings-world3d-slider-block cu-settings-world3d-slider-block--time-of-day">
                         <img
-                            src={sunHorizon}
+                            src={SettingsIconAssets.sunHorizon}
                             alt=""
                             width={24}
                             height={24}
@@ -116,7 +110,7 @@ const World3dSettings: React.FC = () => {
                             draggable={false}
                         />
                         <div className="cu-settings-world3d-slider-rail cu-settings-world3d-slider-rail--time-of-day">
-                            <img className="cu-settings-world3d-track-bg" src={timeSliderTrack} alt="" width={254} height={6} draggable={false} aria-hidden={true} />
+                            <img className="cu-settings-world3d-track-bg" src={SettingsIconAssets.track254} alt="" width={254} height={6} draggable={false} aria-hidden={true} />
                             <input
                                 type="range"
                                 className="cu-settings-world3d-range cu-settings-world3d-range--time-of-day"
@@ -132,7 +126,7 @@ const World3dSettings: React.FC = () => {
                             />
                         </div>
                         <img
-                            src={moonStars}
+                            src={SettingsIconAssets.moonStars}
                             alt=""
                             width={24}
                             height={24}
@@ -157,11 +151,10 @@ const World3dSettings: React.FC = () => {
                 <div className="cu-settings-world3d-camera-slider-block" role="group" aria-labelledby="cu-w3d-camera-title">
                     <div className="cu-settings-world3d-camera-slider-row">
                         <div className="cu-settings-world3d-camera-slider-rail">
-                            <CameraHeightIconLow className="cu-settings-world3d-camera-end-icon" />
-                            <div className="cu-settings-world3d-camera-track-wrap">
+                            <div className="cu-settings-world3d-slider-rail cu-settings-world3d-slider-rail--time-of-day">
                                 <img
                                     className="cu-settings-world3d-track-bg"
-                                    src={timeSliderTrack}
+                                    src={SettingsIconAssets.track254}
                                     alt=""
                                     width={254}
                                     height={6}
@@ -184,7 +177,6 @@ const World3dSettings: React.FC = () => {
                                     aria-valuetext={HEIGHT_STEPS[heightIndex].label}
                                 />
                             </div>
-                            <CameraHeightIconHigh className="cu-settings-world3d-camera-end-icon" />
                         </div>
                     </div>
                     <div className="cu-settings-world3d-camera-ticks" aria-hidden={true}>
@@ -253,7 +245,7 @@ const World3dSettings: React.FC = () => {
                         className={`cu-settings-world3d-explore-btn${exploringMode === 'walking' ? ' cu-settings-world3d-explore-btn--active' : ''}`}
                         onClick={() => setExploring('walking')}
                     >
-                        <img src={personWalk} alt="" width={22} height={22} className="cu-settings-world3d-explore-btn-icon" draggable={false} />
+                        <img src={SettingsIconAssets.personWalk} alt="" width={22} height={22} className="cu-settings-world3d-explore-btn-icon" draggable={false} />
                         <span className="cu-settings-world3d-explore-btn-label">{t('settings.walking')}</span>
                     </button>
                     <button
@@ -263,7 +255,7 @@ const World3dSettings: React.FC = () => {
                         className={`cu-settings-world3d-explore-btn${exploringMode === 'wheelchair' ? ' cu-settings-world3d-explore-btn--active' : ''}`}
                         onClick={() => setExploring('wheelchair')}
                     >
-                        <img src={wheelchairAccessible} alt="" width={22} height={22} className="cu-settings-world3d-explore-btn-icon" draggable={false} />
+                        <img src={SettingsIconAssets.wheelchairAccessible} alt="" width={22} height={22} className="cu-settings-world3d-explore-btn-icon" draggable={false} />
                         <span className="cu-settings-world3d-explore-btn-label">{t('settings.wheelchair')}</span>
                     </button>
                 </div>

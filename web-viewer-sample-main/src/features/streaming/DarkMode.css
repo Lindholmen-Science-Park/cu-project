@@ -1606,18 +1606,9 @@ body[data-theme='dark'] .avatar-chat-mic-icon[src*='Microphone.svg'] {
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .cu-controls-menu-search-mic-btn .cu-controls-menu-search-edge-img[src*='Microphone-recording.svg'] {
-    content: url('/src/features/cu/search-bar-icons/Microphone-recording-dark.svg') !important;
-  }
-
   :root:not([data-theme='light']) .cu-controls-menu-search-mic-btn .cu-controls-menu-search-edge-img[src*='Microphone.svg'] {
     content: url('/src/features/cu/search-bar-icons/Microphone-dark.svg') !important;
   }
-}
-
-:root[data-theme='dark'] .cu-controls-menu-search-mic-btn .cu-controls-menu-search-edge-img[src*='Microphone-recording.svg'],
-body[data-theme='dark'] .cu-controls-menu-search-mic-btn .cu-controls-menu-search-edge-img[src*='Microphone-recording.svg'] {
-  content: url('/src/features/cu/search-bar-icons/Microphone-recording-dark.svg') !important;
 }
 
 :root[data-theme='dark'] .cu-controls-menu-search-mic-btn .cu-controls-menu-search-edge-img[src*='Microphone.svg'],

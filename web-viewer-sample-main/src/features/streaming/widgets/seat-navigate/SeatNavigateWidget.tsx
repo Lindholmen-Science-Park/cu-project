@@ -361,6 +361,8 @@ const SeatNavigateWidget: React.FC = () => {
             activeSeatRouteId.startsWith('not_available:') ||
             activeSeatRouteId.startsWith('unreachable:'));
 
+    const currentSeatId = `${section.trim()}-${effectiveRow}-${effectiveSeatForRoute}`;
+
     const seatStatusText = !activeSeatRouteId
         ? ''
         : activeSeatRouteId.startsWith('not_found:')
@@ -373,7 +375,7 @@ const SeatNavigateWidget: React.FC = () => {
                   : t('seat.unreachable', { id: activeSeatRouteId.replace('unreachable:', '') })
               : activeSeatRouteId.includes(':')
                 ? t('seat.genericNotAvailable')
-                : t('seat.routeTo', { id: activeSeatRouteId });
+                : t('seat.routeTo', { id: isComplete ? currentSeatId : activeSeatRouteId });
 
     const hasMeasure =
         hasValidRoute &&
