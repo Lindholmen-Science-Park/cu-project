@@ -1,28 +1,40 @@
 ---
-description: Dev IoT open data — WAQI air quality stations, Kit USD markers, web panel, messaging events, geo + payload orchestrator
+description: Dev IoT open data — WAQI air quality + GBFS bike share, Kit USD markers, web panels (list → camera + detail), messaging, geo + payload orchestrator
 globs:
   - "**/younite.open_data_live_extension/**/air_quality_stations.py"
+  - "**/younite.open_data_live_extension/**/bike_share_service.py"
   - "**/IotSubmenu.tsx"
+  - "**/iotAirQuality/**"
+  - "**/iotBikeShare/**"
 ---
 
-# IoT open data — air quality (WAQI)
+# IoT open data — air quality (WAQI) & bike share (GBFS)
 
-**Dev-only.** Live WAQI (World Air Quality Index) stations for the Gothenburg bbox are fetched in the browser, shown in a dev overlay panel, and mirrored as runtime USD geometry in Kit. Production streaming does **not** load this extension.
+**Dev-only.** Open-data overlays: **WAQI** air stations and **GBFS** bike-share docks (Styr & Ställ / nextbike_zg) are fetched in the browser on demand, shown in dev overlay panels, and mirrored as runtime USD geometry in Kit. Production streaming does **not** load this extension.
+
+The **dev IoT drawer (`IotSubmenu.tsx`) hosts three open-data features in one place — air quality, bike share, and live transit (Västtrafik)** — all using the same shape: a primary fetch/toggle button, an "Open list" entry-point when data exists, and a status/error line. Each "Open list" opens an overlay panel (`IotAirStationsPanel`, `IotBikeSharePanel`, `IotTransitLivePanel`) where selecting a row pans the bird-eye camera to that location and shows the selected item's detail dl on the right. See `transit-live-overlay.mdc` for the transit specifics.
 
 ## Kit extension
 
 | Item | Location |
 |------|----------|
 | Extension | `younite.open_data_live_extension` (shared with live transit) |
-| Lifecycle + events | `extension.py` (IoT + transit wiring) |
-| Station geometry + highlight | `services/air_quality_stations.py` (`AirQualityStationsService`) |
+| Lifecycle + events | `extension.py` (air + bike + transit wiring) |
+| Air geometry + highlight | `services/air_quality_stations.py` (`AirQualityStationsService`) |
+| Bike geometry + highlight | `services/bike_share_service.py` (`BikeShareStationsService`, reuses pole/halo/beacon helpers from `air_quality_stations.py`) |
+| Shared focus helper | `_focus_lat_lon(lat, lon)` in `extension.py` — bird-eye pan via `birdEyePanFocusWorld`, else ground teleport. Reused by air + bike list selection. |
+| Shared event wiring | `_register_station_service(alias_prefix, visible_attr, get_service)` in `extension.py` — registers the four standard `{prefix}{Stations,Toggle,FocusStation,HighlightStation}` events for any IoT marker service that exposes `sync_stations` / `set_group_visible` / `set_highlight_station_id`. New IoT marker services should plug in here rather than copy-paste the four handlers. |
 | Kit profile | `younite.usd_viewer_streaming_dev.kit` only (`order = 1205`) |
 
 **Dependencies** (see `config/extension.toml`): messaging, payload orchestrator, `usd_viewer_stage_core` (GeoCoordinateService for WGS84 → USD), `osm_navigation` + `omni.physx` (for the bundled transit service), `omni.usd`.
 
-**USD root**: prims under `/World/IoT_AirQuality/Stations` (see sublayer `iot_air_quality_layer.usda`). Each station is an Xform with pole, emissive “halo” sphere (AQI palette), and ground beacon. Neutral pole/beacon color; crown sphere color reflects AQI.
+**USD root (air)**: prims under `/World/IoT_AirQuality/Stations` (sublayer `iot_air_quality_layer.usda`). Each station is an Xform with pole, emissive “halo” sphere (AQI palette), and ground beacon. Neutral pole/beacon color; crown sphere color reflects AQI.
 
-**Custom data** on station root (when provided by web): `iot:lat`, `iot:lon`, `iot:aqi`, `iot:name`, optional `iot:pm25`, `iot:temp_c`, `iot:time`.
+**USD root (bike)**: prims under `/World/IoT_BikeShare/Stations` (sublayer `iot_bike_share_layer.usda`). Same pole/beacon/halo layout; crown color reflects bike availability (empty = red, few = amber, several = green).
+
+**Custom data** on air station root (when provided by web): `iot:lat`, `iot:lon`, `iot:aqi`, `iot:name`, optional `iot:pm25`, `iot:temp_c`, `iot:time`.
+
+**Custom data** on bike station root: `iot:lat`, `iot:lon`, `iot:name`, `iot:bikes`, `iot:docks`.
 
 **Visibility**: geometry show/hide goes through `batch_show_hide` from the payload orchestrator (`SOURCE = "iot_open_data"`), not raw `MakeVisible` / `MakeInvisible`.
 
@@ -35,14 +47,20 @@ Startup failure is logged once with `[open_data_live] startup failed: …` (no p
 | Area | Path |
 |------|------|
 | WAQI client + enrichment | `web-viewer-sample-main/src/services/iot/waqiAirQuality.ts` |
-| Types / Kit payload shape | `src/types/iotAirQuality.ts` |
-| Dev menu (fetch, open list) | `src/features/dev/controls/submenus/IotSubmenu.tsx` |
+| GBFS bike client | `src/services/iot/styrStallGbfs.ts` (clips docks to tight bbox in `gothenburgBikeShareClipBBox()`, not WAQI extent) |
+| Air types / Kit payload | `src/types/iotAirQuality.ts` |
+| Bike types / Kit payload | `src/types/iotBikeShare.ts` |
+| Dev menu (fetch, open list) | `src/features/dev/controls/submenus/IotSubmenu.tsx` (single drawer for AIQ + bike + live transit) |
 | Live transit dev block (same IoT drawer) | `src/features/dev/controls/submenus/TransitLiveDevSection.tsx` |
-| Stations panel + AQI/temp scales | `src/features/streaming/overlays/iotAirQuality/` |
-| Panel open state + dismiss | `useControlHandlers.ts` (`dismissIotAirStationsPanel`, IoT state) |
-| Overlay mount | `SharedOverlayLayer.tsx` |
+| Air panel + AQI/temp scales | `src/features/streaming/overlays/iotAirQuality/` |
+| Bike panel | `src/features/streaming/overlays/iotBikeShare/IotBikeSharePanel.tsx` (reuses air panel CSS) |
+| Transit panel | `src/features/streaming/overlays/iotTransitLive/IotTransitLivePanel.tsx` (reuses air panel CSS) — see `transit-live-overlay.mdc` |
+| Panel open state + dismiss | `useControlHandlers.ts` (`dismissIotAirStationsPanel`, `dismissIotBikeSharePanel`, `dismissIotTransitLivePanel`, IoT state) |
+| Overlay mount | `SharedOverlayLayer.tsx` (mounts all three IoT panels) |
 
 **Token**: `VITE_WAQI_TOKEN` in repo-root `.env` (Vite `envDir` is parent of `web-viewer-sample-main`); see `.env.example`.
+
+**Bike feed**: default GBFS root `https://api.nextbike.net/maps/gbfs/v1/nextbike_zg/gbfs.json` — optional override `VITE_GBFS_BIKE_URL` in `.env`.
 
 **Data**: map/bounds response supplies AQI and sometimes `iaqi` (PM2.5, temperature `t`). `enrichStationsMissingPm25` backfills per-station feed data for missing PM2.5 and/or `tempC` (WAQI `iaqi.t`). Station `id` uses `waqi_<uid>` when the API provides `uid`.
 
@@ -58,8 +76,12 @@ Registered in `extension.py` via `kit_app.register_event_alias` + `carb.eventdis
 | `iotAirQualityToggle` | Web → Kit | Payload `{ enabled: bool }` — toggles visibility of existing station geometry via orchestrator (optional; empty station list clears prims entirely). |
 | `iotAirQualityFocusStation` | Web → Kit | `{ lat, lon }` — bird-eye: pan view center toward station base; else ground teleport. |
 | `iotAirQualityHighlightStation` | Web → Kit | `{ id: string \| null }` — list selection highlight (emissive / halo emphasis). |
+| `iotBikeShareStations` | Web → Kit | Payload `{ stations: IotBikeShareStation[] }`. **Empty list removes** all bike dock prims. |
+| `iotBikeShareToggle` | Web → Kit | Payload `{ enabled: bool }` — toggles visibility of existing bike geometry via orchestrator. |
+| `iotBikeShareFocusStation` | Web → Kit | `{ lat, lon }` — same focus/teleport behaviour as air. |
+| `iotBikeShareHighlightStation` | Web → Kit | `{ id: string \| null }` — list selection highlight for bike markers. |
 
-**Markers only while the panel is open**: when the stations list panel opens, `IotAirStationsPanel` sends `iotAirQualityStations` with the current list. On close (`dismissIotAirStationsPanel`), the web sends `{ stations: [] }` and clears highlight. Refresh in the dev IoT submenu updates React state only; Kit receives stations when the panel is open (same fetch flow opens the panel immediately).
+**Markers only while the panel is open**: when a list panel opens, it sends the corresponding `*Stations` event with the current list. On close, the web sends `{ stations: [] }` and clears highlight. Refresh in the dev IoT submenu loads data and opens the bike panel when docks exist; reopening uses “Open docks list” without refetch until Refresh is pressed again.
 
 ## World state sync
 
@@ -70,4 +92,4 @@ These markers are **ephemeral dev overlays**, not part of the production world s
 - **Geo** → `cesium-geolocation.mdc` (GeoCoordinateService)
 - **Payload / visibility** → `payload-orchestrator.mdc`
 - **Messaging** → `streaming-profiles.mdc` + `younite.messaging_core_extension`
-- **Sublayer** → `sublayers.mdc` (`iot_air_quality_layer.usda`)
+- **Sublayers** → `sublayers.mdc` (`iot_air_quality_layer.usda`, `iot_bike_share_layer.usda`)

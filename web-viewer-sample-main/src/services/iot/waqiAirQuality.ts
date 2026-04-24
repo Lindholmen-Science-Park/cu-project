@@ -1,7 +1,5 @@
 import type { IotAirQualityStation } from '../../types/iotAirQuality';
-
-/** Göteborg bounding box (WGS84): SW corner → NE corner (lat, lon, lat, lon). */
-const GOTHENBURG_BOUNDS = '57.64,11.75,57.80,12.12';
+import { gothenburgWaqiBoundsLatLngString } from './gothenburgIotMapBounds';
 
 /**
  * Primary dev source: WAQI map bounds (see https://aqicn.org/api/).
@@ -147,7 +145,8 @@ export async function fetchGothenburgStationsFromWaqi(
     if (!token) {
         throw new Error('VITE_WAQI_TOKEN is not set');
     }
-    const url = `https://api.waqi.info/v2/map/bounds/?latlng=${encodeURIComponent(GOTHENBURG_BOUNDS)}&token=${encodeURIComponent(token)}`;
+    const bounds = gothenburgWaqiBoundsLatLngString();
+    const url = `https://api.waqi.info/v2/map/bounds/?latlng=${encodeURIComponent(bounds)}&token=${encodeURIComponent(token)}`;
     const res = await fetch(url, { signal });
     if (!res.ok) {
         throw new Error(`WAQI HTTP ${res.status}`);

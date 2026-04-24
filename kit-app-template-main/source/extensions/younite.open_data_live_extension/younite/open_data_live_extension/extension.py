@@ -1,16 +1,49 @@
 import omni.ext
 
 
+def _focus_lat_lon(lat: float, lon: float) -> None:
+    """Web list selection: in bird-eye, pan via player_core; else ground teleport.
+
+    Shared between air-quality stations, bike-share docks, and any future IoT lists.
+    """
+    try:
+        import carb
+        from younite.messaging_core_extension.message_utils import dispatch_to_events2
+        from younite.usd_viewer_stage_core_extension import latlon_to_scene_xyz_for_teleport
+        from younite.usd_viewer_stage_core_extension.teleport_registry import get_teleport_service
+
+        x, y_base, z = latlon_to_scene_xyz_for_teleport(lat, lon, 0.0, snap_to_ground=False)
+
+        view_type = str(carb.settings.get_settings().get("/younite/camera/viewType") or "")
+        if view_type == "birdEye":
+            # player_core handles the pan; do not duplicate the math here.
+            dispatch_to_events2("birdEyeRouteClear", {})
+            dispatch_to_events2(
+                "birdEyePanFocusWorld",
+                {"worldPos": [float(x), float(y_base), float(z)]},
+            )
+            return
+
+        xg, yg, zg = latlon_to_scene_xyz_for_teleport(lat, lon, 0.0)
+        ts = get_teleport_service()
+        if ts:
+            ts.teleport_to_coordinates(xg, yg, zg)
+    except Exception:
+        pass
+
+
 class OpenDataLiveExtension(omni.ext.IExt):
-    """Dev: IoT air-quality USD markers + live transit overlay (Västtrafik), as separate services."""
+    """Dev: IoT air-quality + bike-share USD markers + live transit overlay (Västtrafik)."""
 
     def on_startup(self, ext_id: str):
         self._ext_id = ext_id
         self._subs = []
         self._usd_sub = None
         self._air_svc = None
+        self._bike_svc = None
         self._transit_svc = None
         self._air_visible = False
+        self._bike_visible = False
 
         try:
             import asyncio
@@ -23,6 +56,7 @@ class OpenDataLiveExtension(omni.ext.IExt):
             )
 
             from .services.air_quality_stations import AirQualityStationsService
+            from .services.bike_share_service import BikeShareStationsService
             from .services.transit_overlay import TransitOverlayService, _vasttrafik_env_creds_ok
 
             for alias in (
@@ -30,6 +64,10 @@ class OpenDataLiveExtension(omni.ext.IExt):
                 "iotAirQualityToggle",
                 "iotAirQualityFocusStation",
                 "iotAirQualityHighlightStation",
+                "iotBikeShareStations",
+                "iotBikeShareToggle",
+                "iotBikeShareFocusStation",
+                "iotBikeShareHighlightStation",
             ):
                 try:
                     kit_app.register_event_alias(carb.events.type_from_string(alias), alias)
@@ -37,6 +75,7 @@ class OpenDataLiveExtension(omni.ext.IExt):
                     pass
 
             self._air_svc = AirQualityStationsService()
+            self._bike_svc = BikeShareStationsService()
 
             def _notify_transit(payload):
                 dispatch_to_events2("transitLiveOverlayStatus", payload)
@@ -45,106 +84,81 @@ class OpenDataLiveExtension(omni.ext.IExt):
 
             ed = carb.eventdispatcher.get_eventdispatcher()
 
-            def _on_stations(evt):
-                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
-                stations = payload.get("stations")
-                if not isinstance(stations, list):
-                    return
-                try:
-                    n = self._air_svc.sync_stations(stations)
-                    self._air_visible = n > 0
-                    if self._air_svc:
-                        self._air_svc.set_group_visible(self._air_visible)
-                except Exception:
-                    pass
+            def _register_station_service(alias_prefix: str, visible_attr: str, get_service):
+                """Wire the four standard {prefix}{Stations,Toggle,FocusStation,HighlightStation}
+                events for a service exposing sync_stations / set_group_visible / set_highlight_station_id.
 
-            def _on_toggle(evt):
-                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
-                self._air_visible = bool(payload.get("enabled", True))
-                try:
-                    if self._air_svc:
-                        self._air_svc.set_group_visible(self._air_visible)
-                except Exception:
-                    pass
+                Used for both air-quality and bike-share; any new IoT marker service can plug in
+                with a single call (alias prefix + visibility flag attribute on self).
+                """
 
-            def _on_focus_station(evt):
-                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
-                try:
-                    lat = float(payload.get("lat"))
-                    lon = float(payload.get("lon"))
-                except (TypeError, ValueError):
-                    return
-                try:
-                    import carb
-                    from younite.messaging_core_extension.message_utils import dispatch_to_events2
-                    from younite.usd_viewer_stage_core_extension import latlon_to_scene_xyz_for_teleport
-                    from younite.usd_viewer_stage_core_extension.teleport_registry import get_teleport_service
-
-                    x, y_base, z = latlon_to_scene_xyz_for_teleport(lat, lon, 0.0, snap_to_ground=False)
-
-                    view_type = str(carb.settings.get_settings().get("/younite/camera/viewType") or "")
-                    if view_type == "birdEye":
-                        # Same path as web transit: player_core handles pan (no duplicate math here).
-                        dispatch_to_events2("birdEyeRouteClear", {})
-                        dispatch_to_events2(
-                            "birdEyePanFocusWorld",
-                            {"worldPos": [float(x), float(y_base), float(z)]},
-                        )
+                def _on_stations(evt):
+                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    stations = payload.get("stations")
+                    if not isinstance(stations, list):
                         return
+                    svc = get_service()
+                    if not svc:
+                        return
+                    try:
+                        n = svc.sync_stations(stations)
+                        visible = n > 0
+                        setattr(self, visible_attr, visible)
+                        svc.set_group_visible(visible)
+                    except Exception:
+                        pass
 
-                    xg, yg, zg = latlon_to_scene_xyz_for_teleport(lat, lon, 0.0)
-                    ts = get_teleport_service()
-                    if ts:
-                        ts.teleport_to_coordinates(xg, yg, zg)
-                except Exception:
-                    pass
+                def _on_toggle(evt):
+                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    visible = bool(payload.get("enabled", True))
+                    setattr(self, visible_attr, visible)
+                    svc = get_service()
+                    if not svc:
+                        return
+                    try:
+                        svc.set_group_visible(visible)
+                    except Exception:
+                        pass
 
-            def _on_highlight_station(evt):
-                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
-                raw = payload.get("id")
-                sid = None
-                if raw is None or raw is False:
-                    sid = None
-                else:
-                    sid = str(raw).strip() or None
-                try:
-                    if self._air_svc:
-                        self._air_svc.set_highlight_station_id(sid)
-                except Exception:
-                    pass
+                def _on_focus(evt):
+                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    try:
+                        lat = float(payload.get("lat"))
+                        lon = float(payload.get("lon"))
+                    except (TypeError, ValueError):
+                        return
+                    _focus_lat_lon(lat, lon)
 
-            self._subs.append(
-                ed.observe_event(
-                    observer_name="younite.open_data_live_extension/iotAirQualityStations",
-                    event_name="iotAirQualityStations",
-                    on_event=_on_stations,
-                    order=0,
+                def _on_highlight(evt):
+                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    raw = payload.get("id")
+                    sid = None if raw is None or raw is False else (str(raw).strip() or None)
+                    svc = get_service()
+                    if not svc:
+                        return
+                    try:
+                        svc.set_highlight_station_id(sid)
+                    except Exception:
+                        pass
+
+                handlers = (
+                    (f"{alias_prefix}Stations", _on_stations),
+                    (f"{alias_prefix}Toggle", _on_toggle),
+                    (f"{alias_prefix}FocusStation", _on_focus),
+                    (f"{alias_prefix}HighlightStation", _on_highlight),
                 )
-            )
-            self._subs.append(
-                ed.observe_event(
-                    observer_name="younite.open_data_live_extension/iotAirQualityToggle",
-                    event_name="iotAirQualityToggle",
-                    on_event=_on_toggle,
-                    order=0,
-                )
-            )
-            self._subs.append(
-                ed.observe_event(
-                    observer_name="younite.open_data_live_extension/iotAirQualityFocusStation",
-                    event_name="iotAirQualityFocusStation",
-                    on_event=_on_focus_station,
-                    order=0,
-                )
-            )
-            self._subs.append(
-                ed.observe_event(
-                    observer_name="younite.open_data_live_extension/iotAirQualityHighlightStation",
-                    event_name="iotAirQualityHighlightStation",
-                    on_event=_on_highlight_station,
-                    order=0,
-                )
-            )
+                for event_name, fn in handlers:
+                    self._subs.append(
+                        ed.observe_event(
+                            observer_name=f"younite.open_data_live_extension/{event_name}",
+                            event_name=event_name,
+                            on_event=fn,
+                            order=0,
+                        )
+                    )
+
+            _register_station_service("iotAirQuality", "_air_visible", lambda: self._air_svc)
+            _register_station_service("iotBikeShare", "_bike_visible", lambda: self._bike_svc)
 
             def _on_transit_request(evt):
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
@@ -171,6 +185,8 @@ class OpenDataLiveExtension(omni.ext.IExt):
                     if et in (int(StageEventType.CLOSED), int(StageEventType.OPENED)):
                         if self._air_svc:
                             self._air_svc.clear()
+                        if self._bike_svc:
+                            self._bike_svc.clear()
                         if self._transit_svc:
                             self._transit_svc.set_enabled(False)
                 except Exception:
@@ -231,6 +247,7 @@ class OpenDataLiveExtension(omni.ext.IExt):
             pass
         self._transit_svc = None
         self._air_svc = None
+        self._bike_svc = None
         if getattr(self, "_usd_sub", None):
             self._usd_sub = None
         if getattr(self, "_subs", None):

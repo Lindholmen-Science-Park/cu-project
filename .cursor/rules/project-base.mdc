@@ -62,7 +62,7 @@ Wire new features to these; never reimplement them.
 | **OSM city navigation** | `younite.osm_navigation_extension` | `OsmGraphService` (Dijkstra), `osm_route_drawer` (BasisCurves). Reusable for city-scale pathfinding. |
 | **Interactions** (triggers, NPC chat, clicks) | `younite.interactions_extension` | Data-driven via `interactions.json`. Add new NPCs/objects via config only. |
 | **World state sync** | `world_state_sync_service.py` in `younite.usd_viewer_stage_core_extension` | Centralised registry; pushes snapshot on `ui.ready`. **All new world-affecting features must publish state here.** |
-| **Open data live (dev)** | `younite.open_data_live_extension` | WAQI → USD station markers (`iotAirQuality*` events) + Västtrafik live transit (`transitLiveOverlay*`). **Dev streaming kit only.** See `iot-open-data-air-quality.mdc` and `transit-live-overlay.mdc`. |
+| **Open data live (dev)** | `younite.open_data_live_extension` | WAQI air + GBFS bike-share docks → USD markers (`iotAirQuality*` / `iotBikeShare*` events) + Västtrafik live transit (`transitLiveOverlay*`). **Dev streaming kit only.** See `iot-open-data-air-quality.mdc` and `transit-live-overlay.mdc`. |
 
 ---
 

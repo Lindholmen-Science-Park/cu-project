@@ -1,9 +1,10 @@
 ---
-description: Live transit overlay — Västtrafik Planera Resa v4 journey positions as pooled USD bus rectangles, smooth EMA-driven blends along OSM road graph, streaming dev status/events, web Tools list + bird-eye pan focus
+description: Live transit overlay — Västtrafik Planera Resa v4 journey positions as pooled USD vehicles (bus_edited.usd model + cube fallback), smooth EMA-driven blends along OSM road graph, streaming dev status/events, web overlay panel (list → bird-eye pan focus + selected-vehicle details, mirrors AIQ/Bike pattern)
 globs:
   - "**/younite.open_data_live_extension/**"
   - "**/younite.usd_viewer_player_core_extension/**/extension.py"
   - "**/TransitLiveDevSection.tsx"
+  - "**/IotTransitLivePanel.tsx"
   - "**/IotSubmenu.tsx"
 alwaysApply: false
 ---
@@ -37,7 +38,14 @@ Each row includes `token` (sanitized prim name), `sceneXyzCm`, `yawDeg`, plus fe
 
 ## Web UI
 
-**`IotSubmenu.tsx`** (section **`TransitLiveDevSection.tsx`**) — same dev UX as before: toggle + hint + scrollable list under **IoT** with air quality. In **bird’s-eye** view, tapping a row sends **`birdEyeRouteClear`** then **`birdEyePanFocusWorld`** with `{ worldPos: sceneXyzCm }` so the map pans to center that vehicle **without** drawing a walking route (see `bird-eye-map-controls.mdc` §5).
+The transit feature uses the same two-piece shape as **AIQ** and **Bike-share**:
+
+1. **`TransitLiveDevSection.tsx`** — lives inside **`IotSubmenu.tsx`** alongside AIQ + Bike. Renders just the **toggle button** ("Live transit overlay" / "Stop live transit overlay"), a **status hint** (`vehicleCount`, `lastError`, missing-creds hint), and an **"Open transit list"** entry-point that opens the overlay panel. The inline vehicle list that earlier versions rendered here was moved into the panel so all three IoT features have an identical drawer footprint.
+2. **`IotTransitLivePanel.tsx`** (in `features/streaming/overlays/iotTransitLive/`, mounted from `SharedOverlayLayer.tsx`) — overlay panel with the Västtrafik vehicle list on the left and selected-vehicle details on the right, reusing `IotAirStationsPanel.css`. State lives in the controls context (`iotTransitLivePanelOpen`, `iotTransitLiveSelectedVehicleToken`, `dismissIotTransitLivePanel`). The selected token keys off the `vehicles[i].token` field from `transitLiveOverlayStatus`. **Esc** dismisses.
+
+In **bird's-eye** view, clicking a row sends **`birdEyeRouteClear`** then **`birdEyePanFocusWorld`** with `{ worldPos: sceneXyzCm }` so the map pans to center that vehicle **without** drawing a walking route (see `bird-eye-map-controls.mdc` §5). When the camera is not in bird-eye, the row still selects (updating the detail dl) but does not pan; the panel surfaces a one-line hint to switch view.
+
+**Dismiss difference vs AIQ/Bike**: closing the transit panel does **not** clear Kit-side cubes. Vehicle markers are owned by the live overlay toggle in `TransitLiveDevSection`; the panel is purely a list + detail viewer. Use the toggle to stop the Kit overlay itself.
 
 ## Rendering & blend architecture
 
@@ -92,8 +100,10 @@ If the reference fails to compose at spawn, the slot transparently falls back to
 | `younite/open_data_live_extension/services/transit_overlay.py` | Fetch, parse, USD apply, blend, status payload |
 | `younite/open_data_live_extension/extension.py` | Events wiring (transit + air quality), startup announce |
 | `web-viewer-sample-main/.../sceneHandlers.ts` | Maps `transitLiveOverlayStatus` into control state |
-| `web-viewer-sample-main/.../TransitLiveDevSection.tsx` | Dev IoT panel: transit toggle + vehicle list |
-| `web-viewer-sample-main/.../IotSubmenu.tsx` | Hosts WAQI + transit sections |
+| `web-viewer-sample-main/.../TransitLiveDevSection.tsx` | Dev IoT drawer block: transit toggle + status + "Open transit list" entry-point |
+| `web-viewer-sample-main/.../overlays/iotTransitLive/IotTransitLivePanel.tsx` | Overlay panel: vehicle list + selected-vehicle detail dl, click → bird-eye pan |
+| `web-viewer-sample-main/.../IotSubmenu.tsx` | Hosts WAQI + Bike + transit sections (one drawer) |
+| `web-viewer-sample-main/.../hooks/useControlHandlers.ts` | Panel state: `iotTransitLivePanelOpen`, `iotTransitLiveSelectedVehicleToken`, `dismissIotTransitLivePanel` |
 
 ## Related
 

@@ -77,7 +77,7 @@
     box-sizing: border-box;
     padding: 40px 24px 40px;
     border-radius: 32px 32px 0 0;
-    background: rgba(33, 23, 64, 0.85);
+    background: #211740d9;
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
     box-shadow: 0 -3px 15px rgba(0, 0, 0, 0.15);
