@@ -87,3 +87,4 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 - **USD sublayers** (scene composition, file conventions, existing sublayers) → `sublayers.mdc`
 - **Tile management** (distance-based culling, three-zone warmup, Payload Orchestrator integration) → `tile-management.mdc`
 - **Cesium geolocation** (GeoCoordinateService, WGS84↔USD conversion, tileset alignment) → `cesium-geolocation.mdc`
+- **IoT open data — air quality (WAQI)** (dev Kit extension, USD markers, web panel, temp/AQI toggle, markers only while panel open) → `iot-open-data-air-quality.mdc`

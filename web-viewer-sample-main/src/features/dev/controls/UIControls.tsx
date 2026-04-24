@@ -11,7 +11,7 @@ import { beginViewTransition } from '../../streaming/viewTransition';
 import { FIXED_CAMERAS } from '../../streaming/messaging';
 import {
     CamerasSubmenu, SoundSubmenu, NavigationSubmenu, SceneSubmenu,
-    MediaSubmenu, SimulationSubmenu, ToolsSubmenu,
+    MediaSubmenu, SimulationSubmenu, ToolsSubmenu, IotSubmenu,
     FixedCameraBar, QuickStatus, FloatingActions,
 } from './submenus';
 import type { CameraType } from './submenus/types';
@@ -27,6 +27,7 @@ const MENU_CATEGORIES = [
     { id: 'media', label: 'Media', icon: '🎬' },
     { id: 'simulation', label: 'Simulation', icon: '👥' },
     { id: 'tools', label: 'Tools', icon: '🛠️' },
+    { id: 'iot', label: 'IoT', icon: '📡' },
 ] as const;
 
 const UIControls: React.FC = () => {
@@ -79,7 +80,8 @@ const UIControls: React.FC = () => {
     if (!stream.streamReady || appUI.isViewer) return null;
 
     const hasActiveIndicator = nav.navmeshActive || env.cameraDataHeatmapActive || env.cameraDataTrackerActive
-        || (env.activeFixedCamera != null && env.activeFixedCamera !== '');
+        || (env.activeFixedCamera != null && env.activeFixedCamera !== '')
+        || ((ctrl.iotAirStations?.length ?? 0) > 0);
 
     return (
         <div className="ui-controls">
@@ -124,6 +126,7 @@ const UIControls: React.FC = () => {
                         {activeSubmenu === 'media' && <MediaSubmenu closeMenu={closeMenu} />}
                         {activeSubmenu === 'simulation' && <SimulationSubmenu closeMenu={closeMenu} />}
                         {activeSubmenu === 'tools' && <ToolsSubmenu closeMenu={closeMenu} />}
+                        {activeSubmenu === 'iot' && <IotSubmenu closeMenu={closeMenu} />}
 
                     </div>
                 </div>

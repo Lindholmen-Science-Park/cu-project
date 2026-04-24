@@ -197,6 +197,7 @@ class BirdEyePinService:
             if not isinstance(hit, dict):
                 self._dispatch_error("No 3D hit under that click.")
                 return
+
             world = hit.get("world") or {}
             try:
                 x = float(world.get("x"))

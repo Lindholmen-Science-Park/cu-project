@@ -15,7 +15,7 @@ globs:
 Two `.kit` files in `kit-app-template-main/source/apps/`:
 
 - **`younite.usd_viewer_streaming_base.kit`** — single source of truth for all shared `[settings]` and the **production** `[dependencies]` (core stack, navigation, interactions, sky, video, livestream, etc.). This is also the production entry point — launch it directly for production. Edit shared settings and production extensions **only here**.
-- **`younite.usd_viewer_streaming_dev.kit`** (dev) — thin layer: depends on `younite.usd_viewer_streaming_base` and adds **dev/CU-only** extensions (ai_chat, camera_data_visualization, camera_depth, camera_placement, geo_poi, incident, maintenance_bot, osm_navigation, sound_area, viewport_capture, Cesium when ready).
+- **`younite.usd_viewer_streaming_dev.kit`** (dev) — thin layer: depends on `younite.usd_viewer_streaming_base` and adds **dev/CU-only** extensions (ai_chat, camera_data_visualization, camera_depth, camera_placement, geo_poi, incident, maintenance_bot, iot_open_data, osm_navigation, sound_area, viewport_capture, Cesium when ready).
 
 The dev kit carries a `[settings.app.exts] folders.'++' = [...]` block with extension search paths so Kit can discover the base `.kit` in `${app}/../apps` before resolving dependencies. This block is required — without it Kit cannot find the base.
 

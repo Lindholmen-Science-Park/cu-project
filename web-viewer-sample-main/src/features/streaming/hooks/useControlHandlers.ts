@@ -14,6 +14,7 @@ import { AvatarChatConfig } from '../overlays/avatarChat/AvatarChatOverlay';
 import { VideoConfig } from '../overlays/videoPlayer/VideoPlayerOverlay';
 import type { VideoBookEntry } from '../../cu/videobook/VideoBookOverlay';
 import type { KitRegistryItem } from '../../dev/mediaAdmin/mediaRegistryUtils';
+import type { IotAirQualityStation } from '../../../types/iotAirQuality';
 
 export interface BirdEyeRoutePoint {
     sx: number;
@@ -73,6 +74,9 @@ export function useControlHandlers() {
     const [incidentSizePreset, setIncidentSizePreset] = useState<'1x1' | '2x2' | '2x1'>('1x1');
     const [incidentShape, setIncidentShape] = useState<'cube' | 'cone' | 'torus'>('cube');
     const [poiMarkersVisible, setPoiMarkersVisible] = useState(false);
+    const [iotAirStations, setIotAirStations] = useState<IotAirQualityStation[] | null>(null);
+    const [iotAirStationsPanelOpen, setIotAirStationsPanelOpen] = useState(false);
+    const [iotAirSelectedStationId, setIotAirSelectedStationId] = useState<string | null>(null);
     const [peopleVisible, setPeopleVisible] = useState(false);
     const [npcTestActive, setNpcTestActive] = useState(false);
     const [maintenanceBotsActive, setMaintenanceBotsActive] = useState(false);
@@ -181,6 +185,16 @@ export function useControlHandlers() {
     const handleMarkerClickConsumed = useCallback(() => { setNextClickPlacesMarker(false); }, []);
     const handleAddIncidentClick = useCallback(() => { setNextClickPlacesIncident(true); }, []);
     const handleIncidentClickConsumed = useCallback(() => { setNextClickPlacesIncident(false); }, []);
+
+    const dismissIotAirStationsPanel = useCallback(() => {
+        try {
+            sendMessage('iotAirQualityStations', { stations: [] });
+            sendMessage('iotAirQualityHighlightStation', { id: null });
+        } catch {
+            /* ignore */
+        }
+        setIotAirStationsPanelOpen(false);
+    }, []);
 
     const handlePoiMarkersToggle = useCallback(() => {
         const newState = !poiMarkersVisible;
@@ -441,6 +455,10 @@ export function useControlHandlers() {
         incidentSizePreset, setIncidentSizePreset,
         incidentShape, setIncidentShape,
         poiMarkersVisible, peopleVisible, setPeopleVisible,
+        iotAirStations, setIotAirStations,
+        iotAirStationsPanelOpen, setIotAirStationsPanelOpen,
+        iotAirSelectedStationId, setIotAirSelectedStationId,
+        dismissIotAirStationsPanel,
         npcTestActive, setNpcTestActive,
         lightCullingEnabled, setLightCullingEnabled,
         tileCullingEnabled, setTileCullingEnabled,

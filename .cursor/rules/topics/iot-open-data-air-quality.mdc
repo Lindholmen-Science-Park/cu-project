@@ -1,0 +1,69 @@
+---
+description: Dev IoT open data — WAQI air quality stations, Kit USD markers, web panel, messaging events, geo + payload orchestrator
+---
+
+# IoT open data — air quality (WAQI)
+
+**Dev-only.** Live WAQI (World Air Quality Index) stations for the Gothenburg bbox are fetched in the browser, shown in a dev overlay panel, and mirrored as runtime USD geometry in Kit. Production streaming does **not** load this extension.
+
+## Kit extension
+
+| Item | Location |
+|------|----------|
+| Extension | `younite.iot_open_data_extension` |
+| Lifecycle + events | `extension.py` |
+| Station geometry + highlight | `air_quality_service.py` (`AirQualityStationsService`) |
+| Kit profile | `younite.usd_viewer_streaming_dev.kit` only (`order = 1205`) |
+
+**Dependencies** (see `config/extension.toml`): messaging, payload orchestrator, `usd_viewer_stage_core` (GeoCoordinateService for WGS84 → USD), `omni.usd`.
+
+**USD root**: prims under `/World/IoT_AirQuality/Stations` (see sublayer `iot_air_quality_layer.usda`). Each station is an Xform with pole, emissive “halo” sphere (AQI palette), and ground beacon. Neutral pole/beacon color; crown sphere color reflects AQI.
+
+**Custom data** on station root (when provided by web): `iot:lat`, `iot:lon`, `iot:aqi`, `iot:name`, optional `iot:pm25`, `iot:temp_c`, `iot:time`.
+
+**Visibility**: geometry show/hide goes through `batch_show_hide` from the payload orchestrator (`SOURCE = "iot_open_data"`), not raw `MakeVisible` / `MakeInvisible`.
+
+**Stage lifecycle**: on `omni.usd@stage_event` OPENED/CLOSED, the service clears tracked station prims.
+
+Startup failure is logged once with `[iot_open_data] startup failed: …` (no per-frame spam).
+
+## Web
+
+| Area | Path |
+|------|------|
+| WAQI client + enrichment | `web-viewer-sample-main/src/services/iot/waqiAirQuality.ts` |
+| Types / Kit payload shape | `src/types/iotAirQuality.ts` |
+| Dev menu (fetch, open list) | `src/features/dev/controls/submenus/IotSubmenu.tsx` |
+| Stations panel + AQI/temp scales | `src/features/streaming/overlays/iotAirQuality/` |
+| Panel open state + dismiss | `useControlHandlers.ts` (`dismissIotAirStationsPanel`, IoT state) |
+| Overlay mount | `SharedOverlayLayer.tsx` |
+
+**Token**: `VITE_WAQI_TOKEN` in repo-root `.env` (Vite `envDir` is parent of `web-viewer-sample-main`); see `.env.example`.
+
+**Data**: map/bounds response supplies AQI and sometimes `iaqi` (PM2.5, temperature `t`). `enrichStationsMissingPm25` backfills per-station feed data for missing PM2.5 and/or `tempC` (WAQI `iaqi.t`). Station `id` uses `waqi_<uid>` when the API provides `uid`.
+
+**UI**: dev-only English strings (not in customer i18n). Panel supports **AQI** vs **Temperature** toggle; temperature scale is a separate educational strip (−50 … +50 °C for marker position).
+
+## Web ↔ Kit messaging
+
+Registered in `extension.py` via `kit_app.register_event_alias` + `carb.eventdispatcher.observe_event`:
+
+| Event | Direction | Purpose |
+|-------|-----------|---------|
+| `iotAirQualityStations` | Web → Kit | Payload `{ stations: IotAirQualityStation[] }`. **Empty list removes** all station prims (`sync_stations` → `clear`). |
+| `iotAirQualityToggle` | Web → Kit | Payload `{ enabled: bool }` — toggles visibility of existing station geometry via orchestrator (optional; empty station list clears prims entirely). |
+| `iotAirQualityFocusStation` | Web → Kit | `{ lat, lon }` — bird-eye: pan view center toward station base; else ground teleport. |
+| `iotAirQualityHighlightStation` | Web → Kit | `{ id: string \| null }` — list selection highlight (emissive / halo emphasis). |
+
+**Markers only while the panel is open**: when the stations list panel opens, `IotAirStationsPanel` sends `iotAirQualityStations` with the current list. On close (`dismissIotAirStationsPanel`), the web sends `{ stations: [] }` and clears highlight. Refresh in the dev IoT submenu updates React state only; Kit receives stations when the panel is open (same fetch flow opens the panel immediately).
+
+## World state sync
+
+These markers are **ephemeral dev overlays**, not part of the production world snapshot. They are **not** registered on `WorldStateSyncService` today. If a future requirement needs reconnect persistence, design an explicit snapshot field with the team first.
+
+## Related topics
+
+- **Geo** → `cesium-geolocation.mdc` (GeoCoordinateService)
+- **Payload / visibility** → `payload-orchestrator.mdc`
+- **Messaging** → `streaming-profiles.mdc` + `younite.messaging_core_extension`
+- **Sublayer** → `sublayers.mdc` (`iot_air_quality_layer.usda`)
