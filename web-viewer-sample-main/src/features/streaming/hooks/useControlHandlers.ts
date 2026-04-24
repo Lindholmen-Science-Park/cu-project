@@ -15,6 +15,7 @@ import { VideoConfig } from '../overlays/videoPlayer/VideoPlayerOverlay';
 import type { VideoBookEntry } from '../../cu/videobook/VideoBookOverlay';
 import type { KitRegistryItem } from '../../dev/mediaAdmin/mediaRegistryUtils';
 import type { IotAirQualityStation } from '../../../types/iotAirQuality';
+import type { IotBikeShareStation } from '../../../types/iotBikeShare';
 
 export interface BirdEyeRoutePoint {
     sx: number;
@@ -77,6 +78,9 @@ export function useControlHandlers() {
     const [iotAirStations, setIotAirStations] = useState<IotAirQualityStation[] | null>(null);
     const [iotAirStationsPanelOpen, setIotAirStationsPanelOpen] = useState(false);
     const [iotAirSelectedStationId, setIotAirSelectedStationId] = useState<string | null>(null);
+    const [iotBikeShareStations, setIotBikeShareStations] = useState<IotBikeShareStation[] | null>(null);
+    const [iotBikeSharePanelOpen, setIotBikeSharePanelOpen] = useState(false);
+    const [iotBikeShareSelectedStationId, setIotBikeShareSelectedStationId] = useState<string | null>(null);
     const [peopleVisible, setPeopleVisible] = useState(false);
     const [npcTestActive, setNpcTestActive] = useState(false);
     const [maintenanceBotsActive, setMaintenanceBotsActive] = useState(false);
@@ -194,6 +198,16 @@ export function useControlHandlers() {
             /* ignore */
         }
         setIotAirStationsPanelOpen(false);
+    }, []);
+
+    const dismissIotBikeSharePanel = useCallback(() => {
+        try {
+            sendMessage('iotBikeShareStations', { stations: [] });
+            sendMessage('iotBikeShareHighlightStation', { id: null });
+        } catch {
+            /* ignore */
+        }
+        setIotBikeSharePanelOpen(false);
     }, []);
 
     const handlePoiMarkersToggle = useCallback(() => {
@@ -459,6 +473,10 @@ export function useControlHandlers() {
         iotAirStationsPanelOpen, setIotAirStationsPanelOpen,
         iotAirSelectedStationId, setIotAirSelectedStationId,
         dismissIotAirStationsPanel,
+        iotBikeShareStations, setIotBikeShareStations,
+        iotBikeSharePanelOpen, setIotBikeSharePanelOpen,
+        iotBikeShareSelectedStationId, setIotBikeShareSelectedStationId,
+        dismissIotBikeSharePanel,
         npcTestActive, setNpcTestActive,
         lightCullingEnabled, setLightCullingEnabled,
         tileCullingEnabled, setTileCullingEnabled,

@@ -138,7 +138,8 @@
         @./sublayers/lighting_layer.usda@,
         @./sublayers/symbolic_buildings_layer.usda@,
         @./sublayers/interactions_layer.usda@,
-        @./sublayers/iot_air_quality_layer.usda@
+        @./sublayers/iot_air_quality_layer.usda@,
+        @./sublayers/iot_bike_share_layer.usda@
     ]
     timeCodesPerSecond = 60
     upAxis = "Y"

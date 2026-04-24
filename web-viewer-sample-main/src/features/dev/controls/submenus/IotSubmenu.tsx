@@ -5,6 +5,7 @@ import {
     getWaqiToken,
     enrichStationsMissingPm25,
 } from '../../../../services/iot/waqiAirQuality';
+import { fetchGothenburgBikeShareStations } from '../../../../services/iot/styrStallGbfs';
 
 interface Props {
     closeMenu: () => void;
@@ -14,8 +15,12 @@ const IotSubmenu: React.FC<Props> = ({ closeMenu }) => {
     const ctrl = useControl();
     const stations = ctrl.iotAirStations;
     const stationCount = stations?.length ?? 0;
+    const bikeStations = ctrl.iotBikeShareStations;
+    const bikeCount = bikeStations?.length ?? 0;
     const [loading, setLoading] = useState(false);
     const [lastError, setLastError] = useState<string | null>(null);
+    const [bikeLoading, setBikeLoading] = useState(false);
+    const [bikeLastError, setBikeLastError] = useState<string | null>(null);
 
     const openStationsPanel = useCallback(() => {
         if (!stations?.length) return;
@@ -57,15 +62,42 @@ const IotSubmenu: React.FC<Props> = ({ closeMenu }) => {
         }
     }, [closeMenu, ctrl]);
 
+    const openBikePanel = useCallback(() => {
+        if (!bikeStations?.length) return;
+        ctrl.setIotBikeSharePanelOpen(true);
+        const sid = ctrl.iotBikeShareSelectedStationId;
+        if (!sid || !bikeStations.some((s) => s.id === sid)) {
+            ctrl.setIotBikeShareSelectedStationId(bikeStations[0].id);
+        }
+    }, [ctrl, bikeStations]);
+
+    const onFetchBikeGbfs = useCallback(async () => {
+        setBikeLoading(true);
+        setBikeLastError(null);
+        try {
+            const ac = new AbortController();
+            const timeoutHandle = window.setTimeout(() => ac.abort(), 60000);
+            const list = await fetchGothenburgBikeShareStations(ac.signal);
+            window.clearTimeout(timeoutHandle);
+            ctrl.setIotBikeShareStations(list);
+            if (list.length > 0) {
+                ctrl.setIotBikeShareSelectedStationId(list[0].id);
+                ctrl.setIotBikeSharePanelOpen(true);
+                closeMenu();
+            }
+        } catch (e: unknown) {
+            const msg = e instanceof Error ? e.message : String(e);
+            setBikeLastError(msg);
+        } finally {
+            setBikeLoading(false);
+        }
+    }, [closeMenu, ctrl]);
+
     return (
         <div className="controls-submenu">
             <button type="button" className="controls-submenu-back" onClick={() => closeMenu()}>‹ Back</button>
             <h3 className="controls-menu-title">IoT / open data</h3>
 
-            <h4 className="controls-subtitle" style={{ marginTop: 8 }}>Air quality (WAQI)</h4>
-            <p className="controls-iot-hint" style={{ fontSize: 12, opacity: 0.9, margin: '0 0 8px' }}>
-                WAQI (Gothenburg). Set VITE_WAQI_TOKEN in repo-root .env. 3D poles appear in Kit only while the stations list panel is open.
-            </p>
             <div className="controls-menu-buttons">
                 <button
                     type="button"
@@ -83,29 +115,33 @@ const IotSubmenu: React.FC<Props> = ({ closeMenu }) => {
                     </button>
                 )}
             </div>
-            {stationCount > 0 && (
-                <p className="controls-iot-status" style={{ fontSize: 12, marginTop: 8 }}>
-                    {stationCount === 1 ? '1 station loaded' : `${stationCount} stations loaded`}
-                    {stations?.[0] != null && (
-                        <span>
-                            {' '}
-                            (e.g. AQI {stations[0].aqi < 0 ? 'n/a' : String(stations[0].aqi)})
-                        </span>
-                    )}
-                </p>
-            )}
+            <div className="controls-menu-buttons" style={{ marginTop: 10 }}>
+                <button
+                    type="button"
+                    className="controls-menu-button"
+                    onClick={() => { void onFetchBikeGbfs(); }}
+                    disabled={bikeLoading}
+                >
+                    <div className="controls-button-icon">{bikeLoading ? '⏳' : '🚲'}</div>
+                    <span>{bikeLoading ? 'Fetching…' : 'Refresh docks (Göteborg)'}</span>
+                </button>
+                {bikeCount > 0 && (
+                    <button type="button" className="controls-menu-button" onClick={() => { openBikePanel(); closeMenu(); }}>
+                        <div className="controls-button-icon">📋</div>
+                        <span>Open docks list</span>
+                    </button>
+                )}
+            </div>
             {lastError && (
                 <p className="controls-iot-err" style={{ fontSize: 12, color: '#f88', marginTop: 6 }} role="alert">
                     {lastError}
                 </p>
             )}
-
-            <h4 className="controls-subtitle" style={{ marginTop: 14 }}>Noise (Naturvårdsverket)</h4>
-            <p className="controls-iot-hint" style={{ fontSize: 12, opacity: 0.9, margin: 0 }}>
-                Strategic EU noise mapping (Lden / Lnight) is a geospatial product — not a live dB &quot;IoT&quot; stream.
-                A future sublayer (e.g. <code className="controls-iot-code">iot_noise_layer.usda</code>) could show WMS or baked meshes; real-time
-                sound levels would need dedicated sensors or a municipal API if one exists.
-            </p>
+            {bikeLastError && (
+                <p className="controls-iot-err" style={{ fontSize: 12, color: '#f88', marginTop: 6 }} role="alert">
+                    {bikeLastError}
+                </p>
+            )}
         </div>
     );
 };

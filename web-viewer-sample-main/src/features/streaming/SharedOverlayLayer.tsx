@@ -12,6 +12,7 @@ import VideoBookOverlay from '../cu/videobook/VideoBookOverlay';
 import TriggerZoneToast from './components/TriggerZoneToast';
 import SceneLoadingOverlay from './components/SceneLoadingOverlay';
 import IotAirStationsPanel from './overlays/iotAirQuality/IotAirStationsPanel';
+import IotBikeSharePanel from './overlays/iotBikeShare/IotBikeSharePanel';
 interface SharedOverlayLayerProps {
     viewTransitionOverlay: ReactElement | null;
 }
@@ -45,6 +46,8 @@ const SharedOverlayLayer: React.FC<SharedOverlayLayerProps> = ({ viewTransitionO
             <TriggerZoneToast />
 
             <IotAirStationsPanel />
+
+            <IotBikeSharePanel />
 
             <SceneLoadingOverlay />
 
