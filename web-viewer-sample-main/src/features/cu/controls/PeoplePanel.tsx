@@ -8,9 +8,7 @@ import {
 import WeatherSeasonPicker from './WeatherSeasonPicker';
 import PanelCloseButton from './PanelCloseButton';
 import PanelSettingsButton from './PanelSettingsButton';
-import sunHorizonSvg from '../figma-export-icons/SunHorizon.svg';
-import moonStarsSvg from '../figma-export-icons/MoonStars.svg';
-import trackSvg from '../figma-export-icons/Track.svg';
+import { SettingsIconAssets } from './settings-icons/SettingsIcons';
 import { useControl, useEnvironment, useNavigation } from '../../streaming/contexts';
 import './PeoplePanel.css';
 
@@ -109,7 +107,7 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose, onOpenSettings, over
                                 <div className="cu-time-slider-rail">
                                     <img
                                         className="cu-time-slider-end-icon"
-                                        src={sunHorizonSvg}
+                                        src={SettingsIconAssets.quickSunHorizon}
                                         alt=""
                                         width={24}
                                         height={24}
@@ -119,7 +117,7 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose, onOpenSettings, over
                                     <div className="cu-time-slider-track-wrap">
                                         <img
                                             className="cu-time-slider-track-img"
-                                            src={trackSvg}
+                                            src={SettingsIconAssets.track254}
                                             alt=""
                                             width={254}
                                             height={6}
@@ -147,7 +145,7 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose, onOpenSettings, over
                                     </div>
                                     <img
                                         className="cu-time-slider-end-icon"
-                                        src={moonStarsSvg}
+                                        src={SettingsIconAssets.quickMoonStars}
                                         alt=""
                                         width={24}
                                         height={24}

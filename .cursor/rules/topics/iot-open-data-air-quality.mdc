@@ -1,22 +1,32 @@
 ---
-description: Dev IoT open data — WAQI air quality + GBFS bike share, Kit USD markers, web panels, messaging, geo + payload orchestrator
+description: Dev IoT open data — WAQI air quality + GBFS bike share, Kit USD markers, web panels (list → camera + detail), messaging, geo + payload orchestrator
+globs:
+  - "**/younite.open_data_live_extension/**/air_quality_stations.py"
+  - "**/younite.open_data_live_extension/**/bike_share_service.py"
+  - "**/IotSubmenu.tsx"
+  - "**/iotAirQuality/**"
+  - "**/iotBikeShare/**"
 ---
 
 # IoT open data — air quality (WAQI) & bike share (GBFS)
 
 **Dev-only.** Open-data overlays: **WAQI** air stations and **GBFS** bike-share docks (Styr & Ställ / nextbike_zg) are fetched in the browser on demand, shown in dev overlay panels, and mirrored as runtime USD geometry in Kit. Production streaming does **not** load this extension.
 
+The **dev IoT drawer (`IotSubmenu.tsx`) hosts three open-data features in one place — air quality, bike share, and live transit (Västtrafik)** — all using the same shape: a primary fetch/toggle button, an "Open list" entry-point when data exists, and a status/error line. Each "Open list" opens an overlay panel (`IotAirStationsPanel`, `IotBikeSharePanel`, `IotTransitLivePanel`) where selecting a row pans the bird-eye camera to that location and shows the selected item's detail dl on the right. See `transit-live-overlay.mdc` for the transit specifics.
+
 ## Kit extension
 
 | Item | Location |
 |------|----------|
-| Extension | `younite.iot_open_data_extension` |
-| Lifecycle + events | `extension.py` |
-| Air geometry + highlight | `air_quality_service.py` (`AirQualityStationsService`) |
-| Bike geometry + highlight | `bike_share_service.py` (`BikeShareStationsService`) |
+| Extension | `younite.open_data_live_extension` (shared with live transit) |
+| Lifecycle + events | `extension.py` (air + bike + transit wiring) |
+| Air geometry + highlight | `services/air_quality_stations.py` (`AirQualityStationsService`) |
+| Bike geometry + highlight | `services/bike_share_service.py` (`BikeShareStationsService`, reuses pole/halo/beacon helpers from `air_quality_stations.py`) |
+| Shared focus helper | `_focus_lat_lon(lat, lon)` in `extension.py` — bird-eye pan via `birdEyePanFocusWorld`, else ground teleport. Reused by air + bike list selection. |
+| Shared event wiring | `_register_station_service(alias_prefix, visible_attr, get_service)` in `extension.py` — registers the four standard `{prefix}{Stations,Toggle,FocusStation,HighlightStation}` events for any IoT marker service that exposes `sync_stations` / `set_group_visible` / `set_highlight_station_id`. New IoT marker services should plug in here rather than copy-paste the four handlers. |
 | Kit profile | `younite.usd_viewer_streaming_dev.kit` only (`order = 1205`) |
 
-**Dependencies** (see `config/extension.toml`): messaging, payload orchestrator, `usd_viewer_stage_core` (GeoCoordinateService for WGS84 → USD), `omni.usd`.
+**Dependencies** (see `config/extension.toml`): messaging, payload orchestrator, `usd_viewer_stage_core` (GeoCoordinateService for WGS84 → USD), `osm_navigation` + `omni.physx` (for the bundled transit service), `omni.usd`.
 
 **USD root (air)**: prims under `/World/IoT_AirQuality/Stations` (sublayer `iot_air_quality_layer.usda`). Each station is an Xform with pole, emissive “halo” sphere (AQI palette), and ground beacon. Neutral pole/beacon color; crown sphere color reflects AQI.
 
@@ -30,7 +40,7 @@ description: Dev IoT open data — WAQI air quality + GBFS bike share, Kit USD m
 
 **Stage lifecycle**: on `omni.usd@stage_event` OPENED/CLOSED, the service clears tracked station prims.
 
-Startup failure is logged once with `[iot_open_data] startup failed: …` (no per-frame spam).
+Startup failure is logged once with `[open_data_live] startup failed: …` (no per-frame spam).
 
 ## Web
 
@@ -40,11 +50,13 @@ Startup failure is logged once with `[iot_open_data] startup failed: …` (no pe
 | GBFS bike client | `src/services/iot/styrStallGbfs.ts` (clips docks to tight bbox in `gothenburgBikeShareClipBBox()`, not WAQI extent) |
 | Air types / Kit payload | `src/types/iotAirQuality.ts` |
 | Bike types / Kit payload | `src/types/iotBikeShare.ts` |
-| Dev menu (fetch, open list) | `src/features/dev/controls/submenus/IotSubmenu.tsx` |
+| Dev menu (fetch, open list) | `src/features/dev/controls/submenus/IotSubmenu.tsx` (single drawer for AIQ + bike + live transit) |
+| Live transit dev block (same IoT drawer) | `src/features/dev/controls/submenus/TransitLiveDevSection.tsx` |
 | Air panel + AQI/temp scales | `src/features/streaming/overlays/iotAirQuality/` |
 | Bike panel | `src/features/streaming/overlays/iotBikeShare/IotBikeSharePanel.tsx` (reuses air panel CSS) |
-| Panel open state + dismiss | `useControlHandlers.ts` (`dismissIotAirStationsPanel`, `dismissIotBikeSharePanel`, IoT state) |
-| Overlay mount | `SharedOverlayLayer.tsx` |
+| Transit panel | `src/features/streaming/overlays/iotTransitLive/IotTransitLivePanel.tsx` (reuses air panel CSS) — see `transit-live-overlay.mdc` |
+| Panel open state + dismiss | `useControlHandlers.ts` (`dismissIotAirStationsPanel`, `dismissIotBikeSharePanel`, `dismissIotTransitLivePanel`, IoT state) |
+| Overlay mount | `SharedOverlayLayer.tsx` (mounts all three IoT panels) |
 
 **Token**: `VITE_WAQI_TOKEN` in repo-root `.env` (Vite `envDir` is parent of `web-viewer-sample-main`); see `.env.example`.
 

@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { sendMessage } from '../messaging';
-import { ControlMode } from '../types';
+import { ControlMode, type TransitLiveOverlayStatusState } from '../types';
 
 // Seated-crowd density variants the master "Display crowd" toggle drives.
 // Mirrors the Kit-side `SEATED_CROWD_DEFAULT_VARIANT` constant in
@@ -81,6 +81,10 @@ export function useControlHandlers() {
     const [iotBikeShareStations, setIotBikeShareStations] = useState<IotBikeShareStation[] | null>(null);
     const [iotBikeSharePanelOpen, setIotBikeSharePanelOpen] = useState(false);
     const [iotBikeShareSelectedStationId, setIotBikeShareSelectedStationId] = useState<string | null>(null);
+    // Live transit list panel — shares the AIQ/Bike "select row → camera focus + detail" pattern.
+    // Vehicle data lives in `transitLiveOverlayStatus.vehicles` (pushed by Kit), keyed by `token`.
+    const [iotTransitLivePanelOpen, setIotTransitLivePanelOpen] = useState(false);
+    const [iotTransitLiveSelectedVehicleToken, setIotTransitLiveSelectedVehicleToken] = useState<string | null>(null);
     const [peopleVisible, setPeopleVisible] = useState(false);
     const [npcTestActive, setNpcTestActive] = useState(false);
     const [maintenanceBotsActive, setMaintenanceBotsActive] = useState(false);
@@ -114,6 +118,7 @@ export function useControlHandlers() {
     const [usdEditSaveStatus, setUsdEditSaveStatus] = useState<{ status: string; message?: string } | null>(null);
 
     const [mediaAdminOpen, setMediaAdminOpen] = useState(false);
+    const [transitLiveOverlayStatus, setTransitLiveOverlayStatus] = useState<TransitLiveOverlayStatusState | null>(null);
     const [mediaContentTheme, setMediaContentTheme] = useState('horseshow');
     const [mediaAdminKitRegistry, setMediaAdminKitRegistry] = useState<KitRegistryItem[] | null>(null);
     const [mediaAdminKitRefreshToken, setMediaAdminKitRefreshToken] = useState(0);
@@ -210,12 +215,27 @@ export function useControlHandlers() {
         setIotBikeSharePanelOpen(false);
     }, []);
 
+    /**
+     * Transit dismiss differs from AIQ/Bike: vehicle markers belong to the Kit-side
+     * overlay toggle, not to this panel. Closing the panel only hides the list/widget;
+     * use the Live transit toggle in the IoT submenu to stop the Kit overlay itself.
+     */
+    const dismissIotTransitLivePanel = useCallback(() => {
+        setIotTransitLivePanelOpen(false);
+        setIotTransitLiveSelectedVehicleToken(null);
+    }, []);
+
     const handlePoiMarkersToggle = useCallback(() => {
         const newState = !poiMarkersVisible;
         setPoiMarkersVisible(newState);
         console.log(`POI markers ${newState ? 'visible' : 'hidden'}`);
         sendMessage('poiMarkersToggle', { enabled: newState });
     }, [poiMarkersVisible]);
+
+    const handleTransitLiveOverlayToggle = useCallback(() => {
+        const cur = transitLiveOverlayStatus?.enabled === true;
+        sendMessage('transitLiveOverlayRequest', { enabled: !cur });
+    }, [transitLiveOverlayStatus]);
 
     const handlePeopleToggle = useCallback(() => {
         const newState = !peopleVisible;
@@ -477,6 +497,9 @@ export function useControlHandlers() {
         iotBikeSharePanelOpen, setIotBikeSharePanelOpen,
         iotBikeShareSelectedStationId, setIotBikeShareSelectedStationId,
         dismissIotBikeSharePanel,
+        iotTransitLivePanelOpen, setIotTransitLivePanelOpen,
+        iotTransitLiveSelectedVehicleToken, setIotTransitLiveSelectedVehicleToken,
+        dismissIotTransitLivePanel,
         npcTestActive, setNpcTestActive,
         lightCullingEnabled, setLightCullingEnabled,
         tileCullingEnabled, setTileCullingEnabled,
@@ -538,6 +561,9 @@ export function useControlHandlers() {
         handleUsdEditSave, handleUsdEditResetSession, handleUsdEditHardReset,
         usdEditSaveStatus, setUsdEditSaveStatus,
         mediaAdminOpen, setMediaAdminOpen,
+        transitLiveOverlayStatus,
+        setTransitLiveOverlayStatus,
+        handleTransitLiveOverlayToggle,
         mediaContentTheme, setMediaContentTheme,
         mediaAdminKitRegistry, setMediaAdminKitRegistry,
         mediaAdminKitRefreshToken,

@@ -127,3 +127,35 @@ export interface CameraDataStats {
 }
 
 export type CameraDepthStatus = 'idle' | 'capturing' | 'done' | 'detecting' | 'obstacles_done' | 'error';
+
+/** One vehicle row from Kit `transitLiveOverlayStatus.vehicles` (Västtrafik or GTFS-RT dev snapshot). */
+export interface TransitLiveOverlayVehicleRow {
+    token: string;
+    sceneXyzCm: [number, number, number];
+    yawDeg: number;
+    feedId?: string;
+    lat?: number;
+    lon?: number;
+    routeId?: string;
+    bearing?: number | null;
+    isTram?: boolean;
+    line?: string;
+    journeyName?: string;
+    direction?: string;
+    state?: string;
+    delayMinutes?: number;
+    tripId?: string;
+    speedMps?: number;
+    licensePlate?: string;
+}
+
+export interface TransitLiveOverlayStatusState {
+    enabled: boolean;
+    vehicleCount: number;
+    lastError: string | null;
+    lastFetchEpochMs: number;
+    hasApiKey: boolean;
+    transitSource?: string;
+    hint?: string;
+    vehicles: TransitLiveOverlayVehicleRow[];
+}

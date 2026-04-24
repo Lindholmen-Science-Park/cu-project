@@ -1,4 +1,4 @@
-import type { RouteMeasure, ExitResult, PoiResult, CameraDataStats, CameraDepthStatus, OsmRouteInfo } from '../../types';
+import type { RouteMeasure, ExitResult, PoiResult, CameraDataStats, CameraDepthStatus, OsmRouteInfo, TransitLiveOverlayStatusState } from '../../types';
 import type { InteractionPointDef, NavigationSpot, CameraType } from '../../types';
 import type { UiInteractionBoxesUpdate } from '../../overlays/interactionBoxes/InteractionBoxesOverlay';
 import type { VideoConfig } from '../../overlays/videoPlayer/VideoPlayerOverlay';
@@ -76,6 +76,7 @@ export interface EventStateSetters {
     setVideoPlayerConfig: React.Dispatch<React.SetStateAction<VideoConfig | null>>;
     dispatchInteractionAction?: (interactableId: string, action: string, payload: any) => boolean;
     setViewportCaptureStatus: React.Dispatch<React.SetStateAction<'idle' | 'capturing'>>;
+    setTransitLiveOverlayStatus: React.Dispatch<React.SetStateAction<TransitLiveOverlayStatusState | null>>;
     setStadiumLodLight: React.Dispatch<React.SetStateAction<boolean>>;
     setCurrentCamera: React.Dispatch<React.SetStateAction<CameraType>>;
     setSeatArrivalCelebrationVisible: React.Dispatch<React.SetStateAction<boolean>>;

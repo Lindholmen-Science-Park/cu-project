@@ -114,6 +114,8 @@ class MessagingCoreExtension(omni.ext.IExt):
             # Dev-only media CMS (web admin panel)
             "devMediaRegistryResponse",
             "devLocaleJsonWriteResult",
+            # Live GTFS-RT transit overlay (dev kit)
+            "transitLiveOverlayStatus",
         ]
         try:
             register_outbound_events(outbound_events)

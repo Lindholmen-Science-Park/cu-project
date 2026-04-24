@@ -1,0 +1,72 @@
+---
+description: Live transit overlay — Västtrafik Planera Resa v4 journey positions as USD cubes, streaming dev status/events, OSM placement options, web overlay panel (list → bird-eye pan focus + selected-vehicle details, mirrors AIQ/Bike pattern)
+globs:
+  - "**/younite.open_data_live_extension/**"
+  - "**/younite.usd_viewer_player_core_extension/**/extension.py"
+  - "**/TransitLiveDevSection.tsx"
+  - "**/IotTransitLivePanel.tsx"
+  - "**/IotSubmenu.tsx"
+alwaysApply: false
+---
+
+# Live transit overlay (dev)
+
+Kit extension **`younite.open_data_live_extension`** (service: `services/transit_overlay.py`) polls **Västtrafik Travel Planner v4** `GET …/positions` (OAuth2 client credentials) and spawns **blue cubes** (trams green when flagged) under `/World/TransitLiveOverlay`. Requires **GeoCoordinateService** (Cesium georeference) on stage.
+
+## Credentials and API
+
+| Env | Purpose |
+|---|---|
+| `VASTTRAFIK_CLIENT_ID` / `VASTTRAFIK_CLIENT_SECRET` | OAuth2 client credentials |
+| `VASTTRAFIK_PLANERA_BASE` | Optional; default `https://ext-api.vasttrafik.se/pr/v4` |
+
+The OAuth **application** must be subscribed to **Travel Planner v4** in the Västtrafik developer portal; otherwise `/positions` returns **403** with fault **900908**.
+
+## Streaming to the web
+
+- **Outbound:** `transitLiveOverlayStatus` — `enabled`, `vehicleCount`, `lastError`, `lastFetchEpochMs`, `hasApiKey` (true when Västtrafik env creds are set), `transitSource` (always `vasttrafik`), optional `hint`, **`vehicles`** (capped dev snapshot rows).
+- **Inbound:** `transitLiveOverlayRequest` — `{ enabled, apiKey? }` (`apiKey` is ignored; credentials come from env).
+
+## Dev vehicle list (`vehicles`)
+
+Each row includes `token` (sanitized prim name), `sceneXyzCm`, `yawDeg`, plus feed fields such as `routeId`, `lat`, `lon`, `line`, `journeyName`, etc. Max rows: **`TRANSIT_LIVE_DEV_VEHICLE_LIST_MAX`** (default 64).
+
+## Web UI
+
+The transit feature uses the same two-piece shape as **AIQ** and **Bike-share**:
+
+1. **`TransitLiveDevSection.tsx`** — lives inside **`IotSubmenu.tsx`** alongside AIQ + Bike. Renders just the **toggle button** ("Live transit overlay" / "Stop live transit overlay"), a **status hint** (`vehicleCount`, `lastError`, missing-creds hint), and an **"Open transit list"** entry-point that opens the overlay panel. The inline vehicle list that earlier versions rendered here was moved into the panel so all three IoT features have an identical drawer footprint.
+2. **`IotTransitLivePanel.tsx`** (in `features/streaming/overlays/iotTransitLive/`, mounted from `SharedOverlayLayer.tsx`) — overlay panel with the Västtrafik vehicle list on the left and selected-vehicle details on the right, reusing `IotAirStationsPanel.css`. State lives in the controls context (`iotTransitLivePanelOpen`, `iotTransitLiveSelectedVehicleToken`, `dismissIotTransitLivePanel`). The selected token keys off the `vehicles[i].token` field from `transitLiveOverlayStatus`. **Esc** dismisses.
+
+In **bird's-eye** view, clicking a row sends **`birdEyeRouteClear`** then **`birdEyePanFocusWorld`** with `{ worldPos: sceneXyzCm }` so the map pans to center that vehicle **without** drawing a walking route (see `bird-eye-map-controls.mdc` §5). When the camera is not in bird-eye, the row still selects (updating the detail dl) but does not pan; the panel surfaces a one-line hint to switch view.
+
+**Dismiss difference vs AIQ/Bike**: closing the transit panel does **not** clear Kit-side cubes. Vehicle markers are owned by the live overlay toggle in `TransitLiveDevSection`; the panel is purely a list + detail viewer. Use the toggle to stop the Kit overlay itself.
+
+## Common `TRANSIT_LIVE_*` tuning
+
+| Env | Role |
+|---|---|
+| `TRANSIT_LIVE_CENTER_LAT` / `LON` | WGS84 anchor (default Skandinavium) |
+| `TRANSIT_LIVE_RADIUS_KM` | Haversine filter (default ~3.2 km) |
+| `TRANSIT_LIVE_SCENE_RADIUS_CM` | Optional scene-space cap from anchor |
+| `TRANSIT_LIVE_POLL_SEC` / `MAX_VEHICLES` | Poll interval and cap |
+| `TRANSIT_LIVE_VEHICLE_Y_FROM_OSM` | Y from OSM graph + offset |
+| `TRANSIT_LIVE_OSM_ROUTE_BETWEEN_UPDATES` | Ease along OSM roads between polls |
+
+## Key files
+
+| Path | Role |
+|---|---|
+| `younite/open_data_live_extension/services/transit_overlay.py` | Fetch, parse, USD apply, blend, status payload |
+| `younite/open_data_live_extension/extension.py` | Events wiring (transit + air quality), startup announce |
+| `web-viewer-sample-main/.../sceneHandlers.ts` | Maps `transitLiveOverlayStatus` into control state |
+| `web-viewer-sample-main/.../TransitLiveDevSection.tsx` | Dev IoT drawer block: transit toggle + status + "Open transit list" entry-point |
+| `web-viewer-sample-main/.../overlays/iotTransitLive/IotTransitLivePanel.tsx` | Overlay panel: vehicle list + selected-vehicle detail dl, click → bird-eye pan |
+| `web-viewer-sample-main/.../IotSubmenu.tsx` | Hosts WAQI + Bike + transit sections (one drawer) |
+| `web-viewer-sample-main/.../hooks/useControlHandlers.ts` | Panel state: `iotTransitLivePanelOpen`, `iotTransitLiveSelectedVehicleToken`, `dismissIotTransitLivePanel` |
+
+## Related
+
+- Cesium / WGS84: `cesium-geolocation.mdc`
+- Bird-eye pan focus event: `bird-eye-map-controls.mdc` §5
+- Messaging: `events-api.mdc`

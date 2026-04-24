@@ -107,7 +107,12 @@ class PlayerCoreExtension(omni.ext.IExt):
             import omni.kit.app as kit_app
 
             _ed = carb.eventdispatcher.get_eventdispatcher()
-            for evt_name in ("birdEyeFrameTarget", "birdEyeFrameRestore", "birdEyeZoomLevel"):
+            for evt_name in (
+                "birdEyeFrameTarget",
+                "birdEyeFrameRestore",
+                "birdEyeZoomLevel",
+                "birdEyePanFocusWorld",
+            ):
                 try:
                     kit_app.register_event_alias(
                         carb.events.type_from_string(evt_name), evt_name
@@ -136,6 +141,26 @@ class PlayerCoreExtension(omni.ext.IExt):
                 except Exception as e:
                     print(f"[player_core] birdEyeZoomLevel handler failed: {e}")
 
+            def _on_bird_eye_pan_focus_world(evt):
+                try:
+                    from younite.messaging_core_extension.message_utils import normalize_event_payload
+
+                    pl = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    w = None
+                    for k in ("worldPos", "endPos", "endWorldPos", "targetWorldPos"):
+                        v = pl.get(k)
+                        if isinstance(v, (list, tuple)) and len(v) >= 3:
+                            try:
+                                w = (float(v[0]), float(v[1]), float(v[2]))
+                                break
+                            except (TypeError, ValueError):
+                                continue
+                    if w is None:
+                        return
+                    self._bird_eye_pan_focus_world(float(w[0]), float(w[1]), float(w[2]))
+                except Exception as e:
+                    print(f"[player_core] birdEyePanFocusWorld handler failed: {e}")
+
             self._bird_eye_frame_subs.append(
                 _ed.observe_event(
                     observer_name="younite.usd_viewer_player_core_extension/birdEyeFrameTarget",
@@ -157,6 +182,14 @@ class PlayerCoreExtension(omni.ext.IExt):
                     observer_name="younite.usd_viewer_player_core_extension/birdEyeZoomLevel",
                     event_name="birdEyeZoomLevel",
                     on_event=_on_zoom_level,
+                    order=0,
+                )
+            )
+            self._bird_eye_frame_subs.append(
+                _ed.observe_event(
+                    observer_name="younite.usd_viewer_player_core_extension/birdEyePanFocusWorld",
+                    event_name="birdEyePanFocusWorld",
+                    on_event=_on_bird_eye_pan_focus_world,
                     order=0,
                 )
             )
@@ -409,6 +442,69 @@ class PlayerCoreExtension(omni.ext.IExt):
             tr_op.Set(Gf.Vec3d(ex, ey, ez))
         except Exception as e:
             print(f"[player_core] seat lookup translate fallback failed: {e}")
+
+    def _bird_eye_pan_focus_world(self, wx: float, wy: float, wz: float) -> bool:
+        """Slide the bird-eye rig in XZ (same translate op as touch/WASD pan) so ``(wx,wy,wz)``
+        lies on the active viewport camera's center ray at height ``wy``. Camera rotation is
+        not modified."""
+        try:
+            if str(getattr(self, "_camera_view_type", "") or "") != "birdEye":
+                return False
+            import omni.usd as _omni_usd
+            from pxr import UsdGeom, Gf, Usd
+
+            stage = _omni_usd.get_context().get_stage()
+            if not stage:
+                return False
+            player_path = getattr(self, "_player_character_path", None) or "/World/PlayerCharacter"
+            cam_path = getattr(self, "_camera_path", None) or f"{player_path}/first_person_camera"
+            player_prim = stage.GetPrimAtPath(str(player_path))
+            cam_prim = stage.GetPrimAtPath(str(cam_path))
+            if not (player_prim and player_prim.IsValid() and cam_prim and cam_prim.IsValid()):
+                return False
+
+            cam_xf = UsdGeom.Xformable(cam_prim)
+            cam_m = cam_xf.ComputeLocalToWorldTransform(Usd.TimeCode.Default())
+            C = cam_m.ExtractTranslation()
+            fwd = cam_m.TransformDir(Gf.Vec3d(0.0, 0.0, -1.0))
+            fl = float(fwd.GetLength())
+            if fl < 1e-8:
+                return False
+            fn = fwd / fl
+            if abs(float(fn[1])) < 1e-5:
+                return False
+            t0 = (float(wy) - float(C[1])) / float(fn[1])
+            if t0 <= 1e-4:
+                return False
+            gx = float(C[0]) + float(fn[0]) * t0
+            gz = float(C[2]) + float(fn[2]) * t0
+            dx = float(wx) - gx
+            dz = float(wz) - gz
+            if abs(dx) < 0.5 and abs(dz) < 0.5:
+                try:
+                    self._manual_movement.reset()
+                except Exception:
+                    pass
+                return True
+
+            p_xf = UsdGeom.Xformable(player_prim)
+            tr_op = p_xf.GetTranslateOp()
+            if not tr_op:
+                tr_op = p_xf.AddTranslateOp()
+            cur = tr_op.Get()
+            if not cur:
+                cur = Gf.Vec3d(0.0, 0.0, 0.0)
+            tr_op.Set(
+                Gf.Vec3d(float(cur[0]) + dx, float(cur[1]), float(cur[2]) + dz)
+            )
+            try:
+                self._manual_movement.reset()
+            except Exception:
+                pass
+            return True
+        except Exception as e:
+            print(f"[player_core] _bird_eye_pan_focus_world failed: {e}")
+            return False
 
     def _snap_player_to_ground_after_arrival(self):
         """After point-and-click arrival, correct small Y drift without falling through floors."""

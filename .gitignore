@@ -17,3 +17,7 @@ kit-app-template-main/source/data/nucleus/city_tiles/
 # Generated seasonal textures (regenerated via runscripts.bat)
 kit-app-template-main/source/data/Assets/SeasonalTextures/*.png
 kit-app-template-main/source/data/Assets/SeasonalTextures/Frost/
+
+# Local scratch / temp folders (never commit vendored wheels or one-off experiments).
+_tmp_*/
+

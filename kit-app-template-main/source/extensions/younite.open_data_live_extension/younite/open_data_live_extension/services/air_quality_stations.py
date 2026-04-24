@@ -1,11 +1,13 @@
 """
-Runtime bike-share dock markers under /World/IoT_BikeShare/Stations.
+Runtime air-quality station markers under /World/IoT_AirQuality/Stations.
 
-Data source on the web side: GBFS (Styr & Ställ / nextbike_zg). Coordinates: WGS84 -> USD via GeoCoordinateService.
+Part of ``younite.open_data_live_extension``. Data source on the web side: WAQI (see dev IotSubmenu).
+Coordinates: WGS84 -> USD via GeoCoordinateService.
 """
 
 from __future__ import annotations
 
+import re
 from typing import Any, Dict, List, Optional, Tuple
 
 import omni.usd
@@ -13,62 +15,74 @@ from pxr import Gf, UsdGeom
 
 from younite.payload_orchestrator_core_extension import batch_show_hide, show_hide
 
-from .air_quality_service import (
-    _ANCHOR_BEACON_LIFT_CM,
-    _BEACON_RADIUS_CM,
-    _POLE_AND_BEACON_RGB,
-    _POLE_HEIGHT_CM,
-    _POLE_RADIUS_CM,
-    _clamp01,
-    _sanitize_id,
-)
-
-STATIONS_ROOT = "/World/IoT_BikeShare/Stations"
-_BIKE_MAT_ROOT = "/World/IoT_BikeShare/_PreviewMaterials"
+STATIONS_ROOT = "/World/IoT_AirQuality/Stations"
+_IOT_MAT_ROOT = "/World/IoT_AirQuality/_IoTPreviewMaterials"
 SOURCE = "iot_open_data"
+
+# Scene units are cm (metersPerUnit 0.01). Pole + crown sphere read from bird-eye without dominating the view.
+_POLE_HEIGHT_CM = 10_000.0  # 100 m
+_POLE_RADIUS_CM = 450.0  # 4.5 m radius (~9 m cylinder)
+_BEACON_RADIUS_CM = 260.0
+_ANCHOR_BEACON_LIFT_CM = 140.0  # keeps ground pin slightly above anchor (z-fight / terrain mismatch)
+# Poles + ground pin share one neutral look; only the crown sphere uses AQI palette.
+_POLE_AND_BEACON_RGB: Tuple[float, float, float] = (0.38, 0.48, 0.56)
+
+
+def _sanitize_id(raw: str) -> str:
+    s = re.sub(r"[^a-zA-Z0-9_]", "_", str(raw or "station"))
+    if s and s[0].isdigit():
+        s = "s_" + s
+    return s or "station"
+
+
+def _aqi_color(aqi: float) -> Tuple[float, float, float]:
+    try:
+        v = float(aqi)
+    except Exception:
+        return (0.5, 0.5, 0.5)
+    if v < 0:
+        v = 0
+    if v <= 50:
+        return (0.2, 0.85, 0.3)
+    # 51–100 = Moderate on US AQI — yellow (not lime: R > G reads clearly yellow on stream)
+    if v <= 100:
+        return (0.98, 0.82, 0.12)
+    if v <= 150:
+        return (0.95, 0.55, 0.15)
+    if v <= 200:
+        return (0.95, 0.35, 0.15)
+    return (0.9, 0.15, 0.15)
+
+
+def _halo_radius_cm(aqi: float) -> float:
+    """Sphere radius (cm) for the **crown** marker on the pole top — UX only, not sensor range."""
+    try:
+        v = float(aqi)
+    except Exception:
+        v = -1.0
+    if v < 0:
+        v = 40.0
+    v = max(0.0, min(500.0, v))
+    # ~18 m … ~55 m — large emissive bubble above the pole, readable from overview
+    return 1800.0 + (v / 500.0) * 3700.0
 
 
 def _path_to_station_id(station_path: str) -> str:
+    """Last path segment = sanitized station id (matches web `id` after `_sanitize_id`)."""
     parts = str(station_path or "").rstrip("/").split("/")
     return parts[-1] if parts else ""
 
 
-def _bike_halo_radius_cm(bikes: int) -> float:
-    try:
-        b = int(bikes)
-    except Exception:
-        b = 0
-    b = max(0, min(80, b))
-    return 1800.0 + float(b) * 95.0
+def _clamp01(x: float) -> float:
+    return max(0.0, min(1.0, float(x)))
 
 
-def _bike_crown_color(bikes: int, docks: int) -> Tuple[float, float, float]:
-    """Dock halo: green when many bikes available, red when empty."""
-    try:
-        bi = int(bikes)
-    except Exception:
-        bi = 0
-    try:
-        dk = int(docks)
-    except Exception:
-        dk = 0
-    if bi <= 0:
-        return (0.92, 0.22, 0.2)
-    cap = max(1, bi + dk)
-    ratio = bi / float(cap)
-    if ratio >= 0.35 or bi >= 5:
-        return (0.18, 0.82, 0.38)
-    if bi >= 2:
-        return (0.98, 0.78, 0.15)
-    return (0.95, 0.52, 0.18)
-
-
-def _ensure_bike_material_root(stage) -> None:
-    p = stage.GetPrimAtPath(_BIKE_MAT_ROOT)
+def _ensure_iot_material_root(stage) -> None:
+    p = stage.GetPrimAtPath(_IOT_MAT_ROOT)
     if p and p.IsValid():
         return
     try:
-        UsdGeom.Xform.Define(stage, _BIKE_MAT_ROOT)
+        UsdGeom.Xform.Define(stage, _IOT_MAT_ROOT)
     except Exception:
         pass
 
@@ -81,13 +95,14 @@ def _make_preview_emissive_material(
     emissive_scale: float,
     opacity: float,
 ) -> None:
+    """UsdPreviewSurface + emissive so markers show under RTX (displayColor alone is often invisible)."""
     try:
         from pxr import Sdf, UsdShade
 
         prim = stage.GetPrimAtPath(mat_path)
         if prim and prim.IsValid():
             return
-        _ensure_bike_material_root(stage)
+        _ensure_iot_material_root(stage)
         mat = UsdShade.Material.Define(stage, mat_path)
         sh_path = f"{mat_path}/PreviewSurface"
         sh = UsdShade.Shader.Define(stage, sh_path)
@@ -145,13 +160,15 @@ def _set_preview_mat_colors(stage, mat_path: str, rgb: Tuple[float, float, float
             min(14.0, max(0.0, g * es)),
             min(14.0, max(0.0, b * es)),
         )
-        sh.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).Set(diff)
-        sh.CreateInput("emissiveColor", Sdf.ValueTypeNames.Color3f).Set(em)
+        dc = sh.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f)
+        dc.Set(diff)
+        ec = sh.CreateInput("emissiveColor", Sdf.ValueTypeNames.Color3f)
+        ec.Set(em)
     except Exception:
         pass
 
 
-class BikeShareStationsService:
+class AirQualityStationsService:
     def __init__(self):
         self._paths: List[str] = []
         self._highlight_sid: Optional[str] = None
@@ -184,9 +201,9 @@ class BikeShareStationsService:
 
     def sync_stations(self, stations: List[Dict[str, Any]]) -> int:
         """
-        Replace all dock markers with the given list.
+        Replace all station prims with the given list.
 
-        Each item: { id, lat, lon, name?, bikesAvailable?, docksAvailable? }.
+        Each item: { id, lat, lon, aqi?, pm25?, tempC?, name?, time? } (aqi used for color + halo).
         """
         self.clear()
         stage = omni.usd.get_context().get_stage()
@@ -214,13 +231,9 @@ class BikeShareStationsService:
                 continue
             x, y, z = coords
             try:
-                bikes = int(item.get("bikesAvailable", 0) or 0)
+                aqi = float(item.get("aqi", -1) or -1)
             except Exception:
-                bikes = 0
-            try:
-                docks = int(item.get("docksAvailable", 0) or 0)
-            except Exception:
-                docks = 0
+                aqi = -1.0
             name = str(item.get("name") or sid)[:200]
 
             existing = stage.GetPrimAtPath(path)
@@ -241,12 +254,24 @@ class BikeShareStationsService:
             if prim:
                 prim.SetCustomDataByKey("iot:lat", float(lat))
                 prim.SetCustomDataByKey("iot:lon", float(lon))
+                prim.SetCustomDataByKey("iot:aqi", float(aqi))
                 prim.SetCustomDataByKey("iot:name", name)
-                prim.SetCustomDataByKey("iot:bikes", int(bikes))
-                prim.SetCustomDataByKey("iot:docks", int(docks))
+                if item.get("pm25") is not None:
+                    try:
+                        prim.SetCustomDataByKey("iot:pm25", float(item["pm25"]))
+                    except Exception:
+                        pass
+                if item.get("tempC") is not None:
+                    try:
+                        prim.SetCustomDataByKey("iot:temp_c", float(item["tempC"]))
+                    except Exception:
+                        pass
+                if item.get("time") is not None:
+                    prim.SetCustomDataByKey("iot:time", str(item["time"]))
 
-            sphere_col = _bike_crown_color(bikes, docks)
+            sphere_col = _aqi_color(aqi)
             pn = _POLE_AND_BEACON_RGB
+            # Vertical cylinder (constant width — reads from bird's-eye; cone was too thin).
             pole_path = f"{path}/Pole"
             cyl = UsdGeom.Cylinder.Define(stage, pole_path)
             if cyl:
@@ -254,6 +279,8 @@ class BikeShareStationsService:
                 cyl.GetRadiusAttr().Set(_POLE_RADIUS_CM)
                 pxf = UsdGeom.Xformable(cyl)
                 pxf.ClearXformOpOrder()
+                # UsdGeom.Cylinder default spine is **Z**. xformOpOrder applies **last op first** to
+                # points; we need world = Translate * Rotate * local so base sits on the station root.
                 pxf.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble).Set(
                     Gf.Vec3d(0.0, _POLE_HEIGHT_CM * 0.5, 0.0)
                 )
@@ -271,8 +298,9 @@ class BikeShareStationsService:
                     _bind_material(stage, pole_path, pole_mat)
                 show_hide(pole_path, True, source=SOURCE)
 
+            # Large tinted sphere **above the pole** (center = pole top + R so it sits on the cap).
             halo_path = f"{path}/Halo"
-            halo_r = _bike_halo_radius_cm(bikes)
+            halo_r = _halo_radius_cm(aqi)
             sph = UsdGeom.Sphere.Define(stage, halo_path)
             if sph:
                 sph.GetRadiusAttr().Set(halo_r)
@@ -281,10 +309,12 @@ class BikeShareStationsService:
                 crown_y = _POLE_HEIGHT_CM + halo_r
                 sxf.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble).Set(Gf.Vec3d(0.0, crown_y, 0.0))
                 hprim = stage.GetPrimAtPath(halo_path)
+                halo_mat = f"{path}/MatHalo"
                 if hprim and hprim.IsValid():
                     _bind_material(stage, halo_path, halo_mat)
                 show_hide(halo_path, True, source=SOURCE)
 
+            # Small ground pin at the anchor.
             beacon_path = f"{path}/Beacon"
             bsp = UsdGeom.Sphere.Define(stage, beacon_path)
             if bsp:
@@ -301,29 +331,30 @@ class BikeShareStationsService:
                     _bind_material(stage, beacon_path, b_mat)
                 show_hide(beacon_path, True, source=SOURCE)
 
+            # Do not set visibility on the root Xform: inherited visibility would hide Cone/Sphere.
             self._paths.append(path)
             count += 1
 
         return count
 
     def set_highlight_station_id(self, station_id: Optional[str]) -> None:
+        """Brighter neutral pole/beacon + larger AQI sphere for selection; ``None`` clears emphasis."""
         sid = str(station_id).strip() if station_id is not None else ""
         self._highlight_sid = sid if sid else None
         self._apply_highlight()
 
-    def _read_root_bikes_docks(self, root_path: str) -> Tuple[int, int]:
+    def _read_root_aqi(self, root_path: str) -> float:
         try:
             stage = omni.usd.get_context().get_stage()
             if not stage:
-                return 0, 0
+                return -1.0
             prim = stage.GetPrimAtPath(str(root_path))
             if not prim or not prim.IsValid():
-                return 0, 0
-            b = prim.GetCustomDataByKey("iot:bikes")
-            d = prim.GetCustomDataByKey("iot:docks")
-            return int(b) if b is not None else 0, int(d) if d is not None else 0
+                return -1.0
+            v = prim.GetCustomDataByKey("iot:aqi")
+            return float(v) if v is not None else -1.0
         except Exception:
-            return 0, 0
+            return -1.0
 
     def _apply_highlight(self) -> None:
         try:
@@ -334,9 +365,9 @@ class BikeShareStationsService:
             pn = _POLE_AND_BEACON_RGB
             for path in self._paths:
                 sid = _path_to_station_id(path)
-                bikes, docks = self._read_root_bikes_docks(path)
-                base = _bike_crown_color(bikes, docks)
-                base_r = float(_bike_halo_radius_cm(bikes))
+                aqi = self._read_root_aqi(path)
+                base = _aqi_color(aqi)
+                base_r = float(_halo_radius_cm(aqi))
                 selected = bool(hi) and sid == hi
 
                 if selected:
@@ -391,6 +422,7 @@ class BikeShareStationsService:
             for suffix in ("/Pole", "/Halo", "/Beacon"):
                 items.append((p + suffix, visible))
         if not items and visible:
+            # No geometry yet
             return
         if items:
-            batch_show_hide(items, source=SOURCE, group="iot_bike_visible")
+            batch_show_hide(items, source=SOURCE, group="iot_air_visible")

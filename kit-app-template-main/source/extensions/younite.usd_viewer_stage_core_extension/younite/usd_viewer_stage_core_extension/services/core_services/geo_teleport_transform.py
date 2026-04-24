@@ -130,7 +130,9 @@ def _physx_ground_y_from_above(x: float, z: float, player_path: str) -> Optional
         return None
 
 
-def snap_geo_scene_position_to_ground(x: float, y: float, z: float) -> Tuple[float, float, float]:
+def snap_geo_scene_position_to_ground(
+    x: float, y: float, z: float, *, quiet: bool = False
+) -> Tuple[float, float, float]:
     """
     Return (x, y_snapped, z) at walkable / collider ground under (x, z).
 
@@ -138,6 +140,8 @@ def snap_geo_scene_position_to_ground(x: float, y: float, z: float) -> Tuple[flo
     (large navmesh search often snaps to tunnels / basements, e.g. Y ~ -3500 cm).
     Picks the candidate closest to max(raw_ellipsoid_y, default_spawn_y); otherwise falls back
     to that reference height at this XZ.
+
+    Set ``quiet=True`` when snapping many markers (e.g. transit overlay) to avoid log spam.
     """
     from .world_conventions import PLAYER_CHARACTER_PATH
 
@@ -147,7 +151,7 @@ def snap_geo_scene_position_to_ground(x: float, y: float, z: float) -> Tuple[flo
 
     def _apply_lift(y_hit: float, source: str) -> Tuple[float, float, float]:
         y_out = float(y_hit) + float(_GEO_SNAP_Y_LIFT_CM)
-        if abs(y_raw - y_out) > 5.0:
+        if not quiet and abs(y_raw - y_out) > 5.0:
             print(
                 f"[geo_teleport_transform] ground snap ({source}): Y {y_raw:.1f} → {y_out:.1f} "
                 f"at XZ ({x:.1f}, {z:.1f})"
@@ -174,17 +178,19 @@ def snap_geo_scene_position_to_ground(x: float, y: float, z: float) -> Tuple[flo
 
     if candidates:
         source, y_best = min(candidates, key=lambda t: abs(t[1] - target_y))
-        print(
-            f"[geo_teleport_transform] ground snap chose {source} among {len(candidates)} "
-            f"candidate(s); y_hit={y_best:.1f} (target≈{target_y:.1f})"
-        )
+        if not quiet:
+            print(
+                f"[geo_teleport_transform] ground snap chose {source} among {len(candidates)} "
+                f"candidate(s); y_hit={y_best:.1f} (target≈{target_y:.1f})"
+            )
         return _apply_lift(y_best, source)
 
     y_fb = max(y_raw, ref_y)
-    print(
-        f"[geo_teleport_transform] no reasonable physx/navmesh Y (min={_REASONABLE_Y_MIN_CM} cm) — "
-        f"fallback Y={y_fb:.1f} from max(raw={y_raw:.1f}, ref_spawn_y={ref_y:.1f}) at XZ ({x:.1f}, {z:.1f})"
-    )
+    if not quiet:
+        print(
+            f"[geo_teleport_transform] no reasonable physx/navmesh Y (min={_REASONABLE_Y_MIN_CM} cm) — "
+            f"fallback Y={y_fb:.1f} from max(raw={y_raw:.1f}, ref_spawn_y={ref_y:.1f}) at XZ ({x:.1f}, {z:.1f})"
+        )
     return _apply_lift(y_fb, "fallback_max_raw_or_ref")
 
 
@@ -213,7 +219,7 @@ def latlon_to_scene_xyz_for_teleport(
                 f"lat={lat:.6f} lon={lon:.6f} h_m={height_m} → ({x:.2f}, {y:.2f}, {z:.2f})"
             )
             if snap_to_ground:
-                fx, fy, fz = snap_geo_scene_position_to_ground(x, y, z)
+                fx, fy, fz = snap_geo_scene_position_to_ground(x, y, z, quiet=False)
                 print(
                     f"[geo_teleport_transform] after ground snap (scene cm, teleport target): "
                     f"({fx:.2f}, {fy:.2f}, {fz:.2f})"
