@@ -62,6 +62,21 @@ def _resolve_prim_at_world_point(stage, world_pos, tolerance=0.1, max_prims=5000
         return None
 
 
+def _is_absolute_usd_prim_path(s: str) -> bool:
+    """
+    True only for absolute SdfPath-style strings.
+
+    PhysX scene-query often fills ``collider`` with a **leaf name** (e.g. ``Pole``)
+    with no ``/`` prefix. Treating that as ``primPath`` blocks the bbox fallback
+    resolver and breaks downstream routing (IoT picks, clickables, etc.).
+    """
+    p = (s or "").strip()
+    if not p.startswith("/"):
+        return False
+    # Require at least ``/Root/Child`` — reject ``/Pole`` and single-segment paths.
+    return p.rfind("/") > 0
+
+
 class PickingExtension(omni.ext.IExt):
     """
     Intent-based picking:
@@ -193,20 +208,27 @@ class PickingExtension(omni.ext.IExt):
                 # Extract prim identity from raycast meta
                 try:
                     if isinstance(meta, dict):
-                        prim_path = (
-                            meta.get("primPath")
-                            or meta.get("prim_path")
-                            or meta.get("path")
-                            or meta.get("collider")
-                            or meta.get("rigidBody")
-                            or meta.get("colliderPrimPath")
-                            or meta.get("bodyPrimPath")
-                            or meta.get("rigidBodyPrimPath")
-                        )
-                        if isinstance(prim_path, str) and prim_path.strip():
-                            hit["primPath"] = prim_path.strip()
+                        # Prefer keys that are full paths. ``collider`` / ``rigidBody`` are
+                        # often leaf names only — using them as primPath skips bbox resolve.
+                        prim_path = None
+                        for key in (
+                            "primPath",
+                            "prim_path",
+                            "path",
+                            "colliderPrimPath",
+                            "bodyPrimPath",
+                            "rigidBodyPrimPath",
+                            "collider",
+                            "rigidBody",
+                        ):
+                            v = meta.get(key)
+                            if isinstance(v, str) and _is_absolute_usd_prim_path(v):
+                                prim_path = v.strip()
+                                break
+                        if prim_path:
+                            hit["primPath"] = prim_path
                             try:
-                                hit["primName"] = prim_path.strip().rstrip("/").rsplit("/", 1)[-1]
+                                hit["primName"] = prim_path.rstrip("/").rsplit("/", 1)[-1]
                             except Exception:
                                 pass
                         hit["meta"] = dict(meta or {})

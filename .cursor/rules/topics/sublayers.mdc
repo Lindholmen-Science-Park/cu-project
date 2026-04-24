@@ -57,6 +57,7 @@ Extensions that create prims at runtime target specific sublayers via helper fun
 | `dynamic_sky_layer.usda` | DomeLight (shadow disabled, intensity 1.5), DistantLight, CumulusLight sky, axis hierarchy for sun positioning |
 | `exit_points_layer.usda` | Exit point Xforms for route-to-exit |
 | `heatmap_layer.usda` | Heatmap visualization prims |
+| `iot_air_quality_layer.usda` | `/World/IoT_AirQuality/Stations` scope for runtime WAQI station markers (Kit `younite.iot_open_data_extension`) |
 | `maintenance_bot_layer.usda` | Maintenance bot prims |
 | `material_edit_layer.usda` | Material overrides |
 | `nav_waypoints_layer.usda` | Navigation waypoint Xforms (`nav_waypoint_*`) for corridor routing |

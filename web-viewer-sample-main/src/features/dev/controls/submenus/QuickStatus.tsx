@@ -12,6 +12,7 @@ const QuickStatus: React.FC = () => {
     const fogIntensity = env.fogIntensity;
     const showEnvironmentalLight = env.showEnvironmentalLight;
     const peopleVisible = ctrl.peopleVisible;
+    const iotAirStationsLoaded = (ctrl.iotAirStations?.length ?? 0) > 0;
     const activeFixedCamera = env.activeFixedCamera;
     const navmeshActive = nav.navmeshActive;
     const navmeshBaking = nav.navmeshBaking;
@@ -55,6 +56,12 @@ const QuickStatus: React.FC = () => {
                 <div className="status-item">
                     <span className="status-icon">🚶</span>
                     <span className="status-text">People ON</span>
+                </div>
+            )}
+            {iotAirStationsLoaded && (
+                <div className="status-item status-item--iot-air">
+                    <span className="status-icon">🌡️</span>
+                    <span className="status-text">WAQI air stations loaded</span>
                 </div>
             )}
             {activeFixedCamera && activeFixedCamera !== '' && (
