@@ -3,6 +3,7 @@ description: Bird-eye map controls — drag-pan ("grab the world"), cinematic ca
 globs:
   - "**/bird_eye_framer*"
   - "**/bird_eye_usd_translate_mover*"
+  - "**/usd_viewer_player_core_extension/extension.py"
   - "**/MapMarkerDirectionsPanel*"
   - "**/MapMarkerPoiSheet*"
   - "**/BirdEyeRouteOverlay*"
@@ -192,6 +193,14 @@ The route polyline geometry is always Kit's `first → last` path; only the icon
 
 ---
 
+## 5. Pan to center a world target (no route, no camera rotation change)
+
+**Kit:** `younite.usd_viewer_player_core_extension` — event **`birdEyePanFocusWorld`** with payload **`worldPos`**: `[x, y, z]` in scene units (same as other world-space messages). Handler `_bird_eye_pan_focus_world` runs only when `viewType === birdEye`: intersects the active viewport camera’s **center ray** with the horizontal plane `y = worldPos[1]`, then adds the XZ delta to the **player prim’s translate op** (same mechanism as drag-pan in `BirdEyeUsdTranslateMover`). Camera **RotateXYZ** is not modified.
+
+**Web (dev Tools menu):** `ToolsSubmenu.tsx` — live transit vehicle rows (bird-eye only) send **`birdEyeRouteClear`** then **`birdEyePanFocusWorld`** so a prior `birdEyeRouteRequest` preview line does not linger. See `.cursor/rules/topics/transit-live-overlay.mdc`.
+
+---
+
 ## Events summary
 
 | Event | Direction | Purpose |
@@ -199,6 +208,7 @@ The route polyline geometry is always Kit's `first → last` path; only the icon
 | `birdEyeFrameTarget` | Web → Kit | Begin cinematic tilt-down animation |
 | `birdEyeFrameRestore` | Web → Kit | Animate back to the spawn pitch |
 | `touchLookDelta` | Web → Kit | Pointer drag deltas — rotates camera in FP, pans player in bird-eye |
+| `birdEyePanFocusWorld` | Web → Kit | `{ worldPos: [x,y,z] }` — pan rig so target lies on view-center ray (bird-eye only; see §5) |
 
 No outbound events from the framer — the tilt is fire-and-forget from the panel's `useEffect`.
 

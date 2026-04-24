@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { sendMessage } from '../messaging';
-import { ControlMode } from '../types';
+import { ControlMode, type TransitLiveOverlayStatusState } from '../types';
 
 // Seated-crowd density variants the master "Display crowd" toggle drives.
 // Mirrors the Kit-side `SEATED_CROWD_DEFAULT_VARIANT` constant in
@@ -106,6 +106,7 @@ export function useControlHandlers() {
     const [usdEditSaveStatus, setUsdEditSaveStatus] = useState<{ status: string; message?: string } | null>(null);
 
     const [mediaAdminOpen, setMediaAdminOpen] = useState(false);
+    const [transitLiveOverlayStatus, setTransitLiveOverlayStatus] = useState<TransitLiveOverlayStatusState | null>(null);
     const [mediaContentTheme, setMediaContentTheme] = useState('horseshow');
     const [mediaAdminKitRegistry, setMediaAdminKitRegistry] = useState<KitRegistryItem[] | null>(null);
     const [mediaAdminKitRefreshToken, setMediaAdminKitRefreshToken] = useState(0);
@@ -188,6 +189,11 @@ export function useControlHandlers() {
         console.log(`POI markers ${newState ? 'visible' : 'hidden'}`);
         sendMessage('poiMarkersToggle', { enabled: newState });
     }, [poiMarkersVisible]);
+
+    const handleTransitLiveOverlayToggle = useCallback(() => {
+        const cur = transitLiveOverlayStatus?.enabled === true;
+        sendMessage('transitLiveOverlayRequest', { enabled: !cur });
+    }, [transitLiveOverlayStatus]);
 
     const handlePeopleToggle = useCallback(() => {
         const newState = !peopleVisible;
@@ -502,6 +508,9 @@ export function useControlHandlers() {
         handleUsdEditSave, handleUsdEditResetSession, handleUsdEditHardReset,
         usdEditSaveStatus, setUsdEditSaveStatus,
         mediaAdminOpen, setMediaAdminOpen,
+        transitLiveOverlayStatus,
+        setTransitLiveOverlayStatus,
+        handleTransitLiveOverlayToggle,
         mediaContentTheme, setMediaContentTheme,
         mediaAdminKitRegistry, setMediaAdminKitRegistry,
         mediaAdminKitRefreshToken,

@@ -1,5 +1,36 @@
 import { notifyViewTransitionKitReady } from '../../viewTransition';
+import type { TransitLiveOverlayVehicleRow } from '../../types';
 import type { EventStateSetters } from './types';
+
+function parseTransitLiveOverlayVehicles(raw: unknown): TransitLiveOverlayVehicleRow[] {
+    if (!Array.isArray(raw)) {
+        return [];
+    }
+    const out: TransitLiveOverlayVehicleRow[] = [];
+    for (const item of raw) {
+        if (!item || typeof item !== 'object') continue;
+        const r = item as Record<string, unknown>;
+        const token = r.token != null && String(r.token).trim() !== '' ? String(r.token) : '';
+        if (!token) continue;
+        const sx = r.sceneXyzCm;
+        const sceneXyzCm: [number, number, number] =
+            Array.isArray(sx) && sx.length >= 3
+                ? [Number(sx[0]) || 0, Number(sx[1]) || 0, Number(sx[2]) || 0]
+                : [0, 0, 0];
+        const yRaw = r.yawDeg;
+        const yawDeg = typeof yRaw === 'number' && !Number.isNaN(yRaw) ? yRaw : Number(yRaw) || 0;
+        const base: TransitLiveOverlayVehicleRow = { token, sceneXyzCm, yawDeg };
+        const extras: Partial<TransitLiveOverlayVehicleRow> = {};
+        for (const [k, v] of Object.entries(r)) {
+            if (k === 'token' || k === 'sceneXyzCm' || k === 'yawDeg') continue;
+            if (v === null || typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
+                (extras as Record<string, string | number | boolean | null>)[k] = v;
+            }
+        }
+        out.push({ ...base, ...extras });
+    }
+    return out;
+}
 
 export function handleSceneEvents(event: any, s: EventStateSetters): void {
     if (event.event_type === 'viewTransitionReady') {
@@ -80,6 +111,21 @@ export function handleSceneEvents(event: any, s: EventStateSetters): void {
         const active = Boolean(p.active);
         if (status === 'baking') { s.setSoundDataCalcBaking(true); }
         else { s.setSoundDataCalcBaking(false); s.setSoundDataCalcActive(active); }
+        return;
+    }
+
+    if (event.event_type === 'transitLiveOverlayStatus') {
+        const p = event.payload || {};
+        s.setTransitLiveOverlayStatus({
+            enabled: p.enabled === true,
+            vehicleCount: typeof p.vehicleCount === 'number' ? p.vehicleCount : 0,
+            lastError: p.lastError != null ? String(p.lastError) : null,
+            lastFetchEpochMs: typeof p.lastFetchEpochMs === 'number' ? p.lastFetchEpochMs : 0,
+            hasApiKey: p.hasApiKey === true,
+            transitSource: p.transitSource != null ? String(p.transitSource) : undefined,
+            hint: p.hint != null ? String(p.hint) : undefined,
+            vehicles: parseTransitLiveOverlayVehicles(p.vehicles),
+        });
         return;
     }
 

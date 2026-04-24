@@ -282,6 +282,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setVideoPlayerConfig: ctrl.setVideoPlayerConfig,
         dispatchInteractionAction: chat.interactionActions.dispatch,
         setViewportCaptureStatus: appUI.setViewportCaptureStatus,
+        setTransitLiveOverlayStatus: ctrl.setTransitLiveOverlayStatus,
         setStadiumLodLight: ctrl.setStadiumLodLight,
         setCurrentCamera: env.setCurrentCamera,
         setSeatArrivalCelebrationVisible: appUI.setSeatArrivalCelebrationVisible,

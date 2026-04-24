@@ -1,0 +1,60 @@
+---
+description: Live transit overlay — Västtrafik Planera Resa v4 journey positions as USD cubes, streaming dev status/events, OSM placement options, web Tools list + bird-eye pan focus
+globs:
+  - "**/younite.transit_live_overlay_extension/**"
+  - "**/younite.usd_viewer_player_core_extension/**/extension.py"
+  - "**/ToolsSubmenu.tsx"
+alwaysApply: false
+---
+
+# Live transit overlay (dev)
+
+Kit extension **`younite.transit_live_overlay_extension`** polls **Västtrafik Travel Planner v4** `GET …/positions` (OAuth2 client credentials) and spawns **blue cubes** (trams green when flagged) under `/World/TransitLiveOverlay`. Requires **GeoCoordinateService** (Cesium georeference) on stage.
+
+## Credentials and API
+
+| Env | Purpose |
+|---|---|
+| `VASTTRAFIK_CLIENT_ID` / `VASTTRAFIK_CLIENT_SECRET` | OAuth2 client credentials |
+| `VASTTRAFIK_PLANERA_BASE` | Optional; default `https://ext-api.vasttrafik.se/pr/v4` |
+
+The OAuth **application** must be subscribed to **Travel Planner v4** in the Västtrafik developer portal; otherwise `/positions` returns **403** with fault **900908**.
+
+## Streaming to the web
+
+- **Outbound:** `transitLiveOverlayStatus` — `enabled`, `vehicleCount`, `lastError`, `lastFetchEpochMs`, `hasApiKey` (true when Västtrafik env creds are set), `transitSource` (always `vasttrafik`), optional `hint`, **`vehicles`** (capped dev snapshot rows).
+- **Inbound:** `transitLiveOverlayRequest` — `{ enabled, apiKey? }` (`apiKey` is ignored; credentials come from env).
+
+## Dev vehicle list (`vehicles`)
+
+Each row includes `token` (sanitized prim name), `sceneXyzCm`, `yawDeg`, plus feed fields such as `routeId`, `lat`, `lon`, `line`, `journeyName`, etc. Max rows: **`TRANSIT_LIVE_DEV_VEHICLE_LIST_MAX`** (default 64).
+
+## Web UI
+
+**`ToolsSubmenu.tsx`** — toggle + hint + scrollable list. In **bird’s-eye** view, tapping a row sends **`birdEyeRouteClear`** then **`birdEyePanFocusWorld`** with `{ worldPos: sceneXyzCm }` so the map pans to center that vehicle **without** drawing a walking route (see `bird-eye-map-controls.mdc` §5).
+
+## Common `TRANSIT_LIVE_*` tuning
+
+| Env | Role |
+|---|---|
+| `TRANSIT_LIVE_CENTER_LAT` / `LON` | WGS84 anchor (default Skandinavium) |
+| `TRANSIT_LIVE_RADIUS_KM` | Haversine filter (default ~3.2 km) |
+| `TRANSIT_LIVE_SCENE_RADIUS_CM` | Optional scene-space cap from anchor |
+| `TRANSIT_LIVE_POLL_SEC` / `MAX_VEHICLES` | Poll interval and cap |
+| `TRANSIT_LIVE_VEHICLE_Y_FROM_OSM` | Y from OSM graph + offset |
+| `TRANSIT_LIVE_OSM_ROUTE_BETWEEN_UPDATES` | Ease along OSM roads between polls |
+
+## Key files
+
+| Path | Role |
+|---|---|
+| `younite/transit_live_overlay_extension/transit_overlay_service.py` | Fetch, parse, USD apply, blend, status payload |
+| `younite/transit_live_overlay_extension/extension.py` | Events wiring, startup announce |
+| `web-viewer-sample-main/.../sceneHandlers.ts` | Maps `transitLiveOverlayStatus` into control state |
+| `web-viewer-sample-main/.../ToolsSubmenu.tsx` | Dev Tools UI |
+
+## Related
+
+- Cesium / WGS84: `cesium-geolocation.mdc`
+- Bird-eye pan focus event: `bird-eye-map-controls.mdc` §5
+- Messaging: `events-api.mdc`
