@@ -1,7 +1,4 @@
-"""Dev-only helpers for writing viewer locale JSON from Kit (optional).
-
-Gated by carb setting ``/exts/younite.interactions_extension/dev_locale_write_enabled``.
-"""
+"""Helpers for writing viewer locale JSON from Kit (Media Admin \"Save via Kit\")."""
 from __future__ import annotations
 
 from pathlib import Path

@@ -682,30 +682,13 @@ class InteractionsExtension(omni.ext.IExt):
                 pass
 
     def _on_dev_locale_json_write(self, evt) -> None:
-        """Merge interactions.* strings into a locale file (dev-only gate)."""
+        """Merge interactions.* strings into a locale file (invoked from Media Admin)."""
         try:
             from younite.messaging_core_extension.message_utils import (
                 dispatch_to_events2,
             )
 
             payload = self._payload(evt)
-            enabled = False
-            try:
-                if self._settings:
-                    enabled = bool(
-                        self._settings.get(
-                            "/exts/younite.interactions_extension/dev_locale_write_enabled"
-                        )
-                    )
-            except Exception:
-                pass
-            if not enabled:
-                dispatch_to_events2(
-                    "devLocaleJsonWriteResult",
-                    {"ok": False, "error": "dev_locale_write_enabled is false"},
-                )
-                return
-
             locale = str(payload.get("locale") or "").strip().lower()
             patch = payload.get("patch") or {}
             inter = patch.get("interactions") if isinstance(patch, dict) else None

@@ -129,7 +129,7 @@ In **dev mode**, **Tools → Media content admin** opens a registry that merges:
 - Kit-expanded interaction rows (`interactionPointsSync`),
 - i18n copy from all four `web-viewer-sample-main/src/i18n/locales/*.json` files (gap detection).
 
-Use it to spot **orphans** (video without Xform, Xform without video, or missing locale keys). **Save via Kit** merges strings into a locale file when `[settings.exts."younite.interactions_extension"] dev_locale_write_enabled = true` (enabled in `younite.usd_viewer_streaming_dev.kit`). Production profiles leave this off; use **Export JSON** to merge by hand otherwise.
+Use it to spot **orphans** (video without Xform, Xform without video, or missing locale keys). **Save via Kit** merges strings into the matching `web-viewer-sample-main/src/i18n/locales/{locale}.json` on disk (Kit must resolve the repo layout next to `interactions.json`). Use **Export JSON** when you prefer to merge by hand.
 
 **Media theme**: `worldStateSync.mediaContentTheme` (default `horseshow`) filters `iconGroup` entries by optional `contentThemes` in `interactions.json`. The dev panel sends `mediaContentThemeSet` to Kit. Add a second template (e.g. hockey clips + `video_360_hk_*` prims) with `"contentThemes": ["hockey"]` when that pack is ready.
 
