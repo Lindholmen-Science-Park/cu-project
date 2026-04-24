@@ -189,6 +189,21 @@ body[data-theme='dark'] .stream-seat-nav-info__turns-text {
     gap: 8px;
 }
 
+/* Left: pennant + route title (title wraps to extra lines when needed) */
+.stream-seat-nav-info__title-block {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.stream-seat-nav-info__title-block .stream-seat-nav-info__route-flag {
+    flex-shrink: 0;
+    align-self: flex-start;
+    color: var(--Dark-Purple, #351a84);
+}
+
 /* Dark purple speaker — same 40×40 frame as close (Figma pair) */
 .stream-seat-nav-info__speaker {
     flex-shrink: 0;
@@ -282,6 +297,7 @@ body[data-theme='dark'] .stream-seat-nav-info__turns-text {
     border: none;
     border-radius: 80px;
     background: var(--Off-white, #f6f6f6);
+    color: var(--Dark-Purple, #351a84);
     box-shadow: 0 2px 3px 0 rgba(0, 0, 0, 0.25);
     cursor: pointer;
     transition:
@@ -310,25 +326,19 @@ body[data-theme='dark'] .stream-seat-nav-info__turns-text {
     outline-offset: 3px;
 }
 
-.stream-seat-nav-info__close-char {
-    display: flex;
-    align-items: center;
-    justify-content: center;
+/* Same X geometry as `PanelCloseButton` (CU panels) */
+.stream-seat-nav-info__close-icon {
+    display: block;
     flex-shrink: 0;
-    width: 32px;
-    height: 32px;
-    font-size: 34px;
-    line-height: 0;
-    font-weight: 300;
-    color: #1a1a1a;
-    /* × glyph sits optically low — nudge up to centre within the circle */
-    transform: translateY(-3px);
+    width: 23px;
+    height: 23px;
     pointer-events: none;
     user-select: none;
 }
 
 /* Medium-Default / H4 — Lexend (stream route label, same row as buttons) */
-.stream-seat-nav-info__header-row .cu-seat-panel__status {
+.stream-seat-nav-info__title-block .cu-seat-panel__status {
+    display: block;
     flex: 1 1 auto;
     min-width: 0;
     margin-bottom: 0;
@@ -339,9 +349,9 @@ body[data-theme='dark'] .stream-seat-nav-info__turns-text {
     line-height: 1.25;
     color: var(--Dark-Purple, #351a84);
     text-align: left;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal;
+    overflow-wrap: break-word;
+    word-wrap: break-word;
 }
 
 /* Arrival pill — same visual style as __turns-hint but centred text, no icon */
@@ -365,7 +375,11 @@ body[data-theme='dark'] .stream-seat-nav-info__turns-text {
 }
 
 @media (prefers-color-scheme: dark) {
-    :root:not([data-theme='light']) .stream-seat-nav-info__header-row .cu-seat-panel__status:not(.cu-seat-panel__status--error) {
+    :root:not([data-theme='light']) .stream-seat-nav-info__title-block .cu-seat-panel__status:not(.cu-seat-panel__status--error) {
+        color: #efedf7;
+    }
+
+    :root:not([data-theme='light']) .stream-seat-nav-info__title-block .stream-seat-nav-info__route-flag {
         color: #efedf7;
     }
 
@@ -376,8 +390,13 @@ body[data-theme='dark'] .stream-seat-nav-info__turns-text {
     }
 }
 
-:root[data-theme='dark'] .stream-seat-nav-info__header-row .cu-seat-panel__status:not(.cu-seat-panel__status--error),
-body[data-theme='dark'] .stream-seat-nav-info__header-row .cu-seat-panel__status:not(.cu-seat-panel__status--error) {
+:root[data-theme='dark'] .stream-seat-nav-info__title-block .cu-seat-panel__status:not(.cu-seat-panel__status--error),
+body[data-theme='dark'] .stream-seat-nav-info__title-block .cu-seat-panel__status:not(.cu-seat-panel__status--error) {
+    color: #efedf7;
+}
+
+:root[data-theme='dark'] .stream-seat-nav-info__title-block .stream-seat-nav-info__route-flag,
+body[data-theme='dark'] .stream-seat-nav-info__title-block .stream-seat-nav-info__route-flag {
     color: #efedf7;
 }
 

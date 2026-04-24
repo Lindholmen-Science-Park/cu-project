@@ -6,6 +6,7 @@ import {
     CU_WHEELCHAIR_SECTION_LETTERS,
 } from '../constants';
 import SignpostIcon from '../icons/SignpostIcon';
+import FlagPennantIcon from '../icons/FlagPennantIcon';
 import RouteMeasureDisplay from './RouteMeasureDisplay';
 import SeatChoiceDropdown from './SeatChoiceDropdown';
 
@@ -220,7 +221,8 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
 
             {isCu && activeSeatRouteId && activeSeatRouteId.includes(':') && (
                 <div className="cu-seat-panel__status cu-seat-panel__status--error cu-seat-panel__status--inline">
-                    {seatStatusText}
+                    <FlagPennantIcon />
+                    <span className="cu-seat-panel__status-text">{seatStatusText}</span>
                 </div>
             )}
 
@@ -265,7 +267,14 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                             : `seat-panel-default__status${activeSeatRouteId.includes(':') ? ' seat-panel-default__status--error' : ''}`
                     }
                 >
-                    {seatStatusText}
+                    {isCu ? (
+                        <>
+                            <FlagPennantIcon />
+                            <span className="cu-seat-panel__status-text">{seatStatusText}</span>
+                        </>
+                    ) : (
+                        seatStatusText
+                    )}
                 </div>
             )}
 

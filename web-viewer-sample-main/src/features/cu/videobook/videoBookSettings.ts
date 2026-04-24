@@ -20,7 +20,7 @@ export type PlaybackSpeedIndex = 0 | 1 | 2;
 
 export interface CaptionSizeStep {
     index: CaptionSizeIndex;
-    /** Multiplier applied to the default 18px portrait / 14px landscape cue size. */
+    /** Size vs default 18px (100%) — used in aria/labels; CSS uses 14 / 18 / 30px. */
     pct: number;
     labelKey: string;
 }
@@ -33,14 +33,13 @@ export interface PlaybackSpeedStep {
 }
 
 /**
- * Caption size scale — "default" (index 1) preserves the existing player typography
- * (18px portrait / 14px landscape). The smaller and larger steps each move two standard
- * type stops away (~4px in portrait, ~2px in landscape — see `VideoBookPlayer.css`).
+ * Caption size scale (Figma): small 14px, default 18px, large 30px — see `VideoBookPlayer.css`
+ * and 360° / spatial caption styles.
  */
 export const CAPTION_SIZE_STEPS: readonly CaptionSizeStep[] = [
     { index: 0, pct: 78,  labelKey: 'videobook.videoSettings.captionFontSizeSmall' },
     { index: 1, pct: 100, labelKey: 'videobook.videoSettings.captionFontSizeDefault' },
-    { index: 2, pct: 122, labelKey: 'videobook.videoSettings.captionFontSizeLarge' },
+    { index: 2, pct: 167, labelKey: 'videobook.videoSettings.captionFontSizeLarge' },
 ] as const;
 
 export const DEFAULT_CAPTION_SIZE_INDEX: CaptionSizeIndex = 1;
