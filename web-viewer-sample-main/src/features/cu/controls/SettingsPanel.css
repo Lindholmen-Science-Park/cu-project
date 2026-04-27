@@ -785,11 +785,10 @@
 
 /* Labeled OFF | ON row + compact switch — OFF: white row, ON: light purple (:has switch state) */
 .cu-settings-toggle-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    display: flex;
+    justify-content: flex-end;
     align-items: center;
-    column-gap: 8px;
-    row-gap: 4px;
+    gap: 6px;
     width: 100%;
     min-width: 0;
     padding: 14px 16px;
@@ -803,11 +802,12 @@
 }
 
 .cu-settings-toggle-row:has(.cu-settings-track-switch--on) {
-    background: color-mix(in srgb, var(--Medium-Purple, #5421cc) 20%, #ffffff);
+    background: #ffffff;
     border: 1px solid var(--Dark-Purple, #351a84);
 }
 
 .cu-settings-toggle-row-label {
+    margin-right: auto;
     font-family: Lexend, system-ui, sans-serif;
     font-size: 16px;
     font-weight: 500;
@@ -828,42 +828,24 @@
 /* Figma track switch: OFF = light purple track + dark thumb; ON = dark track + white thumb */
 .cu-settings-track-switch {
     position: relative;
-    width: 52px;
-    height: 30px;
+    width: 57px;
+    height: 31px;
     flex-shrink: 0;
     padding: 0;
     border: none;
-    border-radius: 999px;
+    border-radius: 0;
     cursor: pointer;
-    background: color-mix(in srgb, var(--Medium-Purple, #5421cc) 28%, #ede8f7);
-    box-shadow: inset 0 0 0 1px rgba(33, 23, 64, 0.08);
+    background: transparent url("./settings-icons/slider-switch.svg") center / contain no-repeat;
     -webkit-tap-highlight-color: transparent;
-    transition: background 0.2s ease, box-shadow 0.2s ease;
+    transition: transform 0.2s ease;
 }
 
 .cu-settings-track-switch--on {
-    background: var(--Dark-Purple, #351a84);
-    box-shadow: inset 0 0 0 1px rgba(33, 23, 64, 0.2);
+    transform: scaleX(-1);
 }
 
 .cu-settings-track-switch-thumb {
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    background: var(--Dark-Purple, #351a84);
-    box-shadow: 0 1px 4px rgba(33, 23, 64, 0.22);
-    transition:
-        transform 0.22s cubic-bezier(0.25, 0.8, 0.25, 1),
-        background 0.2s ease;
-    pointer-events: none;
-}
-
-.cu-settings-track-switch--on .cu-settings-track-switch-thumb {
-    background: #ffffff;
-    transform: translateX(22px);
+    display: none;
 }
 
 .cu-settings-track-switch:focus {
@@ -1831,7 +1813,7 @@ h3.cu-settings-world3d-card-title,
 }
 
 .cu-settings-frost--dark .cu-settings-toggle-row:has(.cu-settings-track-switch--on) {
-    background: color-mix(in srgb, var(--Medium-Purple, #5421cc) 22%, #f3f0fb);
+    background: #ffffff;
     border-color: var(--Dark-Purple, #351a84);
 }
 

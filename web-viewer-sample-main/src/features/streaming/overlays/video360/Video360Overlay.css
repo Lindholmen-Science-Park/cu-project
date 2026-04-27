@@ -129,6 +129,24 @@
     padding-bottom: 0;
 }
 
+.v360-onboarding-bg-video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.v360-onboarding-bg-scrim {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.38);
+    pointer-events: none;
+    z-index: 1;
+}
+
 /* Three.js canvas host — full bleed inside the stage. */
 .v360-sphere {
     position: absolute;
@@ -171,19 +189,25 @@
 
 /* Onboarding card — same frosted style as spatial sound. */
 .v360-onboarding-card {
-    width: 320px;
-    max-width: calc(100% - 32px);
-    border-radius: 24px;
-    padding: 40px 24px;
+    position: absolute;
+    left: 50%;
+    bottom: 260px;
+    transform: translateX(-50%);
     display: flex;
+    width: 320px;
+    min-width: 320px;
+    max-width: 320px;
+    padding: 32px 16px;
     flex-direction: column;
     align-items: center;
-    gap: 24px;
-    background: rgba(246, 246, 246, 0.85);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    gap: 0;
+    border-radius: 24px;
+    background: rgba(234, 231, 229, 0.8);
+    backdrop-filter: blur(7.5px);
+    -webkit-backdrop-filter: blur(7.5px);
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
     animation: v360-card-in 0.3s ease-out;
+    z-index: 2;
 }
 
 @keyframes v360-card-in {
@@ -193,53 +217,115 @@
 
 .v360-onboarding-title {
     margin: 0;
+    flex: 1 0 0;
     color: #351A84;
     font-family: Lexend, sans-serif;
     font-weight: 500;
-    font-size: 20px;
-    line-height: 115%;
-    text-align: center;
+    font-size: 24px;
+    font-style: normal;
+    line-height: 110%;
+    text-align: left;
+    align-self: stretch;
+}
+
+.v360-onboarding-title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    align-self: stretch;
+    margin-bottom: 24px;
+}
+
+.v360-onboarding-read-btn {
+    display: flex;
+    width: 30px;
+    height: 30px;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    aspect-ratio: 1 / 1;
+    border-radius: 80px;
+    border: 1px solid var(--Dark-Purple, #351A84);
+    background: transparent;
+    color: var(--Dark-Purple, #351A84);
+    cursor: pointer;
+    flex-shrink: 0;
+    padding: 0;
+    transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.15s ease;
+}
+
+.v360-onboarding-read-btn:hover,
+.v360-onboarding-read-btn--playing {
+    background: var(--Dark-Purple, #351A84);
+    border-color: var(--Dark-Purple, #351A84);
+    color: var(--Off-white, #F6F6F6);
+}
+
+.v360-onboarding-read-btn:active {
+    transform: scale(0.96);
+}
+
+.v360-onboarding-read-btn:focus-visible {
+    outline: 2px solid var(--Dark-Purple, #351A84);
+    outline-offset: 2px;
+}
+
+.v360-onboarding-read-btn-icon {
+    width: 14px;
+    height: 14px;
+    display: block;
+    flex-shrink: 0;
+    pointer-events: none;
 }
 
 .v360-onboarding-phone-icon {
     display: block;
-    margin: 8px auto;
+    margin: 0 auto 24px;
+    width: 91px;
+    height: 141px;
 }
 
 .v360-onboarding-desc {
-    margin: 0;
-    color: #351A84;
+    margin: 0 0 24px;
+    align-self: stretch;
+    color: var(--Dark-Purple, #351A84);
     font-family: Lexend, sans-serif;
+    font-style: normal;
     font-weight: 400;
     font-size: 16px;
     line-height: 130%;
     text-align: center;
-    max-width: 272px;
+    max-width: none;
 }
 
 .v360-onboarding-btn {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
-    padding: 16px 22px;
+    width: 100%;
+    max-width: 278px;
+    padding: 16px 18px;
     border-radius: 32px;
     border: none;
-    background: #F6F6F6;
-    color: #351A84;
+    background: var(--Dark-Purple, #351A84);
+    color: var(--Lemon, #DCFF7D);
     font-family: Lexend, sans-serif;
     font-weight: 600;
-    font-size: 16px;
-    line-height: 100%;
+    font-size: 17px;
+    font-style: normal;
+    line-height: normal;
+    text-align: right;
     cursor: pointer;
-    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.25);
+    box-shadow: 0 2px 3px 0 rgba(0, 0, 0, 0.25);
     -webkit-tap-highlight-color: transparent;
     transition: background 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
 }
 
 .v360-onboarding-btn:hover {
-    background: #ececec;
-    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.28);
+    background: #2f1576;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.28);
 }
 
 .v360-onboarding-btn:active {
