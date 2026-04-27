@@ -14,6 +14,7 @@ import SceneLoadingOverlay from './components/SceneLoadingOverlay';
 import IotAirStationsPanel from './overlays/iotAirQuality/IotAirStationsPanel';
 import IotBikeSharePanel from './overlays/iotBikeShare/IotBikeSharePanel';
 import IotTransitLivePanel from './overlays/iotTransitLive/IotTransitLivePanel';
+import IotOsmPoisPanel from './overlays/iotOsmPois/IotOsmPoisPanel';
 interface SharedOverlayLayerProps {
     viewTransitionOverlay: ReactElement | null;
 }
@@ -51,6 +52,8 @@ const SharedOverlayLayer: React.FC<SharedOverlayLayerProps> = ({ viewTransitionO
             <IotBikeSharePanel />
 
             <IotTransitLivePanel />
+
+            <IotOsmPoisPanel />
 
             <SceneLoadingOverlay />
 

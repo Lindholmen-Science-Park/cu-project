@@ -249,3 +249,112 @@
     line-height: 1.45;
     color: rgba(255, 255, 255, 0.58);
 }
+
+/* ── Mobile bottom sheet (IotPanelLayout + useIotPanelDrag) ── */
+.iot-air-stations-sheet-outer {
+    display: contents;
+}
+
+.iot-air-stations-sheet-outer--mobile {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    will-change: transform;
+}
+
+.iot-air-stations-drag-handle {
+    display: none;
+}
+
+.iot-air-stations-sheet-outer--mobile .iot-air-stations-drag-handle {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    flex-shrink: 0;
+    width: 100%;
+    min-height: 28px;
+    padding: 8px 0 4px;
+    margin: 0;
+    border: none;
+    background: transparent;
+    cursor: grab;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+    color: inherit;
+}
+
+.iot-air-stations-sheet-outer--mobile .iot-air-stations-drag-handle:active {
+    cursor: grabbing;
+}
+
+.iot-air-stations-drag-handle-pill {
+    display: block;
+    width: 40px;
+    height: 5px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.35);
+}
+
+.iot-air-stations-sheet-outer--mobile .iot-air-stations-drag-handle:focus-visible {
+    outline: 2px solid #76b900;
+    outline-offset: 2px;
+}
+
+/* Bottom sheet + drag handle: used by IotPanelLayout for IoT list panels (air, bike, OSM, transit). */
+@media (max-width: 639px) {
+    .iot-air-stations-backdrop {
+        padding: 0;
+        align-items: flex-end;
+        justify-content: stretch;
+    }
+
+    .iot-air-stations-panel {
+        max-width: none;
+        width: 100%;
+        max-height: min(52vh, 520px);
+        border-radius: 18px 18px 0 0;
+        padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+        margin: 0;
+    }
+
+    .iot-air-stations-header {
+        padding-top: 2px;
+    }
+
+    .iot-air-metric-toggle {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        overflow-y: hidden;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        gap: 6px;
+        padding-bottom: 4px;
+    }
+
+    .iot-air-metric-toggle::-webkit-scrollbar {
+        display: none;
+    }
+
+    .iot-air-metric-toggle button {
+        flex: 0 0 auto;
+        min-width: max-content;
+    }
+
+    .iot-air-stations-body {
+        grid-template-columns: 1fr;
+        max-height: min(38vh, 360px);
+        overflow: hidden;
+    }
+
+    .iot-air-stations-list {
+        max-height: min(22vh, 220px);
+    }
+
+    .iot-air-stations-detail {
+        max-height: min(28vh, 280px);
+    }
+}

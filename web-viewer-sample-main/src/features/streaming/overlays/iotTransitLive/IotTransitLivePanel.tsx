@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { sendMessage } from '../../messaging';
 import { useControl, useEnvironment } from '../../contexts';
 import type { TransitLiveOverlayVehicleRow } from '../../types';
+import { IotPanelLayout } from '../iotShared';
 import '../iotAirQuality/IotAirStationsPanel.css';
 
 /** Dev-only panel: English copy (not in customer i18n). */
@@ -128,163 +129,154 @@ const IotTransitLivePanel: React.FC = () => {
     if (!open) return null;
 
     return (
-        <div className="iot-air-stations-backdrop" role="presentation">
-            <aside
-                className="iot-air-stations-panel"
-                role="dialog"
-                aria-modal="false"
-                aria-labelledby="iot-transit-live-title"
-            >
-                <div className="iot-air-stations-header">
-                    <div>
-                        <h2 id="iot-transit-live-title" className="iot-air-stations-title">
-                            {L.title}
-                        </h2>
-                    </div>
-                    <button type="button" className="iot-air-stations-close" onClick={onDismiss} aria-label={L.close}>
-                        ×
-                    </button>
+        <IotPanelLayout open={open} onDismiss={onDismiss} titleId="iot-transit-live-title">
+            <div className="iot-air-stations-header">
+                <div>
+                    <h2 id="iot-transit-live-title" className="iot-air-stations-title">
+                        {L.title}
+                    </h2>
                 </div>
+                <button type="button" className="iot-air-stations-close" onClick={onDismiss} aria-label={L.close}>
+                    ×
+                </button>
+            </div>
 
-                {vehicles.length === 0 ? (
-                    <p className="controls-iot-hint" style={{ fontSize: 13, opacity: 0.85, margin: '8px 0 0' }}>
-                        {L.empty}
+            {vehicles.length === 0 ? (
+                <p className="controls-iot-hint" style={{ fontSize: 13, opacity: 0.85, margin: '8px 0 0' }}>
+                    {L.empty}
+                </p>
+            ) : (
+                <>
+                    <p className="controls-iot-hint" style={{ fontSize: 12, opacity: 0.85, margin: '4px 0 8px' }}>
+                        {birdEyeActive ? L.birdEyeHint : L.needBirdEye}
                     </p>
-                ) : (
-                    <>
-                        <p className="controls-iot-hint" style={{ fontSize: 12, opacity: 0.85, margin: '4px 0 8px' }}>
-                            {birdEyeActive ? L.birdEyeHint : L.needBirdEye}
-                        </p>
-                        <div className="iot-air-stations-body">
-                            <ul className="iot-air-stations-list" aria-label={L.listAria}>
-                                {vehicles.map((row) => {
-                                    const isSel = selected?.token === row.token;
-                                    const right = vehicleLine(row);
-                                    return (
-                                        <li key={row.token} className="iot-air-stations-li">
-                                            <button
-                                                type="button"
-                                                className={`iot-air-stations-row ${isSel ? 'iot-air-stations-row--selected' : ''}`}
-                                                aria-pressed={isSel}
-                                                onClick={() => focusVehicle(row)}
-                                                title={
-                                                    birdEyeActive
-                                                        ? 'Pan bird-eye to center this vehicle'
-                                                        : "Switch to bird's-eye view to focus this vehicle"
-                                                }
+                    <div className="iot-air-stations-body">
+                        <ul className="iot-air-stations-list" aria-label={L.listAria}>
+                            {vehicles.map((row) => {
+                                const isSel = selected?.token === row.token;
+                                const right = vehicleLine(row);
+                                return (
+                                    <li key={row.token} className="iot-air-stations-li">
+                                        <button
+                                            type="button"
+                                            className={`iot-air-stations-row ${isSel ? 'iot-air-stations-row--selected' : ''}`}
+                                            aria-pressed={isSel}
+                                            onClick={() => focusVehicle(row)}
+                                            title={
+                                                birdEyeActive
+                                                    ? 'Pan bird-eye to center this vehicle'
+                                                    : "Switch to bird's-eye view to focus this vehicle"
+                                            }
+                                        >
+                                            <span className="iot-air-stations-row-name">{vehiclePrimaryLabel(row)}</span>
+                                            <span className="iot-air-stations-row-aqi">{right}</span>
+                                        </button>
+                                        {vehicleSecondaryLabel(row) ? (
+                                            <span
+                                                style={{
+                                                    display: 'block',
+                                                    padding: '0 12px 8px',
+                                                    fontSize: 11,
+                                                    opacity: 0.7,
+                                                    wordBreak: 'break-word',
+                                                }}
                                             >
-                                                <span className="iot-air-stations-row-name">{vehiclePrimaryLabel(row)}</span>
-                                                <span className="iot-air-stations-row-aqi">{right}</span>
-                                            </button>
-                                            {vehicleSecondaryLabel(row) ? (
-                                                <span
-                                                    style={{
-                                                        display: 'block',
-                                                        padding: '0 12px 8px',
-                                                        fontSize: 11,
-                                                        opacity: 0.7,
-                                                        wordBreak: 'break-word',
-                                                    }}
-                                                >
-                                                    {vehicleSecondaryLabel(row)}
-                                                </span>
-                                            ) : null}
-                                        </li>
-                                    );
-                                })}
-                            </ul>
+                                                {vehicleSecondaryLabel(row)}
+                                            </span>
+                                        ) : null}
+                                    </li>
+                                );
+                            })}
+                        </ul>
 
-                            {selected ? (
-                                <div className="iot-air-stations-detail">
-                                    <h3 className="iot-air-stations-detail-name">{vehiclePrimaryLabel(selected)}</h3>
-                                    <dl className="iot-air-stations-dl">
+                        {selected ? (
+                            <div className="iot-air-stations-detail">
+                                <h3 className="iot-air-stations-detail-name">{vehiclePrimaryLabel(selected)}</h3>
+                                <dl className="iot-air-stations-dl">
+                                    <div>
+                                        <dt>{L.line}</dt>
+                                        <dd>{vehicleLine(selected)}</dd>
+                                    </div>
+                                    <div>
+                                        <dt>{L.kind}</dt>
+                                        <dd>{vehicleKind(selected)}</dd>
+                                    </div>
+                                    {selected.journeyName ? (
                                         <div>
-                                            <dt>{L.line}</dt>
-                                            <dd>{vehicleLine(selected)}</dd>
+                                            <dt>{L.journey}</dt>
+                                            <dd>{selected.journeyName}</dd>
                                         </div>
+                                    ) : null}
+                                    {selected.direction ? (
                                         <div>
-                                            <dt>{L.kind}</dt>
-                                            <dd>{vehicleKind(selected)}</dd>
+                                            <dt>{L.direction}</dt>
+                                            <dd>{selected.direction}</dd>
                                         </div>
-                                        {selected.journeyName ? (
-                                            <div>
-                                                <dt>{L.journey}</dt>
-                                                <dd>{selected.journeyName}</dd>
-                                            </div>
-                                        ) : null}
-                                        {selected.direction ? (
-                                            <div>
-                                                <dt>{L.direction}</dt>
-                                                <dd>{selected.direction}</dd>
-                                            </div>
-                                        ) : null}
-                                        {selected.state ? (
-                                            <div>
-                                                <dt>{L.state}</dt>
-                                                <dd>{selected.state}</dd>
-                                            </div>
-                                        ) : null}
-                                        {typeof selected.delayMinutes === 'number' &&
-                                        Number.isFinite(selected.delayMinutes) ? (
-                                            <div>
-                                                <dt>{L.delay}</dt>
-                                                <dd>{selected.delayMinutes.toFixed(1)}</dd>
-                                            </div>
-                                        ) : null}
-                                        {typeof selected.speedMps === 'number' &&
-                                        Number.isFinite(selected.speedMps) ? (
-                                            <div>
-                                                <dt>{L.speed}</dt>
-                                                <dd>{selected.speedMps.toFixed(2)}</dd>
-                                            </div>
-                                        ) : null}
-                                        {typeof selected.bearing === 'number' &&
-                                        Number.isFinite(selected.bearing) ? (
-                                            <div>
-                                                <dt>{L.bearing}</dt>
-                                                <dd>{Math.round(selected.bearing)}</dd>
-                                            </div>
-                                        ) : null}
-                                        {typeof selected.lat === 'number' && typeof selected.lon === 'number' ? (
-                                            <div>
-                                                <dt>{L.coords}</dt>
-                                                <dd className="iot-air-stations-mono">
-                                                    {selected.lat.toFixed(5)}, {selected.lon.toFixed(5)}
-                                                </dd>
-                                            </div>
-                                        ) : null}
+                                    ) : null}
+                                    {selected.state ? (
                                         <div>
-                                            <dt>{L.sceneXyz}</dt>
+                                            <dt>{L.state}</dt>
+                                            <dd>{selected.state}</dd>
+                                        </div>
+                                    ) : null}
+                                    {typeof selected.delayMinutes === 'number' &&
+                                    Number.isFinite(selected.delayMinutes) ? (
+                                        <div>
+                                            <dt>{L.delay}</dt>
+                                            <dd>{selected.delayMinutes.toFixed(1)}</dd>
+                                        </div>
+                                    ) : null}
+                                    {typeof selected.speedMps === 'number' && Number.isFinite(selected.speedMps) ? (
+                                        <div>
+                                            <dt>{L.speed}</dt>
+                                            <dd>{selected.speedMps.toFixed(2)}</dd>
+                                        </div>
+                                    ) : null}
+                                    {typeof selected.bearing === 'number' && Number.isFinite(selected.bearing) ? (
+                                        <div>
+                                            <dt>{L.bearing}</dt>
+                                            <dd>{Math.round(selected.bearing)}</dd>
+                                        </div>
+                                    ) : null}
+                                    {typeof selected.lat === 'number' && typeof selected.lon === 'number' ? (
+                                        <div>
+                                            <dt>{L.coords}</dt>
                                             <dd className="iot-air-stations-mono">
-                                                {selected.sceneXyzCm
-                                                    .map((n) => (Number.isFinite(n) ? Math.round(n) : 0))
-                                                    .join(', ')}
+                                                {selected.lat.toFixed(5)}, {selected.lon.toFixed(5)}
                                             </dd>
                                         </div>
-                                        {selected.tripId ? (
-                                            <div>
-                                                <dt>{L.tripId}</dt>
-                                                <dd className="iot-air-stations-mono">{selected.tripId}</dd>
-                                            </div>
-                                        ) : null}
-                                        {selected.licensePlate ? (
-                                            <div>
-                                                <dt>{L.licensePlate}</dt>
-                                                <dd className="iot-air-stations-mono">{selected.licensePlate}</dd>
-                                            </div>
-                                        ) : null}
+                                    ) : null}
+                                    <div>
+                                        <dt>{L.sceneXyz}</dt>
+                                        <dd className="iot-air-stations-mono">
+                                            {selected.sceneXyzCm
+                                                .map((n) => (Number.isFinite(n) ? Math.round(n) : 0))
+                                                .join(', ')}
+                                        </dd>
+                                    </div>
+                                    {selected.tripId ? (
                                         <div>
-                                            <dt>{L.feedToken}</dt>
-                                            <dd className="iot-air-stations-mono">{selected.token}</dd>
+                                            <dt>{L.tripId}</dt>
+                                            <dd className="iot-air-stations-mono">{selected.tripId}</dd>
                                         </div>
-                                    </dl>
-                                </div>
-                            ) : null}
-                        </div>
-                    </>
-                )}
-            </aside>
-        </div>
+                                    ) : null}
+                                    {selected.licensePlate ? (
+                                        <div>
+                                            <dt>{L.licensePlate}</dt>
+                                            <dd className="iot-air-stations-mono">{selected.licensePlate}</dd>
+                                        </div>
+                                    ) : null}
+                                    <div>
+                                        <dt>{L.feedToken}</dt>
+                                        <dd className="iot-air-stations-mono">{selected.token}</dd>
+                                    </div>
+                                </dl>
+                            </div>
+                        ) : null}
+                    </div>
+                </>
+            )}
+        </IotPanelLayout>
     );
 };
 

@@ -192,7 +192,7 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose, overviewTimeOnly = f
                                         </div>
                                         <img
                                             className="cu-time-slider-end-icon cu-time-slider-end-icon--camera-high"
-                                            src={SettingsIconAssets.personWalk}
+                                            src={SettingsIconAssets.personWalkRight}
                                             alt=""
                                             width={32}
                                             height={24}

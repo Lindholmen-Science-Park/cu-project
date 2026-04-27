@@ -59,6 +59,7 @@ Extensions that create prims at runtime target specific sublayers via helper fun
 | `heatmap_layer.usda` | Heatmap visualization prims |
 | `iot_air_quality_layer.usda` | `/World/IoT_AirQuality/Stations` scope for runtime WAQI station markers (Kit `younite.open_data_live_extension`) |
 | `iot_bike_share_layer.usda` | `/World/IoT_BikeShare/Stations` scope for runtime GBFS bike-dock markers (same extension) |
+| `iot_osm_pois_layer.usda` | `/World/IoT_OsmPois/Stations` scope for baked OSM POI markers (`younite.open_data_live_extension`) |
 | `maintenance_bot_layer.usda` | Maintenance bot prims |
 | `material_edit_layer.usda` | Material overrides |
 | `nav_waypoints_layer.usda` | Navigation waypoint Xforms (`nav_waypoint_*`) for corridor routing |
