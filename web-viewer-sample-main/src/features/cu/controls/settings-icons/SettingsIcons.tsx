@@ -8,6 +8,12 @@ import settingsWheelchairAccessible from '../../world3d-settings/wheelchair-acce
 import quickSunHorizon from '../../figma-export-icons/SunHorizon.svg';
 import quickMoonStars from '../../figma-export-icons/MoonStars.svg';
 
+export interface SettingsEndIconSpec {
+    src: string;
+    width: number;
+    height: number;
+}
+
 /** Centralized settings image assets used by settings-related panels. */
 export const SettingsIconAssets = {
     track254: settingsTrack254,
@@ -19,6 +25,16 @@ export const SettingsIconAssets = {
     quickSunHorizon,
     quickMoonStars,
 } as const;
+
+/** Shared slider endpoint icon specs used across settings and quick-settings panels. */
+export const SettingsSliderEndIcons = {
+    quickTimeStart: { src: quickSunHorizon, width: 24, height: 24 },
+    quickTimeEnd: { src: quickMoonStars, width: 24, height: 24 },
+    worldTimeStart: { src: settingsSunHorizon, width: 24, height: 24 },
+    worldTimeEnd: { src: settingsMoonStars, width: 24, height: 24 },
+    cameraHeightStart: { src: settingsPersonWalk, width: 25, height: 24 },
+    cameraHeightEnd: { src: settingsPersonWalkRight, width: 25, height: 22 },
+} as const satisfies Record<string, SettingsEndIconSpec>;
 
 /** Figma Globe — inherits color (e.g. Medium Purple in language row) */
 export function SettingsGlobeIcon(props: React.SVGProps<SVGSVGElement>) {

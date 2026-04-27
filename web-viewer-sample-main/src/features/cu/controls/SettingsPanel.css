@@ -165,7 +165,7 @@
     width: 100%;
     max-width: none;
     margin: 0;
-    padding: 0 var(--page-edge-right) 48px var(--page-edge-left);
+    padding: 0 var(--page-edge-right) 40px var(--page-edge-left);
     box-sizing: border-box;
 }
 
@@ -404,6 +404,12 @@
     width: 100%;
 }
 
+#cu-settings-panel-general,
+#cu-settings-panel-preferences {
+    padding-bottom: 40px;
+    box-sizing: border-box;
+}
+
 /* Settings section — container */
 .cu-settings-section {
     display: flex;
@@ -452,8 +458,23 @@
 }
 
 /* Audio card: 24px from “Audio settings” to Volume block; host gap 24px between Volume / Environment / Sound effects */
+.cu-settings-switch-host--audio {
+    gap: 24px;
+}
+
 .cu-settings-switch-host--audio .cu-settings-switch-host-title {
     margin: 0;
+}
+
+#cu-settings-grp-audio {
+    align-self: stretch;
+    margin: 0;
+    color: var(--Dark-Purple, #351A84);
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 20px;
+    font-style: normal;
+    font-weight: 500;
+    line-height: 115%;
 }
 
 /* Global: 24px between theme switch and language trigger (Figma) */
@@ -1109,6 +1130,8 @@
 .cu-settings-section--world3d {
     width: 100%;
     align-self: stretch;
+    padding-bottom: 40px;
+    box-sizing: border-box;
 }
 
 .cu-settings-world3d {
@@ -1155,6 +1178,8 @@
 }
 
 .cu-settings-world3d-camera-slider-row {
+    display: flex;
+    justify-content: center;
     padding: 0;
     width: 100%;
 }
@@ -1163,14 +1188,18 @@
     display: flex;
     flex-direction: row;
     align-items: center;
-    gap: 10px;
+    justify-content: space-between;
+    gap: 0;
     width: 100%;
+    max-width: 326px;
+    margin-inline: auto;
+    border-radius: 0 0 1px 0;
 }
 
 /* Match CameraHeightIcon* default 40×24 — the prior ~24×23 box + contain shrank the art */
 .cu-settings-world3d-camera-end-icon {
-    width: 40px;
-    height: 24px;
+    width: 28px;
+    height: 28px;
     flex-shrink: 0;
     display: block;
     object-fit: contain;
@@ -1180,12 +1209,24 @@
     user-select: none;
 }
 
+.cu-settings-world3d-camera-end-icon--left {
+    width: 28px;
+    height: 28px;
+}
+
+.cu-settings-world3d-camera-end-icon--right {
+    width: 28px;
+    height: 28px;
+}
+
 .cu-settings-world3d-camera-track-wrap {
     position: relative;
-    flex: 1 1 0;
-    min-width: 0;
-    max-width: 230px;
-    margin-inline: auto;
+    /* Expand center track so side icons visually reach the card's 16px inner padding. */
+    width: calc(100% - 28px - 28px - 24px);
+    min-width: 230px;
+    max-width: calc(100% - 28px - 28px - 24px);
+    margin: 0;
+    padding: 0;
     height: 35px;
     display: flex;
     align-items: center;
@@ -1195,6 +1236,11 @@
 /* Same idea as the time-of-day row: visible line is the SVG; kill Firefox’s filled segment */
 .cu-settings-world3d-camera-track-wrap .cu-settings-world3d-range::-moz-range-progress {
     background-color: transparent;
+}
+
+.cu-settings-world3d-camera-track-wrap .cu-settings-world3d-track-bg {
+    width: 100%;
+    max-width: 100%;
 }
 
 .cu-settings-world3d-camera-ticks {
@@ -1236,7 +1282,7 @@
 .cu-settings-world3d-time-slider-stack {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
+    align-items: center;
     align-self: stretch;
     gap: 12px;
     width: 100%;
@@ -1246,7 +1292,7 @@
 
 .cu-settings-world3d-time-slider-stack .cu-settings-world3d-time-ticks {
     margin: 0 auto;
-    max-width: 230px;
+    max-width: calc(326px - 80px);
 }
 
 /* H2-20 / Lexend: 3D world settings card headings (e.g. Display, Camera height) */
@@ -1359,8 +1405,15 @@ h3.cu-settings-world3d-card-title,
 }
 
 .cu-settings-world3d-slider-block--time-of-day {
-    /* Match .cu-settings-world3d-camera-slider-rail gap (Figma gap: 10px) */
-    gap: 10px;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0;
+    width: 100%;
+    max-width: 326px;
+    margin-inline: auto;
+    border-radius: 0 0 1px 0;
 }
 
 .cu-settings-world3d-eye {
@@ -1384,6 +1437,28 @@ h3.cu-settings-world3d-card-title,
     max-width: 230px;
 }
 
+.cu-settings-world3d-slider-rail--time-of-day {
+    flex: 0 0 230px;
+    width: 230px;
+    min-width: 230px;
+    max-width: 230px;
+    margin: 0;
+    padding: 0;
+}
+
+.cu-settings-world3d-slider-block--time-of-day .cu-settings-world3d-slider-rail--time-of-day {
+    flex: 0 0 auto;
+    width: calc(100% - 80px);
+    min-width: 230px;
+    max-width: calc(100% - 80px);
+}
+
+.cu-settings-world3d-slider-block--time-of-day .cu-settings-world3d-track-bg,
+.cu-settings-world3d-slider-block--time-of-day .cu-settings-world3d-range {
+    width: 100%;
+    max-width: 100%;
+}
+
 .cu-settings-world3d-track-bg {
     position: absolute;
     left: 0;
@@ -1392,7 +1467,7 @@ h3.cu-settings-world3d-card-title,
     transform: translateY(-50%);
     width: 100%;
     max-width: 230px;
-    margin: 0 auto;
+    margin: 0;
     height: auto;
     pointer-events: none;
     user-select: none;
@@ -1403,7 +1478,7 @@ h3.cu-settings-world3d-card-title,
     z-index: 1;
     width: 100%;
     max-width: 230px;
-    margin: 0 auto;
+    margin: 0;
     height: 35px;
     padding: 0;
     background: transparent;
@@ -1444,7 +1519,7 @@ h3.cu-settings-world3d-card-title,
     border: none;
     border-radius: 40px;
     opacity: 1;
-    transform: translate(-5px, 0.5px) rotate(0deg);
+    transform: none;
     cursor: pointer;
     background-color: var(--Dark-Purple, #351a84);
     background-image: none;
@@ -1467,14 +1542,21 @@ h3.cu-settings-world3d-card-title,
     border: none;
     border-radius: 40px;
     opacity: 1;
-    transform: translate(-5px, 0.5px) rotate(0deg);
+    transform: none;
     cursor: pointer;
     background-color: var(--Dark-Purple, #351a84);
     background-image: none;
     filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.25));
 }
 
+#cu-w3d-camera-height-slider {
+    width: 100%;
+    max-width: 100%;
+}
+
 .cu-settings-world3d-time-icon {
+    width: 28px;
+    height: 28px;
     flex-shrink: 0;
     display: block;
     object-fit: contain;

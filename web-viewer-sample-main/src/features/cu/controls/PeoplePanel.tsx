@@ -9,7 +9,8 @@ import {
 } from '../constants';
 import WeatherSeasonPicker from './WeatherSeasonPicker';
 import PanelCloseButton from './PanelCloseButton';
-import { SettingsIconAssets } from './settings-icons/SettingsIcons';
+import RangeTrackWithIcons from './RangeTrackWithIcons';
+import { SettingsIconAssets, SettingsSliderEndIcons } from './settings-icons/SettingsIcons';
 import { useControl, useEnvironment } from '../../streaming/contexts';
 import './PeoplePanel.css';
 
@@ -74,26 +75,16 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose, overviewTimeOnly = f
                             aria-labelledby="cu-time-of-day-label"
                         >
                             <div className="cu-time-slider-row">
-                                <div className="cu-time-slider-rail">
-                                    <img
-                                        className="cu-time-slider-end-icon"
-                                        src={SettingsIconAssets.quickSunHorizon}
-                                        alt=""
-                                        width={24}
-                                        height={24}
-                                        draggable={false}
-                                        aria-hidden
-                                    />
-                                    <div className="cu-time-slider-track-wrap cu-time-slider-track-wrap--230">
-                                        <img
-                                            className="cu-time-slider-track-img"
-                                            src={SettingsIconAssets.track254}
-                                            alt=""
-                                            width={230}
-                                            height={6}
-                                            draggable={false}
-                                            aria-hidden
-                                        />
+                                <RangeTrackWithIcons
+                                    railClassName="cu-time-slider-rail"
+                                    startIconClassName="cu-time-slider-end-icon"
+                                    endIconClassName="cu-time-slider-end-icon"
+                                    trackWrapClassName="cu-time-slider-track-wrap cu-time-slider-track-wrap--230"
+                                    trackClassName="cu-time-slider-track-img"
+                                    trackSrc={SettingsIconAssets.track254}
+                                    startIcon={SettingsSliderEndIcons.quickTimeStart}
+                                    endIcon={SettingsSliderEndIcons.quickTimeEnd}
+                                >
                                         <input
                                             id="cu-time-of-day-slider"
                                             type="range"
@@ -112,17 +103,7 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose, overviewTimeOnly = f
                                             aria-valuenow={timeSliderMinutes}
                                             aria-valuetext={formatTimeOfDayLabelHh(timeOfDayMinutes)}
                                         />
-                                    </div>
-                                    <img
-                                        className="cu-time-slider-end-icon"
-                                        src={SettingsIconAssets.quickMoonStars}
-                                        alt=""
-                                        width={24}
-                                        height={24}
-                                        draggable={false}
-                                        aria-hidden
-                                    />
-                                </div>
+                                </RangeTrackWithIcons>
                             </div>
                             <div className="cu-time-slider-ticks" aria-hidden={true}>
                                 <span>{t('people.timeTick08')}</span>
@@ -149,26 +130,16 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose, overviewTimeOnly = f
                                 aria-labelledby="cu-quick-camera-height-label"
                             >
                                 <div className="cu-time-slider-row">
-                                    <div className="cu-time-slider-rail">
-                                        <img
-                                            className="cu-time-slider-end-icon cu-time-slider-end-icon--camera-low"
-                                            src={SettingsIconAssets.personWalk}
-                                            alt=""
-                                            width={24}
-                                            height={24}
-                                            draggable={false}
-                                            aria-hidden
-                                        />
-                                        <div className="cu-time-slider-track-wrap cu-time-slider-track-wrap--230">
-                                            <img
-                                                className="cu-time-slider-track-img"
-                                                src={SettingsIconAssets.track254}
-                                                alt=""
-                                                width={230}
-                                                height={6}
-                                                draggable={false}
-                                                aria-hidden
-                                            />
+                                    <RangeTrackWithIcons
+                                        railClassName="cu-time-slider-rail"
+                                        startIconClassName="cu-time-slider-end-icon cu-time-slider-end-icon--camera-low"
+                                        endIconClassName="cu-time-slider-end-icon cu-time-slider-end-icon--camera-high"
+                                        trackWrapClassName="cu-time-slider-track-wrap cu-time-slider-track-wrap--230"
+                                        trackClassName="cu-time-slider-track-img"
+                                        trackSrc={SettingsIconAssets.track254}
+                                        startIcon={SettingsSliderEndIcons.cameraHeightStart}
+                                        endIcon={SettingsSliderEndIcons.cameraHeightEnd}
+                                    >
                                             <input
                                                 id="cu-quick-camera-height-slider"
                                                 type="range"
@@ -189,17 +160,7 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose, overviewTimeOnly = f
                                                 aria-valuenow={cameraHeightStepIndex}
                                                 aria-valuetext={t(CU_CAMERA_HEIGHT_STEPS[cameraHeightStepIndex].labelKey)}
                                             />
-                                        </div>
-                                        <img
-                                            className="cu-time-slider-end-icon cu-time-slider-end-icon--camera-high"
-                                            src={SettingsIconAssets.personWalkRight}
-                                            alt=""
-                                            width={32}
-                                            height={24}
-                                            draggable={false}
-                                            aria-hidden
-                                        />
-                                    </div>
+                                    </RangeTrackWithIcons>
                                 </div>
                                 <div className="cu-time-slider-ticks" aria-hidden={true}>
                                     {CU_CAMERA_HEIGHT_STEPS.map((step) => (

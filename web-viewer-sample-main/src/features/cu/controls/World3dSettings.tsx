@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { sendMessage } from '../../streaming/messaging';
 import SettingsTrackSwitch from './SettingsTrackSwitch';
-import { SettingsIconAssets } from './settings-icons/SettingsIcons';
+import RangeTrackWithIcons from './RangeTrackWithIcons';
+import { SettingsIconAssets, SettingsSliderEndIcons } from './settings-icons/SettingsIcons';
 import { useEnvironment } from '../../streaming/contexts';
 import { useControl } from '../../streaming/contexts';
 import {
@@ -84,40 +85,30 @@ const World3dSettings: React.FC = () => {
                     {t('settings.timeOfDay')}
                 </h3>
                 <div className="cu-settings-world3d-time-slider-stack">
-                    <div className="cu-settings-world3d-slider-block cu-settings-world3d-slider-block--time-of-day">
-                        <img
-                            src={SettingsIconAssets.sunHorizon}
-                            alt=""
-                            width={24}
-                            height={24}
-                            className="cu-settings-world3d-time-icon"
-                            draggable={false}
+                    <RangeTrackWithIcons
+                        railClassName="cu-settings-world3d-slider-block cu-settings-world3d-slider-block--time-of-day"
+                        startIconClassName="cu-settings-world3d-time-icon"
+                        endIconClassName="cu-settings-world3d-time-icon cu-settings-world3d-time-icon--moon"
+                        trackWrapClassName="cu-settings-world3d-slider-rail cu-settings-world3d-slider-rail--time-of-day"
+                        trackClassName="cu-settings-world3d-track-bg"
+                        trackSrc={SettingsIconAssets.track254}
+                        startIcon={SettingsSliderEndIcons.worldTimeStart}
+                        endIcon={SettingsSliderEndIcons.worldTimeEnd}
+                    >
+                        <input
+                            type="range"
+                            className="cu-settings-world3d-range cu-settings-world3d-range--time-of-day"
+                            min={CU_SLIDER_MIN_MINUTES}
+                            max={CU_SLIDER_MAX_MINUTES}
+                            step={1}
+                            value={timeOfDayMinutes}
+                            onChange={onTimeInput}
+                            aria-label={t('settings.timeOfDay')}
+                            aria-valuemin={CU_SLIDER_MIN_MINUTES}
+                            aria-valuemax={CU_SLIDER_MAX_MINUTES}
+                            aria-valuenow={timeOfDayMinutes}
                         />
-                        <div className="cu-settings-world3d-slider-rail cu-settings-world3d-slider-rail--time-of-day">
-                            <img className="cu-settings-world3d-track-bg" src={SettingsIconAssets.track254} alt="" width={230} height={6} draggable={false} aria-hidden={true} />
-                            <input
-                                type="range"
-                                className="cu-settings-world3d-range cu-settings-world3d-range--time-of-day"
-                                min={CU_SLIDER_MIN_MINUTES}
-                                max={CU_SLIDER_MAX_MINUTES}
-                                step={1}
-                                value={timeOfDayMinutes}
-                                onChange={onTimeInput}
-                                aria-label={t('settings.timeOfDay')}
-                                aria-valuemin={CU_SLIDER_MIN_MINUTES}
-                                aria-valuemax={CU_SLIDER_MAX_MINUTES}
-                                aria-valuenow={timeOfDayMinutes}
-                            />
-                        </div>
-                        <img
-                            src={SettingsIconAssets.moonStars}
-                            alt=""
-                            width={24}
-                            height={24}
-                            className="cu-settings-world3d-time-icon cu-settings-world3d-time-icon--moon"
-                            draggable={false}
-                        />
-                    </div>
+                    </RangeTrackWithIcons>
                     <div className="cu-settings-world3d-time-ticks" aria-hidden={true}>
                         {TIME_TICK_LABEL_KEYS.map((key, i) => (
                             <span key={TIME_TICK_MINUTES[i]} className="cu-settings-world3d-time-tick">
@@ -134,17 +125,16 @@ const World3dSettings: React.FC = () => {
                 </h3>
                 <div className="cu-settings-world3d-camera-slider-block" role="group" aria-labelledby="cu-w3d-camera-title">
                     <div className="cu-settings-world3d-camera-slider-row">
-                        <div className="cu-settings-world3d-camera-slider-rail">
-                            <div className="cu-settings-world3d-slider-rail cu-settings-world3d-slider-rail--time-of-day">
-                                <img
-                                    className="cu-settings-world3d-track-bg"
-                                    src={SettingsIconAssets.track254}
-                                    alt=""
-                                    width={230}
-                                    height={6}
-                                    draggable={false}
-                                    aria-hidden={true}
-                                />
+                        <RangeTrackWithIcons
+                            railClassName="cu-settings-world3d-camera-slider-rail"
+                            startIconClassName="cu-settings-world3d-camera-end-icon cu-settings-world3d-camera-end-icon--left"
+                            endIconClassName="cu-settings-world3d-camera-end-icon cu-settings-world3d-camera-end-icon--right"
+                            trackWrapClassName="cu-settings-world3d-camera-track-wrap"
+                            trackClassName="cu-settings-world3d-track-bg"
+                            trackSrc={SettingsIconAssets.track254}
+                            startIcon={SettingsSliderEndIcons.cameraHeightStart}
+                            endIcon={SettingsSliderEndIcons.cameraHeightEnd}
+                        >
                                 <input
                                     type="range"
                                     id="cu-w3d-camera-height-slider"
@@ -160,8 +150,7 @@ const World3dSettings: React.FC = () => {
                                     aria-valuenow={heightIndex}
                                     aria-valuetext={t(CU_CAMERA_HEIGHT_STEPS[heightIndex].labelKey)}
                                 />
-                            </div>
-                        </div>
+                        </RangeTrackWithIcons>
                     </div>
                     <div className="cu-settings-world3d-camera-ticks" aria-hidden={true}>
                         {CU_CAMERA_HEIGHT_STEPS.map((step) => (
