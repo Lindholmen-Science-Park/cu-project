@@ -33,7 +33,7 @@ def _focus_lat_lon(lat: float, lon: float) -> None:
 
 
 class OpenDataLiveExtension(omni.ext.IExt):
-    """Dev: IoT air-quality + bike-share USD markers + live transit overlay (Västtrafik)."""
+    """Dev: IoT air-quality + bike-share + baked OSM POI USD markers + live transit overlay (Västtrafik)."""
 
     def on_startup(self, ext_id: str):
         self._ext_id = ext_id
@@ -41,9 +41,13 @@ class OpenDataLiveExtension(omni.ext.IExt):
         self._usd_sub = None
         self._air_svc = None
         self._bike_svc = None
+        self._osm_svc = None
         self._transit_svc = None
         self._air_visible = False
         self._bike_visible = False
+        self._osm_visible = False
+        self._last_osm_stations_for_replay = None
+        self._osm_geo_poll_gen = 0
 
         try:
             import asyncio
@@ -57,6 +61,7 @@ class OpenDataLiveExtension(omni.ext.IExt):
 
             from .services.air_quality_stations import AirQualityStationsService
             from .services.bike_share_service import BikeShareStationsService
+            from .services.osm_poi_markers_service import OsmPoiMarkersService
             from .services.transit_overlay import TransitOverlayService, _vasttrafik_env_creds_ok
 
             for alias in (
@@ -68,6 +73,10 @@ class OpenDataLiveExtension(omni.ext.IExt):
                 "iotBikeShareToggle",
                 "iotBikeShareFocusStation",
                 "iotBikeShareHighlightStation",
+                "iotOsmPoisStations",
+                "iotOsmPoisToggle",
+                "iotOsmPoisFocusStation",
+                "iotOsmPoisHighlightStation",
             ):
                 try:
                     kit_app.register_event_alias(carb.events.type_from_string(alias), alias)
@@ -76,6 +85,7 @@ class OpenDataLiveExtension(omni.ext.IExt):
 
             self._air_svc = AirQualityStationsService()
             self._bike_svc = BikeShareStationsService()
+            self._osm_svc = OsmPoiMarkersService()
 
             def _notify_transit(payload):
                 dispatch_to_events2("transitLiveOverlayStatus", payload)
@@ -84,7 +94,14 @@ class OpenDataLiveExtension(omni.ext.IExt):
 
             ed = carb.eventdispatcher.get_eventdispatcher()
 
-            def _register_station_service(alias_prefix: str, visible_attr: str, get_service):
+            def _register_station_service(
+                alias_prefix: str,
+                visible_attr: str,
+                get_service,
+                *,
+                cache_stations_attr: str | None = None,
+                after_stations_sync=None,
+            ):
                 """Wire the four standard {prefix}{Stations,Toggle,FocusStation,HighlightStation}
                 events for a service exposing sync_stations / set_group_visible / set_highlight_station_id.
 
@@ -100,11 +117,15 @@ class OpenDataLiveExtension(omni.ext.IExt):
                     svc = get_service()
                     if not svc:
                         return
+                    if cache_stations_attr is not None:
+                        setattr(self, cache_stations_attr, list(stations))
                     try:
                         n = svc.sync_stations(stations)
                         visible = n > 0
                         setattr(self, visible_attr, visible)
                         svc.set_group_visible(visible)
+                        if after_stations_sync is not None:
+                            after_stations_sync(stations, n)
                     except Exception:
                         pass
 
@@ -160,6 +181,82 @@ class OpenDataLiveExtension(omni.ext.IExt):
             _register_station_service("iotAirQuality", "_air_visible", lambda: self._air_svc)
             _register_station_service("iotBikeShare", "_bike_visible", lambda: self._bike_svc)
 
+            def _after_osm_stations_sync(stations_list, n: int):
+                """GeoCoordinateService loads after MDL wait; first iotOsmPoisStations can arrive too early."""
+                if n > 0 or not stations_list:
+                    return
+                try:
+                    from younite.usd_viewer_stage_core_extension import get_geo_coordinate_service
+
+                    g = get_geo_coordinate_service()
+                    if g and g.ready:
+                        return
+                except Exception:
+                    pass
+                try:
+                    self._osm_geo_poll_gen = int(getattr(self, "_osm_geo_poll_gen", 0)) + 1
+                    gen = self._osm_geo_poll_gen
+
+                    async def _poll():
+                        from younite.usd_viewer_stage_core_extension import get_geo_coordinate_service
+
+                        for _ in range(360):
+                            if gen != self._osm_geo_poll_gen:
+                                return
+                            try:
+                                g2 = get_geo_coordinate_service()
+                                if g2 and g2.ready and self._osm_svc and gen == self._osm_geo_poll_gen:
+                                    cached = getattr(self, "_last_osm_stations_for_replay", None)
+                                    if not cached:
+                                        return
+                                    n2 = self._osm_svc.sync_stations(cached)
+                                    self._osm_visible = n2 > 0
+                                    self._osm_svc.set_group_visible(n2 > 0)
+                                    return
+                            except Exception:
+                                return
+                            try:
+                                await kit_app.get_app().next_update_async()
+                            except Exception:
+                                return
+
+                    asyncio.ensure_future(_poll())
+                except Exception:
+                    pass
+
+            _register_station_service(
+                "iotOsmPois",
+                "_osm_visible",
+                lambda: self._osm_svc,
+                cache_stations_attr="_last_osm_stations_for_replay",
+                after_stations_sync=_after_osm_stations_sync,
+            )
+
+            def _on_scene_loaded_replay_osm(_evt=None):
+                try:
+                    from younite.usd_viewer_stage_core_extension import get_geo_coordinate_service
+
+                    cached = getattr(self, "_last_osm_stations_for_replay", None)
+                    if not cached or not self._osm_svc:
+                        return
+                    geo = get_geo_coordinate_service()
+                    if not geo or not geo.ready:
+                        return
+                    n = self._osm_svc.sync_stations(cached)
+                    self._osm_visible = n > 0
+                    self._osm_svc.set_group_visible(n > 0)
+                except Exception:
+                    pass
+
+            self._subs.append(
+                ed.observe_event(
+                    observer_name="younite.open_data_live_extension/scene_loaded_osm_replay",
+                    event_name="scene.loaded",
+                    on_event=_on_scene_loaded_replay_osm,
+                    order=30,
+                )
+            )
+
             def _on_transit_request(evt):
                 payload = normalize_event_payload(getattr(evt, "payload", None) or {})
                 enabled = bool(payload.get("enabled", False))
@@ -187,8 +284,12 @@ class OpenDataLiveExtension(omni.ext.IExt):
                             self._air_svc.clear()
                         if self._bike_svc:
                             self._bike_svc.clear()
+                        if self._osm_svc:
+                            self._osm_svc.clear()
                         if self._transit_svc:
                             self._transit_svc.set_enabled(False)
+                        self._last_osm_stations_for_replay = None
+                        self._osm_geo_poll_gen = int(getattr(self, "_osm_geo_poll_gen", 0)) + 1
                 except Exception:
                     pass
 
@@ -248,6 +349,7 @@ class OpenDataLiveExtension(omni.ext.IExt):
         self._transit_svc = None
         self._air_svc = None
         self._bike_svc = None
+        self._osm_svc = None
         if getattr(self, "_usd_sub", None):
             self._usd_sub = None
         if getattr(self, "_subs", None):

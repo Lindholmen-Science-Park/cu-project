@@ -16,6 +16,7 @@ import type { VideoBookEntry } from '../../cu/videobook/VideoBookOverlay';
 import type { KitRegistryItem } from '../../dev/mediaAdmin/mediaRegistryUtils';
 import type { IotAirQualityStation } from '../../../types/iotAirQuality';
 import type { IotBikeShareStation } from '../../../types/iotBikeShare';
+import type { IotOsmPoiCategory, IotOsmPoiStation } from '../../../types/iotOsmPois';
 
 export interface BirdEyeRoutePoint {
     sx: number;
@@ -81,6 +82,10 @@ export function useControlHandlers() {
     const [iotBikeShareStations, setIotBikeShareStations] = useState<IotBikeShareStation[] | null>(null);
     const [iotBikeSharePanelOpen, setIotBikeSharePanelOpen] = useState(false);
     const [iotBikeShareSelectedStationId, setIotBikeShareSelectedStationId] = useState<string | null>(null);
+    const [iotOsmPoisAll, setIotOsmPoisAll] = useState<IotOsmPoiStation[] | null>(null);
+    const [iotOsmPoisPanelOpen, setIotOsmPoisPanelOpen] = useState(false);
+    const [iotOsmPoisCategory, setIotOsmPoisCategory] = useState<IotOsmPoiCategory>('restaurants');
+    const [iotOsmPoisSelectedStationId, setIotOsmPoisSelectedStationId] = useState<string | null>(null);
     // Live transit list panel — shares the AIQ/Bike "select row → camera focus + detail" pattern.
     // Vehicle data lives in `transitLiveOverlayStatus.vehicles` (pushed by Kit), keyed by `token`.
     const [iotTransitLivePanelOpen, setIotTransitLivePanelOpen] = useState(false);
@@ -213,6 +218,16 @@ export function useControlHandlers() {
             /* ignore */
         }
         setIotBikeSharePanelOpen(false);
+    }, []);
+
+    const dismissIotOsmPoisPanel = useCallback(() => {
+        try {
+            sendMessage('iotOsmPoisStations', { stations: [] });
+            sendMessage('iotOsmPoisHighlightStation', { id: null });
+        } catch {
+            /* ignore */
+        }
+        setIotOsmPoisPanelOpen(false);
     }, []);
 
     /**
@@ -497,6 +512,15 @@ export function useControlHandlers() {
         iotBikeSharePanelOpen, setIotBikeSharePanelOpen,
         iotBikeShareSelectedStationId, setIotBikeShareSelectedStationId,
         dismissIotBikeSharePanel,
+        iotOsmPoisAll,
+        setIotOsmPoisAll,
+        iotOsmPoisPanelOpen,
+        setIotOsmPoisPanelOpen,
+        iotOsmPoisCategory,
+        setIotOsmPoisCategory,
+        iotOsmPoisSelectedStationId,
+        setIotOsmPoisSelectedStationId,
+        dismissIotOsmPoisPanel,
         iotTransitLivePanelOpen, setIotTransitLivePanelOpen,
         iotTransitLiveSelectedVehicleToken, setIotTransitLiveSelectedVehicleToken,
         dismissIotTransitLivePanel,

@@ -7,6 +7,8 @@ import {
     enrichStationsMissingPm25,
 } from '../../../../services/iot/waqiAirQuality';
 import { fetchGothenburgBikeShareStations } from '../../../../services/iot/styrStallGbfs';
+import { getBakedOsmPois } from '../../../../services/iot/osmPoisBaked';
+import { IOT_OSM_POI_CATEGORY_ORDER, type IotOsmPoiStation } from '../../../../types/iotOsmPois';
 
 interface Props {
     closeMenu: () => void;
@@ -25,7 +27,15 @@ interface Props {
  * - Bike → `IotBikeSharePanel`
  * - Transit → `IotTransitLivePanel` (rendered from `SharedOverlayLayer`,
  *   mounted/state lives in `useControlHandlers`)
+ * - OSM → `IotOsmPoisPanel` (baked JSON from `export_osm_pois.py`)
  */
+function firstCategoryWithData(list: IotOsmPoiStation[]) {
+    for (const cat of IOT_OSM_POI_CATEGORY_ORDER) {
+        if (list.some((p) => p.category === cat)) return cat;
+    }
+    return IOT_OSM_POI_CATEGORY_ORDER[0];
+}
+
 const IotSubmenu: React.FC<Props> = ({ closeMenu }) => {
     const ctrl = useControl();
 
@@ -40,6 +50,10 @@ const IotSubmenu: React.FC<Props> = ({ closeMenu }) => {
     const bikeCount = bikeStations?.length ?? 0;
     const [bikeLoading, setBikeLoading] = useState(false);
     const [bikeError, setBikeError] = useState<string | null>(null);
+
+    const osmAll = ctrl.iotOsmPoisAll;
+    const osmCount = osmAll?.length ?? 0;
+    const [osmError, setOsmError] = useState<string | null>(null);
 
     const openAirPanel = useCallback(() => {
         if (!stations?.length) return;
@@ -88,6 +102,31 @@ const IotSubmenu: React.FC<Props> = ({ closeMenu }) => {
         } finally {
             setAirLoading(false);
         }
+    }, [closeMenu, ctrl]);
+
+    const openOsmPoisPanel = useCallback(() => {
+        setOsmError(null);
+        let list = ctrl.iotOsmPoisAll;
+        if (!list?.length) {
+            try {
+                list = getBakedOsmPois();
+            } catch (e: unknown) {
+                const msg = e instanceof Error ? e.message : String(e);
+                setOsmError(msg);
+                return;
+            }
+            if (!list.length) {
+                setOsmError('No POIs in osm_pois_gbg.json — run export_osm_pois.py in kit source/data/osm.');
+                return;
+            }
+            ctrl.setIotOsmPoisAll(list);
+        }
+        const cat = firstCategoryWithData(list);
+        ctrl.setIotOsmPoisCategory(cat);
+        const first = list.find((p) => p.category === cat) ?? list[0];
+        ctrl.setIotOsmPoisSelectedStationId(first.id);
+        ctrl.setIotOsmPoisPanelOpen(true);
+        closeMenu();
     }, [closeMenu, ctrl]);
 
     const onFetchBikeGbfs = useCallback(async () => {
@@ -162,6 +201,24 @@ const IotSubmenu: React.FC<Props> = ({ closeMenu }) => {
             {bikeError && (
                 <p className="controls-iot-err" style={{ fontSize: 12, color: '#f88', marginTop: 6 }} role="alert">
                     {bikeError}
+                </p>
+            )}
+
+            <h4 className="controls-subtitle" style={{ marginTop: 14 }}>OSM places (baked)</h4>
+            <p style={{ fontSize: 11, opacity: 0.75, margin: '4px 0 8px' }}>
+                Static extract from OpenStreetMap — re-run{' '}
+                <code style={{ fontSize: 10 }}>export_osm_pois.py</code> in{' '}
+                <code style={{ fontSize: 10 }}>kit-app-template-main/source/data/osm</code> to refresh.
+            </p>
+            <div className="controls-menu-buttons">
+                <button type="button" className="controls-menu-button" onClick={() => { openOsmPoisPanel(); }}>
+                    <div className="controls-button-icon">🗺️</div>
+                    <span>{osmCount > 0 ? 'Open places list' : 'Load places list'}</span>
+                </button>
+            </div>
+            {osmError && (
+                <p className="controls-iot-err" style={{ fontSize: 12, color: '#f88', marginTop: 6 }} role="alert">
+                    {osmError}
                 </p>
             )}
 

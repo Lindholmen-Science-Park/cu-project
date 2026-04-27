@@ -22,6 +22,7 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 - **Bird's-eye route overlay** (NavMesh path → RDP → per-frame projection → SVG polyline, corridor waypoint support) → `bird-eye-route.mdc`
 - **Bird-eye map controls** (drag-pan "grab the world", cinematic camera tilt while panels are open, endpoint icon swap, inert-backdrop rule, `birdEyePanFocusWorld` pan-to-target) → `bird-eye-map-controls.mdc`
 - **Live transit overlay** (Västtrafik Planera Resa v4 `/positions`, USD cubes, `transitLiveOverlayStatus` + dev vehicle list, `TRANSIT_LIVE_*` env; Kit: `younite.open_data_live_extension`) → `transit-live-overlay.mdc`
+- **OSM POI overlay (baked)** (`export_osm_pois.py`, `osm_pois_gbg.json`, dev IoT category toggle + `iotOsmPois*` markers; web uses shared `iotShared` list shell on mobile; complements live transit with static stops) → `osm-poi-overlay.mdc`
 - **Bird-eye pin anywhere** (focalLength zoom, click-anywhere pin with magnet snap inside NavMesh / OSM node outside, directions hand-off to RouteComposer for unified multi-leg planning, cached polyline replayed for Play/Pause) → `bird-eye-pin-anywhere.mdc`
 - **Seat navigation** (seat pipeline, auto-move, highlighting, layout variants, arrival celebration) → `seat-navigation.mdc`
 - **OSM city navigation** (Dijkstra shortest path, road network, offline data generation) → `osm-navigation.mdc`
@@ -88,4 +89,4 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 - **USD sublayers** (scene composition, file conventions, existing sublayers) → `sublayers.mdc`
 - **Tile management** (distance-based culling, three-zone warmup, Payload Orchestrator integration) → `tile-management.mdc`
 - **Cesium geolocation** (GeoCoordinateService, WGS84↔USD conversion, tileset alignment) → `cesium-geolocation.mdc`
-- **Open data live — WAQI & GBFS (air + bike)** (dev Kit `younite.open_data_live_extension`, USD markers, web panels with list → camera focus + selected-item details, AQI/temperature toggle, markers only while panel open) → `open-data-live-waqi-gbfs.mdc`
+- **Open data live — WAQI, GBFS & baked OSM POIs** (dev Kit `younite.open_data_live_extension`, USD markers, web panels with list → camera focus + selected-item details, shared `iotShared` mobile sheet for list panels, AQI/temperature toggle for air, category toggle for OSM, markers only while panel open) → `open-data-live-waqi-gbfs.mdc`
