@@ -23,6 +23,13 @@ class NavMeshRouteExtension(omni.ext.IExt):
         from .services.kit_services.bird_eye_route_projector import BirdEyeRouteProjector
         from .services.kit_services.bird_eye_pin_service import BirdEyePinService
         from .services.kit_services.route_composer import RouteComposer
+        from .services.kit_services.shortcut_router import (
+            ShortcutRouter,
+            set_shortcut_router,
+        )
+        from .services.kit_services.shortcut_traversal_service import (
+            ShortcutTraversalService,
+        )
 
         self._svc = NavMeshRouteService()
         self._bird_eye_route = BirdEyeRouteProjector()
@@ -49,6 +56,17 @@ class NavMeshRouteExtension(omni.ext.IExt):
             set_route_service(self._svc)
         except Exception:
             pass
+
+        # -- Shortcut routing (elevators + future shortcut types) --
+        # Lazy-loaded; no USD scan or config read happens until the
+        # first compose() call with ``enable_shortcuts=True``.
+        self._shortcut_router = ShortcutRouter()
+        set_shortcut_router(self._shortcut_router)
+        self._shortcut_traversal = ShortcutTraversalService(
+            get_router=lambda: self._shortcut_router,
+            get_route_service=lambda: self._svc,
+        )
+        self._shortcut_traversal.start()
 
         # Bird-eye pin service — listens for `younite.pick.result` with
         # intent `birdEyePin`, snaps to nearest waypoint/spawn magnet
@@ -128,6 +146,10 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 "navmeshRouteError",
                 "navmeshRouteReady",
                 "birdEyeRouteOverlay",
+                "shortcutTraversalBegin",
+                "shortcutTraversalComplete",
+                "shortcutTraversalError",
+                "shortcutsStatus",
             ])
 
             ed = carb.eventdispatcher.get_eventdispatcher()
@@ -1613,6 +1635,47 @@ class NavMeshRouteExtension(omni.ext.IExt):
 
             _observe("geoTeleport", _on_geo_teleport)
 
+            # ── Shortcut routing toggle (dev-only entry point) ──
+
+            def _on_shortcuts_toggle(evt):
+                try:
+                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    active = bool(payload.get("active", False))
+                    if self._shortcut_router is not None:
+                        if active:
+                            try:
+                                self._shortcut_router.reload()
+                            except Exception:
+                                pass
+                        self._shortcut_router.set_enabled(active)
+                        if active:
+                            try:
+                                groups = self._shortcut_router.get_groups()
+                                node_count = sum(len(g.nodes) for g in groups)
+                                print(
+                                    f"[navmesh_route] shortcuts ENABLED "
+                                    f"({len(groups)} groups, {node_count} nodes)"
+                                )
+                                for g in groups:
+                                    for n in g.nodes:
+                                        print(
+                                            f"[navmesh_route]   {g.group_id}/{n.node_id} "
+                                            f"@ ({n.pos[0]:.1f}, {n.pos[1]:.1f}, {n.pos[2]:.1f})"
+                                        )
+                            except Exception:
+                                pass
+                        else:
+                            print("[navmesh_route] shortcuts DISABLED")
+                    self._svc.set_shortcuts_active(active)
+                    from younite.messaging_core_extension.message_utils import (
+                        dispatch_to_events2 as _d2e,
+                    )
+                    _d2e("shortcutsStatus", {"active": active})
+                except Exception as e:
+                    print(f"[navmesh_route] shortcutsToggle failed: {e}")
+
+            _observe("shortcutsToggle", _on_shortcuts_toggle)
+
         except Exception as e:
             print(f"[navmesh_route] subscribe failed: {e}")
 
@@ -1635,6 +1698,19 @@ class NavMeshRouteExtension(omni.ext.IExt):
             set_route_service(None)
         except Exception:
             pass
+        try:
+            from .services.kit_services.shortcut_router import set_shortcut_router
+
+            set_shortcut_router(None)
+        except Exception:
+            pass
+        try:
+            if getattr(self, "_shortcut_traversal", None):
+                self._shortcut_traversal.stop()
+        except Exception:
+            pass
+        self._shortcut_traversal = None
+        self._shortcut_router = None
         try:
             from .services.kit_services.seat_lookup import reload as reload_seats
             reload_seats()

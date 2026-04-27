@@ -52,6 +52,7 @@ from .types import (
     NAVMESH_SEGMENT_SPEED,
     NAVMESH_TOLERANCE_CM,
     OSM_SEGMENT_SPEED,
+    SHORTCUT_SEGMENT_SPEED,
     ComposedLeg,
     ComposedRoute,
     Vec3,
@@ -74,6 +75,7 @@ class _ComposeContext:
     sound_area_costs: Optional[Dict[str, float]] = None
     via_points: Optional[List[Vec3]] = None
     enable_corridor_routing: bool = False
+    enable_shortcuts: bool = False
     apply_navmesh_validated_straighten: bool = True
     is_stale: Optional[Callable[[], bool]] = None
     debug_log: bool = False
@@ -210,6 +212,7 @@ class RouteComposer:
         sound_area_costs: Optional[Dict[str, float]] = None,
         via_points: Optional[Sequence[Sequence[float]]] = None,
         enable_corridor_routing: bool = False,
+        enable_shortcuts: bool = False,
         apply_navmesh_validated_straighten: bool = True,
         is_stale: Optional[Callable[[], bool]] = None,
         debug_log: bool = False,
@@ -261,6 +264,7 @@ class RouteComposer:
                 else None
             ),
             enable_corridor_routing=bool(enable_corridor_routing),
+            enable_shortcuts=bool(enable_shortcuts),
             apply_navmesh_validated_straighten=bool(apply_navmesh_validated_straighten),
             is_stale=is_stale,
             debug_log=bool(debug_log),
@@ -292,6 +296,20 @@ class RouteComposer:
         if ctx.stale():
             return None
 
+        if ctx.enable_shortcuts:
+            shortcut_route = self._try_shortcut_route(start, end, ctx)
+            if shortcut_route is not None:
+                print(
+                    "[shortcut_router] route accepted "
+                    f"(legs={len(shortcut_route.legs)}, "
+                    f"cm={shortcut_route.distance_cm:.0f})"
+                )
+                return shortcut_route
+            else:
+                print(
+                    "[shortcut_router] no shortcut beats direct walk for this route"
+                )
+
         if start_island and end_island:
             if start_island == end_island:
                 r = self._same_navmesh(start, end, start_island, ctx)
@@ -314,6 +332,130 @@ class RouteComposer:
                     f"nm_pts={len(r.navmesh_points)} osm_pts={len(r.osm_points)}"
                 )
         return r
+
+    # ────────────────────────────────────────────────────────────
+    # Shortcut pre-pass
+    # ────────────────────────────────────────────────────────────
+
+    def _try_shortcut_route(
+        self, start: Vec3, end: Vec3, ctx: _ComposeContext,
+    ) -> Optional[ComposedRoute]:
+        """Build a 3-leg ComposedRoute when a shortcut beats direct walking.
+
+        Layout:
+
+            * leg[0]: navmesh, start → entrance Xform
+            * leg[1]: shortcut, [entrance, exit] (2 points)
+            * leg[2]: navmesh, exit → end
+
+        The router answers ``None`` whenever shortcuts are disabled,
+        not configured, or no hop produces a lower Dijkstra cost than
+        the direct walk — in those cases compose() falls through to
+        the regular terrain-based handlers.
+        """
+        try:
+            from ..shortcut_router import get_shortcut_router
+        except Exception as exc:
+            print(f"[shortcut_router] import failed: {exc}")
+            return None
+        router = get_shortcut_router()
+        if router is None:
+            print("[shortcut_router] singleton not registered")
+            return None
+        if not router.is_enabled():
+            print("[shortcut_router] disabled — toggle 'Use shortcuts' first")
+            return None
+        try:
+            groups = router.get_groups()
+        except Exception as exc:
+            print(f"[shortcut_router] get_groups failed: {exc}")
+            return None
+        if not groups:
+            print("[shortcut_router] no groups loaded (check shortcuts.json + USD)")
+            return None
+
+        # Floor-change detection: compare start.y / end.y against the Y
+        # values of shortcut nodes. Same-floor → skip the pre-pass to
+        # avoid NavMesh-query lag. Cross-floor → run with
+        # ``prefer_shortcut=True`` so the elevator wins even when a
+        # direct walk via stairs is slightly shorter.
+        prefer_shortcut = False
+        try:
+            ys: List[float] = []
+            for g in groups:
+                for n in g.nodes:
+                    ys.append(float(n.pos[1]))
+            if len(ys) >= 2:
+                ys_sorted = sorted(set(round(y, 1) for y in ys))
+                min_gap = min(
+                    (ys_sorted[i + 1] - ys_sorted[i] for i in range(len(ys_sorted) - 1)),
+                    default=0.0,
+                )
+                if min_gap > 0.0:
+                    dy = abs(float(start[1]) - float(end[1]))
+                    if dy < min_gap * 0.5:
+                        return None
+                    prefer_shortcut = True
+        except Exception:
+            pass
+
+        def _walk_len(a: Vec3, b: Vec3) -> Optional[float]:
+            pts = self._navmesh_leg(a, b, ctx)
+            if pts is None or len(pts) < 2:
+                return None
+            total = 0.0
+            for i in range(1, len(pts)):
+                p, q = pts[i - 1], pts[i]
+                dx = p[0] - q[0]
+                dz = p[2] - q[2]
+                total += (dx * dx + dz * dz) ** 0.5
+            return total
+
+        try:
+            plan = router.find_best_plan(
+                start, end, _walk_len, prefer_shortcut=prefer_shortcut,
+            )
+        except Exception as exc:
+            print(f"[route_composer] shortcut router failed: {exc}")
+            return None
+        if plan is None:
+            return None
+
+        # Re-run the navmesh legs to obtain the actual polylines (the
+        # router only kept lengths). A single failed leg here means we
+        # picked an unwalkable corner — fall back to direct walking.
+        leg_in = self._navmesh_leg(start, plan.hop.from_node.pos, ctx)
+        if leg_in is None:
+            return None
+        leg_out = self._navmesh_leg(plan.hop.to_node.pos, end, ctx)
+        if leg_out is None:
+            return None
+
+        in_island = self._identify_island(plan.hop.from_node.pos)
+        out_island = self._identify_island(plan.hop.to_node.pos)
+
+        shortcut_leg = ComposedLeg(
+            kind="shortcut",
+            island=None,
+            points=[plan.hop.from_node.pos, plan.hop.to_node.pos],
+            shortcut_meta={
+                "groupId": plan.hop.group_id,
+                "type": plan.hop.type_,
+                "fromPrimPath": plan.hop.from_node.prim_path,
+                "toPrimPath": plan.hop.to_node.prim_path,
+                "fromNodeId": plan.hop.from_node.node_id,
+                "toNodeId": plan.hop.to_node.node_id,
+                "fromLabel": plan.hop.from_node.label,
+                "toLabel": plan.hop.to_node.label,
+                "traversalSeconds": plan.hop.traversal_seconds,
+            },
+        )
+        legs = [
+            ComposedLeg("navmesh", in_island, leg_in),
+            shortcut_leg,
+            ComposedLeg("navmesh", out_island, leg_out),
+        ]
+        return self._finalize(legs, in_island, out_island)
 
     # ────────────────────────────────────────────────────────────
     # Island identification
@@ -807,11 +949,12 @@ class RouteComposer:
                 # Drop the shared boundary vertex between legs.
                 polyline.extend(pts[1:])
             seg_count = max(0, len(pts) - 1)
-            speed = (
-                OSM_SEGMENT_SPEED
-                if leg.kind == "osm"
-                else NAVMESH_SEGMENT_SPEED
-            )
+            if leg.kind == "osm":
+                speed = OSM_SEGMENT_SPEED
+            elif leg.kind == "shortcut":
+                speed = SHORTCUT_SEGMENT_SPEED
+            else:
+                speed = NAVMESH_SEGMENT_SPEED
             speeds.extend([speed] * seg_count)
 
             # Per-segment class. NavMesh legs emit a flat ``"navmesh"``
@@ -823,6 +966,8 @@ class RouteComposer:
             leg_classes: List[str]
             if leg.kind == "navmesh":
                 leg_classes = ["navmesh"] * seg_count
+            elif leg.kind == "shortcut":
+                leg_classes = ["shortcut"] * seg_count
             else:
                 leg_classes = list(leg.edge_classes)[:seg_count]
                 if len(leg_classes) < seg_count:

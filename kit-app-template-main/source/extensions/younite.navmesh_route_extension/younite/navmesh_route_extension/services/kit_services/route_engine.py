@@ -115,6 +115,17 @@ class RouteConfig:
     # :mod:`feature_commands_service`.
     use_composer: bool = False
 
+    # When True the composer runs the shortcut pre-pass (Dijkstra over
+    # NavMesh + ``shortcuts.json`` graph) and may return a 3-leg route
+    # (walk-to-entrance → shortcut hop → walk-from-exit). The
+    # ``shortcut_traversal_service`` intercepts the resulting
+    # ``"shortcut"`` path-class transition and runs a fade+teleport on
+    # the player. Set per-route by ``NavMeshRouteService`` from the
+    # ``_shortcuts_active`` flag (only guided routes — seat_nav,
+    # exit_nav, poi_nav, quiet_zone_nav — opt in; player click/drag is
+    # always direct walking).
+    use_shortcuts: bool = False
+
     def __post_init__(self):
         if self.via_points is None:
             self.via_points = []
@@ -509,6 +520,7 @@ class RouteInstance:
                 sound_area_costs=snd_costs if snd_costs else None,
                 via_points=via_points,
                 enable_corridor_routing=bool(self._cfg.use_composer),
+                enable_shortcuts=bool(self._cfg.use_shortcuts),
                 speed_m_per_s=DEFAULT_WALK_SPEED_M_PER_S,
                 apply_navmesh_validated_straighten=apply_validated,
             )
@@ -523,6 +535,7 @@ class RouteInstance:
                 sound_area_costs=snd_costs if snd_costs else None,
                 via_points=via_points,
                 enable_corridor_routing=bool(self._cfg.use_composer),
+                enable_shortcuts=bool(self._cfg.use_shortcuts),
                 apply_navmesh_validated_straighten=apply_validated,
             )
             if composed is None or len(composed.polyline) < 2:
@@ -534,7 +547,7 @@ class RouteInstance:
         ]
         # Smooth only pure-NavMesh polylines; OSM legs must keep their
         # intersection vertices intact.
-        if points and not composed.has_osm and not via_points:
+        if points and not composed.has_osm and not composed.has_shortcut and not via_points:
             points = smooth_path_xz(points)
 
         if self._cfg.draw_path and points:

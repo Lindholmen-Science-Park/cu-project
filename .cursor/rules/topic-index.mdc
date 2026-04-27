@@ -27,6 +27,7 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 - **Seat navigation** (seat pipeline, auto-move, highlighting, layout variants, arrival celebration) → `seat-navigation.mdc`
 - **OSM city navigation** (Dijkstra over baked graph: roads + railway, `generate_roads` + Kit terrain bake, `tram`/`train` modes for transit) → `osm-navigation.mdc`
 - **Sound NavMesh areas** (fixed-size radial zones, raycasting, cost sliders) → `sound-areas.mdc`
+- **Navigation shortcuts** (elevators v1, dev-gated cross-floor hops with fade/teleport/resume, USD `nav_shortcuts_layer.usda` + `shortcuts.json`, `ShortcutRouter` Dijkstra, `ShortcutTraversalService`, type-agnostic schema for future bus stops/tunnels, single-hop only, known v1 limitations) → `shortcuts.mdc`
 
 ## Camera, Rendering & Visuals
 

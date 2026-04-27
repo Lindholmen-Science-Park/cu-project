@@ -19,6 +19,8 @@ const NavigationSubmenu: React.FC<Props> = ({ closeMenu }) => {
     const onRouteMeasureToggle = nav.handleRouteMeasureToggle;
     const pointClickCostsActive = nav.pointClickCostsActive;
     const onPointClickCostsToggle = nav.handlePointClickCostsToggle;
+    const shortcutsActive = nav.shortcutsActive;
+    const onShortcutsToggle = nav.handleShortcutsToggle;
     const onCalculateRoutesToExits = nav.handleCalculateRoutesToExits;
     const onOpenRestroomWidget = nav.handleOpenRestroomWidget;
     const onOpenQuietZoneWidget = nav.handleOpenQuietZoneWidget;
@@ -50,6 +52,11 @@ const NavigationSubmenu: React.FC<Props> = ({ closeMenu }) => {
                 {onPointClickCostsToggle != null && (
                     <button className={`controls-menu-button ${pointClickCostsActive ? 'active' : ''}`} onClick={() => onPointClickCostsToggle()}>
                         <div className="controls-button-icon">{pointClickCostsActive ? '🔀' : '➡️'}</div><span>{pointClickCostsActive ? 'Areas affect player movement ON' : 'Areas affect player movement OFF'}</span>
+                    </button>
+                )}
+                {onShortcutsToggle != null && (
+                    <button className={`controls-menu-button ${shortcutsActive ? 'active' : ''}`} onClick={() => onShortcutsToggle()}>
+                        <div className="controls-button-icon">{shortcutsActive ? '🛗' : '🚪'}</div><span>{shortcutsActive ? 'Use shortcuts ON' : 'Use shortcuts OFF'}</span>
                     </button>
                 )}
                 {onCalculateRoutesToExits != null && (

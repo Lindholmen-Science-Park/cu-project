@@ -10,6 +10,7 @@ import type { MapMarkerSheetData } from '../navigationHandlers/useMapMarkerPoiNa
 export interface EventStateSetters {
     appModeRef: React.MutableRefObject<AppMode>;
     setNavmeshActive: React.Dispatch<React.SetStateAction<boolean>>;
+    setShortcutsActive?: React.Dispatch<React.SetStateAction<boolean>>;
     setActiveSpotRouteId: React.Dispatch<React.SetStateAction<string | null>>;
     setMovingToSpotId: React.Dispatch<React.SetStateAction<string | null>>;
     setRouteMeasureByRouteId: React.Dispatch<React.SetStateAction<Record<string, RouteMeasure>>>;

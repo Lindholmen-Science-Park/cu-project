@@ -45,6 +45,7 @@ from .types import (
     NAVMESH_SEGMENT_SPEED,
     NAVMESH_TOLERANCE_CM,
     OSM_SEGMENT_SPEED,
+    SHORTCUT_SEGMENT_SPEED,
     ComposedLeg,
     ComposedRoute,
 )
@@ -58,6 +59,7 @@ __all__ = [
     "DEFAULT_ISLAND",
     "OSM_SEGMENT_SPEED",
     "NAVMESH_SEGMENT_SPEED",
+    "SHORTCUT_SEGMENT_SPEED",
     "DEFAULT_WALK_SPEED_M_PER_S",
     "compose_with_measure",
     "set_route_composer",
