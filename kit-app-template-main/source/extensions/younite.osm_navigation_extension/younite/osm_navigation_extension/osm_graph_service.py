@@ -1,22 +1,28 @@
-"""Graph-based shortest-path service over the OSM road network.
+"""Graph-based shortest-path service over a pre-baked OSM way graph.
 
-The service is **mode-aware**: every edge carries both a road class
-(``pedestrian`` / ``steps`` / ``residential`` / ``arterial`` / ``highway``)
-and an optional ``wheelchair`` access flag (``yes`` / ``no`` / ``limited``
-/ ``None``, native OSM tag). ``nearest_node`` and ``shortest_path``
-accept a ``mode`` argument that looks up per-class cost multipliers in
-``MODE_COSTS`` and per-access-flag multipliers in ``MODE_ACCESS_RULES``.
-A ``None`` in either table hard-excludes the edge.
+The service is **mode-aware**: every edge carries a routing **class** (road
+classes: ``pedestrian`` / ``steps`` / ``residential`` / ``arterial`` / ``highway``;
+rail classes: ``tram`` / ``light_rail`` / ``rail_heavy``) and an optional
+``wheelchair`` access flag (``yes`` / ``no`` / ``limited`` / ``None``).
+``nearest_node`` and ``shortest_path`` take a ``mode`` argument and use
+``MODE_COSTS`` / ``MODE_ACCESS_RULES``.  A ``None`` in either table
+hard-excludes the edge for that mode.
 
 Supported modes:
-    ``walking``    — default; soft-penalties prefer walkways but always
-                     return a route if one exists.
+    ``walking``    — default; soft-penalties prefer walkways; **rail
+                     edges are excluded.**
     ``wheelchair`` — walking + hard-exclude ``steps`` and ``access='no'``.
-    ``car``        — hard-exclude ``pedestrian`` / ``steps``.
+    ``car``        — carriageway edges only; **rail excluded.**
+    ``tram``       — only ``tram`` and ``light_rail`` ways (for Spårvagn
+                     and similar, from ``generate_roads`` railway import).
+    ``train``      — ``light_rail`` and ``rail_heavy``; ``tram``-only
+                     street trunks excluded.
 
-Legacy graphs without the class/access fields fall back to
-``class = "residential"`` and ``access = None`` so older
-``gothenburg_graph.json`` files keep working (with a single warning).
+Legacy graphs without rail classes: rail-only ways were introduced in
+``gothenburg_graph.json`` **schema v3** (``includes_railway: true``).
+Graphs with only the five road classes still load; rail classes never
+appear on their edges, so **tram** / **train** modes have empty
+valid-node sets.
 """
 
 import heapq
@@ -33,6 +39,8 @@ from typing import Iterable, Optional
 
 # Per-class cost multiplier applied to every edge's distance. ``None``
 # = hard-exclude that class entirely for the mode.
+# Railway edge classes (from ``generate_roads`` / gothenburg_graph.json):
+# ``tram``, ``light_rail``, ``rail_heavy`` — not routable for walking/car.
 MODE_COSTS: dict[str, dict[str, Optional[float]]] = {
     "walking": {
         "pedestrian":  1.0,
@@ -40,6 +48,9 @@ MODE_COSTS: dict[str, dict[str, Optional[float]]] = {
         "residential": 3.0,
         "arterial":    10.0,
         "highway":     100.0,
+        "tram":        None,
+        "light_rail":  None,
+        "rail_heavy":  None,
     },
     "wheelchair": {
         "pedestrian":  1.0,
@@ -47,6 +58,9 @@ MODE_COSTS: dict[str, dict[str, Optional[float]]] = {
         "residential": 3.0,
         "arterial":    10.0,
         "highway":     100.0,
+        "tram":        None,
+        "light_rail":  None,
+        "rail_heavy":  None,
     },
     "car": {
         "pedestrian":  None,  # cars never use walkways
@@ -54,6 +68,32 @@ MODE_COSTS: dict[str, dict[str, Optional[float]]] = {
         "residential": 1.5,
         "arterial":    1.0,
         "highway":     0.8,
+        "tram":        None,
+        "light_rail":  None,
+        "rail_heavy":  None,
+    },
+    # Spårvagn / light-rail vehicle routing on ``railway=tram`` and
+    # ``railway=light_rail`` ways only (see transit live overlay).
+    "tram": {
+        "pedestrian":  None,
+        "steps":       None,
+        "residential": None,
+        "arterial":    None,
+        "highway":     None,
+        "tram":        1.0,
+        "light_rail":  1.0,
+        "rail_heavy":  None,
+    },
+    # Mainline / subway / other heavy rail (optional future use).
+    "train": {
+        "pedestrian":  None,
+        "steps":       None,
+        "residential": None,
+        "arterial":    None,
+        "highway":     None,
+        "tram":        None,  # street trams are not inter-city rail
+        "light_rail":  1.0,
+        "rail_heavy":  1.0,
     },
 }
 
@@ -70,6 +110,12 @@ MODE_ACCESS_RULES: dict[str, dict[Optional[str], Optional[float]]] = {
         None: 1.0,      # no tag → neutral (most OSM ways are untagged)
     },
     "car": {
+        "yes": 1.0, "limited": 1.0, "no": 1.0, None: 1.0,
+    },
+    "tram": {
+        "yes": 1.0, "limited": 1.0, "no": 1.0, None: 1.0,
+    },
+    "train": {
         "yes": 1.0, "limited": 1.0, "no": 1.0, None: 1.0,
     },
 }

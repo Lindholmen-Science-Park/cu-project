@@ -24,7 +24,7 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 - **Live transit overlay** (Västtrafik Planera Resa v4 `/positions`, USD cubes, `transitLiveOverlayStatus` + dev vehicle list, `TRANSIT_LIVE_*` env; Kit: `younite.open_data_live_extension`) → `transit-live-overlay.mdc`
 - **Bird-eye pin anywhere** (focalLength zoom, click-anywhere pin with magnet snap inside NavMesh / OSM node outside, directions hand-off to RouteComposer for unified multi-leg planning, cached polyline replayed for Play/Pause) → `bird-eye-pin-anywhere.mdc`
 - **Seat navigation** (seat pipeline, auto-move, highlighting, layout variants, arrival celebration) → `seat-navigation.mdc`
-- **OSM city navigation** (Dijkstra shortest path, road network, offline data generation) → `osm-navigation.mdc`
+- **OSM city navigation** (Dijkstra over baked graph: roads + railway, `generate_roads` + Kit terrain bake, `tram`/`train` modes for transit) → `osm-navigation.mdc`
 - **Sound NavMesh areas** (fixed-size radial zones, raycasting, cost sliders) → `sound-areas.mdc`
 
 ## Camera, Rendering & Visuals

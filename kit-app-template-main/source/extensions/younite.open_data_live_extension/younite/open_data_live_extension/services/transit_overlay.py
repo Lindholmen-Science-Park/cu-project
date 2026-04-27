@@ -1,5 +1,5 @@
 """
-Live transit journey positions as USD cubes.
+Live transit journey positions as USD vehicles.
 
 **Default: Västtrafik Travel Planner v4** — ``GET /positions`` with a bbox around
 ``TRANSIT_LIVE_CENTER_*`` using OAuth2 client credentials
@@ -15,7 +15,7 @@ If the graph is missing or no node is found, fall back to ellipsoid height +
 ``TRANSIT_LIVE_VEHICLE_POST_Y_LIFT_CM`` / ``TRANSIT_LIVE_VEHICLE_CLEARANCE_CM`` and optional
 ``TRANSIT_LIVE_SNAP_TO_GROUND`` (PhysX + NavMesh; off by default when tiles lack colliders).
 
-**Motion:** Between polls, cubes **ease** along a polyline from the last pose to the new API
+**Motion:** Between polls, vehicles **ease** along a polyline from the last pose to the new API
 position (``TRANSIT_LIVE_MOVE_BLEND_SEC`` / ``TRANSIT_LIVE_MOVE_BLEND_MAX_JUMP_CM``). When
 ``TRANSIT_LIVE_OSM_ROUTE_BETWEEN_UPDATES`` is on (default), the polyline follows the **OSM road
 graph** (``gothenburg_graph.json`` via ``OsmGraphService``, ``car`` mode by default) so vehicles
@@ -54,21 +54,28 @@ _VASTTRAFIK_PLANERA_BASE_DEFAULT = "https://ext-api.vasttrafik.se/pr/v4"
 # ``_tick_vehicle_blends`` — yaw = atan2(dx, dz)).
 # Authored as a non-uniform scale on a unit cube under each vehicle prim.
 _BUS_SCALE_CM = (250.0, 300.0, 1000.0)   # 2.5 m wide × 3 m tall × 10 m long
-_TRAM_SCALE_CM = (250.0, 320.0, 2200.0)  # placeholder; trams not currently emitted
+_TRAM_SCALE_CM = (265.0, 335.0, 3300.0)  # 2.65 m wide × 3.35 m tall × 33 m long
 _BUS_COLOR = (0.2, 0.45, 1.0)            # blue
 _TRAM_COLOR = (0.15, 0.85, 0.35)         # green
 
-# Optional 3D model that replaces the cube body for buses (trams stay on the
-# cube — there is no tram asset yet). Resolved relative to the stage root layer
-# directory unless ``TRANSIT_LIVE_BUS_USD_PATH`` is set to an absolute path.
-# Setting that env to ``0`` / ``off`` / ``cube`` forces the cube fallback.
+# Optional 3D models that replace the cube body. Resolved relative to the stage
+# root layer directory unless the corresponding ``TRANSIT_LIVE_*_USD_PATH`` env
+# is set to an absolute path. Setting the env to ``0`` / ``off`` / ``cube``
+# forces cube fallback for that vehicle kind.
 _BUS_MODEL_RELATIVE_PATH = "Assets/Bus/bus_edited.usd"
+_TRAM_MODEL_RELATIVE_PATH = "Assets/Tram/tram.usd"
 # ``bus_edited.usd``'s local +X is forward; our overlay yaw convention is
 # +Z forward (yaw = atan2(dx, dz), see ``_bearing_to_yaw_deg`` and the layout
 # comment above). Apply this rotateY on the body Xform so the bus nose points
 # along the polyline tangent at slot yaw=0 without baking anything into the
 # asset on disk.
 _BUS_MODEL_YAW_BIAS_DEG = -90.0
+# ``Assets/Tram/tram.usd`` is authored lengthwise on local +Z, so no yaw bias.
+_TRAM_MODEL_YAW_BIAS_DEG = 0.0
+# Tram asset compensation (from measured world bbox of tram.usd:
+# ~3852 x 6395 x 22380 cm) to target ~265 x 335 x 3300 cm.
+# Applied on the tram body Xform only (bus stays asset-authored scale).
+_TRAM_MODEL_SCALE_COMP = (0.068785699, 0.052383697, 0.147449638)
 
 # Göteborg Spårvagn lines (1–13, no 12). Used as the default for
 # ``TRANSIT_LIVE_TRAM_ROUTE_IDS`` — explicit empty env (``=``) opts out, an
@@ -260,10 +267,11 @@ class TransitOverlayService:
         self._last_yaw: Dict[str, float] = {}
         self._osm_graph: Optional[Any] = None
         self._osm_graph_load_failed = False
-        # Spatial hash for OSM nodes (avoids scanning ~20k nodes per nearest lookup).
-        self._osm_node_bins: Optional[Dict[Tuple[int, int], List[Tuple[str, float, float, float]]]] = None
+        # Spatial hash for OSM nodes, **per routing mode** (car vs tram, etc. —
+        # each mode has a different valid-node set in ``OsmGraphService``).
+        self._osm_spatial_by_mode: Dict[str, Dict[Tuple[int, int], List[Tuple[str, float, float, float]]]] = {}
+        self._osm_spatial_key_by_mode: Dict[str, str] = {}
         self._osm_grid_cell_cm: float = 30_000.0
-        self._osm_spatial_key: str = ""
         self._last_vehicle_dev_list: List[Dict[str, Any]] = []
         # EMA of observed wall-clock interval between successive successful
         # _apply_vehicles() calls (monotonic seconds). Drives the per-tween
@@ -345,8 +353,8 @@ class TransitOverlayService:
         self._max_vehicles = max(1, min(200, self._max_vehicles))
 
     def _invalidate_osm_spatial_index(self) -> None:
-        self._osm_node_bins = None
-        self._osm_spatial_key = ""
+        self._osm_spatial_by_mode = {}
+        self._osm_spatial_key_by_mode = {}
 
     def _scene_focus_radius_sq_cm(self) -> Optional[float]:
         """Drop vehicles whose scene (x,z) is farther than this from the stadium anchor — ``None`` = off."""
@@ -499,35 +507,28 @@ class TransitOverlayService:
 
     def _transit_osm_route_mode(self) -> str:
         m = (os.environ.get("TRANSIT_LIVE_OSM_ROUTE_MODE") or "car").strip().lower()
-        if m not in ("walking", "wheelchair", "car"):
+        if m not in ("walking", "wheelchair", "car", "tram", "train"):
             return "car"
         return m
+
+    def _transit_osm_route_mode_for_vehicle(self, is_tram: bool) -> str:
+        """Buses/road vehicles use ``TRANSIT_LIVE_OSM_ROUTE_MODE`` (default
+        ``car``). Trams use ``TRANSIT_LIVE_OSM_ROUTE_MODE_TRAM`` (default
+        ``tram``) so Dijkstra runs on ``railway=tram`` / ``light_rail`` edges
+        in ``gothenburg_graph.json`` when that graph includes rail.
+        """
+        if not is_tram:
+            return self._transit_osm_route_mode()
+        raw = (os.environ.get("TRANSIT_LIVE_OSM_ROUTE_MODE_TRAM") or "tram").strip().lower()
+        if raw in ("walking", "wheelchair", "car", "tram", "train"):
+            return raw
+        return "tram"
 
     def _osm_route_max_per_poll(self) -> int:
         raw = os.environ.get("TRANSIT_LIVE_OSM_ROUTE_MAX_PER_POLL", "").strip()
         if raw:
             return max(0, int(raw))
         return 24
-
-    def _route_for_trams_enabled(self) -> bool:
-        """Whether trams should also use OSM road-graph routing.
-
-        Default: **off**. The current ``gothenburg_graph.json`` is built from
-        OSM *road* ways only — there are no ``railway=tram`` edges and no
-        ``tram`` mode in ``OsmGraphService.MODE_COSTS``. Routing trams as
-        ``car`` snaps them to the nearest road, which works on shared-lane
-        segments (Vasagatan, Drottningtorget, …) but produces visibly wrong
-        paths where tram tracks have a dedicated right-of-way (Vasaplatsen
-        central reservation, Heden, Bergsjön / Angered corridors). Off →
-        trams skip Dijkstra and fall through to the straight-line +
-        OSM-Y-snapped subdivision path, which is consistently slightly wrong
-        (corner-cutting between GPS samples) instead of occasionally very
-        wrong. Set ``TRANSIT_LIVE_OSM_ROUTE_FOR_TRAMS=1`` to opt back in once
-        the graph extractor learns about tram tracks (see Option C in the
-        topic doc's tram-routing notes).
-        """
-        raw = (os.environ.get("TRANSIT_LIVE_OSM_ROUTE_FOR_TRAMS") or "0").strip().lower()
-        return raw not in ("0", "false", "no", "off", "")
 
     def _osm_main_component_only(self) -> bool:
         raw = (os.environ.get("TRANSIT_LIVE_OSM_MAIN_COMPONENT_ONLY") or "1").strip().lower()
@@ -562,18 +563,24 @@ class TransitOverlayService:
             print(f"[transit_live] OSM graph unavailable ({e}) — straight blends")
             return False
 
-    def _build_osm_spatial_index(self) -> None:
-        """Bucket OSM nodes for O(1)-ish nearest lookup (full scan was dominating poll time)."""
+    def _build_osm_spatial_index(self, mode: Optional[str] = None) -> None:
+        """Bucket OSM nodes for O(1)-ish nearest lookup (full scan was dominating poll time).
+
+        *mode* defaults to ``TRANSIT_LIVE_OSM_ROUTE_MODE`` (buses). Tram routing
+        passes ``mode="tram"`` so we hash **tram-graph** nodes, not car-only.
+        """
         if not self._osm_graph or not getattr(self._osm_graph, "is_loaded", False):
             return
+        if mode is None:
+            mode = self._transit_osm_route_mode()
         g = self._osm_graph
-        mode = self._transit_osm_route_mode()
         valid = getattr(g, "_valid_nodes_by_mode", {}).get(mode) or set()
         nodes: Dict[str, Any] = getattr(g, "_nodes", {}) or {}
-        if not valid or not nodes:
-            self._osm_node_bins = {}
-            self._osm_spatial_key = f"{mode}|empty"
-            return
+        try:
+            cell = float(os.environ.get("TRANSIT_LIVE_OSM_GRID_CELL_CM", "").strip() or "30000")
+        except (TypeError, ValueError):
+            cell = 30_000.0
+        self._osm_grid_cell_cm = max(8000.0, min(cell, 120_000.0))
         main_comp: Optional[int] = None
         comps: Optional[Dict[str, int]] = None
         if self._osm_main_component_only():
@@ -583,12 +590,13 @@ class TransitOverlayService:
                 main_comp = None
             if main_comp is not None:
                 comps = getattr(g, "_components_by_mode", {}).get(mode)
-        try:
-            cell = float(os.environ.get("TRANSIT_LIVE_OSM_GRID_CELL_CM", "").strip() or "30000")
-        except (TypeError, ValueError):
-            cell = 30_000.0
-        self._osm_grid_cell_cm = max(8000.0, min(cell, 120_000.0))
         key = f"{mode}|{main_comp}|{self._osm_grid_cell_cm}"
+        if self._osm_spatial_key_by_mode.get(mode) == key and mode in self._osm_spatial_by_mode:
+            return
+        if not valid or not nodes:
+            self._osm_spatial_by_mode[mode] = {}
+            self._osm_spatial_key_by_mode[mode] = key
+            return
         bins: Dict[Tuple[int, int], List[Tuple[str, float, float, float]]] = {}
         for nid in valid:
             if comps is not None and main_comp is not None:
@@ -601,8 +609,8 @@ class TransitOverlayService:
             ix = int(gx // self._osm_grid_cell_cm)
             iz = int(gz // self._osm_grid_cell_cm)
             bins.setdefault((ix, iz), []).append((str(nid), gx, gy, gz))
-        self._osm_node_bins = bins
-        self._osm_spatial_key = key
+        self._osm_spatial_by_mode[mode] = bins
+        self._osm_spatial_key_by_mode[mode] = key
 
     def _osm_nearest_node_id_fast(
         self,
@@ -613,9 +621,10 @@ class TransitOverlayService:
         main_comp: Optional[int],
     ) -> Optional[str]:
         want = f"{mode}|{main_comp}|{self._osm_grid_cell_cm}"
-        if self._osm_node_bins is None or self._osm_spatial_key != want:
-            self._build_osm_spatial_index()
-        if not self._osm_node_bins:
+        if self._osm_spatial_key_by_mode.get(mode) != want:
+            self._build_osm_spatial_index(mode)
+        bins = self._osm_spatial_by_mode.get(mode) or {}
+        if not bins:
             if main_comp is not None:
                 return graph.nearest_node(gx, gz, mode=mode, component=main_comp)
             return graph.nearest_node(gx, gz, mode=mode)
@@ -625,7 +634,7 @@ class TransitOverlayService:
         best_d2 = float("inf")
         for dix in (-1, 0, 1):
             for diz in (-1, 0, 1):
-                for row in self._osm_node_bins.get((ix + dix, iz + diz), ()):
+                for row in bins.get((ix + dix, iz + diz), ()):
                     nid, nx, _ny, nz = row
                     dd = (nx - gx) ** 2 + (nz - gz) ** 2
                     if dd < best_d2:
@@ -1125,26 +1134,28 @@ class TransitOverlayService:
         handles["translate_op"].Set(Gf.Vec3d(*xyz))
         handles["rotate_op"].Set(yaw)
 
-    def _resolve_bus_asset_path(self, stage) -> Optional[str]:
-        """Resolve the bus model USD path (env override → stage-relative).
+    def _resolve_model_asset_path(
+        self, stage, env_var_name: str, default_relative_path: str
+    ) -> Optional[str]:
+        """Resolve a vehicle model USD path (env override → stage-relative).
 
         Order of resolution:
 
-        1. ``TRANSIT_LIVE_BUS_USD_PATH`` env. Empty / unset → step 2.
+        1. ``env_var_name`` env. Empty / unset → step 2.
            Values ``0`` / ``off`` / ``false`` / ``none`` / ``cube`` → ``None``
-           (forces the cube fallback for both buses and trams).
+           (forces cube fallback).
            Absolute paths used as-is; relative paths joined to the stage root
            layer dir (and one level up).
-        2. ``_BUS_MODEL_RELATIVE_PATH`` joined against the stage root layer dir
+        2. ``default_relative_path`` joined against the stage root layer dir
            and one level up — same resolution scheme as the maintenance-bot
            extension (``MODEL_RELATIVE_PATH``), so a checked-in stage in
-           ``source/data`` finds ``Assets/Bus/bus_edited.usd`` automatically.
+           ``source/data`` finds checked-in assets automatically.
 
         Never returns an absolute path embedded in the source tree — the
         resolved string is whatever ``os.path.join`` produces from the live
         stage, satisfying ``project-base.mdc``'s "no absolute paths" rule.
         """
-        raw = (os.environ.get("TRANSIT_LIVE_BUS_USD_PATH") or "").strip()
+        raw = (os.environ.get(env_var_name) or "").strip()
         if raw.lower() in {"0", "off", "false", "none", "cube"}:
             return None
         candidates: List[str] = []
@@ -1163,10 +1174,10 @@ class TransitOverlayService:
                 candidates.append(os.path.normpath(os.path.join(scene_dir, "..", raw)))
         if scene_dir:
             candidates.append(
-                os.path.normpath(os.path.join(scene_dir, _BUS_MODEL_RELATIVE_PATH))
+                os.path.normpath(os.path.join(scene_dir, default_relative_path))
             )
             candidates.append(
-                os.path.normpath(os.path.join(scene_dir, "..", _BUS_MODEL_RELATIVE_PATH))
+                os.path.normpath(os.path.join(scene_dir, "..", default_relative_path))
             )
         for c in candidates:
             try:
@@ -1175,6 +1186,22 @@ class TransitOverlayService:
             except Exception:
                 continue
         return None
+
+    def _resolve_bus_asset_path(self, stage) -> Optional[str]:
+        """Resolve bus model USD path from env override or default location."""
+        return self._resolve_model_asset_path(
+            stage=stage,
+            env_var_name="TRANSIT_LIVE_BUS_USD_PATH",
+            default_relative_path=_BUS_MODEL_RELATIVE_PATH,
+        )
+
+    def _resolve_tram_asset_path(self, stage) -> Optional[str]:
+        """Resolve tram model USD path from env override or default location."""
+        return self._resolve_model_asset_path(
+            stage=stage,
+            env_var_name="TRANSIT_LIVE_TRAM_USD_PATH",
+            default_relative_path=_TRAM_MODEL_RELATIVE_PATH,
+        )
 
     def _acquire_slot_for_new_vehicle(
         self,
@@ -1259,15 +1286,14 @@ class TransitOverlayService:
         evaluated right-to-left (scale → rotate → translate in local space).
         Two body shapes are supported, chosen at spawn time:
 
-        * **Model body** (buses only, when ``_resolve_bus_asset_path`` finds an
+        * **Model body** (when the bus/tram asset path resolves):
           asset): ``<prim>/body`` is an ``Xform`` with ``rotateY =
-          _BUS_MODEL_YAW_BIAS_DEG`` and a reference to the bus USD's
-          ``defaultPrim``. Slot-level scale stays at ``(1,1,1)`` because the
-          asset is already self-scaled (mesh points in m × parent scale 100 →
-          cm). The body Xform's rotateY is *constant* — yaw animation still
-          happens on the slot's ``rotate_op``, the bias just reorients the
-          asset's local +X-forward to our +Z-forward convention.
-        * **Cube body** (trams, or when no asset is available): unit
+          ``*_MODEL_YAW_BIAS_DEG`` and a reference to the model USD's
+          ``defaultPrim``. Slot-level scale stays at ``(1,1,1)`` (model-scale
+          compensation, if needed, is authored on the body Xform). The body
+          Xform's rotateY is *constant* — yaw animation still happens on the
+          slot's ``rotate_op``.
+        * **Cube body** (fallback when no asset is available): unit
           ``UsdGeom.Cube`` driven by the slot's non-uniform scale op so each
           axis is in cm directly (1 unit = 1 cm), with ``displayColor`` for
           the bus / tram tint.
@@ -1285,7 +1311,13 @@ class TransitOverlayService:
         translate_op.Set(Gf.Vec3d(x, y, z))
         rotate_op.Set(yaw)
 
-        asset_path = None if is_tram else self._resolve_bus_asset_path(stage)
+        asset_path = (
+            self._resolve_tram_asset_path(stage)
+            if is_tram
+            else self._resolve_bus_asset_path(stage)
+        )
+        model_yaw_bias = _TRAM_MODEL_YAW_BIAS_DEG if is_tram else _BUS_MODEL_YAW_BIAS_DEG
+        model_kind = "tram" if is_tram else "bus"
         body_path = f"{prim_path}/body"
 
         if asset_path:
@@ -1294,8 +1326,12 @@ class TransitOverlayService:
             body_xf = UsdGeom.Xformable(body_xform)
             body_xf.ClearXformOpOrder()
             body_xf.AddRotateYOp(precision=UsdGeom.XformOp.PrecisionDouble).Set(
-                _BUS_MODEL_YAW_BIAS_DEG
+                model_yaw_bias
             )
+            if is_tram:
+                body_xf.AddScaleOp(precision=UsdGeom.XformOp.PrecisionFloat).Set(
+                    Gf.Vec3f(*_TRAM_MODEL_SCALE_COMP)
+                )
             try:
                 body_xform.GetPrim().GetReferences().AddReference(
                     Sdf.Reference(assetPath=asset_path)
@@ -1304,7 +1340,7 @@ class TransitOverlayService:
                 # If the reference fails to compose for any reason, fall back
                 # to the cube so the slot still renders something.
                 print(
-                    f"[transit_live] bus asset reference failed ({exc!r}); "
+                    f"[transit_live] {model_kind} asset reference failed ({exc!r}); "
                     "falling back to cube body."
                 )
                 stage.RemovePrim(body_path)
@@ -1707,19 +1743,10 @@ class TransitOverlayService:
         if self._transit_osm_routing_enabled() and blend_queue and self._ensure_osm_graph():
             graph = self._osm_graph
         ox, oy, oz = (0.0, 0.0, 0.0)
-        main_comp: Optional[int] = None
-        mode = self._transit_osm_route_mode()
         if graph is not None:
             ox, _oy, oz = self._get_osm_roads_offset(stage)
-            if self._osm_main_component_only():
-                try:
-                    main_comp = graph.main_component_id(mode)
-                except Exception:
-                    main_comp = None
         budget = self._osm_route_max_per_poll() if graph is not None else 0
-        # Tram opt-out: see ``_route_for_trams_enabled`` for why we don't
-        # Dijkstra trams over the road graph by default.
-        route_trams = self._route_for_trams_enabled()
+        use_main_comp = self._osm_main_component_only()
         blend_queue.sort(key=lambda row: -row[3])
 
         for vid, t, cur4, _jq in blend_queue:
@@ -1727,33 +1754,30 @@ class TransitOverlayService:
             tx, ty, tz = t["xyz"]
             yaw = float(t["yaw"])
             is_tram = bool(t.get("is_tram"))
+            mode_veh = self._transit_osm_route_mode_for_vehicle(is_tram)
+            main_comp: Optional[int] = None
+            if graph is not None and use_main_comp:
+                try:
+                    main_comp = graph.main_component_id(mode_veh)
+                except Exception:
+                    main_comp = None
             p0w = (cx, cy, cz)
             p1w = (tx, ty, tz)
             poly: List[Tuple[float, float, float]] = [p0w, p1w]
             cum = _polyline_cumulative_len(poly)
             routed = False
-            # Trams are excluded from car-graph routing unless the user opted
-            # back in — on dedicated-track segments the road graph would snap
-            # them onto a parallel street and animate them along it.
-            if (
-                graph is not None
-                and budget > 0
-                and (not is_tram or route_trams)
-            ):
+            if graph is not None and budget > 0:
                 alt = self._try_build_osm_polyline_world(
-                    graph, ox, oz, mode, p0w, p1w, main_comp
+                    graph, ox, oz, mode_veh, p0w, p1w, main_comp
                 )
                 if alt:
                     poly, cum = alt
                     budget -= 1
                     routed = True
-            # Fallback: routing not done (disabled, budget gone, vehicle
-            # opted out, or pathfinding failed) but the graph might still
-            # be loaded — subdivide the straight line and pin Y to the road
-            # surface so the vehicle follows hills instead of cutting
-            # through them. For trams this is also the *primary* path:
-            # we don't follow tram tracks but we still hug terrain Y, so
-            # the only error is the corner-cut between GPS samples.
+            # Fallback: routing not done (disabled, budget gone, or
+            # pathfinding failed) — subdivide the straight line and pin Y
+            # to OSM terrain. Still the escape hatch for trams when the
+            # track graph is disconnected or the graph is road-only.
             if not routed:
                 sub = self._subdivide_straight_with_osm_y(stage, p0w, p1w)
                 if sub:

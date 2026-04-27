@@ -1,10 +1,23 @@
 """
-One-shot script: fetch Gothenburg road network from OSM and produce:
-  1. gothenburg_roads.usda  — visual BasisCurves (colour-coded by road type)
+One-shot script: fetch Gothenburg road + railway network from OSM and produce:
+  1. gothenburg_roads.usda  — visual BasisCurves (colour-coded by road / rail type)
   2. gothenburg_graph.json  — pathfinding graph (nodes + bidirectional adjacency)
 
+Highway ways: ``highway=*`` (motorway … cycleway) as before.
+
+Railway ways: ``railway=tram|light_rail|rail|subway|…`` in the same-radius
+Overpass query (union). Edge ``class`` in the graph JSON is ``tram``,
+``light_rail``, or ``rail_heavy`` — consumed by ``OsmGraphService.MODE_COSTS``
+modes ``tram`` / ``train`` / ``car`` / etc.
+
+Ferries are not fetched (separate data model). Delete ``osm_cache.json`` and
+re-run, or use ``--force`` / ``set OSM_FORCE_REFETCH=1`` to refetch after
+ changing filters.
+
 Coordinate conversion uses the Cesium georeference (ecefToUsdTransform) from
-main_scene.usda so that roads align with the Cesium terrain tiles.
+main_scene.usda so that features align with the Cesium terrain tiles. **Y is
+ellipsoid height here** — run ``bake_roads.bat`` (Kit ``bake_terrain_roads.py``)
+for terrain-following Y in ``gothenburg_graph.json`` / ``gothenburg_roads.usda``.
 
 Requires: pxr (OpenUSD)
 """
@@ -39,6 +52,12 @@ HIGHWAY_FILTER = (
     "footway|pedestrian|path|cycleway|steps"
 )
 
+# ``railway=*`` values to pull from Overpass (excludes disused / abandoned —
+# not useful for live routing; add there if you need disused for visuals).
+RAILWAY_FILTER = (
+    "tram|light_rail|rail|subway|narrow_gauge|preserved|monorail|construction"
+)
+
 ROAD_STYLES = {
     "motorway":    {"color": (0.90, 0.15, 0.15), "width": 1400, "y_offset": 0},
     "trunk":       {"color": (0.95, 0.45, 0.10), "width": 1000, "y_offset": 20},
@@ -48,10 +67,17 @@ ROAD_STYLES = {
     "residential": {"color": (0.72, 0.72, 0.72), "width": 400,  "y_offset": 100},
     "pedestrian":  {"color": (0.85, 0.65, 0.90), "width": 250,  "y_offset": 120},
     "steps":       {"color": (0.60, 0.40, 0.25), "width": 150,  "y_offset": 130},
+    # Railway (distinct palette; narrow widths read as "tracks" at city scale)
+    "rail_tram":       {"color": (0.95, 0.75, 0.10), "width": 120,  "y_offset": 5},
+    "rail_light_rail": {"color": (0.20, 0.90, 0.85), "width": 130,  "y_offset": 5},
+    "rail_subway":     {"color": (0.55, 0.20, 0.85), "width": 200,  "y_offset": 0},
+    "rail_main":       {"color": (0.45, 0.35, 0.28), "width": 220,  "y_offset": 0},
 }
 
 # Coarser class used for mode-aware routing (see osm_graph_service.MODE_COSTS).
-# Every visual category above maps to exactly one class.
+# Every *visual* category below maps to exactly one routing class string
+# stored on each graph edge: road-style five-way + ``tram`` / ``light_rail`` /
+# ``rail_heavy``.
 CLASS_OF_CATEGORY = {
     "motorway":    "highway",
     "trunk":       "highway",
@@ -61,6 +87,22 @@ CLASS_OF_CATEGORY = {
     "residential": "residential",
     "pedestrian":  "pedestrian",
     "steps":       "steps",
+    "rail_tram":       "tram",
+    "rail_light_rail": "light_rail",
+    "rail_subway":     "rail_heavy",
+    "rail_main":       "rail_heavy",
+}
+
+# Map OSM ``railway=*`` value → visual key in ROAD_STYLES
+RAILWAY_VALUE_TO_VISUAL: dict[str, str] = {
+    "tram":         "rail_tram",
+    "light_rail":   "rail_light_rail",
+    "subway":       "rail_subway",
+    "rail":         "rail_main",
+    "narrow_gauge": "rail_main",
+    "preserved":    "rail_main",
+    "monorail":     "rail_main",
+    "construction": "rail_main",
 }
 
 # OSM wheelchair=* values we recognise. Anything else → None.
@@ -117,7 +159,7 @@ def latlon_to_scene(lat, lon):
     return usd[0], usd[1], usd[2]
 
 
-def categorise(tag):
+def categorise_highway(tag: str) -> str:
     if tag in ("motorway",):
         return "motorway"
     if tag in ("trunk",):
@@ -137,8 +179,20 @@ def categorise(tag):
     return "residential"
 
 
-def class_of(category):
-    """Map a visual road category → routing class (5-way)."""
+def categorise(tags: dict) -> str:
+    """Return a visual / bucket key (``ROAD_STYLES``) for a way's tag dict."""
+    rw = tags.get("railway")
+    if rw is not None and str(rw).strip():
+        k = str(rw).strip().lower()
+        return RAILWAY_VALUE_TO_VISUAL.get(k, "rail_main")
+    h = tags.get("highway", "residential")
+    if h is None:
+        h = "residential"
+    return categorise_highway(str(h).strip() or "residential")
+
+
+def class_of(category: str) -> str:
+    """Map a visual category → routing class (``OsmGraphService`` edge class)."""
     return CLASS_OF_CATEGORY.get(category, "residential")
 
 
@@ -157,18 +211,26 @@ def wheelchair_access(tags):
 CACHE_FILE = os.path.join(os.path.dirname(__file__), "osm_cache.json")
 
 
-def fetch():
-    if os.path.exists(CACHE_FILE):
+def fetch(force: bool = False) -> dict:
+    force = force or os.environ.get("OSM_FORCE_REFETCH", "").strip() in (
+        "1", "true", "yes", "y",
+    )
+    if os.path.exists(CACHE_FILE) and not force:
         print(f"Using cached OSM data from {CACHE_FILE}")
         with open(CACHE_FILE, "r", encoding="utf-8") as f:
             data = json.load(f)
         print(f"  {len(data['elements'])} elements from cache")
         return data
+    if force and os.path.exists(CACHE_FILE):
+        print("OSM_FORCE_REFETCH=1 (or --force) — refetching, ignoring cache")
 
+    # Union: carriageways + heavy / light / tram rail (ferries omitted).
     query = (
         f"[out:json][timeout:90];"
-        f'way["highway"~"^({HIGHWAY_FILTER})$"]'
-        f"(around:{RADIUS_M},{LAT_REF},{LON_REF});"
+        f"("
+        f'way["highway"~"^({HIGHWAY_FILTER})$"](around:{RADIUS_M},{LAT_REF},{LON_REF});'
+        f'way["railway"~"^({RAILWAY_FILTER})$"](around:{RADIUS_M},{LAT_REF},{LON_REF});'
+        f");"
         f"(._;>;);out body;"
     )
     print("Fetching from Overpass API …")
@@ -212,7 +274,7 @@ def build_outputs(osm_data):
 
     for way in ways:
         tags = way.get("tags", {})
-        cat = categorise(tags.get("highway", "residential"))
+        cat = categorise(tags)
         cls = class_of(cat)
         access = wheelchair_access(tags)
         road_coords = []
@@ -297,8 +359,13 @@ def build_outputs(osm_data):
             "lon_ref": LON_REF,
             "radius_m": RADIUS_M,
             "coord_system": "Cesium ecefToUsdTransform (world-space USD coords)",
-            "schema_version": 2,
-            "adjacency_tuple": "[neighbour_id, dist_cm, class, wheelchair_access_or_null]",
+            "schema_version": 3,
+            "includes_railway": True,
+            "adjacency_tuple": (
+                "[neighbour_id, dist_cm, class, wheelchair_access_or_null] "
+                "— class is road (pedestrian|steps|residential|arterial|highway) "
+                "or rail (tram|light_rail|rail_heavy)"
+            ),
         },
         "nodes": serialisable_nodes,
         "adjacency": serialisable_adj,
@@ -313,13 +380,23 @@ def build_outputs(osm_data):
 # ---------------------------------------------------------------------------
 
 if __name__ == "__main__":
+    import argparse
+
+    ap = argparse.ArgumentParser(description="Fetch OSM roads + railway, emit USDA + graph JSON")
+    ap.add_argument(
+        "--force",
+        action="store_true",
+        help="Ignore osm_cache.json and refetch from Overpass (same as OSM_FORCE_REFETCH=1)",
+    )
+    args = ap.parse_args()
+
     out_dir = os.path.dirname(os.path.abspath(__file__))
 
     print(f"Reading Cesium georeference from {MAIN_SCENE} …")
     _ecef_to_usd_matrix = _read_cesium_transform()
     print("  Transform matrix loaded")
 
-    data = fetch()
+    data = fetch(force=args.force)
     usda_text, graph_data = build_outputs(data)
 
     usda_path = os.path.join(out_dir, "gothenburg_roads.usda")
@@ -331,3 +408,8 @@ if __name__ == "__main__":
     with open(graph_path, "w", encoding="utf-8") as f:
         json.dump(graph_data, f)
     print(f"Saved: {graph_path}")
+    print(
+        "Note: Y is ellipsoid/Cesium height only — curves do NOT hug terrain yet.\n"
+        "      From kit-app-template-main root, run:  source\\data\\osm\\bake_roads.bat\n"
+        "      (Kit + PhysX raycast bake). Run repo.bat from that root so --exec paths resolve."
+    )

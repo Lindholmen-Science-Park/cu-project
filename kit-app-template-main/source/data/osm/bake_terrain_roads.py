@@ -1,19 +1,25 @@
 #!/usr/bin/env python3
 """
-Bake terrain-following road mesh: regenerate gothenburg_roads.usda with Y values
-from PhysX raycasts against the loaded terrain.
+Bake terrain-following OSM curves: regenerate ``gothenburg_roads.usda`` and
+``gothenburg_graph.json`` with Y from PhysX raycasts against terrain meshes.
+Processes every way in ``osm_cache.json`` (highways + railway from the current
+``generate_roads`` Overpass union).
 
-Run inside Kit via --exec (from kit-app-template-main/):
-    repo.bat launch younite.usd_composer.kit -- --no-window --exec "source/data/osm/bake_terrain_roads.py"
+**Preferred run** (correct cwd + build): ``source\\data\\osm\\bake_roads.bat``
+from repo root ``kit-app-template-main`` — the batch file ``pushd``s to root,
+runs ``repo.bat build``, then launches Kit with ``--exec`` to this script.
+
+Manual ``repo.bat launch`` with ``--exec`` must use **cwd = kit-app-template-main**
+(see ``bake_roads.bat`` for the full Kit flags and exec path).
 
 Flow:
-  1. Open main_scene.usda
-  2. Apply PhysicsCollisionAPI to all terrain mesh prims (session layer, temporary)
-  3. Wait for physics readiness
-  4. Read Cesium transform, load OSM cache, convert coords
-  5. Subdivide long segments, raycast each point for terrain Y
-  6. Write gothenburg_roads.usda + gothenburg_graph.json
-  7. Shut down Kit
+  1. Open main scene (``YOUNITE_SCENE_NAME`` or ``main_scene.usda``)
+  2. Apply PhysicsCollisionAPI to terrain mesh prims (session layer, temporary)
+  3. Disable non-terrain colliders so raycasts hit ground only
+  4. Start physics, wait for scene queries
+  5. Read Cesium transform, load ``osm_cache.json``, convert node coords
+  6. Raycast each node (multi-pass), spike filter, subdivide segments, write USDA + graph JSON
+  7. ``post_quit()`` — Kit exits when done
 """
 
 import asyncio
@@ -173,7 +179,7 @@ async def _disable_non_terrain_colliders(stage, app):
 # ---------------------------------------------------------------------------
 
 _sqi = None
-_raycast_stats = {"hits": 0, "multi": 0, "lowest_chosen": 0, "debug_logged": 0}
+_raycast_stats = {"hits": 0, "multi": 0, "lowest_chosen": 0}
 
 def _get_sqi():
     global _sqi
@@ -186,10 +192,6 @@ def _get_sqi():
 def _extract_terrain_y(hit) -> float | None:
     """Extract Y from a single hit dict if the prim path contains 'Terrain'."""
     prim_path = str(hit.get("rigidBody", "") or hit.get("collision", "") or "")
-    if _raycast_stats["debug_logged"] < 15:
-        pos = hit.get("position", "?")
-        _log(f"  DEBUG hit prim='{prim_path}' pos={pos}")
-        _raycast_stats["debug_logged"] += 1
     if "Terrain" not in prim_path:
         return None
     pos = hit.get("position")
@@ -496,7 +498,7 @@ async def _bake():
 
     for way in ways:
         tags = way.get("tags", {})
-        cat = categorise(tags.get("highway", "residential"))
+        cat = categorise(tags)
         cls = class_of(cat)
         access = wheelchair_access(tags)
         resolved_ids = []
@@ -629,7 +631,8 @@ async def _bake():
             "radius_m": 3000,
             "coord_system": "Cesium ecefToUsdTransform (world-space USD coords)",
             "terrain_baked": True,
-            "schema_version": 2,
+            "schema_version": 3,
+            "includes_railway": True,
             "adjacency_tuple": "[neighbour_id, dist_cm, class, wheelchair_access_or_null]",
         },
         "nodes": graph_nodes,
