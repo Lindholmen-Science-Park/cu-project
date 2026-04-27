@@ -70,6 +70,25 @@ _BUS_MODEL_RELATIVE_PATH = "Assets/Bus/bus_edited.usd"
 # asset on disk.
 _BUS_MODEL_YAW_BIAS_DEG = -90.0
 
+# Göteborg Spårvagn lines (1–13, no 12). Used as the default for
+# ``TRANSIT_LIVE_TRAM_ROUTE_IDS`` — explicit empty env (``=``) opts out, an
+# explicit list overrides. Transport-mode-based classification (when the feed
+# carries it) still wins over this list.
+_DEFAULT_TRAM_ROUTE_IDS_GOTHENBURG = frozenset(
+    {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "13"}
+)
+# Substrings searched (case-insensitive) in any ``line.transportMode`` /
+# ``line.productCategory`` style hint Västtrafik returns on ``/positions``
+# rows. Covers English + Swedish + GTFS-style spellings.
+_TRAM_TRANSPORT_MODE_HINTS = (
+    "tram",
+    "spårvagn",
+    "sparvagn",
+    "light_rail",
+    "lightrail",
+    "streetcar",
+)
+
 
 def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     r = 6371.0
@@ -214,10 +233,16 @@ class TransitOverlayService:
             f"[transit_live] geo filter: center_latlon=({self._center_latlon[0]:.5f}, "
             f"{self._center_latlon[1]:.5f}) radius_km={self._radius_km}"
         )
-        raw_tram = os.environ.get("TRANSIT_LIVE_TRAM_ROUTE_IDS", "")
-        self._tram_route_ids: Set[str] = {
-            x.strip() for x in raw_tram.split(",") if x.strip()
-        }
+        # Tram-route allow-list (used only when the feed row has *no*
+        # transport-mode hint — see ``_classify_is_tram_from``). Env unset →
+        # default to Göteborg's Spårvagn lines so the overlay paints trams
+        # green out of the box. Explicit empty env (``TRANSIT_LIVE_TRAM_ROUTE_IDS=``)
+        # disables the route-id heuristic entirely; mode-based detection still runs.
+        raw_tram = os.environ.get("TRANSIT_LIVE_TRAM_ROUTE_IDS")
+        if raw_tram is None:
+            self._tram_route_ids: Set[str] = set(_DEFAULT_TRAM_ROUTE_IDS_GOTHENBURG)
+        else:
+            self._tram_route_ids = {x.strip() for x in raw_tram.split(",") if x.strip()}
         self._known_prim_paths: Dict[str, str] = {}
         # XformOp handle cache: vid -> {"translate_op", "rotate_op", "scale_op"}.
         # Avoids re-resolving GetPrimAtPath / Xformable / GetOrderedXformOps per
@@ -265,6 +290,27 @@ class TransitOverlayService:
         if raw:
             return max(1, min(200, int(raw)))
         return 64
+
+    def _classify_is_tram_from(self, mode_hint: str, route_id: str) -> bool:
+        """Decide whether a Västtrafik row is a tram.
+
+        Priority:
+
+        1. **Transport-mode hint from the feed** (``line.transportMode`` /
+           ``line.productCategory`` / ``line.mode``, any case). If present,
+           we trust it absolutely — match against ``_TRAM_TRANSPORT_MODE_HINTS``
+           returns ``True``, anything else (bus, ferry, train, …) returns
+           ``False``. The feed is more authoritative than our static list.
+        2. **Route-id allow-list fallback** (``self._tram_route_ids``).
+           Used only when the feed gave us no mode at all (older v4 payloads
+           sometimes omit it). Defaults to Göteborg's Spårvagn lines 1–13;
+           overridable via ``TRANSIT_LIVE_TRAM_ROUTE_IDS``.
+        """
+        m = (mode_hint or "").strip().lower()
+        if m:
+            return any(kw in m for kw in _TRAM_TRANSPORT_MODE_HINTS)
+        rid = (route_id or "").strip()
+        return bool(rid) and rid in self._tram_route_ids
 
     def _vasttrafik_dev_extras(self, raw: Dict[str, Any], route_id: str, journey_name: str) -> Dict[str, Any]:
         """Small JSON-safe strings/numbers for dev UI (subset of /positions row)."""
@@ -462,6 +508,26 @@ class TransitOverlayService:
         if raw:
             return max(0, int(raw))
         return 24
+
+    def _route_for_trams_enabled(self) -> bool:
+        """Whether trams should also use OSM road-graph routing.
+
+        Default: **off**. The current ``gothenburg_graph.json`` is built from
+        OSM *road* ways only — there are no ``railway=tram`` edges and no
+        ``tram`` mode in ``OsmGraphService.MODE_COSTS``. Routing trams as
+        ``car`` snaps them to the nearest road, which works on shared-lane
+        segments (Vasagatan, Drottningtorget, …) but produces visibly wrong
+        paths where tram tracks have a dedicated right-of-way (Vasaplatsen
+        central reservation, Heden, Bergsjön / Angered corridors). Off →
+        trams skip Dijkstra and fall through to the straight-line +
+        OSM-Y-snapped subdivision path, which is consistently slightly wrong
+        (corner-cutting between GPS samples) instead of occasionally very
+        wrong. Set ``TRANSIT_LIVE_OSM_ROUTE_FOR_TRAMS=1`` to opt back in once
+        the graph extractor learns about tram tracks (see Option C in the
+        topic doc's tram-routing notes).
+        """
+        raw = (os.environ.get("TRANSIT_LIVE_OSM_ROUTE_FOR_TRAMS") or "0").strip().lower()
+        return raw not in ("0", "false", "no", "off", "")
 
     def _osm_main_component_only(self) -> bool:
         raw = (os.environ.get("TRANSIT_LIVE_OSM_MAIN_COMPONENT_ONLY") or "1").strip().lower()
@@ -833,6 +899,7 @@ class TransitOverlayService:
             sk = _sanitize_token(vid)
             line = raw.get("line") or raw.get("Line")
             route_id = ""
+            mode_hint = ""
             if isinstance(line, dict):
                 route_id = str(
                     line.get("designation")
@@ -841,6 +908,27 @@ class TransitOverlayService:
                     or line.get("Name")
                     or ""
                 )
+                # Västtrafik /positions has shipped these key spellings across
+                # versions; the first non-empty value wins.
+                for key in (
+                    "transportMode",
+                    "TransportMode",
+                    "productCategory",
+                    "ProductCategory",
+                    "mode",
+                    "Mode",
+                ):
+                    v = line.get(key)
+                    if v:
+                        mode_hint = str(v).strip()
+                        if mode_hint:
+                            break
+            is_tram = self._classify_is_tram_from(mode_hint, route_id)
+            dev_extras = self._vasttrafik_dev_extras(raw, route_id, str(name))
+            if mode_hint:
+                # Surface the raw mode hint in the dev panel so it's obvious
+                # whether classification came from the feed or our route-id list.
+                dev_extras["transportMode"] = mode_hint[:48]
             scored.append(
                 (
                     dist_km,
@@ -852,8 +940,8 @@ class TransitOverlayService:
                         "lon": lon,
                         "bearing": None,
                         "route_id": route_id,
-                        "is_tram": False,
-                        "dev": self._vasttrafik_dev_extras(raw, route_id, str(name)),
+                        "is_tram": is_tram,
+                        "dev": dev_extras,
                     },
                 )
             )
@@ -1629,18 +1717,29 @@ class TransitOverlayService:
                 except Exception:
                     main_comp = None
         budget = self._osm_route_max_per_poll() if graph is not None else 0
+        # Tram opt-out: see ``_route_for_trams_enabled`` for why we don't
+        # Dijkstra trams over the road graph by default.
+        route_trams = self._route_for_trams_enabled()
         blend_queue.sort(key=lambda row: -row[3])
 
         for vid, t, cur4, _jq in blend_queue:
             cx, cy, cz, cyaw = cur4
             tx, ty, tz = t["xyz"]
             yaw = float(t["yaw"])
+            is_tram = bool(t.get("is_tram"))
             p0w = (cx, cy, cz)
             p1w = (tx, ty, tz)
             poly: List[Tuple[float, float, float]] = [p0w, p1w]
             cum = _polyline_cumulative_len(poly)
             routed = False
-            if graph is not None and budget > 0:
+            # Trams are excluded from car-graph routing unless the user opted
+            # back in — on dedicated-track segments the road graph would snap
+            # them onto a parallel street and animate them along it.
+            if (
+                graph is not None
+                and budget > 0
+                and (not is_tram or route_trams)
+            ):
                 alt = self._try_build_osm_polyline_world(
                     graph, ox, oz, mode, p0w, p1w, main_comp
                 )
@@ -1648,10 +1747,13 @@ class TransitOverlayService:
                     poly, cum = alt
                     budget -= 1
                     routed = True
-            # Fallback: routing not done (disabled, budget gone, or failed)
-            # but the graph might still be loaded — subdivide the straight
-            # line and pin Y to the road surface so the bus follows hills
-            # instead of cutting through them.
+            # Fallback: routing not done (disabled, budget gone, vehicle
+            # opted out, or pathfinding failed) but the graph might still
+            # be loaded — subdivide the straight line and pin Y to the road
+            # surface so the vehicle follows hills instead of cutting
+            # through them. For trams this is also the *primary* path:
+            # we don't follow tram tracks but we still hug terrain Y, so
+            # the only error is the corner-cut between GPS samples.
             if not routed:
                 sub = self._subdivide_straight_with_osm_y(stage, p0w, p1w)
                 if sub:
