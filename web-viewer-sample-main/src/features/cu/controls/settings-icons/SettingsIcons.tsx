@@ -1,6 +1,7 @@
 import React from 'react';
 import settingsTrack254 from '../../world3d-settings/track-254.svg';
 import settingsPersonWalk from '../../world3d-settings/person-walk.svg';
+import settingsPersonWalkRight from '../../world3d-settings/person-walk-right.svg';
 import settingsMoonStars from '../../world3d-settings/moon-stars.svg';
 import settingsSunHorizon from '../../world3d-settings/sun-horizon.svg';
 import settingsWheelchairAccessible from '../../world3d-settings/wheelchair-accessible.svg';
@@ -11,6 +12,7 @@ import quickMoonStars from '../../figma-export-icons/MoonStars.svg';
 export const SettingsIconAssets = {
     track254: settingsTrack254,
     personWalk: settingsPersonWalk,
+    personWalkRight: settingsPersonWalkRight,
     moonStars: settingsMoonStars,
     sunHorizon: settingsSunHorizon,
     wheelchairAccessible: settingsWheelchairAccessible,

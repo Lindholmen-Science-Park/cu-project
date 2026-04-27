@@ -282,14 +282,17 @@
 
 /* Camera height row: same person silhouette, low vs slightly larger (Figma) */
 .cu-time-slider-end-icon--camera-low {
-    width: 22px;
-    height: 22px;
+    width: 23.301px;
+    height: 22.08px;
+    flex-shrink: 0;
+    aspect-ratio: 1 / 1;
 }
 
 .cu-time-slider-end-icon--camera-high {
-    width: 32px;
-    height: 24px;
-    aspect-ratio: auto;
+    width: 23.301px;
+    height: 22.08px;
+    flex-shrink: 0;
+    aspect-ratio: 1 / 1;
 }
 
 .cu-time-slider-track-wrap {
@@ -311,11 +314,14 @@
     transform: translate(-50%, -50%);
     width: 230px;
     height: 6px;
+    border-radius: 3px;
+    border: 1px solid rgba(33, 23, 64, 0.3);
+    background: var(--Off-white, #f6f6f6);
     object-fit: fill;
     object-position: center;
     pointer-events: none;
     user-select: none;
-    border-radius: 3px;
+    filter: brightness(0) invert(1);
 }
 
 /* Same width as Track.svg — thumb travels full 230px graphic (time + camera quick rails) */
@@ -411,7 +417,9 @@
 }
 
 /* Discrete camera-height rail: no thumb translate — browser min/max align with 230px track */
-.cu-time-slider.cu-time-slider--camera-height::-webkit-slider-thumb {
+.cu-time-slider.cu-time-slider--camera-height::-webkit-slider-thumb,
+#cu-quick-camera-height-slider::-webkit-slider-thumb,
+#cu-time-of-day-slider::-webkit-slider-thumb {
     -webkit-appearance: none;
     appearance: none;
     display: flex;
@@ -423,7 +431,8 @@
     min-width: 24px;
     min-height: 24px;
     aspect-ratio: 1 / 1;
-    padding: 0;
+    padding: 8px;
+    gap: 10px;
     margin-top: -9px;
     border: none;
     border-radius: 40px;
@@ -436,12 +445,20 @@
 .cu-time-slider.cu-time-slider--camera-height:hover::-webkit-slider-thumb {
     transform: scale(1.06);
 }
+.cu-time-slider#cu-time-of-day-slider:hover::-webkit-slider-thumb {
+    transform: scale(1.06);
+}
 
 .cu-time-slider.cu-time-slider--camera-height:active::-webkit-slider-thumb {
     transform: scale(0.96);
 }
+.cu-time-slider#cu-time-of-day-slider:active::-webkit-slider-thumb {
+    transform: scale(0.96);
+}
 
-.cu-time-slider.cu-time-slider--camera-height::-moz-range-thumb {
+.cu-time-slider.cu-time-slider--camera-height::-moz-range-thumb,
+#cu-quick-camera-height-slider::-moz-range-thumb,
+#cu-time-of-day-slider::-moz-range-thumb {
     display: flex;
     box-sizing: border-box;
     justify-content: center;
@@ -451,7 +468,8 @@
     min-width: 24px;
     min-height: 24px;
     aspect-ratio: 1 / 1;
-    padding: 0;
+    padding: 8px;
+    gap: 10px;
     border: none;
     border-radius: 40px;
     transform: none;
@@ -463,8 +481,14 @@
 .cu-time-slider.cu-time-slider--camera-height:hover::-moz-range-thumb {
     transform: scale(1.06);
 }
+.cu-time-slider#cu-time-of-day-slider:hover::-moz-range-thumb {
+    transform: scale(1.06);
+}
 
 .cu-time-slider.cu-time-slider--camera-height:active::-moz-range-thumb {
+    transform: scale(0.96);
+}
+.cu-time-slider#cu-time-of-day-slider:active::-moz-range-thumb {
     transform: scale(0.96);
 }
 
@@ -522,9 +546,14 @@
 }
 
 .cu-weather-btn .cu-weather-btn-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
     flex-shrink: 0;
-    width: 20px;
-    height: 20px;
+    width: 24px;
+    height: 24px;
+    margin: 0 auto;
+    line-height: 0;
 }
 
 /* world3d-settings SVGs (?raw) — size inner graphic in weather / season buttons */
@@ -533,13 +562,17 @@
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    margin: 0 auto;
     line-height: 0;
 }
 
 .cu-weather-btn .cu-weather-btn-svg-html svg {
     display: block;
-    width: 20px;
-    height: 20px;
+    width: 24px;
+    height: 24px;
+    margin: 0 auto;
 }
 
 /* Seasons: four 48px buttons; icons centered in circle */
@@ -567,12 +600,16 @@
 }
 
 .cu-seasons-icons .cu-weather-btn .cu-weather-btn-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
     flex-shrink: 0;
-    display: block;
-    min-width: 0;
-    width: 20px;
-    height: 20px;
-    margin: 0;
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    min-height: 24px;
+    margin: 0 auto;
+    line-height: 0;
 }
 
 .cu-weather-btn:hover {
