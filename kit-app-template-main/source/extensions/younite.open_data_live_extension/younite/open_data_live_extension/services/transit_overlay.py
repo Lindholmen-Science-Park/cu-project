@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import hashlib
 import json
 import math
 import os
@@ -173,8 +174,20 @@ def _segment_at_alpha(
 
 
 def _sanitize_token(raw: str, max_len: int = 48) -> str:
-    t = re.sub(r"[^a-zA-Z0-9_]", "_", (raw or "v")[:max_len])
-    return t if t else "v"
+    """Build a USD-safe, stable token with collision resistance.
+
+    Older logic truncated/normalized directly, so two distinct feed ids could
+    collapse to the same token (e.g. long ids sharing a prefix, or ids that
+    differ only by punctuation). That made separate vehicles reuse one slot and
+    appear to "swap direction"/teleport as updates alternated.
+    """
+    src = str(raw or "v")
+    stem = re.sub(r"[^a-zA-Z0-9_]", "_", src) or "v"
+    # Stable short hash of the *full* raw id to avoid collisions after
+    # normalization/truncation while keeping token length bounded.
+    h = hashlib.blake2s(src.encode("utf-8"), digest_size=4).hexdigest()
+    stem_max = max(1, max_len - 1 - len(h))
+    return f"{stem[:stem_max]}_{h}"
 
 
 def _vasttrafik_env_creds_ok() -> bool:
