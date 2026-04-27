@@ -1,6 +1,7 @@
 import React from 'react';
 import settingsTrack254 from '../../world3d-settings/track-254.svg';
 import settingsPersonWalk from '../../world3d-settings/person-walk.svg';
+import settingsPersonWalkExplore from '../../world3d-settings/person-walk-explore.svg';
 import settingsPersonWalkRight from '../../world3d-settings/person-walk-right.svg';
 import settingsMoonStars from '../../world3d-settings/moon-stars.svg';
 import settingsSunHorizon from '../../world3d-settings/sun-horizon.svg';
@@ -18,6 +19,7 @@ export interface SettingsEndIconSpec {
 export const SettingsIconAssets = {
     track254: settingsTrack254,
     personWalk: settingsPersonWalk,
+    personWalkExplore: settingsPersonWalkExplore,
     personWalkRight: settingsPersonWalkRight,
     moonStars: settingsMoonStars,
     sunHorizon: settingsSunHorizon,
