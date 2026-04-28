@@ -6,6 +6,7 @@ import EnvironmentalLightWidget from '../dev/environment/EnvironmentalLightWidge
 import DevWeatherSeasonPicker from '../dev/environment/DevWeatherSeasonPicker';
 import UsdEditPanel from '../dev/controls/UsdEditPanel';
 import MediaAdminPanel from '../dev/mediaAdmin/MediaAdminPanel';
+import OsmRouteOverlayAutoMoveFab from '../dev/osmRouteOverlay/OsmRouteOverlayAutoMoveFab';
 import { useControl, useStream } from './contexts';
 import { useJoystickHandlers } from './hooks/useJoystickHandlers';
 
@@ -28,6 +29,8 @@ const DevViewLayer: React.FC = () => {
             {ctrl.usdEditMode && <UsdEditPanel />}
 
             {ctrl.mediaAdminOpen && <MediaAdminPanel />}
+
+            <OsmRouteOverlayAutoMoveFab />
         </>
     );
 };

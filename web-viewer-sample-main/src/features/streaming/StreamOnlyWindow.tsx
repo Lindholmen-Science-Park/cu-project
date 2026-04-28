@@ -219,6 +219,8 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setNavmeshActive: nav.setNavmeshActive,
         setActiveSpotRouteId: nav.setActiveSpotRouteId,
         setMovingToSpotId: nav.setMovingToSpotId,
+        setPlayerAutoMoveActive: nav.setPlayerAutoMoveActive,
+        setOsmRouteOverlayAttached: nav.setOsmRouteOverlayAttached,
         setRouteMeasureByRouteId: nav.setRouteMeasureByRouteId,
         setRouteReadyByRouteId: nav.setRouteReadyByRouteId,
         markRouteCalculating: nav.markRouteCalculating,
@@ -545,6 +547,12 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
                     nextClickPlacesIncident={ctrl.nextClickPlacesIncident}
                     nextClickPlacesCamera={ctrl.nextClickPlacesCamera}
                     osmNavigateActive={nav.osmNavigateOpen && !!nav.osmSelectedPoiId}
+                    osmRouteOverlayActive={
+                        !!nav.osmRouteOverlayVisible &&
+                        ctrl.controlMode === 'pointClick' &&
+                        env.currentCamera !== 'bird_eye' &&
+                        env.currentCamera !== 'space'
+                    }
                     isBirdEye={env.currentCamera === 'bird_eye'}
                     birdEyeRouteActive={
                         !!ctrl.birdEyeRoutePoints &&

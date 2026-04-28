@@ -15,6 +15,10 @@ class Events:
     PICK_REQUEST = "younite.pick.request"
     PICK_RESULT = "younite.pick.result"
 
+    # ---- Dev OSM route overlay (navmesh_route_extension) ----
+    OSM_ROUTE_OVERLAY_SET = "osmRouteOverlaySet"
+    OSM_ROUTE_OVERLAY_STATUS = "osmRouteOverlayStatus"
+
     # ---- Stage readiness ----
     STAGE_READY = "stageReady"
     STAGE_CLOSED = "stageClosed"

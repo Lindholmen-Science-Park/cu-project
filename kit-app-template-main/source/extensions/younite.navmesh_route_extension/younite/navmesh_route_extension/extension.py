@@ -22,6 +22,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
         from .services.kit_services.navmesh_mode_cache import NavMeshModeCache
         from .services.kit_services.bird_eye_route_projector import BirdEyeRouteProjector
         from .services.kit_services.bird_eye_pin_service import BirdEyePinService
+        from .services.kit_services.osm_route_overlay_service import OsmRouteOverlayService
         from .services.kit_services.route_composer import RouteComposer
 
         self._svc = NavMeshRouteService()
@@ -58,6 +59,12 @@ class NavMeshRouteExtension(omni.ext.IExt):
             route_projector=self._bird_eye_route,
         )
         self._bird_eye_pin.start()
+
+        self._osm_route_overlay = OsmRouteOverlayService(
+            mode_cache=self._mode_cache,
+            navmesh_route_service=self._svc,
+        )
+        self._osm_route_overlay.start()
 
         # -- Bake orchestrator + providers --
         self._camera_provider = CameraAreaProvider()
@@ -1670,6 +1677,12 @@ class NavMeshRouteExtension(omni.ext.IExt):
         except Exception:
             pass
         self._bird_eye_pin = None
+        try:
+            if getattr(self, "_osm_route_overlay", None):
+                self._osm_route_overlay.stop()
+        except Exception:
+            pass
+        self._osm_route_overlay = None
         try:
             if getattr(self, "_svc", None):
                 self._svc.stop_route_calculation()

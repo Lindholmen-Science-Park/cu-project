@@ -135,6 +135,8 @@ interface AppStreamProps {
     onIncidentClickConsumed?: () => void;
     onCameraClickConsumed?: () => void;
     pointClickEnabled?: boolean;
+    /** Dev: stream picks use ``osmRouteOverlayMarker`` so OSM route overlay hits resolve like navigation targets. */
+    osmRouteOverlayActive?: boolean;
     osmNavigateActive?: boolean;
     isBirdEye?: boolean;
     /**
@@ -240,6 +242,7 @@ const AppStream: React.FC<AppStreamProps> = ({
     onIncidentClickConsumed,
     onCameraClickConsumed,
     pointClickEnabled = false,
+    osmRouteOverlayActive = false,
     osmNavigateActive = false,
     isBirdEye = false,
     birdEyeRouteActive = false,
@@ -781,6 +784,14 @@ const AppStream: React.FC<AppStreamProps> = ({
                         intent: "osmNavigate",
                         ndcX,
                         ndcY,
+                    });
+                } else if (osmRouteOverlayActive && pointClickEnabled && !isBirdEye) {
+                    sendCustomMessage("younite.pick.request", {
+                        requestId: `osmrouteoverlay_${base}`,
+                        intent: "osmRouteOverlayMarker",
+                        ndcX,
+                        ndcY,
+                        allowNavigation: true,
                     });
                 } else if (isBirdEye) {
                     // Pin-anywhere on the bird-eye map. Kit decides whether

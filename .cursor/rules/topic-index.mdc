@@ -26,6 +26,7 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 - **Bird-eye pin anywhere** (focalLength zoom, click-anywhere pin with magnet snap inside NavMesh / OSM node outside, directions hand-off to RouteComposer for unified multi-leg planning, cached polyline replayed for Play/Pause) → `bird-eye-pin-anywhere.mdc`
 - **Seat navigation** (seat pipeline, auto-move, highlighting, layout variants, arrival celebration) → `seat-navigation.mdc`
 - **OSM city navigation** (Dijkstra over baked graph: roads + railway, `generate_roads` + Kit terrain bake, `tram`/`train` modes for transit) → `osm-navigation.mdc`
+- **OSM route overlay (dev)** (translucent glass-tinted walk-graph mesh on the session layer, click-to-walk along visible routes via direct `navmeshRouteWaypoints` dispatch bypassing the route composer, Play/Pause floating button auto-advances to the next junction or dead-end using camera yaw as the straightest tie-breaker, `osmRouteOverlayAttached` event mirrors the player↔route binding to gate FAB visibility + provide click-landed-on-route visual feedback) → `osm-route-overlay.mdc`
 - **Sound NavMesh areas** (fixed-size radial zones, raycasting, cost sliders) → `sound-areas.mdc`
 
 ## Camera, Rendering & Visuals

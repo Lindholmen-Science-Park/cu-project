@@ -257,13 +257,33 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
         handleRouteArrival(event, s);
         return;
     }
+
+    if (event.event_type === 'osmRouteOverlayAttached') {
+        // Single source of truth for the OSM route overlay FAB's
+        // visibility — Kit decides whether the player is currently
+        // bound to a route (after a successful click dispatch) or
+        // jumped off (after any NavMesh point-click). Idempotent on
+        // the Kit side, so no need to coalesce here.
+        const attached = !!(event.payload && event.payload.attached);
+        try { s.setOsmRouteOverlayAttached(attached); } catch {}
+        return;
+    }
 }
 
 function handleAutoMoveStatus(event: any, s: EventStateSetters): void {
     const p = event.payload || {};
     const rid = String(p.routeId || '');
+    const active = !!p.active;
     const reason = String(p.reason || 'cancelled');
     console.log(`Auto-move status: routeId=${rid}, active=${p.active}, reason=${reason}`);
+
+    // Mirror the player route's active flag into the OSM route overlay FAB
+    // state so the Play/Pause icon flips automatically when Kit
+    // arrives at a junction (auto-stop) or the user steps off the
+    // route overlay onto NavMesh (interrupted/arrived).
+    if (rid === 'player') {
+        try { s.setPlayerAutoMoveActive(active); } catch {}
+    }
 
     // Spot auto-move
     s.setMovingToSpotId((prev) => {

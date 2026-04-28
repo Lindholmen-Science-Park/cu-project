@@ -36,7 +36,7 @@ Helpers live in sibling modules:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 from .geometry import (
     dedupe_close,
@@ -294,25 +294,41 @@ class RouteComposer:
 
         if start_island and end_island:
             if start_island == end_island:
+                variant = "same_navmesh"
                 r = self._same_navmesh(start, end, start_island, ctx)
             else:
+                variant = "cross_navmesh"
                 r = self._cross_navmesh(start, end, start_island, end_island, ctx)
         elif start_island and not end_island:
+            variant = "navmesh_to_osm"
             r = self._navmesh_to_osm(start, end, start_island, ctx)
         elif (not start_island) and end_island:
+            variant = "osm_to_navmesh"
             r = self._osm_to_navmesh(start, end, end_island, ctx)
         else:
+            variant = "osm_to_osm"
             r = self._osm_to_osm(start, end, ctx)
 
         if ctx.debug_log:
             if r is None:
-                print("[composer_dbg] compose returned None")
+                print(f"[composer_dbg] compose returned None variant={variant}")
             else:
                 print(
                     f"[composer_dbg] compose result: legs={len(r.legs)} "
                     f"polyline={len(r.polyline)} "
                     f"nm_pts={len(r.navmesh_points)} osm_pts={len(r.osm_points)}"
                 )
+        # Always log the failure case at low volume so the next time
+        # "no walkable route" hits the user we know which composer
+        # branch failed (the most common cause is osm_to_osm finding
+        # disconnected sub-graphs, which is otherwise invisible).
+        elif r is None:
+            print(
+                f"[composer] no route variant={variant} "
+                f"start_island={start_island} end_island={end_island} "
+                f"start=({start[0]:.0f},{start[2]:.0f}) "
+                f"end=({end[0]:.0f},{end[2]:.0f})"
+            )
         return r
 
     # ────────────────────────────────────────────────────────────
@@ -457,23 +473,77 @@ class RouteComposer:
         except Exception:
             return None
 
+    # When the player's NavMesh start position is at least this far (XZ,
+    # cm) from every island entrance, we treat them as "outdoor city
+    # walker" and prefer a direct NavMesh→OSM bridge near them over the
+    # entrance handover. Players standing on a city sidewalk next to an
+    # OSM route shouldn't have to backtrack to a stadium door before
+    # bridging onto OSM. ~30 m comfortably clears the door-zone buffer
+    # while still triggering entrance preference for anyone actually
+    # inside or right at the door.
+    _OUTDOOR_BRIDGE_DIST_CM = 3000.0
+
     def _candidate_bridges(
-        self, outside_pos: Vec3, *, island: str,
+        self,
+        outside_pos: Vec3,
+        *,
+        island: str,
+        start_pos: Optional[Vec3] = None,
     ) -> List[Tuple[str, Vec3]]:
         """Bridge candidates (best-first) for NavMesh↔OSM handover.
 
         Order:
-            1. Every ``nav_waypoint_entrance_*`` for ``island``, sorted
+            1. (Optional) ``nm_closest_start`` — NavMesh point closest to
+               ``start_pos`` when the player is far from any island
+               entrance. This bypasses the "ran back to the main
+               entrance" detour for outdoor city players who are
+               already next to OSM.
+            2. Every ``nav_waypoint_entrance_*`` for ``island``, sorted
                by proximity to ``outside_pos``. Hand-placed at real door
                openings — virtually always produce a corridor-respecting
                NavMesh leg.
-            2. Nearest NavMesh surface point to ``outside_pos`` — fallback
+            3. Nearest NavMesh surface point to ``outside_pos`` — fallback
                for islands without entrance waypoints. Validated against
                :meth:`_identify_island` to reject snaps onto a foreign
                island.
+
+        ``start_pos`` is optional so legacy callers that don't pass it
+        still get the original entrance-first ordering.
         """
         cands: List[Tuple[str, Vec3]] = []
+        seen_pts: Set[Tuple[int, int, int]] = set()
 
+        def _add(label: str, pt: Vec3) -> None:
+            key = (
+                int(round(pt[0])),
+                int(round(pt[1])),
+                int(round(pt[2])),
+            )
+            if key in seen_pts:
+                return
+            seen_pts.add(key)
+            cands.append((label, pt))
+
+        # 1. Outdoor-near-OSM optimisation: prepend ``nm_closest_start``
+        # so the NavMesh leg is just a tiny hop onto the player's local
+        # sidewalk instead of a long walk-back to a stadium door.
+        if start_pos is not None:
+            nearest_ent = self._nearest_entrance(start_pos, island=island)
+            outdoor = nearest_ent is None
+            if nearest_ent is not None:
+                _, _, ent_pos = nearest_ent
+                if xz_dist2(ent_pos, start_pos) > (
+                    self._OUTDOOR_BRIDGE_DIST_CM * self._OUTDOOR_BRIDGE_DIST_CM
+                ):
+                    outdoor = True
+            if outdoor:
+                start_nm = self._nearest_navmesh_point(start_pos)
+                if start_nm is not None:
+                    pt_island = self._identify_island(start_nm)
+                    if pt_island == island or pt_island is None:
+                        _add("nm_closest_start", start_nm)
+
+        # 2. Entrance waypoints (original behaviour).
         entrances: List[Tuple[float, str, Vec3]] = []
         for item_island, name, epos in self._scan_entrances():
             if item_island != island:
@@ -482,13 +552,14 @@ class RouteComposer:
             entrances.append((d2, name, epos))
         entrances.sort(key=lambda t: t[0])
         for _, name, epos in entrances:
-            cands.append((f"entrance:{name}", epos))
+            _add(f"entrance:{name}", epos)
 
+        # 3. nm_closest to target as the universal fallback.
         nm_pt = self._nearest_navmesh_point(outside_pos)
         if nm_pt is not None:
             pt_island = self._identify_island(nm_pt)
             if pt_island == island or pt_island is None:
-                cands.append(("nm_closest", nm_pt))
+                _add("nm_closest", nm_pt)
 
         return cands
 
@@ -678,7 +749,9 @@ class RouteComposer:
         self, start: Vec3, end: Vec3, start_island: str, ctx: _ComposeContext,
     ) -> Optional[ComposedRoute]:
         mode = self._active_osm_mode()
-        for label, bridge in self._candidate_bridges(end, island=start_island):
+        for label, bridge in self._candidate_bridges(
+            end, island=start_island, start_pos=start,
+        ):
             nm = self._navmesh_leg(start, bridge, ctx)
             if nm is None:
                 continue
@@ -701,6 +774,11 @@ class RouteComposer:
                 ComposedLeg("navmesh", start_island, nm),
                 ComposedLeg("osm", None, osm_stitched, osm_leg_classes),
             ]
+            if ctx.debug_log:
+                print(
+                    f"[composer_dbg] navmesh→osm bridge={label} "
+                    f"nm_pts={len(nm)} osm_pts={len(osm_stitched)}"
+                )
             return self._finalize(legs, start_island, None)
 
         return None
@@ -709,7 +787,9 @@ class RouteComposer:
         self, start: Vec3, end: Vec3, end_island: str, ctx: _ComposeContext,
     ) -> Optional[ComposedRoute]:
         mode = self._active_osm_mode()
-        for label, bridge in self._candidate_bridges(start, island=end_island):
+        for label, bridge in self._candidate_bridges(
+            start, island=end_island, start_pos=end,
+        ):
             nm = self._navmesh_leg(bridge, end, ctx)
             if nm is None:
                 continue

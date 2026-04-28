@@ -152,7 +152,27 @@ class OsmLegPlanner:
             sid = graph.nearest_node(sx - ox, sz - oz, mode=mode)
             eid = graph.nearest_node(ex - ox, ez - oz, mode=mode)
             if not sid or not eid:
+                print(
+                    f"[route_composer.osm] no nearest_node mode={mode} "
+                    f"sid={sid} eid={eid} "
+                    f"start=({sx:.0f},{sz:.0f}) end=({ex:.0f},{ez:.0f})"
+                )
                 return None
+            # Same-node case: the player is already walking along an
+            # OSM edge and clicked further along the same edge (or the
+            # forward-bias projections both landed near the same node).
+            # ``shortest_path(A, A)`` returns ``[A]`` with dist=0, which
+            # the caller would otherwise reject as "no route". The
+            # correct semantic is "stay on this OSM segment", so we
+            # synthesise a degenerate 2-point polyline at the original
+            # un-biased endpoints and let ``_osm_to_osm``'s stitching
+            # bookend it with the player's exact start/end positions.
+            if sid == eid:
+                shifted: List[Vec3] = [
+                    (float(start[0]), float(start[1]), float(start[2])),
+                    (float(end[0]), float(end[1]), float(end[2])),
+                ]
+                return shifted, ["pedestrian"]
             path_ids, dist_cm = graph.shortest_path(sid, eid, mode=mode)
             # No component-fallback. The OSM data contains small,
             # isolated sub-graphs (e.g. a parking lot loop disconnected
@@ -160,6 +180,10 @@ class OsmLegPlanner:
             # closest to one of those, an honest "no route" is the
             # right answer.
             if not path_ids or dist_cm <= 0.0:
+                print(
+                    f"[route_composer.osm] no shortest_path mode={mode} "
+                    f"sid={sid} eid={eid} dist_cm={dist_cm}"
+                )
                 return None
             coords = graph.path_to_coords(path_ids)
             if not coords:

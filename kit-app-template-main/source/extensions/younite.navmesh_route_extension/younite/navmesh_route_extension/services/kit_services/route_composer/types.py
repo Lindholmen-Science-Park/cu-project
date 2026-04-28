@@ -34,9 +34,11 @@ ENTRANCE_PREFIX = "nav_waypoint_entrance_"
 # Per-segment speed multipliers applied to ComposedRoute.segment_speeds.
 # 1.0 is the auto-mover's base speed (~3 m/s). OSM segments cover much
 # longer city distances at a brisker pace so the user does not wait
-# minutes to walk a few hundred meters. Indoor NavMesh legs stay at 1.0
-# so inside-the-arena pacing matches the rest of the app.
-OSM_SEGMENT_SPEED = 5.0
+# minutes to walk a few hundred meters — clicking along the OSM
+# overlay should feel snappy (~24 m/s ≈ 86 km/h, "city flyover"
+# pacing). Indoor NavMesh legs stay at 1.0 so inside-the-arena pacing
+# matches the rest of the app.
+OSM_SEGMENT_SPEED = 12.0
 NAVMESH_SEGMENT_SPEED = 1.0
 
 # Walk-speed assumption for estimated_time_seconds. 1.3 m/s matches
