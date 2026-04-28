@@ -68,6 +68,13 @@ class NavMeshRouteService:
         # so production behaviour is unchanged until the user flips the
         # dev toggle (Navigation submenu → "Use shortcuts").
         self._shortcuts_active: bool = False
+        # Dev-only "Prefer elevators" toggle. When True (and shortcuts
+        # are also active) the composer asks the shortcut router to
+        # return the cheapest **valid** hop regardless of direct walk
+        # length — vertical filters still gate validity. Used to test
+        # the production "Prefer elevators" UX before wiring the CU
+        # PreferencesGrids to this flag.
+        self._prefer_shortcuts: bool = False
 
     # --------- Mode cache wiring ---------
 
@@ -122,6 +129,35 @@ class NavMeshRouteService:
 
     def get_shortcuts_active(self) -> bool:
         return self._shortcuts_active
+
+    def set_prefer_shortcuts(self, active: bool) -> None:
+        """Toggle "Prefer elevators" mode for guided routes and recalc them.
+
+        Has no observable effect when ``self._shortcuts_active`` is
+        False — the shortcut pre-pass never runs in that case so there
+        is nothing to prefer. We still store and forward the flag so
+        flipping the dev shortcuts toggle ON afterwards immediately
+        applies the user's preference.
+        """
+        if self._prefer_shortcuts == bool(active):
+            return
+        self._prefer_shortcuts = bool(active)
+        print(f"[NAVMESH_ROUTE] Prefer shortcuts: {self._prefer_shortcuts}")
+        for r in list(self._routes.values()):
+            try:
+                rid = str(r._cfg.route_id)
+                if rid not in _SHORTCUT_ROUTE_IDS:
+                    continue
+                want = bool(self._prefer_shortcuts)
+                if r._cfg.prefer_shortcuts != want:
+                    r._cfg.prefer_shortcuts = want
+                    if r._cfg.use_shortcuts:
+                        r.recalc_now()
+            except Exception:
+                pass
+
+    def get_prefer_shortcuts(self) -> bool:
+        return self._prefer_shortcuts
 
     def set_cost_category_active(self, category: str, active: bool) -> None:
         """Toggle whether a cost category (crowd/sound) is included in pathfinding."""
@@ -341,6 +377,7 @@ class NavMeshRouteService:
                 get_navmesh_mode=lambda: self._navmesh_mode_name(),
                 use_composer=bool(use_composer),
                 use_shortcuts=bool(self._shortcuts_active and rid in _SHORTCUT_ROUTE_IDS),
+                prefer_shortcuts=bool(self._prefer_shortcuts and rid in _SHORTCUT_ROUTE_IDS),
                 corridor_section=resolved_section,
             )
 

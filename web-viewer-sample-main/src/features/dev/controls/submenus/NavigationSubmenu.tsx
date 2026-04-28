@@ -21,6 +21,8 @@ const NavigationSubmenu: React.FC<Props> = ({ closeMenu }) => {
     const onPointClickCostsToggle = nav.handlePointClickCostsToggle;
     const shortcutsActive = nav.shortcutsActive;
     const onShortcutsToggle = nav.handleShortcutsToggle;
+    const preferShortcutsActive = nav.preferShortcutsActive;
+    const onPreferShortcutsToggle = nav.handlePreferShortcutsToggle;
     const onCalculateRoutesToExits = nav.handleCalculateRoutesToExits;
     const onOpenRestroomWidget = nav.handleOpenRestroomWidget;
     const onOpenQuietZoneWidget = nav.handleOpenQuietZoneWidget;
@@ -57,6 +59,17 @@ const NavigationSubmenu: React.FC<Props> = ({ closeMenu }) => {
                 {onShortcutsToggle != null && (
                     <button className={`controls-menu-button ${shortcutsActive ? 'active' : ''}`} onClick={() => onShortcutsToggle()}>
                         <div className="controls-button-icon">{shortcutsActive ? '🛗' : '🚪'}</div><span>{shortcutsActive ? 'Use shortcuts ON' : 'Use shortcuts OFF'}</span>
+                    </button>
+                )}
+                {onPreferShortcutsToggle != null && (
+                    <button
+                        className={`controls-menu-button ${preferShortcutsActive ? 'active' : ''}`}
+                        onClick={() => onPreferShortcutsToggle()}
+                        disabled={!shortcutsActive}
+                        title={shortcutsActive ? '' : 'Enable "Use shortcuts" first'}
+                    >
+                        <div className="controls-button-icon">{preferShortcutsActive ? '⬆️' : '⚖️'}</div>
+                        <span>{preferShortcutsActive ? 'Prefer elevators ON' : 'Prefer elevators OFF'}</span>
                     </button>
                 )}
                 {onCalculateRoutesToExits != null && (

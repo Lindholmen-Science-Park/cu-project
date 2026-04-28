@@ -1,22 +1,35 @@
 ---
-description: Navigation shortcuts (elevators) — dev-gated cross-floor hops with fade/teleport/resume, USD Xforms + JSON config, ShortcutRouter Dijkstra, ShortcutTraversalService. Read when working on elevators, multi-floor routing, adding new shortcut types (bus stops, tunnels), or editing shortcuts.json / nav_shortcuts_layer.usda.
+description: Navigation shortcuts (elevators) — dev-gated cross-floor hops with fade/teleport/resume, USD Xforms + JSON config, ShortcutRouter Dijkstra, ShortcutTraversalService. Two dev toggles: "Use shortcuts" (gates everything) + "Prefer elevators" (always-lift-if-valid policy). Read when working on elevators, multi-floor routing, the prefer-elevators toggle, wheelchair routing via lifts, adding new shortcut types (bus stops, tunnels), or editing shortcuts.json / nav_shortcuts_layer.usda.
 alwaysApply: false
 ---
 
 # Navigation Shortcuts
 
-Elevators (and future bus stops / tunnels / portals) plug into the existing route system as **shortcut hops** — single zero-walk edges with a fixed time cost. The composer prefers a hop when it produces a cheaper Dijkstra route than walking; the player is then guided to the entrance, fades to black, teleports to the exit, and fades back in. Phase 1 ships **elevators only** but the schema and runtime are intentionally type-agnostic so new shortcut types land via config alone.
+Elevators (and future bus stops / tunnels / portals) plug into the existing route system as **shortcut hops** — single zero-walk edges with a fixed time cost. With the dev "Use shortcuts" toggle ON, the composer always evaluates both walking and elevator routes and picks the **strict shortest** by default. A second dev toggle "Prefer elevators" flips that policy: take the lift whenever it is **valid** (passes vertical filters), even if walking would be shorter. Phase 1 ships **elevators only** but the schema and runtime are intentionally type-agnostic so new shortcut types land via config alone.
 
-> **Status: v1 (committed baseline).** End-to-end for guided routes (seat / POI / quiet / exit nav) with the dev toggle on; CU unchanged. **Seat + elevator:** post-hop corridor uses the same `plan_route(section)` graph as non-shortcut seat nav (`corridor_section`), with floor trim + branch rejoin (see below). POI/quiet/exit still use `plan_route_to_position` unless the client sends `corridorSection`. Further tuning is expected — known limitations stay at the bottom.
+> **Status: v1 (committed baseline).** End-to-end for guided routes (seat / POI / quiet / exit nav) with the dev toggles on; CU unchanged. **Seat + elevator:** post-hop corridor uses the same `plan_route(section)` graph as non-shortcut seat nav (`corridor_section`), with floor trim + branch rejoin (see below). POI/quiet/exit still use `plan_route_to_position` unless the client sends `corridorSection`. Further tuning is expected — known limitations stay at the bottom.
 
 ---
 
 ## Hard rules
 
-- **Dev-only at runtime.** The toggle lives in `features/dev/controls/submenus/NavigationSubmenu.tsx`. CU never sees it. Default state is OFF, so production users get the same NavMesh routing as before — never let shortcut behaviour leak into CU without an explicit design pass + WCAG review (elevator metaphor needs labelling, alternative routes for users who can't take an elevator IRL, etc.).
+- **Dev-only at runtime.** Both toggles live in `features/dev/controls/submenus/NavigationSubmenu.tsx` ("Use shortcuts" + "Prefer elevators"). CU never sees them. Default states are OFF/OFF, so production users get the same NavMesh routing as before — never let shortcut behaviour leak into CU without an explicit design pass + WCAG review (elevator metaphor needs labelling, alternative routes for users who can't take an elevator IRL, etc.). The CU `PreferencesGrids.tsx` "Elevators" radio currently does **not** drive `shortcutsPreferToggle` — wiring that link is a future task explicitly held back so production stays on direct walking.
 - **Guided routes only.** Shortcuts are gated by `_SHORTCUT_ROUTE_IDS` in `navmesh_route_service.py` — currently `{seat_nav, exit_nav, poi_nav, quiet_zone_nav}`. The point-and-click `player` route never uses shortcuts, even with the toggle on; map clicks must remain literal walking.
 - **One hop per trip.** `ShortcutRouter.find_best_plan()` returns single-hop plans only. Multi-hop chains (e.g. elevator + bus + elevator) are YAGNI for the stadium and would invalidate the post-teleport recompose model. Don't add multi-hop without rewriting the resume flow.
 - **No direct teleport calls from frontend.** The Kit-side `ShortcutTraversalService` is the *only* place that performs the elevator teleport. The frontend's role is the fade animation handshake (`shortcutTraversalBegin` → `shortcutTraversalProceed`) — never invoke `teleport_to_coordinates` from web for shortcut hops.
+- **`prefer_shortcuts` never bypasses validity.** Three layers of filtering decide whether a hop is even considered:
+  - **Section gate (seat routes).** When `corridor_section` is set on the compose call (i.e. it's a `seat_nav` route), the router scans every loaded shortcut group and collects those whose `servesSections` (declared in `shortcuts.json`, parsed into `ShortcutGroup.serves_sections`) contains the section letter. If the resulting set is **empty** — either because the section is lower-bowl and no elevator declares it, or because it's an upper section without a nearby lift yet (E, F, H today) — `find_best_plan` returns `None` immediately. The OP/RS lifts on the opposite side of the building would force a half-ring walk-out leg for E/F/H, so until an `elevator_3` lands on the GH/DEF side, walking the staircase is the only sensible option.
+  - **Per-hop group gate (seat routes).** For sections that pass, only candidate hops whose `group_id` is in the section's allowed set survive — every other group is skipped before the spatial pre-filter. Today `elevator_2.servesSections = ["P","S"]`, so P/S routes consider only `elevator_2`. Non-seat routes (POIs / ad-hoc positions) skip this filter and consider every group.
+  - **Per-hop vertical filters.** Always: basement-dip / wrong-way / same-band-dip in `_skip_hop_exit_vertical_backtrack`. Prefer-mode-only **and only for non-seat routes**: the exit must additionally land within `_ELEVATOR_EXIT_TO_DEST_MAX_CM` (≈ 100 cm) of the destination Y (POIs / generic positions). Seat routes skip the landing-Y check because the seat Y is the bowl tier, not the concourse the seat is entered from — the section gate above already established a useful lift exists.
+
+  Concretely:
+  - `A-15-1` (section A) → section gate rejects (no group lists "A") → walk the bowl stairs.
+  - `P-35-5` (section P) → section gate passes (`elevator_2` lists "P") → group gate restricts candidates to `elevator_2` → vertical-valid hop wins (in strict if shorter, in prefer always). `elevator_1` is **never** considered for P even if its spatial lower bound ranks first.
+  - `H-12-3` / `E-2-1` / `F-…` → section gate rejects (no group lists "H"/"E"/"F"). When an `elevator_3` is added on the GH/DEF side, just set its `"servesSections": ["E","F","H"]` in `shortcuts.json` — no Python change.
+  - `quiet_zone_03` ("Quiet area 01" at y=1942, no section) → no section gate → all groups considered → close-Y check passes (`elevator_1.floor_0` at y=1922 is 20 cm away) → lift wins in prefer mode.
+  - Cross-building POIs (`quiet_zone_01` / `_02` near other venues) → strict mode loses on cost; prefer mode usually loses because the NavMesh leg from any lift exit to the distant POI fails or is enormous.
+
+  Adding a new upper section means: (a) extend `waypoint_router.UPPER_SECTION_BRANCH` with the section's branch chain, and (b) add the section letter to the relevant group's `"servesSections"` in `shortcuts.json`. No constants or dicts to edit in `shortcut_router.py`.
 
 ---
 
@@ -57,8 +70,10 @@ Lives at `kit-app-template-main/source/data/shortcuts.json`. Schema:
       "type": "elevator",                       // future: "bus", "tunnel", "portal"
       "i18nKey": "shortcuts.elevatorSectionA",
       "labelEn": "Section A elevator",
-      "traversalSeconds": 6.0,                  // ride time
-      "waitSeconds": 2.0,                       // wait/dwell time
+      "traversalSeconds": 4.0,                  // ride time (tune vs stairs)
+      "waitSeconds": 1.0,                       // wait/dwell time
+      "servesSections": [],                     // seat sections this group may serve;
+                                                // empty/absent → POIs / generic dests only
       "edges": "all",                           // or [["floor_0","floor_1"], …]
       "nodes": [
         {
@@ -77,32 +92,49 @@ Lives at `kit-app-template-main/source/data/shortcuts.json`. Schema:
 
 `edges: "all"` produces a fully-connected graph between every pair of nodes in the group. Use an explicit list when an elevator skips floors or a bus route is one-way.
 
-`traversalSeconds + waitSeconds` is mapped to Dijkstra cost in cm via the shared walk speed constant `_DEFAULT_WALK_CM_PER_SEC = 130.0` (≈ auto-mover base of 1.3 m/s). 8 s of elevator time ≈ 1040 cm of walking — that's what direct walking has to beat.
+`traversalSeconds + waitSeconds` is mapped to Dijkstra cost in cm via `_DEFAULT_WALK_CM_PER_SEC = 130.0` (≈ 1.3 m/s). Example: **5 s** total → **650 cm** walk-equivalent per hop — lower values make the lift win more often against long stair NavMesh paths; raise them if lifts feel over-selected.
+
+`servesSections` is the **single source of truth** for which seat sections may use a group. Letters are case-insensitive (uppercased on load); unknown / typo'd letters silently fall through (the section gate just won't match). Today: `elevator_1.servesSections = []` (POIs / `quiet_zone_03` only), `elevator_2.servesSections = ["P","S"]` (upper-bowl P + S via the OP/RS branch chain). Wiring a new elevator that serves new sections is a JSON-only edit — see "Hard rules" above for the section-gate semantics.
 
 ---
 
 ## Runtime architecture
 
 ```
-                              shortcutsToggle (dev menu)
-                                       │
-                                       ▼
-              navmesh_route_service.set_shortcuts_active(True)
-                                       │
-                                       ▼  (sets cfg.use_shortcuts on guided routes)
-            RouteComposer.compose(..., enable_shortcuts=True)
-                                       │
-                       ┌───────────────┴────────────────┐
-                       ▼                                ▼
-            _try_shortcut_route(start, end)     fall through to NavMesh / OSM
+        shortcutsToggle (dev menu)        shortcutsPreferToggle (dev menu)
+                  │                                       │
+                  ▼                                       ▼
+    set_shortcuts_active(True)              set_prefer_shortcuts(True)
+                  │                                       │
+                  └─── cfg.use_shortcuts ─┬───── cfg.prefer_shortcuts ───┘
+                                          ▼
+            RouteComposer.compose(..., enable_shortcuts=True,
+                                       prefer_shortcuts=?)
+                                          │
+                       ┌──────────────────┴──────────────────┐
+                       ▼                                     ▼
+            _try_shortcut_route(start, end)         fall through to NavMesh / OSM
                        │
                        ▼
-            ShortcutRouter.find_best_plan()
+            ShortcutRouter.find_best_plan(start, end, walk_len,
+                                          prefer_shortcut=?)
                        │
             ┌──────────┴──────────────────────┐
-            │ same-floor (|dy| < min_gap/2) ? │
+            │ same-tier (|dy| < min_gap/2) ?  │  min_gap = smallest Y step
+            │ (skipped when prefer_shortcuts) │   between shortcut nodes
             └──────────┬──────────────────────┘
-              skip ────┘                yes─→ prefer_shortcut=True (cross-floor)
+              skip ────┘                no
+                                              │
+                                              ▼
+                       prefer_shortcut == True ?
+                ┌──────────────────┬──────────────────────────────────┐
+                ▼                                                     ▼
+      best_cost = inf                                         direct_cm = walk_len(s,e)
+      (any valid hop wins)                                    best_cost = direct_cm
+                                                                                │
+                                              ┌─────────────────────────────────┘
+                                              ▼
+                              vertical filters (basement-dip / wrong-way / same-band)
                                               │
                                               ▼
                               Dijkstra returns ShortcutPlan or None
@@ -145,25 +177,55 @@ When `_try_shortcut_route` wins, **`compose()` still short-circuits** before `_s
   - **`branch_join_pos`** — after that trim, the branch **suffix** starts at the chain waypoint **closest in 3D** to the exit, considering only **staircase + intermediates** (not the section anchor), **unless** the exit is within **`_JOIN_AT_SECTION_ANCHOR_MAX_CM` (700 cm)** of the anchor prim — then the suffix is **anchor-only** (already at corridor end). Stops false “nearest is P” joins that skipped OP_2/OP_3.
   - **Skip main ring** — when the first kept branch prim is **not** the staircase head (e.g. rejoin at `nav_waypoint_OP_2`), the **ring segment** is omitted; entrance-only prepend still applies if the player is outside.
 
-**`ShortcutRouter.find_best_plan`** ranks hop candidates with a **Y-alignment** term and a higher pair-evaluation cap so the exit floor matches destination height better than XZ-only ordering.
+**`ShortcutRouter.find_best_plan`** ranks hop candidates with a **Y-alignment** term and a higher pair-evaluation cap so the exit floor matches destination height better than XZ-only ordering.  It also **drops** the entire pre-pass / individual hops on four different grounds:
+
+* **Section gate (always, both modes).** If `corridor_section` is set, the router collects every loaded group whose `serves_sections` contains the section letter. Empty result → `find_best_plan` returns `None` immediately. With today's `shortcuts.json`, P and S resolve to `{elevator_2}`; A/B/C/D/E/F/G/H/I/J/… resolve to `{}` and walk.
+* **Per-hop group gate (seat routes, always).** For sections that pass the gate, candidate hops whose `group_id` isn't in the section's allowed set are skipped before the spatial pre-filter. This stops `elevator_1` (A-side) from ever ranking first for an OP/RS-side P seat just because some XZ lower bound looks small.
+* **Per-hop vertical filters (always).** Seat above player but exit well **below** the start (basement then climb back), the symmetric case, or — when ``|ΔY|`` start→end **&lt; 900 cm** — an exit more than **~280 cm** below **both** endpoints (same-band basement dip).
+* **Per-hop landing-Y check (prefer mode + non-seat routes only).** ``|exit_y − end_y| ≤ _ELEVATOR_EXIT_TO_DEST_MAX_CM`` (≈ 100 cm). For POIs / generic positions where the destination Y is the floor it sits on (`quiet_zone_03` at y=1942 vs `floor_0` at y=1922 = 20 cm apart → accepted). Disabled for seat routes because the seat Y is the bowl tier, not the concourse Y — the section gate already filtered out the seats that would never use a lift.
+
+**Composer** skips the shortcut pre-pass entirely when ``|ΔY| < max(min_gap/2, 750 cm)`` so nearby seats (e.g. same-tier A row) never enter lift scoring — **except** when `prefer_shortcuts` is on, in which case the same-tier skip is bypassed (a destination one floor up is exactly the case "Prefer elevators" needs to handle, e.g. ground → first-balcony quiet zone). The section gate / landing-Y rule then decides whether the lift is genuinely useful.
+
+**Cost baseline:** `_SHORTCUT_SLACK_FRACTION = 0.0` — there is no slack window any more. The decision is binary:
+
+- `prefer_shortcut == False` → `best_cost = direct_cm` → a hop must be **strictly cheaper** than the direct NavMesh walk to win.
+- `prefer_shortcut == True` → `direct_cm` is set to `None` and `best_cost` starts at infinity → **any** hop that survives the vertical filters wins, regardless of how it compares to walking. If no hop is valid (e.g. seat A-15-1 from the basement plaza with no lift opening on that band), the composer falls back to direct NavMesh walking — a route is always returned when one exists.
+
+This is what makes wheelchair routing safe: when an upper-deck quiet zone is unreachable on the wheelchair NavMesh because of stairs, toggling "Use shortcuts" + "Prefer elevators" ON still picks the lift hop instead of returning "no route" — provided a valid lift exists on both ends.
 
 Files in play (all under `younite.navmesh_route_extension/services/kit_services/`):
 
 | File | Role |
 |---|---|
-| `shortcut_router.py` | Loads `shortcuts.json`, scans USD Xforms, runs Dijkstra over the augmented graph. `find_best_plan()` pre-sorts hop candidates with XZ + **Y** alignment, then full NavMesh walk legs (cap raised for multi-floor lifts). |
-| `route_composer/composer.py` (`_try_shortcut_route`, `_shortcut_leg_vias`) | Same-floor short-circuit, cross-floor `prefer_shortcut=True`, builds `[navmesh, shortcut, navmesh]` legs; post-hop leg calls `plan_route` with `floor_hint_y` / `branch_join_pos` when `ctx.corridor_section` is set (docstring states parity with non-shortcut seat `plan_route`). |
+| `shortcut_router.py` | Loads `shortcuts.json` (including each group's `servesSections` → `ShortcutGroup.serves_sections`), scans USD Xforms, runs Dijkstra over the augmented graph. `find_best_plan()` builds the per-call section allow-set from the loaded groups, pre-sorts hop candidates with XZ + **Y** alignment, then full NavMesh walk legs (cap raised for multi-floor lifts). `prefer_shortcut=True` flips `direct_cm` to `None` so vertical-valid hops always win. |
+| `route_composer/composer.py` (`_try_shortcut_route`, `_shortcut_leg_vias`) | Same-floor short-circuit, cross-floor candidate selection. `_ComposeContext.prefer_shortcuts` is plumbed from `compose(prefer_shortcuts=...)` into `find_best_plan(prefer_shortcut=...)`. Builds `[navmesh, shortcut, navmesh]` legs; post-hop leg calls `plan_route` with `floor_hint_y` / `branch_join_pos` when `ctx.corridor_section` is set (docstring states parity with non-shortcut seat `plan_route`). |
+| `route_composer/measure.py` | `compose_with_measure(prefer_shortcuts=...)` forwards the flag into all three internal `composer.compose()` calls (`base_route`, `cam_only_route`, `actual_route`) so route-measurement stays consistent with the chosen mode. |
 | `route_composer/types.py` | `SHORTCUT_SEGMENT_SPEED ≈ 0.01` so a stale shortcut segment doesn't let the player crawl through walls if the traversal service is missing — a defensive fallback, not the primary gate. |
+| `route_engine.py` | `RouteConfig.prefer_shortcuts` (defaulting to `False`); each `compose*()` call passes `prefer_shortcuts=bool(self._cfg.prefer_shortcuts)` through. |
 | `shortcut_traversal_service.py` | Subscribes to `playerPathClassChange`, runs the fade/teleport/resume coroutine; resume keeps `corridor_section` so `route_engine` can rebuild `plan_route` with `floor_hint_y` + `branch_join_pos` when `via_points` were cleared. |
-| `extension.py` | Wires the singletons and the `shortcutsToggle` event handler (lines ~1640-1680). |
+| `navmesh_route_service.py` | Holds the global toggles `_shortcuts_active` (`set_shortcuts_active` / `get_shortcuts_active`) and `_prefer_shortcuts` (`set_prefer_shortcuts` / `get_prefer_shortcuts`). `set_route_for_id` initialises both `cfg.use_shortcuts` and `cfg.prefer_shortcuts` from these globals; `set_prefer_shortcuts` updates active routes' `cfg.prefer_shortcuts` and triggers `recalc_now()` for any route already using shortcuts. |
+| `extension.py` | Wires the singletons and **two** event handlers: `shortcutsToggle → set_shortcuts_active` (broadcasts `shortcutsStatus`) and `shortcutsPreferToggle → set_prefer_shortcuts` (broadcasts `shortcutsPreferStatus`). |
 
 ### Frontend touch points
 
 | File | Role |
 |---|---|
-| `features/dev/controls/submenus/NavigationSubmenu.tsx` | Dev toggle button (🛗 / 🚪). |
-| `features/streaming/hooks/navigationHandlers/useNavmeshCore.ts` | `shortcutsActive` state, `handleShortcutsToggle`, `setShortcutsActive` (driven by `shortcutsStatus` event so reconnects sync). |
+| `features/dev/controls/submenus/NavigationSubmenu.tsx` | Two dev toggle buttons: "Use shortcuts" and "Prefer elevators". The prefer button is `disabled` whenever `shortcutsActive === false` so it can't be enabled in isolation. |
+| `features/streaming/hooks/navigationHandlers/useNavmeshCore.ts` | Owns both `shortcutsActive` + `preferShortcutsActive` state and the matching `handleShortcutsToggle` / `handlePreferShortcutsToggle` dispatchers. State is driven by `shortcutsStatus` / `shortcutsPreferStatus` events so reconnects sync from Kit. |
 | `features/streaming/hooks/eventHandlers/sceneHandlers.ts` | Handles `shortcutTraversalBegin` (calls `beginViewTransition`, replies with `shortcutTraversalProceed` on `onFadeOutComplete`) and `shortcutsStatus` (mirrors backend toggle to React state). |
+
+---
+
+## Shortcut decision logging
+
+Each ``compose()`` call that tries shortcuts runs ``find_best_plan``, which prints **one** ``[shortcut_router]`` line tagged with the active mode:
+
+* **Win:** ``shortcut wins: group=… shortcut_total=… cm vs direct=… cm (strict_beat|prefer)``
+  * ``strict_beat`` — default mode (``prefer_shortcut == False``); means ``shortcut_total < direct_cm`` strictly. ``direct=`` shows the actual NavMesh walk length in cm.
+  * ``prefer`` — explicit-preference mode (``prefer_shortcut == True``); a vertical-valid hop was accepted regardless of cost. ``direct=`` prints ``inf(prefer_shortcut)``.
+* **Loss:** ``no shortcut beats direct: direct_cm=… best_hop_total=… delta=… (navmesh_hop_pairs=…, full_evals=…)`` — same string in both modes; in prefer mode ``direct_cm`` prints as ``None (no direct navmesh / prefer_shortcut)`` and the loss really means "no hop survived the vertical filters and pair search". ``full_evals`` counts NavMesh pairs tried before the lower-bound early exit.
+
+The composer's follow-up line ``route accepted (… polyline_distance_cm=…)`` is the stitched **drawn** path length, not the same number as ``shortcut_total`` (corridor legs add geometry).
 
 ---
 
@@ -173,8 +235,10 @@ All registered via `register_outbound_events` so the messaging core knows about 
 
 | Event | Direction | Payload | Notes |
 |---|---|---|---|
-| `shortcutsToggle` | web → Kit | `{active: bool}` | Dev menu button. Triggers `set_shortcuts_active` and reloads the router. |
+| `shortcutsToggle` | web → Kit | `{active: bool}` | "Use shortcuts" dev menu button. Triggers `set_shortcuts_active` and reloads the router. |
 | `shortcutsStatus` | Kit → web | `{active: bool}` | Backend confirms current state — drives `setShortcutsActive` so reconnects/world-state-sync stay in sync. |
+| `shortcutsPreferToggle` | web → Kit | `{active: bool}` | "Prefer elevators" dev menu button. Triggers `set_prefer_shortcuts`, which forces a `recalc_now()` on every active route already using shortcuts. |
+| `shortcutsPreferStatus` | Kit → web | `{active: bool}` | Backend confirms current prefer state — drives `setPreferShortcutsActive`. |
 | `shortcutTraversalBegin` | Kit → web | `{routeId, fromPos, toPos, groupId, type, fromLabel, toLabel, traversalSeconds}` | Player has reached the elevator entrance. Frontend fades out. |
 | `shortcutTraversalProceed` | web → Kit | `{routeId}` | Frontend's `onFadeOutComplete`. Kit unblocks teleport. |
 | `shortcutTraversalComplete` | Kit → web | `{routeId}` | Teleport done, fade-in already requested via the existing `viewTransitionReady` channel. |
@@ -194,6 +258,7 @@ Safety cap: if the frontend never replies with `shortcutTraversalProceed`, `_FAD
    - Add a group with the matching `id`, the appropriate `type` (`"elevator"` / `"bus"` / future), `traversalSeconds`, `waitSeconds`.
    - Add one node entry per Xform with the matching `id` and `primPath`.
    - Set `edges: "all"` for fully-connected groups (lifts) or an explicit list for one-way / skip-stop topologies (bus routes).
+   - Set `servesSections` to the list of seat-section letters this group should be picked for (e.g. `["P","S"]`). Leave empty / omit if the group is for POIs only — `find_best_plan`'s section gate will then skip it for every seat route.
 5. Add i18n strings for `i18nKey` (group-level + per-node) in all four locales (`en/sv/fr/es`). The label naming convention in `nav_shortcuts_layer.usda` doc string is `"Section <X> elevator"` — keep consistent.
 6. Restart the streaming Kit (or toggle Use shortcuts off → on, which calls `reload()`) so the router rescans USD + JSON.
 
@@ -211,6 +276,36 @@ No code changes, no NavMesh rebake. Tested by toggling Use shortcuts ON and trig
 
 ---
 
+## Dev testing the toggles
+
+Both toggles live under the dev sidebar → **Navigation → Use shortcuts / Prefer elevators**. The "Prefer elevators" button is locked off whenever "Use shortcuts" is off — there is no valid state where prefer is ON but shortcuts are OFF.
+
+Behaviour matrix (for the four guided routes in `_SHORTCUT_ROUTE_IDS`):
+
+| Use shortcuts | Prefer elevators | Wheelchair mode | Effect |
+|---|---|---|---|
+| OFF | (locked off) | any | Strictly NavMesh walking. The codepath is **identical to master** — `cfg.use_shortcuts == False` skips the shortcut pre-pass entirely. Use this as your regression baseline. |
+| ON | OFF | OFF | "Strict shortest". `find_best_plan` picks a hop only if `shortcut_total < direct_cm`. If the lift is longer (e.g. for a same-section seat), the route stays on stairs. |
+| ON | OFF | ON | Same strict-shortest rule against the **wheelchair** NavMesh. Destinations behind stair-only paths return `success=False` from `compute_routes_to_exits` (POI / quiet lists hide them). This is a known limitation — see "POI / quiet / exit visibility" below. |
+| ON | ON | OFF | "Always lift if valid". Vertical filters still apply. Useful for reproducing CU-equivalent "Elevators preferred" behaviour and stress-testing the post-hop corridor rebuild. |
+| ON | ON | ON | Same as above for the wheelchair NavMesh. The intended fallback for an upper-deck quiet zone that has stairs blocking the wheelchair walking path — a valid lift hop wins. |
+
+Suggested smoke tests after touching anything in this stack:
+
+1. **Default off, default off.** Trigger seat-nav to A-15-1 from main entrance — the route must be byte-identical to a build off `master`. Watch the kit log for the **absence** of any `[shortcut_router]` line.
+2. **Use shortcuts ON, prefer OFF, walking mode.** Same A-15-1 trip should still walk the stairs (lift is longer); log shows `no shortcut beats direct` or, if the same-tier skip fires, no log at all. Now trigger a destination on a different floor where the lift is genuinely cheaper — log shows `shortcut wins … (strict_beat)` and the player rides.
+3. **Use shortcuts ON, prefer ON, walking mode.** Test four distinct destination categories — each one exercises a different gate:
+   * **Lower-bowl seat** (e.g. `A-15-1`, any seat in B/C/D/G/I/J/…) — **section gate** rejects (no group lists "A" in its `servesSections`). Route walks the stairs. No `[shortcut_router]` log line.
+   * **Upper-bowl seat with no elevator yet** (e.g. any seat in `E`, `F`, `H`) — **section gate** rejects (no group lists "E"/"F"/"H"). Route walks the staircase via the GH/DEF branch. No `[shortcut_router]` log line. When `elevator_3` lands on that side, set its `"servesSections": ["E","F","H"]` in `shortcuts.json` and re-run — no Python edit needed.
+   * **Upper-bowl seat with a mapped elevator** (e.g. `P-35-5`, any seat in `P` or `S`) — section gate passes (`elevator_2` lists those), **per-hop group gate** restricts candidates to `elevator_2`. Log shows `shortcut wins … group=elevator_2 … (prefer)`. Confirm the route never picks `elevator_1` even though it ranks higher on raw distance: with both lifts loaded, force a verbose run and verify `elevator_1` candidates are skipped before the spatial pre-filter.
+   * **Tier-aligned POI** (e.g. `quiet_zone_03` / "Quiet area 01" at y=1942 — 20 cm above `floor_0`, or any restroom on a lift landing) — no section gate (POIs skip it), landing-Y check passes, lift wins in prefer. Log shows `shortcut wins … (prefer)`.
+4. **Use shortcuts ON, prefer ON, wheelchair mode.** Trigger a route to `quiet_zone_01`. Today the destination does not appear in the quiet-zones list because `compute_routes_to_exits` reports `success=False` (it doesn't consult the shortcut router) — so test by triggering the seat / POI flow that does go through `RouteComposer.compose`.
+5. **Toggle prefer ON mid-trip.** While walking a strict-shortest stair route, flip "Prefer elevators" — `set_prefer_shortcuts` calls `recalc_now()` on the active route and the polyline should redraw via the lift on the next compose. Then turn it back off — the route should snap back to walking.
+
+When filing a bug, include the `[shortcut_router]` line and the surrounding `route accepted` line — those two pin down both the routing decision and the drawn polyline length.
+
+---
+
 ## Known limitations (v1 → next)
 
 These are deliberate v1 trade-offs and **ongoing optimization** targets — not silent bugs:
@@ -218,12 +313,13 @@ These are deliberate v1 trade-offs and **ongoing optimization** targets — not 
 - **Dijkstra shortcut cost still uses direct NavMesh leg lengths.** `_walk_len` inside `_try_shortcut_route` scores hops with single `_navmesh_leg` distances (not corridor polylines), so elevator vs stairs trade-offs can diverge slightly from the drawn corridor path length. Candidate **ordering** includes Y so the chosen hop usually matches destination height better than XZ-only.
 - **Branch trim is height-based, not graph-aware.** `floor_hint_y` drops branch prims below ``floor_hint_y - _DEFAULT_BRANCH_FLOOR_TOL_CM`` (450 cm). Mis-authored heights can trim too much or too little — tune the constant if needed.
 - **Branch rejoin is heuristic (3D nearest + anchor proximity).** `_suffix_upper_branch_from_join_pos` + `_JOIN_AT_SECTION_ANCHOR_MAX_CM` (700 cm) approximate “where did the lift put us?”; edge cases may still pick OP_3→P only or need threshold tweaks for other sections.
+- **POI / quiet / exit visibility doesn't consult the shortcut router.** `compute_routes_to_exits` uses direct NavMesh path length only. In wheelchair mode a destination behind stairs reports `success=False` and `QuietZoneWidget.tsx` (and the equivalent POI list filters) hides it — even though "Use shortcuts + Prefer elevators" would actually reach it via the lift at compose time. Fix path: have the POI/quiet pre-pass also try `RouteComposer.compose` (or a lighter `ShortcutRouter.find_best_plan` ping) when the dev toggles are on. Held back deliberately — out of scope for the current change.
 - **POI / quiet / exit vs seat.** Guided POI routes use **`plan_route_to_position`** for auto vias and typically **omit `corridorSection`**, so post-elevator legs do **not** use seat **`UPPER_SECTION_BRANCH`** unless you extend the contract (optional `corridorSection` on `navmeshRouteCalculate`). **Seat** always ties elevator follow-up to the same section graph when `useWaypoints` + `section` set `corridor_section` on `set_route_for_id`.
-- **Post-teleport recompose can pick the same elevator again.** With the toggle still on, the resume call sees `dy = end.y - exit.y > min_gap/2` and `prefer_shortcut=True` fires again; if the elevator is the only cross-floor connection, the player rides back and forth. Currently mitigated by the destination usually being on the exit floor so `dy ≈ 0` and the same-floor short-circuit returns `None` — but it's fragile.
+- **Post-teleport recompose can pick the same elevator again.** With both toggles still on (especially "Prefer elevators"), the resume call sees `dy = end.y - exit.y > min_gap/2` and `find_best_plan` fires again; if the elevator is the only cross-floor connection, the player can ride back and forth. Currently mitigated by the destination usually being on the exit floor so `dy ≈ 0` and the same-floor short-circuit returns `None` — but it's more fragile in prefer mode because validity, not cost, is what gates the hop.
   - *Fix path*: `disable_shortcuts: bool` parameter on `set_route_for_id` that suppresses shortcut consideration for the resume call only. One hop per trip.
 - **No "elevator preferred" UX hint.** Cross-floor routes silently use shortcuts when toggled on. There's no indicator on bird-eye, no chip in the route summary saying "via elevator". For accessibility/clarity this needs to land before CU rollout.
 - **Single-hop only.** Documented as a hard rule above; mentioned again here so iteration plans don't accidentally assume multi-hop is "almost there".
-- **No reverse: walking-preferred override.** Once the toggle is on, every cross-floor guided route uses an elevator if one exists (`prefer_shortcut=True`). There's no per-trip "I want stairs" override.
+- **CU "Elevators" preference does not yet drive `shortcutsPreferToggle`.** `PreferencesGrids.tsx` paints the radio but the wiring to dispatch the event is intentionally not in place — production stays on direct walking until the UX/WCAG pass for elevators is approved. When that lands, the bridge is a one-line dispatcher next to the existing wheelchair preference.
 
 When iterating past v1, read this section and confirm with the user which limitation is being lifted before changing code — they're each a separate scope.
 
@@ -231,18 +327,20 @@ When iterating past v1, read this section and confirm with the user which limita
 
 ## Files reference
 
-- `kit-app-template-main/source/data/shortcuts.json` — group/node config + i18n keys
+- `kit-app-template-main/source/data/shortcuts.json` — group/node config + i18n keys + `servesSections` per-group seat-section allow-list (single source of truth for the section gate)
 - `kit-app-template-main/source/data/scenes/sublayers/nav_shortcuts_layer.usda` — Xform positions
 - `kit-app-template-main/source/data/scenes/main_scene.usda` line ~144 — sublayer include
 - `kit-app-template-main/source/extensions/younite.navmesh_route_extension/younite/navmesh_route_extension/services/kit_services/`
-  - `shortcut_router.py` — graph, Dijkstra, USD scan
+  - `shortcut_router.py` — graph, Dijkstra, USD scan; `_SHORTCUT_SLACK_FRACTION = 0.0` + `find_best_plan(prefer_shortcut=...)`
   - `shortcut_traversal_service.py` — fade/teleport/resume coroutine
-  - `route_composer/composer.py` — `_try_shortcut_route`, `_shortcut_leg_vias`, finalize
+  - `route_composer/composer.py` — `_try_shortcut_route`, `_shortcut_leg_vias`, finalize; `_ComposeContext.prefer_shortcuts` plumbed into `find_best_plan`
+  - `route_composer/measure.py` — `compose_with_measure(prefer_shortcuts=...)` forwards to all internal `composer.compose()` calls
   - `route_composer/types.py` — `SHORTCUT_SEGMENT_SPEED`
-  - `route_engine.py` — `RouteConfig.use_shortcuts`, `corridor_section`; seat resume rebuilds `plan_route` with `floor_hint_y` / `branch_join_pos` when vias cleared
+  - `route_engine.py` — `RouteConfig.use_shortcuts`, `RouteConfig.prefer_shortcuts`, `corridor_section`; seat resume rebuilds `plan_route` with `floor_hint_y` / `branch_join_pos` when vias cleared
   - `waypoint_router.py` — `plan_route(..., floor_hint_y=, branch_join_pos=)`, branch suffix + optional ring skip
-  - `navmesh_route_service.py` — `_SHORTCUT_ROUTE_IDS`, `set_shortcuts_active`
+  - `navmesh_route_service.py` — `_SHORTCUT_ROUTE_IDS`, `set_shortcuts_active`, `set_prefer_shortcuts`
+  - `extension.py` — subscriptions for `shortcutsToggle` + `shortcutsPreferToggle`; `register_outbound_events` includes `shortcutsStatus` + `shortcutsPreferStatus`
 - `web-viewer-sample-main/src/`
-  - `features/dev/controls/submenus/NavigationSubmenu.tsx` — dev toggle button
-  - `features/streaming/hooks/navigationHandlers/useNavmeshCore.ts` — frontend state
+  - `features/dev/controls/submenus/NavigationSubmenu.tsx` — both dev toggle buttons
+  - `features/streaming/hooks/navigationHandlers/useNavmeshCore.ts` — `shortcutsActive` + `preferShortcutsActive` state and dispatchers
   - `features/streaming/hooks/eventHandlers/sceneHandlers.ts` — fade handshake

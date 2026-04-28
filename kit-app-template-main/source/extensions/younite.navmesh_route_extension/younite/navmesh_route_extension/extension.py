@@ -150,6 +150,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 "shortcutTraversalComplete",
                 "shortcutTraversalError",
                 "shortcutsStatus",
+                "shortcutsPreferStatus",
             ])
 
             ed = carb.eventdispatcher.get_eventdispatcher()
@@ -1691,6 +1692,28 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     print(f"[navmesh_route] shortcutsToggle failed: {e}")
 
             _observe("shortcutsToggle", _on_shortcuts_toggle)
+
+            # ── Prefer-elevators sub-toggle (dev-only) ──
+            # When ON (and shortcuts are also ON), guided routes use
+            # the cheapest **valid** elevator hop regardless of direct
+            # walk length. Vertical filters in ShortcutRouter still
+            # gate validity (no basement-dip / wrong-way / same-band-
+            # dip rides). Lets us test the future CU "Prefer
+            # elevators" UX before wiring PreferencesGrids.tsx.
+
+            def _on_shortcuts_prefer_toggle(evt):
+                try:
+                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    active = bool(payload.get("active", False))
+                    self._svc.set_prefer_shortcuts(active)
+                    from younite.messaging_core_extension.message_utils import (
+                        dispatch_to_events2 as _d2e,
+                    )
+                    _d2e("shortcutsPreferStatus", {"active": active})
+                except Exception as e:
+                    print(f"[navmesh_route] shortcutsPreferToggle failed: {e}")
+
+            _observe("shortcutsPreferToggle", _on_shortcuts_prefer_toggle)
 
         except Exception as e:
             print(f"[navmesh_route] subscribe failed: {e}")
