@@ -195,6 +195,8 @@ Returns `None` on any failure (and validates 2-point fallbacks against the navme
 2. **Auto corridor router** — when `ctx.enable_corridor_routing=True` and the caller did **not** supply via-points, the composer asks `waypoint_router.plan_route_to_position` for ring/entrance via-points. Bird-eye / `poi_nav` opts in here so a within-arena pin doesn't cut across the bowl.
 3. **Direct single leg** — player point-and-click and the `default` route fall through to `_navmesh_leg(start, end)` directly. A click on the floor must produce the closest direct path the user pointed at.
 
+**Shortcut hop outer legs** (elevators, dev toggle): `_shortcut_leg_vias` supplies vias for the NavMesh legs bracketing the zero-length shortcut segment — walk **to** the lift uses `plan_route_to_position` (never seat `plan_route` toward the door); walk **from** the lift toward the seat uses `plan_route(..., section=corridor_section, floor_hint_y=, branch_join_pos=)` when `corridor_section` is set on the route config (`seat_nav`). See `shortcuts.mdc` and `waypoint-routing.mdc`.
+
 Multi-segment legs always run the cheap native straightener (matches the legacy `_compute_multi_segment` behaviour and avoids O(n²) sub-query lag); single-leg routes use the validated XZ straightener for visual quality.
 
 Matters most for **pause + free-walk recompose**: after the user pauses and wanders into the arena interior, the route engine's periodic recalc fires — `RouteInstance._compute_path` re-resolves `start_ref` (live `/World/PlayerCharacter`) and re-runs `RouteComposer.compose(current_player, cached_end, …)`. Both endpoints now sit on the same NavMesh, so `_same_navmesh` runs — and respects the same corridor structure (or direct leg) the initial path followed because the engine passes the same `enable_corridor_routing` / `via_points` options it always does.
@@ -397,5 +399,6 @@ If the feature wires into the route engine via `set_route_for_id`, just pass the
 - Bird-eye pin anywhere (the main consumer today): `.cursor/rules/topics/bird-eye-pin-anywhere.mdc`
 - NavMesh path refinement (validated straightening, smoothing): `.cursor/rules/topics/navmesh-path-refinement.mdc`
 - Dual-mode NavMesh cache (walking vs wheelchair): `.cursor/rules/topics/navmesh-dual-mode.mdc`
-- Waypoint routing (corridor graph, `plan_route`): `.cursor/rules/topics/waypoint-routing.mdc`
+- Waypoint routing (corridor graph, `plan_route`, post-elevator kwargs): `.cursor/rules/topics/waypoint-routing.mdc`
+- Navigation shortcuts (elevator legs, `corridor_section`): `.cursor/rules/topics/shortcuts.mdc`
 - Route measurement (distance / ETA contract): `.cursor/rules/topics/route-measurement.mdc`

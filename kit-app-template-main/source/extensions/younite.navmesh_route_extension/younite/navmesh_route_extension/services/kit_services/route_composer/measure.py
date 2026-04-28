@@ -90,6 +90,8 @@ def compose_with_measure(
     sound_area_costs: Optional[Dict[str, float]] = None,
     via_points: Optional[Sequence[Sequence[float]]] = None,
     enable_corridor_routing: bool = False,
+    corridor_section: Optional[str] = None,
+    enable_shortcuts: bool = False,
     speed_m_per_s: float = DEFAULT_WALK_SPEED_M_PER_S,
     apply_navmesh_validated_straighten: bool = True,
 ) -> Tuple[Optional[ComposedRoute], Optional[Dict[str, Optional[float]]]]:
@@ -126,6 +128,8 @@ def compose_with_measure(
         sound_area_costs=None,
         via_points=via_points,
         enable_corridor_routing=enable_corridor_routing,
+        corridor_section=corridor_section,
+        enable_shortcuts=enable_shortcuts,
         apply_navmesh_validated_straighten=apply_navmesh_validated_straighten,
     )
 
@@ -140,6 +144,8 @@ def compose_with_measure(
             sound_area_costs=None,
             via_points=via_points,
             enable_corridor_routing=enable_corridor_routing,
+            corridor_section=corridor_section,
+            enable_shortcuts=enable_shortcuts,
             apply_navmesh_validated_straighten=apply_navmesh_validated_straighten,
         )
 
@@ -155,6 +161,8 @@ def compose_with_measure(
             sound_area_costs=snd if has_sound else None,
             via_points=via_points,
             enable_corridor_routing=enable_corridor_routing,
+            corridor_section=corridor_section,
+            enable_shortcuts=enable_shortcuts,
             apply_navmesh_validated_straighten=apply_navmesh_validated_straighten,
         )
 

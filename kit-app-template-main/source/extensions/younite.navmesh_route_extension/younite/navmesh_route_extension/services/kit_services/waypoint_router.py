@@ -42,6 +42,17 @@ _BRANCH_OFF_RING: Set[str] = set()
 for _chain in UPPER_SECTION_BRANCH.values():
     _BRANCH_OFF_RING.update(_chain)
 
+# When ``plan_route`` runs after a vertical move (elevator exit), skip
+# staircase branch prims that sit clearly *below* the current floor so
+# the path does not descend back to landings the player already passed.
+_DEFAULT_BRANCH_FLOOR_TOL_CM = 450.0
+
+# If the elevator (or resume) position is within this 3D distance (cm) of
+# the section anchor prim, treat the player as already at the corridor end
+# and use that waypoint alone.  Larger than skip-threshold so we do not
+# mis-detect when the anchor wins 3D distance only because of vertical layout.
+_JOIN_AT_SECTION_ANCHOR_MAX_CM = 700.0
+
 # Module-level caches; cleared on ``invalidate()``.
 _ring: Optional[List[Tuple[str, Tuple[float, float, float]]]] = None
 _all_waypoints: Optional[Dict[str, Tuple[float, float, float]]] = None
@@ -60,6 +71,13 @@ def _dist_xz(a: Tuple[float, float, float], b: Tuple[float, float, float]) -> fl
     dx = a[0] - b[0]
     dz = a[2] - b[2]
     return math.sqrt(dx * dx + dz * dz)
+
+
+def _dist_3d(a: Tuple[float, float, float], b: Tuple[float, float, float]) -> float:
+    dx = float(a[0]) - float(b[0])
+    dy = float(a[1]) - float(b[1])
+    dz = float(a[2]) - float(b[2])
+    return math.sqrt(dx * dx + dy * dy + dz * dz)
 
 
 def _is_behind_ring_candidate(
@@ -635,10 +653,74 @@ def plan_route_to_position(
     return via
 
 
+def _filter_upper_branch_for_floor(
+    branch_names: List[str],
+    all_wps: Dict[str, Tuple[float, float, float]],
+    floor_y: float,
+    *,
+    tol_cm: float = _DEFAULT_BRANCH_FLOOR_TOL_CM,
+) -> List[str]:
+    """Return branch waypoint names at or above ``floor_y - tol_cm``."""
+    out: List[str] = []
+    cutoff = float(floor_y) - float(tol_cm)
+    for wp_name in branch_names:
+        pos = all_wps.get(wp_name)
+        if not pos:
+            continue
+        if float(pos[1]) < cutoff:
+            continue
+        out.append(wp_name)
+    return out
+
+
+def _suffix_upper_branch_from_join_pos(
+    branch_names: List[str],
+    all_wps: Dict[str, Tuple[float, float, float]],
+    join_pos: Tuple[float, float, float],
+) -> List[str]:
+    """Drop leading branch names so the first kept waypoint matches *join_pos*.
+
+    * If *join_pos* is within ``_JOIN_AT_SECTION_ANCHOR_MAX_CM`` of the section
+      anchor (last chain prim), the suffix is that anchor alone — the player
+      is already at the corridor end (e.g. lift opens at ``nav_waypoint_P``).
+    * Otherwise the anchor is excluded from the nearest-neighbour search: it
+      can win 3D distance from upper exits while OP_2/OP_3 are still required
+      for a sensible corridor path.
+    """
+    if not branch_names:
+        return branch_names
+    if len(branch_names) <= 1:
+        return branch_names
+    anchor_name = branch_names[-1]
+    anchor_pos = all_wps.get(anchor_name)
+    if anchor_pos is not None:
+        if _dist_3d(join_pos, anchor_pos) <= _JOIN_AT_SECTION_ANCHOR_MAX_CM:
+            return branch_names[-1:]
+    # Nearest staircase / intermediate only (indices 0 .. n-2).
+    best_i = 0
+    best_d2 = float("inf")
+    last_exclusive = len(branch_names) - 1
+    for i in range(last_exclusive):
+        pos = all_wps.get(branch_names[i])
+        if not pos:
+            continue
+        dx = float(join_pos[0]) - float(pos[0])
+        dy = float(join_pos[1]) - float(pos[1])
+        dz = float(join_pos[2]) - float(pos[2])
+        d2 = dx * dx + dy * dy + dz * dz
+        if d2 < best_d2:
+            best_d2 = d2
+            best_i = i
+    return branch_names[best_i:]
+
+
 def plan_route(
     player_pos: Tuple[float, float, float],
     seat_pos: Tuple[float, float, float],
     section: str,
+    *,
+    floor_hint_y: Optional[float] = None,
+    branch_join_pos: Optional[Tuple[float, float, float]] = None,
 ) -> List[Tuple[float, float, float]]:
     """
     Return ordered via-point positions for corridor-guided routing to a seat.
@@ -646,6 +728,24 @@ def plan_route(
     ``section`` is the seat's section letter (e.g. ``"N"``).  For upper-level
     sections the route goes along the corridor ring to the nearest ring
     waypoint to the staircase, then through the branch chain to the section.
+
+    ``floor_hint_y`` (optional, stage units = cm) trims the upper-section
+    branch chain to waypoints at or above roughly that elevation — used
+    when the player is already partway up the stairs (e.g. after an
+    elevator hop) so ``plan_route`` does not send them back down to lower
+    landings.
+
+    ``branch_join_pos`` (optional) is the player's world position when
+    rejoining the branch after vertical transport (same units).  After any
+    floor trim, the branch suffix starts at the chain waypoint closest to
+    this position among staircase and intermediate prims.  If the player is
+    within ``_JOIN_AT_SECTION_ANCHOR_MAX_CM`` (3D, cm) of the section anchor,
+    only that anchor is used — otherwise the anchor is ignored for nearest
+    picking so it cannot skip corridor nodes like ``OP_2`` / ``OP_3`` when
+    it only wins on vertical layout.
+    When that first waypoint is not the staircase prim, the main ring segment
+    is omitted so the path does not walk the concourse back to the lower
+    landing first.
 
     Returns an empty list when waypoints are unavailable or no matching
     entrance waypoint is found.
@@ -703,28 +803,53 @@ def plan_route(
                 )
                 end_idx = best_end
 
+    skip_ring = False
+    branch_names_final: List[str] = []
+    if upper in UPPER_SECTION_BRANCH:
+        staircase_name = UPPER_SECTION_BRANCH[upper][0]
+        branch_names_final = list(UPPER_SECTION_BRANCH[upper])
+        if floor_hint_y is not None:
+            branch_names_final = _filter_upper_branch_for_floor(
+                branch_names_final, all_wps, float(floor_hint_y),
+            )
+        if branch_join_pos is not None and branch_names_final:
+            branch_names_final = _suffix_upper_branch_from_join_pos(
+                branch_names_final, all_wps, branch_join_pos,
+            )
+        if (
+            branch_join_pos is not None
+            and branch_names_final
+            and branch_names_final[0] != staircase_name
+        ):
+            skip_ring = True
+            print(
+                "[waypoint_router] Mid-branch rejoin after vertical move: "
+                f"skipping ring, branch starts at '{branch_names_final[0]}'"
+            )
+
     via: List[Tuple[float, float, float]] = []
 
     # Prepend entrance waypoint when the player is outside.
     if entrance_pos is not None:
         via.append(entrance_pos)
 
-    # Build ring portion of the path.
-    if start_idx == end_idx:
-        wp_pos = ring[start_idx][1]
-        if _dist_xz(player_pos, wp_pos) >= SKIP_THRESHOLD_CM:
-            via.append(wp_pos)
-    else:
-        indices = _ring_path(len(ring), start_idx, end_idx)
-        start_wp_pos = ring[start_idx][1]
-        if _dist_xz(player_pos, start_wp_pos) >= SKIP_THRESHOLD_CM:
-            via.append(start_wp_pos)
-        for idx in indices:
-            via.append(ring[idx][1])
+    # Build ring portion of the path (skipped when rejoining above the staircase).
+    if not skip_ring:
+        if start_idx == end_idx:
+            wp_pos = ring[start_idx][1]
+            if _dist_xz(player_pos, wp_pos) >= SKIP_THRESHOLD_CM:
+                via.append(wp_pos)
+        else:
+            indices = _ring_path(len(ring), start_idx, end_idx)
+            start_wp_pos = ring[start_idx][1]
+            if _dist_xz(player_pos, start_wp_pos) >= SKIP_THRESHOLD_CM:
+                via.append(start_wp_pos)
+            for idx in indices:
+                via.append(ring[idx][1])
 
     # For upper-level sections, append the branch chain (staircase → section).
     if upper in UPPER_SECTION_BRANCH:
-        for wp_name in UPPER_SECTION_BRANCH[upper]:
+        for wp_name in branch_names_final:
             pos = all_wps.get(wp_name)
             if pos:
                 via.append(pos)

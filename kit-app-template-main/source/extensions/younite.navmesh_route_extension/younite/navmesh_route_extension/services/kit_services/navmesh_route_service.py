@@ -29,6 +29,14 @@ from younite.messaging_core_extension.message_utils import dispatch_to_events2
 
 # Routes that get a turn-by-turn guide for the web UI.
 _NAV_GUIDE_ROUTE_IDS = frozenset({"seat_nav", "exit_nav", "poi_nav", "quiet_zone_nav"})
+
+# Routes that opt into shortcut routing (elevators, future bus stops,
+# tunnels, …) when ``_shortcuts_active`` is True. Player point-and-click
+# never uses shortcuts — a click on the floor must produce a direct
+# walk to that floor, not a detour through an elevator. Bird-eye and
+# default routes are excluded for the same reason: previews / non-
+# guided walks should not silently insert teleports.
+_SHORTCUT_ROUTE_IDS = frozenset({"seat_nav", "exit_nav", "poi_nav", "quiet_zone_nav"})
 _NAV_GUIDE_DESTINATION_KIND = {
     "seat_nav": "seat",
     "exit_nav": "exit",
@@ -54,6 +62,12 @@ class NavMeshRouteService:
         self._face_pending_routes: set = set()
         # Dual-mode NavMesh cache (walking + wheelchair). Set by the extension at startup.
         self._mode_cache = None
+        # Shortcut routing toggle (dev-only for now). When True, guided
+        # routes in ``_SHORTCUT_ROUTE_IDS`` ask the composer to consider
+        # elevator / future shortcut hops in pathfinding. Off by default
+        # so production behaviour is unchanged until the user flips the
+        # dev toggle (Navigation submenu → "Use shortcuts").
+        self._shortcuts_active: bool = False
 
     # --------- Mode cache wiring ---------
 
@@ -89,6 +103,25 @@ class NavMeshRouteService:
 
     def get_route_measure_enabled(self) -> bool:
         return self._route_measure_enabled
+
+    def set_shortcuts_active(self, active: bool) -> None:
+        """Toggle shortcut routing for guided routes and recalc them."""
+        if self._shortcuts_active == bool(active):
+            return
+        self._shortcuts_active = bool(active)
+        print(f"[NAVMESH_ROUTE] Shortcuts active: {self._shortcuts_active}")
+        for r in list(self._routes.values()):
+            try:
+                rid = str(r._cfg.route_id)
+                want = self._shortcuts_active and rid in _SHORTCUT_ROUTE_IDS
+                if r._cfg.use_shortcuts != want:
+                    r._cfg.use_shortcuts = want
+                    r.recalc_now()
+            except Exception:
+                pass
+
+    def get_shortcuts_active(self) -> bool:
+        return self._shortcuts_active
 
     def set_cost_category_active(self, category: str, active: bool) -> None:
         """Toggle whether a cost category (crowd/sound) is included in pathfinding."""
@@ -249,6 +282,7 @@ class NavMeshRouteService:
         via_points: Optional[List[Tuple[float, float, float]]] = None,
         auto_move: bool = False,
         use_composer: bool = False,
+        corridor_section: Optional[str] = None,
     ) -> bool:
         """Create/update a route identified by route_id.
 
@@ -282,6 +316,15 @@ class NavMeshRouteService:
             else:
                 resolved_via = []
 
+            if corridor_section is not None:
+                resolved_section = str(corridor_section).strip() or None
+            elif existing_route is not None:
+                resolved_section = getattr(
+                    existing_route._cfg, "corridor_section", None,
+                )
+            else:
+                resolved_section = None
+
             cfg = RouteConfig(
                 route_id=rid,
                 start_ref=new_start,
@@ -297,6 +340,8 @@ class NavMeshRouteService:
                 get_navmesh_override=lambda _rid=rid: self._navmesh_override_for_route(_rid),
                 get_navmesh_mode=lambda: self._navmesh_mode_name(),
                 use_composer=bool(use_composer),
+                use_shortcuts=bool(self._shortcuts_active and rid in _SHORTCUT_ROUTE_IDS),
+                corridor_section=resolved_section,
             )
 
             route = existing_route

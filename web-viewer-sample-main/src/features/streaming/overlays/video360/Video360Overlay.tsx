@@ -7,6 +7,8 @@ import {
     useDeviceOrientation,
     isDeviceOrientationSupported,
 } from '../../hooks/useDeviceOrientation';
+import { speakText, type SpeechController } from '../../../../services/speechSynthesis';
+import TtsSpeakerIcon from '../TtsSpeakerIcon';
 import PanelCloseButton from '../../../cu/controls/PanelCloseButton';
 import {
     MediaSettingsButton,
@@ -17,6 +19,7 @@ import {
 import VideoBookSettingsPanel from '../../../cu/videobook/VideoBookSettingsPanel';
 import { PLAYBACK_SPEED_STEPS } from '../../../cu/videobook/videoBookSettings';
 import { useVideoSphere } from './useVideoSphere';
+import onboardingGestureIcon from './onboarding-gesture.svg';
 import './Video360Overlay.css';
 
 /**
@@ -61,24 +64,6 @@ const DRAG_SENSITIVITY = 0.15;
  */
 const TITLE_OVERLAY_HOLD_MS = 3000;
 
-const Phone360Icon: React.FC = () => (
-    <svg className="v360-onboarding-phone-icon" width="120" height="148" viewBox="0 0 120 148" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
-        <rect x="30" y="8" width="60" height="104" rx="10" stroke="#351A84" strokeWidth="2.5" fill="rgba(53,26,132,0.06)" />
-        <rect x="48" y="14" width="24" height="3" rx="1.5" fill="#351A84" opacity="0.3" />
-        <circle cx="60" cy="56" r="20" stroke="#351A84" strokeWidth="2" fill="none" />
-        <ellipse cx="60" cy="56" rx="10" ry="20" stroke="#351A84" strokeWidth="1.2" fill="none" />
-        <line x1="40" y1="56" x2="80" y2="56" stroke="#351A84" strokeWidth="1.2" />
-        <path d="M44 45 Q60 42 76 45" stroke="#351A84" strokeWidth="0.8" fill="none" />
-        <path d="M44 67 Q60 70 76 67" stroke="#351A84" strokeWidth="0.8" fill="none" />
-        <text x="60" y="92" textAnchor="middle" fontSize="13" fontWeight="700" fontFamily="Lexend, sans-serif" fill="#351A84">360°</text>
-        <path d="M22 70 C12 54 14 34 28 22" stroke="#DCFF7D" strokeWidth="3" fill="none" strokeLinecap="round" />
-        <polygon points="25,18 33,22 27,28" fill="#DCFF7D" />
-        <path d="M98 42 C108 58 106 78 92 90" stroke="#DCFF7D" strokeWidth="3" fill="none" strokeLinecap="round" />
-        <polygon points="95,94 87,90 93,84" fill="#DCFF7D" />
-    </svg>
-);
-
-
 /**
  * How long the bottom controls + top bar stay visible after the last interaction
  * before fading out. Matches the videobook player so the two video experiences
@@ -89,7 +74,7 @@ const V360_CONTROLS_AUTO_HIDE_MS = 3000;
 type Phase = 'onboarding' | 'player';
 
 const Video360OverlayInner: React.FC = () => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const video360 = useVideo360();
     const entry = video360.entry!;
     const seekBarRef = useRef<HTMLDivElement>(null);
@@ -116,7 +101,9 @@ const Video360OverlayInner: React.FC = () => {
     const [titleOverlayVisible, setTitleOverlayVisible] = useState(false);
     const [showControls, setShowControls] = useState(true);
     const [settingsOpen, setSettingsOpen] = useState(false);
+    const [onboardingTtsPlaying, setOnboardingTtsPlaying] = useState(false);
     const controlsTimerRef = useRef<number | null>(null);
+    const onboardingTtsControllerRef = useRef<SpeechController | null>(null);
 
     const sphere = useVideoSphere();
     const {
@@ -174,6 +161,10 @@ const Video360OverlayInner: React.FC = () => {
 
     useEffect(() => () => {
         if (controlsTimerRef.current) window.clearTimeout(controlsTimerRef.current);
+    }, []);
+
+    useEffect(() => () => {
+        onboardingTtsControllerRef.current?.cancel();
     }, []);
 
     /** Sphere tap = "wake the chrome". Never affects play/pause — that's the play button. */
@@ -251,6 +242,34 @@ const Video360OverlayInner: React.FC = () => {
         if (isPlaying) pause();
         else void play();
     }, [isPlaying, pause, play]);
+
+    const handleOnboardingSpeakToggle = useCallback(() => {
+        const description = orientationSupported
+            ? t('video360.onboarding.description')
+            : t('video360.onboarding.descriptionDesktop');
+        const text = `${t('video360.onboarding.title')}. ${description}`;
+
+        if (onboardingTtsPlaying) {
+            onboardingTtsControllerRef.current?.cancel();
+            onboardingTtsControllerRef.current = null;
+            setOnboardingTtsPlaying(false);
+            return;
+        }
+
+        onboardingTtsControllerRef.current?.cancel();
+        onboardingTtsControllerRef.current = speakText(text, {
+            uiLang: i18n.language,
+            onStart: () => setOnboardingTtsPlaying(true),
+            onEnd: () => {
+                onboardingTtsControllerRef.current = null;
+                setOnboardingTtsPlaying(false);
+            },
+            onError: () => {
+                onboardingTtsControllerRef.current = null;
+                setOnboardingTtsPlaying(false);
+            },
+        });
+    }, [onboardingTtsPlaying, orientationSupported, t, i18n.language]);
 
     const handleStartExperience = useCallback(async () => {
         if (orientationSupported) {
@@ -339,22 +358,58 @@ const Video360OverlayInner: React.FC = () => {
 
             <div className="v360-stage">
                 {phase === 'onboarding' && (
-                    <div className="v360-onboarding-card">
-                        <h2 className="v360-onboarding-title">{t('video360.onboarding.title')}</h2>
-                        <Phone360Icon />
-                        <p className="v360-onboarding-desc">
-                            {orientationSupported
-                                ? t('video360.onboarding.description')
-                                : t('video360.onboarding.descriptionDesktop')}
-                        </p>
-                        <button
-                            type="button"
-                            className="v360-onboarding-btn"
-                            onClick={handleStartExperience}
-                        >
-                            {t('video360.onboarding.startButton')}
-                        </button>
-                    </div>
+                    <>
+                        <video
+                            className="v360-onboarding-bg-video"
+                            src={resolvedSource}
+                            preload="metadata"
+                            playsInline
+                            muted
+                            aria-hidden
+                            onLoadedMetadata={(e) => {
+                                const video = e.currentTarget;
+                                video.pause();
+                                video.currentTime = 0;
+                            }}
+                        />
+                        <div className="v360-onboarding-bg-scrim" aria-hidden />
+                        <div className="v360-onboarding-card">
+                            <div className="v360-onboarding-title-row">
+                                <h2 className="v360-onboarding-title">{t('video360.onboarding.title')}</h2>
+                                <button
+                                    type="button"
+                                    className={`v360-onboarding-read-btn${onboardingTtsPlaying ? ' v360-onboarding-read-btn--playing' : ''}`}
+                                    onClick={handleOnboardingSpeakToggle}
+                                    aria-pressed={onboardingTtsPlaying}
+                                    aria-label={onboardingTtsPlaying ? 'Stop reading text' : 'Read text aloud'}
+                                    title={onboardingTtsPlaying ? 'Stop reading text' : 'Read text aloud'}
+                                >
+                                    <TtsSpeakerIcon className="v360-onboarding-read-btn-icon" />
+                                </button>
+                            </div>
+                            <img
+                                className="v360-onboarding-phone-icon"
+                                src={onboardingGestureIcon}
+                                alt=""
+                                width={91}
+                                height={141}
+                                draggable={false}
+                                aria-hidden
+                            />
+                            <p className="v360-onboarding-desc">
+                                Swipe left right and up/down
+                                <br />
+                                to look around.
+                            </p>
+                            <button
+                                type="button"
+                                className="v360-onboarding-btn"
+                                onClick={handleStartExperience}
+                            >
+                                {t('video360.onboarding.startButton')}
+                            </button>
+                        </div>
+                    </>
                 )}
 
                 {phase === 'player' && (

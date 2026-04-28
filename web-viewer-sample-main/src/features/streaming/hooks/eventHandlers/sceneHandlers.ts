@@ -1,4 +1,6 @@
-import { notifyViewTransitionKitReady } from '../../viewTransition';
+import i18n from '../../../../i18n';
+import { sendMessage } from '../../messaging';
+import { beginViewTransition, notifyViewTransitionKitReady } from '../../viewTransition';
 import type { TransitLiveOverlayVehicleRow } from '../../types';
 import type { EventStateSetters } from './types';
 
@@ -126,6 +128,38 @@ export function handleSceneEvents(event: any, s: EventStateSetters): void {
             hint: p.hint != null ? String(p.hint) : undefined,
             vehicles: parseTransitLiveOverlayVehicles(p.vehicles),
         });
+        return;
+    }
+
+    if (event.event_type === 'shortcutTraversalBegin') {
+        // Kit says the player has reached an elevator entrance: fade to
+        // black, and once the fade-out animation is done tell Kit it's
+        // safe to teleport. Kit will dispatch `viewTransitionReady`
+        // post-teleport (handled at the top of this function) to fade
+        // back in.
+        const p = event.payload || {};
+        const routeId = String(p.routeId || '');
+        const message =
+            (i18n.exists('streaming.shortcutTraversal') ? i18n.t('streaming.shortcutTraversal') : null) ||
+            (i18n.exists('streaming.switchingFirstPerson') ? i18n.t('streaming.switchingFirstPerson') : null) ||
+            'Taking elevator…';
+        beginViewTransition({
+            target: 'firstPerson',
+            message,
+            onFadeOutComplete: () => {
+                try { sendMessage('shortcutTraversalProceed', { routeId }); } catch {}
+            },
+        });
+        return;
+    }
+
+    if (event.event_type === 'shortcutTraversalComplete' || event.event_type === 'shortcutTraversalError') {
+        return;
+    }
+
+    if (event.event_type === 'shortcutsStatus') {
+        const active = (event.payload || {}).active === true;
+        if (s.setShortcutsActive) s.setShortcutsActive(active);
         return;
     }
 

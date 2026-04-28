@@ -59,7 +59,7 @@
                 }
                 dictionary "3" = {
                     string areaName = "camera_depth_obstacle"
-                    float3 color = (1, 0.298, 0)
+                    float3 color = (1, 0.29411766, 0)
                     double defaultCost = -1
                 }
                 dictionary "4" = {
@@ -140,7 +140,8 @@
         @./sublayers/interactions_layer.usda@,
         @./sublayers/iot_air_quality_layer.usda@,
         @./sublayers/iot_bike_share_layer.usda@,
-        @./sublayers/iot_osm_pois_layer.usda@
+        @./sublayers/iot_osm_pois_layer.usda@,
+        @./sublayers/nav_shortcuts_layer.usda@
     ]
     timeCodesPerSecond = 60
     upAxis = "Y"

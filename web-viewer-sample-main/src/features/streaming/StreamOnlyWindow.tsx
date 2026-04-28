@@ -217,6 +217,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
     const events = useCustomEventHandler({
         appModeRef,
         setNavmeshActive: nav.setNavmeshActive,
+        setShortcutsActive: nav.setShortcutsActive,
         setActiveSpotRouteId: nav.setActiveSpotRouteId,
         setMovingToSpotId: nav.setMovingToSpotId,
         setPlayerAutoMoveActive: nav.setPlayerAutoMoveActive,

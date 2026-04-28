@@ -218,7 +218,7 @@ const World3dSettings: React.FC = () => {
                         className={`cu-settings-world3d-explore-btn${exploringMode === 'walking' ? ' cu-settings-world3d-explore-btn--active' : ''}`}
                         onClick={() => setExploring('walking')}
                     >
-                        <img src={SettingsIconAssets.personWalk} alt="" width={22} height={22} className="cu-settings-world3d-explore-btn-icon" draggable={false} />
+                        <img src={SettingsIconAssets.personWalkExplore} alt="" width={22} height={22} className="cu-settings-world3d-explore-btn-icon" draggable={false} />
                         <span className="cu-settings-world3d-explore-btn-label">{t('settings.walking')}</span>
                     </button>
                     <button

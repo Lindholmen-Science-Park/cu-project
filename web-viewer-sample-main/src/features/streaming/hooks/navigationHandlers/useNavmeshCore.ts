@@ -51,6 +51,21 @@ export function useNavmeshCore(streamReady: boolean) {
     const [avoidCrowds, setAvoidCrowds] = useState(false);
     const [avoidNoise, setAvoidNoise] = useState(false);
     const [pointClickCostsActive, setPointClickCostsActive] = useState(false);
+    /**
+     * Shortcut routing toggle (dev-only entry point for now).
+     *
+     * When `true`, guided routes (seat_nav / exit_nav / poi_nav /
+     * quiet_zone_nav) ask Kit's `RouteComposer` to consider elevator
+     * (and future bus-stop / tunnel / stairs) hops in pathfinding. The
+     * Kit-side `ShortcutTraversalService` then handles the fade +
+     * teleport + resume on the entrance vertex.
+     *
+     * Off by default so production CU behaviour is unchanged. The CU
+     * "Prefer Elevators" setting deliberately does NOT drive this flag
+     * yet — shortcuts are out-of-scope for the current production
+     * delivery; hooking up the CU UI is a future task.
+     */
+    const [shortcutsActive, setShortcutsActive] = useState(false);
     /** Dev: translucent OSM walk-graph overlay (`OsmRouteOverlayService`). */
     const [osmRouteOverlayVisible, setOsmRouteOverlayVisible] = useState(false);
     const [osmRouteOverlayRoadSnap, setOsmRouteOverlayRoadSnap] = useState(false);
@@ -186,6 +201,14 @@ export function useNavmeshCore(streamReady: boolean) {
         sendMessage('navmeshCostCategoryToggle', { category: 'player', active: next });
     }, [pointClickCostsActive]);
 
+    const handleShortcutsToggle = useCallback(() => {
+        const next = !shortcutsActive;
+        setShortcutsActive(next);
+        try {
+            sendMessage('shortcutsToggle', { active: next });
+        } catch {}
+    }, [shortcutsActive]);
+
     const handlePoiTeleport = useCallback((primPath: string) => {
         if (!primPath) return;
         beginViewTransition({
@@ -229,6 +252,7 @@ export function useNavmeshCore(streamReady: boolean) {
         routeMeasureEnabled,
         avoidCrowds, avoidNoise,
         pointClickCostsActive,
+        shortcutsActive, setShortcutsActive,
         osmRouteOverlayVisible,
         setOsmRouteOverlayVisible,
         osmRouteOverlayRoadSnap,
@@ -249,6 +273,7 @@ export function useNavmeshCore(streamReady: boolean) {
         handleAvoidNoiseToggle,
         handlePreferQuietAreas,
         handlePointClickCostsToggle,
+        handleShortcutsToggle,
         handlePoiTeleport,
         handleGeoTeleport,
     };

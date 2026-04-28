@@ -196,6 +196,11 @@ class SeatDirectionsHandler:
             }
             if via_points_payload:
                 route_payload["viaPoints"] = via_points_payload
+                sec_letter = (
+                    seat_id.split("-", 1)[0].strip().upper() if seat_id else ""
+                )
+                if sec_letter:
+                    route_payload["corridorSection"] = sec_letter
             dispatch_to_events2("navmeshRouteCalculate", route_payload)
 
             # Echo resolved destination so the web can wire up the seat
