@@ -125,6 +125,10 @@ class RouteConfig:
     # exit_nav, poi_nav, quiet_zone_nav — opt in; player click/drag is
     # always direct walking).
     use_shortcuts: bool = False
+    # Seat letter for ``waypoint_router.plan_route`` when rebuilding
+    # corridor chains (shortcut outer legs, post-elevator resume with
+    # empty ``via_points``). POI / exit routes leave this unset.
+    corridor_section: Optional[str] = None
 
     def __post_init__(self):
         if self.via_points is None:
@@ -499,6 +503,34 @@ class RouteInstance:
                 start_t, list(self._cfg.via_points), end_t,
             )
 
+        # Shortcut resume clears ``via_points``; seat_nav may still carry
+        # ``corridor_section`` so we can rebuild ``plan_route`` chain.
+        sec = getattr(self._cfg, "corridor_section", None)
+        if (
+            sec
+            and str(self._cfg.route_id) == "seat_nav"
+            and not via_points
+            and end_t is not None
+        ):
+            try:
+                from .waypoint_router import plan_route
+
+                pr = plan_route(
+                    (float(start_t[0]), float(start_t[1]), float(start_t[2])),
+                    (float(end_t[0]), float(end_t[1]), float(end_t[2])),
+                    str(sec).strip(),
+                    floor_hint_y=float(start_t[1]),
+                    branch_join_pos=(
+                        float(start_t[0]),
+                        float(start_t[1]),
+                        float(start_t[2]),
+                    ),
+                )
+                if pr:
+                    via_points = [(float(p[0]), float(p[1]), float(p[2])) for p in pr]
+            except Exception:
+                pass
+
         cam_costs = self._get_camera_area_costs() or {}
         snd_costs = self._get_sound_area_costs() or {}
         do_measure = self._get_route_measure_enabled()
@@ -521,6 +553,7 @@ class RouteInstance:
                 via_points=via_points,
                 enable_corridor_routing=bool(self._cfg.use_composer),
                 enable_shortcuts=bool(self._cfg.use_shortcuts),
+                corridor_section=getattr(self._cfg, "corridor_section", None),
                 speed_m_per_s=DEFAULT_WALK_SPEED_M_PER_S,
                 apply_navmesh_validated_straighten=apply_validated,
             )
@@ -536,6 +569,7 @@ class RouteInstance:
                 via_points=via_points,
                 enable_corridor_routing=bool(self._cfg.use_composer),
                 enable_shortcuts=bool(self._cfg.use_shortcuts),
+                corridor_section=getattr(self._cfg, "corridor_section", None),
                 apply_navmesh_validated_straighten=apply_validated,
             )
             if composed is None or len(composed.polyline) < 2:

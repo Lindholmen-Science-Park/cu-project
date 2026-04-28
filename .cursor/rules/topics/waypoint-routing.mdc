@@ -75,7 +75,7 @@ Main corridor ring (angular-sorted):
                  │              │
              Staircase      Staircase
             (off ring)      (off ring)
-               OP              RS
+           OP→OP_2→OP_3     RS→…→S
                 │              │
                 P              S
            (off ring)      (off ring)
@@ -99,15 +99,15 @@ For upper-level sections, the initial ring exit is the ring waypoint nearest the
 
 `plan_route` (seat path) keeps the older single-sided ring-entry shortcut: `XZ(player → seat)` vs `XZ(player → via[0])`. Seat path is intentionally start-side-asymmetric (the seat itself is the canonical exit, no end-side entrance has meaning).
 
-| Upper section | Branch chain (both off ring) |
+| Upper section | Branch chain (off ring; order matters) |
 |---|---|
-| E | → `nav_waypoint_DEF` → `nav_waypoint_E` |
-| F | → `nav_waypoint_DEF` → `nav_waypoint_F` |
-| H | → `nav_waypoint_GH` → `nav_waypoint_H` |
-| P | → `nav_waypoint_OP` → `nav_waypoint_P` |
-| S | → `nav_waypoint_RS` → `nav_waypoint_S` |
+| E | `nav_waypoint_DEF` → `nav_waypoint_DEF_2` → `nav_waypoint_DE_1` → `nav_waypoint_E` |
+| F | `nav_waypoint_DEF` → `nav_waypoint_DEF_2` → `nav_waypoint_DF_1` → `nav_waypoint_F` |
+| H | `nav_waypoint_GH` → `nav_waypoint_GH_2` → `nav_waypoint_GH_3` → `nav_waypoint_H` |
+| P | `nav_waypoint_OP` → `nav_waypoint_OP_2` → `nav_waypoint_OP_3` → `nav_waypoint_P` |
+| S | `nav_waypoint_RS` → `nav_waypoint_RS_2` → `nav_waypoint_RS_3` → `nav_waypoint_S` |
 
-Defined in `UPPER_SECTION_BRANCH` dict and `_BRANCH_OFF_RING` set in `waypoint_router.py`. The ring exit point is determined at runtime as the nearest ring waypoint to the first branch waypoint (the staircase).
+Defined in `UPPER_SECTION_BRANCH` and `_BRANCH_OFF_RING` in `waypoint_router.py`. The ring exit is the nearest ring waypoint to the **staircase** prim (first chain entry), with ±1 neighbour optimisation for upper sections.
 
 ## Architecture
 
@@ -150,7 +150,7 @@ Defined in `UPPER_SECTION_BRANCH` dict and `_BRANCH_OFF_RING` set in `waypoint_r
 | `waypoint_router.py` | Three-tier graph (entrance + ring + branches), `plan_route()`, `plan_route_to_position()` |
 | `route_measure_service.py` | `_measure_multi_segment()` for waypoint-based distance estimation |
 | `navmesh_route_service.py` | Multi-segment execution, via-point pruning, via-point inheritance |
-| `extension.py` (`_on_seat_navigate`) | Reads `useWaypoints` + `section`, calls `plan_route`, passes `via_points` to route service |
+| `extension.py` (`_on_seat_navigate`) | Reads `useWaypoints` + `section`, calls `plan_route`, passes `via_points` and **`corridor_section`** (same section letter when waypoints on) to `set_route_for_id` for composer / shortcut resume parity |
 | `extension.py` (`_on_calc`) | For any route_id in `_waypoint_route_ids`, calls `_compute_poi_waypoints` to compute waypoints |
 | `extension.py` (`POI_CONFIGS`) | Data-driven config per POI type: `"use_waypoints"`, `"route_id"`, `"prefix"`, `"max_results"` |
 | `extension.py` (`_compute_poi_waypoints`) | Shared helper: resolves positions and calls `plan_route_to_position` |
@@ -172,7 +172,9 @@ Defined in `UPPER_SECTION_BRANCH` dict and `_BRANCH_OFF_RING` set in `waypoint_r
 - **`_exit_index_for_section(ring, section, all_wps)`** — for upper sections, finds the nearest ring waypoint to the staircase access point (dynamically by position); for ring sections, returns the index of `nav_waypoint_{section}`.
 - **`_ring_path(ring_len, from_idx, to_idx)`** — returns the shorter traversal (CW or CCW) around the ring.
 - **`plan_route_to_position(player_pos, target_pos)`** — generic entry point for non-seat POIs (restrooms, quiet zones, exits). **Bidirectional**: picks both endpoints with `_pick_endpoint`, so the route can enter AND exit the corridor through the best entrance. Forward routes (outdoor → POI) and reverse routes (POI → outdoor) are produced by the same code path. Edge cases handled inline: `entrance_in == entrance_out` collapses to a single via-point; `start_idx == end_idx` with no entrances skips the redundant ring node when both endpoints are within `SKIP_THRESHOLD_CM`. Used by `_on_calc` for `poi_nav` / `quiet_zone_nav` and by `compute_routes_to_exits` for waypoint-based distance estimation.
-- **`plan_route(player_pos, seat_pos, section)`** — seat-specific entry point; calls `_pick_endpoint(label="Start")`, builds ring path, optimises exit ±1 for upper sections, appends branch chain. Intentionally **start-side-only** (no end-side `_pick_endpoint`): the seat is the canonical exit and an end-side entrance has no meaning. Before returning, applies the legacy single-sided ring-entry shortcut: if the seat is XZ-closer than the first via-point, returns `[]` (direct NavMesh routing). Returns ordered via-point positions.
+- **`plan_route(player_pos, seat_pos, section, *, floor_hint_y=None, branch_join_pos=None)`** — seat-specific entry point; calls `_pick_endpoint(label="Start")`, builds ring path (unless mid-branch rejoin skips it — see below), optimises exit ±1 for upper sections, appends branch chain. Intentionally **start-side-only** (no end-side `_pick_endpoint`): the seat is the canonical exit and an end-side entrance has no meaning. Before returning, applies the legacy single-sided ring-entry shortcut: if the seat is XZ-closer than the first via-point, returns `[]` (direct NavMesh routing). Returns ordered via-point positions.
+
+**Post–vertical-move kwargs (elevators / seat resume):** used only for sections in `UPPER_SECTION_BRANCH`. **`floor_hint_y`** trims branch names whose prim **Y** is below `floor_hint_y - _DEFAULT_BRANCH_FLOOR_TOL_CM` (450 cm). **`branch_join_pos`** (player world position at lift exit or resume) selects a **suffix** of the trimmed chain via `_suffix_upper_branch_from_join_pos`: nearest chain waypoint in **3D** among staircase + intermediates only; if within **`_JOIN_AT_SECTION_ANCHOR_MAX_CM`** (700 cm) of the **section anchor** (last chain prim), suffix is **anchor-only**. When the first kept branch prim ≠ staircase head, the **main ring** segment is omitted (entrance prepend unchanged). Wired from `route_composer` post-hop leg and `route_engine` seat resume when `corridor_section` is set — same `plan_route` + section as non-shortcut `seat_nav` (see `shortcuts.mdc`).
 
 ## navmesh_route_service.py via-point handling
 
@@ -192,7 +194,9 @@ Defined in `UPPER_SECTION_BRANCH` dict and `_BRANCH_OFF_RING` set in `waypoint_r
 | `_WALL_CHECK_RATIO` | `waypoint_router.py` | 3.0 | If NavMesh/XZ distance ratio exceeds this, path likely crosses a wall; used in `_best_ring_index` to validate ring-node candidates (when the anchor is already inside) |
 | `_MAX_VALIDATION_QUERIES` | `waypoint_router.py` | 3 | Cap on NavMesh queries during ring-start candidate validation |
 | `VIA_POINT_REACHED_CM` | `navmesh_route_service.py` | 300 | Drop waypoint during pruning if player is this close |
-| `UPPER_SECTION_BRANCH` | `waypoint_router.py` | dict | Upper section → branch chain `[staircase, section]` |
+| `UPPER_SECTION_BRANCH` | `waypoint_router.py` | dict | Upper section → ordered branch prim names (staircase → … → section anchor) |
+| `_DEFAULT_BRANCH_FLOOR_TOL_CM` | `waypoint_router.py` | 450 | `floor_hint_y` branch trim tolerance (cm) |
+| `_JOIN_AT_SECTION_ANCHOR_MAX_CM` | `waypoint_router.py` | 700 | If `branch_join_pos` this close (3D) to section anchor, join at anchor only |
 
 ## "Use waypoints" toggle
 
@@ -228,6 +232,7 @@ Distance-only queries (waypoint scoring, entrance detection, multi-segment measu
 ## Related
 
 - **NavMesh straightening / smoothing pipeline** (applies to each leg and to point-and-click): `.cursor/rules/topics/navmesh-path-refinement.mdc`
+- **Navigation shortcuts (elevators)** — `plan_route` post-hop / resume kwargs, `corridor_section` parity: `.cursor/rules/topics/shortcuts.mdc`
 - **Route measurement & exits**: `.cursor/rules/topics/route-measurement.mdc`
 - **Seat navigation UI & flow**: `.cursor/rules/topics/seat-navigation.mdc`
 - **Bird's-eye route overlay** (uses `plan_route` / `plan_route_to_position` as via-point source): `.cursor/rules/topics/bird-eye-route.mdc`

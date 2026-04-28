@@ -282,6 +282,7 @@ class NavMeshRouteService:
         via_points: Optional[List[Tuple[float, float, float]]] = None,
         auto_move: bool = False,
         use_composer: bool = False,
+        corridor_section: Optional[str] = None,
     ) -> bool:
         """Create/update a route identified by route_id.
 
@@ -315,6 +316,15 @@ class NavMeshRouteService:
             else:
                 resolved_via = []
 
+            if corridor_section is not None:
+                resolved_section = str(corridor_section).strip() or None
+            elif existing_route is not None:
+                resolved_section = getattr(
+                    existing_route._cfg, "corridor_section", None,
+                )
+            else:
+                resolved_section = None
+
             cfg = RouteConfig(
                 route_id=rid,
                 start_ref=new_start,
@@ -331,6 +341,7 @@ class NavMeshRouteService:
                 get_navmesh_mode=lambda: self._navmesh_mode_name(),
                 use_composer=bool(use_composer),
                 use_shortcuts=bool(self._shortcuts_active and rid in _SHORTCUT_ROUTE_IDS),
+                corridor_section=resolved_section,
             )
 
             route = existing_route

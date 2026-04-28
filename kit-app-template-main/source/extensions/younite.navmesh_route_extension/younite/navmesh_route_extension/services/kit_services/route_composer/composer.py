@@ -75,6 +75,8 @@ class _ComposeContext:
     sound_area_costs: Optional[Dict[str, float]] = None
     via_points: Optional[List[Vec3]] = None
     enable_corridor_routing: bool = False
+    # Seat section letter for ``plan_route`` on shortcut outer legs.
+    corridor_section: Optional[str] = None
     enable_shortcuts: bool = False
     apply_navmesh_validated_straighten: bool = True
     is_stale: Optional[Callable[[], bool]] = None
@@ -212,6 +214,7 @@ class RouteComposer:
         sound_area_costs: Optional[Dict[str, float]] = None,
         via_points: Optional[Sequence[Sequence[float]]] = None,
         enable_corridor_routing: bool = False,
+        corridor_section: Optional[str] = None,
         enable_shortcuts: bool = False,
         apply_navmesh_validated_straighten: bool = True,
         is_stale: Optional[Callable[[], bool]] = None,
@@ -264,6 +267,11 @@ class RouteComposer:
                 else None
             ),
             enable_corridor_routing=bool(enable_corridor_routing),
+            corridor_section=(
+                (str(corridor_section).strip() or None)
+                if corridor_section is not None
+                else None
+            ),
             enable_shortcuts=bool(enable_shortcuts),
             apply_navmesh_validated_straighten=bool(apply_navmesh_validated_straighten),
             is_stale=is_stale,
@@ -422,17 +430,28 @@ class RouteComposer:
             return None
 
         # Re-run the navmesh legs to obtain the actual polylines (the
-        # router only kept lengths). A single failed leg here means we
-        # picked an unwalkable corner — fall back to direct walking.
-        leg_in = self._navmesh_leg(start, plan.hop.from_node.pos, ctx)
-        if leg_in is None:
-            return None
-        leg_out = self._navmesh_leg(plan.hop.to_node.pos, end, ctx)
-        if leg_out is None:
-            return None
-
+        # router only kept lengths). Corridor routing applies to each
+        # outer leg when enabled on the compose context.
         in_island = self._identify_island(plan.hop.from_node.pos)
         out_island = self._identify_island(plan.hop.to_node.pos)
+        leg_in = self._shortcut_navmesh_walk_polyline(
+            start,
+            plan.hop.from_node.pos,
+            in_island,
+            ctx,
+            shortcut_walk_to_entrance=True,
+        )
+        if not leg_in:
+            return None
+        leg_out = self._shortcut_navmesh_walk_polyline(
+            plan.hop.to_node.pos,
+            end,
+            out_island,
+            ctx,
+            post_elevator_floor_y=float(plan.hop.to_node.pos[1]),
+        )
+        if not leg_out:
+            return None
 
         shortcut_leg = ComposedLeg(
             kind="shortcut",
@@ -456,6 +475,116 @@ class RouteComposer:
             ComposedLeg("navmesh", out_island, leg_out),
         ]
         return self._finalize(legs, in_island, out_island)
+
+    def _shortcut_leg_vias(
+        self,
+        a: Vec3,
+        b: Vec3,
+        ctx: _ComposeContext,
+        *,
+        shortcut_walk_to_entrance: bool = False,
+        post_elevator_floor_y: Optional[float] = None,
+    ) -> Optional[List[Vec3]]:
+        """Corridor via-points for one NavMesh leg of a shortcut route.
+
+        The walk **to** the shortcut entrance must not use ``plan_route``
+        with a seat section — that would append the full upper-bowl
+        staircase chain toward a lift that may sit on the ring/foyer.
+        That leg uses ``plan_route_to_position`` whenever any corridor
+        mode is active.
+
+        The walk **from** the shortcut exit toward the real destination
+        uses ``plan_route(player, seat, corridor_section)`` — the same
+        function and section letter as non-shortcut ``seat_nav`` corridor
+        routing.  ``floor_hint_y`` / ``branch_join_pos`` only adjust how
+        much of ``UPPER_SECTION_BRANCH[section]`` is used after a vertical
+        move; they never substitute a different graph.  If
+        ``corridor_section`` is unset (typical for ``player`` / POI), this
+        branch is not used.
+        """
+        if shortcut_walk_to_entrance:
+            if not (
+                ctx.corridor_section
+                or ctx.via_points
+                or ctx.enable_corridor_routing
+            ):
+                return None
+            try:
+                from ..waypoint_router import plan_route_to_position
+
+                v = plan_route_to_position(
+                    (float(a[0]), float(a[1]), float(a[2])),
+                    (float(b[0]), float(b[1]), float(b[2])),
+                )
+            except Exception:
+                return None
+            return v if v else None
+
+        sec = ctx.corridor_section
+        if sec and str(sec).strip():
+            try:
+                from ..waypoint_router import plan_route
+
+                join_xyz: Optional[Tuple[float, float, float]] = None
+                if post_elevator_floor_y is not None:
+                    join_xyz = (
+                        float(a[0]),
+                        float(a[1]),
+                        float(a[2]),
+                    )
+                v = plan_route(
+                    (float(a[0]), float(a[1]), float(a[2])),
+                    (float(b[0]), float(b[1]), float(b[2])),
+                    str(sec).strip(),
+                    floor_hint_y=post_elevator_floor_y,
+                    branch_join_pos=join_xyz,
+                )
+            except Exception:
+                return None
+            return v if v else None
+        if ctx.via_points:
+            try:
+                from ..waypoint_router import plan_route_to_position
+
+                v = plan_route_to_position(
+                    (float(a[0]), float(a[1]), float(a[2])),
+                    (float(b[0]), float(b[1]), float(b[2])),
+                )
+            except Exception:
+                return None
+            return v if v else None
+        if ctx.enable_corridor_routing:
+            v = self._plan_intra_island_via(a, b)
+            return v if v else None
+        return None
+
+    def _shortcut_navmesh_walk_polyline(
+        self,
+        start: Vec3,
+        end: Vec3,
+        island: Optional[str],
+        ctx: _ComposeContext,
+        *,
+        shortcut_walk_to_entrance: bool = False,
+        post_elevator_floor_y: Optional[float] = None,
+    ) -> Optional[List[Vec3]]:
+        """NavMesh polyline for one shortcut outer leg (walk segment)."""
+        isl = island or self._identify_island(start) or DEFAULT_ISLAND
+        vias = self._shortcut_leg_vias(
+            start,
+            end,
+            ctx,
+            shortcut_walk_to_entrance=shortcut_walk_to_entrance,
+            post_elevator_floor_y=post_elevator_floor_y,
+        )
+        if vias:
+            r = self._build_multi_segment_navmesh_route(start, end, isl, vias, ctx)
+            if r is not None and r.polyline and len(r.polyline) >= 2:
+                return [
+                    (float(p[0]), float(p[1]), float(p[2]))
+                    for p in r.polyline
+                ]
+        return self._navmesh_leg(start, end, ctx)
 
     # ────────────────────────────────────────────────────────────
     # Island identification

@@ -330,6 +330,15 @@ class NavMeshRouteExtension(omni.ext.IExt):
 
                 use_composer = bool(payload.get("useComposer", False))
 
+                raw_sec = payload.get("corridorSection") or payload.get(
+                    "corridor_section",
+                )
+                corridor_section_payload = (
+                    str(raw_sec).strip() or None
+                    if isinstance(raw_sec, str)
+                    else None
+                )
+
                 self._svc.set_route_for_id(
                     route_id,
                     start,
@@ -344,6 +353,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     auto_move=auto_move,
                     via_points=via_points if via_points else None,
                     use_composer=use_composer,
+                    corridor_section=corridor_section_payload,
                 )
 
             def _on_camera_area_cost(evt):
@@ -646,6 +656,11 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 from .seat_nav_target_bridge import set_seat_nav_target_seat_id
 
                 set_seat_nav_target_seat_id(seat_number, pos)
+                corridor_sec = (
+                    section.strip() or None
+                    if (use_waypoints and section)
+                    else None
+                )
                 self._svc.set_route_for_id(
                     route_id,
                     "/World/PlayerCharacter",
@@ -656,6 +671,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     recalc_now_if_active=True,
                     face_direction=True,
                     via_points=via_points if via_points else None,
+                    corridor_section=corridor_sec,
                 )
                 try:
                     from younite.messaging_core_extension.message_utils import dispatch_to_events2

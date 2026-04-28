@@ -380,18 +380,24 @@ class ShortcutRouter:
                 for entrance, exit_ in ((a, b), (b, a)):
                     xz_in = self._xz_dist(s, entrance.pos)
                     xz_out = self._xz_dist(exit_.pos, e)
-                    lower_bound = xz_in + xz_out + hop_cost_cm
+                    # Favour exits near the destination elevation and entrances
+                    # near the start — same units as NavMesh (cm) so the sort
+                    # stays comparable to walk-length costs.
+                    y_align = (
+                        0.35 * abs(float(entrance.pos[1]) - s[1])
+                        + 0.35 * abs(float(exit_.pos[1]) - e[1])
+                    )
+                    lower_bound = xz_in + xz_out + hop_cost_cm + y_align
                     candidates.append(
                         (lower_bound, grp, entrance, exit_, hop_cost_cm),
                     )
 
         candidates.sort(key=lambda c: c[0])
 
-        # Top-K cap on full NavMesh evaluations (constant per route
-        # regardless of how many shortcut groups exist on the map).
-        # K=4 is enough to cover the closest hop in each direction
-        # plus a couple of fallbacks; tighten if needed.
-        max_full_evals = 4
+        # Cap on full NavMesh evaluations. Elevators have several floors;
+        # sorting only by XZ can rank a poor vertical match first — keep
+        # enough headroom to evaluate multiple exit floors per group.
+        max_full_evals = 14
         evaluated = 0
 
         for lower_bound, grp, entrance, exit_, hop_cost_cm in candidates:

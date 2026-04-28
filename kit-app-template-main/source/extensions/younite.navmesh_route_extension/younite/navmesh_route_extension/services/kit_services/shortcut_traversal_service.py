@@ -380,7 +380,8 @@ class ShortcutTraversalService:
             draw_path=cfg.draw_path,
             recalc_now_if_active=True,
             face_direction=False,
-            via_points=None,
+            via_points=[],
+            corridor_section=getattr(cfg, "corridor_section", None),
             auto_move=was_auto,
             use_composer=cfg.use_composer,
         )
