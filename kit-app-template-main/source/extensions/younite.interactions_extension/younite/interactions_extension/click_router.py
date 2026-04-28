@@ -20,6 +20,18 @@ from typing import Any, Callable, Dict, List, Optional
 from . import usd_helpers
 
 NAV_REQUEST_EVENT = "younite.navigation.requestPoint"
+OSM_ROUTE_OVERLAY_CLICK_EVENT = "younite.osm_route_overlay.click"
+
+# Prim-path prefix of the dev OSM route overlay mesh. Any pick that
+# resolves to a child of this root is intrinsically an OSM route
+# overlay click — we route it through the dedicated OSM channel even
+# when the web sent the generic ``pointClick`` intent (e.g. when the
+# web's ``osmRouteOverlayActive`` flag is out of sync with the
+# Kit-side overlay). Without this, route-overlay hits silently fall
+# through to the NavMesh route engine and the user sees the route
+# composer fight the direct-dispatch polyline produced by
+# ``OsmRouteOverlayService``.
+OSM_ROUTE_OVERLAY_PRIM_PREFIX = "/World/OsmRouteDevOverlay"
 
 
 class ClickRouter:
@@ -50,7 +62,7 @@ class ClickRouter:
 
     def handle_pick_response(self, payload: dict) -> None:
         intent = str(payload.get("intent") or "")
-        if intent != "pointClick":
+        if intent not in ("pointClick", "osmRouteOverlayMarker"):
             return
 
         # A new click always cancels any pending approach.
@@ -91,8 +103,28 @@ class ClickRouter:
         except Exception:
             pass
 
-        if world is not None and bool(payload.get("allowNavigation", False)):
-            self._dispatch_nav_request(world)
+        allow_nav = bool(payload.get("allowNavigation", False)) or intent == "osmRouteOverlayMarker"
+        if world is not None and allow_nav:
+            prim_path = str(
+                hit.get("primPath")
+                or hit.get("colliderPrimPath")
+                or hit.get("bodyPrimPath")
+                or ""
+            ).strip()
+            # OSM route-overlay hits always go through the OSM channel,
+            # regardless of which intent the web actually sent. A click
+            # that landed on the visible overlay must engage the
+            # direct-dispatch route traversal, not the NavMesh route
+            # engine — otherwise the engine's composer-built path will
+            # race with (and clobber) the polyline OsmRouteOverlayService
+            # is feeding the auto-mover.
+            on_osm_route_overlay = bool(
+                prim_path and prim_path.startswith(OSM_ROUTE_OVERLAY_PRIM_PREFIX)
+            )
+            if intent == "osmRouteOverlayMarker" or on_osm_route_overlay:
+                self._dispatch_osm_route_overlay_click(world, prim_path)
+            else:
+                self._dispatch_nav_request(world, prim_path)
 
     # ------------------------------------------------------------------
     # Resolution helpers
@@ -188,13 +220,45 @@ class ClickRouter:
     # ------------------------------------------------------------------
 
     @staticmethod
-    def _dispatch_nav_request(world) -> None:
+    def _dispatch_nav_request(world, pick_prim_path: str = "") -> None:
         try:
             import carb.eventdispatcher
 
+            evt_payload: Dict[str, Any] = {
+                "world": {"x": world[0], "y": world[1], "z": world[2]},
+            }
+            if pick_prim_path:
+                evt_payload["pickPrimPath"] = pick_prim_path
             carb.eventdispatcher.get_eventdispatcher().dispatch_event(
                 NAV_REQUEST_EVENT,
-                {"world": {"x": world[0], "y": world[1], "z": world[2]}},
+                evt_payload,
+            )
+        except Exception:
+            pass
+
+    @staticmethod
+    def _dispatch_osm_route_overlay_click(world, pick_prim_path: str = "") -> None:
+        """Dispatch a dedicated OSM route overlay click event
+        (intercepted by ``OsmRouteOverlayService``).
+
+        We use a separate event channel — instead of dispatching
+        ``younite.navigation.requestPoint`` and mutating the payload in
+        flight — because carb event payloads are read-only views in
+        Kit 110+, so observers cannot reliably edit a request before it
+        reaches the next observer. The OSM service handles the snap
+        itself and re-emits a clean nav request.
+        """
+        try:
+            import carb.eventdispatcher
+
+            evt_payload: Dict[str, Any] = {
+                "world": {"x": world[0], "y": world[1], "z": world[2]},
+            }
+            if pick_prim_path:
+                evt_payload["pickPrimPath"] = pick_prim_path
+            carb.eventdispatcher.get_eventdispatcher().dispatch_event(
+                OSM_ROUTE_OVERLAY_CLICK_EVENT,
+                evt_payload,
             )
         except Exception:
             pass

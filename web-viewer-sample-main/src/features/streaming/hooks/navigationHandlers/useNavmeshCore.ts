@@ -78,6 +78,33 @@ export function useNavmeshCore(streamReady: boolean) {
      *   when walking would be shorter.
      */
     const [preferShortcutsActive, setPreferShortcutsActive] = useState(false);
+    /** Dev: translucent OSM walk-graph overlay (`OsmRouteOverlayService`). */
+    const [osmRouteOverlayVisible, setOsmRouteOverlayVisible] = useState(false);
+    const [osmRouteOverlayRoadSnap, setOsmRouteOverlayRoadSnap] = useState(false);
+    /**
+     * Whether the player route is currently being auto-walked by Kit's
+     * `PointClickAutoMover`. Toggled from `handleAutoMoveStatus` when an
+     * `autoMoveStatus` event with `routeId === 'player'` arrives. Drives
+     * the OSM route overlay Play/Pause FAB icon — the FAB optimistically
+     * flips to "playing" on Play press, but the source of truth is
+     * whatever Kit reports back.
+     */
+    const [playerAutoMoveActive, setPlayerAutoMoveActive] = useState(false);
+    /**
+     * Whether the player is currently "bound" to the OSM route overlay —
+     * i.e. they tapped a route (and Kit successfully attached them to
+     * the polyline) and haven't tapped plain NavMesh since. Mirrored
+     * from Kit's `osmRouteOverlayAttached` event so the auto-advance
+     * Play/Pause FAB only renders when pressing it would actually do
+     * something. Doubles as visual feedback for the "did my last click
+     * land on the route or jump me off?" question — when the FAB hides
+     * the user knows their click was treated as NavMesh.
+     *
+     * Auto-resets to false whenever the overlay itself is hidden, so a
+     * stale "attached" state from a previous session can't leak into a
+     * fresh visibility toggle before Kit has had a chance to confirm.
+     */
+    const [osmRouteOverlayAttached, setOsmRouteOverlayAttached] = useState(false);
     const [interactionPointDefs, setInteractionPointDefs] = useState<InteractionPointDef[]>([]);
 
     const navigationSpots: NavigationSpot[] = useMemo(() =>
@@ -99,6 +126,29 @@ export function useNavmeshCore(streamReady: boolean) {
         if (!streamReady) return;
         try { sendMessage('routeMeasureSet', { enabled: routeMeasureEnabled }); } catch {}
     }, [streamReady, routeMeasureEnabled]);
+
+    useEffect(() => {
+        if (!streamReady) return;
+        try {
+            sendMessage('osmRouteOverlaySet', {
+                visible: osmRouteOverlayVisible,
+                roadSnap: osmRouteOverlayRoadSnap,
+            });
+        } catch { /* noop */ }
+    }, [streamReady, osmRouteOverlayVisible, osmRouteOverlayRoadSnap]);
+
+    // Defensive reset: when the user hides the overlay, drop the
+    // attached flag immediately rather than waiting for Kit's
+    // `osmRouteOverlayAttached { attached: false }` confirmation.
+    // Hiding the overlay always means the FAB should disappear, and
+    // the round-trip latency would otherwise let it linger for a
+    // visible frame — confusing in dev mode where rapid toggling is
+    // common.
+    useEffect(() => {
+        if (!osmRouteOverlayVisible && osmRouteOverlayAttached) {
+            setOsmRouteOverlayAttached(false);
+        }
+    }, [osmRouteOverlayVisible, osmRouteOverlayAttached]);
 
     const handleNavmeshToggle = useCallback((cctv1TrafficValue: number, cameraCosts: Record<string, number>, soundCosts: Record<string, number>) => {
         const newState = !navmeshActive;
@@ -204,6 +254,14 @@ export function useNavmeshCore(streamReady: boolean) {
         [streamReady],
     );
 
+    const handleOsmRouteOverlayToggle = useCallback(() => {
+        setOsmRouteOverlayVisible((v) => !v);
+    }, []);
+
+    const handleOsmRouteOverlayRoadSnapToggle = useCallback(() => {
+        setOsmRouteOverlayRoadSnap((v) => !v);
+    }, []);
+
     return {
         navmeshActive, setNavmeshActive,
         navmeshMode, setNavmeshMode,
@@ -216,6 +274,16 @@ export function useNavmeshCore(streamReady: boolean) {
         pointClickCostsActive,
         shortcutsActive, setShortcutsActive,
         preferShortcutsActive, setPreferShortcutsActive,
+        osmRouteOverlayVisible,
+        setOsmRouteOverlayVisible,
+        osmRouteOverlayRoadSnap,
+        setOsmRouteOverlayRoadSnap,
+        playerAutoMoveActive,
+        setPlayerAutoMoveActive,
+        osmRouteOverlayAttached,
+        setOsmRouteOverlayAttached,
+        handleOsmRouteOverlayToggle,
+        handleOsmRouteOverlayRoadSnapToggle,
         interactionPointDefs, setInteractionPointDefs,
         navigationSpots, navigationSpotsRef,
         handleNavmeshToggle,

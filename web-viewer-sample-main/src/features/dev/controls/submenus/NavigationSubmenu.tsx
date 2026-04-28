@@ -27,6 +27,10 @@ const NavigationSubmenu: React.FC<Props> = ({ closeMenu }) => {
     const onOpenRestroomWidget = nav.handleOpenRestroomWidget;
     const onOpenQuietZoneWidget = nav.handleOpenQuietZoneWidget;
     const onOpenOsmNavigateWidget = useCallback(() => nav.setOsmNavigateOpen(true), [nav.setOsmNavigateOpen]);
+    const osmRouteOverlayVisible = nav.osmRouteOverlayVisible;
+    const osmRouteOverlayRoadSnap = nav.osmRouteOverlayRoadSnap;
+    const onOsmRouteOverlayToggle = nav.handleOsmRouteOverlayToggle;
+    const onOsmRouteOverlayRoadSnapToggle = nav.handleOsmRouteOverlayRoadSnapToggle;
     const controlMode = ctrl.controlMode;
     const onControlModeChange = ctrl.handleControlModeChange;
     const movementSpeed = env.movementSpeed;
@@ -94,6 +98,31 @@ const NavigationSubmenu: React.FC<Props> = ({ closeMenu }) => {
                     <button className="controls-menu-button" onClick={() => { onOpenOsmNavigateWidget(); closeMenu(); }}>
                         <div className="controls-button-icon">🗺️</div><span>City navigate</span>
                     </button>
+                )}
+                {onOsmRouteOverlayToggle != null && (
+                    <button
+                        type="button"
+                        className={`controls-menu-button ${osmRouteOverlayVisible ? 'active' : ''}`}
+                        onClick={() => { onOsmRouteOverlayToggle(); }}
+                    >
+                        <div className="controls-button-icon">{osmRouteOverlayVisible ? '🔵' : '⚪'}</div>
+                        <span>{osmRouteOverlayVisible ? 'OSM walk routes ON' : 'Show OSM walk routes'}</span>
+                    </button>
+                )}
+                {osmRouteOverlayVisible && onOsmRouteOverlayRoadSnapToggle != null && (
+                    <button
+                        type="button"
+                        className={`controls-menu-button ${osmRouteOverlayRoadSnap ? 'active' : ''}`}
+                        onClick={() => { onOsmRouteOverlayRoadSnapToggle(); }}
+                    >
+                        <div className="controls-button-icon">{osmRouteOverlayRoadSnap ? '🛣️' : '📍'}</div>
+                        <span>{osmRouteOverlayRoadSnap ? 'Force OSM snap ON' : 'Force OSM snap (dev)'}</span>
+                    </button>
+                )}
+                {osmRouteOverlayVisible && (
+                    <p className="controls-menu-hint" style={{ marginTop: 6 }}>
+                        Translucent walk-graph routes (filtered to your current mode) drape over the world. Tap on or near a route to bridge onto OSM and walk to the clicked spot — keep tapping further along to keep going. Tap plain ground (NavMesh) to use the regular NavMesh route — that's the &ldquo;jump off&rdquo; gesture.
+                    </p>
                 )}
             </div>
 

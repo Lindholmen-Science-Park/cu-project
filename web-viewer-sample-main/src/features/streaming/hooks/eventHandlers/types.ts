@@ -13,6 +13,10 @@ export interface EventStateSetters {
     setShortcutsActive?: React.Dispatch<React.SetStateAction<boolean>>;
     setActiveSpotRouteId: React.Dispatch<React.SetStateAction<string | null>>;
     setMovingToSpotId: React.Dispatch<React.SetStateAction<string | null>>;
+    /** Player auto-move active flag — drives the OSM route overlay Play/Pause FAB icon. */
+    setPlayerAutoMoveActive: React.Dispatch<React.SetStateAction<boolean>>;
+    /** Whether the player is currently bound to the OSM route overlay — gates FAB visibility. */
+    setOsmRouteOverlayAttached: React.Dispatch<React.SetStateAction<boolean>>;
     setRouteMeasureByRouteId: React.Dispatch<React.SetStateAction<Record<string, RouteMeasure>>>;
     setRouteReadyByRouteId: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
     markRouteCalculating: (routeId: string) => void;

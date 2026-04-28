@@ -9,6 +9,7 @@ category = "Feature"
 [dependencies]
 "younite.messaging_core_extension" = {}
 "younite.usd_viewer_stage_core_extension" = {}
+"younite.osm_navigation_extension" = {}
 "younite.payload_orchestrator_core_extension" = {}
 "omni.anim.navigation.core" = {}
 "omni.usd" = {}
