@@ -49,6 +49,98 @@ def _any_cost_above_default(costs: Optional[Dict[str, float]]) -> bool:
     return any(v > 1.05 for v in costs.values())
 
 
+def _resolve_to_vec3(
+    stage,
+    ref: Vec3Ref,
+    *,
+    use_ground: bool,
+) -> Optional[Tuple[float, float, float]]:
+    """Resolve a Vec3Ref (USD prim path or explicit XYZ tuple) to (x, y, z).
+
+    Returns ``None`` when the USD lookup fails or the input shape is
+    unrecognised — callers are expected to skip the relevant feature
+    in that case rather than crash.
+    """
+    try:
+        if isinstance(ref, str):
+            gf = resolve_position(stage, ref, use_ground=use_ground)
+            return (float(gf[0]), float(gf[1]), float(gf[2]))
+        if isinstance(ref, (list, tuple)) and len(ref) >= 3:
+            return (float(ref[0]), float(ref[1]), float(ref[2]))
+    except Exception:
+        return None
+    return None
+
+
+def _shortcut_fallback_measure(
+    player_pos_t: Tuple[float, float, float],
+    end_pos_t: Tuple[float, float, float],
+    *,
+    camera_area_costs: Optional[Dict[str, float]],
+    sound_area_costs: Optional[Dict[str, float]],
+    speed_m_per_s: float,
+) -> Optional[RouteMeasure]:
+    """Try to reach ``end_pos_t`` from ``player_pos_t`` via a shortcut hop.
+
+    Calls the registered ``RouteComposer`` with ``enable_shortcuts=True``.
+    ``prefer_shortcuts`` is left at its default ``False`` — discovery is
+    about feasibility (does *any* route exist?), not about user
+    preference.
+
+    The composer's same-tier skip already probes direct walking before
+    bailing out (see ``_try_shortcut_route``), so when walking is
+    unreachable in the active mode (typical wheelchair-mode case for the
+    lower-restaurant quiet zone) ``find_best_plan`` runs against
+    ``direct_cm = None`` and any vertically-valid lift hop wins. When
+    walking IS reachable, the strict-shortest comparison prevents an
+    unnecessary lift detour and the entry is left as the original
+    direct measure produced.
+
+    Both ``base`` and ``actual`` distances are populated with the
+    composed polyline length: the shortcut hop itself has no
+    NavMesh-area cost to distinguish, and the on-NavMesh outer legs
+    already had ``camera_area_costs`` / ``sound_area_costs`` applied
+    inside ``calculate_path_points``.
+
+    Returns ``None`` when the composer cannot produce a route (no valid
+    lift hop, navmesh leg fails, etc.) — caller leaves the entry's
+    ``success=False``.
+    """
+    try:
+        from .route_composer.registry import get_route_composer
+    except Exception:
+        return None
+    try:
+        composer = get_route_composer()
+    except Exception:
+        return None
+    if composer is None:
+        return None
+    try:
+        composed = composer.compose(
+            player_pos_t,
+            end_pos_t,
+            camera_area_costs=camera_area_costs,
+            sound_area_costs=sound_area_costs,
+            enable_shortcuts=True,
+        )
+    except Exception:
+        return None
+    if composed is None:
+        return None
+    distance_cm = float(getattr(composed, "distance_cm", 0.0) or 0.0)
+    if distance_cm <= 0.0:
+        return None
+    distance_m = distance_cm / 100.0
+    eta_s = estimate_walk_time_seconds(distance_cm, speed_m_per_s)
+    return RouteMeasure(
+        distance_meters_base=distance_m,
+        estimated_time_seconds_base=eta_s,
+        distance_meters_actual=distance_m,
+        estimated_time_seconds_actual=eta_s,
+    )
+
+
 def compute_route_measure(
     start_ref: Vec3Ref,
     end_ref: Vec3Ref,
@@ -241,6 +333,7 @@ def compute_routes_to_exits(
     speed_m_per_s: float = DEFAULT_WALK_SPEED_M_PER_S,
     use_waypoints: bool = False,
     navmesh_override: Optional[object] = None,
+    enable_shortcuts: bool = False,
 ) -> List[Dict[str, Any]]:
     """
     One-shot: compute path from player to each exit; return list of measure results sorted by best time.
@@ -248,6 +341,19 @@ def compute_routes_to_exits(
 
     When ``use_waypoints`` is True, each target is routed through corridor
     waypoints (via ``plan_route_to_position``).
+
+    When ``enable_shortcuts`` is True (sourced from the dev "Use
+    shortcuts" toggle in ``NavMeshRouteService``), each entry whose
+    direct/waypoint measure fails is retried via
+    ``RouteComposer.compose(enable_shortcuts=True)`` so destinations
+    behind stairs (e.g. the lower-restaurant quiet zone in wheelchair
+    mode) become reachable through an elevator hop and thus visible in
+    the POI / quiet-zone panels. Strict-shortest mode is used —
+    discovery is about feasibility, not user preference, and the
+    composer's same-tier walking probe already promotes lifts to
+    "infinite-cost-walk wins" when walking is unreachable. Successful
+    direct measures are not retried, so the common case stays as fast
+    as before.
     """
     results: List[Dict[str, Any]] = []
     cam_costs = dict(camera_area_costs or {})
@@ -255,15 +361,15 @@ def compute_routes_to_exits(
 
     stage = None
     player_pos_t: Optional[Tuple[float, float, float]] = None
-    if use_waypoints:
+    # The shortcut fallback also needs the player position. Resolve
+    # once up-front when either feature requires it.
+    if use_waypoints or enable_shortcuts:
         try:
             import omni.usd
             ctx = omni.usd.get_context()
             stage = ctx.get_stage() if ctx else None
             if stage:
-                ref = player_ref if isinstance(player_ref, str) else "/World/PlayerCharacter"
-                gf = resolve_position(stage, ref, use_ground=True)
-                player_pos_t = (float(gf[0]), float(gf[1]), float(gf[2]))
+                player_pos_t = _resolve_to_vec3(stage, player_ref, use_ground=True)
         except Exception:
             player_pos_t = None
 
@@ -315,7 +421,35 @@ def compute_routes_to_exits(
                 entry["estimatedTimeSecondsBase"] = measure.estimated_time_seconds_base
                 entry["distanceMetersActual"] = measure.distance_meters_actual or 0.0
                 entry["estimatedTimeSecondsActual"] = measure.estimated_time_seconds_actual or 0.0
-            if not success and err:
+            elif enable_shortcuts and stage is not None and player_pos_t is not None:
+                # Direct/waypoint measure failed (typical wheelchair-mode
+                # case for destinations behind stairs). Retry via the
+                # composer with shortcuts enabled — succeeds when an
+                # elevator hop bridges the gap (e.g. quiet zone in the
+                # lower restaurant via ``elevator_1.floor_0``). Tag the
+                # result so panels can render a small "via elevator"
+                # hint if they want to.
+                end_pos_t = _resolve_to_vec3(stage, end_ref, use_ground=False)
+                if end_pos_t is not None:
+                    sc_measure = _shortcut_fallback_measure(
+                        player_pos_t,
+                        end_pos_t,
+                        camera_area_costs=cam_costs if cam_costs else None,
+                        sound_area_costs=snd_costs if snd_costs else None,
+                        speed_m_per_s=speed_m_per_s,
+                    )
+                    if sc_measure is not None:
+                        entry["success"] = True
+                        entry["distanceMetersBase"] = sc_measure.distance_meters_base
+                        entry["estimatedTimeSecondsBase"] = sc_measure.estimated_time_seconds_base
+                        entry["distanceMetersActual"] = sc_measure.distance_meters_actual or 0.0
+                        entry["estimatedTimeSecondsActual"] = sc_measure.estimated_time_seconds_actual or 0.0
+                        entry["viaShortcut"] = True
+                    elif err:
+                        entry["error"] = str(err)
+                elif err:
+                    entry["error"] = str(err)
+            elif err:
                 entry["error"] = str(err)
         except Exception as e:
             entry["error"] = str(e)
