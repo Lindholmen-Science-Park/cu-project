@@ -979,9 +979,23 @@ class RouteComposer:
     def _plan_intra_island_via(
         self, start: Vec3, end: Vec3,
     ) -> List[Vec3]:
-        """Waypoint-router via-points for an intra-island route, or ``[]``."""
+        """Waypoint-router via-points for an intra-island route, or ``[]``.
+
+        Mirrors the engine's behaviour by pruning via-points the player
+        has already walked past via the shared
+        :func:`waypoint_router.prune_passed_via_points` helper. Without
+        this pruning the bird-eye preview (which calls compose() directly
+        and bypasses ``RouteInstance._compute_path``) would re-introduce
+        ring waypoints the engine would otherwise drop, showing up as a
+        spurious "extra arm" on the dashed overlay — most visible when
+        the player is already inside the corridor and asks for directions
+        to an outdoor map-marker spawn.
+        """
         try:
-            from ..waypoint_router import plan_route_to_position
+            from ..waypoint_router import (
+                plan_route_to_position,
+                prune_passed_via_points,
+            )
         except Exception:
             return []
         try:
@@ -991,7 +1005,19 @@ class RouteComposer:
             )
         except Exception:
             return []
-        return [(float(p[0]), float(p[1]), float(p[2])) for p in (via or [])]
+        if not via:
+            return []
+        normalised: List[Vec3] = [
+            (float(p[0]), float(p[1]), float(p[2])) for p in via
+        ]
+        try:
+            return prune_passed_via_points(
+                (float(start[0]), float(start[1]), float(start[2])),
+                normalised,
+                (float(end[0]), float(end[1]), float(end[2])),
+            )
+        except Exception:
+            return normalised
 
     def _build_multi_segment_navmesh_route(
         self,

@@ -145,6 +145,15 @@ class NavigationOrchestratorService:
                     # route (poi_nav etc.) and would force a useless
                     # OSM compose for an in-Scandinavium ground click.
                     s.use_composer = False
+                    # Same reasoning for ``draw_path``: precalculated
+                    # routes (poi_nav / seat_nav / find_toilets / quiet
+                    # zone) ship with ``drawPath: true`` so their sphere
+                    # trail renders. Point-click player hops must not
+                    # inherit it — otherwise the spheres reappear on
+                    # every ground click after the user has interacted
+                    # with one of those routes (most visible after a
+                    # bird-eye "Start navigation" → land in FP → click).
+                    s.draw_path = False
                     try:
                         if self_ref._auto_mover and hasattr(self_ref._auto_mover, "on_navigation_state"):
                             self_ref._auto_mover.on_navigation_state({"routeId": "player"})
