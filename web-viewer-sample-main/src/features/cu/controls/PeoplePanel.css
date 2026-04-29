@@ -233,14 +233,14 @@
     margin: 0;
 }
 
-/* Time of day / camera height — Quick settings bordered section (Figma) */
+/* Time of day / camera height — Quick settings bordered section (align title→control gap with Settings → 3D world cards) */
 .cu-weather-time-block {
     display: flex;
     box-sizing: border-box;
     padding: 12px;
     flex-direction: column;
     align-items: flex-start;
-    gap: 12px;
+    gap: 24px;
     align-self: stretch;
     width: 100%;
     min-width: 0;
@@ -260,13 +260,50 @@
     width: 100%;
 }
 
-/* Sun | track | Moon (and camera height icons — 12px to track) */
+/* Rail row only (icons + track); tick labels sit in .cu-time-slider-stack below — keeps icons centered on the bar. */
+.cu-time-slider-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+/*
+ * Tick row must match track width (230px). Inner card width ≈ 358 − panel padding − block padding ≈ 302px;
+ * icons (24+24) + track (230) + two gaps must fit: gaps ≤ 12px each — avoids right-icon overflow.
+ */
+.cu-time-slider-stack .cu-discrete-slider-ticks--quick {
+    width: 230px;
+    max-width: min(230px, 100%);
+    box-sizing: border-box;
+}
+
+/* Sun | track | Moon — default; Quick settings uses --quick */
 .cu-time-slider-rail {
     display: flex;
     flex-direction: row;
     align-items: center;
     gap: 12px;
     width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+/*
+ * Center the icon+track group so it lines up with the centered tick row (flex-start left-align was shifting tracks vs ticks).
+ * Gap 12px fits default 24px endpoint icons + 230px track inside ~302px content width (24+12+230+12+24 = 302).
+ */
+.cu-time-slider-rail--quick {
+    justify-content: center;
+    gap: 12px;
+}
+
+/* Camera icons are slightly narrower than 24px — same gap keeps layout within card */
+.cu-time-slider-rail--quick.cu-time-slider-rail--camera-height {
+    gap: 12px;
 }
 
 .cu-time-slider-end-icon {
@@ -490,33 +527,6 @@
 }
 .cu-time-slider#cu-time-of-day-slider:active::-moz-range-thumb {
     transform: scale(0.96);
-}
-
-/* Tick labels — time of day + camera height (Figma: flex, 256px, space-between) */
-.cu-time-slider-ticks {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    box-sizing: border-box;
-    width: 256px;
-    max-width: 100%;
-    margin-inline: auto;
-    padding: 0;
-    user-select: none;
-    pointer-events: none;
-    color: var(--Dark-Purple, #351a84);
-    text-align: center;
-    font-family: Lexend, system-ui, sans-serif;
-    font-size: 13px;
-    font-style: normal;
-    font-weight: 600;
-    line-height: 110%;
-}
-
-.cu-time-slider-ticks span {
-    flex: 0 1 auto;
-    min-width: 0;
-    text-align: center;
 }
 
 /* Round weather / season option buttons (Figma: 48×48, column, gap 10, pill 80) */

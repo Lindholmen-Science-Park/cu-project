@@ -1169,13 +1169,18 @@
 .cu-settings-world3d-camera-slider-rail {
     display: flex;
     flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 16px;
     width: 100%;
     max-width: 326px;
     margin-inline: auto;
     border-radius: 0 0 1px 0;
+}
+
+/* Center end icons on the 35px track row only (middle column also contains tick labels). */
+.cu-settings-world3d-camera-slider-rail > .cu-settings-world3d-camera-end-icon {
+    margin-top: calc((35px - 28px) / 2);
 }
 
 /* Match CameraHeightIcon* default 40×24 — the prior ~24×23 box + contain shrank the art */
@@ -1203,10 +1208,10 @@
 
 .cu-settings-world3d-camera-track-wrap {
     position: relative;
-    /* Expand center track so side icons visually reach the card's 16px inner padding. */
-    width: calc(100% - 28px - 28px - 24px);
+    flex: 1 1 auto;
     min-width: 230px;
-    max-width: calc(100% - 28px - 28px - 24px);
+    width: auto;
+    max-width: none;
     margin: 0;
     padding: 0;
     height: 35px;
@@ -1225,31 +1230,19 @@
     max-width: 100%;
 }
 
-.cu-settings-world3d-camera-ticks {
+/* Middle column: track + tick labels share width */
+.cu-settings-world3d-camera-track-column {
     display: flex;
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    box-sizing: border-box;
-    width: 100%;
-    max-width: min(230px, 100%);
-    margin-inline: auto;
-    padding: 0;
-    user-select: none;
-    pointer-events: none;
-    color: var(--Dark-Purple, #351a84);
-    text-align: center;
-    font-family: Lexend, system-ui, sans-serif;
-    font-size: 13px;
-    font-style: normal;
-    font-weight: 600;
-    line-height: 110%;
+    flex-direction: column;
+    align-items: stretch;
+    flex: 1 1 auto;
+    min-width: 0;
 }
 
-.cu-settings-world3d-camera-ticks span {
-    flex: 0 1 auto;
+.cu-settings-world3d-camera-track-column > .cu-settings-world3d-camera-track-wrap {
+    width: 100%;
     min-width: 0;
-    text-align: center;
+    max-width: none;
 }
 
 /* Display: 24px title → toggles; toggle stack uses same 24px between rows */
@@ -1270,11 +1263,6 @@
     width: 100%;
     min-width: 0;
     box-sizing: border-box;
-}
-
-.cu-settings-world3d-time-slider-stack .cu-settings-world3d-time-ticks {
-    margin: 0 auto;
-    max-width: calc(326px - 80px);
 }
 
 /* H2-20 / Lexend: 3D world settings card headings (e.g. Display, Camera height) */
@@ -1389,13 +1377,18 @@ h3.cu-settings-world3d-card-title,
 .cu-settings-world3d-slider-block--time-of-day {
     display: flex;
     flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 16px;
     width: 100%;
     max-width: 326px;
     margin-inline: auto;
     border-radius: 0 0 1px 0;
+}
+
+/* Sun/moon: align to 35px track row (column below adds tick labels). */
+.cu-settings-world3d-slider-block--time-of-day > .cu-settings-world3d-time-icon {
+    margin-top: calc((35px - 28px) / 2);
 }
 
 .cu-settings-world3d-eye {
@@ -1414,6 +1407,28 @@ h3.cu-settings-world3d-card-title,
     justify-content: center;
 }
 
+/* Track surface only (column also uses .cu-settings-world3d-slider-rail--time-of-day for flex sizing). */
+.cu-settings-world3d-slider-rail-inner-time {
+    position: relative;
+    height: 35px;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.cu-settings-world3d-time-track-column {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.cu-settings-world3d-time-track-column.cu-settings-world3d-slider-rail--time-of-day {
+    height: auto;
+    min-height: 0;
+}
+
 .cu-settings-world3d-slider-rail--time-of-day .cu-settings-world3d-track-bg,
 .cu-settings-world3d-slider-rail--time-of-day .cu-settings-world3d-range {
     max-width: 230px;
@@ -1429,10 +1444,10 @@ h3.cu-settings-world3d-card-title,
 }
 
 .cu-settings-world3d-slider-block--time-of-day .cu-settings-world3d-slider-rail--time-of-day {
-    flex: 0 0 auto;
-    width: calc(100% - 80px);
+    flex: 1 1 auto;
+    width: auto;
     min-width: 230px;
-    max-width: calc(100% - 80px);
+    max-width: none;
 }
 
 .cu-settings-world3d-slider-block--time-of-day .cu-settings-world3d-track-bg,
@@ -1547,28 +1562,6 @@ h3.cu-settings-world3d-card-title,
 
 .cu-settings-world3d-time-icon--moon {
     flex-shrink: 0;
-}
-
-.cu-settings-world3d-time-ticks {
-    display: flex;
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: flex-start;
-    width: 100%;
-    max-width: 230px;
-    margin: 10px auto 0;
-    padding: 0 4px;
-    box-sizing: border-box;
-}
-
-.cu-settings-world3d-time-tick {
-    font-family: Lexend, system-ui, sans-serif;
-    font-size: 13px;
-    font-style: normal;
-    font-weight: 600;
-    line-height: 110%;
-    color: var(--Dark-Purple, #351a84);
-    text-align: center;
 }
 
 .cu-settings-world3d-toggle-stack {

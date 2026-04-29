@@ -769,7 +769,7 @@ body[data-theme='dark'] .cu-figma-action-btn--featured .cu-figma-action-btn-sub 
   :root:not([data-theme='light']) .cu-weather-btn,
   :root:not([data-theme='light']) .cu-weather-label,
   :root:not([data-theme='light']) .cu-weather-sublabel,
-  :root:not([data-theme='light']) .cu-time-slider-ticks span {
+  :root:not([data-theme='light']) .cu-discrete-slider-ticks__tick {
     color: var(--Off-white, #f6f6f6) !important;
   }
 }
@@ -860,7 +860,7 @@ body[data-theme='dark'] .cu-time-slider-block {
 :root[data-theme='dark'] .cu-weather-btn,
 :root[data-theme='dark'] .cu-weather-label,
 :root[data-theme='dark'] .cu-weather-sublabel,
-:root[data-theme='dark'] .cu-time-slider-ticks span,
+:root[data-theme='dark'] .cu-discrete-slider-ticks__tick,
 body[data-theme='dark'] .cu-people-panel.cu-people-card *,
 body[data-theme='dark'] .cu-weather-box *,
 body[data-theme='dark'] .cu-seasons-box *,
@@ -869,7 +869,7 @@ body[data-theme='dark'] .cu-time-slider-block *,
 body[data-theme='dark'] .cu-weather-btn,
 body[data-theme='dark'] .cu-weather-label,
 body[data-theme='dark'] .cu-weather-sublabel,
-body[data-theme='dark'] .cu-time-slider-ticks span {
+body[data-theme='dark'] .cu-discrete-slider-ticks__tick {
   color: var(--Off-white, #f6f6f6) !important;
 }
 
