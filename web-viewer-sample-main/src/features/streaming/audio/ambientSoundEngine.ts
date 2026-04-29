@@ -47,7 +47,7 @@ type Voice = {
 // Resolve Kit-relative filenames to Vite URLs from the nucleus sounds glob.
 const nucleusSoundModules: Record<string, string> = {};
 const rawNucleusSounds = import.meta.glob(
-    '@nucleus-sounds/*.{wav,mp3,ogg,flac}',
+    '@nucleus-sounds/**/*.{wav,mp3,ogg,flac}',
     { eager: true, import: 'default' },
 );
 for (const [path, url] of Object.entries(rawNucleusSounds)) {

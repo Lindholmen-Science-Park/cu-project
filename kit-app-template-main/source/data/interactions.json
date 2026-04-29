@@ -215,7 +215,8 @@
         "iconImage": "headphones_avatar.svg",
         "mediaType": "spatialSound",
         "iconAsset": "interaction_icons/headphones.usd",
-        "soundsDir": "nucleus/sounds/",
+        "_comment_soundsDir": "${NUCLEUS_SPATIAL_SOUNDS_FOLDER} resolves at scan time to the value in repo-root .env (default: `nucleus/sounds/spatial/`). Move files → edit only the .env var. Web side stays in sync automatically: the recursive `@nucleus-sounds/**` Vite glob (vite.config.ts) discovers files anywhere under `nucleus/sounds/` and resolves them by basename. If the env var is unset, the indexer falls back to the literal value `nucleus/sounds/spatial/`.",
+        "soundsDir": "${NUCLEUS_SPATIAL_SOUNDS_FOLDER}",
         "i18nKeyPattern": "interactions.{id}"
       }
     },

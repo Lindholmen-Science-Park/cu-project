@@ -384,11 +384,47 @@
       "subtitle": "Dentro del salón principal",
       "soundTitle": "Vestíbulo del Scandinavium"
     },
+    "icon_spatial_sound_05": {
+      "greeting": "Escucha en Espresso House",
+      "title": "Sección R — Espresso House",
+      "subtitle": "Cafetería antes del espectáculo (09:47)",
+      "soundTitle": "Sección R — Espresso House"
+    },
     "icon_spatial_sound_06": {
       "greeting": "Escucha desde la Sección R",
       "title": "Sección R durante Sverigeponnyn",
       "subtitle": "Desde los asientos durante el espectáculo",
       "soundTitle": "Sección R durante Sverigeponnyn"
+    },
+    "icon_spatial_sound_07": {
+      "greeting": "Escucha desde la Sección R, fila 1",
+      "title": "Sección R — primera fila",
+      "subtitle": "Fila 1, asiento S (10:06)",
+      "soundTitle": "Sección R — primera fila"
+    },
+    "icon_spatial_sound_08": {
+      "greeting": "Escucha desde la Sección R, fila 26",
+      "title": "Sección R — última fila",
+      "subtitle": "Fila 26 (10:16)",
+      "soundTitle": "Sección R — última fila"
+    },
+    "icon_spatial_sound_09": {
+      "greeting": "Escucha desde la Sección L",
+      "title": "Sección L durante la entrada",
+      "subtitle": "Jinetes entrando al ruedo (10:28)",
+      "soundTitle": "Sección L durante la entrada"
+    },
+    "icon_spatial_sound_11": {
+      "greeting": "Escucha en el espacio tranquilo",
+      "title": "Espacio tranquilo",
+      "subtitle": "Un rincón calmado lejos del espectáculo (11:47)",
+      "soundTitle": "Espacio tranquilo"
+    },
+    "icon_spatial_sound_12": {
+      "greeting": "Escucha entre espectáculos",
+      "title": "Limpieza con tractor",
+      "subtitle": "Sección R entre espectáculos (11:57)",
+      "soundTitle": "Limpieza con tractor"
     },
     "icon_video_360_1": {
       "greeting": "Mira el tour 360° de la entrada",

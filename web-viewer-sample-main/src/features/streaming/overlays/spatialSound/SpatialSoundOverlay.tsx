@@ -17,7 +17,7 @@ import './SpatialSoundOverlay.css';
 
 const nucleusSoundModules: Record<string, string> = {};
 const rawNucleusSounds = import.meta.glob(
-    '@nucleus-sounds/*.{wav,mp3,ogg,flac,vtt}',
+    '@nucleus-sounds/**/*.{wav,mp3,ogg,flac,vtt}',
     { eager: true, import: 'default' },
 );
 for (const [path, url] of Object.entries(rawNucleusSounds)) {

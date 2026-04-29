@@ -3,7 +3,9 @@ import { useControl } from '../../streaming/contexts';
 
 const POS_STEP = 1.0;
 const POS_LARGE = 10.0;
-const ROT_STEP = 5.0;
+// Single-tap rotation nudge is 1°. The « / » buttons remain coarse for snapping
+// to common angles. For fine values, click the number itself to type directly.
+const ROT_STEP = 1.0;
 const ROT_LARGE = 45.0;
 
 // ── Styles ───────────────────────────────────────────────────────
@@ -48,20 +50,76 @@ const meshName = (path: string | null | undefined): string => {
 
 // ── Axis nudge row ──────────────────────────────────────────────
 
+const valueInputStyle: React.CSSProperties = {
+    flex: 1,
+    minWidth: 0,
+    width: '100%',
+    textAlign: 'center',
+    fontFamily: 'Lexend, system-ui, sans-serif',
+    fontSize: 12,
+    color: '#e6e6e6',
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    border: '1px solid rgba(255,255,255,0.12)',
+    borderRadius: 4,
+    padding: '3px 4px',
+    outline: 'none',
+    MozAppearance: 'textfield' as React.CSSProperties['MozAppearance'],
+};
+
 const AxisRow: React.FC<{
     axis: 'x' | 'y' | 'z'; value: number; smallStep: number; largeStep: number;
     onNudge: (dx: number, dy: number, dz: number) => void; label?: string;
 }> = ({ axis, value, smallStep, largeStep, onNudge, label }) => {
     const color = axis === 'x' ? '#ff4444' : axis === 'y' ? '#44cc44' : '#4488ff';
     const d = (v: number) => ({ x: axis === 'x' ? v : 0, y: axis === 'y' ? v : 0, z: axis === 'z' ? v : 0 });
+
+    // Local draft so the user can type freely without React clobbering the
+    // input each time Kit pushes back the new value. Synced when `value`
+    // changes from the outside (selection / nudge) and the field isn't
+    // currently focused.
+    const [draft, setDraft] = useState(value.toFixed(1));
+    const focusedRef = React.useRef(false);
+    useEffect(() => {
+        if (!focusedRef.current) setDraft(value.toFixed(1));
+    }, [value]);
+
+    const commit = () => {
+        const parsed = parseFloat(draft);
+        if (!Number.isFinite(parsed)) {
+            setDraft(value.toFixed(1));
+            return;
+        }
+        const delta = parsed - value;
+        if (Math.abs(delta) < 1e-4) {
+            setDraft(value.toFixed(1));
+            return;
+        }
+        const a = d(delta);
+        onNudge(a.x, a.y, a.z);
+    };
+
     return (
         <div style={axisRowStyle}>
             <span style={{ ...axisLabelStyle, color }}>{label ?? axis.toUpperCase()}</span>
             <button style={nudgeBtnStyle} onClick={() => { const a = d(-largeStep); onNudge(a.x, a.y, a.z); }}>&laquo;</button>
             <button style={nudgeBtnStyle} onClick={() => { const a = d(-smallStep); onNudge(a.x, a.y, a.z); }}>&lsaquo;</button>
-            <span style={{ flex: 1, textAlign: 'center', fontFamily: 'Lexend, system-ui, sans-serif', fontSize: 12, color: '#e6e6e6' }}>
-                {value.toFixed(1)}
-            </span>
+            <input
+                type="number"
+                step="any"
+                className="usd-edit-axis-input"
+                style={valueInputStyle}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onFocus={(e) => { focusedRef.current = true; e.target.select(); }}
+                onBlur={() => { focusedRef.current = false; commit(); }}
+                onKeyDown={(e) => {
+                    if (e.key === 'Enter') { (e.target as HTMLInputElement).blur(); }
+                    else if (e.key === 'Escape') {
+                        setDraft(value.toFixed(1));
+                        (e.target as HTMLInputElement).blur();
+                    }
+                }}
+            />
             <button style={nudgeBtnStyle} onClick={() => { const a = d(smallStep); onNudge(a.x, a.y, a.z); }}>&rsaquo;</button>
             <button style={nudgeBtnStyle} onClick={() => { const a = d(largeStep); onNudge(a.x, a.y, a.z); }}>&raquo;</button>
         </div>
@@ -161,6 +219,17 @@ const UsdEditPanel: React.FC = () => {
 
     return (
         <div style={panelStyle}>
+            {/* Hide the native number-input spinner buttons inside this panel
+                only — they're tiny, easy to mis-click, and confuse the user
+                with our custom « / < / > / » nudge buttons. */}
+            <style>{`
+                .usd-edit-axis-input::-webkit-outer-spin-button,
+                .usd-edit-axis-input::-webkit-inner-spin-button {
+                    -webkit-appearance: none;
+                    margin: 0;
+                }
+            `}</style>
+
             {/* Header */}
             <div style={headerStyle}>
                 <span style={{ fontWeight: 700, fontSize: 14 }}>USD Editing</span>

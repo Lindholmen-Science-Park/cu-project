@@ -348,7 +348,15 @@ class InteractionMarkerService:
 
         icon_prim = stage.GetPrimAtPath(info.get("icon_prim_path", ""))
         if icon_prim and icon_prim.IsValid():
-            xformable = UsdGeom.Xformable(icon_prim)
+            # Skip the per-frame spin if the icon is currently invisible.
+            # This lets external tools (e.g. younite.usd_edit_extension's
+            # marker editor) hide the icon and edit its xformOp:rotateXYZ
+            # without us immediately overwriting their value next frame.
+            try:
+                if UsdGeom.Imageable(icon_prim).ComputeVisibility() == UsdGeom.Tokens.invisible:
+                    return
+            except Exception:
+                pass
             rot_attr = icon_prim.GetAttribute("xformOp:rotateXYZ")
             if rot_attr and rot_attr.IsValid():
                 from pxr import Gf as _Gf

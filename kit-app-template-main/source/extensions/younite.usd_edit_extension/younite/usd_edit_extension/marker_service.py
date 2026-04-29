@@ -52,6 +52,11 @@ class MarkerService:
         self._selected_index = None
         self._selected_prim_path = None
         self._edited_marker_paths: set = set()
+        # iconGroup-attached prims (e.g. spatial_sound_NN, video_360_NN) we
+        # have hidden via the Payload Orchestrator while "Show Markers" is on.
+        # Restored when show is turned off or marker mode exits, so headphones
+        # / VR goggles / ... reappear for normal users.
+        self._hidden_icon_group_paths: set = set()
 
     # ── Sublayer listing ─────────────────────────────────────────────
 
@@ -153,14 +158,77 @@ class MarkerService:
 
     @staticmethod
     def _find_defining_layer(prim):
-        """Return the strongest layer that has a def/over spec for *prim*."""
+        """Return the strongest layer that has a def/over spec for *prim*.
+
+        We want the layer where the prim was originally **defined** (a `def`
+        spec), not just any `over` higher in composition. Otherwise an
+        ``over`` written elsewhere (e.g. an empty placeholder in
+        ``usd_edits.usda`` or a stray override in ``main_scene.usda``) would
+        win and the panel would mis-report the source layer + nudges with
+        ``Edit original layer`` would target the wrong file.
+        """
         from pxr import Sdf
 
+        # 1) Strongest non-anonymous layer that contains a `def` spec.
+        for spec in prim.GetPrimStack():
+            layer = spec.layer
+            if not layer or layer.anonymous:
+                continue
+            if spec.specifier == Sdf.SpecifierDef:
+                return layer
+
+        # 2) Fallback: strongest non-anonymous layer of any specifier.
         for spec in prim.GetPrimStack():
             layer = spec.layer
             if layer and not layer.anonymous:
                 return layer
         return None
+
+    def _strip_stronger_rotation_opinions(self, prim, target_layer) -> None:
+        """Remove ``xformOp:rotateXYZ`` opinions in any layer stronger than *target_layer*.
+
+        Used by ``nudge_marker_rotate`` when ``edit_original=True``. Without
+        this, an opinion left in ``usd_edits.usda`` (or session) from an
+        earlier ``Edit original = OFF`` nudge silently shadows our write to
+        the canonical layer, and the user sees the rotation freeze after the
+        first click despite the log saying we wrote a new value.
+        """
+        from pxr import Sdf
+
+        stage = _get_stage()
+        if not stage:
+            return
+        prim_stack = prim.GetPrimStack()
+        if not prim_stack:
+            return
+
+        target_id = target_layer.identifier if target_layer else None
+        cleared = 0
+        for spec in prim_stack:
+            layer = spec.layer
+            if not layer:
+                continue
+            if target_id is not None and layer.identifier == target_id:
+                # Reached the target — anything further is weaker, no-op.
+                break
+            prim_spec = layer.GetPrimAtPath(Sdf.Path(prim.GetPath()))
+            if not prim_spec:
+                continue
+            attr_spec = prim_spec.attributes.get("xformOp:rotateXYZ")
+            if attr_spec is None:
+                continue
+            try:
+                prim_spec.RemoveProperty(attr_spec)
+                cleared += 1
+                if not layer.anonymous:
+                    try:
+                        layer.Save()
+                    except Exception:
+                        pass
+            except Exception as exc:
+                print(f"[usd_edit:marker] could not strip rotation on {layer.identifier}: {exc}")
+        if cleared:
+            print(f"[usd_edit:marker] stripped {cleared} stronger rotation opinion(s) before writing to {self._layer_display_name(target_layer)}")
 
     @staticmethod
     def _layer_display_name(layer) -> str:
@@ -173,7 +241,62 @@ class MarkerService:
 
     # ── Leaf marker scanning ─────────────────────────────────────────
 
+    def _load_icon_group_patterns(self) -> list:
+        """Read every ``iconGroup.primNamePattern`` from interactions.json.
+
+        These Xforms (e.g. ``spatial_sound_*``, ``video_360_*``) are authored
+        as empty markers in their respective sublayers, but the interactions
+        extension attaches a payload (headphones / VR goggles / ...) plus an
+        invisible ``Collider`` child via session-layer override at runtime.
+        That makes them no longer "leaf" Xforms in the composed stage, so the
+        plain leaf scan below would skip them — even though for editing they
+        absolutely behave like markers (you want to see the dot + arrow at
+        their authored XYZ and rotate them to face the player).
+
+        Returns an empty list on any error so callers fall back to the
+        classic leaf-only detection.
+        """
+        import json
+
+        stage = _get_stage()
+        if not stage:
+            return []
+        root_layer = stage.GetRootLayer()
+        if not root_layer or not root_layer.realPath:
+            return []
+        # source/data/scenes/<root>.usda → source/data/interactions.json
+        scenes_dir = os.path.dirname(root_layer.realPath)
+        data_dir = os.path.dirname(scenes_dir)
+        interactions_path = os.path.join(data_dir, "interactions.json")
+        if not os.path.isfile(interactions_path):
+            return []
+
+        try:
+            with open(interactions_path, "r", encoding="utf-8") as f:
+                cfg = json.load(f)
+        except Exception as exc:
+            print(f"[usd_edit:marker] could not read interactions.json: {exc}")
+            return []
+
+        entries = (
+            cfg.get("interactionPoints")
+            or cfg.get("interactions")
+            or cfg.get("entries")
+            or []
+        )
+        patterns: list = []
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            if entry.get("interactionType") != "iconGroup":
+                continue
+            pat = str(entry.get("primNamePattern") or "").strip()
+            if pat and pat not in patterns:
+                patterns.append(pat)
+        return patterns
+
     def find_leaf_markers(self) -> list:
+        import fnmatch
         from pxr import UsdGeom, Gf
 
         stage = _get_stage()
@@ -184,16 +307,38 @@ class MarkerService:
         if not world or not world.IsValid():
             return []
 
+        icon_group_patterns = self._load_icon_group_patterns()
+
         markers = []
+        icon_group_count = 0
+        leaf_count = 0
         for child in world.GetChildren():
             if not child.IsA(UsdGeom.Xform):
                 continue
             if child.IsA(UsdGeom.Mesh) or child.IsA(UsdGeom.Camera):
                 continue
-            if len(child.GetChildren()) > 0:
+
+            # Treat as a marker if either:
+            #   (a) it's a true leaf Xform (no children at all), OR
+            #   (b) its leaf name matches an iconGroup primNamePattern from
+            #       interactions.json. iconGroups (spatial_sound_*, video_360_*,
+            #       videobook_*, ...) attach a payload + Collider at runtime,
+            #       so the prim has children in the composed stage but was
+            #       authored as an empty marker.
+            is_leaf = len(child.GetChildren()) == 0
+            is_icon_group = any(
+                fnmatch.fnmatch(child.GetName(), pat) for pat in icon_group_patterns
+            )
+            if not is_leaf and not is_icon_group:
                 continue
 
             xformable = UsdGeom.Xformable(child)
+            # Tagged below; collected here so we can pass through to the marker dict.
+            _marker_is_icon_group = is_icon_group and not is_leaf
+            if _marker_is_icon_group:
+                icon_group_count += 1
+            else:
+                leaf_count += 1
             translate = Gf.Vec3d(0, 0, 0)
             rotate = Gf.Vec3d(0, 0, 0)
             for op in xformable.GetOrderedXformOps():
@@ -218,10 +363,104 @@ class MarkerService:
                 "rotZ": float(rotate[2]),
                 "layerIdentifier": defining_layer.identifier if defining_layer else "",
                 "layerDisplayName": self._layer_display_name(defining_layer),
+                "isIconGroup": _marker_is_icon_group,
             })
 
         self._leaf_markers = markers
         return markers
+
+    # ── iconGroup model hide/restore ─────────────────────────────────
+
+    def _hide_icon_group_models(self, markers: list) -> None:
+        """Hide payload models attached to iconGroup-managed markers.
+
+        The headphones / VR-goggles model fully envelops the marker XYZ, so
+        the marker dot is otherwise invisible inside the mesh. We hide the
+        whole iconGroup Xform (which propagates invisibility to the Collider
+        + payload children) while ``Show Markers`` is on, then restore on
+        exit. Routed through the Payload Orchestrator per project rules.
+
+        We also clear any stale session-layer ``xformOp:rotateXYZ`` opinion
+        the interactions extension's icon spin loop wrote before we hid the
+        prim. Without this, that pinned session opinion silently wins over
+        the canonical layer (and over ``usd_edits.usda``), so every nudge
+        appears to "stick once and freeze" — we keep writing new values to
+        the right layer but the composed rotation never moves off the
+        last spin sample.
+        """
+        try:
+            from younite.payload_orchestrator_core_extension import hide, Priority
+        except Exception as exc:
+            print(f"[usd_edit:marker] payload orchestrator unavailable: {exc}")
+            return
+
+        attempted = 0
+        accepted = 0
+        for m in markers:
+            if not m.get("isIconGroup"):
+                continue
+            path = m["primPath"]
+            if path in self._hidden_icon_group_paths:
+                continue
+            attempted += 1
+            if hide(path, Priority.HIGH, source="usd_edit:marker"):
+                self._hidden_icon_group_paths.add(path)
+                accepted += 1
+
+        # Clear stale session-layer rotation opinions for every iconGroup
+        # marker we manage (whether or not we just hid it now — defensive).
+        self._clear_session_rotation_opinions(markers)
+
+    def _clear_session_rotation_opinions(self, markers: list) -> None:
+        """Drop session-layer ``xformOp:rotateXYZ`` opinions on iconGroup prims.
+
+        Composes from the next-strongest layer afterwards (usd_edits.usda or
+        the canonical sublayer), so subsequent reads in
+        ``nudge_marker_rotate`` see the real authored value, not the last
+        sample written by the spin loop.
+        """
+        from pxr import Sdf
+
+        stage = _get_stage()
+        if not stage:
+            return
+        session = stage.GetSessionLayer()
+        if not session:
+            return
+
+        cleared = 0
+        for m in markers:
+            if not m.get("isIconGroup"):
+                continue
+            path = m["primPath"]
+            prim_spec = session.GetPrimAtPath(Sdf.Path(path))
+            if not prim_spec:
+                continue
+            attr_spec = prim_spec.attributes.get("xformOp:rotateXYZ")
+            if attr_spec is None:
+                continue
+            try:
+                prim_spec.RemoveProperty(attr_spec)
+                cleared += 1
+            except Exception as exc:
+                print(f"[usd_edit:marker] could not clear session rotation on {path}: {exc}")
+        if cleared:
+            print(f"[usd_edit:marker] cleared {cleared} stale session-layer rotation opinion(s)")
+
+    def _restore_icon_group_models(self) -> None:
+        """Re-show every iconGroup model we hid in this session."""
+        if not self._hidden_icon_group_paths:
+            return
+        try:
+            from younite.payload_orchestrator_core_extension import show, Priority
+        except Exception as exc:
+            print(f"[usd_edit:marker] payload orchestrator unavailable: {exc}")
+            self._hidden_icon_group_paths.clear()
+            return
+
+        for path in list(self._hidden_icon_group_paths):
+            show(path, Priority.HIGH, source="usd_edit:marker")
+        self._hidden_icon_group_paths.clear()
 
     # ── Show/hide dots ───────────────────────────────────────────────
 
@@ -230,10 +469,12 @@ class MarkerService:
         if visible:
             markers = self.find_leaf_markers()
             self._create_dot_instancer(markers)
+            self._hide_icon_group_models(markers)
             return markers
         else:
             self._clear_direction_line()
             self._remove_dots()
+            self._restore_icon_group_models()
             self._selected_index = None
             self._selected_prim_path = None
             self._leaf_markers = []
@@ -243,6 +484,7 @@ class MarkerService:
         if self._show_active:
             markers = self.find_leaf_markers()
             self._create_dot_instancer(markers)
+            self._hide_icon_group_models(markers)
 
     # ── Select nearest marker ────────────────────────────────────────
 
@@ -363,6 +605,7 @@ class MarkerService:
 
         prim = stage.GetPrimAtPath(self._selected_prim_path)
         if not prim or not prim.IsValid():
+            print(f"[usd_edit:marker] nudge_rotate aborted: prim invalid at {self._selected_prim_path}")
             return {"error": "marker prim gone"}
 
         xformable = UsdGeom.Xformable(prim)
@@ -386,6 +629,26 @@ class MarkerService:
             if not target_layer:
                 return {"error": "cannot create edit layer"}
 
+        # When writing to the canonical layer, strip any stronger
+        # opinions for ``xformOp:rotateXYZ`` (session + usd_edits.usda)
+        # that would otherwise shadow our write — otherwise the composed
+        # value never moves and every nudge appears to do nothing.
+        if edit_original:
+            self._strip_stronger_rotation_opinions(prim, target_layer)
+            # After stripping, recompute current and new_rot from the
+            # newly-effective composed value so the user's intended delta
+            # applies to whatever the canonical layer actually holds
+            # (which is usually different from the now-removed override).
+            xformable = UsdGeom.Xformable(prim)
+            current_after = Gf.Vec3d(0, 0, 0)
+            for op in xformable.GetOrderedXformOps():
+                if op.GetOpType() == UsdGeom.XformOp.TypeRotateXYZ:
+                    val = op.Get()
+                    if val is not None:
+                        current_after = Gf.Vec3d(val)
+                    break
+            new_rot = current_after + Gf.Vec3d(dx, dy, dz)
+
         with Usd.EditContext(stage, Usd.EditTarget(target_layer)):
             attr = prim.GetAttribute("xformOp:rotateXYZ")
             if attr and attr.IsValid():
@@ -397,6 +660,12 @@ class MarkerService:
 
         if edit_original:
             target_layer.Save()
+            edit_layer = self._layer_mgr.edit_layer
+            if edit_layer:
+                try:
+                    edit_layer.Save()
+                except Exception:
+                    pass
         else:
             self._edited_marker_paths.add(self._selected_prim_path)
 
@@ -438,22 +707,29 @@ class MarkerService:
 
         sdf_path = Sdf.Path(prim_path)
         parent_path = sdf_path.GetParentPath()
+        child_name = sdf_path.name
+
         parent_spec = defining_layer.GetPrimAtPath(parent_path)
-        if parent_spec:
-            child_name = sdf_path.name
-            parent_spec.RemoveNameChild(child_name)
-        else:
+        if not parent_spec:
             return {"error": f"parent spec not found in {layer_name}"}
+
+        try:
+            del parent_spec.nameChildren[child_name]
+        except Exception as exc:
+            return {"error": f"could not delete '{child_name}' from {layer_name}: {exc}"}
 
         defining_layer.Save()
 
+        # Also strip any override of the same prim from usd_edits.usda so a
+        # leftover override doesn't resurrect a "ghost" spec at the same path.
         edit_layer = self._layer_mgr.edit_layer
         if edit_layer:
-            edit_spec = edit_layer.GetPrimAtPath(sdf_path)
-            if edit_spec:
-                edit_parent = edit_layer.GetPrimAtPath(parent_path)
-                if edit_parent:
-                    edit_parent.RemoveNameChild(sdf_path.name)
+            edit_parent = edit_layer.GetPrimAtPath(parent_path)
+            if edit_parent and child_name in edit_parent.nameChildren:
+                try:
+                    del edit_parent.nameChildren[child_name]
+                except Exception as exc:
+                    print(f"[usd_edit:marker] could not strip override from usd_edits: {exc}")
 
         self._edited_marker_paths.discard(prim_path)
 
@@ -521,6 +797,7 @@ class MarkerService:
         was_active = self._show_active or self.is_armed
         self._clear_direction_line()
         self._remove_dots()
+        self._restore_icon_group_models()
         self._show_active = False
         self._selected_index = None
         self._selected_prim_path = None

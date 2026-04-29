@@ -384,11 +384,47 @@
       "subtitle": "À l'intérieur du hall principal",
       "soundTitle": "Foyer du Scandinavium"
     },
+    "icon_spatial_sound_05": {
+      "greeting": "Écoutez chez Espresso House",
+      "title": "Section R — Espresso House",
+      "subtitle": "Bar à café avant le spectacle (09:47)",
+      "soundTitle": "Section R — Espresso House"
+    },
     "icon_spatial_sound_06": {
       "greeting": "Écoutez depuis la Section R",
       "title": "Section R pendant Sverigeponnyn",
       "subtitle": "Depuis les sièges pendant le spectacle",
       "soundTitle": "Section R pendant Sverigeponnyn"
+    },
+    "icon_spatial_sound_07": {
+      "greeting": "Écoutez depuis la Section R, rang 1",
+      "title": "Section R — premier rang",
+      "subtitle": "Rang 1, siège S (10:06)",
+      "soundTitle": "Section R — premier rang"
+    },
+    "icon_spatial_sound_08": {
+      "greeting": "Écoutez depuis la Section R, rang 26",
+      "title": "Section R — dernier rang",
+      "subtitle": "Rang 26 (10:16)",
+      "soundTitle": "Section R — dernier rang"
+    },
+    "icon_spatial_sound_09": {
+      "greeting": "Écoutez depuis la Section L",
+      "title": "Section L pendant l'entrée",
+      "subtitle": "Cavaliers entrant dans l'arène (10:28)",
+      "soundTitle": "Section L pendant l'entrée"
+    },
+    "icon_spatial_sound_11": {
+      "greeting": "Écoutez dans l'espace calme",
+      "title": "Espace calme",
+      "subtitle": "Un coin tranquille loin du spectacle (11:47)",
+      "soundTitle": "Espace calme"
+    },
+    "icon_spatial_sound_12": {
+      "greeting": "Écoutez entre les spectacles",
+      "title": "Nettoyage au tracteur",
+      "subtitle": "Section R entre deux spectacles (11:57)",
+      "soundTitle": "Nettoyage au tracteur"
     },
     "icon_video_360_1": {
       "greeting": "Visionnez la visite 360° de l'entrée",

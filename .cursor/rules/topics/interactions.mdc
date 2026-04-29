@@ -119,7 +119,7 @@ PhysX raycast meta keys checked: `primPath`, `collider`, `rigidBody`, `colliderP
     "iconImage": "headphones_avatar.svg",
     "mediaType": "spatialSound",
     "iconAsset": "interaction_icons/headphones.usd",
-    "soundsDir": "nucleus/sounds/",
+    "soundsDir": "${NUCLEUS_SPATIAL_SOUNDS_FOLDER}",
     "i18nKeyPattern": "interactions.{id}"
   }
 }
