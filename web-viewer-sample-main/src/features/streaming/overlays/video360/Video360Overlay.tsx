@@ -499,7 +499,11 @@ const Video360OverlayInner: React.FC = () => {
 
             {/* Autoplay card hidden — no chapters in 360°. */}
             {settingsOpen && (
-                <VideoBookSettingsPanel onClose={handleCloseSettings} showAutoplay={false} />
+                <VideoBookSettingsPanel
+                    onClose={handleCloseSettings}
+                    showAutoplay={false}
+                    titleKey="video360.settingsTitle"
+                />
             )}
         </div>
     );

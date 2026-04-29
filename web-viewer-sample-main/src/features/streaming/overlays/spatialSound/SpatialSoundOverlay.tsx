@@ -430,6 +430,7 @@ const SpatialSoundOverlayInner: React.FC = () => {
                     onClose={handleCloseSettings}
                     showAutoplay={false}
                     showPlaybackSpeed={false}
+                    titleKey="spatialSound.settingsTitle"
                 />
             )}
         </div>
