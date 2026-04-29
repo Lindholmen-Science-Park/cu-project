@@ -1888,3 +1888,111 @@ h3.cu-settings-world3d-card-title,
     background: rgba(65, 36, 148, 0.65);
 }
 
+/*
+ * 3D world time + camera sliders: lavender track, Off-white thumb & icons.
+ * `.cu-settings-frost--dark` covers General/Preferences; the 3D tab omits that class
+ * (`useDarkFrost` is false on world3d) so we also key off `data-theme="dark"` + `--world3d-tab`.
+ */
+.cu-settings-frost--dark .cu-settings-world3d-slider-rail-inner-time,
+:root[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-slider-rail-inner-time,
+body[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-slider-rail-inner-time {
+    position: relative;
+}
+
+.cu-settings-frost--dark .cu-settings-world3d-slider-rail-inner-time::before,
+:root[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-slider-rail-inner-time::before,
+body[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-slider-rail-inner-time::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: min(230px, 100%);
+    height: 6px;
+    border-radius: 3px;
+    background: var(--Light-Purple, #b7a8ff);
+    z-index: 0;
+    pointer-events: none;
+    box-sizing: border-box;
+}
+
+.cu-settings-frost--dark .cu-settings-world3d-slider-rail-inner-time .cu-settings-world3d-track-bg,
+:root[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-slider-rail-inner-time .cu-settings-world3d-track-bg,
+body[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-slider-rail-inner-time .cu-settings-world3d-track-bg {
+    opacity: 0 !important;
+}
+
+.cu-settings-frost--dark .cu-settings-world3d-camera-track-wrap,
+:root[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-camera-track-wrap,
+body[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-camera-track-wrap {
+    position: relative;
+}
+
+.cu-settings-frost--dark .cu-settings-world3d-camera-track-wrap::before,
+:root[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-camera-track-wrap::before,
+body[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-camera-track-wrap::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 100%;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--Light-Purple, #b7a8ff);
+    z-index: 0;
+    pointer-events: none;
+    box-sizing: border-box;
+    margin: 0 auto;
+    max-width: 100%;
+}
+
+.cu-settings-frost--dark .cu-settings-world3d-camera-track-wrap .cu-settings-world3d-track-bg,
+:root[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-camera-track-wrap .cu-settings-world3d-track-bg,
+body[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-camera-track-wrap .cu-settings-world3d-track-bg {
+    opacity: 0 !important;
+}
+
+.cu-settings-frost--dark .cu-settings-world3d-time-icon,
+.cu-settings-frost--dark .cu-settings-world3d-time-icon--moon,
+.cu-settings-frost--dark .cu-settings-world3d-camera-end-icon,
+:root[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-time-icon,
+:root[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-time-icon--moon,
+:root[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-camera-end-icon,
+body[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-time-icon,
+body[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-time-icon--moon,
+body[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-camera-end-icon {
+    filter: brightness(0) invert(1) !important;
+}
+
+.cu-settings-frost--dark .cu-settings-world3d-range::-webkit-slider-thumb,
+:root[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-range::-webkit-slider-thumb,
+body[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-range::-webkit-slider-thumb {
+    background-color: var(--Off-white, #f6f6f6) !important;
+    filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.25)) !important;
+}
+
+.cu-settings-frost--dark .cu-settings-world3d-range::-moz-range-thumb,
+:root[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-range::-moz-range-thumb,
+body[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d-range::-moz-range-thumb {
+    background-color: var(--Off-white, #f6f6f6) !important;
+    filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.25)) !important;
+}
+
+/* Tick labels: white like icons/thumb; text-shadow keeps them readable on light cards while Settings uses data-theme=dark */
+.cu-settings-frost--dark .cu-settings-world3d .cu-discrete-slider-ticks,
+:root[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d .cu-discrete-slider-ticks,
+body[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d .cu-discrete-slider-ticks {
+    flex-shrink: 0;
+}
+
+.cu-settings-frost--dark .cu-settings-world3d .cu-discrete-slider-ticks,
+.cu-settings-frost--dark .cu-settings-world3d .cu-discrete-slider-ticks__tick,
+:root[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d .cu-discrete-slider-ticks,
+:root[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d .cu-discrete-slider-ticks__tick,
+body[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d .cu-discrete-slider-ticks,
+body[data-theme='dark'] .cu-settings-frost--world3d-tab .cu-settings-world3d .cu-discrete-slider-ticks__tick {
+    color: #ffffff !important;
+}
+
