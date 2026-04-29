@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useVideo360, useVideoBookSettings } from '../../contexts';
+import { useVideo360, useVideoBookSettings, type Video360Entry } from '../../contexts';
 import { sendMessage } from '../../messaging';
 import {
     requestOrientationPermission,
@@ -73,6 +73,12 @@ const V360_CONTROLS_AUTO_HIDE_MS = 3000;
 
 type Phase = 'onboarding' | 'player';
 
+function video360EntryRemountKey(e: Video360Entry): string {
+    const p = e.primPath?.trim();
+    if (p) return p;
+    return `${e.iconId || e.id}:${e.videoUrl}`;
+}
+
 const Video360OverlayInner: React.FC = () => {
     const { t, i18n } = useTranslation();
     const video360 = useVideo360();
@@ -93,11 +99,8 @@ const Video360OverlayInner: React.FC = () => {
         playbackSpeedIndex,
     } = useVideoBookSettings();
 
-    // Skip onboarding on subsequent opens within the same provider lifetime
-    // (== one streaming session). Tracked on the Video360Context so other
-    // components could read it too, and so it survives the overlay's own
-    // mount/unmount cycle (close → reopen) without leaking across sessions.
-    const [phase, setPhase] = useState<Phase>(() => (video360.hasOnboarded ? 'player' : 'onboarding'));
+    // Always show the onboarding card first; video starts only after "Start".
+    const [phase, setPhase] = useState<Phase>('onboarding');
     const [titleOverlayVisible, setTitleOverlayVisible] = useState(false);
     const [showControls, setShowControls] = useState(true);
     const [settingsOpen, setSettingsOpen] = useState(false);
@@ -234,6 +237,8 @@ const Video360OverlayInner: React.FC = () => {
     }, []);
 
     const handleClose = useCallback(() => {
+        onboardingTtsControllerRef.current?.cancel();
+        onboardingTtsControllerRef.current = null;
         pause();
         video360.close();
     }, [video360, pause]);
@@ -272,21 +277,16 @@ const Video360OverlayInner: React.FC = () => {
     }, [onboardingTtsPlaying, orientationSupported, t, i18n.language]);
 
     const handleStartExperience = useCallback(async () => {
+        onboardingTtsControllerRef.current?.cancel();
+        onboardingTtsControllerRef.current = null;
+        setOnboardingTtsPlaying(false);
         if (orientationSupported) {
             await requestOrientationPermission();
         }
-        video360.markOnboarded();
         setPhase('player');
-    }, [orientationSupported, video360]);
+    }, [orientationSupported]);
 
-    // Auto-play + show the brief title overlay once we have both `phase ===
-    // 'player'` AND the video is ready (metadata loaded). Gating on
-    // `isReady` covers the second-open case: when the overlay mounts
-    // straight into the player phase, we wait one extra render for `load`
-    // to resolve before constructing the Three.js scene, so the
-    // VideoTexture binds against a populated <video> and frames flow
-    // immediately. First open already had `load` complete during
-    // onboarding so this fires on the same render as the phase flip.
+    // Auto-play + title overlay once the user left onboarding and the video is ready.
     useEffect(() => {
         if (phase !== 'player' || !isReady) return;
         setTitleOverlayVisible(true);
@@ -404,7 +404,10 @@ const Video360OverlayInner: React.FC = () => {
                             <button
                                 type="button"
                                 className="v360-onboarding-btn"
-                                onClick={handleStartExperience}
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    void handleStartExperience();
+                                }}
                             >
                                 {t('video360.onboarding.startButton')}
                             </button>
@@ -537,7 +540,7 @@ const Video360OverlayInner: React.FC = () => {
 const Video360Overlay: React.FC = () => {
     const video360 = useVideo360();
     if (!video360.isOpen || !video360.entry) return null;
-    return <Video360OverlayInner />;
+    return <Video360OverlayInner key={video360EntryRemountKey(video360.entry)} />;
 };
 
 export default Video360Overlay;

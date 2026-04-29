@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSpatialSound, useVideoBookSettings } from '../../contexts';
+import { speakText, type SpeechController } from '../../../../services/speechSynthesis';
+import { useSpatialSound, useVideoBookSettings, type SpatialSoundEntry } from '../../contexts';
 import { sendMessage } from '../../messaging';
 import { requestOrientationPermission, useDeviceOrientation, isDeviceOrientationSupported } from '../../hooks/useDeviceOrientation';
+import TtsSpeakerIcon from '../TtsSpeakerIcon';
 import PanelCloseButton from '../../../cu/controls/PanelCloseButton';
 import {
     MediaSettingsButton,
@@ -12,6 +14,7 @@ import {
 } from '../../../cu/controls/MediaPlayerControls';
 import VideoBookSettingsPanel from '../../../cu/videobook/VideoBookSettingsPanel';
 import headphonesSvg from '../../../cu/figma-export-icons/headphones.svg';
+import onboardingGestureIcon from '../video360/onboarding-gesture.svg';
 import { useAmbisonicPlayer } from './useAmbisonicPlayer';
 import './SpatialSoundOverlay.css';
 
@@ -39,31 +42,20 @@ function formatTime(seconds: number): string {
 
 const KIT_SENSITIVITY = 0.15;
 
-const Phone360Icon: React.FC = () => (
-    <svg className="ssp-onboarding-phone-icon" width="120" height="148" viewBox="0 0 120 148" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
-        <rect x="30" y="8" width="60" height="104" rx="10" stroke="#351A84" strokeWidth="2.5" fill="rgba(53,26,132,0.06)" />
-        <rect x="48" y="14" width="24" height="3" rx="1.5" fill="#351A84" opacity="0.3" />
-        <circle cx="60" cy="56" r="20" stroke="#351A84" strokeWidth="2" fill="none" />
-        <ellipse cx="60" cy="56" rx="10" ry="20" stroke="#351A84" strokeWidth="1.2" fill="none" />
-        <line x1="40" y1="56" x2="80" y2="56" stroke="#351A84" strokeWidth="1.2" />
-        <path d="M44 45 Q60 42 76 45" stroke="#351A84" strokeWidth="0.8" fill="none" />
-        <path d="M44 67 Q60 70 76 67" stroke="#351A84" strokeWidth="0.8" fill="none" />
-        <text x="60" y="92" textAnchor="middle" fontSize="13" fontWeight="700" fontFamily="Lexend, sans-serif" fill="#351A84">360°</text>
-        <path d="M22 70 C12 54 14 34 28 22" stroke="#DCFF7D" strokeWidth="3" fill="none" strokeLinecap="round" />
-        <polygon points="25,18 33,22 27,28" fill="#DCFF7D" />
-        <path d="M98 42 C108 58 106 78 92 90" stroke="#DCFF7D" strokeWidth="3" fill="none" strokeLinecap="round" />
-        <polygon points="95,94 87,90 93,84" fill="#DCFF7D" />
-    </svg>
-);
-
 /**
  * Auto-hide timeout for the spatial sound chrome — matches the videobook + 360
  * overlays so the three immersive-media surfaces all share the same fade rhythm.
  */
 const SSP_CONTROLS_AUTO_HIDE_MS = 3000;
 
+function spatialEntryRemountKey(e: SpatialSoundEntry): string {
+    const p = e.primPath?.trim();
+    if (p) return p;
+    return `${e.iconId || e.id}:${e.soundUrl}`;
+}
+
 const SpatialSoundOverlayInner: React.FC = () => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const spatialSound = useSpatialSound();
     const entry = spatialSound.entry!;
     const seekBarRef = useRef<HTMLDivElement>(null);
@@ -81,16 +73,13 @@ const SpatialSoundOverlayInner: React.FC = () => {
         captionSizeIndex,
     } = useVideoBookSettings();
 
-    // Skip onboarding on subsequent opens within the same provider lifetime
-    // (== one streaming session). Tracked on the SpatialSoundContext so other
-    // components could read it too, and so it survives the overlay's own
-    // mount/unmount cycle (close → reopen) without leaking across sessions.
-    const [phase, setPhase] = useState<'onboarding' | 'player'>(() =>
-        spatialSound.hasOnboarded ? 'player' : 'onboarding',
-    );
+    // Always show the onboarding card first; audio starts only after "Start".
+    const [phase, setPhase] = useState<'onboarding' | 'player'>('onboarding');
     const [showControls, setShowControls] = useState(true);
     const [settingsOpen, setSettingsOpen] = useState(false);
+    const [onboardingTtsPlaying, setOnboardingTtsPlaying] = useState(false);
     const controlsTimerRef = useRef<number | null>(null);
+    const onboardingTtsControllerRef = useRef<SpeechController | null>(null);
 
     const player = useAmbisonicPlayer();
     const {
@@ -134,6 +123,10 @@ const SpatialSoundOverlayInner: React.FC = () => {
 
     useEffect(() => () => {
         if (controlsTimerRef.current) window.clearTimeout(controlsTimerRef.current);
+    }, []);
+
+    useEffect(() => () => {
+        onboardingTtsControllerRef.current?.cancel();
     }, []);
 
     const toggleMuted = useCallback(() => setMuted(!muted), [muted, setMuted]);
@@ -210,6 +203,8 @@ const SpatialSoundOverlayInner: React.FC = () => {
     }, []);
 
     const handleClose = useCallback(() => {
+        onboardingTtsControllerRef.current?.cancel();
+        onboardingTtsControllerRef.current = null;
         if (controlsTimerRef.current) window.clearTimeout(controlsTimerRef.current);
         pause();
         spatialSound.close();
@@ -223,25 +218,47 @@ const SpatialSoundOverlayInner: React.FC = () => {
         }
     }, [isPlaying, pause, play]);
 
+    const handleOnboardingSpeakToggle = useCallback(() => {
+        const line1 = orientationSupported
+            ? t('spatialSound.onboarding.descLine1')
+            : t('spatialSound.onboarding.descDesktopLine1');
+        const line2 = orientationSupported
+            ? t('spatialSound.onboarding.descLine2')
+            : t('spatialSound.onboarding.descDesktopLine2');
+        const text = `${t('spatialSound.onboarding.title')}. ${line1} ${line2}`;
+
+        if (onboardingTtsPlaying) {
+            onboardingTtsControllerRef.current?.cancel();
+            onboardingTtsControllerRef.current = null;
+            setOnboardingTtsPlaying(false);
+            return;
+        }
+
+        onboardingTtsControllerRef.current?.cancel();
+        onboardingTtsControllerRef.current = speakText(text, {
+            uiLang: i18n.language,
+            onStart: () => setOnboardingTtsPlaying(true),
+            onEnd: () => {
+                onboardingTtsControllerRef.current = null;
+                setOnboardingTtsPlaying(false);
+            },
+            onError: () => {
+                onboardingTtsControllerRef.current = null;
+                setOnboardingTtsPlaying(false);
+            },
+        });
+    }, [onboardingTtsPlaying, orientationSupported, t, i18n.language]);
+
     const handleStartExperience = useCallback(async () => {
+        onboardingTtsControllerRef.current?.cancel();
+        onboardingTtsControllerRef.current = null;
+        setOnboardingTtsPlaying(false);
         if (orientationSupported) {
             await requestOrientationPermission();
         }
-        spatialSound.markOnboarded();
         setPhase('player');
         await play();
-    }, [orientationSupported, play, spatialSound]);
-
-    // Auto-play when we mount straight into the player phase (skipped
-    // onboarding because the user already saw it earlier this session).
-    // The orientation permission grant from the first onboarding persists
-    // for the page lifetime, so we don't need to re-request it here.
-    const skippedOnboardingRef = useRef(phase === 'player');
-    useEffect(() => {
-        if (!skippedOnboardingRef.current) return;
-        skippedOnboardingRef.current = false;
-        void play();
-    }, [play]);
+    }, [orientationSupported, play]);
 
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
@@ -282,7 +299,7 @@ const SpatialSoundOverlayInner: React.FC = () => {
     const chromeVisible = phase === 'player' && showControls && !settingsOpen;
 
     return (
-        <div className="ssp-overlay">
+        <div className={`ssp-overlay${phase === 'onboarding' ? ' ssp-overlay--onboarding' : ''}`}>
             {/* Top bar — close + settings. In onboarding always visible, in player phase
                 fades in/out with the rest of the chrome via the `--visible` modifier. */}
             <div
@@ -303,7 +320,7 @@ const SpatialSoundOverlayInner: React.FC = () => {
                 </div>
             </div>
 
-            {/* Header */}
+            {/* Header — visible during onboarding over the live stream; same block in player phase. */}
             <div className="ssp-header">
                 <span className="ssp-label">{t('spatialSound.label')}</span>
                 <h1 className="ssp-title">{t(entry.soundTitle) || t(entry.title)}</h1>
@@ -314,7 +331,7 @@ const SpatialSoundOverlayInner: React.FC = () => {
                 pointer events and are unaffected (a click only fires when no drag-
                 distance threshold was crossed — `dragMoved` guards that case). */}
             <div
-                className={`ssp-visualization${phase === 'player' ? ' ssp-visualization--draggable' : ''}`}
+                className={`ssp-visualization${phase === 'player' ? ' ssp-visualization--draggable' : ''}${phase === 'onboarding' ? ' ssp-visualization--onboarding' : ''}`}
                 onClick={handleVisualizationTap}
                 onPointerDown={handleVisDragDown}
                 onPointerMove={handleVisDragMove}
@@ -322,21 +339,60 @@ const SpatialSoundOverlayInner: React.FC = () => {
                 onPointerCancel={handleVisDragUp}
             >
                 {phase === 'onboarding' ? (
-                    <div className="ssp-onboarding-card">
-                        <h2 className="ssp-onboarding-title">{t('spatialSound.onboarding.title')}</h2>
-                        <Phone360Icon />
-                        <p className="ssp-onboarding-desc">
-                            {orientationSupported
-                                ? t('spatialSound.onboarding.description')
-                                : t('spatialSound.onboarding.descriptionDesktop')}
-                        </p>
-                        <button
-                            type="button"
-                            className="ssp-onboarding-btn"
-                            onClick={handleStartExperience}
-                        >
-                            {t('spatialSound.onboarding.startButton')}
-                        </button>
+                    <div className="ssp-onboarding-stage">
+                        {/* Light scrim only — Kit stream stays visible behind (no opaque plate). */}
+                        <div className="ssp-onboarding-bg-scrim" aria-hidden />
+                        <div className="ssp-onboarding-card">
+                            <div className="ssp-onboarding-title-row">
+                                <h2 className="ssp-onboarding-title">{t('spatialSound.onboarding.title')}</h2>
+                                <button
+                                    type="button"
+                                    className={`ssp-onboarding-read-btn${onboardingTtsPlaying ? ' ssp-onboarding-read-btn--playing' : ''}`}
+                                    onClick={handleOnboardingSpeakToggle}
+                                    aria-pressed={onboardingTtsPlaying}
+                                    aria-label={onboardingTtsPlaying ? 'Stop reading text' : 'Read text aloud'}
+                                    title={onboardingTtsPlaying ? 'Stop reading text' : 'Read text aloud'}
+                                >
+                                    <TtsSpeakerIcon className="ssp-onboarding-read-btn-icon" />
+                                </button>
+                            </div>
+                            <img
+                                className="ssp-onboarding-phone-icon"
+                                src={onboardingGestureIcon}
+                                alt=""
+                                width={91}
+                                height={141}
+                                draggable={false}
+                                aria-hidden
+                            />
+                            <p className="ssp-onboarding-desc">
+                                {orientationSupported
+                                    ? (
+                                        <>
+                                            {t('spatialSound.onboarding.descLine1')}
+                                            <br />
+                                            {t('spatialSound.onboarding.descLine2')}
+                                        </>
+                                    )
+                                    : (
+                                        <>
+                                            {t('spatialSound.onboarding.descDesktopLine1')}
+                                            <br />
+                                            {t('spatialSound.onboarding.descDesktopLine2')}
+                                        </>
+                                    )}
+                            </p>
+                            <button
+                                type="button"
+                                className="ssp-onboarding-btn"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    void handleStartExperience();
+                                }}
+                            >
+                                {t('spatialSound.onboarding.startButton')}
+                            </button>
+                        </div>
                     </div>
                 ) : (
                     <div className="ssp-rings">
@@ -434,7 +490,9 @@ const SpatialSoundOverlayInner: React.FC = () => {
 const SpatialSoundOverlay: React.FC = () => {
     const spatialSound = useSpatialSound();
     if (!spatialSound.isOpen || !spatialSound.entry) return null;
-    return <SpatialSoundOverlayInner />;
+    return (
+        <SpatialSoundOverlayInner key={spatialEntryRemountKey(spatialSound.entry)} />
+    );
 };
 
 export default SpatialSoundOverlay;

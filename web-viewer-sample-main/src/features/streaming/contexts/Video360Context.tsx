@@ -19,37 +19,29 @@ export interface Video360Entry {
 
 /**
  * 360° video overlay state — mirrors {@link SpatialSoundContextType}.
- * Kept as a separate context (not a single "immersiveMedia" namespace) so
- * the two overlays can be independently mounted, opened, and onboarded
- * without one piggybacking on the other's state.
+ * Onboarding is always shown first; playback starts after the user confirms.
  */
 export interface Video360ContextType {
     entry: Video360Entry | null;
     isOpen: boolean;
-    hasOnboarded: boolean;
     open: (entry: Video360Entry) => void;
     close: () => void;
-    markOnboarded: () => void;
 }
 
 const Video360Context = createContext<Video360ContextType | null>(null);
 
 export function Video360Provider({ children }: { children: React.ReactNode }) {
     const [entry, setEntry] = useState<Video360Entry | null>(null);
-    const [hasOnboarded, setHasOnboarded] = useState(false);
 
     const open = useCallback((next: Video360Entry) => setEntry(next), []);
     const close = useCallback(() => setEntry(null), []);
-    const markOnboarded = useCallback(() => setHasOnboarded(true), []);
 
     const value = useMemo<Video360ContextType>(() => ({
         entry,
         isOpen: entry !== null,
-        hasOnboarded,
         open,
         close,
-        markOnboarded,
-    }), [entry, hasOnboarded, open, close, markOnboarded]);
+    }), [entry, open, close]);
 
     return <Video360Context.Provider value={value}>{children}</Video360Context.Provider>;
 }

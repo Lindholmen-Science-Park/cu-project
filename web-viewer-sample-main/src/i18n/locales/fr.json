@@ -475,7 +475,7 @@
     }
   },
   "spatialSound": {
-    "label": "SON SPATIAL",
+    "label": "Son spatial",
     "settingsTitle": "Paramètres du son spatial",
     "listenButton": "Écouter le son spatial : {{title}}",
     "captions": "Sous-titres",
@@ -486,8 +486,12 @@
     "openSettings": "Ouvrir les paramètres audio",
     "onboarding": {
       "title": "Comment ça marche ?",
-      "description": "Vous pouvez faire pivoter et/ou cliquer-glisser sur votre écran (haut/bas et gauche/droite) pour profiter du spectacle en vue 360°.",
-      "descriptionDesktop": "Cliquez et faites glisser sur votre écran (haut/bas et gauche/droite) pour profiter du spectacle en vue 360°.",
+      "description": "Balayez vers la gauche et la droite pour découvrir l'environnement sonore depuis cet emplacement.",
+      "descriptionDesktop": "Cliquez et faites glisser pour découvrir l'environnement sonore depuis cet emplacement.",
+      "descLine1": "Balayez vers la gauche et la droite pour découvrir l'environnement sonore",
+      "descLine2": "depuis cet emplacement.",
+      "descDesktopLine1": "Cliquez et faites glisser pour découvrir l'environnement sonore",
+      "descDesktopLine2": "depuis cet emplacement.",
       "startButton": "Démarrer l'expérience maintenant"
     }
   },
