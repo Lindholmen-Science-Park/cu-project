@@ -88,6 +88,68 @@ const [phase, setPhase] = useState<'onboarding' | 'player'>(() =>
 
 Drag-to-look deltas and `useDeviceOrientation` call `player.setRotation(yawDeg, pitchDeg)`, which builds a 3×3 rotation matrix (`buildRotationMatrix3`) and forwards it to `FOARenderer.setRotationMatrix3`. The *same* deltas also go to Kit via `touchLookDelta`, so the in-viewport camera and the audio listener stay in lockstep without any extra Kit-side work.
 
+### Player teleport to the trigger Xform pose
+
+The moment the overlay enters its `player` phase (either after onboarding "Start" or on direct mount when already onboarded), the Kit player is **teleported** to the trigger Xform's authored pose — translate **and** body yaw — so the user watches the experience from the spot it was recorded at, regardless of where their avatar happened to be standing when they clicked the marker. When they close the overlay, the player's original pose (translate + body yaw + camera local yaw + camera local pitch) is restored verbatim.
+
+This means:
+
+- The ambisonic recording's "front" lines up with the world direction the marker points in (authoring convention: rotate `spatial_sound_NN` so its local **−Z** points where the recording's front-of-mic was). The listener's reference yaw 0 corresponds to that same direction.
+- The user can drag-to-look inside the overlay; that rotation is browser-side only (rotates the Omnitone listener, not the Kit camera) so closing the overlay snaps back to the *exact* original head orientation rather than wherever their drag had ended up.
+- On close, the round-trip is invisible — the player avatar lands back at the original location with the original camera direction.
+
+**Pipeline (overlay open)**:
+
+```
+SpatialSoundOverlay or SpatialSoundContext (skip-onboarding fast path)
+  → sendMessage('playerEnterXformView', { primPath })
+    → Kit IncomingMessageBridge → Events 2.0 'playerEnterXformView'
+      → CameraService.enter_xform_view(primPath)
+          read_authored_world_transform(stage, prim)
+              walks PropertyStack, skips session-layer opinions,
+              returns (translate_world, world_yaw_deg)
+          self._xform_view_saved_pose = _capture_player_pose()
+              snapshots translate + body yaw + camera local yaw/pitch
+          teleport_service.teleport_to_coordinates(tx, ty, tz, world_body_yaw_deg=yaw)
+          dispatch_to_events2('xformViewCameraReady', { primPath, ok: True })
+            → web `xformViewCameraChannel` → context resolves its prepare promise
+              → entry state flips → overlay mounts on top of new view
+```
+
+**Pipeline (overlay close)**:
+
+```
+SpatialSoundOverlay unmount cleanup
+  → sendMessage('playerExitXformView', {})
+    → CameraService.exit_xform_view()
+        _restore_player_pose(saved)
+            writes translate + body yaw on the player prim
+            writes camera local yaw + pitch on the camera prim
+            cct.teleport(...) syncs the physics capsule
+            dispatch_to_events2('younite.player.immediateViewAngles', { yaw, pitch })
+                resyncs PlayerInputController so the next swipe doesn't undo the restore
+        clears self._xform_view_saved_pose
+```
+
+**Why teleport instead of switching to a per-Xform camera?** An earlier iteration baked dedicated `UsdGeom.Camera` prims under `/World/_xform_view_cameras/` and switched the viewport between them via `switch_to_fixed_camera`. That looked elegant but every renderer/input system in Kit is wired to the active camera prim, so the swap caused a long tail of side-effects: black sky on the temp camera (atmospheric scattering didn't compose against it), broken drag-to-look (touch-look was bound to the player camera), spurious `fixedCameraStatus` events, and a visible flicker as Hydra rebound the camera transform. Teleport keeps the player camera bound throughout — sky, drag-look, FOV, fog, post-processing all keep working unmodified — and just moves it where the recording was made. Same flow as `teleport_to_spawn_point` and bird-eye → first-person directions.
+
+**Why read `read_authored_world_transform` instead of `ComputeLocalToWorldTransform`?** The `interactions_extension` icon-spin loop continually overwrites `xformOp:rotateXYZ` for iconGroup markers (headphones, goggles, ...) into the **session** layer so the visible model spins. Reading the composed transform would inherit whatever spin sample happened to be live the frame the click arrived, so the player would land at a slightly different yaw on every open. The helper walks `GetPropertyStack()` and picks the strongest non-session opinion — so the user always lands at the *authored* yaw, not whichever rotation the spin happened to be at.
+
+**Forward = local −Z** is the same convention `marker_service._show_direction_line` uses to draw the dev arrow over a marker — whatever direction an author sees the arrow point in the USD-edit visualizer is exactly where the player will face after the teleport.
+
+If the spatial sound's "front" feels rotated 180° (or another fixed offset) relative to the world after authoring, fix the **Xform** rotation in `spatial_sound_locations_layer.usda` rather than adding offsets in code — the convention is intentionally that what you see in the USD-edit direction arrow is what the player will face. (For batch-fixing many existing markers, the USD-edit Markers tab nudges 90° at a time.)
+
+### Gating the overlay on `xformViewCameraReady`
+
+The overlay only paints **after** Kit confirms the player is at the new pose. Without gating, the overlay can mount on top of the previous view because the WebRTC video stream lags the data-channel "open" message. The context's `open()` (skip-onboarding fast path) and the overlay's `handleStartExperience` (first-open Start tap) both:
+
+1. Dispatch `playerEnterXformView`,
+2. Subscribe to the `xformViewCameraReady` channel for an ack matching `primPath`,
+3. Resolve their pending promise on ack arrival (or after a 1.2 s safety timeout — better to show the overlay with a brief mismatch frame than to wedge the UI),
+4. Then mount the overlay / flip phase to `player`.
+
+Hot-swap (clicking another marker while an overlay is already open) is handled entirely by the context: a fresh `open()` cancels the previous prepare and dispatches a new enter for the next marker. CameraService keeps the *first* saved pose intact across re-enters, so the eventual exit always restores the truly-original location — never the previous marker.
+
 **Matrix convention — important.** `buildRotationMatrix3` produces the **world-to-listener** rotation in Three.js Y-up convention (`Ry(yaw) * Rx(pitch)`), and the 9 elements are flattened **column-major**. Omnitone reads `setRotationMatrix3` column-major (you can verify by reading `FOARenderer.setRotationMatrixFromCamera` in `node_modules/omnitone/build/omnitone.esm.js` — it inverts a Three.js camera matrix and feeds `.elements` straight in). If this gets switched to row-major flattening the matrix is silently transposed, which is the *inverse* rotation, and the soundfield rotation feels almost imperceptible (it cancels out the head deltas instead of compensating for them).
 
 If an axis feels inverted after swapping in a different AmbiX file, flip the corresponding sign in the drag handler (`SpatialSoundOverlay.handleVisDragMove`) — keep `buildRotationMatrix3` as the canonical world-to-listener rotation.
@@ -374,7 +436,11 @@ Flip the relevant `dx` / `dy` sign in `SpatialSoundOverlay.handleVisDragMove` (a
 | `kit-app-template-main/source/extensions/younite.sound_emitter_extension/**` | Loads JSON, resolves world position from matching Xforms, dispatches `soundEmittersStatus` |
 | `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../world_state_sync_service.py` | Folds `soundEmitters` into the `worldStateSync` snapshot |
 | `kit-app-template-main/source/extensions/younite.usd_viewer_player_core_extension/.../player_location_service.py` | Throttled `playerPose` dispatch, gated on emitter count |
-| `kit-app-template-main/source/extensions/younite.messaging_core_extension/.../extension.py` | Registers `soundEmittersStatus` + `playerPose` outbound |
+| `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../services/kit_services/camera_service.py` | `enter_xform_view()` / `exit_xform_view()` + `_capture_player_pose()` / `_restore_player_pose()` — teleports player to the marker pose for the overlay session and restores their original pose on close. Dispatches `xformViewCameraReady` ack on enter so the web side can gate overlay mount on the teleport completing. |
+| `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../services/core_services/usd_xform_helpers.py` | `read_authored_world_transform()` — returns `(translate_world, yaw_deg)` from the strongest **non-session** opinions in the property stack, so the iconGroup spin loop's session-layer rotation overrides don't corrupt the teleport target yaw. |
+| `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../services/core_services/feature_commands_service/service.py` | `_on_player_enter_xform_view` / `_on_player_exit_xform_view` — IncomingMessageBridge → CameraService wiring. |
+| `web-viewer-sample-main/src/features/streaming/overlays/xformViewCameraChannel.ts` | Pub/sub channel for the Kit→web `xformViewCameraReady` ack; subscribed by both contexts and by `SpatialSoundOverlay.handleStartExperience` to gate the overlay mount on the teleport landing. |
+| `kit-app-template-main/source/extensions/younite.messaging_core_extension/.../extension.py` | Registers `soundEmittersStatus` + `playerPose` + `xformViewCameraReady` outbound |
 | `kit-app-template-main/source/apps/younite.usd_viewer_streaming_base.kit` | Loads both `younite.interactions_extension` (spatial sound overlay trigger) and `younite.sound_emitter_extension` (ambient emitters) — both ship in production |
 
 Both spatial-audio systems are live in production:

@@ -34,6 +34,11 @@ class MessagingCoreExtension(omni.ext.IExt):
             "cameraViewSwitchResponse",
             "viewTransitionReady",
             "fixedCameraStatus",
+            # Ack from CameraService.enter_xform_view; spatial-sound +
+            # 360°-video overlays gate their mount on this so the
+            # overlay never paints before the WebRTC frame at the new
+            # pose lands.
+            "xformViewCameraReady",
             "physicsControlResponse",
             "movementSpeedChangeResponse",
             "cameraHeightChangeResponse",

@@ -1,4 +1,5 @@
 import type { EventStateSetters } from './types';
+import { notifyXformViewCameraReady } from '../../overlays/xformViewCameraChannel';
 
 export function handleCameraEvents(event: any, s: EventStateSetters): void {
     if (event.event_type === 'cameraDataVisualizationHeatmapStatus') {
@@ -27,6 +28,16 @@ export function handleCameraEvents(event: any, s: EventStateSetters): void {
     if (event.event_type === 'fixedCameraStatus') {
         const p = event.payload || {};
         s.setActiveFixedCamera(p.active === true && p.cameraId ? p.cameraId : null);
+        return;
+    }
+
+    if (event.event_type === 'xformViewCameraReady') {
+        // See xformViewCameraChannel.ts.
+        const p = event.payload || {};
+        notifyXformViewCameraReady({
+            primPath: String(p.primPath || ''),
+            ok: p.ok !== false,
+        });
         return;
     }
 

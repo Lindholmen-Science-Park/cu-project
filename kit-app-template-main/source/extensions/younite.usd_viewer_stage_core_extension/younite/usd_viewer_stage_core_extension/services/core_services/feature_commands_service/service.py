@@ -101,6 +101,8 @@ class FeatureCommandsService:
             )
             _observe("fixedCameraSwitchRequest", self._on_fixed_camera_switch)
             _observe("fixedCameraExitRequest", self._on_fixed_camera_exit)
+            _observe("playerEnterXformView", self._on_player_enter_xform_view)
+            _observe("playerExitXformView", self._on_player_exit_xform_view)
             _observe("resetStage", self._on_reset_stage)
             _observe("teleportToSpawnpoint", self._view_switcher.on_spawnpoint_teleport)
             _observe("chat.moveToSpawnpoint", self._view_switcher.on_spawnpoint_teleport)
@@ -310,6 +312,32 @@ class FeatureCommandsService:
             if not self._camera:
                 return
             self._camera.exit_fixed_camera()
+        except Exception:
+            pass
+
+    def _on_player_enter_xform_view(self, event):
+        """Forward to CameraService.enter_xform_view. Payload: ``primPath``."""
+        try:
+            if not self._camera:
+                return
+            from younite.messaging_core_extension.message_utils import (
+                normalize_event_payload,
+            )
+
+            payload = normalize_event_payload(getattr(event, "payload", None) or {})
+            prim_path = str(payload.get("primPath") or "").strip()
+            if not prim_path:
+                return
+            self._camera.enter_xform_view(prim_path)
+        except Exception:
+            pass
+
+    def _on_player_exit_xform_view(self, _event):
+        """Forward to CameraService.exit_xform_view."""
+        try:
+            if not self._camera:
+                return
+            self._camera.exit_xform_view()
         except Exception:
             pass
 

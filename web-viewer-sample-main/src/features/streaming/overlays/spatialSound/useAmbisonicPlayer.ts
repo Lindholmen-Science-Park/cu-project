@@ -116,6 +116,11 @@ export function useAmbisonicPlayer(): AmbisonicPlayerApi {
     const sourceRef = useRef<AudioBufferSourceNode | null>(null);
     const foaRef = useRef<FOARenderer | null>(null);
     const foaReadyRef = useRef(false);
+    // Set true on unmount. Every async path must check this after each
+    // await and bail before touching the audio graph, or an in-flight
+    // play() can leak an orphan AudioBufferSourceNode that keeps
+    // playing after the overlay is closed.
+    const destroyedRef = useRef(false);
     /**
      * Single GainNode sitting between the renderer/source and `ctx.destination`. Gives
      * us a clean, sample-accurate mute toggle that survives reload/seek/spatial-vs-stereo
@@ -244,6 +249,7 @@ export function useAmbisonicPlayer(): AmbisonicPlayerApi {
         setIsReady(false);
         const loadTask = (async () => {
             await ensureContext();
+            if (destroyedRef.current) return;
 
             // Captions and audio fetch are independent — kick the captions
             // request off in parallel so we don't pay its latency twice.
@@ -257,8 +263,13 @@ export function useAmbisonicPlayer(): AmbisonicPlayerApi {
                 await captionsTask;
                 return;
             }
+            if (destroyedRef.current) return;
             const arrayBuf = await response.arrayBuffer();
-            const audioBuf = await ctxRef.current!.decodeAudioData(arrayBuf);
+            if (destroyedRef.current) return;
+            const ctxForDecode = ctxRef.current;
+            if (!ctxForDecode) return;
+            const audioBuf = await ctxForDecode.decodeAudioData(arrayBuf);
+            if (destroyedRef.current) return;
 
             bufferRef.current = audioBuf;
             setDuration(audioBuf.duration);
@@ -275,11 +286,13 @@ export function useAmbisonicPlayer(): AmbisonicPlayerApi {
                     console.warn('[useAmbisonicPlayer] FOA init failed, falling back to stereo', err);
                     setIsSpatial(false);
                 }
+                if (destroyedRef.current) return;
             } else if (channels !== 1 && channels !== 2) {
                 console.warn(`[useAmbisonicPlayer] unexpected channel count ${channels}; playing as-is without spatialization`);
             }
 
             await captionsTask;
+            if (destroyedRef.current) return;
             setIsReady(true);
         })();
         loadPromiseRef.current = loadTask;
@@ -293,10 +306,12 @@ export function useAmbisonicPlayer(): AmbisonicPlayerApi {
         if (loadPromiseRef.current) {
             try { await loadPromiseRef.current; } catch { /* errors already logged in load */ }
         }
+        if (destroyedRef.current) return;
         const ctx = ctxRef.current;
         const buf = bufferRef.current;
         if (!ctx || !buf) return;
         await unlockSharedAudioContext();
+        if (destroyedRef.current) return;
 
         stopCurrentSource();
 
@@ -327,6 +342,11 @@ export function useAmbisonicPlayer(): AmbisonicPlayerApi {
             stopRafLoop();
         };
         src.start(0, offset);
+        // Tear down immediately if cleanup ran during the await above.
+        if (destroyedRef.current) {
+            try { src.onended = null; src.stop(); src.disconnect(); } catch { /* ignore */ }
+            return;
+        }
         sourceRef.current = src;
         startCtxTimeRef.current = ctx.currentTime;
         isPlayingRef.current = true;
@@ -406,7 +426,11 @@ export function useAmbisonicPlayer(): AmbisonicPlayerApi {
     }, []);
 
     useEffect(() => {
+        // Reset on (re-)mount for hot reload.
+        destroyedRef.current = false;
         return () => {
+            // Flip the kill switch first so in-flight awaits bail out.
+            destroyedRef.current = true;
             stopCurrentSource();
             stopRafLoop();
             const foa = foaRef.current;
@@ -421,6 +445,7 @@ export function useAmbisonicPlayer(): AmbisonicPlayerApi {
             foaRef.current = null;
             foaReadyRef.current = false;
             bufferRef.current = null;
+            loadPromiseRef.current = null;
         };
     }, [stopCurrentSource, stopRafLoop]);
 

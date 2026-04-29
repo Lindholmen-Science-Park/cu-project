@@ -1,12 +1,11 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { sendMessage } from '../messaging';
+import {
+    subscribeXformViewCameraReady,
+    type XformViewCameraReady,
+} from '../overlays/xformViewCameraChannel';
 
-/**
- * 360° video iconGroup payload — the video-side counterpart to
- * {@link SpatialSoundEntry}. `videoUrl` is filename-only (Kit-side ships
- * just the file from `nucleus/videos/`); the overlay resolves it through
- * the `@nucleus-videos` Vite alias. Optional sidecar WebVTT captions
- * follow the same prefix-naming convention as spatial sound.
- */
+/** 360° video iconGroup payload. Mirrors `SpatialSoundEntry`. */
 export interface Video360Entry {
     id: string;
     iconId: string;
@@ -17,12 +16,7 @@ export interface Video360Entry {
     primPath?: string;
 }
 
-/**
- * 360° video overlay state — mirrors {@link SpatialSoundContextType}.
- * Kept as a separate context (not a single "immersiveMedia" namespace) so
- * the two overlays can be independently mounted, opened, and onboarded
- * without one piggybacking on the other's state.
- */
+/** Mirrors `SpatialSoundContextType`. Kept separate so onboarding is per-feature. */
 export interface Video360ContextType {
     entry: Video360Entry | null;
     isOpen: boolean;
@@ -34,13 +28,74 @@ export interface Video360ContextType {
 
 const Video360Context = createContext<Video360ContextType | null>(null);
 
+/** See `SpatialSoundContext.CAMERA_READY_TIMEOUT_MS` for rationale. */
+const CAMERA_READY_TIMEOUT_MS = 1200;
+
 export function Video360Provider({ children }: { children: React.ReactNode }) {
     const [entry, setEntry] = useState<Video360Entry | null>(null);
     const [hasOnboarded, setHasOnboarded] = useState(false);
 
-    const open = useCallback((next: Video360Entry) => setEntry(next), []);
-    const close = useCallback(() => setEntry(null), []);
+    const pendingPrimPathRef = useRef<string | null>(null);
+    const cancelPendingRef = useRef<(() => void) | null>(null);
+
+    const cancelPending = useCallback(() => {
+        const hadPending = pendingPrimPathRef.current !== null;
+        if (cancelPendingRef.current) {
+            try { cancelPendingRef.current(); } catch { /* ignore */ }
+            cancelPendingRef.current = null;
+        }
+        pendingPrimPathRef.current = null;
+        if (hadPending) {
+            sendMessage('playerExitXformView', {});
+        }
+    }, []);
+
+    // See `SpatialSoundContext.open()` for the gating rationale.
+    const open = useCallback((next: Video360Entry) => {
+        if (!hasOnboarded || !next.primPath) {
+            cancelPending();
+            setEntry(next);
+            return;
+        }
+
+        cancelPending();
+        pendingPrimPathRef.current = next.primPath;
+        sendMessage('playerEnterXformView', { primPath: next.primPath });
+
+        let settled = false;
+        const finish = () => {
+            if (settled) return;
+            settled = true;
+            unsubscribe();
+            window.clearTimeout(timeoutId);
+            cancelPendingRef.current = null;
+            pendingPrimPathRef.current = null;
+            setEntry(next);
+        };
+
+        const unsubscribe = subscribeXformViewCameraReady((payload: XformViewCameraReady) => {
+            if (payload.primPath !== next.primPath) return;
+            finish();
+        });
+
+        const timeoutId = window.setTimeout(finish, CAMERA_READY_TIMEOUT_MS);
+
+        cancelPendingRef.current = () => {
+            unsubscribe();
+            window.clearTimeout(timeoutId);
+        };
+    }, [hasOnboarded, cancelPending]);
+
+    const close = useCallback(() => {
+        cancelPending();
+        setEntry(null);
+    }, [cancelPending]);
+
     const markOnboarded = useCallback(() => setHasOnboarded(true), []);
+
+    useEffect(() => {
+        return () => { cancelPending(); };
+    }, [cancelPending]);
 
     const value = useMemo<Video360ContextType>(() => ({
         entry,

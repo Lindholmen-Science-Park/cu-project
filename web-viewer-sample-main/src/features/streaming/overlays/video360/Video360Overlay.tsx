@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useVideo360, useVideoBookSettings } from '../../contexts';
 import { sendMessage } from '../../messaging';
+import { subscribeXformViewCameraReady } from '../xformViewCameraChannel';
 import {
     requestOrientationPermission,
     useDeviceOrientation,
@@ -22,12 +23,7 @@ import { useVideoSphere } from './useVideoSphere';
 import onboardingGestureIcon from './onboarding-gesture.svg';
 import './Video360Overlay.css';
 
-/**
- * Resolve a 360° video filename to a Vite-bundled URL via the
- * `@nucleus-videos` alias (configured in `vite.config.ts`). Filenames are
- * authored in `interactions.json` (`videoUrl`) without a path; absolute URLs
- * pass through untouched in case a future asset is hosted externally.
- */
+/** Resolves a filename to its Vite-bundled URL via `@nucleus-videos`. */
 const nucleusVideoModules: Record<string, string> = {};
 const rawNucleusVideos = import.meta.glob(
     '@nucleus-videos/*.{mp4,webm,mov,vtt}',
@@ -50,25 +46,13 @@ function formatTime(seconds: number): string {
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-/**
- * Drag sensitivity converting CSS pixels to camera degrees. Calibrated to
- * roughly match the Spatial Sound Overlay's listener rotation feel so users
- * who switch between the two experiences don't have to relearn the gesture.
- */
+/** Degrees per CSS pixel — calibrated to match SpatialSoundOverlay's feel. */
 const DRAG_SENSITIVITY = 0.15;
 
-/**
- * How long the brief "360° VIDEO / <title>" overlay lingers on top of the
- * playing sphere before fading out. The CSS opacity transition (~0.6s)
- * runs after this hold completes, so the user sees: hold → fade → gone.
- */
+/** Title overlay hold before fade. */
 const TITLE_OVERLAY_HOLD_MS = 3000;
 
-/**
- * How long the bottom controls + top bar stay visible after the last interaction
- * before fading out. Matches the videobook player so the two video experiences
- * share the same auto-hide rhythm.
- */
+/** Chrome auto-hide timeout — matches videobook + spatial sound. */
 const V360_CONTROLS_AUTO_HIDE_MS = 3000;
 
 type Phase = 'onboarding' | 'player';
@@ -83,9 +67,7 @@ const Video360OverlayInner: React.FC = () => {
     const resolvedSource = resolveVideoSource(entry.videoUrl);
     const resolvedCaptions = entry.captionsUrl ? resolveVideoSource(entry.captionsUrl) : undefined;
 
-    // Session-scoped player preferences shared with the videobook (same context, same
-    // values). The 360° overlay deliberately ignores `autoplayEnabled` because there
-    // are no chapters to flow continuously through.
+    // Session-scoped prefs shared with videobook. Ignores autoplay (no chapters).
     const {
         muted, setMuted,
         captionsOn, setCaptionsOn,
@@ -93,10 +75,7 @@ const Video360OverlayInner: React.FC = () => {
         playbackSpeedIndex,
     } = useVideoBookSettings();
 
-    // Skip onboarding on subsequent opens within the same provider lifetime
-    // (== one streaming session). Tracked on the Video360Context so other
-    // components could read it too, and so it survives the overlay's own
-    // mount/unmount cycle (close → reopen) without leaking across sessions.
+    // Skip onboarding on re-opens within the same session.
     const [phase, setPhase] = useState<Phase>(() => (video360.hasOnboarded ? 'player' : 'onboarding'));
     const [titleOverlayVisible, setTitleOverlayVisible] = useState(false);
     const [showControls, setShowControls] = useState(true);
@@ -113,44 +92,30 @@ const Video360OverlayInner: React.FC = () => {
         hasCaptions, activeCueText,
     } = sphere;
 
-    // Preload the video as soon as the entry is set so the sphere host can
-    // render the moment we hit the player phase. `isReady` flips to true
-    // once metadata is available — the JSX below uses it to gate the
-    // sphere div so the Three.js VideoTexture binds against a video that
-    // already has frames (see `useVideoSphere` header for why this matters).
+    // Preload so the sphere can mount the moment we hit player phase.
+    // `isReady` gates the sphere div so VideoTexture binds against a
+    // populated <video> (see useVideoSphere header).
     useEffect(() => {
         load(resolvedSource, resolvedCaptions).catch((err) => {
             console.warn('[Video360Overlay] load failed:', err);
         });
     }, [resolvedSource, resolvedCaptions, load]);
 
-    // Mount the Three.js scene the first frame the player phase is rendered.
     const sphereHostRef = useCallback((node: HTMLDivElement | null) => {
         sphereContainerRef.current = node;
         if (node) mount(node);
     }, [mount]);
 
-    // Mirror the session-scoped mute preference onto the hidden `<video>` element.
-    // Re-applied on `resolvedSource` change so reopens with a fresh element pick up
-    // the user's last choice without a flash of unmuted audio.
     useEffect(() => {
         setVideoMuted(muted);
     }, [muted, resolvedSource, setVideoMuted]);
 
-    // Same for playbackRate — captions are timed off `currentTime` so they automatically
-    // follow whatever rate the video plays at.
     useEffect(() => {
         const rate = PLAYBACK_SPEED_STEPS[playbackSpeedIndex]?.rate ?? 1;
         setPlaybackRate(rate);
     }, [playbackSpeedIndex, resolvedSource, setPlaybackRate]);
 
-    /**
-     * Show the bottom controls / top bar and (re)arm the auto-hide. Called from a
-     * single-tap on the sphere area and from the seek/pointer interactions. Same 3s
-     * timeout as the videobook player so the two surfaces feel identical. Auto-hide
-     * runs in both play and pause states — the user's intent is purely "did I want to
-     * see the chrome right now" and not "is the video moving".
-     */
+    /** Wake chrome + arm auto-hide. Runs in both play and pause states. */
     const resetControlsTimer = useCallback(() => {
         setShowControls(true);
         if (controlsTimerRef.current) window.clearTimeout(controlsTimerRef.current);
@@ -167,7 +132,7 @@ const Video360OverlayInner: React.FC = () => {
         onboardingTtsControllerRef.current?.cancel();
     }, []);
 
-    /** Sphere tap = "wake the chrome". Never affects play/pause — that's the play button. */
+    /** Sphere tap wakes the chrome. Play/pause is the play button. */
     const handleSphereTap = useCallback(() => {
         resetControlsTimer();
     }, [resetControlsTimer]);
@@ -188,8 +153,7 @@ const Video360OverlayInner: React.FC = () => {
         resetControlsTimer();
     }, [resetControlsTimer]);
 
-    // Device orientation drives the camera locally — Kit must not move while
-    // the overlay is open, hence `suppressKitDispatch: true`.
+    // Device orientation drives the sphere only, never Kit.
     const orientationSupported = isDeviceOrientationSupported();
     useDeviceOrientation(
         phase === 'player',
@@ -197,8 +161,6 @@ const Video360OverlayInner: React.FC = () => {
         { suppressKitDispatch: true },
     );
 
-    // Drag-to-look on the sphere canvas — positive dx pans the camera right,
-    // matching the spatial-sound listener convention.
     const dragActive = useRef(false);
     const lastPointer = useRef({ x: 0, y: 0 });
 
@@ -215,8 +177,7 @@ const Video360OverlayInner: React.FC = () => {
         const dy = e.clientY - lastPointer.current.y;
         lastPointer.current = { x: e.clientX, y: e.clientY };
         if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
-            // Negate dx so dragging right rotates the world left (matches the
-            // standard "grab the world and pull it" feel).
+            // Negate dx for "grab the world and pull it" feel.
             addRotation(-dx * DRAG_SENSITIVITY, dy * DRAG_SENSITIVITY);
         }
     }, [addRotation]);
@@ -225,9 +186,8 @@ const Video360OverlayInner: React.FC = () => {
         dragActive.current = false;
     }, []);
 
-    // Lock Kit-side movement & touch-look while the overlay is open. The
-    // Kit camera stays exactly where the user spawned it; the 360° sphere
-    // handles all rotation client-side.
+    // Lock Kit movement so a stray WASD step doesn't corrupt the saved
+    // pose restored on close. The sphere owns all rotation client-side.
     useEffect(() => {
         sendMessage('movementInputControl', { enabled: false });
         return () => { sendMessage('movementInputControl', { enabled: true }); };
@@ -276,17 +236,35 @@ const Video360OverlayInner: React.FC = () => {
             await requestOrientationPermission();
         }
         video360.markOnboarded();
-        setPhase('player');
-    }, [orientationSupported, video360]);
 
-    // Auto-play + show the brief title overlay once we have both `phase ===
-    // 'player'` AND the video is ready (metadata loaded). Gating on
-    // `isReady` covers the second-open case: when the overlay mounts
-    // straight into the player phase, we wait one extra render for `load`
-    // to resolve before constructing the Three.js scene, so the
-    // VideoTexture binds against a populated <video> and frames flow
-    // immediately. First open already had `load` complete during
-    // onboarding so this fires on the same render as the phase flip.
+        // Teleport + wait for ack before revealing player phase. (For
+        // 360° the sphere covers the viewport once mounted so a missed
+        // ack is benign; gating just keeps lifecycle parallel to spatial sound.)
+        if (entry.primPath) {
+            await new Promise<void>((resolve) => {
+                let settled = false;
+                const finish = () => {
+                    if (settled) return;
+                    settled = true;
+                    unsubscribe();
+                    window.clearTimeout(timeoutId);
+                    resolve();
+                };
+                const unsubscribe = subscribeXformViewCameraReady((payload) => {
+                    if (payload.primPath !== entry.primPath) return;
+                    finish();
+                });
+                const timeoutId = window.setTimeout(finish, 1200);
+                sendMessage('playerEnterXformView', { primPath: entry.primPath });
+            });
+        }
+
+        setPhase('player');
+    }, [orientationSupported, video360, entry.primPath]);
+
+    // Auto-play + show title once player phase + video are both ready.
+    // Gating on isReady covers second-open (waits for VideoTexture to
+    // bind against a populated <video>).
     useEffect(() => {
         if (phase !== 'player' || !isReady) return;
         setTitleOverlayVisible(true);
@@ -297,6 +275,15 @@ const Video360OverlayInner: React.FC = () => {
         );
         return () => window.clearTimeout(hideTimer);
     }, [phase, isReady, play]);
+
+    // Teleport ownership: enter via context.open() (skip-onboarding) or
+    // handleStartExperience (first-open). Exit on unmount. Mirrors
+    // SpatialSoundOverlay.
+    useEffect(() => {
+        return () => {
+            sendMessage('playerExitXformView', {});
+        };
+    }, []);
 
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
@@ -332,8 +319,7 @@ const Video360OverlayInner: React.FC = () => {
     const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
     const titleText = t(entry.videoTitle) || t(entry.title);
 
-    // While settings is open: hide the in-overlay top bar + bottom controls so the
-    // panel reads as a true modal layer (matches the videobook behavior).
+    // Hide chrome while settings is open so the panel reads as a true modal.
     const chromeVisible = phase === 'player' && showControls && !settingsOpen;
 
     return (
@@ -414,16 +400,7 @@ const Video360OverlayInner: React.FC = () => {
 
                 {phase === 'player' && (
                     <>
-                        {/* Sphere host is gated on `isReady` — see useVideoSphere
-                            header for why we mustn't construct the Three.js scene
-                            against an unloaded <video>. While not ready (typically
-                            <1 frame on warm reopen, longer on cold start) we show
-                            a lightweight loading state.
-
-                            `onClick` is the tap-to-toggle-chrome handler. Drag
-                            handlers stay on `onPointerDown/Move/Up` and are unaffected
-                            (a click only fires when no drag-distance threshold was
-                            crossed). */}
+                        {/* Sphere gated on isReady (see useVideoSphere header). */}
                         {isReady ? (
                             <div
                                 ref={sphereHostRef}
@@ -439,9 +416,7 @@ const Video360OverlayInner: React.FC = () => {
                                 <span className="v360-loading-spinner" aria-hidden="true" />
                             </div>
                         )}
-                        {/* Transient intro title — fades out after a few seconds.
-                            Always rendered while in player phase so the CSS opacity
-                            transition can fire when `titleOverlayVisible` flips. */}
+                        {/* Transient intro title — fades out after a few seconds. */}
                         <div
                             className={`v360-title-overlay${titleOverlayVisible ? '' : ' v360-title-overlay--hidden'}`}
                             aria-hidden={!titleOverlayVisible}
@@ -522,7 +497,7 @@ const Video360OverlayInner: React.FC = () => {
                 </div>
             )}
 
-            {/* Shared video settings panel — autoplay card hidden for 360° (no chapters). */}
+            {/* Autoplay card hidden — no chapters in 360°. */}
             {settingsOpen && (
                 <VideoBookSettingsPanel onClose={handleCloseSettings} showAutoplay={false} />
             )}

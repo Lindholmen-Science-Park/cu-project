@@ -1,4 +1,6 @@
-/* Spatial Sound Player — fullscreen audio overlay with sound wave visualization */
+/* Fullscreen audio overlay with sound wave visualization. Translucent
+   backdrop — no opaque veil needed since the context gates mount on
+   the teleport ack (see `xformViewCameraChannel.ts`). */
 .ssp-overlay {
     position: fixed;
     inset: 0;
@@ -15,10 +17,7 @@
     to   { opacity: 1; }
 }
 
-/* Top bar — fades in/out with the rest of the chrome via the `--visible` modifier.
-   Matches the videobook + 360° overlay so all three immersive surfaces share the
-   same auto-hide rhythm. Stays mounted (not unmounted) so the close + settings
-   buttons can re-appear instantly when the user taps. */
+/* Top bar — fades with chrome. Stays mounted so taps wake it instantly. */
 .ssp-top-bar {
     position: fixed;
     top: 0;
@@ -46,8 +45,7 @@
     pointer-events: auto;
 }
 
-/* While the top bar is faded out, its descendants must not intercept clicks
-   (the overlay tap should reach the visualization to wake the chrome). */
+/* When faded out, don't intercept the tap that wakes the chrome. */
 .ssp-top-bar:not(.ssp-top-bar--visible) .ssp-top-bar-right {
     pointer-events: none;
 }
@@ -57,9 +55,7 @@
     height: 48px;
 }
 
-/* Settings button now provided by `MediaSettingsButton` (`.mpc-btn--settings`).
-   Same 48×48 white circle / Dark-Purple sliders glyph used by the videobook +
-   360° overlays — defined once in `MediaPlayerControls.css`. */
+/* Settings button styling: see `MediaPlayerControls.css` (`.mpc-btn--settings`). */
 
 /* Header text area */
 .ssp-header {
@@ -93,8 +89,7 @@
     margin: 0;
 }
 
-/* Sound visualization area — padding-bottom reserves space for the fixed bottom controls
-   so flex centering places content midway between header and controls, not the viewport edge. */
+/* Visualization area — padding-bottom reserves space for fixed bottom controls. */
 .ssp-visualization {
     position: relative;
     display: flex;
@@ -175,8 +170,8 @@
     user-select: none;
 }
 
-/* Bottom controls — fade in/out with the chrome. `pointer-events` flips so the
-   visualization underneath can receive the wake-tap when the controls are hidden. */
+/* Bottom controls — fade with chrome. `pointer-events` flips so the wake-tap
+   reaches the visualization when controls are hidden. */
 .ssp-controls {
     position: fixed;
     bottom: 0;
@@ -278,8 +273,7 @@
     letter-spacing: 0.02em;
 }
 
-/* Transport buttons — play centered, mute pinned left, CC pinned right.
-   Same three-button layout the videobook + 360° overlay use. */
+/* Transport buttons — mute left, play center, CC right. */
 .ssp-transport {
     position: relative;
     display: flex;
@@ -289,9 +283,7 @@
     max-width: min(420px, var(--page-max-width-gutter, 100%));
 }
 
-/* Mute / Play / CC visual styling all comes from `MediaPlayerControls`
-   (`.mpc-btn--*`). Here we only pin mute on the left and CC on the right so the
-   centred play button reads optically centred. */
+/* Visual styling lives in `MediaPlayerControls.css` (`.mpc-btn--*`). */
 .ssp-transport .mpc-btn--mute {
     position: absolute;
     left: 0;
@@ -302,10 +294,8 @@
     right: 0;
 }
 
-/* Captions readout — sits below the rings, above the bottom controls.
-   Pointer-events disabled so the drag-to-look gesture on the visualization
-   passes straight through. `bottom` animates so captions can lift to clear
-   the chrome when the user wakes the controls (matches the videobook + 360°). */
+/* Captions readout — pointer-events off so drag-to-look passes through.
+   `bottom` animates to lift above chrome when controls wake. */
 .ssp-captions {
     position: absolute;
     left: 50%;
@@ -323,9 +313,7 @@
     transition: bottom 0.18s ease;
 }
 
-/* When the bottom controls are visible, lift captions above them so the seek
-   bar / time / transport row don't cover the cue. Tuned to roughly match the
-   chrome height (≈ 180px including safe-area padding on common mobile UAs). */
+/* Lift captions above visible bottom controls (~180px chrome height). */
 .ssp-captions--with-controls {
     bottom: 200px;
 }

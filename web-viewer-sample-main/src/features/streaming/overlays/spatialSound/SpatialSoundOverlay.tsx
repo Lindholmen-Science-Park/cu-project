@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSpatialSound, useVideoBookSettings } from '../../contexts';
 import { sendMessage } from '../../messaging';
+import { subscribeXformViewCameraReady } from '../xformViewCameraChannel';
 import { requestOrientationPermission, useDeviceOrientation, isDeviceOrientationSupported } from '../../hooks/useDeviceOrientation';
 import PanelCloseButton from '../../../cu/controls/PanelCloseButton';
 import {
@@ -56,10 +57,7 @@ const Phone360Icon: React.FC = () => (
     </svg>
 );
 
-/**
- * Auto-hide timeout for the spatial sound chrome — matches the videobook + 360
- * overlays so the three immersive-media surfaces all share the same fade rhythm.
- */
+/** Chrome auto-hide timeout — matches videobook + 360 overlays. */
 const SSP_CONTROLS_AUTO_HIDE_MS = 3000;
 
 const SpatialSoundOverlayInner: React.FC = () => {
@@ -71,20 +69,15 @@ const SpatialSoundOverlayInner: React.FC = () => {
     const resolvedSource = resolveSoundSource(entry.soundUrl);
     const resolvedCaptions = entry.captionsUrl ? resolveSoundSource(entry.captionsUrl) : undefined;
 
-    // Session-scoped player preferences — same context the videobook + 360 overlay use
-    // so toggling mute/captions/caption-size on one surface persists onto the others.
-    // `autoplayEnabled` and `playbackSpeedIndex` are intentionally ignored here: the
-    // spatial sound experience has no chapters and isn't designed for rate-changing.
+    // Session-scoped prefs shared with videobook + 360 (mute, captions, size).
+    // Ignores autoplay + speed (no chapters, no rate-changing here).
     const {
         muted, setMuted,
         captionsOn, setCaptionsOn,
         captionSizeIndex,
     } = useVideoBookSettings();
 
-    // Skip onboarding on subsequent opens within the same provider lifetime
-    // (== one streaming session). Tracked on the SpatialSoundContext so other
-    // components could read it too, and so it survives the overlay's own
-    // mount/unmount cycle (close → reopen) without leaking across sessions.
+    // Skip onboarding on re-opens within the same session.
     const [phase, setPhase] = useState<'onboarding' | 'player'>(() =>
         spatialSound.hasOnboarded ? 'player' : 'onboarding',
     );
@@ -103,27 +96,17 @@ const SpatialSoundOverlayInner: React.FC = () => {
     const listenerYawRef = useRef(0);
     const listenerPitchRef = useRef(0);
 
-    // Load the sound file (and optional captions) when the overlay opens / source changes.
     useEffect(() => {
         load(resolvedSource, resolvedCaptions).catch((err) => {
             console.warn('[SpatialSoundOverlay] load failed:', err);
         });
     }, [resolvedSource, resolvedCaptions, load]);
 
-    // Mirror the session-scoped mute preference onto the player's gain node. The
-    // player keeps the value in a ref so this effect is safe to fire before the audio
-    // context is ready; the gain node picks up the latest value on creation.
     useEffect(() => {
         setPlayerMuted(muted);
     }, [muted, resolvedSource, setPlayerMuted]);
 
-    /**
-     * Show the bottom controls / top bar and (re)arm the auto-hide. Called on a
-     * single-tap of the visualization area and on any seek/transport interaction.
-     * Same 3 s timeout as the videobook + 360° overlays — auto-hide runs in both
-     * play and pause states because the user's intent is purely "do I want to see
-     * the chrome right now" and not "is the audio moving".
-     */
+    /** Wake chrome + arm auto-hide. Runs in both play and pause states. */
     const resetControlsTimer = useCallback(() => {
         setShowControls(true);
         if (controlsTimerRef.current) window.clearTimeout(controlsTimerRef.current);
@@ -182,8 +165,9 @@ const SpatialSoundOverlayInner: React.FC = () => {
         lastPointer.current = { x: e.clientX, y: e.clientY };
         if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
             dragMoved.current = true;
-            sendMessage('touchLookDelta', { dx, dy });
-            // Match Kit's sign convention for the audio listener
+            // Listener rotation only — don't dispatch touchLookDelta to
+            // Kit, or the saved pose restored on close would race
+            // against background look deltas.
             updateListenerOrientation(-dx * KIT_SENSITIVITY, -(dy * KIT_SENSITIVITY));
         }
     }, [updateListenerOrientation]);
@@ -192,18 +176,13 @@ const SpatialSoundOverlayInner: React.FC = () => {
         dragActive.current = false;
     }, []);
 
-    /**
-     * Tap on the visualization (no drag happened) wakes the chrome — same gesture
-     * model as the videobook + 360 overlays. Drag gestures are detected via
-     * `dragMoved` and skip the wake so slow rotations don't keep flashing the UI.
-     */
+    /** Tap (not drag) wakes the chrome. */
     const handleVisualizationTap = useCallback(() => {
         if (phase !== 'player') return;
         if (dragMoved.current) return;
         resetControlsTimer();
     }, [phase, resetControlsTimer]);
 
-    // Movement is disabled while the overlay is open
     useEffect(() => {
         sendMessage('movementInputControl', { enabled: false });
         return () => { sendMessage('movementInputControl', { enabled: true }); };
@@ -228,20 +207,53 @@ const SpatialSoundOverlayInner: React.FC = () => {
             await requestOrientationPermission();
         }
         spatialSound.markOnboarded();
+
+        // Teleport + wait for ack before revealing the player phase.
+        // (Context's open() handles the skip-onboarding path; this
+        // covers the first-open Start tap which has to wait for the
+        // user's permission grant.)
+        if (entry.primPath) {
+            await new Promise<void>((resolve) => {
+                let settled = false;
+                const finish = () => {
+                    if (settled) return;
+                    settled = true;
+                    unsubscribe();
+                    window.clearTimeout(timeoutId);
+                    resolve();
+                };
+                const unsubscribe = subscribeXformViewCameraReady((payload) => {
+                    if (payload.primPath !== entry.primPath) return;
+                    finish();
+                });
+                const timeoutId = window.setTimeout(finish, 1200);
+                sendMessage('playerEnterXformView', { primPath: entry.primPath });
+            });
+        }
+
         setPhase('player');
         await play();
-    }, [orientationSupported, play, spatialSound]);
+    }, [orientationSupported, play, spatialSound, entry.primPath]);
 
-    // Auto-play when we mount straight into the player phase (skipped
-    // onboarding because the user already saw it earlier this session).
-    // The orientation permission grant from the first onboarding persists
-    // for the page lifetime, so we don't need to re-request it here.
+    // Auto-play on skip-onboarding mount. Orientation permission from
+    // the first onboarding persists for the page lifetime.
     const skippedOnboardingRef = useRef(phase === 'player');
     useEffect(() => {
         if (!skippedOnboardingRef.current) return;
         skippedOnboardingRef.current = false;
         void play();
     }, [play]);
+
+    // Teleport ownership: enter dispatched by context.open() (skip-
+    // onboarding) or handleStartExperience (first-open). Exit fires
+    // here on unmount. Hot-swap is handled by the context — Kit
+    // keeps the *first* saved pose so exit always restores the
+    // original location.
+    useEffect(() => {
+        return () => {
+            sendMessage('playerExitXformView', {});
+        };
+    }, []);
 
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
@@ -277,14 +289,12 @@ const SpatialSoundOverlayInner: React.FC = () => {
 
     const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
 
-    // While settings is open: hide the in-overlay top bar + bottom controls so the
-    // panel reads as a true modal layer (matches videobook + 360 behaviour).
+    // Hide chrome while settings is open so the panel reads as a true modal.
     const chromeVisible = phase === 'player' && showControls && !settingsOpen;
 
     return (
         <div className="ssp-overlay">
-            {/* Top bar — close + settings. In onboarding always visible, in player phase
-                fades in/out with the rest of the chrome via the `--visible` modifier. */}
+            {/* Top bar — always visible during onboarding, fades with chrome in player phase. */}
             <div
                 className={`ssp-top-bar${phase !== 'player' || chromeVisible ? ' ssp-top-bar--visible' : ''}`}
                 aria-hidden={phase === 'player' && !chromeVisible ? true : undefined}
@@ -309,10 +319,8 @@ const SpatialSoundOverlayInner: React.FC = () => {
                 <h1 className="ssp-title">{t(entry.soundTitle) || t(entry.title)}</h1>
             </div>
 
-            {/* Center area - onboarding card or player visualization. `onClick` is the
-                tap-to-toggle-chrome handler for the player phase; drag handlers stay on
-                pointer events and are unaffected (a click only fires when no drag-
-                distance threshold was crossed — `dragMoved` guards that case). */}
+            {/* Onboarding card or player visualization. Click toggles chrome (drag is
+                guarded by `dragMoved` so slow rotations don't keep flashing the UI). */}
             <div
                 className={`ssp-visualization${phase === 'player' ? ' ssp-visualization--draggable' : ''}`}
                 onClick={handleVisualizationTap}
@@ -362,7 +370,7 @@ const SpatialSoundOverlayInner: React.FC = () => {
                 )}
             </div>
 
-            {/* Bottom controls — hidden during onboarding, auto-fade in player phase. */}
+            {/* Bottom controls — player phase only, auto-fades. */}
             {phase === 'player' && <div
                 className={`ssp-controls${chromeVisible ? ' ssp-controls--visible' : ''}`}
                 onClick={(e) => e.stopPropagation()}
@@ -418,7 +426,7 @@ const SpatialSoundOverlayInner: React.FC = () => {
                 </div>
             </div>}
 
-            {/* Shared media settings panel — captions card only (no autoplay, no speed). */}
+            {/* Captions card only — no autoplay/speed. */}
             {settingsOpen && (
                 <VideoBookSettingsPanel
                     onClose={handleCloseSettings}
