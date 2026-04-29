@@ -373,7 +373,7 @@ class FeatureCommandsService:
             )
 
             payload = normalize_event_payload(getattr(event, "payload", None) or {})
-            height_cm = float(payload.get("height", 125))
+            height_cm = float(payload.get("height", 155))
 
             import omni.usd
             from pxr import Gf, UsdGeom

@@ -18,7 +18,8 @@ _DEFAULTS = {
     "cloudCoverage": 0.0,
     # weatherPreset is omitted until explicitly set — Kit startup applies
     # individual sky parameters, not a named preset.
-    "cameraHeight": 125,
+    # First-person camera Y (cm): 1.70 m character − 15 cm eye offset = 155 — matches web CU default.
+    "cameraHeight": 155,
     "movementSpeed": 1.0,
     "cameraViewType": "firstPerson",
     "fogEnabled": False,

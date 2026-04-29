@@ -78,6 +78,11 @@ class _ComposeContext:
     # Seat section letter for ``plan_route`` on shortcut outer legs.
     corridor_section: Optional[str] = None
     enable_shortcuts: bool = False
+    # When True, the shortcut router returns the cheapest **valid** hop
+    # regardless of direct walk length (prefer_shortcut semantics).
+    # Vertical filters still gate validity. Only meaningful when
+    # ``enable_shortcuts`` is also True.
+    prefer_shortcuts: bool = False
     apply_navmesh_validated_straighten: bool = True
     is_stale: Optional[Callable[[], bool]] = None
     debug_log: bool = False
@@ -216,6 +221,7 @@ class RouteComposer:
         enable_corridor_routing: bool = False,
         corridor_section: Optional[str] = None,
         enable_shortcuts: bool = False,
+        prefer_shortcuts: bool = False,
         apply_navmesh_validated_straighten: bool = True,
         is_stale: Optional[Callable[[], bool]] = None,
         debug_log: bool = False,
@@ -273,6 +279,7 @@ class RouteComposer:
                 else None
             ),
             enable_shortcuts=bool(enable_shortcuts),
+            prefer_shortcuts=bool(prefer_shortcuts),
             apply_navmesh_validated_straighten=bool(apply_navmesh_validated_straighten),
             is_stale=is_stale,
             debug_log=bool(debug_log),
@@ -310,13 +317,10 @@ class RouteComposer:
                 print(
                     "[shortcut_router] route accepted "
                     f"(legs={len(shortcut_route.legs)}, "
-                    f"cm={shortcut_route.distance_cm:.0f})"
+                    f"polyline_distance_cm={shortcut_route.distance_cm:.0f})"
                 )
                 return shortcut_route
-            else:
-                print(
-                    "[shortcut_router] no shortcut beats direct walk for this route"
-                )
+            # Failure path: find_best_plan already logged direct vs hop costs.
 
         if start_island and end_island:
             if start_island == end_island:
@@ -398,30 +402,47 @@ class RouteComposer:
             print("[shortcut_router] no groups loaded (check shortcuts.json + USD)")
             return None
 
-        # Floor-change detection: compare start.y / end.y against the Y
-        # values of shortcut nodes. Same-floor → skip the pre-pass to
-        # avoid NavMesh-query lag. Cross-floor → run with
-        # ``prefer_shortcut=True`` so the elevator wins even when a
-        # direct walk via stairs is slightly shorter.
-        prefer_shortcut = False
-        try:
-            ys: List[float] = []
-            for g in groups:
-                for n in g.nodes:
-                    ys.append(float(n.pos[1]))
-            if len(ys) >= 2:
-                ys_sorted = sorted(set(round(y, 1) for y in ys))
-                min_gap = min(
-                    (ys_sorted[i + 1] - ys_sorted[i] for i in range(len(ys_sorted) - 1)),
-                    default=0.0,
-                )
-                if min_gap > 0.0:
-                    dy = abs(float(start[1]) - float(end[1]))
-                    if dy < min_gap * 0.5:
-                        return None
-                    prefer_shortcut = True
-        except Exception:
-            pass
+        # Same-floor skip: if start and end are within half the smallest
+        # vertical spacing between authored elevator landings, treat the
+        # trip as same-tier and skip shortcut pre-pass (saves NavMesh
+        # queries).  Do **not** force elevators on larger |ΔY| — vertical
+        # difference alone does not mean "take a lift" (e.g. concourse →
+        # high section-A seat can be one continuous ramp/stair NavMesh walk
+        # while the nearest evaluated hop rides *down* then walks back up).
+        # Shortcut vs walk is decided only by Dijkstra cost vs direct
+        # ``_walk_len`` (see ``find_best_plan`` with ``prefer_shortcut=False``).
+        #
+        # Bypass this optimization when ``prefer_shortcuts`` is on — the
+        # user explicitly asked for "lift if valid", and a destination on
+        # the very next floor (|ΔY| < tier_cut) is exactly the case where
+        # the strict-shortest baseline would never let the lift win even
+        # though the user wants it. The vertical filters inside
+        # ``_skip_hop_exit_vertical_backtrack`` still reject same-floor
+        # / wrong-band hops, so we don't open the door to "ride down to
+        # basement to reach a same-tier seat".
+        if not ctx.prefer_shortcuts:
+            try:
+                ys: List[float] = []
+                for g in groups:
+                    for n in g.nodes:
+                        ys.append(float(n.pos[1]))
+                if len(ys) >= 2:
+                    ys_sorted = sorted(set(round(y, 1) for y in ys))
+                    min_gap = min(
+                        (ys_sorted[i + 1] - ys_sorted[i] for i in range(len(ys_sorted) - 1)),
+                        default=0.0,
+                    )
+                    if min_gap > 0.0:
+                        dy = abs(float(start[1]) - float(end[1]))
+                        # Never shortcut tiny vertical spans (nearby seats).  Half
+                        # the smallest lift landing gap alone can be too small when
+                        # floors are dense — also require |ΔY| ≥ 750 cm so concourse
+                        # → nearby section-A row does not enter the elevator pre-pass.
+                        tier_cut = max(float(min_gap) * 0.5, 750.0)
+                        if dy < tier_cut:
+                            return None
+            except Exception:
+                pass
 
         def _walk_len(a: Vec3, b: Vec3) -> Optional[float]:
             pts = self._navmesh_leg(a, b, ctx)
@@ -437,7 +458,9 @@ class RouteComposer:
 
         try:
             plan = router.find_best_plan(
-                start, end, _walk_len, prefer_shortcut=prefer_shortcut,
+                start, end, _walk_len,
+                prefer_shortcut=ctx.prefer_shortcuts,
+                corridor_section=ctx.corridor_section,
             )
         except Exception as exc:
             print(f"[route_composer] shortcut router failed: {exc}")

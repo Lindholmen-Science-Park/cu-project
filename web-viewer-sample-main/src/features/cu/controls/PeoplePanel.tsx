@@ -1,17 +1,10 @@
 import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-    CU_SLIDER_MIN_MINUTES,
-    CU_SLIDER_MAX_MINUTES,
-    CU_CAMERA_HEIGHT_STEPS,
-    formatTimeOfDayLabelHh,
-    nearestCameraHeightStepIndex,
-} from '../constants';
 import WeatherSeasonPicker from './WeatherSeasonPicker';
 import PanelCloseButton from './PanelCloseButton';
-import RangeTrackWithIcons from './RangeTrackWithIcons';
-import { SettingsIconAssets, SettingsSliderEndIcons } from './settings-icons/SettingsIcons';
-import { useControl, useEnvironment } from '../../streaming/contexts';
+import CuCameraHeightSlider from './CuCameraHeightSlider';
+import CuTimeOfDaySlider from './CuTimeOfDaySlider';
+import { useControl } from '../../streaming/contexts';
 import './PeoplePanel.css';
 
 /** Quick settings: optional Weather row (seasons row is always shown when not overview-only). */
@@ -27,7 +20,6 @@ interface PeoplePanelProps {
 }
 
 const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose, overviewTimeOnly = false }) => {
-    const { timeOfDayMinutes, applyTimeOfDay, cameraHeight, handleCameraHeightChange } = useEnvironment();
     const { peopleVisible, handlePeopleToggle } = useControl();
     const { t } = useTranslation();
 
@@ -39,13 +31,6 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose, overviewTimeOnly = f
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
     }, [onClose]);
-
-    const cameraHeightStepIndex = nearestCameraHeightStepIndex(cameraHeight);
-
-    const timeSliderMinutes =
-        timeOfDayMinutes === 0
-            ? CU_SLIDER_MAX_MINUTES
-            : Math.max(CU_SLIDER_MIN_MINUTES, Math.min(CU_SLIDER_MAX_MINUTES, timeOfDayMinutes));
 
     return (
         <div
@@ -74,44 +59,7 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose, overviewTimeOnly = f
                             role="group"
                             aria-labelledby="cu-time-of-day-label"
                         >
-                            <div className="cu-time-slider-row">
-                                <RangeTrackWithIcons
-                                    railClassName="cu-time-slider-rail"
-                                    startIconClassName="cu-time-slider-end-icon"
-                                    endIconClassName="cu-time-slider-end-icon"
-                                    trackWrapClassName="cu-time-slider-track-wrap cu-time-slider-track-wrap--230"
-                                    trackClassName="cu-time-slider-track-img"
-                                    trackSrc={SettingsIconAssets.track254}
-                                    startIcon={SettingsSliderEndIcons.quickTimeStart}
-                                    endIcon={SettingsSliderEndIcons.quickTimeEnd}
-                                >
-                                        <input
-                                            id="cu-time-of-day-slider"
-                                            type="range"
-                                            className="cu-time-slider"
-                                            min={CU_SLIDER_MIN_MINUTES}
-                                            max={CU_SLIDER_MAX_MINUTES}
-                                            step={60}
-                                            value={timeSliderMinutes}
-                                            onChange={(e) => {
-                                                const raw = Number(e.target.value);
-                                                applyTimeOfDay(raw >= CU_SLIDER_MAX_MINUTES ? 0 : raw);
-                                            }}
-                                            aria-label={t('people.timeOfDayAria')}
-                                            aria-valuemin={CU_SLIDER_MIN_MINUTES}
-                                            aria-valuemax={CU_SLIDER_MAX_MINUTES}
-                                            aria-valuenow={timeSliderMinutes}
-                                            aria-valuetext={formatTimeOfDayLabelHh(timeOfDayMinutes)}
-                                        />
-                                </RangeTrackWithIcons>
-                            </div>
-                            <div className="cu-time-slider-ticks" aria-hidden={true}>
-                                <span>{t('people.timeTick08')}</span>
-                                <span>{t('people.timeTick12')}</span>
-                                <span>{t('people.timeTick16')}</span>
-                                <span>{t('people.timeTick19')}</span>
-                                <span>{t('people.timeTick00')}</span>
-                            </div>
+                            <CuTimeOfDaySlider variant="quick" />
                         </div>
                     </div>
 
@@ -129,44 +77,7 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose, overviewTimeOnly = f
                                 role="group"
                                 aria-labelledby="cu-quick-camera-height-label"
                             >
-                                <div className="cu-time-slider-row">
-                                    <RangeTrackWithIcons
-                                        railClassName="cu-time-slider-rail"
-                                        startIconClassName="cu-time-slider-end-icon cu-time-slider-end-icon--camera-low"
-                                        endIconClassName="cu-time-slider-end-icon cu-time-slider-end-icon--camera-high"
-                                        trackWrapClassName="cu-time-slider-track-wrap cu-time-slider-track-wrap--230"
-                                        trackClassName="cu-time-slider-track-img"
-                                        trackSrc={SettingsIconAssets.track254}
-                                        startIcon={SettingsSliderEndIcons.cameraHeightStart}
-                                        endIcon={SettingsSliderEndIcons.cameraHeightEnd}
-                                    >
-                                            <input
-                                                id="cu-quick-camera-height-slider"
-                                                type="range"
-                                                className="cu-time-slider cu-time-slider--camera-height"
-                                                min={0}
-                                                max={CU_CAMERA_HEIGHT_STEPS.length - 1}
-                                                step={1}
-                                                value={cameraHeightStepIndex}
-                                                onChange={(e) => {
-                                                    const idx = Number(e.target.value);
-                                                    if (idx >= 0 && idx < CU_CAMERA_HEIGHT_STEPS.length) {
-                                                        handleCameraHeightChange(CU_CAMERA_HEIGHT_STEPS[idx].cameraHeight);
-                                                    }
-                                                }}
-                                                aria-label={t('settings.cameraHeight')}
-                                                aria-valuemin={0}
-                                                aria-valuemax={CU_CAMERA_HEIGHT_STEPS.length - 1}
-                                                aria-valuenow={cameraHeightStepIndex}
-                                                aria-valuetext={t(CU_CAMERA_HEIGHT_STEPS[cameraHeightStepIndex].labelKey)}
-                                            />
-                                    </RangeTrackWithIcons>
-                                </div>
-                                <div className="cu-time-slider-ticks" aria-hidden={true}>
-                                    {CU_CAMERA_HEIGHT_STEPS.map((step) => (
-                                        <span key={step.labelKey}>{t(step.labelKey)}</span>
-                                    ))}
-                                </div>
+                                <CuCameraHeightSlider variant="quick" />
                             </div>
                         </div>
                     )}

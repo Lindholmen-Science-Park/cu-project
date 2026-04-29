@@ -61,11 +61,23 @@ export function useNavmeshCore(streamReady: boolean) {
      * teleport + resume on the entrance vertex.
      *
      * Off by default so production CU behaviour is unchanged. The CU
-     * "Prefer Elevators" setting deliberately does NOT drive this flag
-     * yet — shortcuts are out-of-scope for the current production
-     * delivery; hooking up the CU UI is a future task.
+     * "Prefer Elevators" setting in PreferencesGrids does not yet
+     * dispatch to Kit — wiring is a future task; the dev toggle below
+     * (`preferShortcutsActive`) covers test coverage in dev builds.
      */
     const [shortcutsActive, setShortcutsActive] = useState(false);
+    /**
+     * "Prefer elevators" sub-toggle (dev-only). Mirrors the future CU
+     * preference. Effective only while `shortcutsActive` is also true.
+     *
+     * - Off (default): the composer picks the **strict shortest** of
+     *   walking and elevator routes.
+     * - On: the composer always picks the elevator route when a
+     *   **valid** hop exists (vertical filters in `ShortcutRouter`
+     *   reject basement-dip / wrong-way / same-band-dip rides), even
+     *   when walking would be shorter.
+     */
+    const [preferShortcutsActive, setPreferShortcutsActive] = useState(false);
     /** Dev: translucent OSM walk-graph overlay (`OsmRouteOverlayService`). */
     const [osmRouteOverlayVisible, setOsmRouteOverlayVisible] = useState(false);
     const [osmRouteOverlayRoadSnap, setOsmRouteOverlayRoadSnap] = useState(false);
@@ -209,6 +221,14 @@ export function useNavmeshCore(streamReady: boolean) {
         } catch {}
     }, [shortcutsActive]);
 
+    const handlePreferShortcutsToggle = useCallback(() => {
+        const next = !preferShortcutsActive;
+        setPreferShortcutsActive(next);
+        try {
+            sendMessage('shortcutsPreferToggle', { active: next });
+        } catch {}
+    }, [preferShortcutsActive]);
+
     const handlePoiTeleport = useCallback((primPath: string) => {
         if (!primPath) return;
         beginViewTransition({
@@ -253,6 +273,7 @@ export function useNavmeshCore(streamReady: boolean) {
         avoidCrowds, avoidNoise,
         pointClickCostsActive,
         shortcutsActive, setShortcutsActive,
+        preferShortcutsActive, setPreferShortcutsActive,
         osmRouteOverlayVisible,
         setOsmRouteOverlayVisible,
         osmRouteOverlayRoadSnap,
@@ -274,6 +295,7 @@ export function useNavmeshCore(streamReady: boolean) {
         handlePreferQuietAreas,
         handlePointClickCostsToggle,
         handleShortcutsToggle,
+        handlePreferShortcutsToggle,
         handlePoiTeleport,
         handleGeoTeleport,
     };

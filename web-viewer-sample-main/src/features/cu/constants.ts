@@ -17,6 +17,23 @@ export const DEFAULT_TIME_OF_DAY_MINUTES = 12 * 60;
 export const CU_SLIDER_MIN_MINUTES = 8 * 60;   // 08:00
 export const CU_SLIDER_MAX_MINUTES = 24 * 60;   // 00:00 (midnight)
 
+/** i18n keys for time-of-day tick labels under the slider (Quick vs Settings → 3D world). */
+export const CU_TIME_OF_DAY_TICK_KEYS_QUICK = [
+    'people.timeTick08',
+    'people.timeTick12',
+    'people.timeTick16',
+    'people.timeTick19',
+    'people.timeTick00',
+] as const;
+
+export const CU_TIME_OF_DAY_TICK_KEYS_WORLD3D = [
+    'settings.timeOfDay0800',
+    'settings.timeOfDay1200',
+    'settings.timeOfDay1600',
+    'settings.timeOfDay1900',
+    'settings.timeOfDay0000',
+] as const;
+
 /**
  * Five discrete character heights shown in Quick settings and 3D world settings.
  * Camera height = character height − 15 cm (eye offset); values are what we send to Kit (cm).

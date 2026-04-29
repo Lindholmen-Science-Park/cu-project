@@ -125,6 +125,13 @@ class RouteConfig:
     # exit_nav, poi_nav, quiet_zone_nav — opt in; player click/drag is
     # always direct walking).
     use_shortcuts: bool = False
+    # When True (and ``use_shortcuts`` is True) the shortcut router
+    # returns the cheapest **valid** hop regardless of direct walk
+    # length — vertical filters still gate validity so basement-dip /
+    # wrong-way hops are rejected. Wired from
+    # ``NavMeshRouteService._prefer_shortcuts`` which the dev "Prefer
+    # elevators" toggle sets. No effect when ``use_shortcuts`` is False.
+    prefer_shortcuts: bool = False
     # Seat letter for ``waypoint_router.plan_route`` when rebuilding
     # corridor chains (shortcut outer legs, post-elevator resume with
     # empty ``via_points``). POI / exit routes leave this unset.
@@ -553,6 +560,7 @@ class RouteInstance:
                 via_points=via_points,
                 enable_corridor_routing=bool(self._cfg.use_composer),
                 enable_shortcuts=bool(self._cfg.use_shortcuts),
+                prefer_shortcuts=bool(self._cfg.prefer_shortcuts),
                 corridor_section=getattr(self._cfg, "corridor_section", None),
                 speed_m_per_s=DEFAULT_WALK_SPEED_M_PER_S,
                 apply_navmesh_validated_straighten=apply_validated,
@@ -569,6 +577,7 @@ class RouteInstance:
                 via_points=via_points,
                 enable_corridor_routing=bool(self._cfg.use_composer),
                 enable_shortcuts=bool(self._cfg.use_shortcuts),
+                prefer_shortcuts=bool(self._cfg.prefer_shortcuts),
                 corridor_section=getattr(self._cfg, "corridor_section", None),
                 apply_navmesh_validated_straighten=apply_validated,
             )

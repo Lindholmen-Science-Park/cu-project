@@ -6,8 +6,6 @@ import settingsPersonWalkRight from '../../world3d-settings/person-walk-right.sv
 import settingsMoonStars from '../../world3d-settings/moon-stars.svg';
 import settingsSunHorizon from '../../world3d-settings/sun-horizon.svg';
 import settingsWheelchairAccessible from '../../world3d-settings/wheelchair-accessible.svg';
-import quickSunHorizon from '../../figma-export-icons/SunHorizon.svg';
-import quickMoonStars from '../../figma-export-icons/MoonStars.svg';
 
 export interface SettingsEndIconSpec {
     src: string;
@@ -24,14 +22,10 @@ export const SettingsIconAssets = {
     moonStars: settingsMoonStars,
     sunHorizon: settingsSunHorizon,
     wheelchairAccessible: settingsWheelchairAccessible,
-    quickSunHorizon,
-    quickMoonStars,
 } as const;
 
 /** Shared slider endpoint icon specs used across settings and quick-settings panels. */
 export const SettingsSliderEndIcons = {
-    quickTimeStart: { src: quickSunHorizon, width: 24, height: 24 },
-    quickTimeEnd: { src: quickMoonStars, width: 24, height: 24 },
     worldTimeStart: { src: settingsSunHorizon, width: 24, height: 24 },
     worldTimeEnd: { src: settingsMoonStars, width: 24, height: 24 },
     cameraHeightStart: { src: settingsPersonWalk, width: 25, height: 24 },
