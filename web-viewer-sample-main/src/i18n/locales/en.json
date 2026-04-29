@@ -384,11 +384,47 @@
       "subtitle": "Inside the main hall",
       "soundTitle": "Scandinavium foyer"
     },
+    "icon_spatial_sound_05": {
+      "greeting": "Listen at Espresso House",
+      "title": "Section R — Espresso House",
+      "subtitle": "Pre-show coffee bar (09:47)",
+      "soundTitle": "Section R — Espresso House"
+    },
     "icon_spatial_sound_06": {
       "greeting": "Listen from Section R",
       "title": "Section R during Sverigeponnyn",
       "subtitle": "From the seats during the show",
       "soundTitle": "Section R during Sverigeponnyn"
+    },
+    "icon_spatial_sound_07": {
+      "greeting": "Listen from Section R, row 1",
+      "title": "Section R — front row",
+      "subtitle": "Row 1, seat S (10:06)",
+      "soundTitle": "Section R — front row"
+    },
+    "icon_spatial_sound_08": {
+      "greeting": "Listen from Section R, row 26",
+      "title": "Section R — back row",
+      "subtitle": "Row 26 (10:16)",
+      "soundTitle": "Section R — back row"
+    },
+    "icon_spatial_sound_09": {
+      "greeting": "Listen from Section L",
+      "title": "Section L during ride-in",
+      "subtitle": "Riders entering the arena (10:28)",
+      "soundTitle": "Section L during ride-in"
+    },
+    "icon_spatial_sound_11": {
+      "greeting": "Listen in the quiet space",
+      "title": "Quiet space",
+      "subtitle": "A calm corner away from the show (11:47)",
+      "soundTitle": "Quiet space"
+    },
+    "icon_spatial_sound_12": {
+      "greeting": "Listen between shows",
+      "title": "Tractor cleaning",
+      "subtitle": "Section R between shows (11:57)",
+      "soundTitle": "Tractor cleaning"
     },
     "icon_video_360_1": {
       "greeting": "Watch the 360° entrance tour",

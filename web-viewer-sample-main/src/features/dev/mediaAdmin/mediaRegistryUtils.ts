@@ -275,7 +275,7 @@ export function videoFilenamesFromGlob(): string[] {
 }
 
 export function soundFilenamesFromGlob(): string[] {
-    const raw = import.meta.glob('@nucleus-sounds/*.{wav,mp3,ogg,flac}', {
+    const raw = import.meta.glob('@nucleus-sounds/**/*.{wav,mp3,ogg,flac}', {
         eager: true,
         import: 'default',
     }) as Record<string, string>;

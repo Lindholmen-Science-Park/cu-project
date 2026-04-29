@@ -553,12 +553,12 @@ class ConfigLoader:
                 print(f"[interactions] iconGroup '{pt.get('id')}': no Xforms match pattern '{pattern}'")
             return []
 
-        media_dir = icon_cfg.get("soundsDir") or icon_cfg.get("videosDir") or ""
+        media_dir = self._expand_env(icon_cfg.get("soundsDir") or icon_cfg.get("videosDir") or "")
         media_index = self._index_files_by_prefix(media_dir) if media_dir else {}
         # Sidecar captions live next to the media file with the same numeric
         # prefix and a `.vtt` extension. Optional — locations without a sidecar
         # still expand normally; the overlay leaves the CC button disabled.
-        captions_dir = icon_cfg.get("captionsDir") or media_dir
+        captions_dir = self._expand_env(icon_cfg.get("captionsDir") or "") or media_dir
         captions_index = (
             self._index_files_by_prefix(captions_dir, _CAPTION_EXTS)
             if captions_dir else {}
@@ -637,6 +637,49 @@ class ConfigLoader:
         except Exception:
             pass
         return None
+
+    # Hardcoded fallbacks for env-var-driven `iconConfig` paths. Used only when
+    # the variable is unset (typically a CI / fresh-clone setup that hasn't
+    # populated `.env` yet) — keeps the iconGroup expander working out of the box
+    # so spatial sound markers still bind to files instead of silently breaking.
+    _ENV_FALLBACKS = {
+        "NUCLEUS_SPATIAL_SOUNDS_FOLDER": "nucleus/sounds/spatial/",
+    }
+
+    @classmethod
+    def _expand_env(cls, raw: str) -> str:
+        """Expand ``${VAR}`` / ``$VAR`` tokens in *raw* against ``os.environ``.
+
+        Mirrors the convention used in `.env` (and `startstream.bat`'s set
+        chain). When a referenced variable is unset, falls back to
+        :attr:`_ENV_FALLBACKS` so the iconGroup expander still binds files
+        instead of returning the literal token. Returns the input unchanged
+        if it contains no ``$`` tokens — cheap fast path for hardcoded paths.
+        """
+        import os
+        import re
+
+        if not raw or "$" not in raw:
+            return raw
+        expanded = os.path.expandvars(raw)
+        # Anything still wrapped in `${…}` (or starting with `$`) means the
+        # env var is unset. Substitute hardcoded fallbacks where we have one
+        # and warn so a missing .env is visible in the log.
+        if "$" in expanded:
+            def _resolve(match):
+                name = match.group(1) or match.group(2)
+                fallback = cls._ENV_FALLBACKS.get(name, "")
+                if fallback:
+                    print(
+                        f"[interactions] env var ${{{name}}} unset — falling back to "
+                        f"hardcoded default '{fallback}'. Add {name} to repo-root .env "
+                        f"to silence this warning."
+                    )
+                else:
+                    print(f"[interactions] env var ${{{name}}} unset and no fallback registered")
+                return fallback
+            expanded = re.sub(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)", _resolve, expanded)
+        return expanded
 
     def _index_files_by_prefix(self, rel_dir: str, extensions: Optional[set] = None) -> dict:
         """List files in ``<data_root>/<rel_dir>`` as ``{numeric_prefix: filename}``.

@@ -96,7 +96,7 @@ If an axis feels inverted after swapping in a different AmbiX file, flip the cor
 
 Spatial sound triggers use the **iconGroup template pattern** — one entry in `interactions.json` fans out across every matching Xform, with the wav file resolved by leading number prefix in the prim name. To add a new spot:
 
-1. Drop the `.wav` (4 channels, 48 kHz recommended) into `kit-app-template-main/source/data/nucleus/sounds/`. The filename **must** start with `NN_` where `NN` is a unique numeric prefix (e.g. `04_press_room.wav`).
+1. Drop the `.wav` (4 channels, 48 kHz recommended) into `kit-app-template-main/source/data/nucleus/sounds/spatial/`. The filename **must** start with `NN_` where `NN` is a unique numeric prefix (e.g. `04_press_room.wav`). The folder is pulled from Nucleus by the existing `Sounds (CU)` sync rule (recursive, `/Projects/CU/Sounds/` → `nucleus/sounds/`); new files appear locally on the next `pullnucleus.bat` run.
 2. Add an empty `Xform` named `spatial_sound_NN` to `kit-app-template-main/source/data/scenes/sublayers/spatial_sound_locations_layer.usda` at the world position where the experience should trigger. The trailing number must match the wav prefix exactly (leading zeros preserved). This sublayer is the canonical home for spatial-sound trigger Xforms — do **not** leave them in `usd_edits.usda` (that's the dev edit-extension scratch layer).
 3. Add a per-location i18n block to all four locale files (`en.json`, `sv.json`, `fr.json`, `es.json`) under `interactions.icon_spatial_sound_NN` with `greeting`, `title`, `subtitle`, `soundTitle` strings. **`soundTitle` is the one displayed in the overlay header and inside the bubble's "Listen to spatial sound: …" label** (`title` is used as fallback). `greeting` and `subtitle` are kept on the synthesised entry for future variants but are not currently rendered for spatial-sound bubbles.
 4. **Optional** — drop a `NN_<name>.vtt` next to the wav (same `NN` prefix) to enable closed captions. See "Captions" below.
@@ -123,7 +123,7 @@ Spatial-sound experiences can ship with optional **WebVTT** captions (subtitles 
 **Authoring** — drop a sidecar VTT next to the `.wav`, with the same `NN_` numeric prefix:
 
 ```
-source/data/nucleus/sounds/
+source/data/nucleus/sounds/spatial/
   03_scandinavium_foyer.wav
   03_scandinavium_foyer.vtt   ← optional sidecar; same NN_ prefix
 ```
@@ -165,11 +165,19 @@ The single template entry in `interactions.json`:
     "iconImage": "headphones_avatar.svg",
     "mediaType": "spatialSound",
     "iconAsset": "interaction_icons/headphones.usd",
-    "soundsDir": "nucleus/sounds/",
+    "soundsDir": "${NUCLEUS_SPATIAL_SOUNDS_FOLDER}",
     "i18nKeyPattern": "interactions.{id}"
   }
 }
 ```
+
+**Where the audio path is configured:**
+
+- **Single source of truth — `.env`** — `NUCLEUS_SPATIAL_SOUNDS_FOLDER` (default `nucleus/sounds/spatial/`) is the one variable to edit when files move. `interactions.json` references it via `${NUCLEUS_SPATIAL_SOUNDS_FOLDER}` inside `iconConfig.soundsDir`; `_expand_env()` in `config_loader.py` substitutes `os.environ` at scan time. If the var is unset (e.g. fresh clone with no `.env`), the loader falls back to a hardcoded default registered in `_ENV_FALLBACKS` and prints a warning. Both `startstream.bat` and `startstream_prod.bat` forward the variable to the Kit child process via their `set X=%X%` chain — adding new env-var-driven `iconConfig` paths means appending one more `set` to both launchers and registering a fallback in `_ENV_FALLBACKS`.
+- **Web side — no matching var needed** — the Vite alias `@nucleus-sounds` in `web-viewer-sample-main/vite.config.ts` points at the audio root (`nucleus/sounds/`). The three globs that consume it (`SpatialSoundOverlay.tsx`, `ambientSoundEngine.ts`, `mediaRegistryUtils.ts`) all use the **recursive** pattern `@nucleus-sounds/**/*.{ext,…}` and look files up by basename. So any subfolder layout works (`spatial/`, `ambient/`, `ui/`, …) as long as filenames stay unique across subfolders. Moving the spatial folder doesn't require a Vite restart or alias change.
+- **Nucleus pull** — the `Sounds (CU)` rule in `kit-app-template-main/nucleus_sync.json` (recursive) syncs `/Projects/CU/Sounds/` → `nucleus/sounds/`. Adding a new subfolder on the Nucleus server is picked up automatically on the next `pullnucleus.bat` run.
+
+So the **only edit needed when files move under `nucleus/sounds/`** is the `.env` variable. The web side discovers everything under the alias root automatically; the cross-reference comments in `.env`, `interactions.json` and the launcher scripts make the contract visible to future maintainers.
 
 Expansion is handled by `_expand_icon_group_entry()` in `younite.interactions_extension`:
 - `primNamePattern` — fnmatch glob applied to leaf prim names under `/World` (recursive). Warns if no matches are found, but only after the stage has children — silent during the early pre-open load pass.

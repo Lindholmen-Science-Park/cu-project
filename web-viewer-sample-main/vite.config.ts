@@ -31,6 +31,12 @@ export default defineConfig({
             '@kit-map-markers': resolve(__dirname, '../kit-app-template-main/source/data/map_markers'),
             '@kit-videos': resolve(__dirname, '../kit-app-template-main/source/data/Assets/Videos'),
             '@nucleus-videos': resolve(__dirname, '../kit-app-template-main/source/data/nucleus/videos'),
+            // Audio root — globbed RECURSIVELY by SpatialSoundOverlay,
+            // ambientSoundEngine and mediaRegistryUtils via `@nucleus-sounds/**`.
+            // Filenames are looked up by basename, so subfolder layout
+            // (spatial/, ambient/, ui/, …) is purely organisational and must
+            // stay unique across subfolders. Mirror the Kit indexer with
+            // `iconConfig.soundsDir` in `kit-app-template-main/source/data/interactions.json`.
             '@nucleus-sounds': resolve(__dirname, '../kit-app-template-main/source/data/nucleus/sounds'),
         },
     },
