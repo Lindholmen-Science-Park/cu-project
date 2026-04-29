@@ -3,7 +3,12 @@ import omni.ext
 from .inputs import PlayerInputController
 from .inputs.mobile import WebInputWiring, WebJoystickInput
 from .inputs.point_click import NavigationOrchestratorService, PointClickAutoMover, TouchLookHandler
-from .movement_modes import BirdEyeFramer, BirdEyeZoomService, ManualMovementRouter
+from .movement_modes import (
+    BirdEyeFramer,
+    BirdEyeYawService,
+    BirdEyeZoomService,
+    ManualMovementRouter,
+)
 from .player_core import JumpController, PhysxBootstrap, MovementSpeedTuner
 from .runtime.update_loop import PlayerUpdateLoop
 from .services import PlayerLocationService
@@ -100,6 +105,7 @@ class PlayerCoreExtension(omni.ext.IExt):
 
         self._bird_eye_framer = BirdEyeFramer(self)
         self._bird_eye_zoom = BirdEyeZoomService(self)
+        self._bird_eye_yaw = BirdEyeYawService(self)
         self._bird_eye_frame_subs = []
         try:
             import carb
@@ -111,6 +117,7 @@ class PlayerCoreExtension(omni.ext.IExt):
                 "birdEyeFrameTarget",
                 "birdEyeFrameRestore",
                 "birdEyeZoomLevel",
+                "birdEyeYawDelta",
                 "birdEyePanFocusWorld",
             ):
                 try:
@@ -140,6 +147,15 @@ class PlayerCoreExtension(omni.ext.IExt):
                     self._bird_eye_zoom.set_zoom_level(float(level))
                 except Exception as e:
                     print(f"[player_core] birdEyeZoomLevel handler failed: {e}")
+
+            def _on_yaw_delta(evt):
+                try:
+                    from younite.messaging_core_extension.message_utils import normalize_event_payload
+                    pl = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    delta = pl.get("deltaDeg", pl.get("delta", pl.get("dyawDeg", 0.0)))
+                    self._bird_eye_yaw.apply_delta(float(delta))
+                except Exception as e:
+                    print(f"[player_core] birdEyeYawDelta handler failed: {e}")
 
             def _on_bird_eye_pan_focus_world(evt):
                 try:
@@ -182,6 +198,14 @@ class PlayerCoreExtension(omni.ext.IExt):
                     observer_name="younite.usd_viewer_player_core_extension/birdEyeZoomLevel",
                     event_name="birdEyeZoomLevel",
                     on_event=_on_zoom_level,
+                    order=0,
+                )
+            )
+            self._bird_eye_frame_subs.append(
+                _ed.observe_event(
+                    observer_name="younite.usd_viewer_player_core_extension/birdEyeYawDelta",
+                    event_name="birdEyeYawDelta",
+                    on_event=_on_yaw_delta,
                     order=0,
                 )
             )

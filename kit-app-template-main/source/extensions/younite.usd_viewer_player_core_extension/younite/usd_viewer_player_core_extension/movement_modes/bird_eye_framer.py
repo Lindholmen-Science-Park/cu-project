@@ -102,7 +102,12 @@ class BirdEyeFramer:
             rot_op = cam_xf.GetRotateXYZOp()
             if not rot_op:
                 rot_op = cam_xf.AddRotateXYZOp()
-            rot_op.Set(Gf.Vec3d(float(pitch_deg), 0.0, 0.0))
+            # Preserve Y/Z so we don't clobber any active bird-eye yaw
+            # written by ``BirdEyeYawService`` (which owns the Z component).
+            cur = rot_op.Get()
+            y = float(cur[1]) if cur is not None else 0.0
+            z = float(cur[2]) if cur is not None else 0.0
+            rot_op.Set(Gf.Vec3d(float(pitch_deg), y, z))
             return True
         except Exception:
             return False
