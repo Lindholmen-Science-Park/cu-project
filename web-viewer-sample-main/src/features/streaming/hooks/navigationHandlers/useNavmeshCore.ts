@@ -180,6 +180,12 @@ export function useNavmeshCore(streamReady: boolean) {
     // (`navmesh-dual-mode.mdc`). No baking gate needed — concurrent orchestrator
     // rebakes (incidents / area providers) refresh both cached handles in
     // place so the user's mode preference stays valid throughout.
+    //
+    // Single source of truth for the toggle UI (CU "Exploring mode" radio in
+    // `World3dSettings` + dev sidebar) is `navmeshMode` here. Kit owns the
+    // persisted runtime state and rehydrates React via the `worldStateSync`
+    // snapshot on connect/reconnect (see `world-state-sync.mdc`), so no
+    // browser-side persistence is needed.
     const handleNavmeshModeChange = useCallback((mode: 'wheelchair' | 'walking') => {
         setNavmeshMode(mode);
         try { sendMessage('navmeshModeSet', { mode }); } catch {}
