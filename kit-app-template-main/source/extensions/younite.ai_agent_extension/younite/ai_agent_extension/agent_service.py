@@ -149,10 +149,14 @@ class AgentService:
                 self._sessions.set_session(avatar_id, response.session_id)
                 session_id = response.session_id
 
-            payload = response.to_event_payload(avatar_id, session_id)
+            payload = response.to_event_payload(avatar_id, session_id, language=language)
             self._emit("ai.agent.response", payload)
 
         except APIError as exc:
+            # NOTE: APIError messages in api_client.py are hardcoded English,
+            # so we deliberately do NOT echo `language` here — letting the
+            # frontend fall back to its own UI-localized error string (or use
+            # the UI language for the spoken voice).
             self._emit("ai.agent.error", {
                 "avatarId": avatar_id,
                 "sessionId": session_id,

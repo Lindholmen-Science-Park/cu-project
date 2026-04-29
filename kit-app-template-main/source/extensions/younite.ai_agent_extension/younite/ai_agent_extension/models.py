@@ -110,14 +110,27 @@ class AgentResponse:
     def from_json(cls, raw: str) -> "AgentResponse":
         return cls.from_dict(json.loads(raw))
 
-    def to_event_payload(self, avatar_id: str, session_id: str) -> Dict[str, Any]:
-        """Build the payload dict for an ai.agent.response event."""
+    def to_event_payload(
+        self,
+        avatar_id: str,
+        session_id: str,
+        language: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Build the payload dict for an ai.agent.response event.
+
+        ``language`` is the language code (``"en"`` / ``"sv"``) we asked the
+        API to reply in. The frontend uses it to drive the TTS voice on the
+        per-message "Listen" button (e.g. so a Swedish reply is spoken with
+        the Swedish voice rather than the UI's current locale's voice).
+        """
         payload: Dict[str, Any] = {
             "avatarId": avatar_id,
             "sessionId": session_id,
             "text": self.response_text,
             "results": [r.to_dict() for r in self.results],
         }
+        if language:
+            payload["language"] = language
         if self.meta:
             payload["meta"] = self.meta.to_dict()
         return payload
