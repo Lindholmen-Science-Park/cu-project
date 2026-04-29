@@ -918,6 +918,20 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     except Exception:
                         pass
 
+                    # Variant flip rewrites baseline protoIndices on the
+                    # SeatInstancer — re-flush any active session-layer
+                    # overrides (highlight + fold-state) against the new
+                    # baseline, then re-derive Down-state from the
+                    # current crowd density.
+                    try:
+                        from .services.kit_services import (
+                            seat_proto_override, seat_fold_state)
+                        seat_proto_override.reapply()
+                        seat_fold_state.refresh()
+                    except Exception as _e:
+                        print(f"[navmesh_route] Re-flush after seating "
+                              f"variant flip failed: {_e}")
+
                     from younite.messaging_core_extension.message_utils import dispatch_to_events2
                     dispatch_to_events2("seatLayoutChanged", {
                         "variant": variant_name,
@@ -929,16 +943,28 @@ class NavMeshRouteExtension(omni.ext.IExt):
 
             _observe("seatLayoutChange", _on_seat_layout_change)
 
-            # ── Seated-crowd density variant change → re-apply per-seat
-            #    character hide so a target highlighted seat stays visible
-            #    after the user (or CU "Display crowd" toggle) flips
-            #    `crowd_density` while a seat route is active.
+            # ── Seated-crowd density variant change → (a) re-apply the
+            #    per-seat character hide so a highlighted nav-target seat
+            #    stays visible after the user (or CU "Display crowd"
+            #    toggle) flips `crowd_density` while a seat route is
+            #    active, and (b) recompute the seat fold-state so
+            #    occupied seats render Down and empty seats Up. Both run
+            #    on the same event because they read the same baseline
+            #    (the crowd's `invisibleIds` for the new density). The
+            #    fold-state pass is a silent no-op when the seated-crowd
+            #    payload has not loaded yet (early startup) — the next
+            #    density change retries.
             def _on_seated_crowd_layout_changed(evt):
                 try:
                     from .services.kit_services import seated_crowd_highlight
                     seated_crowd_highlight.on_variant_changed()
                 except Exception as e:
                     print(f"[navmesh_route] seated crowd variant reapply failed: {e}")
+                try:
+                    from .services.kit_services import seat_fold_state
+                    seat_fold_state.refresh()
+                except Exception as e:
+                    print(f"[navmesh_route] seat fold-state refresh failed: {e}")
 
             _observe("seatedCrowdLayoutChanged", _on_seated_crowd_layout_changed)
 

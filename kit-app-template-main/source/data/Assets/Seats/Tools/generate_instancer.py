@@ -1,14 +1,24 @@
 """Generate a PointInstancer USD from extracted_seats_with_rows.json.
 
-Uses the enriched DXF-based seat data (with row heights from the 3D model)
-instead of the old chairs_data.json.  Key differences from generate_instancer.py:
+Source asset: ``Scan-Arenaseats.usdc`` — provides four prototype meshes
+sharing identical pivots:
 
-  * Source: extracted_seats_with_rows.json  (raw CAD x,y,z; tier pivot in instancer)
-  * seatId primvar: full IDs like "A-4-15" (not numeric "00")
-  * Rotation is explicit → no mirrored prototypes needed (2 protos: chair + highlight)
-  * Wheelchair seats: separate invisible Xforms (position markers, no mesh)
-  * Coordinate system: mm (metersPerUnit=0.001); prototype mesh scaled ×10 (cm→mm)
-  * Auto-generates availability files for half/third capacity variants
+  * ``SeatScandOrange_Up_001``   — orange (upper tier), folded UP   (empty)
+  * ``SeatScandOrange_Down_001`` — orange (upper tier), folded DOWN (occupied / nav target)
+  * ``SeatScandWhite_Up_001``    — white  (lower tier), folded UP   (empty)
+  * ``SeatScandWhite_Down_001``  — white  (lower tier), folded DOWN (occupied / nav target)
+
+Prototype index layout written to ``seats_instanced.usda``:
+
+  * 0 = ChairOrangeUp     (default for upper-tier seats)
+  * 1 = ChairWhiteUp      (default for lower-tier seats)
+  * 2 = ChairOrangeDown   (runtime: occupied upper / nav target)
+  * 3 = ChairWhiteDown    (runtime: occupied lower / nav target)
+  * 4 = ChairHighlight    (runtime: green-glow nav target — Down geometry)
+
+Default ``protoIndices`` only ever contain Up indices (0 / 1). Down + Highlight
+are session-layer overlays driven at runtime by ``seat_fold_state`` and
+``seat_highlight`` (both routing through ``seat_proto_override``).
 
 Usage:
     python generate_instancer.py            # outputs .usda (text)
@@ -28,7 +38,7 @@ from seat_pivot_offset import visual_seat_xy_mm
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 SEATS_DIR = os.path.normpath(os.path.join(SCRIPT_DIR, ".."))
 DATA_DIR = os.path.join(SEATS_DIR, "Data")
-SOURCE_USD = os.path.join(SEATS_DIR, "SM_Skandi-Seats.usd")
+SOURCE_USD = os.path.join(SEATS_DIR, "Scan-Arenaseats.usdc")
 SEATS_JSON = os.path.join(DATA_DIR, "extracted_seats_with_rows.json")
 CONFIG_DIR = os.path.normpath(os.path.join(
     SCRIPT_DIR, "..", "..", "..", "..", "extensions",
@@ -37,17 +47,74 @@ CONFIG_DIR = os.path.normpath(os.path.join(
 PROTO_SCALE = 10.0
 ROTATION_OFFSET = 180.0
 
-# Proto indices:  0 = orange/red (upper),  1 = white (lower),  2 = highlight
 LOWER_TIERS = {"lower", "lower2", "extra_lower", "parkett"}
 
+# Source asset paths under /World/ArenaSeatV2/<Xform>/<Mesh>
+ARENA_SEAT_ROOT = "/World/ArenaSeatV2"
+SOURCE_PROTOTYPES = [
+    # (proto_name, source_xform, default_material_for_seat)
+    ("ChairOrangeUp",   "SeatScandOrange_Up_001",   "VIS_Orangeplastic"),
+    ("ChairWhiteUp",    "SeatScandWhite_Up_001",    "VIS_Whiteplastic"),
+    ("ChairOrangeDown", "SeatScandOrange_Down_001", "VIS_Orangeplastic"),
+    ("ChairWhiteDown",  "SeatScandWhite_Down_001",  "VIS_Whiteplastic"),
+]
+HIGHLIGHT_SOURCE_XFORM = "SeatScandOrange_Down_001"  # Down geometry, recoloured
 
-# ── Prototype & material extraction (same as generate_instancer.py) ───────
+# Prototype indices (must stay in sync with seat_proto_override / seat_highlight)
+PROTO_ORANGE_UP = 0
+PROTO_WHITE_UP = 1
+PROTO_ORANGE_DOWN = 2
+PROTO_WHITE_DOWN = 3
+PROTO_HIGHLIGHT = 4
 
-def extract_prototype_data(stage):
-    chair0 = stage.GetPrimAtPath(
-        "/World/Stol_Scandinavium/Stol_Scandinavium_00")
+# Material colours read from Scan-Arenaseats.usdc UsdPreviewSurface inputs.
+# Authored as OmniPBR MDL so they composite identically to the rest of the
+# scene (and side-step the "Unable to find SdrShaderNode" failure mode that
+# absolute-path MDL refs cause — see seated-crowd.mdc).
+SOURCE_MATERIAL_COLORS = {
+    "VIS_Orangeplastic": Gf.Vec3f(0.44956774, 0.20138972, 0.111420244),
+    "VIS_Whiteplastic":  Gf.Vec3f(0.2651297,  0.26512703, 0.26512703),
+    "VIS_Svartgeneric":  Gf.Vec3f(0.011527244, 0.0115273595, 0.011527244),
+}
+SOURCE_MATERIAL_ROUGHNESS = {
+    "VIS_Orangeplastic": 0.28,
+    "VIS_Whiteplastic":  0.30,
+    "VIS_Svartgeneric":  0.29,
+}
+
+
+# ── Prototype geometry extraction ─────────────────────────────────────────
+
+def extract_arena_prototype(stage, source_xform_name):
+    """Read a single prototype mesh from ``/World/ArenaSeatV2/<xform>``.
+
+    Returns a dict of geometry + per-subset material binding info ready
+    for ``create_mesh_prim``. The parent Xform's transform is
+    intentionally **not** applied:
+
+    * The mesh is already authored ``+Z = up`` (bbox: X=45 cm wide,
+      Z=90 cm tall, Y=20-46 cm depth) — exactly the orientation our
+      Z-up output stage wants.
+    * The source file's ``(-90°, 0, 0)`` parent rotation existed only
+      to display this Z-up mesh inside the source's *Y-up* stage. In
+      our Z-up output, applying it would lay the chairs flat on their
+      backs.
+    * The small parent translate ``(0, -2.748, 3.135) cm`` is also
+      dropped so the chair pivot matches the previous pipeline
+      (preserves seat positions, ``BACKREST_OFFSET_MM``, row Z-heights).
+    """
+    xform_path = f"{ARENA_SEAT_ROOT}/{source_xform_name}"
+    xform_prim = stage.GetPrimAtPath(xform_path)
+    if not xform_prim or not xform_prim.IsValid():
+        raise RuntimeError(f"Prototype source not found: {xform_path}")
+
+    # Find the Mesh child (same name as the parent Xform in this asset).
     mesh_prim = next(
-        c for c in chair0.GetChildren() if c.GetTypeName() == "Mesh")
+        (c for c in xform_prim.GetChildren() if c.GetTypeName() == "Mesh"),
+        None,
+    )
+    if mesh_prim is None:
+        raise RuntimeError(f"No Mesh under {xform_path}")
 
     mesh = UsdGeom.Mesh(mesh_prim)
     data = {
@@ -67,131 +134,31 @@ def extract_prototype_data(stage):
 
     subsets = []
     for child in mesh_prim.GetChildren():
-        if child.GetTypeName() == "GeomSubset":
-            subset = UsdGeom.Subset(child)
-            mat_api = UsdShade.MaterialBindingAPI(child)
-            subsets.append({
-                "name": child.GetName(),
-                "indices": subset.GetIndicesAttr().Get(),
-                "familyName": subset.GetFamilyNameAttr().Get(),
-                "elementType": subset.GetElementTypeAttr().Get(),
-                "materialPath": str(mat_api.GetDirectBinding().GetMaterialPath() or ""),
-            })
+        if child.GetTypeName() != "GeomSubset":
+            continue
+        subset = UsdGeom.Subset(child)
+        mat_api = UsdShade.MaterialBindingAPI(child)
+        mat_path = str(mat_api.GetDirectBinding().GetMaterialPath() or "")
+        # mat_path looks like "/World/ArenaSeatV2/Looks/VIS_Orangeplastic" —
+        # strip to just the material name.
+        mat_name = mat_path.rsplit("/", 1)[-1] if mat_path else ""
+        subsets.append({
+            "name": child.GetName(),
+            "indices": subset.GetIndicesAttr().Get(),
+            "familyName": subset.GetFamilyNameAttr().Get(),
+            "elementType": subset.GetElementTypeAttr().Get(),
+            "material_name": mat_name,
+        })
     data["subsets"] = subsets
     return data
 
 
-def extract_materials(stage):
-    looks = stage.GetPrimAtPath("/World/Looks")
-    materials = []
-    for mat_prim in looks.GetChildren():
-        if mat_prim.GetTypeName() != "Material":
-            continue
-        mat = UsdShade.Material(mat_prim)
-        mat_outputs = []
-        for out in mat.GetOutputs():
-            src = out.GetConnectedSource()
-            if src and src[0]:
-                mat_outputs.append({
-                    "name": out.GetFullName(),
-                    "render_context": out.GetBaseName(),
-                    "source_name": src[1],
-                })
+# ── Material authoring (OmniPBR MDL inline) ──────────────────────────────
 
-        mat_data = {"name": mat_prim.GetName(), "shaders": [], "outputs": mat_outputs}
-        for shader_prim in mat_prim.GetChildren():
-            if shader_prim.GetTypeName() != "Shader":
-                continue
-            shader = UsdShade.Shader(shader_prim)
-            shader_data = {
-                "name": shader_prim.GetName(),
-                "id": shader.GetIdAttr().Get(),
-                "implementationSource": shader_prim.GetAttribute(
-                    "info:implementationSource").Get(),
-                "mdl_sourceAsset": shader_prim.GetAttribute(
-                    "info:mdl:sourceAsset").Get(),
-                "mdl_subIdentifier": shader_prim.GetAttribute(
-                    "info:mdl:sourceAsset:subIdentifier").Get(),
-                "inputs": {},
-            }
-            for inp in shader.GetInputs():
-                val = inp.Get()
-                if val is not None:
-                    shader_data["inputs"][inp.GetBaseName()] = {
-                        "type": str(inp.GetTypeName()), "value": val}
-            mat_data["shaders"].append(shader_data)
-        materials.append(mat_data)
-    return materials
-
-
-# ── USD helpers ───────────────────────────────────────────────────────────
-
-def write_materials(stage, materials, root="/World"):
-    stage.DefinePrim(f"{root}/Looks", "Scope")
-    mat_path_map = {}
-
-    for mat_data in materials:
-        mat_path = f"{root}/Looks/{mat_data['name']}"
-        mat = UsdShade.Material.Define(stage, mat_path)
-        mat_path_map[mat_data["name"]] = mat_path
-
-        for sh in mat_data["shaders"]:
-            sp = f"{mat_path}/{sh['name']}"
-            shader = UsdShade.Shader.Define(stage, sp)
-            if sh["id"]:
-                shader.CreateIdAttr(sh["id"])
-            p = shader.GetPrim()
-            if sh.get("implementationSource"):
-                p.CreateAttribute("info:implementationSource",
-                                  Sdf.ValueTypeNames.Token, custom=False
-                                  ).Set(sh["implementationSource"])
-            if sh.get("mdl_sourceAsset"):
-                p.CreateAttribute("info:mdl:sourceAsset",
-                                  Sdf.ValueTypeNames.Asset, custom=False
-                                  ).Set(sh["mdl_sourceAsset"])
-            if sh.get("mdl_subIdentifier"):
-                p.CreateAttribute("info:mdl:sourceAsset:subIdentifier",
-                                  Sdf.ValueTypeNames.Token, custom=False
-                                  ).Set(sh["mdl_subIdentifier"])
-            for inp_name, inp_info in sh["inputs"].items():
-                shader.CreateInput(
-                    inp_name, Sdf.ValueTypeNames.Find(inp_info["type"])
-                ).Set(inp_info["value"])
-            shader.CreateOutput("out", Sdf.ValueTypeNames.Token)
-
-        for out_data in mat_data.get("outputs", []):
-            rc = out_data["render_context"]
-            sn = out_data["source_name"]
-            first = mat_data["shaders"][0]["name"] if mat_data["shaders"] else None
-            if not first:
-                continue
-            api = UsdShade.Shader(stage.GetPrimAtPath(
-                f"{mat_path}/{first}")).ConnectableAPI()
-            if "displacement" in rc:
-                mat.CreateDisplacementOutput(renderContext="mdl"
-                                             ).ConnectToSource(api, sn)
-            elif "surface" in rc:
-                mat.CreateSurfaceOutput(renderContext="mdl"
-                                        ).ConnectToSource(api, sn)
-            elif "volume" in rc:
-                mat.CreateVolumeOutput(renderContext="mdl"
-                                       ).ConnectToSource(api, sn)
-
-        if not mat_data.get("outputs") and mat_data["shaders"]:
-            sh = mat_data["shaders"][0]
-            if sh.get("id") and "UsdPreviewSurface" in str(sh["id"]):
-                api = UsdShade.Shader(stage.GetPrimAtPath(
-                    f"{mat_path}/{sh['name']}")).ConnectableAPI()
-                mat.CreateSurfaceOutput().ConnectToSource(api, "surface")
-
-    return mat_path_map
-
-
-def create_highlight_material(stage, mat_path_map, root="/World"):
-    hl_path = f"{root}/Looks/HighlightMaterial"
-    hl_mat = UsdShade.Material.Define(stage, hl_path)
-    mat_path_map["HighlightMaterial"] = hl_path
-    sh_path = f"{hl_path}/HighlightMaterial"
+def _create_omnipbr_material(stage, mat_path, diffuse_color, roughness,
+                             emissive_color=None, emissive_intensity=0.0):
+    mat = UsdShade.Material.Define(stage, mat_path)
+    sh_path = f"{mat_path}/Shader"
     sh = UsdShade.Shader.Define(stage, sh_path)
     p = sh.GetPrim()
     p.CreateAttribute("info:implementationSource",
@@ -202,27 +169,67 @@ def create_highlight_material(stage, mat_path_map, root="/World"):
     p.CreateAttribute("info:mdl:sourceAsset:subIdentifier",
                       Sdf.ValueTypeNames.Token, custom=False).Set("OmniPBR")
     sh.CreateInput("diffuse_color_constant",
-                   Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(0.2, 0.9, 0.3))
-    sh.CreateInput("enable_emission",
-                   Sdf.ValueTypeNames.Bool).Set(True)
-    sh.CreateInput("emissive_color",
-                   Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(0.2, 1.0, 0.3))
-    sh.CreateInput("emissive_intensity",
-                   Sdf.ValueTypeNames.Float).Set(5000.0)
+                   Sdf.ValueTypeNames.Color3f).Set(diffuse_color)
+    sh.CreateInput("reflection_roughness_constant",
+                   Sdf.ValueTypeNames.Float).Set(roughness)
+    sh.CreateInput("metallic_constant",
+                   Sdf.ValueTypeNames.Float).Set(0.0)
+    if emissive_color is not None and emissive_intensity > 0.0:
+        sh.CreateInput("enable_emission",
+                       Sdf.ValueTypeNames.Bool).Set(True)
+        sh.CreateInput("emissive_color",
+                       Sdf.ValueTypeNames.Color3f).Set(emissive_color)
+        sh.CreateInput("emissive_intensity",
+                       Sdf.ValueTypeNames.Float).Set(emissive_intensity)
     sh.CreateOutput("out", Sdf.ValueTypeNames.Token)
     conn = sh.ConnectableAPI()
-    hl_mat.CreateSurfaceOutput(renderContext="mdl").ConnectToSource(conn, "out")
-    hl_mat.CreateDisplacementOutput(renderContext="mdl").ConnectToSource(conn, "out")
-    hl_mat.CreateVolumeOutput(renderContext="mdl").ConnectToSource(conn, "out")
+    mat.CreateSurfaceOutput(renderContext="mdl").ConnectToSource(conn, "out")
+    mat.CreateDisplacementOutput(renderContext="mdl").ConnectToSource(conn, "out")
+    mat.CreateVolumeOutput(renderContext="mdl").ConnectToSource(conn, "out")
+    return mat_path
+
+
+def write_materials(stage, root="/World"):
+    """Author all materials inline (no extraction from source).
+
+    Returns ``{material_name: prim_path}`` mapping used to bind GeomSubsets.
+    """
+    stage.DefinePrim(f"{root}/Looks", "Scope")
+    mat_path_map = {}
+    for name, color in SOURCE_MATERIAL_COLORS.items():
+        path = f"{root}/Looks/{name}"
+        roughness = SOURCE_MATERIAL_ROUGHNESS.get(name, 0.5)
+        _create_omnipbr_material(stage, path, color, roughness)
+        mat_path_map[name] = path
+    return mat_path_map
+
+
+def create_highlight_material(stage, mat_path_map, root="/World"):
+    """Bright green emissive material used by the seat-nav target prototype."""
+    hl_path = f"{root}/Looks/HighlightMaterial"
+    _create_omnipbr_material(
+        stage, hl_path,
+        diffuse_color=Gf.Vec3f(0.2, 0.9, 0.3),
+        roughness=0.4,
+        emissive_color=Gf.Vec3f(0.2, 1.0, 0.3),
+        emissive_intensity=5000.0,
+    )
+    mat_path_map["HighlightMaterial"] = hl_path
 
 
 def create_mesh_prim(stage, mesh_path, proto_data, mat_path_map,
-                     mat_remap=None):
+                     subset_material_override=None):
+    """Define a mesh + GeomSubsets + material bindings.
+
+    ``subset_material_override`` is an optional ``{subset_name: mat_name}``
+    map used by the highlight prototype to redirect every subset to the
+    green material regardless of its source binding.
+    """
     mesh = UsdGeom.Mesh.Define(stage, mesh_path)
     mesh.GetPointsAttr().Set(proto_data["points"])
     mesh.GetFaceVertexCountsAttr().Set(proto_data["faceVertexCounts"])
     mesh.GetFaceVertexIndicesAttr().Set(proto_data["faceVertexIndices"])
-    if proto_data["normals"]:
+    if proto_data.get("normals"):
         mesh.GetNormalsAttr().Set(proto_data["normals"])
         mesh.SetNormalsInterpolation(proto_data["normals_interpolation"])
     if "uvs" in proto_data:
@@ -241,15 +248,14 @@ def create_mesh_prim(stage, mesh_path, proto_data, mat_path_map,
             subset.GetElementTypeAttr().Set(sd["elementType"])
         if sd["familyName"]:
             subset.GetFamilyNameAttr().Set(sd["familyName"])
-        if sd["materialPath"]:
-            mat_name = sd["materialPath"].split("/")[-1]
-            if mat_remap and mat_name in mat_remap:
-                mat_name = mat_remap[mat_name]
-            if mat_name in mat_path_map:
-                UsdShade.MaterialBindingAPI.Apply(
-                    stage.GetPrimAtPath(sp)
-                ).Bind(UsdShade.Material(
-                    stage.GetPrimAtPath(mat_path_map[mat_name])))
+        mat_name = sd.get("material_name") or ""
+        if subset_material_override:
+            mat_name = subset_material_override.get(sd["name"], mat_name)
+        if mat_name and mat_name in mat_path_map:
+            UsdShade.MaterialBindingAPI.Apply(
+                stage.GetPrimAtPath(sp)
+            ).Bind(UsdShade.Material(
+                stage.GetPrimAtPath(mat_path_map[mat_name])))
 
 
 def compute_quaternion_z(angle_deg):
@@ -291,14 +297,19 @@ def write_availability(ids, event_name, filename):
 # ── Instance arrays ──────────────────────────────────────────────────────
 
 def build_instance_arrays(seats):
-    """Build PointInstancer arrays from seat dicts (non-wheelchair only)."""
+    """Build PointInstancer arrays from seat dicts (non-wheelchair only).
+
+    All seats default to the *Up* (folded) prototype — Down + Highlight
+    are runtime session-layer overlays.
+    """
     pos, ori, scl, idx, ids = [], [], [], [], []
     for s in seats:
         vx, vy = visual_seat_xy_mm(s)
         pos.append(Gf.Vec3f(vx, vy, s["z"]))
         ori.append(compute_quaternion_z(s.get("rotation", 0) + ROTATION_OFFSET))
         scl.append(Gf.Vec3f(PROTO_SCALE, PROTO_SCALE, PROTO_SCALE))
-        proto = 1 if s.get("tier", "upper") in LOWER_TIERS else 0
+        proto = (PROTO_WHITE_UP if s.get("tier", "upper") in LOWER_TIERS
+                 else PROTO_ORANGE_UP)
         idx.append(proto)
         ids.append(s["id"])
     return pos, ori, scl, idx, ids
@@ -362,6 +373,17 @@ def write_variant_config(variant_specs):
     print(f"  Wrote seating_variants.json -> {out}")
 
 
+# ── Prototype writing ────────────────────────────────────────────────────
+
+def define_prototype(stage, proto_name, proto_data, mat_path_map,
+                     subset_material_override=None):
+    base = f"/World/SeatInstancer/Prototypes/{proto_name}"
+    UsdGeom.Xform.Define(stage, base)
+    create_mesh_prim(stage, f"{base}/ChairMesh", proto_data, mat_path_map,
+                     subset_material_override=subset_material_override)
+    return Sdf.Path(base)
+
+
 # ── Main ─────────────────────────────────────────────────────────────────
 
 def main():
@@ -374,16 +396,21 @@ def main():
     ext = ".usdc" if args.usdc else ".usda"
     output_path = os.path.join(SEATS_DIR, f"seats_instanced{ext}")
 
-    print("Loading source USD for prototype...")
+    print(f"Loading source USD for prototypes: {os.path.basename(SOURCE_USD)}")
     source_stage = Usd.Stage.Open(SOURCE_USD)
-    proto_data = extract_prototype_data(source_stage)
-    print(f"  Prototype: {len(proto_data['points'])} pts, "
-          f"{len(proto_data['faceVertexCounts'])} faces")
+    proto_geometry = {}
+    for proto_name, source_xform, _ in SOURCE_PROTOTYPES:
+        proto_geometry[proto_name] = extract_arena_prototype(
+            source_stage, source_xform)
+        pd = proto_geometry[proto_name]
+        print(f"  {proto_name:<18}  ({source_xform}): "
+              f"{len(pd['points'])} pts, "
+              f"{len(pd['faceVertexCounts'])} faces, "
+              f"{len(pd['subsets'])} subsets")
+    highlight_geometry = extract_arena_prototype(
+        source_stage, HIGHLIGHT_SOURCE_XFORM)
 
-    materials = extract_materials(source_stage)
-    print(f"  {len(materials)} materials extracted")
-
-    print(f"Loading seats from {os.path.basename(SEATS_JSON)}...")
+    print(f"\nLoading seats from {os.path.basename(SEATS_JSON)}...")
     with open(SEATS_JSON, encoding="utf-8") as f:
         all_seats = json.load(f)
     print(f"  {len(all_seats)} total seats")
@@ -396,7 +423,6 @@ def main():
           f" + {len(comp_seats)} companion seats")
 
     # ── Generate availability files ──
-    # Wheelchair spots are always available in every variant.
     wc_ids = [s["id"] for s in wc_seats]
     print("\nGenerating availability files...")
     all_ids = [s["id"] for s in chair_seats] + wc_ids
@@ -430,43 +456,28 @@ def main():
     stage.SetDefaultPrim(world.GetPrim())
 
     # ── Materials ──
-    mat_path_map = write_materials(stage, materials)
+    mat_path_map = write_materials(stage)
     create_highlight_material(stage, mat_path_map)
 
-    # ── Prototypes ──
-    # 0 = Chair (orange/red, upper tier)
-    # 1 = ChairWhite (lower tier)
-    # 2 = ChairHighlight (green glow, used at runtime)
+    # ── Prototypes (5 total: 4 chair states + 1 highlight) ──
     instancer = UsdGeom.PointInstancer.Define(stage, "/World/SeatInstancer")
     proto_scope = stage.DefinePrim("/World/SeatInstancer/Prototypes", "Scope")
     proto_scope.SetSpecifier(Sdf.SpecifierDef)
 
-    UsdGeom.Xform.Define(
-        stage, "/World/SeatInstancer/Prototypes/Chair")
-    create_mesh_prim(
-        stage, "/World/SeatInstancer/Prototypes/Chair/ChairMesh",
-        proto_data, mat_path_map)
+    proto_targets = []
+    for proto_name, _, _ in SOURCE_PROTOTYPES:
+        proto_targets.append(define_prototype(
+            stage, proto_name, proto_geometry[proto_name], mat_path_map))
 
-    white_remap = {"UnrealMaterial": "Material__15"}
-    UsdGeom.Xform.Define(
-        stage, "/World/SeatInstancer/Prototypes/ChairWhite")
-    create_mesh_prim(
-        stage, "/World/SeatInstancer/Prototypes/ChairWhite/ChairMesh",
-        proto_data, mat_path_map, mat_remap=white_remap)
+    # Highlight prototype: Down geometry, every subset rebound to the green
+    # material so the orange/white plastic + black frame all glow.
+    highlight_override = {sd["name"]: "HighlightMaterial"
+                          for sd in highlight_geometry["subsets"]}
+    proto_targets.append(define_prototype(
+        stage, "ChairHighlight", highlight_geometry, mat_path_map,
+        subset_material_override=highlight_override))
 
-    hl_remap = {"UnrealMaterial": "HighlightMaterial",
-                "Material__15": "HighlightMaterial"}
-    UsdGeom.Xform.Define(
-        stage, "/World/SeatInstancer/Prototypes/ChairHighlight")
-    create_mesh_prim(
-        stage, "/World/SeatInstancer/Prototypes/ChairHighlight/ChairMesh",
-        proto_data, mat_path_map, mat_remap=hl_remap)
-
-    instancer.GetPrototypesRel().SetTargets([
-        Sdf.Path("/World/SeatInstancer/Prototypes/Chair"),
-        Sdf.Path("/World/SeatInstancer/Prototypes/ChairWhite"),
-        Sdf.Path("/World/SeatInstancer/Prototypes/ChairHighlight"),
-    ])
+    instancer.GetPrototypesRel().SetTargets(proto_targets)
 
     # ── VariantSet "seating" ──
     instancer_prim = instancer.GetPrim()
@@ -489,10 +500,10 @@ def main():
         scl += comp_scl
         idx += comp_idx
         ids += comp_ids
-        n_upper = sum(1 for i in idx if i == 0)
-        n_lower = sum(1 for i in idx if i == 1)
+        n_upper = sum(1 for i in idx if i == PROTO_ORANGE_UP)
+        n_lower = sum(1 for i in idx if i == PROTO_WHITE_UP)
         print(f"  Variant '{vname}': {len(seats)} chairs + {len(comp_seats)} "
-              f"companion (upper/red={n_upper}, lower/white={n_lower})")
+              f"companion (orange_up={n_upper}, white_up={n_lower})")
 
         vset.AddVariant(vname)
         vset.SetVariantSelection(vname)
@@ -522,11 +533,11 @@ def main():
         scl += ev_comp_scl
         idx += ev_comp_idx
         ids += ev_comp_ids
-        n_upper = sum(1 for i in idx if i == 0)
-        n_lower = sum(1 for i in idx if i == 1)
+        n_upper = sum(1 for i in idx if i == PROTO_ORANGE_UP)
+        n_lower = sum(1 for i in idx if i == PROTO_WHITE_UP)
         print(f"  Variant '{vname}': {len(event_chairs)} chairs + "
               f"{len(event_comp)} companion "
-              f"(upper/red={n_upper}, lower/white={n_lower})")
+              f"(orange_up={n_upper}, white_up={n_lower})")
 
         vset.AddVariant(vname)
         vset.SetVariantSelection(vname)
@@ -543,7 +554,7 @@ def main():
 
     # ── Wheelchair spots (position-only Xforms) ──
     if wc_seats:
-        wc_scope = UsdGeom.Xform.Define(stage, "/World/WheelchairSpots")
+        UsdGeom.Xform.Define(stage, "/World/WheelchairSpots")
         for s in wc_seats:
             safe_name = s["id"].replace("-", "_")
             xf = UsdGeom.Xform.Define(
@@ -566,7 +577,7 @@ def main():
     file_size = os.path.getsize(output_path)
     print(f"\nDone!  {output_path}")
     print(f"  File size: {file_size / (1024*1024):.1f} MB")
-    print(f"  Prototypes: 3 (ChairRed + ChairWhite + ChairHighlight)")
+    print(f"  Prototypes: 5 (OrangeUp + WhiteUp + OrangeDown + WhiteDown + Highlight)")
     print(f"  Variants: {[v[0] for v in variant_specs]}")
     print(f"  Wheelchair spots: {len(wc_seats)}")
     print(f"  Companion seats: {len(comp_seats)} (visual only, all variants)")
