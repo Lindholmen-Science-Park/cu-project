@@ -47,6 +47,13 @@ export interface VideoBookSettingsPanelProps {
      * the spatial sound overlay where playback-rate isn't an exposed control.
      */
     showPlaybackSpeed?: boolean;
+    /**
+     * i18n key for the panel header title. Defaults to the videobook label
+     * (`'videobook.videoSettings.title'`); 360° video and spatial sound pass
+     * their own keys so the header reads "360° Video settings" /
+     * "Spatial sound settings" instead of "Video Book settings".
+     */
+    titleKey?: string;
 }
 
 /**
@@ -158,6 +165,7 @@ const VideoBookSettingsPanel: React.FC<VideoBookSettingsPanelProps> = ({
     onClose,
     showAutoplay = true,
     showPlaybackSpeed = true,
+    titleKey = 'videobook.videoSettings.title',
 }) => {
     const { t } = useTranslation();
     const {
@@ -198,7 +206,7 @@ const VideoBookSettingsPanel: React.FC<VideoBookSettingsPanelProps> = ({
             >
                 <header className="vbsp-header">
                     <h2 id="vbsp-title" className="vbsp-title">
-                        {t('videobook.videoSettings.title')}
+                        {t(titleKey)}
                     </h2>
                     <PanelCloseButton
                         className="vbp-close-btn vbsp-close"

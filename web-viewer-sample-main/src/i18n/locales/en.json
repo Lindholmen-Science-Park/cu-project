@@ -475,7 +475,8 @@
     }
   },
   "spatialSound": {
-    "label": "SPATIAL SOUND",
+    "label": "Spatial sound",
+    "settingsTitle": "Spatial sound settings",
     "listenButton": "Listen to spatial sound: {{title}}",
     "captions": "Captions",
     "showCaptions": "Show captions",
@@ -485,13 +486,18 @@
     "openSettings": "Open audio settings",
     "onboarding": {
       "title": "How does that work?",
-      "description": "You can rotate and/or click and drag on your screen (up/down and left/right) to watch the show with a 360° view.",
-      "descriptionDesktop": "Click and drag on your screen (up/down and left/right) to watch the show with a 360° view.",
+      "description": "Swipe left and right to experience the sound environment from this spot.",
+      "descriptionDesktop": "Click and drag to experience the sound environment from this spot.",
+      "descLine1": "Swipe left and right to experience the sound environment",
+      "descLine2": "from this spot.",
+      "descDesktopLine1": "Click and drag to experience the sound environment",
+      "descDesktopLine2": "from this spot.",
       "startButton": "Start the experience now"
     }
   },
   "video360": {
     "label": "360° VIDEO",
+    "settingsTitle": "360° Video settings",
     "watchButton": "Watch 360° video: {{title}}",
     "captions": "Captions",
     "showCaptions": "Show captions",

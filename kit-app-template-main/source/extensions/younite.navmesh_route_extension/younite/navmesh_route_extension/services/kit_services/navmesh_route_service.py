@@ -555,7 +555,17 @@ class NavMeshRouteService:
         player_ref: Any = "/World/PlayerCharacter",
         use_waypoints: bool = False,
     ) -> List[Dict[str, Any]]:
-        """Delegate to route measure service; one-shot player->exits for exit widget."""
+        """Delegate to route measure service; one-shot player->exits for exit widget.
+
+        When the dev "Use shortcuts" toggle is on
+        (``self._shortcuts_active``) the underlying measure pre-pass
+        also retries failed direct measures via
+        ``RouteComposer.compose(enable_shortcuts=True)``, so
+        destinations behind stairs (e.g. the lower-restaurant quiet
+        zone in wheelchair mode) become visible in the POI / quiet-zone
+        panels via an elevator hop. CU users are unaffected because the
+        toggle stays off in production.
+        """
         override = self._navmesh_override_for_route("exit_nav")
         return compute_routes_to_exits_impl(
             player_ref,
@@ -565,4 +575,5 @@ class NavMeshRouteService:
             speed_m_per_s=DEFAULT_WALK_SPEED_M_PER_S,
             use_waypoints=use_waypoints,
             navmesh_override=override,
+            enable_shortcuts=bool(self._shortcuts_active),
         )

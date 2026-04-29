@@ -87,6 +87,9 @@ The only difference is **visualization**: walking routes draw BasisCurves in 3D;
 ### Direct route (no waypoints)
 For destinations reachable via a single NavMesh path (e.g., from player position to Foyer spawn point). `RouteInstance._compute_path()` calls `RouteComposer.compose(...)` which produces a single-leg NavMesh polyline (or a NavMesh ↔ OSM bridge if the destination is outside any island).
 
+### Auto-corridor pruning parity (preview ↔ engine)
+For intra-island routes, the bird-eye preview path calls `composer.compose(..., enable_corridor_routing=True)` and the composer's `_same_navmesh` branch internally derives via-points via `_plan_intra_island_via` → `waypoint_router.plan_route_to_position`. Those auto-derived via-points are then run through the **same** `waypoint_router.prune_passed_via_points` helper the engine uses on caller-supplied via-points, so the dashed preview cannot diverge from the eventual first-person sphere route. Without this shared pass the preview would re-introduce ring waypoints the engine had pruned, showing as an "extra arm" most visible when the player is already inside the corridor and asks for directions to an outdoor map-marker spawn (e.g. Foyer → "Start"). See `waypoint-routing.mdc` → "waypoint_router.py internals" for the helper. Anti-pattern: adding a new bird-eye-only auto-corridor source that bypasses `prune_passed_via_points` will silently re-introduce the bug.
+
 ### Waypoint-guided route
 For destinations requiring corridor routing (e.g., seats in upper sections). When the web request includes `useWaypoints: true`:
 
@@ -409,6 +412,8 @@ const quietStreamOverlayActive =
 3. Only **then** do they call `svc.dispatch_view_transition_ready('firstPerson', success)` so the black overlay fades out into a scene that already has the polyline drawn.
 
 Failure handling: if pathfinding fails, the helper still dispatches `viewTransitionReady` (so the user is not stranded on the black screen) and the inline error surfaces. **The user stays in first-person — we do not roll back to bird-eye on route failure.** The character is positioned at the FP entry point with the panel-level error available; rolling back the camera would be more disorienting than leaving them where they landed.
+
+> **Anti-pattern (historic bug).** `NavigationOrchestratorService._ensure_auto_move` (in `younite.usd_viewer_player_core_extension/.../navigation_orchestrator_service.py`) flips the active route back to `"player"` on every ground click. It must clear **all** state fields the previous user route owns: `route_id`, `use_composer`, **and** `draw_path`. Forgetting `draw_path` causes the player point-click hops after a `poi_nav` / `seat_nav` / `quiet_zone_nav` route to inherit `drawPath=true` and render the sphere trail on every ground click — the regression first surfaced after the bird-eye → FP commit because that is the most common path that leaves the orchestrator with `draw_path=True`. Player point-click routes never want spheres; precalculated routes own their own `RouteInstance.draw_path` so their trails keep rendering for as long as that route is alive (intentional, "show paused route in background while exploring with point-click").
 
 > **Anti-pattern (historic bug).** Earlier iterations used `teleport_to_coordinates` for POI / pin swaps — that only writes translate, leaving the bird-eye body rotation on the player and the camera's bird-eye pitch intact. The visible symptom was "facing completely wrong" after navigating from a restroom back to last-FP. The fix was the unified `start_pose` → `teleport_to_pose` path above; do not regress to translate-only teleports for view-transition flows.
 

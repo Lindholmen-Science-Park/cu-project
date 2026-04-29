@@ -68,11 +68,11 @@
     "openWorldSettings": "Abrir ajustes del mundo",
     "world3dLook": "Apariencia del mundo 3D",
     "cameraHeight": "Altura de la cámara",
-    "cameraHeightTick1m": "1 m",
-    "cameraHeightTick1m20": "1 m 20",
-    "cameraHeightTick1m40": "1 m 40",
-    "cameraHeightTick1m70": "1 m 70",
-    "cameraHeightTick1m95": "1 m 95",
+    "cameraHeightTick1m": "1m",
+    "cameraHeightTick1m20": "1m20",
+    "cameraHeightTick1m40": "1m40",
+    "cameraHeightTick1m70": "1m70",
+    "cameraHeightTick1m95": "1m95",
     "crowd": "Multitud",
     "displayCrowd": "Mostrar multitud",
     "timeOfDay": "Momento del día",
@@ -475,7 +475,8 @@
     }
   },
   "spatialSound": {
-    "label": "SONIDO ESPACIAL",
+    "label": "Sonido espacial",
+    "settingsTitle": "Ajustes de sonido espacial",
     "listenButton": "Escuchar sonido espacial: {{title}}",
     "captions": "Subtítulos",
     "showCaptions": "Mostrar subtítulos",
@@ -485,13 +486,18 @@
     "openSettings": "Abrir ajustes de audio",
     "onboarding": {
       "title": "¿Cómo funciona?",
-      "description": "Puedes rotar y/o hacer clic y arrastrar en tu pantalla (arriba/abajo e izquierda/derecha) para ver el espectáculo con una vista de 360°.",
-      "descriptionDesktop": "Haz clic y arrastra en tu pantalla (arriba/abajo e izquierda/derecha) para ver el espectáculo con una vista de 360°.",
+      "description": "Desliza a izquierda y derecha para experimentar el entorno sonoro desde este punto.",
+      "descriptionDesktop": "Haz clic y arrastra para experimentar el entorno sonoro desde este punto.",
+      "descLine1": "Desliza a izquierda y derecha para experimentar el entorno sonoro",
+      "descLine2": "desde este punto.",
+      "descDesktopLine1": "Haz clic y arrastra para experimentar el entorno sonoro",
+      "descDesktopLine2": "desde este punto.",
       "startButton": "Iniciar la experiencia ahora"
     }
   },
   "video360": {
     "label": "VÍDEO 360°",
+    "settingsTitle": "Ajustes del vídeo 360°",
     "watchButton": "Ver vídeo 360°: {{title}}",
     "captions": "Subtítulos",
     "showCaptions": "Mostrar subtítulos",

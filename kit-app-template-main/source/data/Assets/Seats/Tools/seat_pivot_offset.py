@@ -13,7 +13,11 @@ rotation convention changes.
 
 Per tier (see ``pivot_offset_mm_for_tier``):
 
-* ``upper`` and ``companion``: −300 mm (toward riser)
+* ``upper``: −300 mm (toward riser)
+* ``companion``: −250 mm (toward riser, but 50 mm less than upper). The
+  ArenaSeatV2 model has a backrest that curves rearwards; companion
+  seats sit against a wall, so this 5 cm forward bias keeps the
+  curved back from clipping into it. Upper-tier seats are unaffected.
 * ``lower``, ``lower2``, ``extra_lower`` (white TELE): +60 mm (forward vs that)
 * ``wheelchair``, ``parkett``: no XY pivot
 """
@@ -22,19 +26,25 @@ from __future__ import annotations
 
 import math
 
-SEAT_PIVOT_UPPER_COMPANION_MM = -300.0
+SEAT_PIVOT_UPPER_MM = -300.0
+SEAT_PIVOT_COMPANION_MM = -250.0
 # Opposite sign from upper: nudges white TELE instances forward in plan (mm).
 SEAT_PIVOT_TELE_LOWER_MM = 60.0
 
 TELE_LOWER_TIERS = frozenset({"lower", "lower2", "extra_lower"})
 
-SEAT_PIVOT_BACK_OFFSET_MM = SEAT_PIVOT_UPPER_COMPANION_MM
+# Back-compat alias used by callers that derive a generic "back offset"
+# from the upper pivot (e.g. seated-crowd backrest alignment).
+SEAT_PIVOT_UPPER_COMPANION_MM = SEAT_PIVOT_UPPER_MM
+SEAT_PIVOT_BACK_OFFSET_MM = SEAT_PIVOT_UPPER_MM
 
 
 def pivot_offset_mm_for_tier(tier: str | None) -> float | None:
     """Return delta mm for ``R_z @ (0, -off)``, or None if this tier is not shifted."""
-    if tier == "upper" or tier == "companion":
-        return SEAT_PIVOT_UPPER_COMPANION_MM
+    if tier == "upper":
+        return SEAT_PIVOT_UPPER_MM
+    if tier == "companion":
+        return SEAT_PIVOT_COMPANION_MM
     if tier in TELE_LOWER_TIERS:
         return SEAT_PIVOT_TELE_LOWER_MM
     return None

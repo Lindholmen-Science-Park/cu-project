@@ -68,11 +68,11 @@
     "openWorldSettings": "Öppna världsinställningar",
     "world3dLook": "3D-världens utseende",
     "cameraHeight": "Kamerahöjd",
-    "cameraHeightTick1m": "1 m",
-    "cameraHeightTick1m20": "1 m 20",
-    "cameraHeightTick1m40": "1 m 40",
-    "cameraHeightTick1m70": "1 m 70",
-    "cameraHeightTick1m95": "1 m 95",
+    "cameraHeightTick1m": "1m",
+    "cameraHeightTick1m20": "1m20",
+    "cameraHeightTick1m40": "1m40",
+    "cameraHeightTick1m70": "1m70",
+    "cameraHeightTick1m95": "1m95",
     "crowd": "Publik",
     "displayCrowd": "Visa publik",
     "timeOfDay": "Tid på dygnet",
@@ -475,7 +475,8 @@
     }
   },
   "spatialSound": {
-    "label": "RUMSLIGT LJUD",
+    "label": "Rumsligt ljud",
+    "settingsTitle": "Inställningar för rumsligt ljud",
     "listenButton": "Lyssna på rumsligt ljud: {{title}}",
     "captions": "Undertexter",
     "showCaptions": "Visa undertexter",
@@ -485,13 +486,18 @@
     "openSettings": "Öppna ljudinställningar",
     "onboarding": {
       "title": "Hur fungerar det?",
-      "description": "Du kan rotera och/eller klicka och dra på skärmen (upp/ned och vänster/höger) för att uppleva showen med 360°-vy.",
-      "descriptionDesktop": "Klicka och dra på skärmen (upp/ned och vänster/höger) för att uppleva showen med 360°-vy.",
+      "description": "Svep åt vänster och höger för att uppleva ljudmiljön från den här platsen.",
+      "descriptionDesktop": "Klicka och dra för att uppleva ljudmiljön från den här platsen.",
+      "descLine1": "Svep åt vänster och höger för att uppleva ljudmiljön",
+      "descLine2": "från den här platsen.",
+      "descDesktopLine1": "Klicka och dra för att uppleva ljudmiljön",
+      "descDesktopLine2": "från den här platsen.",
       "startButton": "Starta upplevelsen nu"
     }
   },
   "video360": {
     "label": "360°-VIDEO",
+    "settingsTitle": "Inställningar för 360°-video",
     "watchButton": "Titta på 360°-video: {{title}}",
     "captions": "Undertexter",
     "showCaptions": "Visa undertexter",

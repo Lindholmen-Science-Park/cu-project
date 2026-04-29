@@ -90,6 +90,16 @@ class SettingsWatchers:
                             zoom.snap_restore()
                     except Exception:
                         pass
+                    # Map rotation (BirdEyeYawService) — same reasoning as
+                    # the focal length above: leftover yaw on the camera's
+                    # local RotateXYZ.z would silently roll the FP camera
+                    # the moment teleport finishes.
+                    try:
+                        yaw = getattr(h, "_bird_eye_yaw", None)
+                        if yaw:
+                            yaw.snap_restore()
+                    except Exception:
+                        pass
                         # Sync PlayerInputController's yaw/pitch with the
                         # camera prim after teleport (TeleportService resets the
                         # camera rotation to (0,0,0) but does not update the

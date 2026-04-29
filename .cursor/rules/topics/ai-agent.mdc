@@ -35,7 +35,7 @@ All events use Events 2.0 (`carb.eventdispatcher`). Outbound events are register
 |-------|-----------|---------|-------------|
 | `ai.agent.request` | Web → Kit | `{ text, avatarId, [quickActionId] }` | User sends a message |
 | `ai.agent.typing` | Kit → Web | `{ avatarId, sessionId }` | API call started, show typing indicator |
-| `ai.agent.response` | Kit → Web | `{ avatarId, sessionId, text, results[], [meta] }` | Successful API response |
+| `ai.agent.response` | Kit → Web | `{ avatarId, sessionId, text, language, results[], [meta] }` | Successful API response — `language` is the code (`"en"`/`"sv"`) we asked the API to reply in; the frontend uses it to pick the matching TTS voice on the per-message "Listen" button so e.g. a Swedish reply is read with the Swedish voice |
 | `ai.agent.error` | Kit → Web | `{ avatarId, sessionId, text, errorType }` | API call failed |
 | `ai.agent.done` | Kit → Web | `{ avatarId, sessionId }` | Request complete (always sent, after response or error) |
 

@@ -1,47 +1,24 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { sendMessage } from '../../streaming/messaging';
 import SettingsTrackSwitch from './SettingsTrackSwitch';
 import CuCameraHeightSlider from './CuCameraHeightSlider';
 import CuTimeOfDaySlider from './CuTimeOfDaySlider';
 import { SettingsIconAssets } from './settings-icons/SettingsIcons';
-import { useControl } from '../../streaming/contexts';
-
-const STORAGE_EXPLORING = 'cu.settings.world3dExploringMode';
-type ExploringMode = 'walking' | 'wheelchair';
-
-function loadExploringMode(): ExploringMode {
-    try {
-        const r = window.localStorage.getItem(STORAGE_EXPLORING);
-        if (r === 'walking' || r === 'wheelchair') return r;
-    } catch {
-        /* ignore */
-    }
-    return 'walking';
-}
+import { useControl, useNavigation } from '../../streaming/contexts';
 
 const World3dSettings: React.FC = () => {
     const { peopleVisible, handlePeopleToggle, poiMarkersVisible, handlePoiMarkersToggle } = useControl();
     const { t } = useTranslation();
 
-    const [exploringMode, setExploringMode] = useState<ExploringMode>(loadExploringMode);
-
-    useEffect(() => {
-        try {
-            window.localStorage.setItem(STORAGE_EXPLORING, exploringMode);
-        } catch {
-            /* ignore */
-        }
-        try {
-            sendMessage('explorationModePreference', { mode: exploringMode });
-        } catch {
-            /* ignore */
-        }
-    }, [exploringMode]);
-
-    const setExploring = useCallback((mode: ExploringMode) => {
-        setExploringMode(mode);
-    }, []);
+    // "Exploring mode" is the user-facing label for the NavMesh walking /
+    // wheelchair mode owned by `useNavmeshCore`. Reading + writing through
+    // the shared `useNavigation` context keeps the CU radio in lockstep with
+    // the dev sidebar's Walking/Wheelchair button group, the seat-navigate
+    // CU bottom-sheet tabs, and Kit's NavMesh state. Kit persists the mode
+    // for the lifetime of its process and rehydrates the browser via the
+    // `worldStateSync` snapshot on connect/reconnect, so this control needs
+    // no localStorage of its own (see `world-state-sync.mdc`).
+    const { navmeshMode, handleNavmeshModeChange } = useNavigation();
 
     return (
         <div className="cu-settings-world3d">
@@ -120,9 +97,9 @@ const World3dSettings: React.FC = () => {
                     <button
                         type="button"
                         role="radio"
-                        aria-checked={exploringMode === 'walking'}
-                        className={`cu-settings-world3d-explore-btn${exploringMode === 'walking' ? ' cu-settings-world3d-explore-btn--active' : ''}`}
-                        onClick={() => setExploring('walking')}
+                        aria-checked={navmeshMode === 'walking'}
+                        className={`cu-settings-world3d-explore-btn${navmeshMode === 'walking' ? ' cu-settings-world3d-explore-btn--active' : ''}`}
+                        onClick={() => handleNavmeshModeChange('walking')}
                     >
                         <img src={SettingsIconAssets.personWalkExplore} alt="" width={22} height={22} className="cu-settings-world3d-explore-btn-icon" draggable={false} />
                         <span className="cu-settings-world3d-explore-btn-label">{t('settings.walking')}</span>
@@ -130,9 +107,9 @@ const World3dSettings: React.FC = () => {
                     <button
                         type="button"
                         role="radio"
-                        aria-checked={exploringMode === 'wheelchair'}
-                        className={`cu-settings-world3d-explore-btn${exploringMode === 'wheelchair' ? ' cu-settings-world3d-explore-btn--active' : ''}`}
-                        onClick={() => setExploring('wheelchair')}
+                        aria-checked={navmeshMode === 'wheelchair'}
+                        className={`cu-settings-world3d-explore-btn${navmeshMode === 'wheelchair' ? ' cu-settings-world3d-explore-btn--active' : ''}`}
+                        onClick={() => handleNavmeshModeChange('wheelchair')}
                     >
                         <img src={SettingsIconAssets.wheelchairAccessible} alt="" width={22} height={22} className="cu-settings-world3d-explore-btn-icon" draggable={false} />
                         <span className="cu-settings-world3d-explore-btn-label">{t('settings.wheelchair')}</span>

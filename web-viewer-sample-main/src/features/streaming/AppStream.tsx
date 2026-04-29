@@ -596,19 +596,33 @@ const AppStream: React.FC<AppStreamProps> = ({
         const ZOOM_MIN = 1.0;
         const ZOOM_MAX = 4.0;
         const ZOOM_WHEEL_STEP = 0.12;
+        // Bird-eye rotation sensitivity. Mouse: 0.4°/px feels like a
+        // standard 3D viewport tumble. Touch twist is 1:1 because the
+        // gesture itself already provides degrees.
+        const ROTATE_DEG_PER_PX = 0.4;
         let activePointerId: number | null = null;
         let startX = 0;
         let startY = 0;
         let lastX = 0;
         let lastY = 0;
         let isDragging = false;
+        // True when the active pointer is a bird-eye rotation drag
+        // (middle mouse OR Shift+left mouse) rather than a pan/touch-look.
+        let isRotateDrag = false;
 
-        // Multi-touch pinch tracking (bird-eye zoom only).
+        // Multi-touch pinch + twist tracking (bird-eye only).
+        // ``pinchPointers`` is iterated in insertion order so [first, second]
+        // is stable across pointermove events — required for a meaningful
+        // angle delta on the twist channel.
         const pinchPointers = new Map<number, { x: number; y: number }>();
         let pinchActive = false;
         let pinchStartDist = 0;
         let pinchStartLevel = 1.0;
         let zoomLevel = 1.0;
+        // Twist tracks the previous frame's angle so we send the
+        // *delta* (not the absolute angle) per pointermove. Reset on
+        // every pinch promotion so a brand-new gesture starts at 0.
+        let twistLastAngleRad: number | null = null;
 
         const sendZoomLevel = (level: number) => {
             const clamped = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, level));
@@ -619,13 +633,65 @@ const AppStream: React.FC<AppStreamProps> = ({
             } catch {}
         };
 
+        // Bird-eye yaw delta — fires for mouse drag and two-finger twist.
+        // Kit-side ``BirdEyeYawService`` accumulates and writes to the
+        // camera's local RotateXYZ.z. Sub-degree noise is dropped to keep
+        // the data channel quiet while a finger is "still".
+        const sendYawDelta = (deltaDeg: number) => {
+            if (!isBirdEye) return;
+            if (!isFinite(deltaDeg) || Math.abs(deltaDeg) < 0.05) return;
+            try {
+                sendCustomMessage('birdEyeYawDelta', { deltaDeg });
+            } catch {}
+        };
+
+        // Signed angle of the line from ``a`` to ``b`` in *screen* coords.
+        // Screen Y grows downward, so we negate Y to give a CCW-positive
+        // mathematical angle that matches the user's intuition: rotating
+        // the two-finger line clockwise on the screen produces a negative
+        // delta which Kit applies as a negative camera-Z yaw — visually
+        // the map rotates clockwise (mobile-map convention).
+        const angleBetweenRad = (
+            a: { x: number; y: number },
+            b: { x: number; y: number },
+        ) => Math.atan2(-(b.y - a.y), b.x - a.x);
+
+        // Map a screen rotation delta into the shortest signed yaw delta.
+        // Without this, crossing the ±π discontinuity would emit a ~360°
+        // spike that snaps the camera around.
+        const wrapAngle = (a: number) => {
+            while (a > Math.PI) a -= 2 * Math.PI;
+            while (a < -Math.PI) a += 2 * Math.PI;
+            return a;
+        };
+
         const handlePointerDown = (evt: PointerEvent) => {
+            // Bird-eye rotation channel — middle mouse button (button 1)
+            // OR Shift + left-mouse button. The latter is a fallback for
+            // trackpads and laptops without a discrete middle button.
+            // Both are mouse-only; touch uses two-finger twist below.
+            const isRotateButton =
+                isBirdEye &&
+                evt.pointerType === 'mouse' &&
+                (evt.button === 1 || (evt.button === 0 && evt.shiftKey));
+            if (isRotateButton) {
+                if (activePointerId !== null) return;
+                evt.preventDefault();
+                activePointerId = evt.pointerId;
+                startX = lastX = evt.clientX;
+                startY = lastY = evt.clientY;
+                isDragging = true;          // skip the tap threshold — rotation has no tap meaning
+                isRotateDrag = true;
+                try { video.setPointerCapture(evt.pointerId); } catch {}
+                return;
+            }
+
             if (evt.button !== 0) return;
             // Track every pointer for pinch detection (bird-eye only).
             if (isBirdEye && (evt.pointerType === 'touch' || evt.pointerType === 'pen')) {
                 pinchPointers.set(evt.pointerId, { x: evt.clientX, y: evt.clientY });
                 if (pinchPointers.size === 2) {
-                    // Promote to pinch — abandon any in-flight drag/tap.
+                    // Promote to pinch+twist — abandon any in-flight drag/tap.
                     pinchActive = true;
                     isDragging = false;
                     activePointerId = null;
@@ -634,6 +700,7 @@ const AppStream: React.FC<AppStreamProps> = ({
                     const dy = pts[0].y - pts[1].y;
                     pinchStartDist = Math.max(1, Math.hypot(dx, dy));
                     pinchStartLevel = zoomLevel;
+                    twistLastAngleRad = angleBetweenRad(pts[0], pts[1]);
                     evt.preventDefault();
                     return;
                 }
@@ -644,11 +711,12 @@ const AppStream: React.FC<AppStreamProps> = ({
             startX = lastX = evt.clientX;
             startY = lastY = evt.clientY;
             isDragging = false;
+            isRotateDrag = false;
             video.setPointerCapture(evt.pointerId);
         };
 
         const handlePointerMove = (evt: PointerEvent) => {
-            // Pinch update: any tracked pointer moving while pinch is active.
+            // Pinch + twist update: any tracked pointer moving while pinch is active.
             if (pinchActive && pinchPointers.has(evt.pointerId)) {
                 pinchPointers.set(evt.pointerId, { x: evt.clientX, y: evt.clientY });
                 if (pinchPointers.size >= 2) {
@@ -657,6 +725,13 @@ const AppStream: React.FC<AppStreamProps> = ({
                     const dy = pts[0].y - pts[1].y;
                     const dist = Math.max(1, Math.hypot(dx, dy));
                     sendZoomLevel(pinchStartLevel * (dist / pinchStartDist));
+                    // Twist: incremental angle delta between successive frames.
+                    const angle = angleBetweenRad(pts[0], pts[1]);
+                    if (twistLastAngleRad !== null) {
+                        const dRad = wrapAngle(angle - twistLastAngleRad);
+                        sendYawDelta((dRad * 180) / Math.PI);
+                    }
+                    twistLastAngleRad = angle;
                     evt.preventDefault();
                 }
                 return;
@@ -668,6 +743,18 @@ const AppStream: React.FC<AppStreamProps> = ({
             const dy = evt.clientY - lastY;
             lastX = evt.clientX;
             lastY = evt.clientY;
+
+            // Bird-eye rotation drag (middle mouse / Shift+LMB) —
+            // horizontal motion drives yaw; vertical is intentionally
+            // ignored (yaw-only spec). Sign matches the bird-eye
+            // drag-pan "grab the world" convention: dragging RIGHT
+            // rotates the camera LEFT so the world swings right under
+            // the cursor (consistent with how the pan branch inverts
+            // touch deltas in PlayerInputController).
+            if (isRotateDrag) {
+                sendYawDelta(dx * ROTATE_DEG_PER_PX);
+                return;
+            }
 
             if (!isDragging) {
                 const totalDx = evt.clientX - startX;
@@ -706,16 +793,24 @@ const AppStream: React.FC<AppStreamProps> = ({
             const endedPinch = wasTrackedForPinch && pinchActive;
             if (pinchPointers.size < 2) {
                 pinchActive = false;
+                twistLastAngleRad = null;
             }
             if (endedPinch) {
                 return;
             }
             if (evt.pointerId !== activePointerId) return;
             const wasDragging = isDragging;
+            const wasRotateDrag = isRotateDrag;
             activePointerId = null;
             isDragging = false;
+            isRotateDrag = false;
             try { video.releasePointerCapture(evt.pointerId); } catch {}
 
+            // Rotation drag never produces a tap — bail before the
+            // pick-request branch below, which would otherwise fire a
+            // navigation pick when the user releases the middle mouse
+            // button or Shift+LMB.
+            if (wasRotateDrag) return;
             if (wasDragging) return;
 
             // Quick tap — send pick request (NDC for object-fit: cover)
@@ -830,10 +925,12 @@ const AppStream: React.FC<AppStreamProps> = ({
             pinchPointers.delete(evt.pointerId);
             if (pinchPointers.size < 2) {
                 pinchActive = false;
+                twistLastAngleRad = null;
             }
             if (evt.pointerId !== activePointerId) return;
             activePointerId = null;
             isDragging = false;
+            isRotateDrag = false;
             try { video.releasePointerCapture(evt.pointerId); } catch {}
         };
 

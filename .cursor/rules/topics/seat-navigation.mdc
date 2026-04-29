@@ -136,21 +136,31 @@ python extract_event_seats.py
 ### Step 2: Generate the PointInstancer USD with variants
 
 **Script**: `Tools/generate_instancer.py`
-**Input**: `SM_Skandi-Seats.usd` (prototype mesh), `Data/extracted_seats_with_rows.json`, optionally `Data/extracted_event_seats.json`
+**Input**: `Scan-Arenaseats.usdc` (4 prototype meshes — Up/Down × Orange/White), `Data/extracted_seats_with_rows.json`, optionally `Data/extracted_event_seats.json`
 **Output**: `seats_instanced.usda` (or `.usdc`), `Data/availability_*.json`, plus config files in `navmesh_route_extension/config/`
 
 The script:
 1. Extracts Chair 0's mesh from the source USD as the prototype (geometry, UVs, materials with OmniPBR MDL, subsets)
-2. Creates 3 prototypes (no mirrored variants -- rotation is explicit per-instance):
+2. Creates 5 prototypes from `Scan-Arenaseats.usdc` (separate folded-Up and unfolded-Down meshes per colour, plus a green nav-target highlight):
 
-| Index | Prototype | Usage |
-|---|---|---|
-| 0 | Chair (orange/red) | Upper tier seats + companion seats |
-| 1 | ChairWhite | Lower tier seats (including `"parkett"` tier) |
-| 2 | ChairHighlight (green glow) | Runtime highlighting |
+| Index | Prototype | Source mesh | Usage |
+|---|---|---|---|
+| 0 | ChairOrangeUp | `SeatScandOrange_Up_001` | **Default** for upper tier + companion seats (folded, empty) |
+| 1 | ChairWhiteUp | `SeatScandWhite_Up_001` | **Default** for lower tier (including `"parkett"`), folded |
+| 2 | ChairOrangeDown | `SeatScandOrange_Down_001` | Runtime: occupied / nav-visited upper-tier seat |
+| 3 | ChairWhiteDown | `SeatScandWhite_Down_001` | Runtime: occupied / nav-visited lower-tier seat |
+| 4 | ChairHighlight | `SeatScandOrange_Down_001` (Down geometry, every subset rebound to a green-glow OmniPBR material) | Runtime: active seat-nav target |
+
+The variant `protoIndices` array only ever contains Up indices (0/1) — every Down/Highlight transition is a runtime session-layer override applied through `seat_proto_override` (see "Seat prototype override service" below).
+
+The four chair meshes share identical pivots in the source asset, which is what makes them safely swappable as PointInstancer prototypes — flipping `protoIndices[i]` between Up/Down/Highlight at runtime is purely a draw-call swap, no per-seat re-positioning.
 
 3. Applies `ROTATION_OFFSET = 180 deg` to correct prototype orientation relative to DXF rotations
 4. Applies `PROTO_SCALE = 10.0` to scale the cm-based prototype mesh to mm coordinates
+
+**Source asset orientation pitfall**: `Scan-Arenaseats.usdc` is authored Y-up but every chair mesh is internally Z-up — a `(-90°, 0, 0)` parent xformOp + `(0, -2.748, 3.135)` cm translate makes them display correctly inside the source's Y-up stage. Our generator's instancer is **Z-up**, so the parent transform must NOT be applied during prototype extraction (`extract_arena_prototype` reads raw mesh points, dropping the parent's translate too so the pivot matches the previous pipeline — no retuning of `BACKREST_OFFSET_MM`, `Z_OFFSET`, or row Z-heights). Applying the rotation lays every chair flat on its back; the bbox check at the top of `extract_arena_prototype`'s docstring is the regression test.
+
+**Companion-seat XY pivot** (`seat_pivot_offset.py`): companion seats use their own `SEAT_PIVOT_COMPANION_MM = -250.0` (50 mm forward of `SEAT_PIVOT_UPPER_MM = -300.0`). The ArenaSeatV2 backrest curves rearward, and companion seats sit against a wall — the 5 cm forward bias keeps the curved back from clipping. Upper-tier seats keep the original -300 mm pivot. Companion seats are excluded from `seats_lookup.json` (visual-only, not navigable), so this change is purely visual.
 5. Builds a `PointInstancer` with positions, orientations, scales, proto-indices, and `primvars:seatId` (per-instance, `varying` interpolation, full IDs like `"A-4-15"`)
 6. **Companion seats** (tier `"companion"`) are appended to every variant's instance arrays -- they are always visible but never included in availability files (visual-only, not navigable). For baseline variants all 65 companion seats are included; for the event variant only companion seats from surviving sections are included (sections removed by the event rules lose their companion seats too).
 7. Wheelchair seats are placed as separate Xform prims under `/World/WheelchairSpots` (position markers, no mesh). Their IDs are included in every availability file (always available regardless of capacity variant, since they are accessibility positions).
@@ -208,22 +218,63 @@ python create_lookup.py
 3. `get_seat_position()` always returns a position (seat exists in any variant). `is_seat_available()` checks the active availability set.
 4. Switching variant via `seatLayoutChange` event: unhighlights any active seat, updates USD VariantSet on the SeatInstancer prim, calls `seat_lookup.set_active_variant()` to swap the availability filter, then invalidates the seat highlight cache.
 
+## Seat prototype override service (seat_proto_override.py)
+
+Single owner of the seat instancer's session-layer `protoIndices` opinion. Three callers (`seat_highlight`, `seat_fold_state`, and the unhighlight nav-visited write) need to flip prototype indices on the same PointInstancer attribute — doing it from each module independently means whichever writes last wins, which would lose fold-state every time a highlight is applied (and vice versa). This module is the only place that writes the override; everyone else routes through `set_one` / `clear_one` / `set_overrides` / `set_down_for_seat`.
+
+Internal state is `{instance_idx: (proto_idx, priority)}`; `_flush()` rebuilds the merged array from the variant baseline + every override and writes it once. The variant baseline is read by walking the property stack and skipping the session layer, so our own override never loops back into the merge.
+
+**Priority ladder** (higher wins):
+
+| Constant | Value | Producer | Lifecycle |
+|---|---|---|---|
+| `FOLD_PRIORITY` | 1 | `seat_fold_state.refresh()` (crowd density change) | Bulk-cleared on every density flip via `set_overrides({}, clear_priority=FOLD_PRIORITY)` |
+| `NAV_VISITED_PRIORITY` | 5 | `seat_highlight.unhighlight_seat()` writes one when a route ends | Persists for the rest of the session — survives crowd flips and seating-variant swaps; only cleared by `reset()` (stage close) |
+| `HIGHLIGHT_PRIORITY` | 10 | `seat_highlight.highlight_seat()` writes one for the active nav target | Cleared by `unhighlight_seat()` (then immediately replaced with a NAV_VISITED Down at the same index) |
+
+**Helpers**:
+
+| Function | Use |
+|---|---|
+| `set_one(idx, proto, prio)` | Single-index override |
+| `clear_one(idx, prio)` | Drop one override **only if its priority matches** — guards against highlight clearing fold-state, etc. |
+| `set_overrides(updates, clear_priority=None)` | Bulk write at one priority; `clear_priority` drops every existing override at that level first |
+| `set_down_for_seat(idx, prio)` | Reads variant baseline at idx (0/1), maps via `_UP_TO_DOWN` to the matching Down (2/3), writes the override. Used by both `seat_fold_state` and `unhighlight_seat`. No-op for indices that don't sit on a known Up prototype. |
+| `get_baseline_proto(idx)` | Diagnostic — variant-baseline proto at idx |
+| `reapply()` | Re-flush against the current baseline. Called after `seating` variant change so existing overrides survive the baseline swap. |
+| `reset()` | Drop everything (e.g. stage close) |
+
+**Seating variant interaction**: `_on_seat_layout_change` in `extension.py` calls `seat_proto_override.reapply()` immediately after the USD VariantSet flips, then `seat_fold_state.refresh()`. Variant order is generator-stable, so visited / fold overrides at instance idx N still target the same seat after the flip.
+
 ## Seat highlighting (seat_highlight.py)
 
-Runtime per-seat highlight using PointInstancer prototype swapping.
+Runtime per-seat highlight using PointInstancer prototype swapping. Routes through `seat_proto_override` so highlight composes with crowd-driven Down-state and nav-visited Down-state without clobbering them.
 
 **Key design**: All highlight edits are written to the **session layer** so they never pollute the VariantSet data on the root layer. This prevents corruption when switching variants while a seat is highlighted.
 
 | Function | Behavior |
 |---|---|
-| `highlight_seat(seat_number)` | Reads `primvars:seatId` to find the instance index, swaps `protoIndices[i]` to `2` (ChairHighlight) on the session layer |
-| `unhighlight_seat()` | Calls `.Clear()` on the session layer's protoIndices opinion, letting the variant data show through |
+| `highlight_seat(seat_number)` | Reads `primvars:seatId` to find the instance index, calls `seat_proto_override.set_one(idx, HIGHLIGHT_INDEX=4, HIGHLIGHT_PRIORITY)`. Auto-unhighlights any previously highlighted seat first. |
+| `unhighlight_seat()` | Clears the highlight override, then **writes a NAV_VISITED Down override** at the same index via `set_down_for_seat` so the seat stays unfolded — the user has effectively sat down (see "Nav-visited Down state" below). Restores the seated-crowd character. |
 | `invalidate_cache()` | Clears the `seatId -> index` mapping (must be called after variant switch since instance arrays change) |
 | `get_highlighted_seat()` | Returns the currently highlighted seat number or `None` |
 
 **Seat ID format**: Full IDs like `"A-4-15"` are used directly for lookup (case-insensitive fallback). No zero-padding.
 
 **Instancer path**: `/World/Skandinavium/seats_instanced/SeatInstancer`
+
+### Nav-visited Down state
+
+When a seat route ends — auto-walk arrival, manual stop, proximity arrival, dismiss, switching to a different seat — `unhighlight_seat()` does **not** clear the seat back to baseline. It writes a `NAV_VISITED_PRIORITY` Down override so the chair stays unfolded for the rest of the session. Rationale: the user has "sat down" there, the chair shouldn't fold up behind them.
+
+| Behaviour | Why |
+|---|---|
+| Survives crowd density flips | Visited (priority 5) > FOLD (priority 1); the bulk-clear in `set_overrides(..., clear_priority=FOLD_PRIORITY)` only touches priority-1 entries. |
+| Survives seating-variant flips | `seat_proto_override.reapply()` re-flushes overrides against the new baseline; instance order is variant-stable in the generator so the visited idx still maps to the right seat. |
+| Loses to a new highlight | `HIGHLIGHT_PRIORITY` (10) > `NAV_VISITED_PRIORITY` (5); when the highlight is cleared, the visited Down on that seat is rewritten (it's the same priority-5 opinion that was already present, plus a fresh one from the new arrival). |
+| Cleared on stage close | `seat_proto_override.reset()` wipes everything; the override map is process-local. |
+
+**Wheelchair / companion seats**: visited Down is a no-op for these. Wheelchair seats live under `/World/WheelchairSpots` (separate Xforms, not in the PointInstancer); companion seats are in the instancer but are not navigable (`is_seat_available` returns False / never gets a `seatNavigate`). For both, no highlight ever writes a HIGHLIGHT override → no `unhighlight_seat()` call → no visited Down. Works as intended.
 
 ### Seated-crowd character hide (companion to highlight)
 
@@ -479,7 +530,7 @@ The seat widget includes **"Avoid crowds"** and **"Avoid noise"** toggle buttons
 | `data/Assets/Seats/Tools/extract_event_seats.py` | Step 1b: Event DXF + baseline -> `extracted_event_seats.json` (section removal, color=9 filtering, Parkettstolar floor seats) |
 | `data/Assets/Seats/Tools/generate_instancer.py` | Step 2: seat data + prototype mesh -> `seats_instanced.usda`/`.usdc` with 3 prototypes + VariantSets + per-variant availability |
 | `data/Assets/Seats/Tools/create_lookup.py` | Step 3: seat data (+ event data) + world transform -> `seats_lookup.json` |
-| `data/Assets/Seats/SM_Skandi-Seats.usd` | Source 3D model (prototype mesh for instancer) |
+| `data/Assets/Seats/Scan-Arenaseats.usdc` | Source 3D model — 4 chair prototypes (Up/Down × Orange/White) extracted by `generate_instancer.py`. Y-up source with internally Z-up meshes (parent transform deliberately not baked, see § "Source asset orientation pitfall"). |
 | `data/Assets/Seats/Data/extracted_seats_with_rows.json` | Master baseline data: per-seat id, section, row, position, rotation, tier, z-height |
 | `data/Assets/Seats/Data/extracted_event_seats.json` | Event variant data: filtered baseline + Parkettstolar floor seats |
 | `data/Assets/Seats/Data/row_heights.json` | Row Z-heights in mm (persistent, applied during extraction) |
@@ -493,7 +544,9 @@ The seat widget includes **"Avoid crowds"** and **"Avoid noise"** toggle buttons
 | `navmesh_route_extension/seat_nav_target_bridge.py` | Seat id + snap world cache for player-core arrival snap |
 | `navmesh_route_extension/services/kit_services/navmesh_route_service.py` | `_RouteInstance._emit_lightweight_measure` -- seat manual/auto thresholds, `lightweight_arrival` stop |
 | `navmesh_route_extension/services/kit_services/seat_lookup.py` | Position lookup, availability, variant management |
-| `navmesh_route_extension/services/kit_services/seat_highlight.py` | Session-layer prototype swap for per-seat highlighting; also drives `seated_crowd_highlight` |
+| `navmesh_route_extension/services/kit_services/seat_highlight.py` | Per-seat highlight; routes through `seat_proto_override` (HIGHLIGHT_PRIORITY); writes a NAV_VISITED Down on unhighlight; drives `seated_crowd_highlight` |
+| `navmesh_route_extension/services/kit_services/seat_proto_override.py` | Single owner of the seat instancer's session-layer `protoIndices` opinion; merges fold / nav-visited / highlight overrides at three priority levels |
+| `navmesh_route_extension/services/kit_services/seat_fold_state.py` | Crowd-driven seat fold-state — occupied seats Down, empty seats Up; refreshes on `seatedCrowdLayoutChanged` and after seating-variant flip |
 | `navmesh_route_extension/services/kit_services/seated_crowd_highlight.py` | Hides the seated-crowd character on the highlighted seat by unioning its id into `invisibleIds` on the session layer; re-applies on `seatedCrowdLayoutChanged` |
 | `navmesh_route_extension/services/kit_services/route_measure_service.py` | Distance + estimated time calculation (shared with spot routes) |
 | **Player extension** | |

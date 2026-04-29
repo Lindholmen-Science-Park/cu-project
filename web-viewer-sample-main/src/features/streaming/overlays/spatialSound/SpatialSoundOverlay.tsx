@@ -165,9 +165,11 @@ const SpatialSoundOverlayInner: React.FC = () => {
         lastPointer.current = { x: e.clientX, y: e.clientY };
         if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
             dragMoved.current = true;
-            // Listener rotation only — don't dispatch touchLookDelta to
-            // Kit, or the saved pose restored on close would race
-            // against background look deltas.
+            // Rotate Kit camera + audio listener in lockstep so what the
+            // user sees and hears stay aligned. exit_xform_view restores
+            // the saved camera local pose verbatim, so any in-overlay
+            // rotation is wiped on close — no leak risk.
+            sendMessage('touchLookDelta', { dx, dy });
             updateListenerOrientation(-dx * KIT_SENSITIVITY, -(dy * KIT_SENSITIVITY));
         }
     }, [updateListenerOrientation]);
@@ -244,16 +246,12 @@ const SpatialSoundOverlayInner: React.FC = () => {
         void play();
     }, [play]);
 
-    // Teleport ownership: enter dispatched by context.open() (skip-
-    // onboarding) or handleStartExperience (first-open). Exit fires
-    // here on unmount. Hot-swap is handled by the context — Kit
-    // keeps the *first* saved pose so exit always restores the
-    // original location.
-    useEffect(() => {
-        return () => {
-            sendMessage('playerExitXformView', {});
-        };
-    }, []);
+    // Teleport ownership: enter is dispatched by context.open() (skip-
+    // onboarding) or handleStartExperience (first-open); exit is
+    // dispatched by context.close(). Don't put exit in an unmount
+    // cleanup — React 18 StrictMode runs cleanup synthetically
+    // between mount cycles, which would dispatch exit and snap the
+    // player back to spawn while the overlay still shows player phase.
 
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {

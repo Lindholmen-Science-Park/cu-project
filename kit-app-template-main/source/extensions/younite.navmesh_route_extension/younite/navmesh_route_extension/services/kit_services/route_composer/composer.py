@@ -402,24 +402,39 @@ class RouteComposer:
             print("[shortcut_router] no groups loaded (check shortcuts.json + USD)")
             return None
 
-        # Same-floor skip: if start and end are within half the smallest
-        # vertical spacing between authored elevator landings, treat the
-        # trip as same-tier and skip shortcut pre-pass (saves NavMesh
-        # queries).  Do **not** force elevators on larger |ΔY| — vertical
-        # difference alone does not mean "take a lift" (e.g. concourse →
-        # high section-A seat can be one continuous ramp/stair NavMesh walk
-        # while the nearest evaluated hop rides *down* then walks back up).
-        # Shortcut vs walk is decided only by Dijkstra cost vs direct
-        # ``_walk_len`` (see ``find_best_plan`` with ``prefer_shortcut=False``).
+        def _walk_len(a: Vec3, b: Vec3) -> Optional[float]:
+            pts = self._navmesh_leg(a, b, ctx)
+            if pts is None or len(pts) < 2:
+                return None
+            total = 0.0
+            for i in range(1, len(pts)):
+                p, q = pts[i - 1], pts[i]
+                dx = p[0] - q[0]
+                dz = p[2] - q[2]
+                total += (dx * dx + dz * dz) ** 0.5
+            return total
+
+        # Same-floor skip: when |ΔY| is below the tier_cut threshold the
+        # trip is "same-tier" and any shortcut would force an unnecessary
+        # detour up/down a floor. In that case skipping the whole shortcut
+        # pre-pass is a real perf win (saves the K NavMesh queries inside
+        # ``find_best_plan``).
         #
-        # Bypass this optimization when ``prefer_shortcuts`` is on — the
-        # user explicitly asked for "lift if valid", and a destination on
-        # the very next floor (|ΔY| < tier_cut) is exactly the case where
-        # the strict-shortest baseline would never let the lift win even
-        # though the user wants it. The vertical filters inside
-        # ``_skip_hop_exit_vertical_backtrack`` still reject same-floor
-        # / wrong-band hops, so we don't open the door to "ride down to
-        # basement to reach a same-tier seat".
+        # Important: the optimisation is only safe when direct walking
+        # actually succeeds. If walking is unreachable in the active mode
+        # (classic case: wheelchair NavMesh blocks the staircase to the
+        # lower-restaurant quiet zone, |ΔY| ~3 m so still under tier_cut),
+        # the skip silently returns None and the caller has no fallback.
+        # We probe direct walking once here; if it succeeds we trust the
+        # tier optimisation and bail out, if it fails we fall through and
+        # let ``find_best_plan`` try a vertical hop — its strict-shortest
+        # comparison against ``direct_cm = _walk_len(...) = None`` makes
+        # any feasible hop win, and the existing vertical filters still
+        # reject illogical rides (basement-dip / wrong-band).
+        #
+        # Bypass the probe entirely when ``prefer_shortcuts`` is on — the
+        # user explicitly asked for "lift if valid", we want the search
+        # to run regardless of how short walking is.
         if not ctx.prefer_shortcuts:
             try:
                 ys: List[float] = []
@@ -434,27 +449,15 @@ class RouteComposer:
                     )
                     if min_gap > 0.0:
                         dy = abs(float(start[1]) - float(end[1]))
-                        # Never shortcut tiny vertical spans (nearby seats).  Half
-                        # the smallest lift landing gap alone can be too small when
-                        # floors are dense — also require |ΔY| ≥ 750 cm so concourse
-                        # → nearby section-A row does not enter the elevator pre-pass.
+                        # Half the smallest lift landing gap alone can be too small
+                        # when floors are dense — also require |ΔY| ≥ 750 cm so
+                        # concourse → nearby section-A row stays out of the lift
+                        # pre-pass.
                         tier_cut = max(float(min_gap) * 0.5, 750.0)
-                        if dy < tier_cut:
+                        if dy < tier_cut and _walk_len(start, end) is not None:
                             return None
             except Exception:
                 pass
-
-        def _walk_len(a: Vec3, b: Vec3) -> Optional[float]:
-            pts = self._navmesh_leg(a, b, ctx)
-            if pts is None or len(pts) < 2:
-                return None
-            total = 0.0
-            for i in range(1, len(pts)):
-                p, q = pts[i - 1], pts[i]
-                dx = p[0] - q[0]
-                dz = p[2] - q[2]
-                total += (dx * dx + dz * dz) ** 0.5
-            return total
 
         try:
             plan = router.find_best_plan(
@@ -976,9 +979,23 @@ class RouteComposer:
     def _plan_intra_island_via(
         self, start: Vec3, end: Vec3,
     ) -> List[Vec3]:
-        """Waypoint-router via-points for an intra-island route, or ``[]``."""
+        """Waypoint-router via-points for an intra-island route, or ``[]``.
+
+        Mirrors the engine's behaviour by pruning via-points the player
+        has already walked past via the shared
+        :func:`waypoint_router.prune_passed_via_points` helper. Without
+        this pruning the bird-eye preview (which calls compose() directly
+        and bypasses ``RouteInstance._compute_path``) would re-introduce
+        ring waypoints the engine would otherwise drop, showing up as a
+        spurious "extra arm" on the dashed overlay — most visible when
+        the player is already inside the corridor and asks for directions
+        to an outdoor map-marker spawn.
+        """
         try:
-            from ..waypoint_router import plan_route_to_position
+            from ..waypoint_router import (
+                plan_route_to_position,
+                prune_passed_via_points,
+            )
         except Exception:
             return []
         try:
@@ -988,7 +1005,19 @@ class RouteComposer:
             )
         except Exception:
             return []
-        return [(float(p[0]), float(p[1]), float(p[2])) for p in (via or [])]
+        if not via:
+            return []
+        normalised: List[Vec3] = [
+            (float(p[0]), float(p[1]), float(p[2])) for p in via
+        ]
+        try:
+            return prune_passed_via_points(
+                (float(start[0]), float(start[1]), float(start[2])),
+                normalised,
+                (float(end[0]), float(end[1]), float(end[2])),
+            )
+        except Exception:
+            return normalised
 
     def _build_multi_segment_navmesh_route(
         self,

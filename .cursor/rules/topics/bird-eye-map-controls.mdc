@@ -1,7 +1,8 @@
 ---
-description: Bird-eye map controls — drag-pan ("grab the world"), cinematic camera tilt while panels are open (BirdEyeFramer), endpoint icon swap on the route overlay, and the inert-backdrop rule that keeps drag-pan alive under bottom sheets. Read when working on bird-eye view interactions, the directions / POI sheets, or any feature that overlays a panel on top of the bird-eye stream.
+description: Bird-eye map controls — drag-pan ("grab the world"), two-finger twist / middle-mouse map rotation (BirdEyeYawService), cinematic camera tilt while panels are open (BirdEyeFramer), endpoint icon swap on the route overlay, and the inert-backdrop rule that keeps drag-pan alive under bottom sheets. Read when working on bird-eye view interactions, the directions / POI sheets, or any feature that overlays a panel on top of the bird-eye stream.
 globs:
   - "**/bird_eye_framer*"
+  - "**/bird_eye_yaw_service*"
   - "**/bird_eye_usd_translate_mover*"
   - "**/usd_viewer_player_core_extension/extension.py"
   - "**/MapMarkerDirectionsPanel*"
@@ -19,6 +20,7 @@ This file documents three tightly-coupled behaviors that all share the same cons
 | Behavior | Lives in | Trigger |
 |---|---|---|
 | Camera-relative drag-pan ("grab the world") | `bird_eye_usd_translate_mover.py` + `player_input_controller.py` | Pointer drag on the stream when `viewType === "birdEye"` |
+| Map rotation (two-finger twist / middle-mouse / Shift+LMB) | `bird_eye_yaw_service.py` + `AppStream.tsx` | `birdEyeYawDelta` events from web |
 | Cinematic tilt while panel is open | `bird_eye_framer.py` + `player_core_extension/extension.py` | `birdEyeFrameTarget` / `birdEyeFrameRestore` events from web |
 | Map-marker icon swap mirroring the panel swap arrow | `BirdEyeRouteOverlay.tsx` reads `nav.mapMarkerDirectionsSwapped` | User clicks the swap button in the directions panel |
 
@@ -120,6 +122,82 @@ On view-type switch (e.g. teleport), `SettingsWatchers` calls `framer.snap_resto
 
 ---
 
+## 2b. Map rotation — `BirdEyeYawService`
+
+Spec: yaw-only map rotation, pivoting around the player marker's screen position (the player body's world XZ — see §2b "Why we rotate the player body" below for why this is *effectively* the `camera_self` pivot the spec asked for). Reset on every bird-eye entry. Web-driven by **two-finger twist** on touch and **middle-mouse drag** (or **Shift + left-mouse drag** as a trackpad fallback) on desktop. Pinch zoom and twist run **simultaneously** during a single two-finger gesture (standard mobile-map UX).
+
+### Why we rotate the **player body** around world +Y (not the camera's local Z)
+
+The first iteration of this service wrote the camera's local `RotateXYZ.z` on the assumption that "in bird-eye the camera looks straight down, so its local Z axis is roughly world up." That's almost true — but the player body's spawn rotation `(159°, -45°, 180°)` tilts the camera's local Z far enough off vertical that the rotation reads as a **horizon roll** (buildings tip diagonally), not a map rotation.
+
+`BirdEyeYawService` instead composes the new yaw onto the **player body's** existing `xformOp:rotateXYZ`, applying it at the world (parent) level:
+
+```python
+baseline_rot = Rz(bz) * Ry(by) * Rx(bx)            # body's current rotation
+yaw_world    = Ry(yaw_deg)                          # rotate around world +Y
+target       = yaw_world * baseline_rot             # PREPEND in matrix order
+new_euler    = target.Decompose(Vec3d X, Y, Z)      # back to USD RotateXYZ
+```
+
+Because the camera is parented under the body, this rotates the bird-eye view around the body's pivot (= the camera's world XZ position) — the player marker stays put on screen and everything else swings around it. `BirdEyeUsdTranslateMover.drive()` derives its pan basis from `cam_xf.ComputeLocalToWorldTransform()`, so drag-pan automatically follows the new heading without any extra wiring.
+
+### Baseline capture — drift-free repeated deltas
+
+The body's Euler at the **first** `apply_delta` call is captured into `_baseline_euler`. Every subsequent call recomputes the body rotation as `Ry(total_yaw) * baseline`. Read-modify-decompose-write per call would slowly drift through Gf's decomposition rounding; recomposing from the baseline is exact for any total yaw.
+
+### Gimbal guard
+
+Decomposition is ambiguous when the body's pitch is near ±90°. The bird-eye spawn pitch is ~-45° so the guard never trips in practice — but if a future spawn point is added inside the band, the service drops the apply (with a one-line log) rather than emit a decomposition that snaps the camera around. Guard width: `_GIMBAL_GUARD_DEG = 2.0`.
+
+### Defensive read-modify-write on the framer
+
+`BirdEyeFramer` only writes the X (pitch) component, but its `_write_pitch_deg` was updated to read-modify-write so it preserves Y/Z. This is purely defensive — `BirdEyeYawService` no longer touches the camera, but if a future bird-eye service ever writes Y or Z on the camera's `RotateXYZ`, the framer won't clobber it.
+
+### Lifecycle
+
+```
+Web pointer pipeline (AppStream.tsx, bird-eye only):
+  Two fingers down                → twistLastAngleRad = atan2(p2 - p1)
+  Two-finger move                 → angle delta → sendCustomMessage('birdEyeYawDelta', { deltaDeg })
+                                  → pinch distance → birdEyeZoomLevel (existing pipeline)
+  Middle mouse / Shift+LMB drag   → dx * 0.4°/px → birdEyeYawDelta
+  Pointer up / cancel             → twistLastAngleRad = null
+
+Kit: BirdEyeYawService.apply_delta(delta_deg)
+  - guards on viewType === "birdEye"
+  - wraps accumulator into (-180, 180]
+  - lazily captures baseline body Euler on first call
+  - writes Decompose(Ry(total_yaw) * baseline) into body's RotateXYZ
+
+SettingsWatchers on view-type change:
+  - yaw.snap_restore() → restore baseline Euler, drop accumulator
+```
+
+### Sensitivity & sign conventions
+
+| Channel | Constant / formula | Sign behaviour |
+|---|---|---|
+| Mouse drag | `ROTATE_DEG_PER_PX = 0.4` | `dx > 0` (drag right) → positive yaw delta → camera rotates left → map appears to rotate right under the cursor ("grab the world" convention, matches drag-pan sign inversion in §1) |
+| Two-finger twist | 1:1 — `dRad → deg` | Fingers rotate clockwise on screen → negative yaw delta → map appears to rotate clockwise (mobile-map convention) |
+
+The `angleBetweenRad` helper negates screen Y (which grows downward) so it returns a CCW-positive mathematical angle, and `wrapAngle` collapses the ±π discontinuity into the shortest signed delta — without it, crossing the discontinuity once per gesture would emit a ~360° spike that snaps the camera around.
+
+A sub-degree threshold (`Math.abs(deltaDeg) < 0.05`) is applied web-side before sending so a "still" finger doesn't flood the data channel with micro-noise.
+
+### Pinch + twist coexistence
+
+On a single two-finger gesture, `handlePointerMove` updates the same `pinchPointers` map, recomputes both the distance (zoom) and the angle (yaw) per frame, and dispatches both events. The two Kit services are independent (`BirdEyeZoomService` writes the camera's `focalLength` on the session layer; `BirdEyeYawService` writes the player body's `RotateXYZ` Euler) so simultaneous pinch + twist Just Works.
+
+### Reset on bird-eye exit
+
+Per spec the user sees an axis-aligned map every time bird-eye is re-entered. `SettingsWatchers._on_view_type_changed` calls `yaw.snap_restore()` on every view-type change (alongside the existing `zoom.snap_restore()`). It restores the body's baseline Euler (captured on the first apply of this session) and drops the accumulator. If the user never rotated in this bird-eye session the baseline was never captured and the call is a no-op.
+
+### Rotation drag never produces a tap
+
+The rotation drag (middle mouse / Shift+LMB) sets `isRotateDrag = true` on pointerdown and `isDragging = true` immediately (skipping the `DRAG_THRESHOLD_PX` tap window). On pointerup, the `wasRotateDrag` branch returns *before* the navigation pick-request branch — otherwise releasing the middle button would silently fire a `birdEyePin` pick at the cursor location.
+
+---
+
 ## 3. Inert backdrop rule (don't break drag-pan with bottom sheets)
 
 The directions panel (`MapMarkerDirectionsPanel`) and POI sheet (`MapMarkerPoiSheet`) are bottom sheets that visually cover the lower portion of the bird-eye view. If their root (or a transparent backdrop element) had `pointer-events: auto`, the area between the top of the sheet and the top of the viewport would silently swallow touch / mouse drag events — the user could no longer drag-pan the map above the panel.
@@ -210,6 +288,8 @@ The route polyline geometry is always Kit's `first → last` path; only the icon
 | `birdEyeFrameTarget` | Web → Kit | Begin cinematic tilt-down animation |
 | `birdEyeFrameRestore` | Web → Kit | Animate back to the spawn pitch |
 | `touchLookDelta` | Web → Kit | Pointer drag deltas — rotates camera in FP, pans player in bird-eye |
+| `birdEyeYawDelta` | Web → Kit | `{ deltaDeg }` — incremental map rotation (twist / middle mouse / Shift+LMB); see §2b |
+| `birdEyeZoomLevel` | Web → Kit | `{ level }` — pinch / wheel zoom (focalLength) |
 | `birdEyePanFocusWorld` | Web → Kit | `{ worldPos: [x,y,z] }` — pan rig so target lies on view-center ray (bird-eye only; see §5) |
 
 No outbound events from the framer — the tilt is fire-and-forget from the panel's `useEffect`.
@@ -220,11 +300,13 @@ No outbound events from the framer — the tilt is fire-and-forget from the pane
 
 | File | Role |
 |---|---|
-| `bird_eye_framer.py` | Cinematic tilt animation service (frame / restore / snap_restore / update) |
-| `bird_eye_usd_translate_mover.py` | Bird-eye drag-pan mover; computes camera-relative XZ basis from `ComputeLocalToWorldTransform` |
+| `bird_eye_framer.py` | Cinematic tilt animation service (frame / restore / snap_restore / update). Read-modify-write on RotateXYZ to preserve yaw component |
+| `bird_eye_yaw_service.py` | Map rotation service — `apply_delta(deg)` composes a world-Y yaw onto the player body's `RotateXYZ` Euler (Decompose of `Ry(total) * baseline`). `snap_restore()` restores the captured baseline on view-type change |
+| `bird_eye_usd_translate_mover.py` | Bird-eye drag-pan mover; computes camera-relative XZ basis from `ComputeLocalToWorldTransform` (automatically follows yaw — no extra wiring needed) |
 | `player_input_controller.py` | Branches touch-look deltas into pan vs. look based on view type; applies "grab the world" sign inversion in the bird-eye branch |
 | `runtime/update_loop.py` | Per-frame call to `framer.update(dt)` after input controller |
-| `wiring/settings_watchers.py` | Calls `framer.snap_restore()` on view-type change |
+| `wiring/settings_watchers.py` | Calls `framer.snap_restore()` + `zoom.snap_restore()` + `yaw.snap_restore()` on view-type change |
+| `streaming/AppStream.tsx` | Pointer pipeline: pinch + twist on touch, middle-mouse / Shift+LMB rotation drag on mouse, dispatches `birdEyeYawDelta` |
 | `MapMarkerDirectionsPanel.tsx` + `.css` | Fires `birdEyeFrameTarget` / `birdEyeFrameRestore`; root is `pointer-events: none` |
 | `MapMarkerPoiSheet.tsx` | Same tilt contract as the directions panel; no backdrop button |
 | `BirdEyeRouteOverlay.tsx` | Reads `nav.mapMarkerDirectionsSwapped` to mirror the panel swap on the map markers |

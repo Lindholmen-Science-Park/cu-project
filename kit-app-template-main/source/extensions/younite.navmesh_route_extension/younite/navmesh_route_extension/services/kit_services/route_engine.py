@@ -50,9 +50,6 @@ from .route_measure_service import (
     RouteMeasure,
 )
 
-# Via-point within this distance (cm) is considered "reached" during pruning.
-VIA_POINT_REACHED_CM = 300.0
-
 # Safety cap: abandon wait for player pathfind after this many seconds.
 PLAYER_PATH_CALC_TIMEOUT_SEC = 1.0
 
@@ -690,42 +687,32 @@ class RouteInstance:
         via_points: List[Tuple[float, float, float]],
         end_pos: Optional[Tuple[float, float, float]] = None,
     ) -> List[Tuple[float, float, float]]:
-        """Remove via_points the player has already passed so recalculation
-        doesn't route backwards.
+        """Per-route logging wrapper around the shared pruning helper.
 
-        Uses a dot-product direction test: if the player is "ahead" of
-        ``wp[i]`` along the route direction, the waypoint is pruned.
+        Delegates to :func:`waypoint_router.prune_passed_via_points` so
+        the composer's auto-corridor branch (bird-eye preview) and the
+        engine apply the same forward-bias dot-product test. Without the
+        shared helper the bird-eye preview would re-introduce passed
+        ring waypoints as an "extra arm" the engine had pruned away.
         """
-        if not via_points:
-            return []
+        from .waypoint_router import (
+            VIA_POINT_REACHED_CM as _SHARED_REACHED_CM,
+            prune_passed_via_points as _shared_prune,
+        )
 
-        n = len(via_points)
-        prune_to = 0
-
-        successors = list(via_points[1:])
-        if end_pos is not None:
-            successors.append(end_pos)
-
-        for i in range(len(successors)):
-            wp_curr = via_points[i]
-            wp_next = successors[i]
-            rdx = wp_next[0] - wp_curr[0]
-            rdz = wp_next[2] - wp_curr[2]
-            pdx = player_pos[0] - wp_curr[0]
-            pdz = player_pos[2] - wp_curr[2]
-            dot = rdx * pdx + rdz * pdz
-            if dot > 0:
-                prune_to = i + 1
-            else:
-                break
-
-        if prune_to < n:
-            if self._dist_xz(player_pos, via_points[prune_to]) < VIA_POINT_REACHED_CM:
-                prune_to += 1
-
-        pruned = via_points[prune_to:]
-        if prune_to > 0:
-            print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] Pruned {prune_to} passed via-points, {len(pruned)} remaining")
+        original_count = len(via_points)
+        pruned = _shared_prune(
+            player_pos,
+            list(via_points),
+            end_pos,
+            reached_threshold_cm=_SHARED_REACHED_CM,
+        )
+        dropped = original_count - len(pruned)
+        if dropped > 0:
+            print(
+                f"[NAVMESH_ROUTE:{self._cfg.route_id}] "
+                f"Pruned {dropped} passed via-points, {len(pruned)} remaining"
+            )
         return pruned
 
     # ─────────────────────────────────────────────────────────────────

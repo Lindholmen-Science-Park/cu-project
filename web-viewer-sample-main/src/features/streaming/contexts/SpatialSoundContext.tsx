@@ -48,17 +48,11 @@ export function SpatialSoundProvider({ children }: { children: React.ReactNode }
     const cancelPendingRef = useRef<(() => void) | null>(null);
 
     const cancelPending = useCallback(() => {
-        const hadPending = pendingPrimPathRef.current !== null;
         if (cancelPendingRef.current) {
             try { cancelPendingRef.current(); } catch { /* ignore */ }
             cancelPendingRef.current = null;
         }
         pendingPrimPathRef.current = null;
-        // If a prepare was in flight, exit so a late teleport ack
-        // doesn't strand the user at the marker pose with no overlay.
-        if (hadPending) {
-            sendMessage('playerExitXformView', {});
-        }
     }, []);
 
     const open = useCallback((next: SpatialSoundEntry) => {
@@ -106,6 +100,11 @@ export function SpatialSoundProvider({ children }: { children: React.ReactNode }
 
     const close = useCallback(() => {
         cancelPending();
+        // Sole owner of the exit dispatch (callback path, so React 18
+        // StrictMode never double-fires it). Kit's exit_xform_view is
+        // idempotent — safe even if no enter was sent (onboarding-only
+        // open).
+        sendMessage('playerExitXformView', {});
         setEntry(null);
     }, [cancelPending]);
 
