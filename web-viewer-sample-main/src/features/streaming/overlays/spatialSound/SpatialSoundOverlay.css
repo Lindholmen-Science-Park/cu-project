@@ -10,6 +10,11 @@
     animation: ssp-fade-in 0.22s ease;
 }
 
+/* Onboarding: same dim as `.v360-overlay` default (video onboarding). */
+.ssp-overlay--onboarding {
+    background: rgba(0, 0, 0, 0.6);
+}
+
 @keyframes ssp-fade-in {
     from { opacity: 0; }
     to   { opacity: 1; }
@@ -31,7 +36,7 @@
     padding: max(48px, env(safe-area-inset-top, 0px)) var(--page-edge-right, 16px) 0 var(--page-edge-left, 16px);
     pointer-events: none;
     opacity: 0;
-    transition: opacity 0.18s ease;
+    transition: opacity 0.3s ease;
 }
 
 .ssp-top-bar--visible {
@@ -68,28 +73,54 @@
     align-items: center;
     gap: 6px;
     margin-top: max(100px, env(safe-area-inset-top, 100px));
-    z-index: 1;
+    z-index: 3;
+    pointer-events: none;
 }
 
+/* During spatial onboarding, float header over the stage (like video: no header in flow)
+   so `.ssp-onboarding-stage` fills the viewport — `bottom: 260px` on the card matches Video360. */
+.ssp-overlay--onboarding .ssp-header {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    margin-top: max(100px, env(safe-area-inset-top, 100px));
+}
+
+.ssp-overlay--onboarding .ssp-header .ssp-label,
+.ssp-overlay--onboarding .ssp-header .ssp-title {
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
+}
+
+.ssp-overlay--onboarding .ssp-header .ssp-title {
+    max-width: min(90vw, 280px);
+    text-wrap: balance;
+}
+
+/* Eyebrow — Lemon / Lexend Medium 18 */
 .ssp-label {
+    color: var(--Lemon, #DCFF7D);
+    text-align: center;
     font-family: Lexend, sans-serif;
-    font-weight: 500;
     font-size: 18px;
+    font-style: normal;
+    font-weight: 500;
     line-height: 110%;
     letter-spacing: 0;
+    margin: 0;
     text-transform: uppercase;
-    color: #DCFF7D;
-    text-align: center;
 }
 
+/* Title — Off-white / Lexend Semibold 32 */
 .ssp-title {
+    color: var(--Off-white, #F6F6F6);
+    text-align: center;
     font-family: Lexend, sans-serif;
-    font-weight: 600;
     font-size: 32px;
+    font-style: normal;
+    font-weight: 600;
     line-height: 120%;
     letter-spacing: 0;
-    color: #fff;
-    text-align: center;
     margin: 0;
 }
 
@@ -114,6 +145,13 @@
 
 .ssp-visualization--draggable:active {
     cursor: grabbing;
+}
+
+/* Onboarding: stage fills width; trim bottom padding so the card can sit mid-viewport. */
+.ssp-visualization--onboarding {
+    align-items: stretch;
+    justify-content: stretch;
+    padding-bottom: max(24px, env(safe-area-inset-bottom, 24px));
 }
 
 .ssp-rings {
@@ -190,7 +228,7 @@
     background: linear-gradient(0deg, rgba(0, 0, 0, 0.7) 0%, transparent 100%);
     pointer-events: none;
     opacity: 0;
-    transition: opacity 0.18s ease;
+    transition: opacity 0.3s ease;
 }
 
 .ssp-controls--visible {
@@ -320,7 +358,7 @@
     padding: 0 16px;
     pointer-events: none;
     z-index: 2;
-    transition: bottom 0.18s ease;
+    transition: bottom 0.3s ease;
 }
 
 /* When the bottom controls are visible, lift captions above them so the seek
@@ -357,54 +395,137 @@
 
 /* Focus rings live in `MediaPlayerControls.css` (.mpc-btn:focus-visible). */
 
-/* Onboarding card */
-.ssp-onboarding-card {
-    width: 320px;
-    max-width: calc(100% - 32px);
-    border-radius: 24px;
-    padding: 40px 24px;
+/* --- Onboarding: pixel-matched to Video360Overlay (own `ssp-*` classes, same rules) --- */
+
+.ssp-onboarding-stage {
+    position: relative;
     display: flex;
-    flex-direction: column;
     align-items: center;
-    gap: 24px;
-    background: rgba(246, 246, 246, 0.85);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
-    animation: ssp-card-in 0.3s ease-out;
+    justify-content: center;
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    box-sizing: border-box;
 }
 
-@keyframes ssp-card-in {
-    from { opacity: 0; transform: scale(0.95) translateY(12px); }
-    to   { opacity: 1; transform: scale(1) translateY(0); }
+.ssp-onboarding-bg-scrim {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.38);
+    pointer-events: none;
+    z-index: 1;
+}
+
+/* Centered in `.ssp-onboarding-stage` (flex); scrim stays absolute full-bleed beneath. */
+.ssp-onboarding-card {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    width: 320px;
+    min-width: 320px;
+    max-width: 320px;
+    padding: 32px 16px;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    border-radius: 24px;
+    background: rgba(234, 231, 229, 0.8);
+    backdrop-filter: blur(7.5px);
+    -webkit-backdrop-filter: blur(7.5px);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+    transform-origin: center center;
+    animation: ssp-onboarding-card-in 0.3s ease-out;
+}
+
+@keyframes ssp-onboarding-card-in {
+    from { opacity: 0; transform: scale(0.95); }
+    to   { opacity: 1; transform: scale(1); }
 }
 
 .ssp-onboarding-title {
     margin: 0;
+    flex: 1 0 0;
     color: #351A84;
     font-family: Lexend, sans-serif;
     font-weight: 500;
-    font-size: 20px;
-    line-height: 115%;
-    letter-spacing: 0;
-    text-align: center;
+    font-size: 24px;
+    font-style: normal;
+    line-height: 110%;
+    text-align: left;
+    align-self: stretch;
+}
+
+.ssp-onboarding-title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    align-self: stretch;
+    margin-bottom: 24px;
+}
+
+.ssp-onboarding-read-btn {
+    display: flex;
+    width: 30px;
+    height: 30px;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    aspect-ratio: 1 / 1;
+    border-radius: 80px;
+    border: 1px solid var(--Dark-Purple, #351A84);
+    background: transparent;
+    color: var(--Dark-Purple, #351A84);
+    cursor: pointer;
+    flex-shrink: 0;
+    padding: 0;
+    transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.15s ease;
+}
+
+.ssp-onboarding-read-btn:hover,
+.ssp-onboarding-read-btn--playing {
+    background: var(--Dark-Purple, #351A84);
+    border-color: var(--Dark-Purple, #351A84);
+    color: var(--Off-white, #F6F6F6);
+}
+
+.ssp-onboarding-read-btn:active {
+    transform: scale(0.96);
+}
+
+.ssp-onboarding-read-btn:focus-visible {
+    outline: 2px solid var(--Dark-Purple, #351A84);
+    outline-offset: 2px;
+}
+
+.ssp-onboarding-read-btn-icon {
+    width: 14px;
+    height: 14px;
+    display: block;
+    flex-shrink: 0;
+    pointer-events: none;
 }
 
 .ssp-onboarding-phone-icon {
     display: block;
-    margin: 8px auto;
+    margin: 0 auto 24px;
+    width: 91px;
+    height: 141px;
 }
 
+/* Body text — Medium — 16 (fixed at all breakpoints; line-height 20.8px at 16×130%) */
 .ssp-onboarding-desc {
-    margin: 0;
-    color: #351A84;
+    margin: 0 0 24px;
+    align-self: stretch;
+    max-width: none;
+    color: var(--Dark-Purple, #351A84);
+    text-align: center;
     font-family: Lexend, sans-serif;
-    font-weight: 400;
     font-size: 16px;
+    font-style: normal;
+    font-weight: 400;
     line-height: 130%;
     letter-spacing: 0;
-    text-align: center;
-    max-width: 272px;
 }
 
 .ssp-onboarding-btn {
@@ -412,25 +533,28 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
+    width: 100%;
+    max-width: 278px;
     padding: 16px 18px;
     border-radius: 32px;
     border: none;
-    background: #F6F6F6;
-    color: #351A84;
+    background: var(--Dark-Purple, #351A84);
+    color: var(--Lemon, #DCFF7D);
     font-family: Lexend, sans-serif;
     font-weight: 600;
-    font-size: 16px;
-    line-height: 100%;
-    letter-spacing: 0;
+    font-size: 17px;
+    font-style: normal;
+    line-height: normal;
+    text-align: right;
     cursor: pointer;
-    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.25);
+    box-shadow: 0 2px 3px 0 rgba(0, 0, 0, 0.25);
     -webkit-tap-highlight-color: transparent;
     transition: background 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
 }
 
 .ssp-onboarding-btn:hover {
-    background: #ececec;
-    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.28);
+    background: #2f1576;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.28);
 }
 
 .ssp-onboarding-btn:active {
@@ -486,10 +610,6 @@
     .ssp-onboarding-phone-icon {
         width: 80px;
         height: auto;
-    }
-
-    .ssp-onboarding-desc {
-        font-size: 14px;
     }
 
     .ssp-caption-line {

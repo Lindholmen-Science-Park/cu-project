@@ -18,43 +18,33 @@ export interface SpatialSoundEntry {
 }
 
 /**
- * Spatial-sound overlay state — owns the open/closed lifecycle, the active
- * iconGroup payload, and the per-session "has the user already seen the
- * onboarding card?" flag. The flag lives at provider scope (i.e. for the
- * lifetime of the streaming session) so first-open shows onboarding and
- * subsequent re-opens jump straight to the player.
+ * Spatial-sound overlay state — open/closed lifecycle and active iconGroup
+ * payload. Onboarding is always shown first when the overlay opens; playback
+ * starts only after the user confirms in the overlay (see `SpatialSoundOverlay`).
  *
- * 360° video is the parallel feature with its own `Video360Context` — kept
- * deliberately separate so completing one experience doesn't suppress the
- * other's onboarding.
+ * 360° video uses `Video360Context` separately.
  */
 export interface SpatialSoundContextType {
     entry: SpatialSoundEntry | null;
     isOpen: boolean;
-    hasOnboarded: boolean;
     open: (entry: SpatialSoundEntry) => void;
     close: () => void;
-    markOnboarded: () => void;
 }
 
 const SpatialSoundContext = createContext<SpatialSoundContextType | null>(null);
 
 export function SpatialSoundProvider({ children }: { children: React.ReactNode }) {
     const [entry, setEntry] = useState<SpatialSoundEntry | null>(null);
-    const [hasOnboarded, setHasOnboarded] = useState(false);
 
     const open = useCallback((next: SpatialSoundEntry) => setEntry(next), []);
     const close = useCallback(() => setEntry(null), []);
-    const markOnboarded = useCallback(() => setHasOnboarded(true), []);
 
     const value = useMemo<SpatialSoundContextType>(() => ({
         entry,
         isOpen: entry !== null,
-        hasOnboarded,
         open,
         close,
-        markOnboarded,
-    }), [entry, hasOnboarded, open, close, markOnboarded]);
+    }), [entry, open, close]);
 
     return <SpatialSoundContext.Provider value={value}>{children}</SpatialSoundContext.Provider>;
 }
