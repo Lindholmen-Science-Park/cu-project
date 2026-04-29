@@ -476,6 +476,7 @@
   },
   "spatialSound": {
     "label": "SON SPATIAL",
+    "settingsTitle": "Paramètres du son spatial",
     "listenButton": "Écouter le son spatial : {{title}}",
     "captions": "Sous-titres",
     "showCaptions": "Afficher les sous-titres",
@@ -492,6 +493,7 @@
   },
   "video360": {
     "label": "VIDÉO 360°",
+    "settingsTitle": "Paramètres de la vidéo 360°",
     "watchButton": "Regarder la vidéo 360° : {{title}}",
     "captions": "Sous-titres",
     "showCaptions": "Afficher les sous-titres",

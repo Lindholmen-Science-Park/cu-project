@@ -476,6 +476,7 @@
   },
   "spatialSound": {
     "label": "RUMSLIGT LJUD",
+    "settingsTitle": "Inställningar för rumsligt ljud",
     "listenButton": "Lyssna på rumsligt ljud: {{title}}",
     "captions": "Undertexter",
     "showCaptions": "Visa undertexter",
@@ -492,6 +493,7 @@
   },
   "video360": {
     "label": "360°-VIDEO",
+    "settingsTitle": "Inställningar för 360°-video",
     "watchButton": "Titta på 360°-video: {{title}}",
     "captions": "Undertexter",
     "showCaptions": "Visa undertexter",
