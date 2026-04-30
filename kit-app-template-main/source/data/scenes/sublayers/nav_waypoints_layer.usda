@@ -388,4 +388,157 @@ over "World"
         double3 xformOp:translate = (-2987.2339761309454, 2264.300048828125, -6139.071726228035)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
+
+    def Xform "nav_waypoint_U_inner"
+    {
+        float3 xformOp:rotateXYZ = (0, 225, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-1620.4532470703125, 2373.801025390625, -2969.57080078125)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def Xform "nav_waypoint_A_inner"
+    {
+        float3 xformOp:rotateXYZ = (180, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-334.69744873046875, 2374.801025390625, -3573.1982421875)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def Xform "nav_waypoint_B_inner"
+    {
+        float3 xformOp:rotateXYZ = (0, 155, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (1066.84619140625, 2374.80078125, -3346.74951171875)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def Xform "nav_waypoint_C_stadium"
+    {
+        float3 xformOp:rotateXYZ = (0, 123, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (2153.746337890625, 2374.801025390625, -2376.33203125)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def Xform "nav_waypoint_D_stadium"
+    {
+        float3 xformOp:rotateXYZ = (0, 106, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (2721.98828125, 2375.801025390625, -850.828369140625)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def Xform "nav_waypoint_G_stadium"
+    {
+        float3 xformOp:rotateXYZ = (0, 90, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (3027.103515625, 2374.801025390625, 1467.769775390625)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def Xform "nav_waypoint_J_stadium"
+    {
+        float3 xformOp:rotateXYZ = (1, 73, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (2875.3681640625, 2374.801025390625, 3098.2333984375)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def Xform "nav_waypoint_K_stadium"
+    {
+        float3 xformOp:rotateXYZ = (0, 45, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (2139.648193359375, 2374.801025390625, 4348.24755859375)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def Xform "nav_waypoint_L_stadium"
+    {
+        float3 xformOp:rotateXYZ = (-1, 7, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (806.2028198242188, 2376.801025390625, 4882.8740234375)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def Xform "nav_waypoint_M_stadium"
+    {
+        float3 xformOp:rotateXYZ = (0, -33, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-620.3941040039062, 2375.801025390625, 4675.27099609375)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def Xform "nav_waypoint_N_stadium"
+    {
+        float3 xformOp:rotateXYZ = (0, -54, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-1647.6500244140625, 2375.801025390625, 3680.085205078125)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def Xform "nav_waypoint_O_stadium"
+    {
+        float3 xformOp:rotateXYZ = (0, -90, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-2199.01220703125, 2374.801025390625, 2162.439697265625)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def Xform "nav_waypoint_R_stadium"
+    {
+        float3 xformOp:rotateXYZ = (0, -75, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-2468.990966796875, 2374.80078125, -150.56411743164062)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def Xform "nav_waypoint_T_stadium"
+    {
+        float3 xformOp:rotateXYZ = (0, -104, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-2349.341064453125, 2374.801025390625, -1747.1385498046875)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def Xform "nav_waypoint_E_stadium"
+    {
+        float3 xformOp:rotateXYZ = (0, -255, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (4148.9453125, 3261.199951171875, -1193.8902587890625)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def Xform "nav_waypoint_F_stadium"
+    {
+        float3 xformOp:rotateXYZ = (0, 100, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (3658.670166015625, 2840.7998046875, -210.0916748046875)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def Xform "nav_waypoint_H_stadium"
+    {
+        float3 xformOp:rotateXYZ = (0, 90, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (4513.38916015625, 3261.199951171875, 1459.385986328125)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def Xform "nav_waypoint_S_stadium"
+    {
+        float3 xformOp:rotateXYZ = (0, -90, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-4050.21923828125, 3260.199951171875, -126.04873657226562)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def Xform "nav_waypoint_P_stadium"
+    {
+        float3 xformOp:rotateXYZ = (0, -73, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-3686.26123046875, 3260.199951171875, 2554.223876953125)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
 }
+
