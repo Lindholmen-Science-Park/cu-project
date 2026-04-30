@@ -69,6 +69,35 @@ ROUTE_SEAT_MANUAL_NEAR_THRESHOLD_CM = 250.0
 # stair half-steps while rejecting being on a different floor level.
 ROUTE_ARRIVAL_VERTICAL_TOLERANCE_CM = 200.0
 
+# Master switch for the validated XZ straightening stage on calculated /
+# guided routes (``seat_nav`` / ``find_my_seat`` / ``find_toilets`` /
+# ``quiet_zone_nav`` / ``poi_nav`` / ``default``, single- or multi-leg).
+# Player point-and-click is *unaffected* by this flag — that route lives
+# in ``_player_compute_in_thread`` and always straightens.
+#
+# False (default) — straightening is OFF for every calculated route.
+#   ``_straighten_path``'s XZ-only snap validation can accept a chord
+#   that crosses a low wall when the NavMesh detour around it is short
+#   (<10% longer than the chord) and the nearest NavMesh point at each
+#   interior probe sits on the aisle/tier on the other side of the
+#   wall — the rendered polyline then clips through the wall. Most
+#   visible on ``seat_nav``'s final near-seat leg, after
+#   ``_prune_passed_via_points`` (or ``plan_route``'s start-side
+#   shortcut) has emptied the corridor list.
+#
+# True — restores the legacy behaviour:
+#   * single-leg routes (``via_points`` empty) → straightening ON
+#   * multi-leg corridor routes (``via_points`` set) → straightening
+#     OFF (the composer's per-leg context still hard-codes False inside
+#     ``_build_multi_segment_navmesh_route`` for the same wall-clip
+#     reasons + O(n²) sub-query cost).
+#
+# Flip this to True if a future ``_straighten_path`` rework lifts the
+# wall-clip hazard (e.g. by adding 3D-distance / Y-coherence to the
+# snap validation, or by sampling the chord at finer intervals — see
+# the discussion in the topic file ``navmesh-path-refinement.mdc``).
+ENABLE_VALIDATED_STRAIGHTEN_CALCULATED_ROUTES = False
+
 Vec3Ref = Union[str, Sequence[float]]
 Vec3 = Tuple[float, float, float]
 
@@ -541,11 +570,19 @@ class RouteInstance:
 
         composer = get_route_composer()
 
-        # Multi-segment via-point legs always run the composer with the
-        # cheap native straightener (matches the legacy
-        # ``_compute_multi_segment`` behaviour); single-leg routes get
-        # the validated XZ straightener for visual quality.
-        apply_validated = not bool(via_points)
+        # Validated XZ straightening is gated on the module-level toggle
+        # ``ENABLE_VALIDATED_STRAIGHTEN_CALCULATED_ROUTES`` (default
+        # False — see the constant's docstring for the wall-clip
+        # rationale). When the toggle is True the legacy "single-leg
+        # gets straightening, multi-leg corridor route doesn't" rule
+        # is restored; when False every calculated route keeps the
+        # raw NavMesh polyline regardless of via-point shape. Player
+        # point-and-click is handled in ``_player_compute_in_thread``
+        # and is never gated by this flag.
+        apply_validated = (
+            ENABLE_VALIDATED_STRAIGHTEN_CALCULATED_ROUTES
+            and not bool(via_points)
+        )
 
         if do_measure:
             composed, measure_dict = compose_with_measure(
