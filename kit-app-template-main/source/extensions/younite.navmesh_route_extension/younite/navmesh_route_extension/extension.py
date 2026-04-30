@@ -20,6 +20,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
             CameraDepthObstacleProvider,
         )
         from .services.kit_services.navmesh_mode_cache import NavMeshModeCache
+        from .navmesh_route_bridge import set_navmesh_route_dev_hooks, clear_navmesh_route_dev_hooks
         from .services.kit_services.bird_eye_route_projector import BirdEyeRouteProjector
         from .services.kit_services.bird_eye_pin_service import BirdEyePinService
         from .services.kit_services.osm_route_overlay_service import OsmRouteOverlayService
@@ -97,7 +98,15 @@ class NavMeshRouteExtension(omni.ext.IExt):
         # cache uses its own per-mode settings via the orchestrator's
         # get_agent_settings_for_mode().
         async def _orchestrator_dual_bake(*_args, **_kwargs) -> bool:
-            return await self._mode_cache.bake_both_modes()
+            ok = await self._mode_cache.bake_both_modes()
+            if ok:
+                try:
+                    from younite.messaging_core_extension.message_utils import dispatch_to_events2
+
+                    dispatch_to_events2("navmeshDualBakeComplete", {"success": True})
+                except Exception as exc:
+                    print(f"[navmesh_route] navmeshDualBakeComplete dispatch failed: {exc}")
+            return ok
 
         self._orchestrator = NavMeshBakeOrchestrator(
             do_rebake=_orchestrator_dual_bake,
@@ -109,6 +118,17 @@ class NavMeshRouteExtension(omni.ext.IExt):
         self._orchestrator.register_provider(self._incident_provider)
         self._orchestrator.register_provider(self._sound_provider)
         self._orchestrator.register_provider(self._camera_depth_provider)
+
+        def _schedule_rebake_if_idle() -> None:
+            try:
+                if self._initial_bake_task is None or self._initial_bake_task.done():
+                    self._initial_bake_task = asyncio.ensure_future(
+                        self._orchestrator.request_rebake()
+                    )
+            except Exception as exc:
+                print(f"[navmesh_route] schedule rebake if idle failed: {exc}")
+
+        set_navmesh_route_dev_hooks(self._mode_cache, _schedule_rebake_if_idle)
 
         try:
             from younite.usd_viewer_stage_core_extension.first_person_navmesh_bridge import (
@@ -1752,6 +1772,12 @@ class NavMeshRouteExtension(omni.ext.IExt):
             print(f"[navmesh_route] subscribe failed: {e}")
 
     def on_shutdown(self):
+        try:
+            from .navmesh_route_bridge import clear_navmesh_route_dev_hooks
+
+            clear_navmesh_route_dev_hooks()
+        except Exception:
+            pass
         try:
             from younite.usd_viewer_stage_core_extension.first_person_navmesh_bridge import (
                 set_first_person_navmesh_prepare,

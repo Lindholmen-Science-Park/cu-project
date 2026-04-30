@@ -2,6 +2,7 @@ import i18n from '../../../../i18n';
 import { sendMessage } from '../../messaging';
 import type { NavigationGuideAction, NavigationGuideStep, PoiResult } from '../../types';
 import type { EventStateSetters } from './types';
+import { showTriggerNotification, scheduleSeatArrivalCelebration, schedulePoiArrival, revertWheelchairMode } from './helpers';
 
 function parseNavigationGuideSteps(raw: unknown): NavigationGuideStep[] | undefined {
     if (!Array.isArray(raw)) return undefined;
@@ -18,7 +19,6 @@ function parseNavigationGuideSteps(raw: unknown): NavigationGuideStep[] | undefi
     }
     return out.length ? out : undefined;
 }
-import { showTriggerNotification, scheduleSeatArrivalCelebration, schedulePoiArrival, revertWheelchairMode } from './helpers';
 
 /** Sync Kit PointClickAutoMover off — same payload as handleAutoMoveStatus (navmesh arrival can fire first). */
 function syncNavigationAutoMoveOff(): void {
@@ -34,6 +34,21 @@ function syncNavigationAutoMoveOff(): void {
 }
 
 export function handleNavigationEvents(event: any, s: EventStateSetters): void {
+    const et = event.event_type;
+    if (et === 'accessibilityDiffStatus' || et === 'navmeshDebugStatus') {
+        const p = event.payload || {};
+        if (p.visible == null) return;
+        const vis = !!p.visible;
+        try {
+            if (et === 'accessibilityDiffStatus') {
+                s.setAccessibilityDiffVisible?.(vis);
+            } else {
+                s.setNavmeshDebugOverlayVisible?.(vis);
+            }
+        } catch { /* noop */ }
+        return;
+    }
+
     if (event.event_type === 'navmeshRouteStatus') {
         const rid = (event.payload && (event.payload.routeId || event.payload.route_id)) || 'default';
         if (rid === 'default') {

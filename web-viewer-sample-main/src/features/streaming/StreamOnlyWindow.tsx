@@ -333,6 +333,8 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setMediaAdminKitRegistry: ctrl.setMediaAdminKitRegistry,
         setMediaContentTheme: ctrl.setMediaContentTheme,
         setDevLocaleWriteStatus: ctrl.setDevLocaleWriteStatus,
+        setAccessibilityDiffVisible: nav.setAccessibilityDiffVisible,
+        setNavmeshDebugOverlayVisible: nav.setNavmeshDebugOverlayVisible,
     });
 
     const combinedHandleCustomEvent = useMemo(

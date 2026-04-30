@@ -87,6 +87,12 @@ class StageCoreExtension(omni.ext.IExt):
 
         # World state sync (central registry — must be created before services that write to it)
         self._world_state_sync = WorldStateSyncService()
+        try:
+            from .services.core_services.world_state_sync_service import register_world_state_sync_service
+
+            register_world_state_sync_service(self._world_state_sync)
+        except Exception:
+            pass
 
         # Core services (split out of this extension)
         self._ui_stage_service = UiStageService(
@@ -418,6 +424,12 @@ class StageCoreExtension(omni.ext.IExt):
         try:
             if getattr(self, "_world_state_sync", None):
                 self._world_state_sync.stop()
+        except Exception:
+            pass
+        try:
+            from .services.core_services.world_state_sync_service import register_world_state_sync_service
+
+            register_world_state_sync_service(None)
         except Exception:
             pass
         self._world_state_sync = None
