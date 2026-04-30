@@ -129,17 +129,6 @@ const CUControls: React.FC = () => {
                 ? t('streaming.switchingFirstPerson')
                 : t('streaming.switchingOverview'),
             onFadeOutComplete: () => {
-                if (target === 'bird_eye') {
-                    try {
-                        sendMessage('navigationStateSet', {
-                            movementMode: 'pointClick',
-                            autoMove: false,
-                            routeId: 'player',
-                            endPos: null,
-                            endpointPath: null,
-                        });
-                    } catch { /* best-effort */ }
-                }
                 env.handleCameraChange(target);
             },
         });

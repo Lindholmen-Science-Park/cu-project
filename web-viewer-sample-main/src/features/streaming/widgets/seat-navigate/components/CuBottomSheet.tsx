@@ -123,7 +123,7 @@ const CuBottomSheet: React.FC<CuBottomSheetProps> = ({
                                     draggable={false}
                                     aria-hidden={true}
                                 />
-                                {t('seat.standard')}
+                                {t('seat.byFoot')}
                             </button>
                             <button
                                 type="button"

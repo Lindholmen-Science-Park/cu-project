@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { useAppMode } from '../../../context/AppModeContext';
 import { useEnvironment, useNavigation, useStream, useControl, useAppUI } from '../../streaming/contexts';
 import { beginViewTransition } from '../../streaming/viewTransition';
-import { FIXED_CAMERAS } from '../../streaming/messaging';
+import { FIXED_CAMERAS, sendMessage } from '../../streaming/messaging';
 import {
     CamerasSubmenu, SoundSubmenu, NavigationSubmenu, SceneSubmenu,
     MediaSubmenu, SimulationSubmenu, ToolsSubmenu, IotSubmenu,
@@ -50,6 +50,20 @@ const UIControls: React.FC = () => {
     const handleCameraChangeForUi = useCallback(
         (cameraType: CameraType) => {
             if (cameraType === 'space') {
+                // Snapshot the player's first-person pose on Kit before we
+                // hide them under the globe overlay. When the user later
+                // clicks a globe pin to exit back into bird's-eye, the normal
+                // FP→birdEye `cameraViewSwitchRequest` handler will only see a
+                // valid stored FP state if it was captured BEFORE the player
+                // got teleported to the bird-eye spawn — otherwise wayfinding
+                // and the user-location arrow snap to the bird-eye spawn
+                // instead of where the user actually was on the ground.
+                // Direct Space entry (FP → space → globe pin → bird_eye)
+                // skips the usual FP→birdEye step entirely, so we capture
+                // here as the explicit pre-space store.
+                if (env.currentCamera === 'first_person') {
+                    sendMessage('playerStateCaptureRequest', {});
+                }
                 beginViewTransition({
                     message: t('streaming.enteringSpace'),
                     onFadeOutComplete: () => {

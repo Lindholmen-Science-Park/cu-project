@@ -8,6 +8,16 @@ Clickable map markers projected onto spawn point positions in the bird's eye vie
 
 **Bird's eye only**: Map markers are filtered out when not in bird's eye camera mode. `StreamOnlyWindow.tsx` passes `hiddenStyles={['mapMarker']}` to `InteractionBoxesOverlay` when `currentCamera !== 'bird_eye'`. The `hiddenStyles` prop filters items by their `ui.style` before rendering.
 
+## Visibility gotcha — `_auto_move_active` gating
+
+Markers can also disappear for a much subtler reason: the **interactions extension** (`younite.interactions_extension`) gates its entire `_on_update` tick on a `_auto_move_active` flag. While that flag is `True` the projectables loop never runs, so no `uiInteractionBoxesUpdate` events reach the web — and both POI map markers **and** the bird-eye user-location arrow stay invisible even when `currentCamera === 'bird_eye'`.
+
+The flag is set on scene-load init (which dispatches `navigationStateSet { autoMove: true, routeId: 'player' }` so the auto-mover can drive the entry sequence) and is cleared by any subsequent `navigationStateSet { autoMove: false }`.
+
+**Required clear**: every web-side path that lands the player in bird's-eye must dispatch `navigationStateSet { autoMove: false, movementMode: 'pointClick', routeId: 'player', endPos: null, endpointPath: null }` before/with the camera switch. This is **centralised in `useEnvironmentHandlers.handleCameraChange`** so individual entry points (CU view toggle, dev `CamerasSubmenu` Bird's Eye button, globe pin exit) cannot forget. Idempotent — safe to send when already cleared.
+
+Historical bug: a direct `street level → dev → space → globe pin → bird_eye` sequence skipped every other bird-eye entry point and never cleared the flag, leaving markers and the user-location arrow invisible until the user manually toggled to first-person and back. Fixed by moving the clear into `handleCameraChange`. See `camera-teleport.mdc` § "Centralized bird-eye autoMove clear".
+
 **Config**: `source/data/interactions.json` (map marker entries with `"style": "mapMarker"`)
 **Marker images**: `source/data/map_markers/` (PNG files served to web via `@kit-map-markers` Vite alias)
 **Spawn points**: `source/data/scenes/sublayers/player_spawnpoints_layer.usda`

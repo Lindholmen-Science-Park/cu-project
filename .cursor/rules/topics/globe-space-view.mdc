@@ -27,7 +27,7 @@ web-viewer-sample-main/src/
 
 **Dependencies**: `cesium`, `resium`, `vite-plugin-cesium` (Vite plugin for Cesium asset handling).
 
-**Cesium Ion token**: stored in `.env` as `VITE_CESIUM_ION_TOKEN`. The same token used by Cesium for Omniverse in `main_scene.usda`.
+**Cesium Ion token**: stored in repo-root `.env` as `CESIUM_ION_TOKEN` (the same env var the Kit-side Cesium tile orchestrator and the `startstream*.bat` wrappers read). It's exposed to the web bundle via `vite.config.ts` → `envPrefix: ['VITE_', 'CESIUM_']` and read as `import.meta.env.CESIUM_ION_TOKEN`. If the token is missing the overlay logs a warning at module load and the default Cesium imagery + terrain (both Ion-backed) will silently fail to render — you get a black globe. The same token is used by Cesium for Omniverse in `main_scene.usda`.
 
 ---
 
@@ -166,6 +166,24 @@ Key details:
 - `handleCameraChange('space')` skips sending `cameraViewSwitchRequest` to Kit (Kit doesn't know about space mode)
 - `DevViewLayer` is suppressed when `currentCamera === 'space'`
 - Pin visibility is kept as `flyingIn` state — pins hidden during flight, hidden until fade-out completes via `setFlyingIn(false)` inside `onFadeOutComplete`
+
+### Pre-space FP state capture (`playerStateCaptureRequest`)
+
+When entering Space from first-person, `UIControls.handleCameraChangeForUi` sends `sendMessage('playerStateCaptureRequest', {})` **before** `beginViewTransition`. This snapshots and stores the player's current FP pose via `FpStateStore` on Kit, **without** switching views or teleporting.
+
+Why it's needed: a normal First Person → Bird's Eye toggle goes through `cameraViewSwitchRequest`, where `ViewSwitcher.on_camera_view_switch` captures FP state automatically. The Space → globe pin → bird_eye path skips that step entirely (Kit never sees the FP→space transition), so without an explicit pre-capture, the eventual exit to bird-eye would land with no stored FP state — the wayfinding "current location" and the bird-eye user-location arrow would snap to the bird-eye spawn instead of where the user actually was on the ground.
+
+The Kit handler (`ViewSwitcher.on_player_state_capture_request`) uses the same FP-only guard as `on_camera_view_switch`, so it's safe to send unconditionally — it never overwrites a stored FP pose with a non-FP one. See `camera-teleport.mdc` § "FP state capture/restore".
+
+### Web-side `'space'` guards (worldState / scene handlers)
+
+Kit doesn't know about the `'space'` camera type — when the globe is up, Kit still believes the camera is in `birdEye` (its last known state) and may emit `worldStateSync.cameraViewType = 'birdEye'` or `scene.loaded.viewType = 'birdEye'` echoes from late init or stage events. Without protection, those echoes would call `setCurrentCamera('bird_eye')` and unmount `<GlobeViewOverlay>` mid-flight.
+
+Both `worldStateHandlers.ts` and `sceneHandlers.ts` therefore use the functional `setCurrentCamera((cur) => cur === 'space' ? cur : mapped)` form so a Kit-driven `birdEye` echo is silently dropped while the web is intentionally in `'space'`. The actual exit to bird-eye is driven entirely by the globe's own `onFadeOutComplete → onExitToView('bird_eye') → handleCameraChange('bird_eye')`.
+
+### Bird-eye exit clears autoMove
+
+When the globe's exit calls `handleCameraChange('bird_eye')`, the centralised `navigationStateSet { autoMove: false }` dispatch fires (see `camera-teleport.mdc` § "Centralized bird-eye autoMove clear"). This is the only thing that lets POI map markers and the user-location arrow appear after a direct `street → space → bird_eye` sequence — without it, the projectables loop in the interactions extension stays gated by `_auto_move_active = True` and no `uiInteractionBoxesUpdate` ever reaches the web. See `map-markers.mdc` § "Visibility gotcha".
 
 ---
 

@@ -178,6 +178,18 @@ When the directions handlers need to land the player at a non-spawn pose (POI sw
 
 **Key constraint**: `FpStateStore.store(None)` must NOT happen in `ViewSwitcher.on_camera_view_switch` before the async coroutine runs — doing so would wipe the state before `async_first_person_enter` can read it. Instead, invalidation happens after the teleport inside the coroutine.
 
+**Capture is gated on "currently first-person"**: `ViewSwitcher.on_camera_view_switch` only calls `FpStateStore.capture()` when the destination is non-FP **and** `camera._current_view_type == "firstPerson"`. Without this guard a redundant birdEye → birdEye switch (e.g. the globe view exit re-entering bird-eye) would overwrite the valid stored FP pose with the player's current bird-eye spawn position, breaking the wayfinding "current location" + the bird-eye user-location arrow.
+
+### `playerStateCaptureRequest` (FP snapshot without view switch)
+
+Web-side flows that move the player out of first-person **without** going through `cameraViewSwitchRequest` (currently only `dev → space` globe view) must still preserve the FP pose so that the eventual return to bird's-eye restores it correctly.
+
+`UIControls.handleCameraChangeForUi` sends `sendMessage('playerStateCaptureRequest', {})` when entering `'space'` from `currentCamera === 'first_person'`. Kit's `ViewSwitcher.on_player_state_capture_request` snapshots + stores via `FpStateStore` using the **same FP-only guard** as `on_camera_view_switch`, so it's safe to send unconditionally — never stores a non-FP pose.
+
+| Event | Direction | Purpose |
+|---|---|---|
+| `playerStateCaptureRequest` | Web → Kit | Snapshot + store player's FP pose without switching view (used by globe Space entry) |
+
 ### WorldStateSyncService integration
 
 Both `ViewSwitcher.on_camera_view_switch` and `ViewSwitcher.on_spawnpoint_teleport` push `cameraViewType` to WorldStateSyncService. This is critical for `on_spawnpoint_teleport` — when the user clicks a map marker (e.g. Foyer) from bird's eye view, the web needs the state update to switch `currentCamera` from `'bird_eye'` to `'first_person'`, which enables point-and-click movement and updates the toggle button icon.
@@ -216,10 +228,15 @@ Both dispatch `fixedCameraStatus` events to the web UI.
 
 A purple rounded-square button in the CU control column that toggles between first person and bird's eye. Shows `toggleFirstPerson.svg` when in bird's eye (inviting the user to enter FP) and `toggleOverview.svg` when in first person.
 
-**`handleViewToggle`** fires `beginViewTransition` with:
-- `onFadeOutComplete`: if switching TO bird's eye, sends `navigationStateSet { autoMove: false }` first (stops any active point-click navigation or auto-mover so the view switch doesn't conflict), then calls `env.handleCameraChange(target)`.
+**`handleViewToggle`** fires `beginViewTransition` with `onFadeOutComplete: () => env.handleCameraChange(target)`.
 
 SVG icons live in `features/cu/figma-export-icons/`.
+
+### Centralized bird-eye autoMove clear (`useEnvironmentHandlers.handleCameraChange`)
+
+Every entry point to bird's-eye (CU view toggle, dev `CamerasSubmenu`, globe pin exit) goes through `env.handleCameraChange(cameraType)`. When `cameraType === 'bird_eye'`, that handler dispatches `navigationStateSet { autoMove: false, movementMode: 'pointClick', routeId: 'player', endPos: null, endpointPath: null }` **before** sending `cameraViewSwitchRequest`.
+
+Why: the scene-load init dispatches `navigationStateSet { autoMove: true, routeId: 'player' }` which sets `_auto_move_active = True` in the **interactions extension** (`younite.interactions_extension`), which short-circuits its `_on_update` tick — including the projectables loop that publishes `uiInteractionBoxesUpdate`. Until that flag is cleared, both POI **map markers** and the bird-eye **user-location arrow** stay invisible in `InteractionBoxesOverlay`. Centralising the clear in `handleCameraChange` means **no caller can forget**, and the message is idempotent, so callers that previously sent it themselves (CU's old `handleViewToggle` block) can drop the duplicate. See also `map-markers.mdc` § "Visibility gotcha".
 
 ### User location marker (bird's eye)
 

@@ -59,17 +59,17 @@ const GlobeLocationPin: React.FC<Props> = ({ location, label, visible, onClick }
             />
             <LabelGraphics
                 text={label}
-                font="bold 16px sans-serif"
+                font="bold 26px sans-serif"
                 fillColor={Color.WHITE}
                 outlineColor={Color.BLACK}
                 outlineWidth={2}
                 verticalOrigin={VerticalOrigin.BOTTOM}
                 horizontalOrigin={HorizontalOrigin.CENTER}
-                pixelOffset={new Cartesian2(0, -54)}
+                pixelOffset={new Cartesian2(0, -36)}
                 scaleByDistance={new NearFarScalar(500, 1.2, 50000, 0.4)}
                 showBackground
                 backgroundColor={new Color(0, 0, 0, 0.6)}
-                backgroundPadding={new Cartesian2(8, 4)}
+                backgroundPadding={new Cartesian2(10, 5)}
             />
         </Entity>
     );
