@@ -9,6 +9,9 @@ Stage-core services update the dict directly via ``set`` / ``set_many``.
 External extensions (PeopleToggleExtension, NavMeshRouteExtension) are
 observed through their existing outbound events so they need no changes.
 """
+from __future__ import annotations
+
+from typing import Optional
 
 
 _DEFAULTS = {
@@ -38,6 +41,10 @@ _DEFAULTS = {
     # Media packs: ``iconGroup`` templates may set ``contentThemes`` so only
     # the active pack's 360° / spatial-sound icons expand (see interactions).
     "mediaContentTheme": "horseshow",
+    # Dev / CU: show red stair overlay (dual NavMesh diff); default off.
+    "accessibilityDiffOverlayVisible": False,
+    # Dev: translucent cyan mesh of the active NavMesh; default off.
+    "navmeshDebugOverlayVisible": False,
 }
 
 
@@ -188,3 +195,16 @@ class WorldStateSyncService:
                 self._state["navmeshBaking"] = False
         except Exception:
             pass
+
+
+# Process singleton so other extensions (e.g. navmesh_route) can publish keys.
+_g_world_state_sync: Optional[WorldStateSyncService] = None
+
+
+def register_world_state_sync_service(svc: Optional[WorldStateSyncService]) -> None:
+    global _g_world_state_sync
+    _g_world_state_sync = svc
+
+
+def get_world_state_sync_service() -> Optional[WorldStateSyncService]:
+    return _g_world_state_sync

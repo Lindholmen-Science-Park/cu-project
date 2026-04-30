@@ -112,6 +112,10 @@ class MessagingCoreExtension(omni.ext.IExt):
             # Player pose for 3D ambient audio (position + forward/up),
             # throttled and gated on the emitter list being non-empty.
             "playerPose",
+            # Walking vs wheelchair NavMesh diff visibility ack (dev Scene menu)
+            "accessibilityDiffStatus",
+            # Full active NavMesh debug overlay ack (dev Scene menu)
+            "navmeshDebugStatus",
             # Seat directions (bird-eye seat navigation flow)
             "seatDirectionsResolved",
             # Seat teleport preflight from bird-eye (validate before fade)

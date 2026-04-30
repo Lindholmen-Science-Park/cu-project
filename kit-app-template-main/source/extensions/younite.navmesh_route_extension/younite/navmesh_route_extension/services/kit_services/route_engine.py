@@ -431,6 +431,8 @@ class RouteInstance:
             self._apply_player_compute_result(False, [], err or "endpoint resolve failed", None)
             return
 
+        self._cache_positions()
+
         loop = asyncio.get_running_loop()
         thread_call = functools.partial(
             self._player_compute_in_thread,

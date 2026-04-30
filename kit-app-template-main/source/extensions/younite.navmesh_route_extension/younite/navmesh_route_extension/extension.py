@@ -20,6 +20,8 @@ class NavMeshRouteExtension(omni.ext.IExt):
             CameraDepthObstacleProvider,
         )
         from .services.kit_services.navmesh_mode_cache import NavMeshModeCache
+        from .services.kit_services.accessibility_diff_service import AccessibilityDiffService
+        from .services.kit_services.active_navmesh_overlay_service import ActiveNavMeshOverlayService
         from .services.kit_services.bird_eye_route_projector import BirdEyeRouteProjector
         from .services.kit_services.bird_eye_pin_service import BirdEyePinService
         from .services.kit_services.osm_route_overlay_service import OsmRouteOverlayService
@@ -41,6 +43,8 @@ class NavMeshRouteExtension(omni.ext.IExt):
         # switches are instant pointer swaps, not 10-20 s rebakes.
         self._mode_cache = NavMeshModeCache()
         self._svc.set_mode_cache(self._mode_cache)
+        self._diff_service = AccessibilityDiffService(self._mode_cache)
+        self._navmesh_overlay = ActiveNavMeshOverlayService(self._mode_cache)
 
         # Unified route composer. Shared by the bird-eye preview and
         # the map-marker directions flow (via the cross-extension
@@ -96,8 +100,23 @@ class NavMeshRouteExtension(omni.ext.IExt):
         # serial. The passed agent_settings are intentionally ignored — the
         # cache uses its own per-mode settings via the orchestrator's
         # get_agent_settings_for_mode().
+        def _recompute_enabled_dev_overlays() -> None:
+            if self._diff_service.is_feature_enabled():
+                try:
+                    self._diff_service.recompute()
+                except Exception as exc:
+                    print(f"[ACCESS_DIFF] recompute failed: {exc}")
+            if self._navmesh_overlay.is_feature_enabled():
+                try:
+                    self._navmesh_overlay.recompute()
+                except Exception as exc:
+                    print(f"[NAVMESH_DEBUG] recompute failed: {exc}")
+
         async def _orchestrator_dual_bake(*_args, **_kwargs) -> bool:
-            return await self._mode_cache.bake_both_modes()
+            ok = await self._mode_cache.bake_both_modes()
+            if ok:
+                _recompute_enabled_dev_overlays()
+            return ok
 
         self._orchestrator = NavMeshBakeOrchestrator(
             do_rebake=_orchestrator_dual_bake,
@@ -158,6 +177,8 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 "shortcutTraversalError",
                 "shortcutsStatus",
                 "shortcutsPreferStatus",
+                "accessibilityDiffStatus",
+                "navmeshDebugStatus",
             ])
 
             ed = carb.eventdispatcher.get_eventdispatcher()
@@ -237,6 +258,45 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     print(f"[navmesh_route] Pre-bake trigger failed: {e}")
 
             _observe("younite.player.ready", _on_player_ready)
+
+            def _after_dev_overlay_enabled_from_web(service, log_prefix: str) -> None:
+                if self._mode_cache.is_ready():
+                    try:
+                        service.recompute()
+                    except Exception as exc:
+                        print(f"[{log_prefix}] recompute after enable failed: {exc}")
+                    return
+                try:
+                    if self._initial_bake_task is None or self._initial_bake_task.done():
+                        self._initial_bake_task = asyncio.ensure_future(
+                            self._orchestrator.request_rebake()
+                        )
+                except Exception as exc:
+                    print(f"[{log_prefix}] rebake on enable failed: {exc}")
+
+            def _on_accessibility_diff_show(evt):
+                try:
+                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    vis = bool(payload.get("visible", False))
+                    self._diff_service.set_feature_enabled(vis)
+                    if vis:
+                        _after_dev_overlay_enabled_from_web(self._diff_service, "ACCESS_DIFF")
+                except Exception as e:
+                    print(f"[navmesh_route] accessibilityDiffShow failed: {e}")
+
+            _observe("accessibilityDiffShow", _on_accessibility_diff_show)
+
+            def _on_navmesh_debug_show(evt):
+                try:
+                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    vis = bool(payload.get("visible", False))
+                    self._navmesh_overlay.set_feature_enabled(vis)
+                    if vis:
+                        _after_dev_overlay_enabled_from_web(self._navmesh_overlay, "NAVMESH_DEBUG")
+                except Exception as e:
+                    print(f"[navmesh_route] navmeshDebugShow failed: {e}")
+
+            _observe("navmeshDebugShow", _on_navmesh_debug_show)
 
             # ── Route calculation ──
 
@@ -432,6 +492,11 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     # Recalculate active routes against the new mode's mesh so
                     # the web UI sees an immediate update.
                     self._svc.recalc_all_routes()
+                    if self._navmesh_overlay.is_feature_enabled():
+                        try:
+                            self._navmesh_overlay.recompute()
+                        except Exception as oex:
+                            print(f"[NAVMESH_DEBUG] recompute after mode switch failed: {oex}")
                 d2e("navmeshModeStatus", {
                     "mode": mode,
                     "status": "ready" if ok else "error",

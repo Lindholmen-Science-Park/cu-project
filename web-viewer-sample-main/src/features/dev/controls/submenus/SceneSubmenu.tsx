@@ -73,6 +73,7 @@ const SceneSubmenu: React.FC<Props> = ({ onSceneSwitch, closeMenu }) => {
                     <div className="controls-button-icon">{showWeatherSeasonPicker ? '🌦️' : '🌿'}</div><span>Weather & Seasons</span>
                 </button>
             </div>
+
             <div className="controls-menu-subsection" style={{ marginTop: 6 }}>
                 <h4 className="controls-subtitle fog-title">Fog</h4>
                 <div className="fog-control">

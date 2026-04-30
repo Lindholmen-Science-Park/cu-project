@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { sendMessage } from '../../../streaming/messaging';
-import { useEnvironment, useControl, useAppUI } from '../../../streaming/contexts';
+import { useEnvironment, useControl, useAppUI, useNavigation } from '../../../streaming/contexts';
 
 interface Props {
     closeMenu: () => void;
@@ -11,6 +11,7 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
     const viewportCaptureStatus = appUI.viewportCaptureStatus;
     const env = useEnvironment();
     const ctrl = useControl();
+    const nav = useNavigation();
 
     const markerPlacementEnabled = ctrl.markerPlacementEnabled;
     const onMarkerPlacementToggle = ctrl.handleMarkerPlacementToggle;
@@ -91,6 +92,30 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
                         <span>{mediaAdminOpen ? 'Close media admin' : 'Media content admin'}</span>
                     </button>
                 )}
+                <button
+                    type="button"
+                    className={`controls-menu-button ${nav.navmeshDebugOverlayVisible ? 'active' : ''}`}
+                    onClick={() => {
+                        nav.handleNavmeshDebugOverlayToggle();
+                        closeMenu();
+                    }}
+                    aria-pressed={nav.navmeshDebugOverlayVisible}
+                >
+                    <div className="controls-button-icon">{nav.navmeshDebugOverlayVisible ? '✅' : '🟦'}</div>
+                    <span>{nav.navmeshDebugOverlayVisible ? 'Hide NavMesh' : 'Show NavMesh'}</span>
+                </button>
+                <button
+                    type="button"
+                    className={`controls-menu-button ${nav.accessibilityDiffVisible ? 'active' : ''}`}
+                    onClick={() => {
+                        nav.handleAccessibilityDiffToggle();
+                        closeMenu();
+                    }}
+                    aria-pressed={nav.accessibilityDiffVisible}
+                >
+                    <div className="controls-button-icon">{nav.accessibilityDiffVisible ? '⛔' : '♿'}</div>
+                    <span>{nav.accessibilityDiffVisible ? 'Hide NavMesh difference' : 'NavMesh difference'}</span>
+                </button>
             </div>
 
             <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Viewport Capture</h4>

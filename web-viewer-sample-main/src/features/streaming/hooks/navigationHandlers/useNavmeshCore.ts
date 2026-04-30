@@ -106,6 +106,10 @@ export function useNavmeshCore(streamReady: boolean) {
      */
     const [osmRouteOverlayAttached, setOsmRouteOverlayAttached] = useState(false);
     const [interactionPointDefs, setInteractionPointDefs] = useState<InteractionPointDef[]>([]);
+    /** Dev Tools: dual-mesh stair diff overlay (Kit viewport). */
+    const [accessibilityDiffVisible, setAccessibilityDiffVisible] = useState(false);
+    /** Dev Tools: full active NavMesh triangulation overlay. */
+    const [navmeshDebugOverlayVisible, setNavmeshDebugOverlayVisible] = useState(false);
 
     const navigationSpots: NavigationSpot[] = useMemo(() =>
         interactionPointDefs
@@ -268,6 +272,22 @@ export function useNavmeshCore(streamReady: boolean) {
         setOsmRouteOverlayRoadSnap((v) => !v);
     }, []);
 
+    const handleAccessibilityDiffToggle = useCallback(() => {
+        const next = !accessibilityDiffVisible;
+        setAccessibilityDiffVisible(next);
+        try {
+            sendMessage('accessibilityDiffShow', { visible: next });
+        } catch { /* noop */ }
+    }, [accessibilityDiffVisible]);
+
+    const handleNavmeshDebugOverlayToggle = useCallback(() => {
+        const next = !navmeshDebugOverlayVisible;
+        setNavmeshDebugOverlayVisible(next);
+        try {
+            sendMessage('navmeshDebugShow', { visible: next });
+        } catch { /* noop */ }
+    }, [navmeshDebugOverlayVisible]);
+
     return {
         navmeshActive, setNavmeshActive,
         navmeshMode, setNavmeshMode,
@@ -304,5 +324,11 @@ export function useNavmeshCore(streamReady: boolean) {
         handlePreferShortcutsToggle,
         handlePoiTeleport,
         handleGeoTeleport,
+        accessibilityDiffVisible,
+        setAccessibilityDiffVisible,
+        handleAccessibilityDiffToggle,
+        navmeshDebugOverlayVisible,
+        setNavmeshDebugOverlayVisible,
+        handleNavmeshDebugOverlayToggle,
     };
 }

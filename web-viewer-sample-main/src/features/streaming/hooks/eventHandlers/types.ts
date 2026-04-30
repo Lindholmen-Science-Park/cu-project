@@ -142,4 +142,6 @@ export interface EventStateSetters {
     setDevLocaleWriteStatus?: React.Dispatch<
         React.SetStateAction<{ ok: boolean; message?: string; error?: string } | null>
     >;
+    setAccessibilityDiffVisible?: React.Dispatch<React.SetStateAction<boolean>>;
+    setNavmeshDebugOverlayVisible?: React.Dispatch<React.SetStateAction<boolean>>;
 }

@@ -90,6 +90,13 @@ export function handleWorldStateEvents(event: any, s: EventStateSetters): boolea
         s.setMediaContentTheme(String(p.mediaContentTheme));
     }
 
+    if (p.accessibilityDiffOverlayVisible !== undefined && p.accessibilityDiffOverlayVisible !== null && s.setAccessibilityDiffVisible) {
+        s.setAccessibilityDiffVisible(!!p.accessibilityDiffOverlayVisible);
+    }
+    if (p.navmeshDebugOverlayVisible !== undefined && p.navmeshDebugOverlayVisible !== null && s.setNavmeshDebugOverlayVisible) {
+        s.setNavmeshDebugOverlayVisible(!!p.navmeshDebugOverlayVisible);
+    }
+
     if (Array.isArray(p.soundEmitters)) {
         const emitters: SoundEmitter[] = (p.soundEmitters as any[]).flatMap((e) => {
             if (!e || typeof e !== 'object') return [];

@@ -79,6 +79,10 @@ class NavMeshModeCache:
             return self._wheelchair_handle
         return self._walking_handle
 
+    def get_handles(self) -> tuple[Optional[Any], Optional[Any]]:
+        """Return ``(walking_handle, wheelchair_handle)`` for dual-mesh consumers."""
+        return (self._walking_handle, self._wheelchair_handle)
+
     def is_ready(self) -> bool:
         """True when both modes have been successfully baked at least once."""
         return self._walking_handle is not None and self._wheelchair_handle is not None
