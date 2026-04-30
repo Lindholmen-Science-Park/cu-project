@@ -135,6 +135,7 @@ The mode cache relies on the orchestrator's `get_agent_settings_for_mode(mode)` 
 
 ## Related
 
+- **NavMesh dev overlays** (full mesh + stair diff in Kit viewport, dev Tools menu): `navmesh-dev-overlays.mdc`
 - **Bake orchestrator** (provider protocol, rebake lifecycle, agent-settings source of truth): `bake-orchestrator.mdc`
 - **NavMesh areas** (cost modifiers, area registration): `navmesh-areas.mdc`
 - **Path refinement** (threaded player pipeline, straightening, smoothing): `navmesh-path-refinement.mdc`

@@ -12,11 +12,12 @@ from typing import List, Optional, Tuple
 
 from .navmesh_draw_helpers import xyz_from_draw_point
 
+_PAYLOAD_ORCH_SOURCE = "younite.navmesh_dev_overlays"
+
 _OVERLAY_ROOT = "/World/NavMeshDebugOverlay"
 _MESH_PATH = "/World/NavMeshDebugOverlay/Mesh"
 _MATERIAL_PATH = "/World/NavMeshDebugOverlay/DebugMaterial"
 _Y_LIFT_CM = 4.0
-# Bumped when mesh authoring changes (invalidates skip-if-same-key).
 _OVERLAY_ALG_VERSION = 1
 
 _DIFFUSE = (0.15, 0.72, 0.92)
@@ -42,7 +43,7 @@ class ActiveNavMeshOverlayService:
         try:
             from younite.payload_orchestrator_core_extension import hide, Priority
 
-            hide(_OVERLAY_ROOT, Priority.LOW, source="younite.navmesh_debug_overlay")
+            hide(_OVERLAY_ROOT, Priority.LOW, source=_PAYLOAD_ORCH_SOURCE)
         except Exception:
             pass
 
@@ -56,7 +57,7 @@ class ActiveNavMeshOverlayService:
             try:
                 from younite.payload_orchestrator_core_extension import show_hide, Priority
 
-                show_hide(_OVERLAY_ROOT, True, Priority.MEDIUM, source="younite.navmesh_debug_overlay")
+                show_hide(_OVERLAY_ROOT, True, Priority.MEDIUM, source=_PAYLOAD_ORCH_SOURCE)
             except Exception as exc:
                 print(f"[NAVMESH_DEBUG] overlay visibility request failed: {exc}")
         try:
@@ -224,9 +225,9 @@ class ActiveNavMeshOverlayService:
             from younite.payload_orchestrator_core_extension import show_hide, hide, Priority
 
             if self._overlay_visible:
-                show_hide(_OVERLAY_ROOT, True, Priority.MEDIUM, source="younite.navmesh_debug_overlay")
+                show_hide(_OVERLAY_ROOT, True, Priority.MEDIUM, source=_PAYLOAD_ORCH_SOURCE)
             else:
-                hide(_OVERLAY_ROOT, Priority.LOW, source="younite.navmesh_debug_overlay")
+                hide(_OVERLAY_ROOT, Priority.LOW, source=_PAYLOAD_ORCH_SOURCE)
         except Exception:
             pass
 

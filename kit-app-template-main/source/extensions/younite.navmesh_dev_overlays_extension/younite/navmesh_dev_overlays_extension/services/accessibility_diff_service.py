@@ -13,7 +13,6 @@ No cluster or click data is sent to the browser — visuals are Kit-only.
 """
 from __future__ import annotations
 
-import math
 import time
 from collections import deque
 from typing import Dict, List, Optional, Set, Tuple
@@ -21,6 +20,9 @@ from typing import Dict, List, Optional, Set, Tuple
 import carb
 
 from .navmesh_draw_helpers import xyz_from_draw_point as _xyz
+
+# Payload orchestrator visibility source for this extension
+_PAYLOAD_ORCH_SOURCE = "younite.navmesh_dev_overlays"
 
 # USD / stage paths (relative to stage root)
 _OVERLAY_ROOT = "/World/AccessibilityOverlay"
@@ -36,7 +38,7 @@ _STEP_HEIGHT_FACTOR = 1.0
 _MEDIAN_SAMPLE_STRIDE = 4
 _MEDIAN_SAMPLE_CAP = 3072
 _MEDIAN_ABS_CLAMP_CM = 40.0
-# Lower than 0.5: subtract a smaller “flat mesh” bias so stair treads (often ~one step
+# Lower than 0.5: subtract a smaller "flat mesh" bias so stair treads (often ~one step
 # above the wheelchair surface) still exceed threshold after baseline removal.
 _FLAT_OFFSET_QUANTILE = 0.12
 # Include single-triangle components — lower stair treads are often 1–2 tris.
@@ -161,8 +163,6 @@ def _triangle_is_walking_only_vs_wheelchair(
     y_lo = min(a[1], b[1], c[1])
     y_hi = max(a[1], b[1], c[1])
     y_span = y_hi - y_lo
-    # Treads: low Y-span; centroid can under-report vs wheelchair. Risers: span gate.
-    # Floors: cent_excess is very negative → skip the 3 extra queries.
     need_vertices = y_span >= _MIN_Y_SPAN_FOR_VERTEX_PROBE_CM or cent_excess > (
         -step_thresh * float(_VERTEX_NEAR_MISS_FRAC)
     )
@@ -196,7 +196,7 @@ class AccessibilityDiffService:
         try:
             from younite.payload_orchestrator_core_extension import hide, Priority
 
-            hide(_OVERLAY_ROOT, Priority.LOW, source="younite.accessibility_diff")
+            hide(_OVERLAY_ROOT, Priority.LOW, source=_PAYLOAD_ORCH_SOURCE)
         except Exception:
             pass
 
@@ -211,7 +211,7 @@ class AccessibilityDiffService:
             try:
                 from younite.payload_orchestrator_core_extension import show_hide, Priority
 
-                show_hide(_OVERLAY_ROOT, True, Priority.MEDIUM, source="younite.accessibility_diff")
+                show_hide(_OVERLAY_ROOT, True, Priority.MEDIUM, source=_PAYLOAD_ORCH_SOURCE)
             except Exception as exc:
                 print(f"[ACCESS_DIFF] overlay visibility request failed: {exc}")
         try:
@@ -382,7 +382,7 @@ class AccessibilityDiffService:
             try:
                 from younite.payload_orchestrator_core_extension import hide, Priority
 
-                hide(_OVERLAY_ROOT, Priority.LOW, source="younite.accessibility_diff")
+                hide(_OVERLAY_ROOT, Priority.LOW, source=_PAYLOAD_ORCH_SOURCE)
             except Exception:
                 pass
             self._last_recompute_key = key
@@ -450,9 +450,9 @@ class AccessibilityDiffService:
             from younite.payload_orchestrator_core_extension import show_hide, hide, Priority
 
             if self._overlay_visible:
-                show_hide(_OVERLAY_ROOT, True, Priority.MEDIUM, source="younite.accessibility_diff")
+                show_hide(_OVERLAY_ROOT, True, Priority.MEDIUM, source=_PAYLOAD_ORCH_SOURCE)
             else:
-                hide(_OVERLAY_ROOT, Priority.LOW, source="younite.accessibility_diff")
+                hide(_OVERLAY_ROOT, Priority.LOW, source=_PAYLOAD_ORCH_SOURCE)
         except Exception:
             pass
 
