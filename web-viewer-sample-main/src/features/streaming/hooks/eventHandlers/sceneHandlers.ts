@@ -42,8 +42,9 @@ export function handleSceneEvents(event: any, s: EventStateSetters): void {
 
     if (event.event_type === 'scene.loaded') {
         const vt = String((event.payload || {}).viewType || '');
-        if (vt === 'firstPerson') s.setCurrentCamera('first_person');
-        else if (vt === 'birdEye') s.setCurrentCamera('bird_eye');
+        // Don't overwrite the web-only 'space' mode (see worldStateHandlers).
+        if (vt === 'firstPerson') s.setCurrentCamera((cur) => (cur === 'space' ? cur : 'first_person'));
+        else if (vt === 'birdEye') s.setCurrentCamera((cur) => (cur === 'space' ? cur : 'bird_eye'));
         return;
     }
 

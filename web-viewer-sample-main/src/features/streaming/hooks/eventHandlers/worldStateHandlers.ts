@@ -77,7 +77,11 @@ export function handleWorldStateEvents(event: any, s: EventStateSetters): boolea
 
     if (p.cameraViewType != null) {
         const mapped = p.cameraViewType === 'firstPerson' ? 'first_person' : 'bird_eye';
-        s.setCurrentCamera(mapped as any);
+        // Don't overwrite the web-only 'space' mode — Kit doesn't know about
+        // it, and the user is currently in the globe overlay. The exit-back-
+        // to-bird_eye flow already calls setCurrentCamera('bird_eye') from
+        // handleCameraChange when the user clicks a pin.
+        s.setCurrentCamera((cur) => (cur === 'space' ? cur : (mapped as any)));
     }
 
     if (p.movementSpeed != null && s.setMovementSpeed) s.setMovementSpeed(Number(p.movementSpeed));

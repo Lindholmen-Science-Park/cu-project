@@ -68,6 +68,27 @@ export function useEnvironmentHandlers(streamReady: boolean) {
     const handleCameraChange = useCallback((cameraType: CameraType) => {
         console.log(`Switching to ${cameraType} camera`);
         setCurrentCamera(cameraType);
+        if (cameraType === 'bird_eye') {
+            // The scene-load init dispatches `navigationStateSet { autoMove:
+            // true, routeId: "player" }` which sets `_auto_move_active = True`
+            // in the interactions extension and short-circuits the entire
+            // `_on_update` tick (NPC proximity, projectables loop, etc.).
+            // Every path to bird-eye must clear that flag or POI map markers
+            // and the user-location arrow stay invisible. The CU view-toggle
+            // already does this before calling us; the dev camera buttons and
+            // the globe exit go straight through `handleCameraChange`. Doing
+            // it here once means no entry point can forget. Idempotent —
+            // safe to send when CU already cleared it.
+            try {
+                sendMessage('navigationStateSet', {
+                    movementMode: 'pointClick',
+                    autoMove: false,
+                    routeId: 'player',
+                    endPos: null,
+                    endpointPath: null,
+                });
+            } catch { /* best-effort */ }
+        }
         if (cameraType !== 'space') {
             sendMessage('cameraViewSwitchRequest', { viewType: cameraType === 'first_person' ? 'firstPerson' : 'birdEye' });
         }

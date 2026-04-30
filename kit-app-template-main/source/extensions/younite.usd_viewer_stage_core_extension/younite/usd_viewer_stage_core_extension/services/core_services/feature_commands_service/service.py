@@ -99,6 +99,10 @@ class FeatureCommandsService:
             _observe(
                 "cameraViewSwitchRequest", self._view_switcher.on_camera_view_switch
             )
+            _observe(
+                "playerStateCaptureRequest",
+                self._view_switcher.on_player_state_capture_request,
+            )
             _observe("fixedCameraSwitchRequest", self._on_fixed_camera_switch)
             _observe("fixedCameraExitRequest", self._on_fixed_camera_exit)
             _observe("playerEnterXformView", self._on_player_enter_xform_view)

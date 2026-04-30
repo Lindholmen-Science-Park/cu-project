@@ -71,9 +71,19 @@ class ViewSwitcher:
             view_type = str(payload.get("viewType", "firstPerson")).strip()
 
             if view_type != "firstPerson":
-                fp_snapshot = svc.fp_state.capture()
-                if fp_snapshot:
-                    svc.fp_state.store(fp_snapshot)
+                # Only capture FP state when the player is *currently* in
+                # first-person. Otherwise (e.g. a redundant birdEye→birdEye
+                # switch from the globe view exit) we'd overwrite a valid
+                # stored FP pose with the player's current bird-eye spawn
+                # position, breaking wayfinding "current location" + the
+                # bird-eye user-location marker.
+                current_view = str(
+                    getattr(svc.camera, "_current_view_type", "firstPerson") or "firstPerson"
+                )
+                if current_view == "firstPerson":
+                    fp_snapshot = svc.fp_state.capture()
+                    if fp_snapshot:
+                        svc.fp_state.store(fp_snapshot)
 
             if svc.world_state:
                 svc.world_state.set("cameraViewType", view_type)
@@ -83,6 +93,34 @@ class ViewSwitcher:
                 asyncio.ensure_future(
                     self.async_non_fp_view_switch(view_type, "")
                 )
+        except Exception:
+            pass
+
+    def on_player_state_capture_request(self, event) -> None:
+        """Snapshot + store the player's current first-person pose without
+        switching views or teleporting.
+
+        Used by the web side when entering modes that don't go through a
+        ``cameraViewSwitchRequest`` to bird-eye but still need the FP
+        pose preserved (currently: dev → space globe view). Without this
+        the ``_current_view_type`` guard in ``on_camera_view_switch``
+        would have nothing to fall back to when the user later exits
+        the globe straight into bird-eye.
+        """
+        svc = self._svc
+        try:
+            if not svc.camera:
+                return
+            current_view = str(
+                getattr(svc.camera, "_current_view_type", "firstPerson") or "firstPerson"
+            )
+            if current_view != "firstPerson":
+                # Same guard as on_camera_view_switch: never store a
+                # non-FP pose as the FP state.
+                return
+            fp_snapshot = svc.fp_state.capture()
+            if fp_snapshot:
+                svc.fp_state.store(fp_snapshot)
         except Exception:
             pass
 

@@ -18,7 +18,14 @@ import './GlobeViewOverlay.css';
 
 import type { CameraType } from '../../types';
 
-Ion.defaultAccessToken = import.meta.env.CESIUM_ION_TOKEN ?? '';
+const CESIUM_TOKEN = (import.meta.env.CESIUM_ION_TOKEN as string | undefined) ?? '';
+Ion.defaultAccessToken = CESIUM_TOKEN;
+if (!CESIUM_TOKEN) {
+    console.warn(
+        '[GlobeView] CESIUM_ION_TOKEN is not set in .env — globe imagery and terrain will fail to load (you may see a black globe). ' +
+        'Set CESIUM_ION_TOKEN in the repo root .env file.',
+    );
+}
 
 interface Props {
     onExitToView: (targetView: CameraType) => void;
@@ -83,6 +90,24 @@ const GlobeViewOverlay: React.FC<Props> = ({ onExitToView }) => {
         if (viewer.scene.skyAtmosphere) {
             viewer.scene.skyAtmosphere.show = true;
             viewer.scene.skyAtmosphere.perFragmentAtmosphere = true;
+        }
+
+        // Surface imagery / terrain failures so a "black globe" episode is
+        // diagnosable instead of silent. Cesium's default world imagery and
+        // terrain both go through Ion — if Ion is briefly unavailable or the
+        // token is rejected, the layer errors and we get an unrendered globe.
+        try {
+            const imagery = viewer.scene.imageryLayers.get(0);
+            if (imagery && imagery.imageryProvider && (imagery.imageryProvider as any).errorEvent) {
+                (imagery.imageryProvider as any).errorEvent.addEventListener((err: any) => {
+                    console.error('[GlobeView] Imagery layer error (likely Cesium Ion):', err);
+                });
+            }
+            viewer.scene.terrainProvider.errorEvent?.addEventListener?.((err: any) => {
+                console.error('[GlobeView] Terrain provider error (likely Cesium Ion):', err);
+            });
+        } catch (e) {
+            console.warn('[GlobeView] Could not attach imagery/terrain error listeners:', e);
         }
 
         if (!terrainLoadedRef.current) {
