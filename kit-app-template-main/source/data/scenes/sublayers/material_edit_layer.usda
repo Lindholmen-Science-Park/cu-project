@@ -5037,6 +5037,141 @@ over "World"
                 bindMaterialAs = "weakerThanDescendants"
             )
         }
+
+        over "ArenaStairs"
+        {
+            over "ArenaStairs"
+            {
+                over "ArenaStairs"
+                {
+                    over "Trappa_nedre_parkett001" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        rel material:binding = </World/Skandinavium/NS_NULL/SC_Linoleum_Arena_Bleachers001/SC_Linoleum_Arena_Bleachers014/SC_Linoleum_Arena_Bleachers013/SC_Linoleum_Arena_Bleachers004/SC_Linoleum_Arena_Bleachers012/SC_Linoleum_Arena_Bleachers003/UnrealMaterial> (
+                            bindMaterialAs = "strongerThanDescendants"
+                        )
+
+                        over "Trappa_nedre_parkett001" (
+                            prepend apiSchemas = ["MaterialBindingAPI"]
+                        )
+                        {
+                            rel material:binding = </World/Skandinavium/NS_NULL/SC_Linoleum_Arena_Bleachers000/UnrealMaterial> (
+                                bindMaterialAs = "weakerThanDescendants"
+                            )
+                        }
+                    }
+
+                    over "Trappa_nedre_parkett002" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        rel material:binding = </World/Skandinavium/NS_NULL/SC_Linoleum_Arena_Bleachers000/UnrealMaterial> (
+                            bindMaterialAs = "strongerThanDescendants"
+                        )
+                    }
+
+                    over "Trappa_nedre_parkett003" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        rel material:binding = </World/Skandinavium/NS_NULL/SC_Linoleum_Arena_Bleachers000/UnrealMaterial> (
+                            bindMaterialAs = "strongerThanDescendants"
+                        )
+                    }
+
+                    over "Trappa_nedre_parkett004" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        rel material:binding = </World/Skandinavium/NS_NULL/SC_Linoleum_Arena_Bleachers000/UnrealMaterial> (
+                            bindMaterialAs = "strongerThanDescendants"
+                        )
+                    }
+
+                    over "Trappa_nedre_parkett005" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        rel material:binding = </World/Skandinavium/NS_NULL/SC_Linoleum_Arena_Bleachers000/UnrealMaterial> (
+                            bindMaterialAs = "strongerThanDescendants"
+                        )
+                    }
+
+                    over "Trappa_nedre_parkett006" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        rel material:binding = </World/Skandinavium/NS_NULL/SC_Linoleum_Arena_Bleachers000/UnrealMaterial> (
+                            bindMaterialAs = "strongerThanDescendants"
+                        )
+                    }
+
+                    over "Trappa_nedre_parkett007" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        rel material:binding = </World/Skandinavium/NS_NULL/SC_Linoleum_Arena_Bleachers000/UnrealMaterial> (
+                            bindMaterialAs = "strongerThanDescendants"
+                        )
+                    }
+
+                    over "Trappa_nedre_parkett008" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        rel material:binding = </World/Skandinavium/NS_NULL/SC_Linoleum_Arena_Bleachers000/UnrealMaterial> (
+                            bindMaterialAs = "strongerThanDescendants"
+                        )
+                    }
+
+                    over "Trappa_nedre_parkett009" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        rel material:binding = </World/Skandinavium/NS_NULL/SC_Linoleum_Arena_Bleachers000/UnrealMaterial> (
+                            bindMaterialAs = "strongerThanDescendants"
+                        )
+                    }
+
+                    over "Trappa_nedre_parkett010" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        rel material:binding = </World/Skandinavium/NS_NULL/SC_Linoleum_Arena_Bleachers000/UnrealMaterial> (
+                            bindMaterialAs = "strongerThanDescendants"
+                        )
+                    }
+
+                    over "Trappa_nedre_parkett011" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        rel material:binding = </World/Skandinavium/NS_NULL/SC_Linoleum_Arena_Bleachers000/UnrealMaterial> (
+                            bindMaterialAs = "strongerThanDescendants"
+                        )
+                    }
+
+                    over "Trappa_nedre_parkett012" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        rel material:binding = </World/Skandinavium/NS_NULL/SC_Linoleum_Arena_Bleachers000/UnrealMaterial> (
+                            bindMaterialAs = "strongerThanDescendants"
+                        )
+                    }
+
+                    over "Trappa_nedre_parkett013" (
+                        prepend apiSchemas = ["MaterialBindingAPI"]
+                    )
+                    {
+                        rel material:binding = </World/Skandinavium/NS_NULL/SC_Linoleum_Arena_Bleachers000/UnrealMaterial> (
+                            bindMaterialAs = "strongerThanDescendants"
+                        )
+                    }
+                }
+            }
+        }
     }
 
     over "Symbolbyggnader"
