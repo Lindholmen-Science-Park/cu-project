@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 export type SmoothedOverlayOptions = {
   /**
@@ -30,6 +30,9 @@ const MAX_DT_SEC = 1 / 15;
  * Smooths 2D overlay coordinates that are updated every frame from a remote
  * projector (Kit viewport → video content-rect). Reduces perceived jitter when
  * the stream cadence and the browser compositor are slightly out of phase.
+ *
+ * When the smoothed position has caught the target, the rAF loop stops until
+ * the target moves again — same motion quality, less idle CPU.
  */
 export function useSmoothedOverlayPosition(
   targetX: number,
@@ -41,45 +44,79 @@ export function useSmoothedOverlayPosition(
   const targetRef = useRef({ x: targetX, y: targetY });
   targetRef.current = { x: targetX, y: targetY };
 
+  const optsRef = useRef({ smoothing, snapDistance, epsilon });
+  optsRef.current = { smoothing, snapDistance, epsilon };
+
+  const lastRef = useRef({ x: targetX, y: targetY });
+  const rafRef = useRef(0);
+  const lastFrameTimeRef = useRef(performance.now());
+
   const [pos, setPos] = useState(() => ({ x: targetX, y: targetY }));
+
+  const stopRaf = useCallback(() => {
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = 0;
+    }
+  }, []);
 
   useEffect(() => {
     if (!enabled) {
+      stopRaf();
+      lastRef.current = { x: targetX, y: targetY };
       setPos({ x: targetX, y: targetY });
+    }
+  }, [enabled, targetX, targetY, stopRaf]);
+
+  const runFrame = useCallback(() => {
+    const now = performance.now();
+    const dt = Math.min(MAX_DT_SEC, (now - lastFrameTimeRef.current) / 1000);
+    lastFrameTimeRef.current = now;
+
+    const t = targetRef.current;
+    const { smoothing: sm, snapDistance: snap, epsilon: eps } = optsRef.current;
+    const p = lastRef.current;
+    const dx = t.x - p.x;
+    const dy = t.y - p.y;
+    const dist = Math.hypot(dx, dy);
+
+    if (!Number.isFinite(dist) || dist === 0) {
+      stopRaf();
       return;
     }
-  }, [enabled, targetX, targetY]);
+    if (dist > snap) {
+      lastRef.current = { x: t.x, y: t.y };
+      setPos(lastRef.current);
+      stopRaf();
+      return;
+    }
+    if (dist <= eps) {
+      lastRef.current = { x: t.x, y: t.y };
+      setPos(lastRef.current);
+      stopRaf();
+      return;
+    }
+    const k = 1 - Math.exp(-sm * dt);
+    const next = { x: p.x + dx * k, y: p.y + dy * k };
+    lastRef.current = next;
+    setPos(next);
+    rafRef.current = requestAnimationFrame(runFrame);
+  }, [stopRaf]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!enabled) return;
+    if (rafRef.current !== 0) return;
 
-    let raf = 0;
-    let last = performance.now();
+    const t = targetRef.current;
+    const p = lastRef.current;
+    const { epsilon: eps } = optsRef.current;
+    if (Math.hypot(t.x - p.x, t.y - p.y) <= eps) return;
 
-    const tick = (now: number) => {
-      const dt = Math.min(MAX_DT_SEC, (now - last) / 1000);
-      last = now;
-      const t = targetRef.current;
+    lastFrameTimeRef.current = performance.now();
+    rafRef.current = requestAnimationFrame(runFrame);
+  }, [enabled, targetX, targetY, runFrame]);
 
-      setPos((prev) => {
-        const dx = t.x - prev.x;
-        const dy = t.y - prev.y;
-        const dist = Math.hypot(dx, dy);
-        if (!Number.isFinite(dist) || dist === 0) return prev;
-        if (dist > snapDistance) return { x: t.x, y: t.y };
-        if (dist <= epsilon) {
-          return prev.x === t.x && prev.y === t.y ? prev : { x: t.x, y: t.y };
-        }
-        const k = 1 - Math.exp(-smoothing * dt);
-        return { x: prev.x + dx * k, y: prev.y + dy * k };
-      });
-
-      raf = requestAnimationFrame(tick);
-    };
-
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [enabled, smoothing, snapDistance, epsilon]);
+  useEffect(() => () => stopRaf(), [stopRaf]);
 
   if (!enabled) return { x: targetX, y: targetY };
   return pos;

@@ -69,6 +69,13 @@ class NearestEntityTracker:
         if not stage:
             return
 
+        try:
+            from pxr import Usd, UsdGeom
+
+            xform_cache = UsdGeom.XformCache(Usd.TimeCode.Default())
+        except Exception:
+            return
+
         meters_per_unit = usd_helpers.get_stage_meters_per_unit(stage)
         nearest_id = ""
         nearest_dist = float("inf")
@@ -78,7 +85,9 @@ class NearestEntityTracker:
             prim_path = entry.get("prim_path")
             if not prim_path:
                 continue
-            world = usd_helpers.resolve_prim_position(prim_path)
+            world = usd_helpers.resolve_prim_position(
+                prim_path, stage=stage, xform_cache=xform_cache
+            )
             if world is None:
                 continue
             dx = float(world[0]) - float(player_pos[0])
