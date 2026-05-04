@@ -74,6 +74,8 @@ class PointClickAutoMover:
         self._last_updated_ms = int(time.time() * 1000)
         self._smoothed_yaw: float | None = None
         self._user_looking: bool = False  # True while user is swiping the camera
+        self._arrival_aabb_min: Optional[Tuple[float, float, float]] = None
+        self._arrival_aabb_max: Optional[Tuple[float, float, float]] = None
 
     def start(self) -> None:
         # Subscription ownership is in NavigationOrchestratorService.
@@ -89,6 +91,8 @@ class PointClickAutoMover:
         self._last_class = None
         self._wp_idx = 0
         self._smoothed_yaw = None
+        self._arrival_aabb_min = None
+        self._arrival_aabb_max = None
         # Do NOT force-enable manual input here; that is controlled by navigation state / UI.
         if was_active and self._on_complete:
             try:
@@ -165,6 +169,8 @@ class PointClickAutoMover:
                     self.stop(_reason="arrived")
                 else:
                     # Failed click, recalculating, manual stop ("stopped"), etc.
+                    self._arrival_aabb_min = None
+                    self._arrival_aabb_max = None
                     self.stop(_reason="route_failed")
                 return
             pts = payload.get("points")
@@ -220,6 +226,32 @@ class PointClickAutoMover:
                 if len(seg_classes_raw) == expected:
                     seg_classes = [str(c or "") for c in seg_classes_raw]
             self._segment_classes = seg_classes
+
+            mn_raw = payload.get("arrivalAabbMin")
+            mx_raw = payload.get("arrivalAabbMax")
+            if (
+                isinstance(mn_raw, (list, tuple))
+                and isinstance(mx_raw, (list, tuple))
+                and len(mn_raw) >= 3
+                and len(mx_raw) >= 3
+            ):
+                try:
+                    self._arrival_aabb_min = (
+                        float(mn_raw[0]),
+                        float(mn_raw[1]),
+                        float(mn_raw[2]),
+                    )
+                    self._arrival_aabb_max = (
+                        float(mx_raw[0]),
+                        float(mx_raw[1]),
+                        float(mx_raw[2]),
+                    )
+                except (TypeError, ValueError):
+                    self._arrival_aabb_min = None
+                    self._arrival_aabb_max = None
+            else:
+                self._arrival_aabb_min = None
+                self._arrival_aabb_max = None
 
             if not same_path:
                 self._wp_idx = 0
@@ -371,6 +403,27 @@ class PointClickAutoMover:
             m = xf.ComputeLocalToWorldTransform(Usd.TimeCode.Default())
             pos = m.ExtractTranslation() if hasattr(m, "ExtractTranslation") else Gf.Vec3d(m[3][0], m[3][1], m[3][2])
             cur = (float(pos[0]), float(pos[1]), float(pos[2]))
+
+            # Early completion: world AABB at path end (matches navmesh route engine).
+            if (
+                self._arrival_aabb_min is not None
+                and self._arrival_aabb_max is not None
+                and len(self._waypoints) >= 2
+                and int(self._wp_idx) >= max(0, len(self._waypoints) - 2)
+            ):
+                mn, mx = self._arrival_aabb_min, self._arrival_aabb_max
+                if (
+                    mn[0] <= cur[0] <= mx[0]
+                    and mn[1] <= cur[1] <= mx[1]
+                    and mn[2] <= cur[2] <= mx[2]
+                ):
+                    lw = self._waypoints[-1]
+                    tr_op = xf.GetTranslateOp()
+                    if not tr_op:
+                        tr_op = xf.AddTranslateOp()
+                    tr_op.Set(Gf.Vec3d(float(cur[0]), float(lw[1]), float(cur[2])))
+                    self.stop(_reason="arrived")
+                    return True
 
             # --- Consume movement budget across multiple waypoints ---
             # NavMesh paths can have many closely-spaced points.  Instead of

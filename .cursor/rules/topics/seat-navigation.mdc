@@ -27,8 +27,8 @@ Navigate to any seat by section, row, and seat number. The route is calculated v
                       |                              |
                       +---------- autoMoveStatus(seat_nav) --> Web: celebration, seatNavigate stop, unhighlight
 
-Manual seat (autoMove off): _emit_lightweight_measure sees remaining < ROUTE_SEAT_MANUAL_NEAR_THRESHOLD_CM
-  -> navmeshRouteArrival { manualNearDestination: true } -> stop(lightweight_arrival) -> same celebration path
+Manual seat (autoMove off): `_emit_lightweight_measure` — player inside **endpoint AABB** + path guard
+  -> `navmeshRouteArrival` { manualNearDestination: true } -> stop(lightweight_arrival) -> same celebration path
   (skipFaceTowardCenter: no arena yaw -- user approached from free walk)
 
 Route failure:
@@ -334,12 +334,12 @@ The `seat_nav` route goes through `set_route_for_id()` which creates a `_RouteIn
 
 | Mode | When Kit stops / notifies |
 |------|---------------------------|
-| **Auto-move on** | Under **1 m** along polyline (`ROUTE_ARRIVAL_THRESHOLD_CM`): route **stays active** (log once); completion is polyline end -> auto-mover `stop(arrived)` -> player core seat snap -> `autoMoveStatus` -> web celebration. |
-| **Auto-move off** | Under **2.5 m** (`ROUTE_SEAT_MANUAL_NEAR_THRESHOLD_CM`) **and** vertical offset within `ROUTE_ARRIVAL_VERTICAL_TOLERANCE_CM` (**2 m**): `navmeshRouteArrival` with **`manualNearDestination: true`**, `stop(waypoint_error="lightweight_arrival")` -- web runs the **same** celebration as auto-walk but passes **`skipFaceTowardCenter`** so the user is not rotated toward bowl center after free walk. |
+| **Auto-move on** | Under **1 m** along polyline (`ROUTE_ARRIVAL_THRESHOLD_CM`): route **stays active** (log once); completion is polyline end (or **AABB** on final approach via `PointClickAutoMover`) -> `stop(arrived)` -> player core seat snap -> `autoMoveStatus` -> web celebration. |
+| **Auto-move off** | Player inside **seat-manual endpoint AABB** (wider XZ than generic POI) **and** remaining along path ≤ `ARRIVAL_PATH_GUARD_MAX_REMAINING_CM`: `navmeshRouteArrival` with **`manualNearDestination: true`**, `stop(waypoint_error="lightweight_arrival")` -- web runs the **same** celebration as auto-walk but passes **`skipFaceTowardCenter`** so the user is not rotated toward bowl center after free walk. |
 
-Other POIs still use the **1 m** threshold for manual `navmeshRouteArrival`, gated by the same 2 m vertical tolerance.
+Other POIs use the **generic** endpoint AABB half-extents and the same path guard.
 
-**Vertical (Y-axis) gate**: `_remaining_distance_along_path` projects onto the polyline in XZ only, so without this gate a player walking a corridor several meters below a stair-top seat could line up in XZ with the seat-end of the polyline and trigger a false manual arrival celebration. Both manual arrival branches now require the player's Y to be within `ROUTE_ARRIVAL_VERTICAL_TOLERANCE_CM` of the projected point's Y on the chosen segment. See `.cursor/rules/topics/route-measurement.mdc` § "Vertical (Y-axis) arrival gate".
+**Arrival volume**: World-axis-aligned box centered on the **last polyline vertex**, rebuilt when the path updates (`route_engine.py`). See `.cursor/rules/topics/route-measurement.mdc` § lightweight updates.
 
 ## Web frontend (SeatNavigateWidget + StreamOnlyWindow.tsx + UIControls.tsx)
 
@@ -514,7 +514,7 @@ The seat widget includes **"Avoid crowds"** and **"Avoid noise"** toggle buttons
 | `viewTransitionReady` | Kit -> Web | `{ result }` | Unified fade-in trigger (dispatched after `seatTeleportResult`) |
 | `seatLayoutChange` | Web -> Kit | `{ variant }` | Switch seating variant |
 | `seatLayoutChanged` | Kit -> Web | `{ variant, success, variants[] }` | Variant switch result |
-| `navmeshRouteArrival` | Kit -> Web | `{ routeId, manualNearDestination? }` | Seat manual walk: under `ROUTE_SEAT_MANUAL_NEAR_THRESHOLD_CM` + `manualNearDestination`; other POIs: under `ROUTE_ARRIVAL_THRESHOLD_CM` |
+| `navmeshRouteArrival` | Kit -> Web | `{ routeId, manualNearDestination? }` | Seat manual walk: endpoint **AABB** + `manualNearDestination`; other POIs: same AABB + path guard |
 | `navmeshRouteError` | Kit -> Web | `{ routeId, error }` | Route calculation failure (generic, any route) |
 | `playerFaceStadiumCenter` | Web -> Kit | `{}` | Seat celebration only -- bridge to `playerFaceWorldXZ` (not sent on teleport success) |
 | `playerFaceWorldXZ` | Kit internal | `{ x, z }` | Smooth yaw toward world XZ point (orchestrator) |

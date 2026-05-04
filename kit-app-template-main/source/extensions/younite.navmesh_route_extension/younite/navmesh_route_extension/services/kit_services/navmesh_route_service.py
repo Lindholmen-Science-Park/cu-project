@@ -398,6 +398,8 @@ class NavMeshRouteService:
                 return True
 
             route._auto_move_active = auto_move
+            if len(route.get_last_path_points()) >= 2:
+                route._sync_arrival_aabb_from_path()
             route.update_config(cfg=cfg)
             if recalc_now_if_active:
                 route.recalc_now()
@@ -461,6 +463,11 @@ class NavMeshRouteService:
             and len(route_inst._last_segment_classes) == max(0, len(pts) - 1)
         ):
             payload["segmentClasses"] = list(route_inst._last_segment_classes)
+        bounds = route_inst.get_arrival_aabb_bounds() if (success and route_inst is not None) else None
+        if bounds:
+            mn, mx = bounds
+            payload["arrivalAabbMin"] = [mn[0], mn[1], mn[2]]
+            payload["arrivalAabbMax"] = [mx[0], mx[1], mx[2]]
         if error:
             payload["error"] = str(error)
         if success and route_id in self._face_pending_routes:

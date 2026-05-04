@@ -56,18 +56,19 @@ PLAYER_PATH_CALC_TIMEOUT_SEC = 1.0
 # Between full recalcs, emit lightweight remaining-distance updates at this interval.
 LIGHTWEIGHT_MEASURE_INTERVAL_SEC = 0.5
 
-# Remaining path length (cm) along the route polyline for lightweight arrival (POI routes).
+# seat_nav + auto_move: log once when remaining polyline length drops below this (route
+# continues until auto-mover / snap completes).
 ROUTE_ARRIVAL_THRESHOLD_CM = 100.0
-# seat_nav with autoMove off: user walks with point-and-click — use a larger radius so arrival
-# (CU celebration) fires in the aisle / approach, not only when standing on the seat.
-ROUTE_SEAT_MANUAL_NEAR_THRESHOLD_CM = 250.0
-# Maximum vertical (Y, up-axis) separation between the player and the projected point on
-# the route polyline that still counts as "arrived". The horizontal projection in
-# `_remaining_distance_along_path` ignores Y entirely, so a user walking in a corridor a
-# few meters below a stair-top seat could otherwise land near the polyline endpoint in XZ
-# and trigger a false manual arrival. Set to ~2 m to comfortably allow head clearance and
-# stair half-steps while rejecting being on a different floor level.
-ROUTE_ARRIVAL_VERTICAL_TOLERANCE_CM = 200.0
+# Along-polyline remaining distance must be <= this for AABB arrival to count (cm), so a
+# teleported overlap with the destination volume far from the active route does not fire.
+ARRIVAL_PATH_GUARD_MAX_REMAINING_CM = 1200.0
+# World-space axis-aligned box at the polyline endpoint (stage units = cm). Half-extents
+# from the last vertex; inclusion test is min/max only (no PhysX, no per-frame USD bounds).
+ARRIVAL_AABB_HALF_XZ_CM = 100.0
+ARRIVAL_AABB_HALF_Y_CM = 160.0
+# seat_nav manual walk: wider horizontal box so CU celebration can fire in the aisle.
+ARRIVAL_SEAT_MANUAL_AABB_HALF_XZ_CM = 180.0
+ARRIVAL_SEAT_MANUAL_AABB_HALF_Y_CM = 160.0
 
 # Master switch for the validated XZ straightening stage on calculated /
 # guided routes (``seat_nav`` / ``find_my_seat`` / ``find_toilets`` /
@@ -100,6 +101,18 @@ ENABLE_VALIDATED_STRAIGHTEN_CALCULATED_ROUTES = False
 
 Vec3Ref = Union[str, Sequence[float]]
 Vec3 = Tuple[float, float, float]
+
+
+def _point_in_world_aabb(
+    p: Tuple[float, float, float],
+    mn: Tuple[float, float, float],
+    mx: Tuple[float, float, float],
+) -> bool:
+    return bool(
+        mn[0] <= p[0] <= mx[0]
+        and mn[1] <= p[1] <= mx[1]
+        and mn[2] <= p[2] <= mx[2]
+    )
 
 
 def _safe_prim_name(value: str) -> str:
@@ -216,6 +229,9 @@ class RouteInstance:
         self._nav_guide_public: Optional[Dict[str, Any]] = None
         # seat_nav + auto_move: log once within ROUTE_ARRIVAL_THRESHOLD_CM; route stays until polyline end.
         self._seat_proximity_toast_sent: bool = False
+        # Cached world AABB (min/max) at path end; rebuilt when ``_last_path_points`` updates.
+        self._arrival_aabb_min: Optional[Vec3] = None
+        self._arrival_aabb_max: Optional[Vec3] = None
 
     @property
     def route_id(self) -> str:
@@ -241,6 +257,36 @@ class RouteInstance:
 
     def get_last_path_points(self) -> List[Tuple[float, float, float]]:
         return list(self._last_path_points)
+
+    def get_arrival_aabb_bounds(self) -> Optional[Tuple[Vec3, Vec3]]:
+        """Return ``(min_xyz, max_xyz)`` world AABB at route end, or ``None`` if unset."""
+        if self._arrival_aabb_min is None or self._arrival_aabb_max is None:
+            return None
+        return (self._arrival_aabb_min, self._arrival_aabb_max)
+
+    def _clear_arrival_aabb(self) -> None:
+        self._arrival_aabb_min = None
+        self._arrival_aabb_max = None
+
+    def _sync_arrival_aabb_from_path(self) -> None:
+        """Rebuild arrival volume from the last polyline vertex and route kind."""
+        pts = self._last_path_points
+        if len(pts) < 2:
+            self._clear_arrival_aabb()
+            return
+        ex, ey, ez = float(pts[-1][0]), float(pts[-1][1]), float(pts[-1][2])
+        rid = str(self._cfg.route_id)
+        seat_manual = rid == "seat_nav" and not self._auto_move_active
+        if seat_manual:
+            hx = ARRIVAL_SEAT_MANUAL_AABB_HALF_XZ_CM
+            hy = ARRIVAL_SEAT_MANUAL_AABB_HALF_Y_CM
+            hz = ARRIVAL_SEAT_MANUAL_AABB_HALF_XZ_CM
+        else:
+            hx = ARRIVAL_AABB_HALF_XZ_CM
+            hy = ARRIVAL_AABB_HALF_Y_CM
+            hz = ARRIVAL_AABB_HALF_XZ_CM
+        self._arrival_aabb_min = (ex - hx, ey - hy, ez - hz)
+        self._arrival_aabb_max = (ex + hx, ey + hy, ez + hz)
 
     def clear_navigation_runtime(self) -> None:
         self._nav_milestones = []
@@ -432,6 +478,7 @@ class RouteInstance:
             if not d_ok:
                 print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] Draw failed: {draw_err}")
         self._last_path_points = points
+        self._sync_arrival_aabb_from_path()
         self._cache_positions()
         self._dirty = False
         self._dispatch_waypoints(self._cfg.route_id, True, points, None, measure)
@@ -641,6 +688,7 @@ class RouteInstance:
                 print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] Draw failed: {draw_err}")
 
         self._last_path_points = points
+        self._sync_arrival_aabb_from_path()
         self._last_segment_speeds = (
             list(composed.segment_speeds) if composed.segment_speeds else []
         )
@@ -831,56 +879,47 @@ class RouteInstance:
             start_pos = resolve_position(stage, self._cfg.start_ref, use_ground=self._cfg.start_use_ground)
             player_pos = (float(start_pos[0]), float(start_pos[1]), float(start_pos[2]))
 
-            remaining_cm, vertical_offset_cm = self._remaining_distance_along_path(
+            remaining_cm, _vertical_offset_cm = self._remaining_distance_along_path(
                 player_pos, self._last_path_points
             )
 
             rid = str(self._cfg.route_id)
-            on_same_level = vertical_offset_cm <= ROUTE_ARRIVAL_VERTICAL_TOLERANCE_CM
+            path_ok = remaining_cm <= ARRIVAL_PATH_GUARD_MAX_REMAINING_CM
+            in_aabb = False
+            if self._arrival_aabb_min is not None and self._arrival_aabb_max is not None:
+                in_aabb = _point_in_world_aabb(
+                    player_pos, self._arrival_aabb_min, self._arrival_aabb_max
+                )
 
             if rid == "seat_nav" and not self._auto_move_active:
-                if remaining_cm < ROUTE_SEAT_MANUAL_NEAR_THRESHOLD_CM:
-                    if not on_same_level:
-                        print(
-                            f"[NAVMESH_ROUTE:{rid}] Near seat in XZ ({remaining_cm:.0f} cm) but "
-                            f"vertical offset {vertical_offset_cm:.0f} cm > "
-                            f"{ROUTE_ARRIVAL_VERTICAL_TOLERANCE_CM:.0f} cm — suppressing manual arrival"
-                        )
-                    else:
-                        print(
-                            f"[NAVMESH_ROUTE:{rid}] Near seat ({remaining_cm:.0f} cm < "
-                            f"{ROUTE_SEAT_MANUAL_NEAR_THRESHOLD_CM:.0f} cm), auto-move off — manual arrival"
-                        )
-                        dispatch_to_events2(
-                            "navmeshRouteArrival",
-                            {"routeId": rid, "manualNearDestination": True},
-                        )
-                        self.stop(waypoint_error="lightweight_arrival")
-                        return True
-
-            if remaining_cm < ROUTE_ARRIVAL_THRESHOLD_CM:
-                if rid == "seat_nav":
-                    if self._auto_move_active:
-                        if not self._seat_proximity_toast_sent:
-                            self._seat_proximity_toast_sent = True
-                            print(
-                                f"[NAVMESH_ROUTE:{rid}] Within threshold ({remaining_cm:.0f} cm), auto-move on — "
-                                f"continuing to path end; UI uses measures until autoMoveStatus arrived"
-                            )
-                elif on_same_level:
+                if in_aabb and path_ok:
                     print(
-                        f"[NAVMESH_ROUTE:{rid}] Arrival detected ({remaining_cm:.0f} cm remaining "
-                        f"< {ROUTE_ARRIVAL_THRESHOLD_CM:.0f})"
+                        f"[NAVMESH_ROUTE:{rid}] Arrival AABB hit (remaining_along_path={remaining_cm:.0f} cm), "
+                        "auto-move off — manual arrival"
+                    )
+                    dispatch_to_events2(
+                        "navmeshRouteArrival",
+                        {"routeId": rid, "manualNearDestination": True},
+                    )
+                    self.stop(waypoint_error="lightweight_arrival")
+                    return True
+
+            if rid == "seat_nav" and self._auto_move_active:
+                if remaining_cm < ROUTE_ARRIVAL_THRESHOLD_CM:
+                    if not self._seat_proximity_toast_sent:
+                        self._seat_proximity_toast_sent = True
+                        print(
+                            f"[NAVMESH_ROUTE:{rid}] Within threshold ({remaining_cm:.0f} cm), auto-move on — "
+                            f"continuing to path end; UI uses measures until autoMoveStatus arrived"
+                        )
+            elif rid != "seat_nav":
+                if in_aabb and path_ok:
+                    print(
+                        f"[NAVMESH_ROUTE:{rid}] Arrival AABB hit (remaining_along_path={remaining_cm:.0f} cm)"
                     )
                     dispatch_to_events2("navmeshRouteArrival", {"routeId": rid})
                     self.stop(waypoint_error="lightweight_arrival")
                     return True
-                else:
-                    print(
-                        f"[NAVMESH_ROUTE:{rid}] In-range XZ ({remaining_cm:.0f} cm) but "
-                        f"vertical offset {vertical_offset_cm:.0f} cm > "
-                        f"{ROUTE_ARRIVAL_VERTICAL_TOLERANCE_CM:.0f} cm — suppressing arrival"
-                    )
 
             remaining_m = remaining_cm / 100.0
             remaining_s = remaining_m / DEFAULT_WALK_SPEED_M_PER_S if DEFAULT_WALK_SPEED_M_PER_S > 0 else 0.0
@@ -1019,6 +1058,7 @@ class RouteInstance:
             pass
 
         self._last_path_points = []
+        self._clear_arrival_aabb()
         self._dirty = True
         if was_active:
             err = waypoint_error if waypoint_error is not None else "stopped"

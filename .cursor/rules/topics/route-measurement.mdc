@@ -79,25 +79,20 @@ When only one source is active, that source gets the full delta and the other is
 
 Between full recalculations the periodic loop emits cheap updates at **`LIGHTWEIGHT_MEASURE_INTERVAL_SEC`** in `navmesh_route_service.py` (tunable; historically **1.5 s**, project may use e.g. **0.5 s** for snappier UI). `_emit_lightweight_measure()` resolves the player's position once, projects it onto the stored polyline via `_remaining_distance_along_path()`, and dispatches `navmeshRouteMeasure` with the remaining distance/time (and **turn-by-turn** extras when active — see `.cursor/rules/topics/navigation-turn-by-turn.mdc`). No NavMesh re-query is performed.
 
-If the remaining distance drops below **1 m** (`ROUTE_ARRIVAL_THRESHOLD_CM = 100`), the route fires `navmeshRouteArrival` and stops — manual arrival for **exit**, **restroom**, **quiet_zone**, and other POIs (not `seat_nav` auto-walk; see below).
+If the player is inside the **cached world-space AABB** at the polyline endpoint **and** remaining distance along the path is ≤ **`ARRIVAL_PATH_GUARD_MAX_REMAINING_CM`** (12 m), the route fires `navmeshRouteArrival` and stops — manual arrival for **exit**, **restroom**, **quiet_zone**, and other POIs (not `seat_nav` auto-walk; see below). The AABB is rebuilt whenever the path updates (`route_engine.py`: half-extents `ARRIVAL_AABB_HALF_*_CM`; wider XZ for `seat_nav` manual walk). No PhysX and no per-frame USD bound queries.
 
 **Seat (`seat_nav`) exceptions** (see `.cursor/rules/topics/seat-navigation.mdc`):
 
-- **Auto-move on**: under 1 m the route **keeps running** until the auto-mover finishes the polyline → player core snaps to `seats_lookup` → `autoMoveStatus` / celebration.
-- **Auto-move off**: when remaining polyline distance drops below **`ROUTE_SEAT_MANUAL_NEAR_THRESHOLD_CM`** (250 cm), Kit fires `navmeshRouteArrival` with **`manualNearDestination: true`** and stops with `lightweight_arrival` (distinct from user cancel) so the web celebration runs without treating the stop as route failure.
+- **Auto-move on**: under **1 m** remaining along the polyline the route **logs once** (`ROUTE_ARRIVAL_THRESHOLD_CM`) but **keeps running** until the auto-mover finishes (or enters the same AABB on the final approach — see `PointClickAutoMover`) → player core snaps to `seats_lookup` → `autoMoveStatus` / celebration.
+- **Auto-move off**: when the player is inside the **seat-manual AABB** at the path end and the path guard passes, Kit fires `navmeshRouteArrival` with **`manualNearDestination: true`** and stops with `lightweight_arrival` (distinct from user cancel) so the web celebration runs without treating the stop as route failure.
 
-### Vertical (Y-axis) arrival gate
+### `navmeshRouteWaypoints` arrival volume (auto-move)
 
-`_remaining_distance_along_path()` projects the player onto the polyline using **only the horizontal plane (XZ)** — Y is ignored when picking the closest segment. To prevent false arrivals when the player is on a different floor level (e.g. walking the corridor below a stair-top seat and lining up in XZ with the seat-end of the polyline), the function also returns the **vertical offset** between the player's Y and the projected point's Y on the chosen segment (`a.y + best_t * (b.y - a.y)`).
+Successful waypoint dispatches may include **`arrivalAabbMin`** / **`arrivalAabbMax`** (world-space `[x,y,z]` each). `PointClickAutoMover` uses them for **early** `arrived` when the player is already inside the box on the **last or second-to-last** segment, snapping XZ to the live position and Y to the polyline end before `autoMoveStatus`.
 
-Both manual arrival branches in `_emit_lightweight_measure` require `vertical_offset_cm <= ROUTE_ARRIVAL_VERTICAL_TOLERANCE_CM` (**200 cm / 2 m**) before firing `navmeshRouteArrival` and stopping the route:
+### Polyline projection (measures only)
 
-- **Seat manual** (`ROUTE_SEAT_MANUAL_NEAR_THRESHOLD_CM`)
-- **Generic POI** (`ROUTE_ARRIVAL_THRESHOLD_CM`)
-
-When XZ is in range but Y is not, a "suppressing arrival" log line fires and the route stays active so it can complete normally once the player climbs to the right level. The auto-move arrival path is unaffected — it ends at the polyline end via `PointClickAutoMover` and snaps via `TeleportService`, so vertical mismatch isn't possible.
-
-The 2 m tolerance is wide enough to cover head clearance and stair half-steps along a single walkable segment, but well below typical floor-to-floor heights (3–4 m).
+`_remaining_distance_along_path()` still projects the player onto the polyline (XZ for segment choice; Y contributes to segment length) for **remaining distance** in `navmeshRouteMeasure` and for **turn-by-turn** (`navigation_measure_extras`). Arrival no longer uses a separate vertical-offset tolerance vs the polyline projection — the **AABB** defines acceptable Y at the goal.
 
 ### Auto-move suppresses full recalcs
 
@@ -109,7 +104,7 @@ When auto-move is active (`_auto_move_active` flag on `_RouteInstance`), the per
 |---|---|---|
 | `navmeshRouteMeasure` | Kit → Web | Every `LIGHTWEIGHT_MEASURE_INTERVAL_SEC` (lightweight) or on full recalc; may include `navigationNextMeters` / `navigationNextAction` for POI routes |
 | `navmeshRouteGuide` | Kit → Web | On full waypoint dispatch for `seat_nav` / `exit_nav` / `poi_nav` / `quiet_zone_nav` (see navigation-turn-by-turn topic) |
-| `navmeshRouteArrival` | Kit → Web | Manual arrival: under `ROUTE_ARRIVAL_THRESHOLD_CM` for most POIs; seat without auto-move uses `ROUTE_SEAT_MANUAL_NEAR_THRESHOLD_CM` + optional `manualNearDestination` |
+| `navmeshRouteArrival` | Kit → Web | Manual arrival: player inside endpoint **AABB** + path guard; `seat_nav` manual adds `manualNearDestination` |
 | `autoMoveStatus` | Kit → Web | Auto-move completed/cancelled (clears `_auto_move_active`, triggers recalc) |
 
 ### Stale route cleanup after arrival
@@ -147,7 +142,7 @@ Three independent toggles control whether cost categories affect pathfinding. Al
 - **`navmeshRoutesToExitsRequest`** (inbound) — Web sends `{}` (empty payload = auto-discover exits) or `{ exitRefs: [...] }` for explicit list.
 - **`navmeshRouteMeasure`** (outbound) — Payload: `routeId`, `success`, `distanceMetersBase`, `estimatedTimeSecondsBase`, optional `distanceMetersActual`, `estimatedTimeSecondsActual`, optional crowd/sound delta fields, `error`. Emitted on the lightweight interval (`LIGHTWEIGHT_MEASURE_INTERVAL_SEC`) and on each full recalculation. For guided POI routes, optional **`navigationNextMeters`**, **`navigationNextAction`** (`turn_left` \| `turn_right` \| `approach`).
 - **`navmeshRouteGuide`** (outbound) — Full turn-by-turn **`steps`** and **`destinationKind`** for guided routes. See `.cursor/rules/topics/navigation-turn-by-turn.mdc`.
-- **`navmeshRouteArrival`** (outbound) — Payload: `routeId`, optional `manualNearDestination` (seat manual walk). For most POIs, fired under `ROUTE_ARRIVAL_THRESHOLD_CM` (1 m). For `seat_nav` without auto-move, fired under `ROUTE_SEAT_MANUAL_NEAR_THRESHOLD_CM` (2.5 m) with `manualNearDestination: true`. Web clears route state, plays arrival sound, toast/celebration per route. `exit_nav`, `poi_nav`, `quiet_zone_nav` use the 1 m rule when not auto-moving.
+- **`navmeshRouteArrival`** (outbound) — Payload: `routeId`, optional `manualNearDestination` (seat manual walk). Fires when the player is inside the route’s cached **world AABB** at the polyline end and remaining along-path distance ≤ `ARRIVAL_PATH_GUARD_MAX_REMAINING_CM`. Web clears route state, plays arrival sound, toast/celebration per route.
 - **`navmeshRoutesToExitsResult`** (outbound) — Payload: `results` (list of exit measure dicts with `metadata`, max 10, sorted by quickest).
 - **`navmeshRouteCalculate`** (inbound) — Used with `routeId: 'exit_nav'` for individual exit route with drawn path. Includes `autoMove: bool` to signal whether auto-move is active (suppresses full recalcs during auto-move).
 - **`autoMoveStatus`** (outbound) — `routeId`, `active: false`, `reason: 'arrived'|'cancelled'`. Route extension listens for this to clear `_auto_move_active` and trigger an immediate full recalc.
