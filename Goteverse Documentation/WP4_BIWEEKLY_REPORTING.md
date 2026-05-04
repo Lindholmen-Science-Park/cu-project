@@ -56,33 +56,32 @@ A **baseline** (`wp4-report-*` tag + archive file) is required for a clean next 
 
 ---
 
-## Draft — **20 April 2026** (paste into email to Johan)
+## Draft — **4 May 2026** (paste into email to Johan)
 
-*Canonical archived copy: [wp4_reports_archive/2026-04-20.md](./wp4_reports_archive/2026-04-20.md). After send: commit + `git tag wp4-report-2026-04-20`.*
+*Canonical archived copy: [wp4_reports_archive/2026-05-04.md](./wp4_reports_archive/2026-05-04.md). After send: commit + `git tag wp4-report-2026-05-04`.*
 
 *Source alignment: [THREAD.md](./THREAD.md) (Johan’s four headlines); [LDT_toolbox_contribution_note.md](./LDT_toolbox_contribution_note.md); [SIMPL_alignment_note.md](./SIMPL_alignment_note.md). Vivian/Aki: align with Laura before sending if anything is sensitive.*
 
 ### 1. Contribution to the technological stack of the LDT Toolbox through open-source tools/ AI models/ technologies:
 
-- This period advanced the **OpenUSD / Omniverse Kit** streaming stack (**Kit 110.1.x**), including **dual-mode NavMesh** (walking/wheelchair with fast switching), **data-driven POI and facility routing** (restroom/quiet zone/exit metadata via JSON with localized UI), and **birds-eye + seat/POI navigation** flows with route overlays, swap-aware controls, and tighter arrival/measurement behaviour.
-- **Reusable pilot-facing patterns** matured further: **Videobook**-style guided media integrated through `interactions.json`, **seasons and weather** services (including **production streaming profile** enablement for seasonal content), a **Cesium-based global “space” view** alongside the streamed venue, **AI chat** context enriched with **player geolocation mapped to real-world coordinates**, and an initial **Chrome companion plugin MVP**.
-- **Candidate contributions to the LDT toolbox** remain documented for handover (OSM→scene tooling, orchestration/messaging patterns, interaction/POI schemas, AI integration patterns); **submission still awaits** the programme’s confirmed **contribution channel** and packaging expectations *(see LDT contribution note / standing positions).*
+- **`main` baseline unchanged** since `wp4-report-2026-04-20` (no new commits on the reporting branch in this fortnight); the **OpenUSD / Omniverse Kit** streaming work, navigation/POI patterns, media/seasons/weather, Cesium view, AI context, and companion tooling summarised in the **20 April** archive remain the **current consolidated** picture.
+- **Candidate LDT toolbox contributions** and **submission channel / packaging** expectations are **unchanged** from standing positions and the prior report *(see LDT contribution note).*
 
 ### 2. Reuse and testing of LDT Toolbox solutions (e.g. the EU building dataset or others):
 
-- **EU building dataset:** No integration or testing in this reporting period.
-- **Other LDT toolbox outputs:** No in-repo consumption of packaged LDT deliverables is recorded this period. **Next reuse/testing steps remain pending programme clarity** on where toolbox outputs are hosted, how pilots should reference or test them, and what workflow applies — **not** a literal credentials/access issue unless that becomes factually true.
-- **Coordination:** A **programme-side alignment touchpoint** (including Citiverse coordination) is **planned** to align how the **LDT Toolbox** is prioritised and referenced by WP4 in the coming phase.
+- **EU building dataset:** no integration or testing this period.
+- **Other LDT toolbox outputs:** no in-repo use of packaged deliverables; **next reuse/testing steps** still depend on **programme clarity** on where outputs live, how pilots should reference or test them, and the agreed workflow — **not** a credentials question unless that becomes factually true.
+- **Coordination:** alignment on how the **LDT Toolbox** is prioritised for WP4 with programme/Citiverse contacts **remains the intended next step**; nothing new to record in-repo this fortnight.
 
 ### 3. Federation of datasets through SIMPL for testing/usage of cities in experimentation facilities/pilots:
 
 - **No SIMPL connector, federated dataset integration, or runtime data-space usage** landed in the repo this period.
-- **Standing position unchanged:** city-scale pilots remain a **strategic fit** for **Smart Communities Data Space** / **Simpl-Labs**-style federation; we continue **alignment documentation and assessment** until programme entry points and expectations for technical integration are explicit *(see SIMPL alignment note).*
+- **Standing position unchanged:** city-scale pilots remain a **strategic fit** for **Smart Communities Data Space** / **Simpl-Labs**-style federation; **alignment documentation and assessment** continue until programme entry points for technical integration are explicit *(see SIMPL alignment note).*
 
 ### 4. Progress of preparatory activities to transfer technologies/datasets/solutions/services to the EDIC:
 
-- Engineering continues to package capabilities as **modular extensions and services** (streaming, navigation, interactions, AI, media, localization, seasonal/weather), deepening **documented topic patterns** suitable for later formal handover.
-- **No formal EDIC transfer milestone** was completed this period; **preparatory work** (stable boundaries, internal docs, milestone/D4.3-friendly references) continues **pending programme-defined** EDIC and toolbox transfer processes.
+- Capabilities stay framed as **modular extensions and services** with **documented topic patterns** for later handover — **no change** at the tagged codebase baseline this fortnight.
+- **No formal EDIC transfer milestone** completed; **preparatory boundaries and internal references** continue **pending programme-defined** EDIC and toolbox transfer processes.
 
 ---
 
@@ -90,10 +89,10 @@ A **baseline** (`wp4-report-*` tag + archive file) is required for a clean next 
 
 You can use this shorter form in the same email if you prefer one continuous block instead of four titled sections.
 
-> **1. LDT technological stack** — Kit 110.1.x, dual NavMesh, data-driven facility POIs, birds-eye + seat/POI navigation; Videobook via `interactions.json`, seasons/weather in production streaming profile, Cesium space view, geolocation-aware AI chat context, Chrome companion MVP. Toolbox handover list unchanged; submission awaits programme contribution channel/packaging.  
-> **2. Reuse/testing LDT solutions** — No EU building dataset use; no packaged LDT consumption in-repo. Next steps pending programme clarity on hosting, testing path, and workflow (not “access” unless true). Programme alignment touchpoint planned for LDT Toolbox focus with WP4.  
-> **3. SIMPL** — No connector landed; strategic fit with Smart Communities / Simpl-Labs unchanged; alignment under assessment until entry points are explicit.  
-> **4. EDIC** — Extensions/services and docs deepen; no formal EDIC milestone; preparatory packaging continues pending programme transfer definition.
+> **1. LDT technological stack** — No new commits since April baseline; consolidated picture remains the 20 April submission (Kit streaming, navigation/POI, media/seasons, Cesium, AI context, companion). Toolbox handover list and contribution channel unchanged.  
+> **2. Reuse/testing LDT solutions** — No EU building dataset use; no packaged LDT consumption in-repo; next steps still depend on programme clarity on hosting, testing path, and workflow (not credentials unless true). LDT Toolbox alignment with WP4 still the intended coordination step.  
+> **3. SIMPL** — No connector landed; strategic fit and alignment assessment unchanged until programme entry points are explicit.  
+> **4. EDIC** — Modular extensions/services framing unchanged at baseline; no formal EDIC milestone; preparatory work continues pending programme transfer definition.
 
 ---
 
