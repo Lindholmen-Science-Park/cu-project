@@ -98,6 +98,15 @@ When unsure, run `verify_mdl_refs.py` (or the same `os.path.isabs()` + `os.path.
 
 ---
 
+## Agent communication (token-conscious)
+
+- **Avoid play-by-play**: Do not narrate every tool call or intermediate step ("First I will…", "Now reading…") unless the user asked for running commentary, the task is long or high-risk, or a short checkpoint is needed to coordinate (e.g. ambiguous requirements).
+- **Batch work silently**: Prefer parallel tool use and uninterrupted execution; summarize once when there is a meaningful result.
+- **Final message**: When work completes, give a **brief** outcome: what changed (files or areas), how to verify, and any follow-ups — not a single word like "done" unless the user explicitly asked for minimal replies for that thread.
+- **Proportionality**: Match verbosity to task complexity; default to concise technical prose over tutorials.
+
+---
+
 ## Launch & Build
 
 Run `startstream.bat [scene]` or `startcomposer.bat [scene]` from project root. Defaults to `main_scene`. These scripts **automatically build both the Kit backend and the web frontend** — never suggest separate build steps (e.g. `npm run build`, `repo build`) unless specifically debugging a build/startup issue.
