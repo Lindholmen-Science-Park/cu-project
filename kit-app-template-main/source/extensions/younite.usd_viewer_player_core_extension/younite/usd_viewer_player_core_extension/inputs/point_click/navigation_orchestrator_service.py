@@ -280,7 +280,17 @@ class NavigationOrchestratorService:
             if "routeId" in payload:
                 rid = str(payload.get("routeId") or "").strip()
                 if rid:
+                    old_rid = s.route_id
                     s.route_id = rid
+                    # Partial payloads only update keys they carry. Handing off from
+                    # bird-eye / POI / seat routes leaves drawPath+useComposer True
+                    # unless explicitly cleared — point-click player hops must not
+                    # inherit (spheres on every NavMesh click; spurious OSM compose).
+                    if rid in ("player", "default") and old_rid not in ("player", "default"):
+                        if "drawPath" not in payload:
+                            s.draw_path = False
+                        if "useComposer" not in payload:
+                            s.use_composer = False
 
             if "startpointPath" in payload:
                 s.startpoint_path = str(payload.get("startpointPath") or "") or None
