@@ -452,6 +452,11 @@ class OsmRouteOverlayService:
                     "routeId": "player",
                     "endPos": None,
                     "endpointPath": None,
+                    # Match ground-click reset in NavigationOrchestratorService
+                    # (_ensure_auto_move): partial payloads must not leave
+                    # poi_nav bird-eye stickies (drawPath/useComposer) applied.
+                    "drawPath": False,
+                    "useComposer": False,
                 },
             )
         except Exception as e:
@@ -1841,6 +1846,8 @@ class OsmRouteOverlayService:
                     "routeId": "player",
                     "endPos": None,
                     "endpointPath": None,
+                    "drawPath": False,
+                    "useComposer": False,
                 },
             )
         except Exception as e:
