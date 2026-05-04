@@ -45,6 +45,10 @@ goteverse_omniverse_study/
 └── .env                     # Credentials (gitignored)
 ```
 
+## Cursor indexing and pulled Nucleus assets
+
+Heavy pulled trees under `kit-app-template-main/source/data/nucleus/` (and other bulky paths) are listed in repo-root **`.cursorignore`** alongside `node_modules` and build output so Cursor’s **default index** stays small. **Git-tracked USD wrappers** under `nucleus/` and `Assets/` still surface normally. When an issue may be caused by sync’d models/materials (not only code), follow **`topics/nucleus-integration.mdc` § Cursor / AI troubleshooting** — `@` explicit files, Kit log prim paths, `pullnucleus.bat`, optional temporary `.cursorignore` relax.
+
 ---
 
 ## Existing Services (Do NOT Duplicate)
@@ -95,6 +99,17 @@ Common offenders to watch for:
 - **`@D:/...@` references in `.usda` files** — Always author as `@./relative.usd@` or `@../sibling/foo.usd@`. If `usdcat` ever shows you a stray absolute reference in a hand-written `.usda`, fix it before committing.
 
 When unsure, run `verify_mdl_refs.py` (or the same `os.path.isabs()` + `os.path.isfile()` check it uses) on the produced files — it counts every absolute on-disk path and tells you exactly which attribute is wrong. Unreal-style metadata strings such as `info:unreal:sourceAsset = "/Game/AXYZAssets/..."` look absolute but are not file paths and must be left alone — the `os.path.isfile` filter is what distinguishes the two.
+
+---
+
+## Agent communication (token-conscious)
+
+- **Avoid play-by-play**: Do not narrate every tool call or intermediate step ("First I will…", "Now reading…") unless the user asked for running commentary, the task is long or high-risk, or a short checkpoint is needed to coordinate (e.g. ambiguous requirements).
+- **Batch work silently**: Prefer parallel tool use and uninterrupted execution; summarize once when there is a meaningful result.
+- **Final message**: When work completes, give a **brief** outcome: what changed (files or areas), how to verify, and any follow-ups — not a single word like "done" unless the user explicitly asked for minimal replies for that thread.
+- **Proportionality**: Match verbosity to task complexity; default to concise technical prose over tutorials.
+- **New chat when scope shifts**: Unrelated work on a **long** thread still resends accumulated history each turn (more input tokens). Prefer a **new chat** for a clean scope; mention this only when it clearly helps (e.g. topic pivot), not every reply.
+- **Prior context**: Do not read `agent-transcripts` or other session log folders unless the user explicitly asks for continuity from a prior run. Do not ask for full prior chat logs when a short description, error text, or `@` file reference is enough; avoid encouraging huge paste-ins unless the task truly depends on them.
 
 ---
 
@@ -176,6 +191,22 @@ The app has two modes via `AppModeContext`: **`cu`** (production Control Unit) a
 | `features/streaming/overlays/` | Shared overlays (NPC bubbles, chat, video player) | `SharedOverlayLayer.tsx` | Always |
 
 New UI components must be mounted through the appropriate view layer — don't render directly in `AppStream.tsx` or `StreamOnlyWindow.tsx`.
+
+#### Reusable, modular UI
+
+New work should be **modular and reusable** across CU, dev, and shared layers: extract shared controls (buttons, toolbars, pills, form patterns) into components that can be imported wherever needed — typically under `features/streaming/widgets/`, `features/streaming/overlays/`, or another obvious shared location — instead of reimplementing the same control separately in each view.
+
+To avoid duplicating work **without** burning tokens on wide repo searches: use **`topic-index.mdc`** and the relevant **`.cursor/rules/topics/*.mdc`** files (plus this file) as the primary references; **ask the user** whether an existing shared component should be reused or extended when requirements are ambiguous. Do **not** run extensive multi-file or whole-codebase search passes just to “find a similar button” — rely on documentation and targeted `@` file references from the user when needed.
+
+#### React context and state
+
+The streaming feature owns shared React state via **`web-viewer-sample-main/src/features/streaming/contexts/`** (e.g. `StreamContext`, `NavigationContext`, `AppUIContext`, `ControlContext`, `EnvironmentContext`, `ChatContext`, etc. — see `contexts/index.ts`). When building or extending features, **prefer consuming or extending these providers** over scattering duplicate state in local `useState` at the leaves of the tree. **Add a new context** in that folder (and register it from the appropriate composition root, e.g. `StreamOnlyWindow.tsx`) when no existing provider fits. App-wide concerns may also use **`web-viewer-sample-main/src/context/`** — follow existing patterns there instead of introducing parallel ad-hoc state.
+
+Local `useState` is still appropriate for **strictly local, ephemeral UI** (e.g. a single control’s transient open/closed flag). Anything that should **persist across sibling components, panels, or mode switches** should go through an existing or new context. This is complementary to **World State Sync** on the Kit side: world-affecting runtime truth still flows through the backend sync service; contexts orchestrate **frontend** coordination and UI state.
+
+#### Styling vs logic
+
+Keep **layout and visual styling out of component logic** for readability: use dedicated stylesheets (`.css`), CSS Modules, or clearly named co-located style files. **Avoid inline `style={{ ... }}`** except for values that are inherently dynamic (e.g. geometry from props, runtime measurements); even then, keep the inline surface minimal and prefer CSS variables or classes where possible.
 
 ---
 
