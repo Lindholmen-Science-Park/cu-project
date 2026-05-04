@@ -120,3 +120,17 @@ Each rule maps a remote Nucleus path to a local destination:
 - **Wrappers are the integration point** — all local customisation (defaultPrim, overrides, LOD variants) goes in wrappers, not in Nucleus content
 - **Keep wrappers in Git** — they are the source of truth for how Nucleus content is composed into the scene
 - **Gitignore pulled content** — only wrappers and `.gitkeep` are tracked under `nucleus/`
+
+## Cursor / AI troubleshooting (`.cursorignore`)
+
+Pulled Nucleus trees (`source/data/nucleus/skandinavium/`, `.../city_tiles/Tiles/`, `.../References/`, `videos/` bulk, `sounds/`, `symbolic_buildings/`, etc.) are **large and gitignored**. They are also listed in **repo-root `.cursorignore`** so Cursor’s **default codebase index** does not ingest them (saves tokens and avoids noise). **That does not mean they are gone** — they are the runtime source of truth after `pullnucleus.bat`.
+
+**When a bug might be material/model/USD under `nucleus/`** (missing ref, wrong variant, MDL path, post-pull regression):
+
+1. **Agent / human**: Prefer **explicit paths** — user **`@`**-mentions a file, or pastes a **Kit / Hydra log line** with the full layer or prim path. Direct file reads on those paths still work; only blind search and default `@` discovery are weak inside ignored trees.
+2. **Wrappers first**: Inspect **tracked** wrappers (`nucleus/city_tiles/CU-DT-8km2.Project.Scene.usda`, `Assets/Skandinavium/scandinavium_asset.usda`) — they show how pulled content is composed in.
+3. **Binary USD**: Use `usdcat` to emit a readable `.usda` (optionally outside an ignored folder) when the agent must inspect a `.usdc` payload.
+4. **Sync**: Confirm `pullnucleus.bat` was run after remote changes; re-pull and compare. Do **not** hand-edit pulled files — they are overwritten on the next sync (see **Rules** above).
+5. **Temporary widen access**: If investigation truly needs full-tree search, the user can **temporarily comment out** the relevant lines in `.cursorignore`, then restore them when done.
+
+**Agent expectation**: If hypothesis depends on ignored Nucleus content and the agent lacks paths, **say so in one line** — pulled assets live under `kit-app-template-main/source/data/nucleus/...`, are **`.cursorignore`d**, and ask the user for an **`@` path**, a **log excerpt**, or **OK to relax `.cursorignore`** for that pass.
