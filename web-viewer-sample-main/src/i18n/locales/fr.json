@@ -209,7 +209,11 @@
     "walkingModeLine2": "à pied",
     "ariaWheelchairMode": "Mode fauteuil roulant",
     "ariaWalkingMode": "Mode marche",
-    "navmeshRebakingHint": "Maillage de navigation en cours de mise à jour, veuillez patienter"
+    "navmeshRebakingHint": "Maillage de navigation en cours de mise à jour, veuillez patienter",
+    "selectEvent": "Choisir un événement",
+    "eventNone": "Aucun événement",
+    "eventHorseShow2026": "Gothenburg Horse Show 2026",
+    "eventHockey": "Match de hockey"
   },
   "streaming": {
     "endStream": "Terminer la diffusion",

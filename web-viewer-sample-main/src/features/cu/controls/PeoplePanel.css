@@ -78,6 +78,9 @@
     max-height: calc(100vh - var(--cu-quick-settings-top) - 24px);
     font-family: Lexend, system-ui, sans-serif;
     padding: 16px;
+    /* Light inner section cards: #FFFFFF80 / #2117404D — see DarkMode.css for dark (#21174080). */
+    --cu-qs-card-fill: #ffffff80;
+    --cu-qs-card-stroke: #2117404d;
 }
 
 /* Buttons/inputs default to system UI font — inherit Lexend from panel */
@@ -147,6 +150,16 @@
     width: 100%;
 }
 
+/* Event selector — full width like language row in Settings */
+.cu-quick-settings-event {
+    align-self: stretch;
+    width: 100%;
+    min-width: 0;
+    border-radius: 12px;
+    overflow: hidden;
+    isolation: isolate;
+}
+
 /* Weather row (optional in Quick settings) — full width, label + icons */
 .cu-weather-box {
     display: flex;
@@ -155,8 +168,8 @@
     width: 100%;
     min-width: 0;
     min-height: 64px;
-    height: 64px;
-    padding: 8px 16px 8px 14px;
+    height: auto;
+    padding: 12px;
     flex: none;
     flex-direction: row;
     flex-wrap: nowrap;
@@ -164,17 +177,15 @@
     align-items: center;
     gap: 10px;
     border-radius: 12px;
-    border: 1px solid rgba(33, 23, 64, 0.3);
-    background: var(--Off-white, #f6f6f6);
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
+    border: 1px solid var(--cu-qs-card-stroke, #2117404d);
+    background: var(--cu-qs-card-fill, #ffffff80);
 }
 
-/* Seasons — Figma: 326× row, 12px pad, space-between */
+/* Seasons — same inner card shell as time / camera / event (full width of panel content) */
 .cu-seasons-box {
     display: flex;
     box-sizing: border-box;
-    width: 326px;
+    width: 100%;
     max-width: 100%;
     min-width: 0;
     padding: 12px;
@@ -185,8 +196,9 @@
     align-items: center;
     gap: 0;
     border-radius: 12px;
-    border: 1px solid rgba(33, 23, 64, 0.3);
-    align-self: flex-start;
+    border: 1px solid var(--cu-qs-card-stroke, #2117404d);
+    background: var(--cu-qs-card-fill, #ffffff80);
+    align-self: stretch;
 }
 
 /* Weather left, icons grouped right (space grows to right) */
@@ -233,19 +245,20 @@
     margin: 0;
 }
 
-/* Time of day / camera height — Quick settings bordered section (align title→control gap with Settings → 3D world cards) */
+/* Time of day / camera height — Quick settings bordered section (Figma inner card) */
 .cu-weather-time-block {
     display: flex;
     box-sizing: border-box;
     padding: 12px;
     flex-direction: column;
     align-items: flex-start;
-    gap: 24px;
+    gap: 16px;
     align-self: stretch;
     width: 100%;
     min-width: 0;
     border-radius: 12px;
-    border: 1px solid rgba(33, 23, 64, 0.3);
+    border: 1px solid var(--cu-qs-card-stroke, #2117404d);
+    background: var(--cu-qs-card-fill, #ffffff80);
 }
 
 .cu-time-slider-block {

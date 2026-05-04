@@ -209,7 +209,11 @@
     "walkingModeLine2": "mode",
     "ariaWheelchairMode": "Wheelchair mode",
     "ariaWalkingMode": "Walking mode",
-    "navmeshRebakingHint": "Navigation mesh is updating, please wait"
+    "navmeshRebakingHint": "Navigation mesh is updating, please wait",
+    "selectEvent": "Select event",
+    "eventNone": "No event",
+    "eventHorseShow2026": "Gothenburg Horse Show 2026",
+    "eventHockey": "Hockey game"
   },
   "streaming": {
     "endStream": "End Stream",

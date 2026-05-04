@@ -4,6 +4,7 @@ import WeatherSeasonPicker from './WeatherSeasonPicker';
 import PanelCloseButton from './PanelCloseButton';
 import CuCameraHeightSlider from './CuCameraHeightSlider';
 import CuTimeOfDaySlider from './CuTimeOfDaySlider';
+import EventDropdown from './EventDropdown';
 import { useControl } from '../../streaming/contexts';
 import './PeoplePanel.css';
 
@@ -79,6 +80,12 @@ const PeoplePanel: React.FC<PeoplePanelProps> = ({ onClose, overviewTimeOnly = f
                             >
                                 <CuCameraHeightSlider variant="quick" />
                             </div>
+                        </div>
+                    )}
+
+                    {!overviewTimeOnly && (
+                        <div className="cu-quick-settings-event">
+                            <EventDropdown />
                         </div>
                     )}
 

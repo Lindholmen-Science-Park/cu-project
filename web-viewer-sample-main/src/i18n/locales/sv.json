@@ -209,7 +209,11 @@
     "walkingModeLine2": "läge",
     "ariaWheelchairMode": "Rullstolsläge",
     "ariaWalkingMode": "Gångläge",
-    "navmeshRebakingHint": "Navigeringsnätet uppdateras, vänta"
+    "navmeshRebakingHint": "Navigeringsnätet uppdateras, vänta",
+    "selectEvent": "Välj evenemang",
+    "eventNone": "Inget evenemang",
+    "eventHorseShow2026": "Gothenburg Horse Show 2026",
+    "eventHockey": "Hockeymatch"
   },
   "streaming": {
     "endStream": "Avsluta ström",
