@@ -47,7 +47,7 @@ goteverse_omniverse_study/
 
 ## Cursor indexing and pulled Nucleus assets
 
-Heavy pulled trees under `kit-app-template-main/source/data/nucleus/` (and other bulky paths) are listed in repo-root **`.cursorignore`** alongside `node_modules` and build output so Cursor’s **default index** stays small. **Git-tracked USD wrappers** under `nucleus/` and `Assets/` still surface normally. When an issue may be caused by sync’d models/materials (not only code), follow **`topics/nucleus-integration.mdc` § Cursor / AI troubleshooting** — `@` explicit files, Kit log prim paths, `pullnucleus.bat`, optional temporary `.cursorignore` relax.
+Heavy pulled trees under `kit-app-template-main/source/data/nucleus/` (and generated seasonal textures) are listed in repo-root **`.cursorindexingignore`** so they stay **out of the index** but remain **openable** in the editor; **`.cursorignore`** holds stronger blocks (`node_modules`, build output, `.env`, etc.). See **`topics/nucleus-integration.mdc` § Cursor / AI troubleshooting** for Nucleus debugging, `@` paths, and when to relax either file.
 
 ---
 
