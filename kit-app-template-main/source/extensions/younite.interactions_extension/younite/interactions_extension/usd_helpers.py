@@ -6,25 +6,37 @@ have been known to trigger silent startup failures on some Kit versions.
 """
 from __future__ import annotations
 
-from typing import Optional, Tuple
+from typing import Any, Optional, Tuple
 
 BoundsType = Tuple[Tuple[float, float, float], Tuple[float, float, float]]
 
 
-def resolve_prim_position(prim_path: str) -> Optional[Tuple[float, float, float]]:
-    """Resolve a USD prim path to its world-space (x, y, z) position."""
+def resolve_prim_position(
+    prim_path: str,
+    *,
+    stage: Optional[Any] = None,
+    xform_cache: Optional[Any] = None,
+) -> Optional[Tuple[float, float, float]]:
+    """Resolve a USD prim path to its world-space (x, y, z) position.
+
+    For hot loops (many prims per frame), pass ``stage`` and a single
+    ``UsdGeom.XformCache`` reused across calls — identical transforms, far
+    less overhead than constructing a new cache per prim.
+    """
     try:
         import omni.usd
         from pxr import Usd, UsdGeom
 
-        stage = omni.usd.get_context().get_stage()
+        if stage is None:
+            stage = omni.usd.get_context().get_stage()
         if not stage:
             return None
         prim = stage.GetPrimAtPath(prim_path)
         if not prim or not prim.IsValid():
             return None
-        cache = UsdGeom.XformCache(Usd.TimeCode.Default())
-        m = cache.GetLocalToWorldTransform(prim)
+        if xform_cache is None:
+            xform_cache = UsdGeom.XformCache(Usd.TimeCode.Default())
+        m = xform_cache.GetLocalToWorldTransform(prim)
         if hasattr(m, "ExtractTranslation"):
             t = m.ExtractTranslation()
             return (float(t[0]), float(t[1]), float(t[2]))
