@@ -134,6 +134,7 @@ After route computation, attaches the full JSON entry as a `metadata` dict to ea
 
 - **Filters**: exclusive client-side logic using `metadata` booleans (`for_men`, `for_women`, `is_unisex`, `is_accessible`, `has_changing_table`). Selecting "Women" shows only restrooms where `for_women && !for_men && !is_unisex`.
 - **Detail sheet (FP)**: fee, accessibility, cleaning schedule, toilet seats — all from `metadata`. Action buttons are FP "Take Me There" / "Move to" via `PoiRoutesWidget`.
+- **Route-ready + tracking screen (FP):** the sheet **“Get directions”** enters **restroom tracking** (hides the widget) while the stream overlay waits on **`navmeshRouteReady`**. The **Get directions** control is **`disabled`** until **`nav.routeReadyByRouteId['poi_nav'] === true`**, with **`title`** from **`t('search.poiWaitForRoute')`**, so the user cannot open tracking with no FAB. See **`bird-eye-route.mdc` § "FP search widgets"** and **`waypoint-routing.mdc`** (`_WALL_CHECK_RATIO`) for Kit-side degenerate-via failure modes.
 - **Display name**: `metadata.display_name` with fallback to `t('search.toiletSection', { n })`.
 - **Bird-eye click branch**: when `currentCamera === 'bird_eye'`, clicking a list item closes the widget and opens `MapMarkerPoiSheet` with `useNavmeshPoiTeleport: true` instead of running the FP "Take Me There" / "Move to" pair. The sheet's two actions ("Teleport me there" / "Get directions") then route through the unified bird-eye → FP flow described in `poi-teleport.mdc` and `bird-eye-route.mdc`. A flag pin is also shown at the POI's prim location via `birdEyePinShowAtPrim`.
 - **Distance/time prelist in bird-eye**: the per-item time / distance comes from `_resolve_player_ref_for_poi_lists()` on the Kit side, which falls back to `lastFpPos*` when the active view is bird-eye. See `route-measurement.mdc` → "Bird-eye player ref".
@@ -142,6 +143,7 @@ After route computation, attaches the full JSON entry as a `metadata` dict to ea
 
 - No filters. Detail sheet shows fee, accessibility, cleaning schedule from `metadata`.
 - Display name: `metadata.display_name` with fallback.
+- **Route-ready + tracking screen (FP):** same pattern as **`RestroomWidget`**, but the route id is **`quiet_zone_nav`** — disable **Get directions** until **`nav.routeReadyByRouteId['quiet_zone_nav'] === true`**, **`title` → `search.poiWaitForRoute`**. Tracking reset on error / selection change is described in **`bird-eye-route.mdc` § "FP search widgets"**.
 - Bird-eye click branch and prelist: identical to `RestroomWidget` (same `useNavmeshPoiTeleport` flag, same `lastFpPos*` distance computation).
 
 ### ExitsWidget
@@ -162,6 +164,7 @@ i18n keys (in all 4 locales — EN/SV/FR/ES):
 |---|---|
 | `search.poiFeeFree` | Free |
 | `search.poiFeeAmount` | {{amount}} SEK |
+| `search.poiWaitForRoute` | Calculating walking route… (disabled **Get directions** `title` until **`navmeshRouteReady`**) |
 | `search.poiCleaningOnceDaily` | Once daily |
 | `search.poiCleaningTwiceDaily` | Twice daily |
 

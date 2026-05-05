@@ -419,6 +419,16 @@ Failure handling: if pathfinding fails, the helper still dispatches `viewTransit
 
 > Anti-pattern: never gate the panel's mount/visibility on `routeReadyByRouteId` directly — the panel must stay visible during the calculating window. Gate the **stream overlay / FAB** layer instead, exactly like above.
 
+### FP search widgets — `RestroomWidget` / `QuietZoneWidget` vs tracking screen
+
+The CU **detail sheet** **“Get directions”** calls **`enterRestroomTrackingScreen` / `enterQuietZoneTrackingScreen`**, which sets **`restroomTrackingScreen` / `quietZoneTrackingScreen`** so the full-screen list unmounts (`return null` while tracking) and the **stream nav overlay** (play FAB, dismiss, measure) is meant to take over. That overlay is still gated on **`nav.routeReadyByRouteId['poi_nav'|'quiet_zone_nav'] === true`** (same `navmeshRouteReady` relay as above).
+
+**Historic blank-screen bug:** tapping **Get directions** *before* Kit confirms the route hid the list while **`routeReady`** stayed false — **no FAB, no panel**. Mitigations wired in the web app:
+
+- **Disable** the sheet **“Get directions”** button until the matching **`routeReadyByRouteId`** is true; expose **`title={t('search.poiWaitForRoute')}`** (`search.poiWaitForRoute` in all four locale files).
+- On **`navmeshRouteError`** for **`poi_nav`** / **`quiet_zone_nav`**, **`navigationHandlers.ts`** clears **`restroomTrackingScreen` / `quietZoneTrackingScreen`** via setters passed through **`StreamOnlyWindow`** → **`EventStateSetters`** so the list can render again.
+- Changing the active list selection or toggling the same item off resets tracking in **`usePoiNavigation`** / **`useQuietZoneNavigation`** so the user is not stuck off-widget after switching POIs.
+
 ## Future refactors / known duplication
 
 These were noted during a review of the bird-eye seat directions feature; they are **pre-existing** code smells that grew slightly when the bird-eye seat directions flow was added. None are bugs — listed here so future work can consolidate them.
