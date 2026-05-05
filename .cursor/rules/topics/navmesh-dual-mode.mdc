@@ -135,6 +135,7 @@ The mode cache relies on the orchestrator's `get_agent_settings_for_mode(mode)` 
 
 ## Related
 
+- **Seat navigation** (wheelchair vs walking `seat_nav` payloads, ticket-style seat ids, `extract_cad_seats.py` → optional `postprocess_wheelchair_wc_to_row6.py` → instancer / lookup / `build_seat_hierarchy.py`): `seat-navigation.mdc`
 - **NavMesh dev overlays** (full mesh + stair diff in Kit viewport, dev Tools menu): `navmesh-dev-overlays.mdc`
 - **Bake orchestrator** (provider protocol, rebake lifecycle, agent-settings source of truth): `bake-orchestrator.mdc`
 - **NavMesh areas** (cost modifiers, area registration): `navmesh-areas.mdc`

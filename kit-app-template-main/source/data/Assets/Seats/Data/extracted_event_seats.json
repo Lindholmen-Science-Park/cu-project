@@ -96548,10 +96548,10 @@
     "z": 18298
   },
   {
-    "id": "C-WC-R1",
+    "id": "C-6-1",
     "section": "C",
-    "row": "WC",
-    "seat_number": "R1",
+    "row": "6",
+    "seat_number": "1",
     "tier": "wheelchair",
     "x": 85751.95,
     "y": 103534.46,
@@ -96559,10 +96559,10 @@
     "z": 18298
   },
   {
-    "id": "C-WC-R2",
+    "id": "C-6-2",
     "section": "C",
-    "row": "WC",
-    "seat_number": "R2",
+    "row": "6",
+    "seat_number": "2",
     "tier": "wheelchair",
     "x": 86600.16,
     "y": 104064.12,
@@ -96570,10 +96570,10 @@
     "z": 18298
   },
   {
-    "id": "C-WC-R3",
+    "id": "C-6-3",
     "section": "C",
-    "row": "WC",
-    "seat_number": "R3",
+    "row": "6",
+    "seat_number": "3",
     "tier": "wheelchair",
     "x": 87447.47,
     "y": 104595.21,
@@ -96581,10 +96581,10 @@
     "z": 18298
   },
   {
-    "id": "C-WC-R4",
+    "id": "C-6-4",
     "section": "C",
-    "row": "WC",
-    "seat_number": "R4",
+    "row": "6",
+    "seat_number": "4",
     "tier": "wheelchair",
     "x": 95312.21,
     "y": 108022.29,
@@ -96592,10 +96592,10 @@
     "z": 18298
   },
   {
-    "id": "D-WC-R7",
+    "id": "D-6-7",
     "section": "D",
-    "row": "WC",
-    "seat_number": "R7",
+    "row": "6",
+    "seat_number": "7",
     "tier": "wheelchair",
     "x": 99222.09,
     "y": 109021.1,
@@ -96603,10 +96603,10 @@
     "z": 18298
   },
   {
-    "id": "C-WC-R5",
+    "id": "C-6-5",
     "section": "C",
-    "row": "WC",
-    "seat_number": "R5",
+    "row": "6",
+    "seat_number": "5",
     "tier": "wheelchair",
     "x": 96276.03,
     "y": 108288.83,
@@ -96614,10 +96614,10 @@
     "z": 18298
   },
   {
-    "id": "C-WC-R6",
+    "id": "C-6-6",
     "section": "C",
-    "row": "WC",
-    "seat_number": "R6",
+    "row": "6",
+    "seat_number": "6",
     "tier": "wheelchair",
     "x": 97239.41,
     "y": 108556.98,
@@ -96625,10 +96625,10 @@
     "z": 18298
   },
   {
-    "id": "D-WC-R8",
+    "id": "D-6-8",
     "section": "D",
-    "row": "WC",
-    "seat_number": "R8",
+    "row": "6",
+    "seat_number": "8",
     "tier": "wheelchair",
     "x": 100208.59,
     "y": 109184.83,
@@ -96636,10 +96636,10 @@
     "z": 18298
   },
   {
-    "id": "D-WC-R9",
+    "id": "D-6-9",
     "section": "D",
-    "row": "WC",
-    "seat_number": "R9",
+    "row": "6",
+    "seat_number": "9",
     "tier": "wheelchair",
     "x": 101194.82,
     "y": 109350.23,
@@ -96647,10 +96647,10 @@
     "z": 18298
   },
   {
-    "id": "D-WC-R10",
+    "id": "D-6-10",
     "section": "D",
-    "row": "WC",
-    "seat_number": "R10",
+    "row": "6",
+    "seat_number": "10",
     "tier": "wheelchair",
     "x": 102106.63,
     "y": 109503.61,
@@ -96658,10 +96658,10 @@
     "z": 18298
   },
   {
-    "id": "G-WC-R11",
+    "id": "G-6-11",
     "section": "G",
-    "row": "WC",
-    "seat_number": "R11",
+    "row": "6",
+    "seat_number": "11",
     "tier": "wheelchair",
     "x": 134988.48,
     "y": 109543.66,
@@ -96669,10 +96669,10 @@
     "z": 18298
   },
   {
-    "id": "G-WC-R12",
+    "id": "G-6-12",
     "section": "G",
-    "row": "WC",
-    "seat_number": "R12",
+    "row": "6",
+    "seat_number": "12",
     "tier": "wheelchair",
     "x": 135974.7,
     "y": 109378.26,
@@ -96680,10 +96680,10 @@
     "z": 18298
   },
   {
-    "id": "G-WC-R13",
+    "id": "G-6-13",
     "section": "G",
-    "row": "WC",
-    "seat_number": "R13",
+    "row": "6",
+    "seat_number": "13",
     "tier": "wheelchair",
     "x": 136961.21,
     "y": 109214.52,
@@ -96691,10 +96691,10 @@
     "z": 18298
   },
   {
-    "id": "G-WC-R14",
+    "id": "G-6-14",
     "section": "G",
-    "row": "WC",
-    "seat_number": "R14",
+    "row": "6",
+    "seat_number": "14",
     "tier": "wheelchair",
     "x": 137947.57,
     "y": 109049.95,
@@ -96702,10 +96702,10 @@
     "z": 18298
   },
   {
-    "id": "R-WC-R23",
+    "id": "R-6-23",
     "section": "R",
-    "row": "WC",
-    "seat_number": "R23",
+    "row": "6",
+    "seat_number": "23",
     "tier": "wheelchair",
     "x": 102516.59,
     "y": 58660.5,
@@ -96713,10 +96713,10 @@
     "z": 18298
   },
   {
-    "id": "R-WC-R24",
+    "id": "R-6-24",
     "section": "R",
-    "row": "WC",
-    "seat_number": "R24",
+    "row": "6",
+    "seat_number": "24",
     "tier": "wheelchair",
     "x": 101530.36,
     "y": 58825.9,
@@ -96724,10 +96724,10 @@
     "z": 18298
   },
   {
-    "id": "R-WC-R25",
+    "id": "R-6-25",
     "section": "R",
-    "row": "WC",
-    "seat_number": "R25",
+    "row": "6",
+    "seat_number": "25",
     "tier": "wheelchair",
     "x": 100543.86,
     "y": 58989.63,
@@ -96735,10 +96735,10 @@
     "z": 18298
   },
   {
-    "id": "R-WC-R26",
+    "id": "R-6-26",
     "section": "R",
-    "row": "WC",
-    "seat_number": "R26",
+    "row": "6",
+    "seat_number": "26",
     "tier": "wheelchair",
     "x": 99557.49,
     "y": 59154.2,
@@ -96746,10 +96746,10 @@
     "z": 18298
   },
   {
-    "id": "T-WC-R27",
+    "id": "T-6-27",
     "section": "T",
-    "row": "WC",
-    "seat_number": "R27",
+    "row": "6",
+    "seat_number": "27",
     "tier": "wheelchair",
     "x": 97595.05,
     "y": 59540.32,
@@ -96757,10 +96757,10 @@
     "z": 18298
   },
   {
-    "id": "T-WC-R28",
+    "id": "T-6-28",
     "section": "T",
-    "row": "WC",
-    "seat_number": "R28",
+    "row": "6",
+    "seat_number": "28",
     "tier": "wheelchair",
     "x": 96631.68,
     "y": 59808.47,
@@ -96768,10 +96768,10 @@
     "z": 18298
   },
   {
-    "id": "T-WC-R29",
+    "id": "T-6-29",
     "section": "T",
-    "row": "WC",
-    "seat_number": "R29",
+    "row": "6",
+    "seat_number": "29",
     "tier": "wheelchair",
     "x": 95667.85,
     "y": 60075.0,
@@ -96779,10 +96779,10 @@
     "z": 18298
   },
   {
-    "id": "T-WC-R30",
+    "id": "T-6-30",
     "section": "T",
-    "row": "WC",
-    "seat_number": "R30",
+    "row": "6",
+    "seat_number": "30",
     "tier": "wheelchair",
     "x": 87789.02,
     "y": 63394.35,
@@ -96790,10 +96790,10 @@
     "z": 18298
   },
   {
-    "id": "T-WC-R31",
+    "id": "T-6-31",
     "section": "T",
-    "row": "WC",
-    "seat_number": "R31",
+    "row": "6",
+    "seat_number": "31",
     "tier": "wheelchair",
     "x": 86941.66,
     "y": 63925.37,
@@ -96801,10 +96801,10 @@
     "z": 18298
   },
   {
-    "id": "T-WC-R32",
+    "id": "T-6-32",
     "section": "T",
-    "row": "WC",
-    "seat_number": "R32",
+    "row": "6",
+    "seat_number": "32",
     "tier": "wheelchair",
     "x": 86093.41,
     "y": 64454.96,

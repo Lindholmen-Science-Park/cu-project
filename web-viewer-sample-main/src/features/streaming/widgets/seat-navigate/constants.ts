@@ -8,14 +8,14 @@ import seatHierarchy from './data/seat_hierarchy.json';
  * `rebuild_seats.py` pipeline) whenever the source DXF changes so the
  * dropdowns stay aligned with the runtime `seats_lookup.json`.
  *
- * Wheelchair seat numbers are stored without the internal `R` prefix --
- * `SeatNavigateWidget` re-adds it when building the Kit message.
+ * Wheelchair uses the same nested shape as walking (ticket row + seat number,
+ * e.g. row ``6`` and seats ``1``…``n`` matching ids like ``C-6-1``).
  */
 export interface SeatHierarchy {
     /** section -> row -> ordered seat numbers. */
     walking: Record<string, Record<string, string[]>>;
-    /** section -> ordered wheelchair seat numbers (no `R` prefix). */
-    wheelchair: Record<string, string[]>;
+    /** section -> row -> ordered wheelchair seat numbers. */
+    wheelchair: Record<string, Record<string, string[]>>;
 }
 
 export const SEAT_HIERARCHY = seatHierarchy as SeatHierarchy;
@@ -49,7 +49,13 @@ export const getWalkingSeatsForRow = (section: string, row: string): readonly st
     return SEAT_HIERARCHY.walking[section.toUpperCase()]?.[row] ?? [];
 };
 
-/** Wheelchair seats available for `section` (digits only -- no `R` prefix). */
-export const getWheelchairSeatsForSection = (section: string): readonly string[] => {
-    return SEAT_HIERARCHY.wheelchair[section.toUpperCase()] ?? [];
+/** Wheelchair rows for `section` (e.g. ticket row ``6``). */
+export const getWheelchairRowsForSection = (section: string): readonly string[] => {
+    const rows = SEAT_HIERARCHY.wheelchair[section.toUpperCase()];
+    return rows ? Object.keys(rows) : [];
+};
+
+/** Wheelchair seats for `section` + `row`. */
+export const getWheelchairSeatsForRow = (section: string, row: string): readonly string[] => {
+    return SEAT_HIERARCHY.wheelchair[section.toUpperCase()]?.[row] ?? [];
 };

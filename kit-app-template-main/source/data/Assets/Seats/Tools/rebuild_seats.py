@@ -1,10 +1,15 @@
 """Full seat rebuild pipeline — one command to regenerate everything.
 
 Runs four steps in order:
-  1. extract_cad_seats     — parse DXF → extracted_seats_with_rows.json
+  1. extract_cad_seats     — parse DXF → extracted_seats_with_rows.json (CAD-style WC / R* wheelchair rows)
   2. generate_instancer    — build PointInstancer USD (+ availability + variant config)
   3. create_lookup         — compute world-space seats_lookup.json from composed scene
   4. build_seat_hierarchy  — compact section/row/seat tree for the web dropdowns
+
+Optional **between** steps 1 and 2: run ``postprocess_wheelchair_wc_to_row6.py``
+to normalize wheelchair rows to ticket-style row ``6`` (see
+``.cursor/rules/topics/seat-navigation.mdc`` § Step 1a). ``rebuild_seats.py`` does
+not invoke it automatically.
 
 Usage:
     python rebuild_seats.py              # outputs .usda (text)

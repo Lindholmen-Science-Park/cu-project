@@ -10,7 +10,8 @@ import {
     CU_WHEELCHAIR_SECTION_LETTERS,
     getWalkingRowsForSection,
     getWalkingSeatsForRow,
-    getWheelchairSeatsForSection,
+    getWheelchairRowsForSection,
+    getWheelchairSeatsForRow,
 } from './constants';
 import { requestSeatTeleportFromBirdEyeCheck } from './seatBirdEyeTeleportRpc';
 import { useBottomSheet } from './hooks/useBottomSheet';
@@ -91,11 +92,11 @@ const SeatNavigateWidget: React.FC = () => {
     const meshModeForForm = isCu && onNavmeshModeChange ? cuMode.cuTabMode : accessibilityMode;
     const isWheelchair = meshModeForForm === 'wheelchair';
 
-    const effectiveRow = isWheelchair ? 'WC' : row.trim();
-    /** Wheelchair tickets show only the number; lookup uses e.g. R1. */
-    const effectiveSeatForRoute = isWheelchair ? `R${seat.trim()}` : seat.trim();
     const isComplete =
-        section.trim() !== '' && effectiveRow !== '' && seat.trim() !== '' && (!isWheelchair || /^\d+$/.test(seat.trim()));
+        section.trim() !== '' &&
+        row.trim() !== '' &&
+        seat.trim() !== '' &&
+        /^\d+$/.test(seat.trim());
     const isMoving = !!movingToSeatId;
     const hasValidRoute = !!activeSeatRouteId && !activeSeatRouteId.includes(':');
 
@@ -137,17 +138,19 @@ const SeatNavigateWidget: React.FC = () => {
      * shrink as the user picks upstream.
      */
     const availableRows = useMemo(() => {
-        if (isWheelchair) return [];
         const upper = section.trim().toUpperCase();
-        return upper ? getWalkingRowsForSection(upper) : [];
+        if (!upper) return [];
+        if (isWheelchair) return getWheelchairRowsForSection(upper);
+        return getWalkingRowsForSection(upper);
     }, [isWheelchair, section]);
 
     const availableSeats = useMemo(() => {
         const upper = section.trim().toUpperCase();
         if (!upper) return [];
-        if (isWheelchair) return getWheelchairSeatsForSection(upper);
         const trimmedRow = row.trim();
-        return trimmedRow ? getWalkingSeatsForRow(upper, trimmedRow) : [];
+        if (!trimmedRow) return [];
+        if (isWheelchair) return getWheelchairSeatsForRow(upper, trimmedRow);
+        return getWalkingSeatsForRow(upper, trimmedRow);
     }, [isWheelchair, section, row]);
 
     // Section dropdown emits an exact section letter (or '' to clear); the
@@ -186,6 +189,17 @@ const SeatNavigateWidget: React.FC = () => {
         });
     }, [isWheelchair]);
 
+    /** Wheelchair sections expose one ticket row each (e.g. ``6``) — pre-select it. */
+    useEffect(() => {
+        if (!isWheelchair) return;
+        const upper = section.trim().toUpperCase();
+        if (!upper) return;
+        const rows = getWheelchairRowsForSection(upper);
+        if (rows.length === 1 && row.trim() !== rows[0]) {
+            setRow(rows[0]);
+        }
+    }, [isWheelchair, section, row]);
+
     // Clear stale section when the active section list no longer contains it
     // (mode switch, or the section is removed from the hierarchy after a data
     // regeneration). Also clears row + seat to avoid mismatched residue.
@@ -202,16 +216,12 @@ const SeatNavigateWidget: React.FC = () => {
     // Clear stale row when the available row list (driven by the current
     // section) no longer contains it.
     useEffect(() => {
-        if (isWheelchair) {
-            if (row !== '') setRow('');
-            return;
-        }
         const trimmed = row.trim();
         if (trimmed && !availableRows.includes(trimmed)) {
             setRow('');
             setSeat('');
         }
-    }, [isWheelchair, row, availableRows]);
+    }, [row, availableRows]);
 
     // Clear stale seat when the available seat list no longer contains it.
     useEffect(() => {
@@ -233,13 +243,14 @@ const SeatNavigateWidget: React.FC = () => {
         }
     }, [initialDraft, clearFormFields]);
 
+    const routeFormKey = `${section.trim().toUpperCase()}-${row.trim().toUpperCase()}-${seat.trim()}`;
+
     // Dismiss route when form changes and no longer matches
     useEffect(() => {
         if (!nav.seatWidgetOpen && !appUI.seatPanelStickyOpen) return;
         if (!activeSeatRouteId || !onSeatRouteDismiss) return;
-        const formKey = `${section.trim()}-${effectiveRow}-${effectiveSeatForRoute}`;
         if (!activeSeatRouteId.includes(':')) {
-            if (!isComplete || formKey !== activeSeatRouteId) {
+            if (!isComplete || routeFormKey !== activeSeatRouteId) {
                 onSeatRouteDismiss();
             }
             return;
@@ -247,13 +258,13 @@ const SeatNavigateWidget: React.FC = () => {
         if (!isComplete) {
             onSeatRouteDismiss();
         }
-    }, [nav.seatWidgetOpen, appUI.seatPanelStickyOpen, section, row, seat, effectiveRow, effectiveSeatForRoute, isComplete, activeSeatRouteId, onSeatRouteDismiss]);
+    }, [nav.seatWidgetOpen, appUI.seatPanelStickyOpen, routeFormKey, isComplete, activeSeatRouteId, onSeatRouteDismiss]);
 
-    // Build query from current form state
+    // Build query from current form state (uppercase section/row matches Kit `_resolve_seat_number`)
     const buildQuery = (): SeatQuery => ({
-        section: section.trim(),
-        row: effectiveRow,
-        seat: effectiveSeatForRoute,
+        section: section.trim().toUpperCase(),
+        row: row.trim().toUpperCase(),
+        seat: seat.trim(),
         useWaypoints,
     });
 
@@ -284,17 +295,7 @@ const SeatNavigateWidget: React.FC = () => {
                         section: query.section,
                     });
                 } catch { /* ignore */ }
-                // Wheelchair rows store the seat as `R<n>` and the row letter
-                // as `WC` — drop both for the display label so the directions
-                // panel shows "Seat C-1" rather than "Seat C-WC-R1" (matches
-                // formatSeatLabel's WC handling for the celebration overlay).
-                const wcMatch = query.row.toUpperCase() === 'WC'
-                    ? /^[rR](\d+)$/.exec(query.seat)
-                    : null;
-                const displayId = wcMatch
-                    ? `${query.section}-${wcMatch[1]}`
-                    : seatLabel;
-                const displayLabel = t('seat.label', { id: displayId });
+                const displayLabel = t('seat.label', { id: seatLabel });
                 nav.openSeatDirectionsPreview(query, displayLabel);
                 appUI.closeSeatPanel();
             });
@@ -361,7 +362,7 @@ const SeatNavigateWidget: React.FC = () => {
             activeSeatRouteId.startsWith('not_available:') ||
             activeSeatRouteId.startsWith('unreachable:'));
 
-    const currentSeatId = `${section.trim()}-${effectiveRow}-${effectiveSeatForRoute}`;
+    const currentSeatId = routeFormKey;
 
     const seatStatusText = !activeSeatRouteId
         ? ''

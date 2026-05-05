@@ -13,16 +13,15 @@ Output structure::
         ...
       },
       "wheelchair": {
-        "C": ["1", "2", "3", "4", "5", "6"],
-        "D": ["7", "8", "9", "10"],
+        "C": { "6": ["1", "2", "3", "4", "5", "6"] },
+        "D": { "6": ["1", "2", "3", "4"] },
         ...
       }
     }
 
-Seat numbers are stored as strings, sorted numerically when possible.  For
-wheelchair seats the leading ``R`` prefix used internally (``R1``, ``R2``, ...)
-is stripped because the UI shows the digits only -- ``SeatNavigateWidget``
-prepends the ``R`` again before sending to Kit.
+``wheelchair`` mirrors ``walking``: section → row key (ticket row, e.g. ``6``)
+→ seat numbers. Legacy CAD rows may still use ``WC`` with ``R`` seat labels
+until ``postprocess_wheelchair_wc_to_row6.py`` is applied.
 
 Companion (MEDFOLJARE) seats are excluded -- they are visual-only and not
 navigable.
@@ -32,7 +31,9 @@ Output is written to the frontend so Vite can ``import`` it directly:
 seat_hierarchy.json``.
 
 Run after ``extract_cad_seats.py`` (it reads the same source file).  The full
-``rebuild_seats.py`` pipeline runs this automatically.
+``rebuild_seats.py`` pipeline runs this as step 4 but does **not** run
+``postprocess_wheelchair_wc_to_row6.py`` — apply that step after extraction when
+needed (see ``.cursor/rules/topics/seat-navigation.mdc`` § Step 1a).
 """
 
 import json
@@ -100,23 +101,26 @@ def _build_walking(seats):
 
 
 def _build_wheelchair(seats):
-    """section -> sorted unique seat numbers (R prefix stripped)."""
+    """section -> { row -> sorted unique seat numbers } (ticket-style)."""
     out = {}
     for s in seats:
         if s.get("tier") != "wheelchair":
             continue
         section = str(s.get("section") or "").strip().upper()
-        if not section:
-            continue
+        row = str(s.get("row")).strip() if s.get("row") is not None else ""
         seat_no = _normalize_wheelchair_seat(s.get("seat_number"))
-        if not seat_no:
+        if not section or not row or not seat_no:
             continue
-        out.setdefault(section, set()).add(seat_no)
+        out.setdefault(section, {}).setdefault(row, set()).add(seat_no)
 
-    return {
-        section: sorted(out[section], key=_seat_sort_key)
-        for section in sorted(out.keys())
-    }
+    result = {}
+    for section in sorted(out.keys()):
+        rows = out[section]
+        sorted_rows = {}
+        for row in sorted(rows.keys(), key=_seat_sort_key):
+            sorted_rows[row] = sorted(rows[row], key=_seat_sort_key)
+        result[section] = sorted_rows
+    return result
 
 
 def main():
@@ -133,7 +137,11 @@ def main():
         for rows in walking.values()
         for seats_in_row in rows.values()
     )
-    wheelchair_seat_total = sum(len(v) for v in wheelchair.values())
+    wheelchair_seat_total = sum(
+        len(seats_in_row)
+        for rows in wheelchair.values()
+        for seats_in_row in rows.values()
+    )
     print(
         f"  walking: {len(walking)} sections, "
         f"{sum(len(r) for r in walking.values())} rows, "
@@ -141,6 +149,7 @@ def main():
     )
     print(
         f"  wheelchair: {len(wheelchair)} sections, "
+        f"{sum(len(r) for r in wheelchair.values())} rows, "
         f"{wheelchair_seat_total} seats"
     )
 

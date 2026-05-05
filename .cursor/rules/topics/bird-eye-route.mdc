@@ -355,9 +355,9 @@ Bird-eye seat actions (both "Get directions" and "Teleport me there") run a sync
 
 The RPC is `seatTeleportFromBirdEyeCheck` → `seatTeleportFromBirdEyeCheckResult`, awaited via `requestSeatTeleportFromBirdEyeCheck()` in `seatBirdEyeTeleportRpc.ts`. Both buttons go through the same helper.
 
-### Wheelchair label normalisation in the directions panel
+### Wheelchair labels in the directions panel
 
-`SeatNavigateWidget.handleGo` strips the `WC` row and `R` prefix from wheelchair seat IDs before calling `openSeatDirectionsPreview`, so the panel reads "Seat C-1" instead of the verbose "Seat C-WC-R1". This matches `formatSeatLabel`'s WC handling for the celebration overlay. The internal seat key (`activeSeatRouteId`, Kit payload) stays in the full `C-WC-R1` form.
+After the **`postprocess_wheelchair_wc_to_row6.py`** + regen pipeline, wheelchair seats use the same **section–row–seat** id shape as walking (e.g. `C-6-1`). `SeatNavigateWidget` passes that full id into `openSeatDirectionsPreview` via `t('seat.label', …)` — no special-case `WC`/`R` stripping in the widget. **`formatSeatLabel`** in `AppStream.tsx` still has a **legacy branch** for old bookmarks / stale keys shaped like `C-WC-R1` (row `WC`, seat `R`+digits): those display as "Section C, Seat 1" for continuity.
 
 ### Route ready gating (bird-eye → first-person directions, FP "Get directions", and POI/quiet-zone routes)
 

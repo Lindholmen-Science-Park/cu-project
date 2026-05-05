@@ -336,257 +336,257 @@ def Xform "World"
 
     def Xform "WheelchairSpots"
     {
-        def Xform "C_WC_R1"
+        def Xform "C_6_1"
         {
-            custom string seatId = "C-WC-R1"
+            custom string seatId = "C-6-1"
             float xformOp:rotateZ = 32.03
             double3 xformOp:translate = (85751.95, 103534.46, 18298)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
         }
 
-        def Xform "C_WC_R2"
+        def Xform "C_6_2"
         {
-            custom string seatId = "C-WC-R2"
+            custom string seatId = "C-6-2"
             float xformOp:rotateZ = 32.03
             double3 xformOp:translate = (86600.16, 104064.12, 18298)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
         }
 
-        def Xform "C_WC_R3"
+        def Xform "C_6_3"
         {
-            custom string seatId = "C-WC-R3"
+            custom string seatId = "C-6-3"
             float xformOp:rotateZ = 32.03
             double3 xformOp:translate = (87447.47, 104595.21, 18298)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
         }
 
-        def Xform "C_WC_R4"
+        def Xform "C_6_4"
         {
-            custom string seatId = "C-WC-R4"
+            custom string seatId = "C-6-4"
             float xformOp:rotateZ = 15.51
             double3 xformOp:translate = (95312.21, 108022.29, 18298)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
         }
 
-        def Xform "D_WC_R7"
+        def Xform "D_6_7"
         {
-            custom string seatId = "D-WC-R7"
+            custom string seatId = "D-6-7"
             float xformOp:rotateZ = 9.47
             double3 xformOp:translate = (99222.09, 109021.1, 18298)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
         }
 
-        def Xform "C_WC_R5"
+        def Xform "C_6_5"
         {
-            custom string seatId = "C-WC-R5"
+            custom string seatId = "C-6-5"
             float xformOp:rotateZ = 15.51
             double3 xformOp:translate = (96276.03, 108288.83, 18298)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
         }
 
-        def Xform "C_WC_R6"
+        def Xform "C_6_6"
         {
-            custom string seatId = "C-WC-R6"
+            custom string seatId = "C-6-6"
             float xformOp:rotateZ = 15.51
             double3 xformOp:translate = (97239.41, 108556.98, 18298)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
         }
 
-        def Xform "D_WC_R8"
+        def Xform "D_6_8"
         {
-            custom string seatId = "D-WC-R8"
+            custom string seatId = "D-6-8"
             float xformOp:rotateZ = 9.47
             double3 xformOp:translate = (100208.59, 109184.83, 18298)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
         }
 
-        def Xform "D_WC_R9"
+        def Xform "D_6_9"
         {
-            custom string seatId = "D-WC-R9"
+            custom string seatId = "D-6-9"
             float xformOp:rotateZ = 9.47
             double3 xformOp:translate = (101194.82, 109350.23, 18298)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
         }
 
-        def Xform "D_WC_R10"
+        def Xform "D_6_10"
         {
-            custom string seatId = "D-WC-R10"
+            custom string seatId = "D-6-10"
             float xformOp:rotateZ = 9.47
             double3 xformOp:translate = (102106.63, 109503.61, 18298)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
         }
 
-        def Xform "G_WC_R11"
+        def Xform "G_6_11"
         {
-            custom string seatId = "G-WC-R11"
+            custom string seatId = "G-6-11"
             float xformOp:rotateZ = 350.53
             double3 xformOp:translate = (134988.48, 109543.66, 18298)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
         }
 
-        def Xform "G_WC_R12"
+        def Xform "G_6_12"
         {
-            custom string seatId = "G-WC-R12"
+            custom string seatId = "G-6-12"
             float xformOp:rotateZ = 350.53
             double3 xformOp:translate = (135974.7, 109378.26, 18298)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
         }
 
-        def Xform "G_WC_R13"
+        def Xform "G_6_13"
         {
-            custom string seatId = "G-WC-R13"
+            custom string seatId = "G-6-13"
             float xformOp:rotateZ = 350.53
             double3 xformOp:translate = (136961.21, 109214.52, 18298)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
         }
 
-        def Xform "G_WC_R14"
+        def Xform "G_6_14"
         {
-            custom string seatId = "G-WC-R14"
+            custom string seatId = "G-6-14"
             float xformOp:rotateZ = 350.53
             double3 xformOp:translate = (137947.57, 109049.95, 18298)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
         }
 
-        def Xform "J_WC_R15"
+        def Xform "J_6_15"
         {
-            custom string seatId = "J-WC-R15"
+            custom string seatId = "J-6-15"
             float xformOp:rotateZ = 344.49
             double3 xformOp:translate = (139886.35, 108645.62, 18298)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
         }
 
-        def Xform "J_WC_R16"
+        def Xform "J_6_16"
         {
-            custom string seatId = "J-WC-R16"
+            custom string seatId = "J-6-16"
             float xformOp:rotateZ = 344.49
             double3 xformOp:translate = (140849.72, 108377.46, 18298)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
         }
 
-        def Xform "J_WC_R17"
+        def Xform "J_6_17"
         {
-            custom string seatId = "J-WC-R17"
+            custom string seatId = "J-6-17"
             float xformOp:rotateZ = 344.49
             double3 xformOp:translate = (141813.55, 108110.93, 18298)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
         }
 
-        def Xform "J_WC_R18"
+        def Xform "J_6_18"
         {
-            custom string seatId = "J-WC-R18"
+            custom string seatId = "J-6-18"
             float xformOp:rotateZ = 327.94
             double3 xformOp:translate = (149731.73, 104818.1, 18298)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
         }
 
-        def Xform "J_WC_R19"
+        def Xform "J_6_19"
         {
-            custom string seatId = "J-WC-R19"
+            custom string seatId = "J-6-19"
             float xformOp:rotateZ = 327.94
             double3 xformOp:translate = (150579.09, 104287.08, 18298)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
         }
 
-        def Xform "J_WC_R20"
+        def Xform "J_6_20"
         {
-            custom string seatId = "J-WC-R20"
+            custom string seatId = "J-6-20"
             float xformOp:rotateZ = 327.94
             double3 xformOp:translate = (151427.34, 103757.49, 18298)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
         }
 
-        def Xform "K_WC_R21"
+        def Xform "K_6_21"
         {
-            custom string seatId = "K-WC-R21"
+            custom string seatId = "K-6-21"
             float xformOp:rotateZ = 316.29
             double3 xformOp:translate = (153082.78, 102532.96, 18298)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
         }
 
-        def Xform "K_WC_R22"
+        def Xform "K_6_22"
         {
-            custom string seatId = "K-WC-R22"
+            custom string seatId = "K-6-22"
             float xformOp:rotateZ = 316.29
             double3 xformOp:translate = (153795.11, 101851.35, 18298)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
         }
 
-        def Xform "R_WC_R23"
+        def Xform "R_6_23"
         {
-            custom string seatId = "R-WC-R23"
+            custom string seatId = "R-6-23"
             float xformOp:rotateZ = 170.53
             double3 xformOp:translate = (102516.59, 58660.5, 18298)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
         }
 
-        def Xform "R_WC_R24"
+        def Xform "R_6_24"
         {
-            custom string seatId = "R-WC-R24"
+            custom string seatId = "R-6-24"
             float xformOp:rotateZ = 170.53
             double3 xformOp:translate = (101530.36, 58825.9, 18298)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
         }
 
-        def Xform "R_WC_R25"
+        def Xform "R_6_25"
         {
-            custom string seatId = "R-WC-R25"
+            custom string seatId = "R-6-25"
             float xformOp:rotateZ = 170.53
             double3 xformOp:translate = (100543.86, 58989.63, 18298)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
         }
 
-        def Xform "R_WC_R26"
+        def Xform "R_6_26"
         {
-            custom string seatId = "R-WC-R26"
+            custom string seatId = "R-6-26"
             float xformOp:rotateZ = 170.53
             double3 xformOp:translate = (99557.49, 59154.2, 18298)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
         }
 
-        def Xform "T_WC_R27"
+        def Xform "T_6_27"
         {
-            custom string seatId = "T-WC-R27"
+            custom string seatId = "T-6-27"
             float xformOp:rotateZ = 164.49
             double3 xformOp:translate = (97595.05, 59540.32, 18298)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
         }
 
-        def Xform "T_WC_R28"
+        def Xform "T_6_28"
         {
-            custom string seatId = "T-WC-R28"
+            custom string seatId = "T-6-28"
             float xformOp:rotateZ = 164.49
             double3 xformOp:translate = (96631.68, 59808.47, 18298)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
         }
 
-        def Xform "T_WC_R29"
+        def Xform "T_6_29"
         {
-            custom string seatId = "T-WC-R29"
+            custom string seatId = "T-6-29"
             float xformOp:rotateZ = 164.49
             double3 xformOp:translate = (95667.85, 60075, 18298)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
         }
 
-        def Xform "T_WC_R30"
+        def Xform "T_6_30"
         {
-            custom string seatId = "T-WC-R30"
+            custom string seatId = "T-6-30"
             float xformOp:rotateZ = 147.97
             double3 xformOp:translate = (87789.02, 63394.35, 18298)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
         }
 
-        def Xform "T_WC_R31"
+        def Xform "T_6_31"
         {
-            custom string seatId = "T-WC-R31"
+            custom string seatId = "T-6-31"
             float xformOp:rotateZ = 147.97
             double3 xformOp:translate = (86941.66, 63925.37, 18298)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
         }
 
-        def Xform "T_WC_R32"
+        def Xform "T_6_32"
         {
-            custom string seatId = "T-WC-R32"
+            custom string seatId = "T-6-32"
             float xformOp:rotateZ = 147.97
             double3 xformOp:translate = (86093.41, 64454.96, 18298)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]

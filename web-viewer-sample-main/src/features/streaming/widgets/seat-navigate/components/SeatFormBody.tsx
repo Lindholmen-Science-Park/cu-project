@@ -89,12 +89,10 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
         isCu &&
         hasValidRoute &&
         !!sectionGlyph &&
-        (!!seat.trim()) &&
-        (!isWheelchair ? !!row.trim() : true);
+        !!row.trim() &&
+        !!seat.trim();
 
-    const cuStatusTopRow = isWheelchair
-        ? `${t('seat.section')} ${sectionGlyph},`
-        : `${t('seat.section')} ${sectionGlyph}, ${t('seat.row')} ${row.trim()},`;
+    const cuStatusTopRow = `${t('seat.section')} ${sectionGlyph}, ${t('seat.row')} ${row.trim()},`;
     const cuStatusBottomRow = `${t('seat.seatLabel')} ${seat.trim()}`;
 
     return (
@@ -126,25 +124,23 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                             />
                         </div>
                     </div>
-                    {!isWheelchair && (
-                        <div className="cu-seat-panel__field-row">
-                            <label className="cu-seat-panel__field-label" htmlFor="cu-seat-row">
-                                {t('seat.row')}
-                            </label>
-                            <div className="cu-seat-panel__field-control">
-                                <SeatChoiceDropdown
-                                    id="cu-seat-row"
-                                    value={row.trim()}
-                                    options={availableRows}
-                                    placeholder={t('seat.rowSelectPlaceholder')}
-                                    ariaLabel={t('seat.row')}
-                                    onChange={onRowChange}
-                                    onKeyDown={handleKeyDown}
-                                    disabled={disabled || availableRows.length === 0}
-                                />
-                            </div>
+                    <div className="cu-seat-panel__field-row">
+                        <label className="cu-seat-panel__field-label" htmlFor="cu-seat-row">
+                            {t('seat.row')}
+                        </label>
+                        <div className="cu-seat-panel__field-control">
+                            <SeatChoiceDropdown
+                                id="cu-seat-row"
+                                value={row.trim()}
+                                options={availableRows}
+                                placeholder={t('seat.rowSelectPlaceholder')}
+                                ariaLabel={t('seat.row')}
+                                onChange={onRowChange}
+                                onKeyDown={handleKeyDown}
+                                disabled={disabled || availableRows.length === 0}
+                            />
                         </div>
-                    )}
+                    </div>
                     <div
                         className={`cu-seat-panel__field-row${seatInputError ? ' cu-seat-panel__field-row--error' : ''}`}
                     >
@@ -193,24 +189,20 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                             className="seat-panel-default__input"
                         />
                     </div>
-                    {!isWheelchair && (
-                        <div className={fieldWrapClass}>
-                            <div className="seat-panel-default__field-label">{t('seat.row')}</div>
-                            <input
-                                type="text"
-                                inputMode="numeric"
-                                pattern="[0-9]*"
-                                placeholder={t('seat.rowPlaceholder')}
-                                value={row}
-                                /* dev panel keeps the historical digits-only typing behavior;
-                                 * CU mode never reaches this input (uses dropdown). */
-                                onChange={(e) => onRowChange(e.target.value.replace(/\D/g, ''))}
-                                onKeyDown={handleKeyDown}
-                                disabled={disabled}
-                                className="seat-panel-default__input"
-                            />
-                        </div>
-                    )}
+                    <div className={fieldWrapClass}>
+                        <div className="seat-panel-default__field-label">{t('seat.row')}</div>
+                        <input
+                            type="text"
+                            inputMode="numeric"
+                            pattern="[0-9]*"
+                            placeholder={t('seat.rowPlaceholder')}
+                            value={row}
+                            onChange={(e) => onRowChange(e.target.value.replace(/\D/g, ''))}
+                            onKeyDown={handleKeyDown}
+                            disabled={disabled}
+                            className="seat-panel-default__input"
+                        />
+                    </div>
                     <div className={fieldWrapClass}>
                         <div className="seat-panel-default__field-label">{t('seat.seatLabel')}</div>
                         <input
