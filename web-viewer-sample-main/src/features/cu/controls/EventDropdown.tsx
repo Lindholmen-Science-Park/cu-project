@@ -147,6 +147,7 @@ const EventDropdown: React.FC = () => {
                     aria-haspopup="listbox"
                     aria-expanded={open}
                     aria-controls={listId}
+                    title={value !== 'none' ? t(eventLabelKey(value)) : undefined}
                     onClick={() => setOpen((v) => !v)}
                     onKeyDown={onTriggerKeyDown}
                 >
@@ -188,6 +189,7 @@ const EventDropdown: React.FC = () => {
                                     role="option"
                                     aria-selected={selected}
                                     className={`cu-lang-dropdown-option cu-event-dropdown-option${selected ? ' cu-lang-dropdown-option--selected' : ''}${active ? ' cu-lang-dropdown-option--active' : ''}`}
+                                    title={opt.label}
                                     onMouseEnter={() => setActiveIdx(idx)}
                                     onClick={() => commit(idx)}
                                 >

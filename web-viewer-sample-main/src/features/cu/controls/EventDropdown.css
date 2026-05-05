@@ -17,17 +17,24 @@
 /* Trigger row: icon + label share one vertical center (SVG bbox sits low vs Lexend caps). */
 .cu-quick-settings-event .cu-lang-dropdown-trigger-main {
     align-items: center;
+    min-width: 0;
 }
 
 .cu-quick-settings-event .cu-event-dropdown-value-row {
     display: flex;
     align-items: center;
     min-height: 20px;
+    flex: 1 1 auto;
+    min-width: 0;
 }
 
 .cu-quick-settings-event .cu-lang-dropdown-value {
-    display: inline-flex;
-    align-items: center;
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     line-height: 20px;
 }
 
@@ -96,6 +103,18 @@
     background: transparent;
     padding: 0 12px 12px;
     box-sizing: border-box;
+    min-width: 0;
+    width: 100%;
+}
+
+/* Long event names: ellipsis in option rows (flex child must shrink). */
+.cu-quick-settings-event .cu-lang-dropdown-option.cu-event-dropdown-option {
+    min-width: 0;
+}
+
+.cu-quick-settings-event .cu-lang-dropdown-option.cu-event-dropdown-option .cu-lang-dropdown-option-name {
+    flex: 1 1 auto;
+    min-width: 0;
 }
 
 .cu-quick-settings-event .cu-event-dropdown-wrap .cu-lang-dropdown-caret {
