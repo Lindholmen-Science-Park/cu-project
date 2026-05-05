@@ -147,6 +147,7 @@
     "toiletSecAway": "{{count}} sec away",
     "toiletGo": "Go",
     "toiletGetDirections": "Get directions",
+    "poiWaitForRoute": "Calculating walking route\u2026",
     "directionsTitle": "Directions",
     "directionsBack": "Back",
     "directionsByFoot": "By foot",

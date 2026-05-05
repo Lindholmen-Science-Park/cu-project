@@ -71,6 +71,8 @@ export interface EventStateSetters {
     lastQuietZonePrimPathRef: React.MutableRefObject<string | null>;
     lastQuietZoneDisplayNameRef: React.MutableRefObject<string | null>;
     setQuietZoneWidgetOpen: React.Dispatch<React.SetStateAction<boolean>>;
+    setQuietZoneTrackingScreen: React.Dispatch<React.SetStateAction<boolean>>;
+    setRestroomTrackingScreen: React.Dispatch<React.SetStateAction<boolean>>;
     setTriggerZoneNotification: React.Dispatch<React.SetStateAction<{ message: string; zoneType: string } | null>>;
     triggerZoneTimerRef: React.MutableRefObject<number | null>;
     sceneLoadingRef: React.MutableRefObject<boolean>;

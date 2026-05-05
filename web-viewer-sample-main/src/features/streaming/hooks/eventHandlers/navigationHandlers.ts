@@ -215,8 +215,18 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
             s.lastSeatPositionRef.current = null;
         }
         if (routeId === 'exit_nav') { s.setActiveExitRouteId(null); s.lastExitPrimPathRef.current = null; }
-        if (routeId === 'poi_nav') { s.setActivePoiRouteId(null); s.lastPoiPrimPathRef.current = null; s.lastPoiDisplayNameRef.current = null; }
-        if (routeId === 'quiet_zone_nav') { s.setActiveQuietZoneRouteId(null); s.lastQuietZonePrimPathRef.current = null; s.lastQuietZoneDisplayNameRef.current = null; }
+        if (routeId === 'poi_nav') {
+            s.setActivePoiRouteId(null);
+            s.lastPoiPrimPathRef.current = null;
+            s.lastPoiDisplayNameRef.current = null;
+            s.setRestroomTrackingScreen(false);
+        }
+        if (routeId === 'quiet_zone_nav') {
+            s.setActiveQuietZoneRouteId(null);
+            s.lastQuietZonePrimPathRef.current = null;
+            s.lastQuietZoneDisplayNameRef.current = null;
+            s.setQuietZoneTrackingScreen(false);
+        }
         console.warn(`[navmeshRouteError] Route "${routeId}" failed: ${error}`);
         return;
     }

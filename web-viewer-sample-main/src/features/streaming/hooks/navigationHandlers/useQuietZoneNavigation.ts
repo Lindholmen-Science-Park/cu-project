@@ -35,8 +35,10 @@ export function useQuietZoneNavigation(markRouteCalculating: (routeId: string) =
             setActiveQuietZoneRouteId(null);
             lastQuietZonePrimPathRef.current = null;
             lastQuietZoneDisplayNameRef.current = null;
+            setQuietZoneTrackingScreen(false);
             return;
         }
+        setQuietZoneTrackingScreen(false);
         setActiveQuietZoneRouteId(key);
         lastQuietZonePrimPathRef.current = primPath;
         // Close the ready gate so the play FAB stays hidden until Kit
@@ -111,6 +113,7 @@ export function useQuietZoneNavigation(markRouteCalculating: (routeId: string) =
     return {
         quietZoneWidgetOpen, setQuietZoneWidgetOpen,
         quietZoneTrackingScreen,
+        setQuietZoneTrackingScreen,
         enterQuietZoneTrackingScreen,
         quietZoneResults, setQuietZoneResults,
         activeQuietZoneRouteId, setActiveQuietZoneRouteId,

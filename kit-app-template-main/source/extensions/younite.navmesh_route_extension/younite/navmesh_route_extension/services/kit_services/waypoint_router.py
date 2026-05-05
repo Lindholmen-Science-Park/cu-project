@@ -310,10 +310,13 @@ def _exit_index_for_section(
 # How many nearby ring waypoints to evaluate when picking the start.
 _START_CANDIDATES = 5
 
-# If NavMesh distance / XZ distance exceeds this, the path likely crosses a
-# wall or the arena floor.  Used to validate ring-start candidates and to
-# detect whether the player is inside or outside the building.
-_WALL_CHECK_RATIO = 3.0
+# NavMesh walk / XZ straight-line ratio used to reject ring candidates that
+# would pierce geometry.  Real corridor detours (stairs, floor changes) can
+# exceed 3× the planar span without being invalid — 6.0 avoids false rejects
+# (e.g. ``nav_waypoint_UA`` at ~5.9×) that collapsed POI via-lists when
+# shortcuts were off.  Used for ring-start validation and inside/outside
+# heuristics.
+_WALL_CHECK_RATIO = 6.0
 
 # Max NavMesh queries spent validating ring-start candidates (cap latency).
 _MAX_VALIDATION_QUERIES = 3

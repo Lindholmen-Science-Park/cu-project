@@ -147,8 +147,10 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
             setPoiRouteSource(null);
             setPoiRouteDisplayLabel(null);
             setMapMarkerDirectionsPreview(null);
+            setRestroomTrackingScreen(false);
             return;
         }
+        setRestroomTrackingScreen(false);
         setActivePoiRouteId(key);
         lastPoiPrimPathRef.current = primPath;
         lastPoiEndPosRef.current = null;
@@ -504,6 +506,7 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
     return {
         restroomWidgetOpen, setRestroomWidgetOpen,
         restroomTrackingScreen,
+        setRestroomTrackingScreen,
         enterRestroomTrackingScreen,
         restroomResults, setRestroomResults,
         activePoiRouteId, setActivePoiRouteId,

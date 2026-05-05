@@ -106,7 +106,6 @@ const RestroomWidget: React.FC = () => {
         enterRestroomTrackingScreen,
         handleRestroomWidgetClose: onClose,
         handlePoiClick: onItemClick,
-        handlePoiMoveStart: onMoveStart,
         handlePoiMoveStop: onMoveStop,
         handlePoiTeleport: onTeleport,
         lastPoiDisplayNameRef,
@@ -175,6 +174,8 @@ const RestroomWidget: React.FC = () => {
     };
 
     const isMoving = !!movingToId;
+
+    const poiRouteReady = nav.routeReadyByRouteId['poi_nav'] === true;
 
     const activePrimPath = useMemo(() => {
         if (!activeRouteId) return '';
@@ -455,6 +456,8 @@ const RestroomWidget: React.FC = () => {
                             <button
                                 type="button"
                                 className={`cu-restroom-widget__btn ${isMoving ? 'cu-restroom-widget__btn--stop' : 'cu-restroom-widget__btn--go'}`}
+                                disabled={!isMoving && !poiRouteReady}
+                                title={!isMoving && !poiRouteReady ? t('search.poiWaitForRoute') : undefined}
                                 onClick={() => {
                                     if (isMoving) onMoveStop();
                                     else enterRestroomTrackingScreen();

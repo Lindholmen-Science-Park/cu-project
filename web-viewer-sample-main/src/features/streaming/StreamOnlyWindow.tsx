@@ -275,6 +275,8 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         lastQuietZonePrimPathRef: nav.lastQuietZonePrimPathRef,
         lastQuietZoneDisplayNameRef: nav.lastQuietZoneDisplayNameRef,
         setQuietZoneWidgetOpen: nav.setQuietZoneWidgetOpen,
+        setQuietZoneTrackingScreen: nav.setQuietZoneTrackingScreen,
+        setRestroomTrackingScreen: nav.setRestroomTrackingScreen,
         setTriggerZoneNotification: ctrl.setTriggerZoneNotification,
         triggerZoneTimerRef: ctrl.triggerZoneTimerRef,
         sceneLoadingRef: stream.sceneLoadingRef,
