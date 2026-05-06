@@ -7,7 +7,7 @@ alwaysApply: true
 
 Goteverse is a USD-based digital twin of a stadium and surrounding city, streamed from NVIDIA Omniverse Kit (Python) to a React/TypeScript web frontend via WebRTC. The two sides communicate over a WebRTC data channel. Implement features **web-side** when possible; new backend features go in modular Kit extensions wired to existing services. Composer is for world building; the viewer is for runtime.
 
-**Rule hierarchy**: This file (always-applied) → `topic-index.mdc` (domain-grouped reference) → `.cursor/rules/topics/*.mdc` (deep-dive per feature). Before starting work on a new feature area, read `topic-index.mdc` to identify which topic files are relevant, then read those topic files.
+**Rule hierarchy**: This file (always-applied) → `topic-index.mdc` (domain-grouped reference) → `.cursor/rules/topics/*.mdc` (deep-dive per feature). Before starting work on a new feature area, read `topic-index.mdc` to identify which topic files are relevant, then read those topic files — that split exists so agents do **not** need every topic file for every task.
 
 ---
 
@@ -110,6 +110,7 @@ When unsure, run `verify_mdl_refs.py` (or the same `os.path.isabs()` + `os.path.
 - **Proportionality**: Match verbosity to task complexity; default to concise technical prose over tutorials.
 - **New chat when scope shifts**: Unrelated work on a **long** thread still resends accumulated history each turn (more input tokens). Prefer a **new chat** for a clean scope; mention this only when it clearly helps (e.g. topic pivot), not every reply.
 - **Prior context**: Do not read `agent-transcripts` or other session log folders unless the user explicitly asks for continuity from a prior run. Do not ask for full prior chat logs when a short description, error text, or `@` file reference is enough; avoid encouraging huge paste-ins unless the task truly depends on them.
+- **Scoped reading (topics + source)**: Modular extensions and topic docs are there to **focus** work. Prefer the **relevant** topic files (from the index) and **source directly tied to the task** — files the user `@`-mentions, obvious edit targets, imports, messaging/event contracts — instead of opening large unrelated subtrees “just in case.” This is **efficiency guidance**, not a prohibition: if something is unclear, follow **one** dependency level, run a **narrow** search, or read an extra file; do not skip material that is **actually** needed for a correct or safe change.
 
 ---
 

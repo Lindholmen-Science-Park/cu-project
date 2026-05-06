@@ -23,7 +23,7 @@ class NavMeshRouteExtension(omni.ext.IExt):
         from .navmesh_route_bridge import set_navmesh_route_dev_hooks, clear_navmesh_route_dev_hooks
         from .services.kit_services.bird_eye_route_projector import BirdEyeRouteProjector
         from .services.kit_services.bird_eye_pin_service import BirdEyePinService
-        from .services.kit_services.osm_route_overlay_service import OsmRouteOverlayService
+        from .services.kit_services.osm_route_overlay import OsmRouteOverlayService
         from .services.kit_services.route_composer import RouteComposer
         from .services.kit_services.shortcut_router import (
             ShortcutRouter,

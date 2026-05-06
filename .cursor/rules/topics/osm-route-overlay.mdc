@@ -1,7 +1,7 @@
 ---
 description: OSM route overlay (dev) — translucent glass-tinted walk-graph mesh with click-to-walk + Play-to-junction auto-advance, direct-dispatch to PointClickAutoMover bypassing the route composer
 globs:
-  - "**/osm_route_overlay_service.py"
+  - "**/osm_route_overlay/**/*.py"
   - "**/dev/osmRouteOverlay/**"
 alwaysApply: false
 ---
@@ -14,7 +14,7 @@ This is **not** the City Navigate widget (`osm-navigation.mdc`). That widget ren
 
 > **Naming**: The feature was originally prototyped as "ribbon overlay" (after the visual style — wide flat translucent strip). The user asked to rename it to something more descriptive; we standardised on **OSM route overlay**. The token `OsmRoute*` (with the disambiguating `Overlay` suffix on events/components) is consistent with the `osm-navigation` widget's `osmRoute*` events and clear about what the surface represents — the walkable OSM route network.
 
-**Service**: `younite.navmesh_route_extension/services/kit_services/osm_route_overlay_service.py` (`OsmRouteOverlayService`)
+**Service**: `younite.navmesh_route_extension/services/kit_services/osm_route_overlay/` — `OsmRouteOverlayService` in `service.py` (import from `osm_route_overlay` package root re-exports the class)
 **Wired in**: `younite.navmesh_route_extension/extension.py` (constructed with the shared `NavMeshModeCache` + `NavMeshRouteService`, started/stopped with the extension)
 **Depends on**: `younite.osm_navigation_extension` (graph data), `younite.messaging_core_extension` (event bridge), `younite.usd_viewer_player_core_extension` (auto-mover)
 
@@ -167,7 +167,7 @@ Direct dispatch sidesteps all three by feeding the auto-mover the exact polyline
 
 ---
 
-## Tuning knobs (all in `osm_route_overlay_service.py`)
+## Tuning knobs (all in `osm_route_overlay/constants.py`)
 
 | Constant | Default | Knob |
 |---|---|---|
@@ -182,14 +182,20 @@ Direct dispatch sidesteps all three by feeding the auto-mover the exact polyline
 | `OSM_ROUTE_WALK_SPEED` | 12.0 | Auto-mover base-speed multiplier; matches bird-eye composer pace |
 | `AT_JUNCTION_RADIUS_CM` | 200.0 | Player-near-junction shortcut radius for auto-advance |
 | `NEAR_ROUTE_RADIUS_CM` | 250.0 | Max distance to attach auto-advance to a route |
-| `MAX_AUTO_ADVANCE_HOPS` | 64 | Chain-walker runaway guard. Re-used by `_player_chain_edges` for same-chain detection |
+| `MAX_AUTO_ADVANCE_HOPS` | 64 | Chain-walker runaway guard. Re-used by `player_chain_edges` for same-chain detection |
 
 ---
 
 ## File map
 
-**Backend**:
-- `younite.navmesh_route_extension/services/kit_services/osm_route_overlay_service.py` — entire feature (overlay build, click handler, Dijkstra planner, auto-advance planner, direct dispatch, `_node_world_pos` / `_node_degree` helpers next to `_xz_dist`)
+**Backend** (`services/kit_services/osm_route_overlay/`):
+- `service.py` — `OsmRouteOverlayService`: events, overlay lifecycle, click handler, direct dispatch, NavMesh distance
+- `constants.py` — paths + tuning constants
+- `mesh.py` — session-layer quad mesh + material + PhysX collider
+- `subgraph.py` — visible-edge cache for the mesh and planner
+- `spatial_queries.py` — edge projection / nearest visible edge
+- `path_planning.py` — Dijkstra, visible polyline, same-chain detection, auto-advance
+- `parse_edge.py`, `polyline_math.py`, `player_pose.py` — small helpers
 - `younite.navmesh_route_extension/extension.py` — constructs `OsmRouteOverlayService(mode_cache, navmesh_route_service)`, starts/stops with the extension
 - `younite.navmesh_route_extension/config/extension.toml` — adds `younite.osm_navigation_extension` dependency for `OsmGraphService`
 - `younite.interactions_extension/click_router.py` — routes overlay-mesh hits to `younite.osm_route_overlay.click` and suppresses the orchestrator emit
