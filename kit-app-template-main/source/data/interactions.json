@@ -168,6 +168,7 @@
       "npcConfig": {
         "avatarId": "red",
         "avatarName": "Red",
+        "avatarAsset": "Assets/Avatars/Red.usda",
         "avatarImage": "red_image.png",
         "chatBackgroundImage": "red.svg",
         "greeting": "interactions.avatar_red.greeting",
