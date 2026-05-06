@@ -85,6 +85,26 @@ class NavMeshRouteExtension(omni.ext.IExt):
         )
         self._osm_route_overlay.start()
 
+        overlay_svc = self._osm_route_overlay
+
+        def _player_compose_may_use_osm_bridge() -> bool:
+            try:
+                import carb
+
+                if (
+                    str(carb.settings.get_settings().get("/younite/camera/viewType") or "")
+                    == "birdEye"
+                ):
+                    return True
+            except Exception:
+                pass
+            try:
+                return bool(overlay_svc.is_overlay_visible())
+            except Exception:
+                return False
+
+        self._svc.set_player_osm_bridge_policy(_player_compose_may_use_osm_bridge)
+
         # -- Bake orchestrator + providers --
         self._camera_provider = CameraAreaProvider()
         self._incident_provider = IncidentAreaProvider()

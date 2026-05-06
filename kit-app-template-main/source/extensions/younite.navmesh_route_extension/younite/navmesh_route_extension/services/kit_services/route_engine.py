@@ -195,12 +195,14 @@ class RouteInstance:
             [str, bool, List[Tuple[float, float, float]], Optional[str], Optional[RouteMeasure]],
             None,
         ],
+        get_allow_player_osm_bridge: Optional[Callable[[], bool]] = None,
     ):
         self._cfg = config
         self._get_camera_area_costs = get_camera_area_costs
         self._get_sound_area_costs = get_sound_area_costs
         self._get_route_measure_enabled = get_route_measure_enabled
         self._dispatch_waypoints = dispatch_waypoints
+        self._get_allow_player_osm_bridge = get_allow_player_osm_bridge
 
         self._is_active = False
         self._dirty = True
@@ -411,6 +413,8 @@ class RouteInstance:
         start_pos: Vec3,
         end_pos: Vec3,
         all_costs: Dict[str, float],
+        *,
+        allow_osm_bridge: bool,
     ) -> Tuple[bool, List[Vec3], Optional[str], Optional[RouteMeasure]]:
         """Run on a worker thread. Cancels mid-compose via ``is_stale``.
 
@@ -420,6 +424,10 @@ class RouteInstance:
         returns a smooth NavMesh polyline for in-island clicks. The
         validated XZ straightener gives the same per-leg quality as
         the legacy raw-NavMesh path.
+
+        ``allow_osm_bridge`` is resolved on the main thread — when False,
+        hybrid / OSM legs are skipped so off-NavMesh clicks fail without
+        touching the city graph.
         """
         try:
             if my_gen != self._player_calc_gen:
@@ -436,6 +444,7 @@ class RouteInstance:
                 enable_corridor_routing=False,
                 apply_navmesh_validated_straighten=True,
                 is_stale=lambda: my_gen != self._player_calc_gen,
+                allow_osm_bridge=bool(allow_osm_bridge),
             )
             if my_gen != self._player_calc_gen:
                 return False, [], "superseded", None
@@ -509,6 +518,10 @@ class RouteInstance:
 
         self._cache_positions()
 
+        allow_osm = True
+        if self._get_allow_player_osm_bridge is not None:
+            allow_osm = bool(self._get_allow_player_osm_bridge())
+
         loop = asyncio.get_running_loop()
         thread_call = functools.partial(
             self._player_compute_in_thread,
@@ -516,6 +529,7 @@ class RouteInstance:
             start_t,
             end_t,
             merged,
+            allow_osm_bridge=allow_osm,
         )
         try:
             result = await asyncio.wait_for(
