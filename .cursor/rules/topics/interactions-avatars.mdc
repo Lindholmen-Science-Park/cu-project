@@ -126,14 +126,13 @@ Vite serves them to the web frontend via alias:
 
 Fully data-driven — no code changes needed:
 
-1. **Avatar asset**: place `.usda` model in `source/data/Assets/Avatars/`
-2. **Avatar layer** (`avatars_layer.usda`): define the prim with `prepend payload` + add `Cube "Collider"` child:
-   - Scale to fit the character (e.g. `(30, 90, 20)` for humanoid = 60×180×40 cm)
-   - Translate to center vertically (e.g. `(0, 90, 0)`)
-   - Set `visibility = "invisible"`, apply `PhysicsCollisionAPI` + `PhysxCollisionAPI`
-3. **interactions.json**: add a single entry with `npcConfig` (see example below)
+1. **Avatar asset**: place `.usda` model in `source/data/Assets/Avatars/` (path referenced from data root).
+2. **Avatar layer** (`avatars_layer.usda`): define **only** an Xform prim at the desired location (translate / orient / scale). Do **not** author `prepend payload` or `Collider` here — the interactions extension attaches both on the **session layer** when `interactions.json` loads (same mechanism as `iconGroup` + `iconAsset`).
+3. **interactions.json**: add a single entry with `npcConfig` that includes **`avatarAsset`**: a path relative to `source/data/` (e.g. `Assets/Avatars/Red.usda`). Optional **`collider`**: `{ "translate": [x,y,z], "scale": [x,y,z] }` in **stage units**; if omitted, humanoid defaults match the former authored Red box (`translate` `[0, 90, 0]`, `scale` `[30, 90, 20]`). Kit-only keys `avatarAsset` / `collider` are **not** sent to the web (`avatarChat.open`, `npcNearestUpdate`).
 4. **Portrait image**: place in `source/data/Assets/Avatars/` — frontend discovers it automatically via glob
 5. **Chat background** (optional): place SVG/PNG in `src/features/streaming/overlays/avatarChat/backgrounds/`
+
+Legacy: NPCs **without** `avatarAsset` still rely on payload + Collider authored under the Xform in USD (not recommended for new work).
 
 ### Example interactions.json entry for an NPC
 
@@ -148,6 +147,7 @@ Fully data-driven — no code changes needed:
   "npcConfig": {
     "avatarId": "blue",
     "avatarName": "Blue",
+    "avatarAsset": "Assets/Avatars/Blue.usda",
     "avatarImage": "blue_image.png",
     "chatBackgroundImage": "blue.svg",
     "greeting": "interactions.avatar_blue.greeting",
@@ -184,7 +184,7 @@ This is handled by `ApproachService` in the interactions extension — see `.cur
 | `AvatarChatOverlay.tsx` + `.css` | Chat panel UI component + styling |
 | `NpcBubbleOverlay.tsx` + `.css` | Nearest-NPC proximity bubble (fixed bottom sheet) |
 | `src/features/streaming/overlays/avatarChat/backgrounds/` | Full-body character background images (`.svg`, `.png`) |
-| `avatars_layer.usda` | Avatar prim definitions + Collider children |
+| `avatars_layer.usda` | Avatar Xform placements (payload + Collider from `npcConfig.avatarAsset` at runtime) |
 | `source/data/Assets/Avatars/` | Avatar models (`.usda`) and portrait images |
 | `vite.config.ts` | `@kit-avatars` alias for image serving |
 | `projection_service.py` | `is_collider_visible()` — 8-corner NDC frustum check for pointer visibility |

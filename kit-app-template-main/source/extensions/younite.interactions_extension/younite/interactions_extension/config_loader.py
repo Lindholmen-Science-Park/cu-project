@@ -6,16 +6,18 @@ Responsibilities:
 * Re-read the file when its mtime changes or when the current scene changes.
 * Expand template entries: NPC auto-expansion, icon auto-expansion, and
   ``iconGroup`` fan-out across matching Xforms under ``/World``.
-* For ``iconGroup`` entries, attach the shared payload + Collider via a
-  session-layer override so per-location sublayers stay minimal.
+* For ``iconGroup`` entries and NPCs with ``npcConfig.avatarAsset``, attach the
+  payload + Collider via a session-layer override so avatar sublayers stay
+  minimal (bare Xforms only).
 * Parse the unified interaction-point format into a :class:`LoadedConfig`.
 
 The loader is deliberately side-effect-free with respect to the rest of the
 extension — it never touches the spatial / marker / projection services. The
 :class:`InteractionsExtension` consumes :class:`LoadedConfig` and applies it.
 
-The only intentional USD side-effect is :meth:`_attach_icon_payload`, which
-authors session-layer overrides for ``iconGroup`` templates (no persistence).
+Intentional USD side-effects: :meth:`_attach_payload_and_collider` authors
+session-layer overrides for ``iconGroup`` templates and NPC ``avatarAsset``
+entries (no persistence).
 """
 from __future__ import annotations
 
@@ -25,6 +27,9 @@ from typing import Any, Dict, List, Optional, Tuple
 from . import usd_helpers
 
 BoundsType = Tuple[Tuple[float, float, float], Tuple[float, float, float]]
+
+# Kit-only npcConfig keys (paths / collider tuning) — stripped from web payloads.
+_NPC_KIT_ONLY_KEYS = frozenset({"avatarAsset", "collider"})
 
 
 # ---------------------------------------------------------------------------
@@ -284,9 +289,17 @@ class ConfigLoader:
             if not _id:
                 continue
 
+            pos_cfg = pt.get("position") or {}
+            npc_cfg_attach = pt.get("npcConfig")
+            if isinstance(npc_cfg_attach, dict):
+                asset_rel = str(npc_cfg_attach.get("avatarAsset") or "").strip()
+                if asset_rel:
+                    prim_attach = usd_helpers.resolve_prim_path_from_config(pos_cfg)
+                    if prim_attach:
+                        self._attach_npc_payload(prim_attach, npc_cfg_attach)
+
             result.all_points.append(pt)
 
-            pos_cfg = pt.get("position") or {}
             trigger_cfg = pt.get("trigger") or {}
             behaviors_cfg = pt.get("behaviors") or []
             if not isinstance(behaviors_cfg, list):
@@ -333,7 +346,7 @@ class ConfigLoader:
                 result.npc_registry[_id] = {
                     "prim_path": npc_prim_path,
                     "radius_meters": float(radius_m) if radius_m is not None else None,
-                    "npc_config": dict(npc_cfg),
+                    "npc_config": self._npc_config_for_web(npc_cfg),
                 }
 
             icon_cfg = pt.get("iconConfig")
@@ -453,7 +466,7 @@ class ConfigLoader:
                             {
                                 "target": "web",
                                 "action": "avatarChat.open",
-                                "payload": dict(npc_cfg),
+                                "payload": ConfigLoader._npc_config_for_web(npc_cfg),
                             }
                         ]
                     },
@@ -464,6 +477,10 @@ class ConfigLoader:
             click_pt["approach"] = dict(approach_cfg)
 
         return [pt, pointer_pt, click_pt]
+
+    @staticmethod
+    def _npc_config_for_web(npc_cfg: dict) -> dict:
+        return {k: v for k, v in npc_cfg.items() if k not in _NPC_KIT_ONLY_KEYS}
 
     @staticmethod
     def _expand_icon_entry(pt: dict) -> list:
@@ -729,6 +746,50 @@ class ConfigLoader:
         return m.group(1) if m else None
 
     def _attach_icon_payload(self, prim_path: str, asset_rel_path: str) -> None:
+        """Icon defaults: collider centered ~waist height for the speaker mesh."""
+        self._attach_payload_and_collider(
+            prim_path,
+            asset_rel_path,
+            collider_translate=(0.0, 30.0, 0.0),
+            collider_scale=(20.0, 30.0, 20.0),
+        )
+
+    def _attach_npc_payload(self, prim_path: str, npc_cfg: dict) -> None:
+        """Session-layer character payload + invisible Collider (humanoid defaults).
+
+        Optional ``npcConfig.collider``: ``{ "translate": [x,y,z], "scale": [x,y,z] }``
+        (stage units, same as existing authored Red Collider).
+        """
+        asset_rel = str(npc_cfg.get("avatarAsset") or "").strip()
+        if not asset_rel:
+            return
+        tx, ty, tz = 0.0, 90.0, 0.0
+        sx, sy, sz = 30.0, 90.0, 20.0
+        cc = npc_cfg.get("collider")
+        if isinstance(cc, dict):
+            tr = cc.get("translate")
+            if isinstance(tr, (list, tuple)) and len(tr) >= 3:
+                tx, ty, tz = float(tr[0]), float(tr[1]), float(tr[2])
+            sc = cc.get("scale")
+            if isinstance(sc, (list, tuple)) and len(sc) >= 3:
+                sx, sy, sz = float(sc[0]), float(sc[1]), float(sc[2])
+        self._attach_payload_and_collider(
+            prim_path,
+            asset_rel,
+            collider_translate=(tx, ty, tz),
+            collider_scale=(sx, sy, sz),
+            purpose_label="npc",
+        )
+
+    def _attach_payload_and_collider(
+        self,
+        prim_path: str,
+        asset_rel_path: str,
+        *,
+        collider_translate: Tuple[float, float, float],
+        collider_scale: Tuple[float, float, float],
+        purpose_label: str = "iconGroup",
+    ) -> None:
         """Attach a payload reference + invisible Collider child via session-layer override.
 
         Structural create uses raw Sdf so the parent primSpec is guaranteed
@@ -758,7 +819,9 @@ class ConfigLoader:
 
             parent_spec = Sdf.CreatePrimInLayer(session_layer, Sdf.Path(prim_path))
             if parent_spec is None:
-                print(f"[interactions] iconGroup: cannot create primSpec on session layer for {prim_path}")
+                print(
+                    f"[interactions] {purpose_label}: cannot create primSpec on session layer for {prim_path}"
+                )
                 return
 
             existing_assets = {str(item.assetPath) for item in
@@ -768,25 +831,33 @@ class ConfigLoader:
                 parent_spec.payloadList.prependedItems.append(Sdf.Payload(asset_str))
 
             collider_path = Sdf.Path(prim_path).AppendChild("Collider")
-            if session_layer.GetPrimAtPath(collider_path) is None:
-                Sdf.PrimSpec(parent_spec, "Collider", Sdf.SpecifierDef, "Cube")
+            collider_existing = stage.GetPrimAtPath(collider_path)
+            if collider_existing and collider_existing.IsValid():
+                return
+            if session_layer.GetPrimAtPath(collider_path) is not None:
+                return
+            Sdf.PrimSpec(parent_spec, "Collider", Sdf.SpecifierDef, "Cube")
 
-                with Usd.EditContext(stage, session_layer):
-                    cube_prim = stage.GetPrimAtPath(collider_path)
-                    if cube_prim and cube_prim.IsValid():
-                        cube = UsdGeom.Cube(cube_prim)
-                        cube.AddTranslateOp().Set(Gf.Vec3d(0.0, 30.0, 0.0))
-                        cube.AddScaleOp().Set(Gf.Vec3f(20.0, 30.0, 20.0))
-                        cube.CreateVisibilityAttr().Set(UsdGeom.Tokens.invisible)
-                        try:
-                            collision = UsdPhysics.CollisionAPI.Apply(cube_prim)
-                            collision.CreateCollisionEnabledAttr().Set(True)
-                        except Exception:
-                            pass
-                        try:
-                            from pxr import PhysxSchema
-                            PhysxSchema.PhysxCollisionAPI.Apply(cube_prim)
-                        except Exception:
-                            pass
+            with Usd.EditContext(stage, session_layer):
+                cube_prim = stage.GetPrimAtPath(collider_path)
+                if cube_prim and cube_prim.IsValid():
+                    cube = UsdGeom.Cube(cube_prim)
+                    cube.AddTranslateOp().Set(
+                        Gf.Vec3d(collider_translate[0], collider_translate[1], collider_translate[2])
+                    )
+                    cube.AddScaleOp().Set(
+                        Gf.Vec3f(collider_scale[0], collider_scale[1], collider_scale[2])
+                    )
+                    cube.CreateVisibilityAttr().Set(UsdGeom.Tokens.invisible)
+                    try:
+                        collision = UsdPhysics.CollisionAPI.Apply(cube_prim)
+                        collision.CreateCollisionEnabledAttr().Set(True)
+                    except Exception:
+                        pass
+                    try:
+                        from pxr import PhysxSchema
+                        PhysxSchema.PhysxCollisionAPI.Apply(cube_prim)
+                    except Exception:
+                        pass
         except Exception as ex:
-            print(f"[interactions] iconGroup: _attach_icon_payload failed for {prim_path}: {ex}")
+            print(f"[interactions] {purpose_label}: _attach_payload_and_collider failed for {prim_path}: {ex}")

@@ -7,26 +7,14 @@
 
 over "World"
 {
-    def "Red" (
+    def Xform "Red" (
         displayName = "Red"
-        prepend payload = @../../Assets/Avatars/Red.usda@
     )
     {
         quatf xformOp:orient = (0.69889325, -1.9970475e-16, -0.715226, -6.743139e-17)
         float3 xformOp:scale = (0.8250234, 0.8250234, 1)
         double3 xformOp:translate = (-4203.029447903849, 2255.534545377493, -6104.411544911045)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
-
-        def Cube "Collider" (
-            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI"]
-        )
-        {
-            float3 xformOp:scale = (30, 90, 20)
-            double3 xformOp:translate = (0, 90, 0)
-            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
-            token visibility = "invisible"
-            bool physics:collisionEnabled = 1
-        }
     }
 }
 
