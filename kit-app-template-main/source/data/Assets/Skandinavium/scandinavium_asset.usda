@@ -95,7 +95,7 @@ def Xform "Root" (
                 over "Trappa_nedre_parkett011"
                 {
                     float3 xformOp:rotateXYZ = (90, 83.200005, 180)
-                    double3 xformOp:translate = (683.0000101774931, 65.70000097900629, -1638.800024420023)
+                    double3 xformOp:translate = (681.7000101581216, 68.70000102370977, -1634.9000243619084)
                 }
 
                 over "Trappa_nedre_parkett012"
