@@ -6,7 +6,7 @@ description: End-of-route flag marker — green emissive USD asset placed 50 cm 
 
 A flag-shaped marker that sits **50 cm before the true destination** of every drawn navigation polyline (seat / restroom / quiet-zone / exit / map-marker directions). Pure cosmetic: it does **not** affect routing, the auto-mover, segment speeds, or arrival detection — it only reads the polyline that has already been computed.
 
-**Module**: `younite/navmesh_route_extension/scripts/navmesh_shortest_path.py`
+**Code**: `route_end_flag.py` in `scripts/navmesh_shortest_path/` (see `navmesh-shortest-path-package.mdc`). Visualization calls `update_route_end_flag` from `path_visualization.draw_path_curve`.
 **Asset**: `kit-app-template-main/source/data/Assets/Flag/flag.usd`
 
 ## Scope (FP-only, sphere-trail only)
@@ -26,7 +26,7 @@ extension on_startup
         └─ cache (points, faceVertexCounts, faceVertexIndices, native_height_cm)
 
 draw_path_curve(points_gf, …) — per-route, after _resample_path / _place_spheres
-   └─ _update_route_end_flag(stage, group_path, points_gf, SPHERE_Y_OFFSET)
+   └─ update_route_end_flag(stage, group_path, points_gf)
         ├─ _world_pos_before_path_end(points_gf, FLAG_ROUTE_END_OFFSET_CM)
         ├─ _route_flag_yaw_deg_toward(anchor → endpoint)
         └─ _author_route_flag_from_cache(...)          # session-layer, single frame
@@ -37,13 +37,13 @@ draw_path_curve(points_gf, …) — per-route, after _resample_path / _place_sph
 
 Single-shot, single-frame, no USD reference, no async compose follow-up. This avoids the WebRTC/RTX Fabric sync gap that plagues runtime references in the streaming kit (the same reason `osm_route_overlay`, `navmesh_dev_overlays`, the waypoint spheres, and the IoT marker overlays all author native session-layer prims).
 
-## Tunables (constants in `navmesh_shortest_path.py`)
+## Tunables (constants in `scripts/navmesh_shortest_path/constants.py`)
 
 | Constant | Default | Purpose |
 |---|---|---|
 | `FLAG_ROUTE_END_OFFSET_CM` | `50.0` | Distance walked back along the polyline from the true endpoint. |
 | `FLAG_ROUTE_END_TARGET_HEIGHT_CM` | `100.0` | Visual height in cm. Uniform scale = target / native bbox Y. |
-| `FLAG_ROUTE_END_EXTRA_Y_CM` | `50.0` | Extra lift above sphere-trail height (`SPHERE_Y_OFFSET`). |
+| `FLAG_ROUTE_END_Y_LIFT_CM` | `22.0` | Lift above the anchor sample on the path (independent of `SPHERE_Y_OFFSET`). |
 | `FLAG_ROUTE_END_ROT_X_DEG` | `0.0` | X-axis tilt — set to `90.0` if the asset is exported Z-up. |
 
 The flag yaw rotates so the asset's local **+Z** points from the anchor toward the actual destination.
@@ -76,7 +76,7 @@ Asset assumptions the new file should satisfy (otherwise tweak the asset or the 
 
 1. **Default prim** (or `/World`) is the asset root.
 2. **Y-up**, **`metersPerUnit = 0.01`** (cm).
-3. **Origin at the base** so it sits just above the sphere trail at `anchor.y + SPHERE_Y_OFFSET + FLAG_ROUTE_END_EXTRA_Y_CM`.
+3. **Origin at the base** so it sits just above the path sample at `anchor.y + FLAG_ROUTE_END_Y_LIFT_CM` (see code for interaction with `SPHERE_Y_OFFSET` on the sphere trail).
 4. **Faces +Z** in its local frame.
 5. **Native `UsdGeomMesh` geometry** — `PointInstancer`, `SkelRoot`, NURBS, etc. are skipped by the cache walker.
 
