@@ -483,7 +483,11 @@ class RouteInstance:
         if self._cfg.draw_path and points:
             from pxr import Gf
             pts_gf = [Gf.Vec3f(float(p[0]), float(p[1]), float(p[2])) for p in points]
-            d_ok, draw_err = draw_path_curve(pts_gf, path_prim=self._cfg.path_prim, curve_width=self._cfg.curve_width)
+            d_ok, draw_err = draw_path_curve(
+                pts_gf,
+                path_prim=self._cfg.path_prim,
+                curve_width=self._cfg.curve_width,
+            )
             if not d_ok:
                 print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] Draw failed: {draw_err}")
         self._last_path_points = points

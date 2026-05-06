@@ -24,12 +24,13 @@ SPHERE_SPACING = 200.0     # distance between consecutive spheres along the path
 SPHERE_Y_OFFSET = 30.0     # how far above the ground the spheres float (cm)
 SPHERE_COLOR = (0.15, 0.95, 0.1)          # bright green (diffuse)
 SPHERE_EMISSIVE_INTENSITY = 4.0           # multiplier for emissive glow
-# End-of-route flag (additive near path end; Kit-only, not bird-eye SVG).
-# Geometry from ``Assets/Flag/flag.usd`` is pre-baked into a module-level cache on
-# ``set_route_flag_data_root()`` and authored as native ``UsdGeomMesh`` prims on the
-# session layer per route — no USD reference, no async compose, no streaming sync gap.
+# PreviewSurface fallback when ``flag.usd`` cannot be referenced (no MDL). Avoid ``SPHERE_COLOR``.
+FLAG_FALLBACK_PREVIEW_DIFFUSE = (0.78, 0.82, 0.85)
+# End-of-route marker (Kit viewport only; not bird-eye SVG). Prefer ``flag.usd`` reference;
+# cache + neutral PreviewSurface only if reference compose fails.
 ROUTE_END_FLAG_PRIM = "route_end_flag"
-ROUTE_FLAG_FALLBACK_MAT = "route_flag_fallback_mat"
+# Fallback material prim name under the path group (shared by cached meshes / placeholder).
+ROUTE_FLAG_MAT = "route_flag_mat"
 # Last-resort placeholder if the asset file failed to load entirely (geometry cache empty).
 ROUTE_END_FLAG_PLACEHOLDER_PRIM = "route_end_flag_placeholder"
 # Legacy prim names — still removed so old sessions do not leave stale beacons behind.
@@ -43,8 +44,8 @@ FLAG_ROUTE_END_TARGET_HEIGHT_CM = 100.0
 FLAG_ROUTE_END_ROT_X_DEG = 0.0
 # Distance along the route polyline from the true destination toward the start (stage units = cm).
 FLAG_ROUTE_END_OFFSET_CM = 50.0
-# Extra lift above waypoint height (path + SPHERE_Y_OFFSET).
-FLAG_ROUTE_END_EXTRA_Y_CM = 50.0
+# Height of flag anchor above the path sample point (cm). Independent of waypoint sphere offset.
+FLAG_ROUTE_END_Y_LIFT_CM = 22.0
 # --------------------------
 
 Vec3Ref = Union[str, Sequence[float], Gf.Vec3d, Gf.Vec3f]
@@ -597,6 +598,37 @@ def _ensure_glow_material(stage, mat_path: str) -> UsdShade.Material:
     return mat
 
 
+def _ensure_route_flag_fallback_material(stage, mat_path: str) -> UsdShade.Material:
+    """Neutral PreviewSurface if ``flag.usd`` reference cannot be composed (no MDL)."""
+    prim = stage.GetPrimAtPath(mat_path)
+    if prim and prim.IsValid():
+        mat = UsdShade.Material(prim)
+        if not mat:
+            mat = UsdShade.Material.Define(stage, mat_path)
+    else:
+        mat = UsdShade.Material.Define(stage, mat_path)
+
+    shader_path = f"{mat_path}/Shader"
+    sh_prim = stage.GetPrimAtPath(shader_path)
+    if sh_prim and sh_prim.IsValid():
+        shader = UsdShade.Shader(sh_prim)
+    else:
+        shader = UsdShade.Shader.Define(stage, shader_path)
+    shader.CreateIdAttr("UsdPreviewSurface")
+
+    c = Gf.Vec3f(
+        float(FLAG_FALLBACK_PREVIEW_DIFFUSE[0]),
+        float(FLAG_FALLBACK_PREVIEW_DIFFUSE[1]),
+        float(FLAG_FALLBACK_PREVIEW_DIFFUSE[2]),
+    )
+    shader.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).Set(c)
+    shader.CreateInput("emissiveColor", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(0.0, 0.0, 0.0))
+    shader.CreateInput("roughness", Sdf.ValueTypeNames.Float).Set(0.55)
+    shader.CreateInput("metallic", Sdf.ValueTypeNames.Float).Set(0.0)
+    mat.CreateSurfaceOutput().ConnectToSource(shader.ConnectableAPI(), "surface")
+    return mat
+
+
 def _route_flag_yaw_deg_toward(ax: float, az: float, bx: float, bz: float) -> float:
     """Yaw about +Y so local +Z faces from (ax,az) toward (bx,bz) on the XZ plane."""
     dx = bx - ax
@@ -663,36 +695,6 @@ def _remove_route_end_flag(stage, group_path: str) -> None:
         stage.RemovePrim(flag_path)
 
 
-def _ensure_route_flag_fallback_material(stage, mat_path: str) -> UsdShade.Material:
-    """Bright green emissive ``UsdPreviewSurface`` bound to every cached flag mesh.
-
-    Authored on the destination stage rather than referencing the asset's own materials so
-    the flag renders identically across all assets and never depends on the MDL plugin chain
-    being available in the streaming kit (cf. ``streaming-profiles.mdc``).
-    """
-    prim = stage.GetPrimAtPath(mat_path)
-    if prim and prim.IsValid():
-        mat = UsdShade.Material(prim)
-        if mat:
-            return mat
-
-    mat = UsdShade.Material.Define(stage, mat_path)
-    shader_path = f"{mat_path}/Shader"
-    shader = UsdShade.Shader.Define(stage, shader_path)
-    shader.CreateIdAttr("UsdPreviewSurface")
-    color = Gf.Vec3f(SPHERE_COLOR[0], SPHERE_COLOR[1], SPHERE_COLOR[2])
-    # Brighter than waypoint GlowMaterial — thin Blender planes must pop next to geometry.
-    em = Gf.Vec3f(color[0] * SPHERE_EMISSIVE_INTENSITY * 0.85,
-                  color[1] * SPHERE_EMISSIVE_INTENSITY * 0.85,
-                  color[2] * SPHERE_EMISSIVE_INTENSITY * 0.85)
-    shader.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).Set(color)
-    shader.CreateInput("emissiveColor", Sdf.ValueTypeNames.Color3f).Set(em)
-    shader.CreateInput("roughness", Sdf.ValueTypeNames.Float).Set(0.55)
-    shader.CreateInput("metallic", Sdf.ValueTypeNames.Float).Set(0.0)
-    mat.CreateSurfaceOutput().ConnectToSource(shader.ConnectableAPI(), "surface")
-    return mat
-
-
 def _remove_route_flag_baked(stage, group_path: str) -> None:
     """Remove legacy ``route_end_flag_baked`` subtree authored by older builds (pre-cache flag pipeline)."""
     pth = f"{group_path}/{ROUTE_END_FLAG_BAKED_PRIM_LEGACY}"
@@ -701,13 +703,46 @@ def _remove_route_flag_baked(stage, group_path: str) -> None:
         stage.RemovePrim(pth)
 
 
+def _author_route_flag_usd_reference(
+    stage,
+    flag_path: str,
+    tx: float,
+    ty: float,
+    tz: float,
+    yaw_deg: float,
+    uniform_scale: float,
+    asset_fs_path: str,
+) -> bool:
+    """Reference ``flag.usd`` defaultPrim (``/World``) so materials match Composer (OmniPBR)."""
+    session = stage.GetSessionLayer()
+    ctx = Usd.EditContext(stage, session) if session else contextlib.nullcontext()
+    ap = _usd_asset_path_fs(asset_fs_path)
+    try:
+        with ctx:
+            prim0 = stage.GetPrimAtPath(flag_path)
+            if prim0 and prim0.IsValid():
+                stage.RemovePrim(flag_path)
+            prim = stage.DefinePrim(flag_path, "Xform")
+            xform = UsdGeom.Xformable(prim)
+            xform.ClearXformOpOrder()
+            xform.AddTranslateOp().Set(Gf.Vec3d(tx, ty, tz))
+            xform.AddRotateXYZOp().Set(
+                Gf.Vec3f(float(FLAG_ROUTE_END_ROT_X_DEG), float(yaw_deg), 0.0)
+            )
+            xform.AddScaleOp().Set(Gf.Vec3f(uniform_scale, uniform_scale, uniform_scale))
+            prim.GetReferences().AddReference(Sdf.Reference(ap, Sdf.Path("/World")))
+        return True
+    except Exception as e:
+        carb.log_warn(f"[navmesh_route] route_end_flag: flag.usd reference failed: {e}")
+        return False
+
+
 def _ensure_route_flag_placeholder_sphere(
     stage,
     group_path: str,
-    glow_mat_path: str,
     center: Tuple[float, float, float],
 ) -> None:
-    """Last-resort fallback if the geometry cache failed to load (asset missing / no meshes)."""
+    """Placeholder if geometry cache is empty and ``flag.usd`` reference is unavailable."""
     _remove_route_flag_placeholder(stage, group_path)
     path = f"{group_path}/{ROUTE_END_FLAG_PLACEHOLDER_PRIM}"
     prim = stage.DefinePrim(path, "Sphere")
@@ -715,7 +750,7 @@ def _ensure_route_flag_placeholder_sphere(
     xf = UsdGeom.Xformable(prim)
     xf.ClearXformOpOrder()
     xf.AddTranslateOp().Set(Gf.Vec3d(center[0], center[1], center[2]))
-    mat = _ensure_glow_material(stage, glow_mat_path)
+    mat = _ensure_route_flag_fallback_material(stage, f"{group_path}/{ROUTE_FLAG_MAT}")
     UsdShade.MaterialBindingAPI.Apply(prim).Bind(mat)
 
 
@@ -729,12 +764,7 @@ def _author_route_flag_from_cache(
     yaw_deg: float,
     uniform_scale: float,
 ) -> int:
-    """Author the flag Xform + child Meshes from the cached geometry on the session layer.
-
-    Authoring on the session layer matches the ``osm_route_overlay`` pattern and avoids any
-    USD reference compose / Fabric sync gap with the WebRTC/RTX streaming pipeline. Returns
-    the number of mesh prims authored (0 on failure).
-    """
+    """Cached mesh + neutral PreviewSurface if ``flag.usd`` reference failed."""
     if not _ROUTE_FLAG_GEOMETRY:
         return 0
 
@@ -786,15 +816,8 @@ def _update_route_end_flag(
     stage,
     group_path: str,
     path_polyline: List[Gf.Vec3f],
-    y_offset: float,
 ) -> bool:
-    """Place a flag marker ``FLAG_ROUTE_END_OFFSET_CM`` before the polyline endpoint.
-
-    Single-frame, single-shot: writes a fresh Xform with native ``UsdGeomMesh`` children on
-    the session layer using the geometry cached at startup (no USD reference, no async
-    follow-up, no streaming sync gap). Falls back to a green placeholder sphere only when
-    the geometry cache is empty (asset file missing or had no meshes).
-    """
+    """Place ``flag.usd`` (reference) near the path end; mesh preview only if reference fails."""
     flag_path = f"{group_path}/{ROUTE_END_FLAG_PRIM}"
     if len(path_polyline) < 2:
         _remove_route_end_flag(stage, group_path)
@@ -813,30 +836,39 @@ def _update_route_end_flag(
         float(dest[2]),
     )
     tx = float(anchor[0])
-    ty = float(anchor[1]) + y_offset + float(FLAG_ROUTE_END_EXTRA_Y_CM)
+    ty = float(anchor[1]) + float(FLAG_ROUTE_END_Y_LIFT_CM)
     tz = float(anchor[2])
 
-    mat_path = f"{group_path}/{ROUTE_FLAG_FALLBACK_MAT}"
-    glow_mat_path = f"{group_path}/GlowMaterial"
+    mat_path = f"{group_path}/{ROUTE_FLAG_MAT}"
 
     _remove_route_flag_baked(stage, group_path)
     _remove_route_end_beacon(stage, group_path)
 
-    if _ROUTE_FLAG_GEOMETRY and _ROUTE_FLAG_NATIVE_HEIGHT_CM > 1e-6:
-        uniform = float(FLAG_ROUTE_END_TARGET_HEIGHT_CM) / float(_ROUTE_FLAG_NATIVE_HEIGHT_CM)
+    nh = float(_ROUTE_FLAG_NATIVE_HEIGHT_CM)
+    den = nh if nh > 1e-6 else 600.0
+    uniform = float(FLAG_ROUTE_END_TARGET_HEIGHT_CM) / den
+
+    ap = _resolve_route_flag_asset_path()
+    if ap and _author_route_flag_usd_reference(
+        stage, flag_path, tx, ty, tz, yaw, uniform, ap,
+    ):
+        _remove_route_flag_placeholder(stage, group_path)
+        return True
+
+    if _ROUTE_FLAG_GEOMETRY and nh > 1e-6:
+        uniform_m = float(FLAG_ROUTE_END_TARGET_HEIGHT_CM) / nh
         authored = _author_route_flag_from_cache(
-            stage, flag_path, mat_path, tx, ty, tz, yaw, uniform
+            stage, flag_path, mat_path, tx, ty, tz, yaw, uniform_m,
         )
         if authored > 0:
             _remove_route_flag_placeholder(stage, group_path)
             return True
         carb.log_warn("[NAVMESH_ROUTE] route_end_flag: cache author returned 0 — falling back to placeholder")
 
-    # Geometry cache empty (asset missing) or authoring failed — keep something visible.
     prim = stage.GetPrimAtPath(flag_path)
     if prim and prim.IsValid():
         stage.RemovePrim(flag_path)
-    _ensure_route_flag_placeholder_sphere(stage, group_path, glow_mat_path, (tx, ty, tz))
+    _ensure_route_flag_placeholder_sphere(stage, group_path, (tx, ty, tz))
     return True
 
 
@@ -1225,7 +1257,11 @@ def calculate_path_points(
     return True, points_gf, None
 
 
-def draw_path_curve(points_gf: list[Gf.Vec3f], path_prim: str = PATH_PRIM, curve_width: float = CURVE_WIDTH) -> Tuple[bool, Optional[str]]:
+def draw_path_curve(
+    points_gf: list[Gf.Vec3f],
+    path_prim: str = PATH_PRIM,
+    curve_width: float = CURVE_WIDTH,
+) -> Tuple[bool, Optional[str]]:
     """Draw floating glowing spheres along an already-computed polyline."""
     try:
         ctx = omni.usd.get_context()
@@ -1238,7 +1274,7 @@ def draw_path_curve(points_gf: list[Gf.Vec3f], path_prim: str = PATH_PRIM, curve
 
         resampled = _resample_path(points_gf, SPHERE_SPACING)
         _ensure_path_group(stage, path_prim)
-        _update_route_end_flag(stage, path_prim, points_gf, SPHERE_Y_OFFSET)
+        _update_route_end_flag(stage, path_prim, points_gf)
         _place_spheres(stage, path_prim, list(resampled))
         return True, None
     except Exception as e:
