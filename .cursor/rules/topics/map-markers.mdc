@@ -66,7 +66,8 @@ Key fields:
 - `"style": "mapMarker"` — selects the mapMarker renderer in `InteractionBoxesOverlay.tsx`
 - `"markerVariant": "pinOnly"` (optional) — render **only** the pin graphic (no white bubble, no label). Use for avatar-style markers where the Figma pin SVG is the full affordance; keep `"title"` for `aria-label` / sheet context.
 - `"icon"` — filename of the marker image in `source/data/map_markers/`
-- `"spawnPoint"` — spawn point prim name passed to `teleportToSpawnpoint` on click; Kit calls `switch_camera_view("firstPerson", spawn_point=...)` which teleports and switches to first-person mode in one call
+- `"spawnPoint"` — spawn point prim **leaf name** (e.g. `PlayerSpawnPoint_Foyer`) passed to `teleportToSpawnpoint` / bird-eye routing; Kit resolves nested paths such as `/World/Red/PlayerSpawnPoint_Red` when the spawn is not a direct child of `/World`.
+- `"routingPrimPath"` (optional) — full USD path used as the map-marker sheet / **Get directions** destination (`primPath` on the web). Use when `position` anchors the pin on one prim (e.g. avatar `/World/Red`) but walking routes should end at another (e.g. `.../PlayerSpawnPoint_Red`). If omitted, `primPath` defaults to the projectable `path` from Kit (same as the position prim).
 - No `radiusMeters` / `radius` in trigger — skips range gating, marker is always visible when in camera view
 - `"positionOffset": [0, 300, 0]` — raises the overlay anchor above the ground-level spawn point
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Optional
 
 from .types import Vec3Ref
 
@@ -20,6 +20,37 @@ def _to_gf_vec3d(value: Vec3Ref) -> "Gf.Vec3d":
     if isinstance(value, (list, tuple)) and len(value) >= 3:
         return Gf.Vec3d(float(value[0]), float(value[1]), float(value[2]))
     raise TypeError(f"Unsupported Vec3Ref type: {type(value)}")
+
+
+def resolve_spawn_prim_path_by_leaf_name(stage, leaf_name: str) -> Optional[str]:
+    """Resolve a spawn prim path when only the leaf name is known.
+
+    Tries ``/World/<leaf>`` first (flat spawns). If missing, searches the
+    ``/World`` subtree for a prim whose name equals ``leaf_name`` so nested
+    NPC meet points (e.g. ``/World/Red/PlayerSpawnPoint_Red``) resolve the
+    same way as ``/World/PlayerSpawnPoint_Foyer``.
+    """
+    from pxr import Usd, UsdGeom
+
+    leaf = str(leaf_name or "").strip()
+    if not leaf:
+        return None
+    direct = f"/World/{leaf}"
+    prim = stage.GetPrimAtPath(direct)
+    if prim and prim.IsValid():
+        return direct
+    world = stage.GetPrimAtPath("/World")
+    if not (world and world.IsValid()):
+        return None
+    for p in Usd.PrimRange(world):
+        if not p.IsValid():
+            continue
+        if p.GetName() != leaf:
+            continue
+        if not p.IsA(UsdGeom.Xform):
+            continue
+        return str(p.GetPath())
+    return None
 
 
 def get_world_translation(stage, prim_path: str) -> "Gf.Vec3d":

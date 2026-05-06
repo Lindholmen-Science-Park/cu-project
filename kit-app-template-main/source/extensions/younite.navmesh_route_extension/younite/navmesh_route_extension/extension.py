@@ -1310,7 +1310,21 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     return start_pos
                 start_sp = payload.get("startSpawnPoint")
                 if start_sp:
-                    return f"/World/{start_sp}"
+                    leaf = str(start_sp).strip()
+                    try:
+                        import omni.usd
+                        from .scripts.navmesh_shortest_path.position_resolve import (
+                            resolve_spawn_prim_path_by_leaf_name,
+                        )
+
+                        stage = omni.usd.get_context().get_stage()
+                        if stage:
+                            resolved = resolve_spawn_prim_path_by_leaf_name(stage, leaf)
+                            if resolved:
+                                return resolved
+                    except Exception:
+                        pass
+                    return f"/World/{leaf}"
                 try:
                     s = carb.settings.get_settings()
                     if s.get("/younite/player/lastFpPosValid"):
@@ -1395,7 +1409,21 @@ class NavMeshRouteExtension(omni.ext.IExt):
                     # visible. The highlight is applied after the LOD swap
                     # back to full inside `_async_seat_directions_start`.
                 elif end_sp:
-                    end_ref = f"/World/{end_sp}"
+                    leaf = str(end_sp).strip()
+                    try:
+                        import omni.usd
+                        from .scripts.navmesh_shortest_path.position_resolve import (
+                            resolve_spawn_prim_path_by_leaf_name,
+                        )
+
+                        stage = omni.usd.get_context().get_stage()
+                        if stage:
+                            resolved = resolve_spawn_prim_path_by_leaf_name(stage, leaf)
+                            end_ref = resolved if resolved else f"/World/{leaf}"
+                        else:
+                            end_ref = f"/World/{leaf}"
+                    except Exception:
+                        end_ref = f"/World/{leaf}"
                 elif payload.get("endpointPath"):
                     end_ref = str(payload.get("endpointPath")).strip()
                 else:
