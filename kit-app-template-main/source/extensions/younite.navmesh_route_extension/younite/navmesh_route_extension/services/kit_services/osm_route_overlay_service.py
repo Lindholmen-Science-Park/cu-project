@@ -208,6 +208,10 @@ class OsmRouteOverlayService:
         # mirrored to the web via ``osmRouteOverlayAttached``.
         self._player_attached: bool = False
 
+    def is_overlay_visible(self) -> bool:
+        """True while the dev OSM route mesh is built and active."""
+        return bool(self._visible)
+
     # ------------------------------------------------------------------
     def start(self) -> None:
         try:

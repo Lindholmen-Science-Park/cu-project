@@ -86,6 +86,12 @@ class _ComposeContext:
     apply_navmesh_validated_straighten: bool = True
     is_stale: Optional[Callable[[], bool]] = None
     debug_log: bool = False
+    # When False, :meth:`RouteComposer.compose` only plans pure NavMesh
+    # routes on a single island — no ``NavMesh↔OSM`` hybrid legs, no
+    # cross-island graph hops, and no lazy OSM graph load. Used for FP
+    # ``player`` point-and-click unless bird-eye or the dev OSM overlay
+    # is active.
+    allow_osm_bridge: bool = True
 
     @property
     def merged_costs(self) -> Optional[Dict[str, float]]:
@@ -225,6 +231,7 @@ class RouteComposer:
         apply_navmesh_validated_straighten: bool = True,
         is_stale: Optional[Callable[[], bool]] = None,
         debug_log: bool = False,
+        allow_osm_bridge: bool = True,
     ) -> Optional[ComposedRoute]:
         """Plan a walkable route from ``start_world`` to ``end_world``.
 
@@ -263,6 +270,10 @@ class RouteComposer:
             debug_log: When True, route the composer's diagnostic
                 ``[composer_dbg]`` prints. Off by default to keep
                 periodic recalc logs quiet.
+            allow_osm_bridge: When False, only same-island NavMesh legs
+                are considered — no OSM graph, no cross-island hybrid
+                routes. Intended for FP ``player`` clicks unless bird-eye
+                or the dev "show OSM routes" overlay is active.
         """
         ctx = _ComposeContext(
             camera_area_costs=dict(camera_area_costs) if camera_area_costs else None,
@@ -283,6 +294,7 @@ class RouteComposer:
             apply_navmesh_validated_straighten=bool(apply_navmesh_validated_straighten),
             is_stale=is_stale,
             debug_log=bool(debug_log),
+            allow_osm_bridge=bool(allow_osm_bridge),
         )
 
         start = (
@@ -321,6 +333,51 @@ class RouteComposer:
                 )
                 return shortcut_route
             # Failure path: find_best_plan already logged direct vs hop costs.
+
+        # FP player policy: off-NavMesh pins must not eagerly load the OSM
+        # graph or stitch bridge legs unless the UX explicitly opted into
+        # city routing (bird-eye) or the dev route overlay.
+        if not ctx.allow_osm_bridge:
+            if start_island and end_island and start_island == end_island:
+                r = self._same_navmesh(start, end, start_island, ctx)
+                if ctx.debug_log:
+                    if r is None:
+                        print(
+                            "[composer_dbg] compose (navmesh-only policy): "
+                            f"same_island failed island={start_island}"
+                        )
+                    else:
+                        print(
+                            "[composer_dbg] compose (navmesh-only policy): "
+                            f"ok legs={len(r.legs)} poly={len(r.polyline)}"
+                        )
+                elif r is None:
+                    print(
+                        "[composer] no route (navmesh-only policy, intra-island) "
+                        f"island={start_island} "
+                        f"start=({start[0]:.0f},{start[2]:.0f}) "
+                        f"end=({end[0]:.0f},{end[2]:.0f})"
+                    )
+                else:
+                    if ctx.debug_log:
+                        print(
+                            f"[composer_dbg] compose result: legs={len(r.legs)} "
+                            f"polyline={len(r.polyline)} "
+                            f"nm_pts={len(r.navmesh_points)} osm_pts={len(r.osm_points)}"
+                        )
+                return r
+            if ctx.debug_log:
+                print(
+                    "[composer_dbg] compose: blocked OSM/hybrid branches "
+                    f"(navmesh-only policy) start_island={start_island} "
+                    f"end_island={end_island}"
+                )
+            else:
+                print(
+                    "[composer] no route: OSM bridge disabled for this call "
+                    f"(start_island={start_island} end_island={end_island})"
+                )
+            return None
 
         if start_island and end_island:
             if start_island == end_island:

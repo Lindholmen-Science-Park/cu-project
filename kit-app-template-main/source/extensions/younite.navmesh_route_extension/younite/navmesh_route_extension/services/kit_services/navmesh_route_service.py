@@ -7,7 +7,7 @@ navmesh_bake_utils.py.
 """
 from __future__ import annotations
 
-from typing import Optional, Tuple, Dict, Sequence, Union, Any, List
+from typing import Callable, Optional, Tuple, Dict, Sequence, Union, Any, List
 
 from .route_engine import (
     RouteConfig,
@@ -75,6 +75,28 @@ class NavMeshRouteService:
         # the production "Prefer elevators" UX before wiring the CU
         # PreferencesGrids to this flag.
         self._prefer_shortcuts: bool = False
+        # FP ``player`` route: when set, decides if ``RouteComposer`` may
+        # use OSM / cross-island hybrid legs (bird-eye + dev overlay on).
+        self._player_osm_bridge_policy: Optional[Callable[[], bool]] = None
+
+    def set_player_osm_bridge_policy(
+        self, policy: Optional[Callable[[], bool]],
+    ) -> None:
+        """Register whether FP point-and-click may compose OSM bridges.
+
+        When ``policy()`` is False, :meth:`RouteComposer.compose` is
+        called with ``allow_osm_bridge=False`` for the threaded player
+        compute — off-NavMesh clicks fail without loading the city graph.
+        """
+        self._player_osm_bridge_policy = policy
+
+    def _eval_player_osm_bridge_allowed(self) -> bool:
+        if self._player_osm_bridge_policy is None:
+            return False
+        try:
+            return bool(self._player_osm_bridge_policy())
+        except Exception:
+            return False
 
     # --------- Mode cache wiring ---------
 
@@ -390,6 +412,11 @@ class NavMeshRouteService:
                     get_sound_area_costs=lambda _p=is_player_route: dict(self._sound_area_costs) if (self._player_costs_active if _p else self._sound_costs_active) else {},
                     get_route_measure_enabled=lambda: self._route_measure_enabled,
                     dispatch_waypoints=self._dispatch_waypoints,
+                    get_allow_player_osm_bridge=(
+                        (lambda: self._eval_player_osm_bridge_allowed())
+                        if rid == "player"
+                        else None
+                    ),
                 )
                 route._auto_move_active = auto_move
                 self._routes[rid] = route

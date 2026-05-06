@@ -119,6 +119,7 @@ route = composer.compose(
     apply_navmesh_validated_straighten=True,
     is_stale=None,                  # callback; True aborts the compose
     debug_log=False,
+    allow_osm_bridge=True,          # see "allow_osm_bridge" under Public API
 )
 if route is None:
     ...  # no walkable path
@@ -136,6 +137,15 @@ route, measure_dict = compose_with_measure(
 ```
 
 `compose()` returns `None` whenever any required leg fails (NavMesh unreachable, OSM graph unavailable, no entrance in scope, stale callback fired). Callers handle the `None` case — the composer never partially succeeds.
+
+### `allow_osm_bridge` (first-person player clicks)
+
+When **`allow_osm_bridge=False`**, `compose()` only runs **same-island pure NavMesh** (`_same_navmesh`). Any branch that would touch the OSM graph (`_navmesh_to_osm`, `_osm_to_navmesh`, `_osm_to_osm`, `_cross_navmesh`) returns `None` immediately — no lazy OSM graph load, no `navmesh → bridge → …` polylines from a misclassified off-mesh click inside the bake volume.
+
+- **Default** `True` — all guided routes, bird-eye preview, `poi_nav`, `compose_with_measure`, map-marker preview, etc. unchanged.
+- **Threaded `player` point-and-click** passes `allow_osm_bridge` from `NavMeshRouteService` policy: **`True`** only when **`/younite/camera/viewType` is `birdEye`** or the dev **OSM route overlay** (“Show OSM routes”) is visible (`extension.py` registers `set_player_osm_bridge_policy` on startup). Otherwise **`False`**.
+
+See `osm-route-overlay.mdc` for the overlay pipeline (direct polylines still bypass the composer when appropriate).
 
 ### Cross-extension singleton
 
@@ -230,7 +240,7 @@ Returns `None` on disconnected sub-graphs or on endpoints that are unreachable i
 2. Read the route's `RouteConfig.use_composer` flag (set from the dispatch payload's `useComposer`) and propagate it as `enable_corridor_routing` to the composer.
 3. Read camera + sound area costs from the service callbacks.
 4. For non-player routes: call `compose_with_measure()` if measure is enabled (default), or plain `compose()` otherwise. The measure helper handles base/actual/delta breakdowns.
-5. For the player route: call plain `compose()` with `is_stale=lambda: my_gen != self._player_calc_gen` so a newer click cancels the in-flight compute.
+5. For the player route: call plain `compose()` with `is_stale=lambda: my_gen != self._player_calc_gen` and `allow_osm_bridge` from the service policy (bird-eye or OSM overlay on — see **`allow_osm_bridge`** under Public API) so a newer click cancels the in-flight compute and FP gap-clicks do not activate OSM.
 6. Smooth pure-NavMesh polylines via `smooth_path_xz` (skipped when the route has any OSM leg or via-points — those vertices must stay where they are).
 7. Draw the curve, cache positions, dispatch waypoints + measure.
 
