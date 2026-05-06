@@ -191,7 +191,7 @@ If walkable but no entrance exists at all, falls back to `DEFAULT_ISLAND`.
 `_navmesh_leg(start, end, ctx)` wraps `navmesh_shortest_path.calculate_path_points` with:
 
 - `camera_area_costs=ctx.merged_costs` — camera + sound costs combined into one dict (route_measure_service used the same kwarg for both)
-- `apply_navmesh_validated_straighten=ctx.apply_navmesh_validated_straighten` — gated upstream by the `ENABLE_VALIDATED_STRAIGHTEN_CALCULATED_ROUTES` toggle in `route_engine.py` (default **False**, so calculated routes pass `False` regardless of leg shape). Player point-and-click (`_player_compute_in_thread`) is the only caller that currently passes `True`. See `.cursor/rules/topics/navmesh-path-refinement.mdc` § "Master switch" for the full contract and the wall-clip rationale.
+- `apply_navmesh_validated_straighten=ctx.apply_navmesh_validated_straighten` — gated upstream by the `ENABLE_VALIDATED_STRAIGHTEN_CALCULATED_ROUTES` toggle in `route_engine/constants.py` (default **False**, so calculated routes pass `False` regardless of leg shape). Player point-and-click (`_player_compute_in_thread` in `route_engine/player_route.py`) is the only caller that currently passes `True`. See `.cursor/rules/topics/navmesh-path-refinement.mdc` § "Master switch" for the full contract and the wall-clip rationale.
 - `is_stale=ctx.is_stale` — passed straight through so the worker-thread player route can cancel before the heavy native call
 - `navmesh_override=<active cached mesh>` — respects the current mode (walking / wheelchair)
 

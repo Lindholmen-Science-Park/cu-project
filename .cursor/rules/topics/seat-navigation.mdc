@@ -359,7 +359,7 @@ The `seat_nav` route goes through `set_route_for_id()` which creates a `_RouteIn
 
 Other POIs use the **generic** endpoint AABB half-extents and the same path guard.
 
-**Arrival volume**: World-axis-aligned box centered on the **last polyline vertex**, rebuilt when the path updates (`route_engine.py`). See `.cursor/rules/topics/route-measurement.mdc` § lightweight updates.
+**Arrival volume**: World-axis-aligned box centered on the **last polyline vertex**, rebuilt when the path updates (`route_engine/instance_base.py`, dimensions from `route_engine/constants.py`). See `.cursor/rules/topics/route-measurement.mdc` § lightweight updates.
 
 ## Web frontend (SeatNavigateWidget + StreamOnlyWindow.tsx + UIControls.tsx)
 

@@ -92,7 +92,7 @@ def prune_passed_via_points(
     Pure geometric helper shared by every route surface that consumes
     corridor via-points:
 
-    * :class:`RouteInstance` (``route_engine.py``) calls this on every
+    * :class:`RouteInstance` (``route_engine`` package) calls this on every
       ``_compute_path`` so a mid-route recalc does not loop the player
       back through waypoints they already passed.
     * :meth:`RouteComposer._plan_intra_island_via` (``route_composer``)

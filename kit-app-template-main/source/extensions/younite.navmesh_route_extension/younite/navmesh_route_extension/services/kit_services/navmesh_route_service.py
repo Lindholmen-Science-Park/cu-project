@@ -2,7 +2,7 @@
 NavMesh route service — multi-route manager, cost areas, event dispatch.
 
 Manages multiple RouteInstance objects keyed by route_id.  Route calculation
-and lifecycle logic lives in route_engine.py; baking utilities live in
+and lifecycle logic lives in the ``route_engine`` package; baking utilities live in
 navmesh_bake_utils.py.
 """
 from __future__ import annotations

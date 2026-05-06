@@ -131,7 +131,7 @@ The navmesh route extension's `services/kit_services/` folder is organized as:
 
 | File | Lines | Responsibility |
 |---|---|---|
-| `route_engine.py` | ~660 | `RouteConfig`, `RouteInstance` — per-route state machine, pathfinding, measurement, arrival |
+| `route_engine/` | (package) | `RouteConfig` (`types.py`), `RouteInstance` (mixins: `compute.py`, `player_route.py`, `arrival.py`, `instance_base.py`) — pathfinding, measurement, arrival |
 | `navmesh_route_service.py` | ~340 | `NavMeshRouteService` — multi-route manager, cost areas, event dispatch |
 | `navmesh_bake_utils.py` | ~160 | Standalone async baking functions: `wait_for_navmesh_ready`, `change_agent_settings_and_rebake`, `rebake_navmesh` |
 | `bird_eye_route_projector.py` | ~130 | Projection-only: receives computed 3D path, applies RDP, projects per-frame |
@@ -242,7 +242,7 @@ Three buttons in the "Bird's Eye Routes" section (visible only when `currentCame
 | Reused service | How it's used |
 |---|---|
 | `NavMeshRouteService.set_route_for_id` | Unified pathfinding engine (cost areas, smoothing, via-points, periodic recalc) |
-| `RouteInstance` (route_engine.py) | Per-route calculation, multi-segment via-point paths |
+| `RouteInstance` (`route_engine/` package) | Per-route calculation, multi-segment via-point paths |
 | `douglas_peucker_indices` (RDP from navigation guide) | Polyline simplification in projector |
 | `waypoint_router.plan_route / plan_route_to_position` | Corridor waypoint graph for complex indoor routes |
 | `seat_lookup.get_seat_position` | Resolving seat number → world position |
@@ -260,7 +260,7 @@ Three buttons in the "Bird's Eye Routes" section (visible only when `currentCame
 
 | File | Role |
 |---|---|
-| `route_engine.py` | RouteConfig + RouteInstance — shared route calculation engine |
+| `route_engine/` | RouteConfig + RouteInstance — shared route calculation engine (see package `__init__.py`) |
 | `navmesh_route_service.py` | Multi-route manager, cost areas, event dispatch |
 | `navmesh_bake_utils.py` | Shared NavMesh baking utilities |
 | `bird_eye_route_projector.py` | RDP simplification, per-frame projection (no pathfinding) |
