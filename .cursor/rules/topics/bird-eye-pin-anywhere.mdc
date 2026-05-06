@@ -238,7 +238,7 @@ All three channels have independent lifetimes (the pin sheet may still be open a
 | `kit/.../route_composer/` | Unified route planning package — see `route-composer.mdc` |
 | `kit/.../feature_commands_service/map_marker_directions.py` | `MapMarkerDirectionsHandler` — orchestrates compose-preview → FP-enter → teleport → `navigationStateSet`(useComposer=True) → overlay lift |
 | `kit/.../feature_commands_service/directions_utils.py` | `compose_route`, `yaw_from_polyline` helpers (preview + start rotation only) |
-| `kit/.../navmesh_route_extension/.../navmesh_route_service.py` | `set_route_for_id(use_composer=True)` — single entry point shared with seat_nav |
+| `kit/.../navmesh_route_extension/.../navmesh_route_service/service.py` | `NavMeshRouteService.set_route_for_id(use_composer=True)` — single entry point shared with seat_nav |
 | `kit/.../navmesh_route_extension/.../route_engine/compute.py` + `.../route_engine/player_route.py` | `_compute_path` — single composer-driven pathfinder for every non-player route; `_player_compute_in_thread` for point-and-click |
 | `kit/.../usd_viewer_player_core_extension/.../navigation_orchestrator_service.py` | `NavigationState.use_composer` propagated through `_apply_state` → `navmeshRouteCalculate` |
 | `kit/.../navmesh_route_extension/extension.py` | `BirdEyePinService` wiring + `_on_bird_eye_route_request` composer invocation |

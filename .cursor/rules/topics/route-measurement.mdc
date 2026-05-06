@@ -77,7 +77,7 @@ When only one source is active, that source gets the full delta and the other is
 
 ## Lightweight remaining-distance updates
 
-Between full recalculations the periodic loop emits cheap updates at **`LIGHTWEIGHT_MEASURE_INTERVAL_SEC`** in `navmesh_route_service.py` (tunable; historically **1.5 s**, project may use e.g. **0.5 s** for snappier UI). `_emit_lightweight_measure()` resolves the player's position once, projects it onto the stored polyline via `_remaining_distance_along_path()`, and dispatches `navmeshRouteMeasure` with the remaining distance/time (and **turn-by-turn** extras when active — see `.cursor/rules/topics/navigation-turn-by-turn.mdc`). No NavMesh re-query is performed.
+Between full recalculations the periodic loop (`route_engine/instance_base.py`) emits cheap updates every **`LIGHTWEIGHT_MEASURE_INTERVAL_SEC`** (`route_engine/constants.py`; tunable; historically **1.5 s**, project may use e.g. **0.5 s** for snappier UI). `_emit_lightweight_measure()` in `route_engine/arrival.py` resolves the player's position once, projects it onto the stored polyline via `_remaining_distance_along_path()`, and dispatches `navmeshRouteMeasure` with the remaining distance/time (and **turn-by-turn** extras when active — see `.cursor/rules/topics/navigation-turn-by-turn.mdc`). No NavMesh re-query is performed.
 
 If the player is inside the **cached world-space AABB** at the polyline endpoint **and** remaining distance along the path is ≤ **`ARRIVAL_PATH_GUARD_MAX_REMAINING_CM`** (12 m), the route fires `navmeshRouteArrival` and stops — manual arrival for **exit**, **restroom**, **quiet_zone**, and other POIs (not `seat_nav` auto-walk; see below). The AABB is rebuilt whenever the path updates (`route_engine/instance_base.py` + half-extents in `route_engine/constants.py`: `ARRIVAL_AABB_HALF_*_CM`; wider XZ for `seat_nav` manual walk). No PhysX and no per-frame USD bound queries.
 
@@ -151,7 +151,7 @@ Three independent toggles control whether cost categories affect pathfinding. Al
 
 When a non-player route (e.g. `exit_nav`, `seat_nav`, `poi_nav`, `quiet_zone_nav`) is first calculated, the player's camera **smoothly rotates** to face the route direction. This makes it easy to spot the path spheres without manually turning around, and the gradual turn avoids disorienting the user.
 
-**Mechanism**: `NavMeshRouteService.set_route_for_id(..., face_direction=True)` adds the route ID to `_face_pending_routes`. On the first successful `_dispatch_waypoints` for that route, `faceDirection: true` is included in the `navmeshRouteWaypoints` payload and the pending entry is cleared. The `NavigationOrchestratorService._face_route_direction()` method receives this flag and:
+**Mechanism**: `NavMeshRouteService.set_route_for_id(..., face_direction=True)` adds the route ID to `_face_pending_routes`. On the first successful waypoint dispatch (`dispatch_navmesh_route_waypoints` in `navmesh_route_service/waypoint_dispatch.py`), `faceDirection: true` is included in the `navmeshRouteWaypoints` payload and the pending entry is cleared. The `NavigationOrchestratorService._face_route_direction()` method receives this flag and:
 1. Walks 800 stage-units along the route polyline (look-ahead)
 2. Computes world-space yaw, converts to camera-local by subtracting the player capsule's parent yaw
 3. Starts a **per-frame smooth rotation** (`_start_face_turn`) toward the target yaw
@@ -170,6 +170,6 @@ When a non-player route (e.g. `exit_nav`, `seat_nav`, `poi_nav`, `quiet_zone_nav
 - NavMesh pathfinding and areas: `.cursor/rules/topics/navmesh-areas.mdc`
 - **Path refinement** (native straighten, validated XZ straightening, `smooth_path_xz`, threaded player pipeline): `.cursor/rules/topics/navmesh-path-refinement.mdc`
 - **Corridor `nav_waypoint_*` multi-segment routes**: `.cursor/rules/topics/waypoint-routing.mdc`
-- Route lifecycle (start/stop, draw, waypoints): `navmesh_route_service.py` in the same extension
+- Route lifecycle (start/stop, draw, waypoints): `navmesh_route_service/` package (`service.py`, `waypoint_dispatch.py`, …) in the same extension
 - Seat navigation (same pattern): `.cursor/rules/topics/seat-navigation.mdc`
 - **Omniverse NavMesh API reference**: [API Commands](https://docs.omniverse.nvidia.com/extensions/latest/ext_navigation-mesh/api.html)

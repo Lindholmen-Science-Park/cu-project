@@ -348,7 +348,7 @@ When any route calculation fails (the async NavMesh path query returns no result
 ### Route measurement integration
 The `seat_nav` route goes through `set_route_for_id()` which creates a `_RouteInstance`. Since `routeId != "player"`, the `route_measure_service` computes distance and estimated time (base + crowd-adjusted) automatically. The measure is dispatched as `navmeshRouteMeasure` with `routeId: "seat_nav"`.
 
-**Update cadence**: Between full recalcs, lightweight remaining-distance updates use **`LIGHTWEIGHT_MEASURE_INTERVAL_SEC`** in `navmesh_route_service.py` (project player onto stored polyline; no NavMesh re-query). During auto-move, full recalcs are suppressed -- only lightweight measures fire. When auto-move stops, a full recalc runs immediately. See `.cursor/rules/topics/route-measurement.mdc`.
+**Update cadence**: Between full recalcs, lightweight remaining-distance updates use **`LIGHTWEIGHT_MEASURE_INTERVAL_SEC`** from `route_engine/constants.py` (`_periodic_loop` in `route_engine/instance_base.py`; `_emit_lightweight_measure` in `route_engine/arrival.py` — project player onto stored polyline; no NavMesh re-query). During auto-move, full recalcs are suppressed -- only lightweight measures fire. When auto-move stops, a full recalc runs immediately. See `.cursor/rules/topics/route-measurement.mdc`.
 
 **Arrival logic (`_emit_lightweight_measure`)** -- seat-specific:
 
@@ -564,7 +564,7 @@ The seat widget includes **"Avoid crowds"** and **"Avoid noise"** toggle buttons
 | **Kit extension** | |
 | `navmesh_route_extension/extension.py` | `_on_seat_navigate`, `_on_seat_teleport`, `_on_seat_layout_change`, `_on_route_waypoints` handlers |
 | `navmesh_route_extension/seat_nav_target_bridge.py` | Seat id + snap world cache for player-core arrival snap |
-| `navmesh_route_extension/services/kit_services/navmesh_route_service.py` | `_RouteInstance._emit_lightweight_measure` -- seat manual/auto thresholds, `lightweight_arrival` stop |
+| `navmesh_route_extension/services/kit_services/route_engine/arrival.py` | `_emit_lightweight_measure` — seat manual/auto thresholds, `lightweight_arrival` stop |
 | `navmesh_route_extension/services/kit_services/seat_lookup.py` | Position lookup, availability, variant management |
 | `navmesh_route_extension/services/kit_services/seat_highlight.py` | Per-seat highlight; routes through `seat_proto_override` (HIGHLIGHT_PRIORITY); writes a NAV_VISITED Down on unhighlight; drives `seated_crowd_highlight` |
 | `navmesh_route_extension/services/kit_services/seat_proto_override.py` | Single owner of the seat instancer's session-layer `protoIndices` opinion; merges fold / nav-visited / highlight overrides at three priority levels |
@@ -722,7 +722,7 @@ Violating this pattern (e.g. reading the ref or calling `schedulePoiArrival` ins
 
 All six arrival paths (restroom auto-move, restroom route-arrival, quiet zone auto-move, quiet zone route-arrival, POI teleport, geo teleport) branch on `s.appModeRef.current`. Branching lives in `navigationHandlers.ts` and `seatHandlers.ts`.
 
-**Future**: To add full-screen celebration for restroom/quiet-zone (matching seat UX): (1) add per-route manual threshold in `_emit_lightweight_measure`, (2) create `schedulePoiArrivalCelebration` with destination-specific labels/assets, (3) decide per POI whether `skipFaceTowardCenter` applies. Kit constants live next to `ROUTE_ARRIVAL_THRESHOLD_CM` in `navmesh_route_service.py`.
+**Future**: To add full-screen celebration for restroom/quiet-zone (matching seat UX): (1) add per-route manual threshold in `_emit_lightweight_measure` (`route_engine/arrival.py`), (2) create `schedulePoiArrivalCelebration` with destination-specific labels/assets, (3) decide per POI whether `skipFaceTowardCenter` applies. Related constants such as `ROUTE_ARRIVAL_THRESHOLD_CM` live in `route_engine/constants.py`.
 
 ## Related
 

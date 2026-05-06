@@ -195,7 +195,7 @@ Notes:
 
 - `younite/navmesh_route_extension/extension.py`
   - Subscribes to Kit events and forwards requests to the service.
-- `younite/navmesh_route_extension/services/kit_services/navmesh_route_service.py`
+- `younite/navmesh_route_extension/services/kit_services/navmesh_route_service/` (`service.py`, `constants.py`, `waypoint_dispatch.py`, `refs.py`)
   - Route manager: handles per-route lifecycle, periodic recalculation, optional drawing, stores last waypoint list per routeId.
 - `younite/navmesh_route_extension/scripts/navmesh_shortest_path/` (package)
   - Low-level NavMesh query, metrics, FP sphere trail, route-end flag (`calculate_path_points`, `draw_path_curve`, …). See `.cursor/rules/topics/navmesh-shortest-path-package.mdc`.

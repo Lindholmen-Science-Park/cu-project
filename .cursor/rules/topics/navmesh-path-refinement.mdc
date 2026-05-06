@@ -114,7 +114,7 @@ If `_straighten_path` is reworked to lift the wall-clip hazard, flipping `ENABLE
 
 **Constants**: `PATH_SMOOTH_ALPHA` (0.5), `PATH_SMOOTH_ITERATIONS` (3), `PATH_SMOOTH_MIN_POINTS` (4).
 
-Interior points blend their **X/Z** toward the midpoint of neighbors; endpoints pinned. **Y** taken from the pre-smooth polyline per index. Applied in `navmesh_route_service.py` to the tuple list after `calculate_path_points` / multi-segment merge / measure path extraction.
+Interior points blend their **X/Z** toward the midpoint of neighbors; endpoints pinned. **Y** taken from the pre-smooth polyline per index. Applied in `route_engine/compute.py` and `route_engine/player_route.py` (via `smooth_path_xz` from `scripts/navmesh_shortest_path`) to the tuple list after `calculate_path_points` / multi-segment merge / measure path extraction.
 
 ## Auto-mover height handling
 

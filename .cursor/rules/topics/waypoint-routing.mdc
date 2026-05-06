@@ -14,7 +14,7 @@ The graph reduces “wall hugging” and wrong-side-of-building starts by **forc
 |--------|----------------|
 | **Which corridors to visit** (ring order, entrance vs inside) | `waypoint_router.plan_route()` → `via_points` |
 | **Walkable polyline along the mesh** | `RouteInstance._compute_path()` → `RouteComposer.compose(via_points=…)` → `_navmesh_leg` per leg (see `route-composer.mdc`) |
-| **Straighter polylines in open areas + light smoothing** | `navmesh_shortest_path.py` + `smooth_path_xz` in `navmesh_route_service.py` (see path-refinement topic) |
+| **Straighter polylines in open areas + light smoothing** | `scripts/navmesh_shortest_path/path_metrics.py` (`smooth_path_xz`), applied from `route_engine/compute.py` and `route_engine/player_route.py` (see path-refinement topic) |
 
 Multi-segment routes concatenate leg polylines, then apply **one** global `smooth_path_xz` on the combined list.
 
@@ -126,7 +126,7 @@ Defined in `UPPER_SECTION_BRANCH` and `_BRANCH_OFF_RING` in `waypoint_router.py`
         │                                            │
         └─────────── both flow into ────────────────┘
                           │
-                [navmesh_route_service.py + route_engine/]
+                [navmesh_route_service/ + route_engine/]
                   RouteConfig.via_points stores the waypoint list
                   ├─ _prune_passed_via_points(end_pos): drops passed waypoints
                   ├─ RouteInstance._compute_path() → RouteComposer.compose(
@@ -149,7 +149,7 @@ Defined in `UPPER_SECTION_BRANCH` and `_BRANCH_OFF_RING` in `waypoint_router.py`
 |---|---|
 | `waypoint_router.py` | Three-tier graph (entrance + ring + branches), `plan_route()`, `plan_route_to_position()` |
 | `route_measure_service.py` | `_measure_multi_segment()` for waypoint-based distance estimation |
-| `navmesh_route_service.py` | Multi-segment execution, via-point pruning, via-point inheritance |
+| `navmesh_route_service/service.py` (`NavMeshRouteService`) | Multi-route manager; `set_route_for_id` + via-point inheritance; execution lives in `route_engine/` |
 | `extension.py` (`_on_seat_navigate`) | Reads `useWaypoints` + `section`, calls `plan_route`, passes `via_points` and **`corridor_section`** (same section letter when waypoints on) to `set_route_for_id` for composer / shortcut resume parity |
 | `extension.py` (`_on_calc`) | For any route_id in `_waypoint_route_ids`, calls `_compute_poi_waypoints` to compute waypoints |
 | `extension.py` (`POI_CONFIGS`) | Data-driven config per POI type: `"use_waypoints"`, `"route_id"`, `"prefix"`, `"max_results"` |
@@ -177,7 +177,7 @@ Defined in `UPPER_SECTION_BRANCH` and `_BRANCH_OFF_RING` in `waypoint_router.py`
 
 **Post–vertical-move kwargs (elevators / seat resume):** used only for sections in `UPPER_SECTION_BRANCH`. **`floor_hint_y`** trims branch names whose prim **Y** is below `floor_hint_y - _DEFAULT_BRANCH_FLOOR_TOL_CM` (450 cm). **`branch_join_pos`** (player world position at lift exit or resume) selects a **suffix** of the trimmed chain via `_suffix_upper_branch_from_join_pos`: nearest chain waypoint in **3D** among staircase + intermediates only; if within **`_JOIN_AT_SECTION_ANCHOR_MAX_CM`** (700 cm) of the **section anchor** (last chain prim), suffix is **anchor-only**. When the first kept branch prim ≠ staircase head, the **main ring** segment is omitted (entrance prepend unchanged). Wired from `route_composer` post-hop leg and `route_engine/compute.py` seat resume when `corridor_section` is set — same `plan_route` + section as non-shortcut `seat_nav` (see `shortcuts.mdc`).
 
-## navmesh_route_service.py via-point handling
+## `navmesh_route_service` via-point handling
 
 - **`RouteConfig.via_points`** — list of `(x, y, z)` tuples representing intermediate waypoints.
 - **`set_route_for_id(..., via_points=None)`** — `None` = inherit from existing route (preserves waypoints during auto-move recalc); `[]` = explicitly clear.

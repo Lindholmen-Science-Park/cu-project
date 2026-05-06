@@ -1,51 +1,30 @@
 """
 NavMesh route service — multi-route manager, cost areas, event dispatch.
 
-Manages multiple RouteInstance objects keyed by route_id.  Route calculation
+Manages multiple RouteInstance objects keyed by route_id. Route calculation
 and lifecycle logic lives in the ``route_engine`` package; baking utilities live in
 navmesh_bake_utils.py.
 """
 from __future__ import annotations
 
-from typing import Callable, Optional, Tuple, Dict, Sequence, Union, Any, List
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 
-from .route_engine import (
-    RouteConfig,
-    RouteInstance,
-    Vec3Ref,
-    _safe_prim_name,
-)
-from .route_measure_service import (
-    RouteMeasure,
-    compute_routes_to_exits as compute_routes_to_exits_impl,
-    DEFAULT_WALK_SPEED_M_PER_S,
-)
-from .navmesh_bake_utils import (
+from ..navmesh_bake_utils import (
     wait_for_navmesh_ready,
     change_agent_settings_and_rebake as _change_agent_settings_and_rebake,
     rebake_navmesh as _rebake_navmesh,
 )
+from ..route_engine import RouteConfig, RouteInstance, _safe_prim_name
+from ..route_measure_service import (
+    RouteMeasure,
+    compute_routes_to_exits as compute_routes_to_exits_impl,
+    DEFAULT_WALK_SPEED_M_PER_S,
+)
 from younite.messaging_core_extension.message_utils import dispatch_to_events2
 
-# Routes that get a turn-by-turn guide for the web UI.
-_NAV_GUIDE_ROUTE_IDS = frozenset({"seat_nav", "exit_nav", "poi_nav", "quiet_zone_nav"})
-
-# Routes that opt into shortcut routing (elevators, future bus stops,
-# tunnels, …) when ``_shortcuts_active`` is True. Player point-and-click
-# never uses shortcuts — a click on the floor must produce a direct
-# walk to that floor, not a detour through an elevator. Bird-eye and
-# default routes are excluded for the same reason: previews / non-
-# guided walks should not silently insert teleports.
-_SHORTCUT_ROUTE_IDS = frozenset({"seat_nav", "exit_nav", "poi_nav", "quiet_zone_nav"})
-_NAV_GUIDE_DESTINATION_KIND = {
-    "seat_nav": "seat",
-    "exit_nav": "exit",
-    "poi_nav": "poi",
-    "quiet_zone_nav": "quiet_zone",
-}
-
-# Default camera area traffic costs: light=1.0, medium=5, heavy=10+
-DEFAULT_CAMERA_AREA_COSTS = {"cctv1_navmesh_area": 1.0}
+from .constants import DEFAULT_CAMERA_AREA_COSTS, SHORTCUT_ROUTE_IDS
+from .refs import normalize_vec3_ref
+from .waypoint_dispatch import dispatch_navmesh_route_waypoints
 
 
 class NavMeshRouteService:
@@ -60,23 +39,9 @@ class NavMeshRouteService:
         self._sound_costs_active: bool = False
         self._player_costs_active: bool = False
         self._face_pending_routes: set = set()
-        # Dual-mode NavMesh cache (walking + wheelchair). Set by the extension at startup.
         self._mode_cache = None
-        # Shortcut routing toggle (dev-only for now). When True, guided
-        # routes in ``_SHORTCUT_ROUTE_IDS`` ask the composer to consider
-        # elevator / future shortcut hops in pathfinding. Off by default
-        # so production behaviour is unchanged until the user flips the
-        # dev toggle (Navigation submenu → "Use shortcuts").
         self._shortcuts_active: bool = False
-        # Dev-only "Prefer elevators" toggle. When True (and shortcuts
-        # are also active) the composer asks the shortcut router to
-        # return the cheapest **valid** hop regardless of direct walk
-        # length — vertical filters still gate validity. Used to test
-        # the production "Prefer elevators" UX before wiring the CU
-        # PreferencesGrids to this flag.
         self._prefer_shortcuts: bool = False
-        # FP ``player`` route: when set, decides if ``RouteComposer`` may
-        # use OSM / cross-island hybrid legs (bird-eye + dev overlay on).
         self._player_osm_bridge_policy: Optional[Callable[[], bool]] = None
 
     def set_player_osm_bridge_policy(
@@ -97,8 +62,6 @@ class NavMeshRouteService:
             return bool(self._player_osm_bridge_policy())
         except Exception:
             return False
-
-    # --------- Mode cache wiring ---------
 
     def set_mode_cache(self, mode_cache) -> None:
         """Attach the dual-mode NavMesh cache so all routes query the active mode's mesh."""
@@ -124,8 +87,6 @@ class NavMeshRouteService:
         except Exception:
             return None
 
-    # --------- Cost management ---------
-
     def set_route_measure_enabled(self, enabled: bool) -> None:
         """Toggle route measure calculation (for 'move to x' only; point-and-click never measured)."""
         self._route_measure_enabled = bool(enabled)
@@ -142,7 +103,7 @@ class NavMeshRouteService:
         for r in list(self._routes.values()):
             try:
                 rid = str(r._cfg.route_id)
-                want = self._shortcuts_active and rid in _SHORTCUT_ROUTE_IDS
+                want = self._shortcuts_active and rid in SHORTCUT_ROUTE_IDS
                 if r._cfg.use_shortcuts != want:
                     r._cfg.use_shortcuts = want
                     r.recalc_now()
@@ -168,7 +129,7 @@ class NavMeshRouteService:
         for r in list(self._routes.values()):
             try:
                 rid = str(r._cfg.route_id)
-                if rid not in _SHORTCUT_ROUTE_IDS:
+                if rid not in SHORTCUT_ROUTE_IDS:
                     continue
                 want = bool(self._prefer_shortcuts)
                 if r._cfg.prefer_shortcuts != want:
@@ -240,8 +201,6 @@ class NavMeshRouteService:
             except Exception:
                 pass
 
-    # --------- NavMesh baking (delegated) ---------
-
     async def ensure_navmesh_ready(self) -> bool:
         return await wait_for_navmesh_ready(log_prefix="NAVMESH_ROUTE")
 
@@ -259,8 +218,6 @@ class NavMeshRouteService:
             except Exception:
                 pass
 
-    # --------- Backward compatible single-route API (uses routeId="default") ---------
-
     def start_route_calculation(self, startpoint_path: str, endpoint_path: str,
                                path_prim: Optional[str] = None,
                                curve_width: Optional[float] = None,
@@ -276,18 +233,6 @@ class NavMeshRouteService:
             draw_path=False,
             recalc_now_if_active=True,
         )
-
-    @staticmethod
-    def _is_prim_path(ref: Any) -> bool:
-        return isinstance(ref, str)
-
-    @staticmethod
-    def _normalize_vec3_ref(ref: Any) -> Vec3Ref:
-        if isinstance(ref, str):
-            return ref
-        if isinstance(ref, (list, tuple)) and len(ref) >= 3:
-            return (float(ref[0]), float(ref[1]), float(ref[2]))
-        raise TypeError(f"Unsupported start/end reference type: {type(ref)}")
 
     def set_route(
         self,
@@ -313,8 +258,6 @@ class NavMeshRouteService:
             draw_path=draw_path,
             recalc_now_if_active=recalc_now_if_active,
         )
-
-    # --------- Multi-route API ---------
 
     def set_auto_move(self, route_id: str, active: bool) -> None:
         """Toggle the auto-move flag on a route instance."""
@@ -354,8 +297,8 @@ class NavMeshRouteService:
         """
         try:
             rid = str(route_id or "default")
-            new_start = self._normalize_vec3_ref(start_ref)
-            new_end = self._normalize_vec3_ref(end_ref)
+            new_start = normalize_vec3_ref(start_ref)
+            new_end = normalize_vec3_ref(end_ref)
 
             if face_direction:
                 self._face_pending_routes.add(rid)
@@ -398,8 +341,8 @@ class NavMeshRouteService:
                 get_navmesh_override=lambda _rid=rid: self._navmesh_override_for_route(_rid),
                 get_navmesh_mode=lambda: self._navmesh_mode_name(),
                 use_composer=bool(use_composer),
-                use_shortcuts=bool(self._shortcuts_active and rid in _SHORTCUT_ROUTE_IDS),
-                prefer_shortcuts=bool(self._prefer_shortcuts and rid in _SHORTCUT_ROUTE_IDS),
+                use_shortcuts=bool(self._shortcuts_active and rid in SHORTCUT_ROUTE_IDS),
+                prefer_shortcuts=bool(self._prefer_shortcuts and rid in SHORTCUT_ROUTE_IDS),
                 corridor_section=resolved_section,
             )
 
@@ -436,8 +379,6 @@ class NavMeshRouteService:
             print(f"[NAVMESH_ROUTE] set_route_for_id error: {e}")
             return False
 
-    # --------- Event dispatch ---------
-
     def _dispatch_waypoints(
         self,
         route_id: str,
@@ -446,114 +387,15 @@ class NavMeshRouteService:
         error: Optional[str],
         measure: Optional[RouteMeasure] = None,
     ) -> None:
-        """Publish waypoints to Events2 so other extensions can consume them; also emit measure for web UI."""
-        rid = str(route_id)
-        pts = points or []
-        route_inst = self._routes.get(rid)
-        if route_inst is not None:
-            if rid == "seat_nav" and success and len(pts) >= 2:
-                route_inst._seat_proximity_toast_sent = False
-            route_inst.clear_navigation_runtime()
-            if success and len(pts) >= 2 and rid in _NAV_GUIDE_ROUTE_IDS:
-                try:
-                    from .navigation_guide import build_navigation_guide
-
-                    dest = _NAV_GUIDE_DESTINATION_KIND.get(rid, "unknown")
-                    guide = build_navigation_guide(pts, dest)
-                    if guide:
-                        route_inst.set_navigation_runtime(guide)
-                except Exception:
-                    pass
-
-        payload: Dict[str, Any] = {
-            "routeId": route_id,
-            "success": bool(success),
-            "points": [[p[0], p[1], p[2]] for p in pts],
-        }
-        # Per-segment speed multipliers (preset routes only). Attached to
-        # the same event so auto_mover.on_route_waypoints picks them up
-        # atomically with the waypoints — avoids a window where it walks
-        # with stale speeds.
-        if (
-            success
-            and route_inst is not None
-            and route_inst._last_segment_speeds
-            and len(route_inst._last_segment_speeds) == max(0, len(pts) - 1)
-        ):
-            payload["segmentSpeeds"] = list(route_inst._last_segment_speeds)
-        # Per-segment path classes (parallel to segmentSpeeds). Used by
-        # auto_mover for path-class transition events / console logs.
-        if (
-            success
-            and route_inst is not None
-            and route_inst._last_segment_classes
-            and len(route_inst._last_segment_classes) == max(0, len(pts) - 1)
-        ):
-            payload["segmentClasses"] = list(route_inst._last_segment_classes)
-        bounds = route_inst.get_arrival_aabb_bounds() if (success and route_inst is not None) else None
-        if bounds:
-            mn, mx = bounds
-            payload["arrivalAabbMin"] = [mn[0], mn[1], mn[2]]
-            payload["arrivalAabbMax"] = [mx[0], mx[1], mx[2]]
-        if error:
-            payload["error"] = str(error)
-        if success and route_id in self._face_pending_routes:
-            self._face_pending_routes.discard(route_id)
-            payload["faceDirection"] = True
-        elif not success:
-            self._face_pending_routes.discard(route_id)
-        if measure is not None:
-            payload["distanceMetersBase"] = measure.distance_meters_base
-            payload["estimatedTimeSecondsBase"] = measure.estimated_time_seconds_base
-            if measure.distance_meters_actual is not None:
-                payload["distanceMetersActual"] = measure.distance_meters_actual
-            if measure.estimated_time_seconds_actual is not None:
-                payload["estimatedTimeSecondsActual"] = measure.estimated_time_seconds_actual
-        try:
-            dispatch_to_events2("navmeshRouteWaypoints", payload)
-        except Exception:
-            pass
-
-        if route_inst is not None and route_inst._nav_guide_public and success:
-            try:
-                guide_payload: Dict[str, Any] = {
-                    "routeId": route_id,
-                    "success": True,
-                    **route_inst._nav_guide_public,
-                }
-                dispatch_to_events2("navmeshRouteGuide", guide_payload)
-            except Exception:
-                pass
-
-        if measure is not None:
-            try:
-                measure_payload: Dict[str, Any] = {
-                    "routeId": route_id,
-                    "success": bool(success),
-                    "distanceMetersBase": measure.distance_meters_base,
-                    "estimatedTimeSecondsBase": measure.estimated_time_seconds_base,
-                }
-                if error:
-                    measure_payload["error"] = str(error)
-                if measure.distance_meters_actual is not None:
-                    measure_payload["distanceMetersActual"] = measure.distance_meters_actual
-                if measure.estimated_time_seconds_actual is not None:
-                    measure_payload["estimatedTimeSecondsActual"] = measure.estimated_time_seconds_actual
-                if measure.distance_meters_crowd_delta is not None:
-                    measure_payload["distanceMetersCrowdDelta"] = measure.distance_meters_crowd_delta
-                if measure.estimated_time_seconds_crowd_delta is not None:
-                    measure_payload["estimatedTimeSecondsCrowdDelta"] = measure.estimated_time_seconds_crowd_delta
-                if measure.distance_meters_sound_delta is not None:
-                    measure_payload["distanceMetersSoundDelta"] = measure.distance_meters_sound_delta
-                if measure.estimated_time_seconds_sound_delta is not None:
-                    measure_payload["estimatedTimeSecondsSoundDelta"] = measure.estimated_time_seconds_sound_delta
-                if route_inst is not None:
-                    measure_payload.update(route_inst.navigation_measure_extras())
-                dispatch_to_events2("navmeshRouteMeasure", measure_payload)
-            except Exception:
-                pass
-
-    # --------- Route stop / query ---------
+        dispatch_navmesh_route_waypoints(
+            routes=self._routes,
+            face_pending_routes=self._face_pending_routes,
+            route_id=route_id,
+            success=success,
+            points=points,
+            error=error,
+            measure=measure,
+        )
 
     def stop_route_calculation(self) -> None:
         """Backward compatible: stop default route."""

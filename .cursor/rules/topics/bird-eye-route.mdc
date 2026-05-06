@@ -132,7 +132,7 @@ The navmesh route extension's `services/kit_services/` folder is organized as:
 | File | Lines | Responsibility |
 |---|---|---|
 | `route_engine/` | (package) | `RouteConfig` (`types.py`), `RouteInstance` (mixins: `compute.py`, `player_route.py`, `arrival.py`, `instance_base.py`) — pathfinding, measurement, arrival |
-| `navmesh_route_service.py` | ~340 | `NavMeshRouteService` — multi-route manager, cost areas, event dispatch |
+| `navmesh_route_service/` | (package) | `service.py` — `NavMeshRouteService`; `constants.py` / `waypoint_dispatch.py` / `refs.py` — small helpers |
 | `navmesh_bake_utils.py` | ~160 | Standalone async baking functions: `wait_for_navmesh_ready`, `change_agent_settings_and_rebake`, `rebake_navmesh` |
 | `bird_eye_route_projector.py` | ~130 | Projection-only: receives computed 3D path, applies RDP, projects per-frame |
 | `navmesh_bake_orchestrator.py` | ~560 | Bake orchestrator, area providers |
@@ -261,7 +261,7 @@ Three buttons in the "Bird's Eye Routes" section (visible only when `currentCame
 | File | Role |
 |---|---|
 | `route_engine/` | RouteConfig + RouteInstance — shared route calculation engine (see package `__init__.py`) |
-| `navmesh_route_service.py` | Multi-route manager, cost areas, event dispatch |
+| `navmesh_route_service/` | `NavMeshRouteService` in `service.py` — multi-route manager, cost areas, event dispatch |
 | `navmesh_bake_utils.py` | Shared NavMesh baking utilities |
 | `bird_eye_route_projector.py` | RDP simplification, per-frame projection (no pathfinding) |
 | `navmesh_route_extension/extension.py` | Event handlers, start/end resolution, waypoint computation, bird-eye wiring |

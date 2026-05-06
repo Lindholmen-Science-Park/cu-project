@@ -14,7 +14,7 @@ Elevators (and future bus stops / tunnels / portals) plug into the existing rout
 ## Hard rules
 
 - **Dev-only at runtime.** Both toggles live in `features/dev/controls/submenus/NavigationSubmenu.tsx` ("Use shortcuts" + "Prefer elevators"). CU never sees them. Default states are OFF/OFF, so production users get the same NavMesh routing as before — never let shortcut behaviour leak into CU without an explicit design pass + WCAG review (elevator metaphor needs labelling, alternative routes for users who can't take an elevator IRL, etc.). The CU `PreferencesGrids.tsx` "Elevators" radio currently does **not** drive `shortcutsPreferToggle` — wiring that link is a future task explicitly held back so production stays on direct walking.
-- **Guided routes only.** Shortcuts are gated by `_SHORTCUT_ROUTE_IDS` in `navmesh_route_service.py` — currently `{seat_nav, exit_nav, poi_nav, quiet_zone_nav}`. The point-and-click `player` route never uses shortcuts, even with the toggle on; map clicks must remain literal walking.
+- **Guided routes only.** Shortcuts are gated by `SHORTCUT_ROUTE_IDS` in `navmesh_route_service/constants.py` — currently `{seat_nav, exit_nav, poi_nav, quiet_zone_nav}`. The point-and-click `player` route never uses shortcuts, even with the toggle on; map clicks must remain literal walking.
 - **One hop per trip.** `ShortcutRouter.find_best_plan()` returns single-hop plans only. Multi-hop chains (e.g. elevator + bus + elevator) are YAGNI for the stadium and would invalidate the post-teleport recompose model. Don't add multi-hop without rewriting the resume flow.
 - **No direct teleport calls from frontend.** The Kit-side `ShortcutTraversalService` is the *only* place that performs the elevator teleport. The frontend's role is the fade animation handshake (`shortcutTraversalBegin` → `shortcutTraversalProceed`) — never invoke `teleport_to_coordinates` from web for shortcut hops.
 - **`prefer_shortcuts` never bypasses validity.** Three layers of filtering decide whether a hop is even considered:
@@ -206,7 +206,7 @@ Files in play (all under `younite.navmesh_route_extension/services/kit_services/
 | `route_composer/types.py` | `SHORTCUT_SEGMENT_SPEED ≈ 0.01` so a stale shortcut segment doesn't let the player crawl through walls if the traversal service is missing — a defensive fallback, not the primary gate. |
 | `route_engine/types.py` + `route_engine/compute.py` | `RouteConfig.prefer_shortcuts` (defaulting to `False`); `_compute_path` passes `prefer_shortcuts=bool(self._cfg.prefer_shortcuts)` into each `compose*()` call. |
 | `shortcut_traversal_service.py` | Subscribes to `playerPathClassChange`, runs the fade/teleport/resume coroutine; resume keeps `corridor_section` so `route_engine/compute.py` can rebuild `plan_route` with `floor_hint_y` + `branch_join_pos` when `via_points` were cleared. |
-| `navmesh_route_service.py` | Holds the global toggles `_shortcuts_active` (`set_shortcuts_active` / `get_shortcuts_active`) and `_prefer_shortcuts` (`set_prefer_shortcuts` / `get_prefer_shortcuts`). `set_route_for_id` initialises both `cfg.use_shortcuts` and `cfg.prefer_shortcuts` from these globals; `set_prefer_shortcuts` updates active routes' `cfg.prefer_shortcuts` and triggers `recalc_now()` for any route already using shortcuts. |
+| `navmesh_route_service/service.py` | Holds the global toggles `_shortcuts_active` (`set_shortcuts_active` / `get_shortcuts_active`) and `_prefer_shortcuts` (`set_prefer_shortcuts` / `get_prefer_shortcuts`). `set_route_for_id` initialises both `cfg.use_shortcuts` and `cfg.prefer_shortcuts` from these globals; `set_prefer_shortcuts` updates active routes' `cfg.prefer_shortcuts` and triggers `recalc_now()` for any route already using shortcuts. |
 | `extension.py` | Wires the singletons and **two** event handlers: `shortcutsToggle → set_shortcuts_active` (broadcasts `shortcutsStatus`) and `shortcutsPreferToggle → set_prefer_shortcuts` (broadcasts `shortcutsPreferStatus`). |
 
 ### Frontend touch points
@@ -283,7 +283,7 @@ No code changes, no NavMesh rebake. Tested by toggling Use shortcuts ON and trig
 
 Both toggles live under the dev sidebar → **Navigation → Use shortcuts / Prefer elevators**. The "Prefer elevators" button is locked off whenever "Use shortcuts" is off — there is no valid state where prefer is ON but shortcuts are OFF.
 
-Behaviour matrix (for the four guided routes in `_SHORTCUT_ROUTE_IDS`):
+Behaviour matrix (for the four guided routes in `SHORTCUT_ROUTE_IDS`):
 
 | Use shortcuts | Prefer elevators | Wheelchair mode | Effect |
 |---|---|---|---|
@@ -344,7 +344,7 @@ When iterating past v1, read this section and confirm with the user which limita
   - `route_composer/types.py` — `SHORTCUT_SEGMENT_SPEED`
   - `route_engine/types.py` — `RouteConfig.use_shortcuts`, `RouteConfig.prefer_shortcuts`, `corridor_section`; `route_engine/compute.py` seat resume rebuilds `plan_route` with `floor_hint_y` / `branch_join_pos` when vias cleared
   - `waypoint_router.py` — `plan_route(..., floor_hint_y=, branch_join_pos=)`, branch suffix + optional ring skip
-  - `navmesh_route_service.py` — `_SHORTCUT_ROUTE_IDS`, `set_shortcuts_active`, `set_prefer_shortcuts`
+  - `navmesh_route_service/constants.py` — `SHORTCUT_ROUTE_IDS`; `service.py` — `set_shortcuts_active`, `set_prefer_shortcuts`
   - `extension.py` — subscriptions for `shortcutsToggle` + `shortcutsPreferToggle`; `register_outbound_events` includes `shortcutsStatus` + `shortcutsPreferStatus`
 - `web-viewer-sample-main/src/`
   - `features/dev/controls/submenus/NavigationSubmenu.tsx` — both dev toggle buttons
