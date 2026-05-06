@@ -3,7 +3,10 @@ NavMesh Shortest Path Visualization
 Creates floating glowing spheres showing the shortest path between two points using NavMesh.
 Supports dynamic camera area costs (traffic/crowdness) to affect path scoring.
 """
+import contextlib
+import functools
 import math
+import os
 import time
 import carb
 import omni.usd
@@ -21,9 +24,223 @@ SPHERE_SPACING = 200.0     # distance between consecutive spheres along the path
 SPHERE_Y_OFFSET = 30.0     # how far above the ground the spheres float (cm)
 SPHERE_COLOR = (0.15, 0.95, 0.1)          # bright green (diffuse)
 SPHERE_EMISSIVE_INTENSITY = 4.0           # multiplier for emissive glow
+# End-of-route flag (additive near path end; Kit-only, not bird-eye SVG).
+# Geometry from ``Assets/Flag/flag.usd`` is pre-baked into a module-level cache on
+# ``set_route_flag_data_root()`` and authored as native ``UsdGeomMesh`` prims on the
+# session layer per route — no USD reference, no async compose, no streaming sync gap.
+ROUTE_END_FLAG_PRIM = "route_end_flag"
+ROUTE_FLAG_FALLBACK_MAT = "route_flag_fallback_mat"
+# Last-resort placeholder if the asset file failed to load entirely (geometry cache empty).
+ROUTE_END_FLAG_PLACEHOLDER_PRIM = "route_end_flag_placeholder"
+# Legacy prim names — still removed so old sessions do not leave stale beacons behind.
+ROUTE_END_FLAG_BAKED_PRIM_LEGACY = "route_end_flag_baked"
+ROUTE_END_BEACON_PRIM = "route_end_beacon"
+# ``flag.usd`` defaultPrim is ``World`` (Y-up, metersPerUnit 0.01 = cm).
+_FLAG_ASSET_PRIM = "/World"
+# Target visual height in stage units (cm). Scale = TARGET / native bbox Y from the asset.
+FLAG_ROUTE_END_TARGET_HEIGHT_CM = 100.0
+# Y-up asset; no Blender Z-up tilt.
+FLAG_ROUTE_END_ROT_X_DEG = 0.0
+# Distance along the route polyline from the true destination toward the start (stage units = cm).
+FLAG_ROUTE_END_OFFSET_CM = 50.0
+# Extra lift above waypoint height (path + SPHERE_Y_OFFSET).
+FLAG_ROUTE_END_EXTRA_Y_CM = 50.0
 # --------------------------
 
 Vec3Ref = Union[str, Sequence[float], Gf.Vec3d, Gf.Vec3f]
+
+# Set by ``extension.py`` from the same ``_find_data_dir()`` used for POI JSON (single source of truth).
+_ROUTE_FLAG_DATA_ROOT: Optional[str] = None
+
+
+# Cached geometry from ``flag.usd`` — populated once on ``set_route_flag_data_root()``.
+# Each entry holds local-frame (asset-space) mesh attributes already flattened through the
+# asset's internal Xform hierarchy, so authoring meshes under the destination Xform applies
+# the destination translate / rotate / uniform scale on top in one step.
+class _FlagMeshGeom:
+    __slots__ = ("name", "points", "face_vertex_counts", "face_vertex_indices")
+
+    def __init__(self, name, points, face_vertex_counts, face_vertex_indices):
+        self.name = name
+        self.points = points
+        self.face_vertex_counts = face_vertex_counts
+        self.face_vertex_indices = face_vertex_indices
+
+
+_ROUTE_FLAG_GEOMETRY: List[_FlagMeshGeom] = []
+_ROUTE_FLAG_NATIVE_HEIGHT_CM: float = 0.0
+
+
+def _load_route_flag_geometry(asset_path: str) -> Tuple[List[_FlagMeshGeom], float]:
+    """Open the flag asset as a side stage and flatten every Mesh into asset-local space.
+
+    Each mesh's points are pre-multiplied by its local-to-world transform inside the asset
+    so the destination side only needs a single Xform with translate/rotate/uniform scale.
+    Returns ``(meshes, native_height_cm)`` — empty list + 0.0 on failure.
+    """
+    meshes: List[_FlagMeshGeom] = []
+    native_h = 0.0
+    try:
+        st = Usd.Stage.Open(asset_path)
+        if not st:
+            return [], 0.0
+
+        root = st.GetDefaultPrim()
+        if not root or not root.IsValid():
+            root = st.GetPrimAtPath(_FLAG_ASSET_PRIM)
+        if not root or not root.IsValid():
+            return [], 0.0
+
+        try:
+            img = UsdGeom.Imageable(root)
+            if img:
+                bbox = img.ComputeWorldBound(Usd.TimeCode.Default(), UsdGeom.Tokens.default_)
+                rng = bbox.ComputeAlignedRange()
+                native_h = float(rng.GetMax()[1] - rng.GetMin()[1])
+        except Exception:
+            native_h = 0.0
+
+        tc = Usd.TimeCode.Default()
+        idx = 0
+        for prim in Usd.PrimRange(root):
+            if not prim.IsA(UsdGeom.Mesh):
+                continue
+            geom = UsdGeom.Mesh(prim)
+            pts_attr = geom.GetPointsAttr()
+            fvc_attr = geom.GetFaceVertexCountsAttr()
+            fvi_attr = geom.GetFaceVertexIndicesAttr()
+            if not pts_attr or not fvc_attr or not fvi_attr:
+                continue
+            pts = pts_attr.Get(tc)
+            fvc = fvc_attr.Get(tc)
+            fvi = fvi_attr.Get(tc)
+            if not pts or not fvc or not fvi:
+                continue
+
+            mat = UsdGeom.Xformable(prim).ComputeLocalToWorldTransform(tc)
+            transformed: List[Gf.Vec3f] = []
+            for p in pts:
+                wp = mat.Transform(Gf.Vec3d(float(p[0]), float(p[1]), float(p[2])))
+                transformed.append(Gf.Vec3f(float(wp[0]), float(wp[1]), float(wp[2])))
+
+            meshes.append(_FlagMeshGeom(
+                name=f"mesh_{idx:02d}",
+                points=Vt.Vec3fArray(transformed),
+                face_vertex_counts=Vt.IntArray(list(fvc)),
+                face_vertex_indices=Vt.IntArray(list(fvi)),
+            ))
+            idx += 1
+    except Exception as e:
+        carb.log_warn(f"[navmesh_route] route_end_flag: failed to read {asset_path}: {e}")
+        return [], 0.0
+
+    if native_h <= 1e-6:
+        native_h = 600.0
+    return meshes, native_h
+
+
+def set_route_flag_data_root(data_dir: Optional[str]) -> None:
+    """Wire ``source/data`` so ``Assets/Flag/flag.usd`` resolves in packaged Kit layouts.
+
+    Also pre-bakes the asset's mesh geometry into a module-level cache so route end flag
+    authoring is single-shot (no USD reference + no async compose follow-up).
+    """
+    global _ROUTE_FLAG_DATA_ROOT, _ROUTE_FLAG_GEOMETRY, _ROUTE_FLAG_NATIVE_HEIGHT_CM
+    _ROUTE_FLAG_DATA_ROOT = (data_dir or "").strip() or None
+    try:
+        _resolve_route_flag_asset_path_fallback.cache_clear()
+    except Exception:
+        pass
+    _ROUTE_FLAG_GEOMETRY = []
+    _ROUTE_FLAG_NATIVE_HEIGHT_CM = 0.0
+
+    p = _resolve_route_flag_asset_path()
+    if not p:
+        print("[navmesh_route] Route end flag asset NOT FOUND under source/data/Assets/Flag/flag.usd (or .usdc)")
+        return
+
+    meshes, native_h = _load_route_flag_geometry(p)
+    _ROUTE_FLAG_GEOMETRY = meshes
+    _ROUTE_FLAG_NATIVE_HEIGHT_CM = native_h
+    if meshes:
+        print(
+            f"[navmesh_route] Route end flag asset: {p} "
+            f"({len(meshes)} mesh(es), native height {native_h:.1f} cm)"
+        )
+    else:
+        print(f"[navmesh_route] Route end flag asset {p} contains no meshes — using placeholder sphere fallback")
+
+
+def _usd_asset_path_fs(p: str) -> str:
+    """USD asset paths avoid backslashes on Windows."""
+    return os.path.normpath(p).replace("\\", "/")
+
+
+_ROUTE_FLAG_FILENAMES = ("flag.usd", "flag.usdc")
+
+
+def _resolve_route_flag_asset_path() -> Optional[str]:
+    """Absolute filesystem path to ``Assets/Flag/flag.usd`` (or legacy ``flag.usdc``)."""
+    dr = _ROUTE_FLAG_DATA_ROOT
+    if dr:
+        base = os.path.normpath(os.path.join(dr, "Assets", "Flag"))
+        for fn in _ROUTE_FLAG_FILENAMES:
+            p = os.path.join(base, fn)
+            if os.path.isfile(p):
+                return _usd_asset_path_fs(p)
+    return _resolve_route_flag_asset_path_fallback()
+
+
+def _find_flag_asset_under_probe(probe) -> Optional[str]:
+    """Return first existing flag.usd / flag.usdc under typical ``.../data`` layouts."""
+    from pathlib import Path
+
+    rel_names = [Path("Assets") / "Flag" / fn for fn in _ROUTE_FLAG_FILENAMES]
+    for rel in rel_names:
+        if probe.name.lower() == "source" and (probe / "data" / rel).is_file():
+            return _usd_asset_path_fs(str((probe / "data" / rel).resolve()))
+        if probe.name.lower() == "kit-app-template-main" and (probe / "source" / "data" / rel).is_file():
+            return _usd_asset_path_fs(str((probe / "source" / "data" / rel).resolve()))
+        for sub in ("data",):
+            c = probe / sub
+            p = c / rel
+            if c.is_dir() and p.is_file():
+                return _usd_asset_path_fs(str(p.resolve()))
+        c2 = probe / "source" / "data"
+        p2 = c2 / rel
+        if c2.is_dir() and p2.is_file():
+            return _usd_asset_path_fs(str(p2.resolve()))
+    return None
+
+
+@functools.lru_cache(maxsize=1)
+def _resolve_route_flag_asset_path_fallback() -> Optional[str]:
+    from pathlib import Path
+
+    probe = Path(__file__).resolve().parent
+    for _ in range(12):
+        hit = _find_flag_asset_under_probe(probe)
+        if hit:
+            return hit
+        if probe.parent == probe:
+            break
+        probe = probe.parent
+
+    here = Path(__file__).resolve().parent
+    for fn in _ROUTE_FLAG_FILENAMES:
+        rel = Path("Assets") / "Flag" / fn
+        cwd_candidate = Path(os.getcwd()) / "source" / "data" / rel
+        if cwd_candidate.is_file():
+            return _usd_asset_path_fs(str(cwd_candidate.resolve()))
+
+    for fn in _ROUTE_FLAG_FILENAMES:
+        rel = Path("Assets") / "Flag" / fn
+        dev_guess = (here / ".." / ".." / ".." / ".." / ".." / "data" / rel).resolve()
+        if dev_guess.is_file():
+            return _usd_asset_path_fs(str(dev_guess))
+
+    return None
+
 
 # --------- PATH SMOOTHING ---------
 PATH_SMOOTH_ALPHA = 0.5       # blend factor toward neighbour midpoint (0 = none, 1 = full)
@@ -32,9 +249,9 @@ PATH_SMOOTH_MIN_POINTS = 4    # skip smoothing for very short paths
 # ----------------------------------
 
 # --------- NAVMESH-VALIDATED PATH STRAIGHTENING ---------
-STRAIGHTEN_LENGTH_RATIO = 1.10  # NavMesh sub-path may be at most 10% longer than straight-line
-                                 # distance.  Drift in open corridors adds ~1-3%; obstacles add
-                                 # 20%+.  A 10% threshold cleanly separates the two.
+# NavMesh sub-path may be at most this factor longer than straight-line XZ distance. Drift in open
+# corridors adds ~1–3%; obstacles add 20%+. A 10% threshold cleanly separates the two.
+STRAIGHTEN_LENGTH_RATIO = 1.10
 # Wall-time cap for phase-1 validation only (no waypoint cap). Bad pockets near gaps can make
 # many _is_segment_clear → query_shortest_path calls; abort and keep raw NavMesh polyline.
 STRAIGHTEN_TIME_BUDGET_SEC = 0.15
@@ -317,8 +534,29 @@ def _resample_path(points: List[Gf.Vec3f], spacing: float) -> List[Gf.Vec3f]:
     return result
 
 
+def _ensure_route_path_hierarchy(stage, group_path: str) -> None:
+    """Ensure ancestor Xforms exist (e.g. ``/World/NavmeshRoutes`` for per-route ``path_prim``).
+
+    ``seat_nav`` draws under ``/World/NavmeshRoutes/seat_nav`` — that subtree is not in the
+    base scene; without parents, reference authoring on ``route_end_flag`` can fail silently
+    while waypoint spheres still succeed on a partially-created group.
+    """
+    if not group_path or not str(group_path).startswith("/"):
+        return
+    segments = [s for s in str(group_path).strip("/").split("/") if s]
+    if len(segments) < 2:
+        return
+    acc = ""
+    for seg in segments[:-1]:
+        acc = f"{acc}/{seg}" if acc else f"/{seg}"
+        pr = stage.GetPrimAtPath(acc)
+        if not pr or not pr.IsValid():
+            stage.DefinePrim(acc, "Xform")
+
+
 def _ensure_path_group(stage, group_path: str):
     """Create the parent Xform if it doesn't exist yet (no teardown)."""
+    _ensure_route_path_hierarchy(stage, group_path)
     prim = stage.GetPrimAtPath(group_path)
     if prim and prim.IsValid():
         if not UsdGeom.Xform(prim):
@@ -357,6 +595,249 @@ def _ensure_glow_material(stage, mat_path: str) -> UsdShade.Material:
 
     mat.CreateSurfaceOutput().ConnectToSource(shader.ConnectableAPI(), "surface")
     return mat
+
+
+def _route_flag_yaw_deg_toward(ax: float, az: float, bx: float, bz: float) -> float:
+    """Yaw about +Y so local +Z faces from (ax,az) toward (bx,bz) on the XZ plane."""
+    dx = bx - ax
+    dz = bz - az
+    if dx * dx + dz * dz < 1e-8:
+        return 0.0
+    return math.degrees(math.atan2(dx, dz))
+
+
+def _world_pos_before_path_end(points: List[Gf.Vec3f], offset_cm: float) -> Optional[Gf.Vec3f]:
+    """Walk backward along the polyline by ``offset_cm`` from the last point (3D segment lengths)."""
+    if not points:
+        return None
+    if len(points) < 2:
+        return Gf.Vec3f(points[0])
+    if offset_cm <= 0.0:
+        return Gf.Vec3f(points[-1])
+
+    remaining = float(offset_cm)
+    cur_idx = len(points) - 1
+    while cur_idx > 0:
+        a = points[cur_idx - 1]
+        b = points[cur_idx]
+        vx = float(b[0] - a[0])
+        vy = float(b[1] - a[1])
+        vz = float(b[2] - a[2])
+        seg_len = math.sqrt(vx * vx + vy * vy + vz * vz)
+        if seg_len < 1e-8:
+            cur_idx -= 1
+            continue
+        if remaining <= seg_len:
+            nx = float(b[0]) - (vx / seg_len) * remaining
+            ny = float(b[1]) - (vy / seg_len) * remaining
+            nz = float(b[2]) - (vz / seg_len) * remaining
+            return Gf.Vec3f(nx, ny, nz)
+        remaining -= seg_len
+        cur_idx -= 1
+
+    return Gf.Vec3f(float(points[0][0]), float(points[0][1]), float(points[0][2]))
+
+
+def _remove_route_flag_placeholder(stage, group_path: str) -> None:
+    pth = f"{group_path}/{ROUTE_END_FLAG_PLACEHOLDER_PRIM}"
+    prim = stage.GetPrimAtPath(pth)
+    if prim and prim.IsValid():
+        stage.RemovePrim(pth)
+
+
+def _remove_route_end_beacon(stage, group_path: str) -> None:
+    """Remove legacy sphere beacon from older builds (replaced by scaled ``flag.usd`` reference)."""
+    pth = f"{group_path}/{ROUTE_END_BEACON_PRIM}"
+    prim = stage.GetPrimAtPath(pth)
+    if prim and prim.IsValid():
+        stage.RemovePrim(pth)
+
+
+def _remove_route_end_flag(stage, group_path: str) -> None:
+    _remove_route_flag_placeholder(stage, group_path)
+    _remove_route_flag_baked(stage, group_path)
+    _remove_route_end_beacon(stage, group_path)
+    flag_path = f"{group_path}/{ROUTE_END_FLAG_PRIM}"
+    prim = stage.GetPrimAtPath(flag_path)
+    if prim and prim.IsValid():
+        stage.RemovePrim(flag_path)
+
+
+def _ensure_route_flag_fallback_material(stage, mat_path: str) -> UsdShade.Material:
+    """Bright green emissive ``UsdPreviewSurface`` bound to every cached flag mesh.
+
+    Authored on the destination stage rather than referencing the asset's own materials so
+    the flag renders identically across all assets and never depends on the MDL plugin chain
+    being available in the streaming kit (cf. ``streaming-profiles.mdc``).
+    """
+    prim = stage.GetPrimAtPath(mat_path)
+    if prim and prim.IsValid():
+        mat = UsdShade.Material(prim)
+        if mat:
+            return mat
+
+    mat = UsdShade.Material.Define(stage, mat_path)
+    shader_path = f"{mat_path}/Shader"
+    shader = UsdShade.Shader.Define(stage, shader_path)
+    shader.CreateIdAttr("UsdPreviewSurface")
+    color = Gf.Vec3f(SPHERE_COLOR[0], SPHERE_COLOR[1], SPHERE_COLOR[2])
+    # Brighter than waypoint GlowMaterial — thin Blender planes must pop next to geometry.
+    em = Gf.Vec3f(color[0] * SPHERE_EMISSIVE_INTENSITY * 0.85,
+                  color[1] * SPHERE_EMISSIVE_INTENSITY * 0.85,
+                  color[2] * SPHERE_EMISSIVE_INTENSITY * 0.85)
+    shader.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).Set(color)
+    shader.CreateInput("emissiveColor", Sdf.ValueTypeNames.Color3f).Set(em)
+    shader.CreateInput("roughness", Sdf.ValueTypeNames.Float).Set(0.55)
+    shader.CreateInput("metallic", Sdf.ValueTypeNames.Float).Set(0.0)
+    mat.CreateSurfaceOutput().ConnectToSource(shader.ConnectableAPI(), "surface")
+    return mat
+
+
+def _remove_route_flag_baked(stage, group_path: str) -> None:
+    """Remove legacy ``route_end_flag_baked`` subtree authored by older builds (pre-cache flag pipeline)."""
+    pth = f"{group_path}/{ROUTE_END_FLAG_BAKED_PRIM_LEGACY}"
+    prim = stage.GetPrimAtPath(pth)
+    if prim and prim.IsValid():
+        stage.RemovePrim(pth)
+
+
+def _ensure_route_flag_placeholder_sphere(
+    stage,
+    group_path: str,
+    glow_mat_path: str,
+    center: Tuple[float, float, float],
+) -> None:
+    """Last-resort fallback if the geometry cache failed to load (asset missing / no meshes)."""
+    _remove_route_flag_placeholder(stage, group_path)
+    path = f"{group_path}/{ROUTE_END_FLAG_PLACEHOLDER_PRIM}"
+    prim = stage.DefinePrim(path, "Sphere")
+    UsdGeom.Sphere(prim).CreateRadiusAttr().Set(max(float(SPHERE_RADIUS) * 3.5, 28.0))
+    xf = UsdGeom.Xformable(prim)
+    xf.ClearXformOpOrder()
+    xf.AddTranslateOp().Set(Gf.Vec3d(center[0], center[1], center[2]))
+    mat = _ensure_glow_material(stage, glow_mat_path)
+    UsdShade.MaterialBindingAPI.Apply(prim).Bind(mat)
+
+
+def _author_route_flag_from_cache(
+    stage,
+    flag_path: str,
+    mat_path: str,
+    tx: float,
+    ty: float,
+    tz: float,
+    yaw_deg: float,
+    uniform_scale: float,
+) -> int:
+    """Author the flag Xform + child Meshes from the cached geometry on the session layer.
+
+    Authoring on the session layer matches the ``osm_route_overlay`` pattern and avoids any
+    USD reference compose / Fabric sync gap with the WebRTC/RTX streaming pipeline. Returns
+    the number of mesh prims authored (0 on failure).
+    """
+    if not _ROUTE_FLAG_GEOMETRY:
+        return 0
+
+    session = stage.GetSessionLayer()
+    ctx = Usd.EditContext(stage, session) if session else contextlib.nullcontext()
+    mat = _ensure_route_flag_fallback_material(stage, mat_path)
+
+    authored = 0
+    try:
+        with ctx:
+            prim = stage.GetPrimAtPath(flag_path)
+            if prim and prim.IsValid():
+                stage.RemovePrim(flag_path)
+            prim = stage.DefinePrim(flag_path, "Xform")
+
+            xform = UsdGeom.Xformable(prim)
+            xform.ClearXformOpOrder()
+            xform.AddTranslateOp().Set(Gf.Vec3d(tx, ty, tz))
+            xform.AddRotateXYZOp().Set(
+                Gf.Vec3f(float(FLAG_ROUTE_END_ROT_X_DEG), float(yaw_deg), 0.0)
+            )
+            xform.AddScaleOp().Set(Gf.Vec3f(uniform_scale, uniform_scale, uniform_scale))
+
+            for geom in _ROUTE_FLAG_GEOMETRY:
+                dst = f"{flag_path}/{geom.name}"
+                mprim = stage.DefinePrim(dst, "Mesh")
+                mesh = UsdGeom.Mesh(mprim)
+                mesh.CreatePointsAttr(geom.points)
+                mesh.CreateFaceVertexCountsAttr(geom.face_vertex_counts)
+                mesh.CreateFaceVertexIndicesAttr(geom.face_vertex_indices)
+                try:
+                    mesh.CreateSubdivisionSchemeAttr().Set(UsdGeom.Tokens.none)
+                except Exception:
+                    pass
+                try:
+                    mesh.CreateDoubleSidedAttr(True)
+                except Exception:
+                    pass
+                UsdShade.MaterialBindingAPI.Apply(mprim).Bind(mat)
+                authored += 1
+    except Exception as e:
+        carb.log_warn(f"[NAVMESH_ROUTE] route_end_flag author failed: {e}")
+        return 0
+
+    return authored
+
+
+def _update_route_end_flag(
+    stage,
+    group_path: str,
+    path_polyline: List[Gf.Vec3f],
+    y_offset: float,
+) -> bool:
+    """Place a flag marker ``FLAG_ROUTE_END_OFFSET_CM`` before the polyline endpoint.
+
+    Single-frame, single-shot: writes a fresh Xform with native ``UsdGeomMesh`` children on
+    the session layer using the geometry cached at startup (no USD reference, no async
+    follow-up, no streaming sync gap). Falls back to a green placeholder sphere only when
+    the geometry cache is empty (asset file missing or had no meshes).
+    """
+    flag_path = f"{group_path}/{ROUTE_END_FLAG_PRIM}"
+    if len(path_polyline) < 2:
+        _remove_route_end_flag(stage, group_path)
+        return True
+
+    anchor = _world_pos_before_path_end(path_polyline, FLAG_ROUTE_END_OFFSET_CM)
+    if anchor is None:
+        _remove_route_end_flag(stage, group_path)
+        return True
+
+    dest = path_polyline[-1]
+    yaw = _route_flag_yaw_deg_toward(
+        float(anchor[0]),
+        float(anchor[2]),
+        float(dest[0]),
+        float(dest[2]),
+    )
+    tx = float(anchor[0])
+    ty = float(anchor[1]) + y_offset + float(FLAG_ROUTE_END_EXTRA_Y_CM)
+    tz = float(anchor[2])
+
+    mat_path = f"{group_path}/{ROUTE_FLAG_FALLBACK_MAT}"
+    glow_mat_path = f"{group_path}/GlowMaterial"
+
+    _remove_route_flag_baked(stage, group_path)
+    _remove_route_end_beacon(stage, group_path)
+
+    if _ROUTE_FLAG_GEOMETRY and _ROUTE_FLAG_NATIVE_HEIGHT_CM > 1e-6:
+        uniform = float(FLAG_ROUTE_END_TARGET_HEIGHT_CM) / float(_ROUTE_FLAG_NATIVE_HEIGHT_CM)
+        authored = _author_route_flag_from_cache(
+            stage, flag_path, mat_path, tx, ty, tz, yaw, uniform
+        )
+        if authored > 0:
+            _remove_route_flag_placeholder(stage, group_path)
+            return True
+        carb.log_warn("[NAVMESH_ROUTE] route_end_flag: cache author returned 0 — falling back to placeholder")
+
+    # Geometry cache empty (asset missing) or authoring failed — keep something visible.
+    prim = stage.GetPrimAtPath(flag_path)
+    if prim and prim.IsValid():
+        stage.RemovePrim(flag_path)
+    _ensure_route_flag_placeholder_sphere(stage, group_path, glow_mat_path, (tx, ty, tz))
+    return True
 
 
 def _place_spheres(
@@ -438,7 +919,7 @@ def remove_path_curve(path_prim: str = PATH_PRIM) -> bool:
         stage = ctx.get_stage()
         if stage is None:
             return False
-        
+
         prim = stage.GetPrimAtPath(path_prim)
         if prim and prim.IsValid():
             stage.RemovePrim(path_prim)
@@ -757,7 +1238,8 @@ def draw_path_curve(points_gf: list[Gf.Vec3f], path_prim: str = PATH_PRIM, curve
 
         resampled = _resample_path(points_gf, SPHERE_SPACING)
         _ensure_path_group(stage, path_prim)
-        _place_spheres(stage, path_prim, resampled)
+        _update_route_end_flag(stage, path_prim, points_gf, SPHERE_Y_OFFSET)
+        _place_spheres(stage, path_prim, list(resampled))
         return True, None
     except Exception as e:
         return False, f"Failed to create path spheres: {e}"

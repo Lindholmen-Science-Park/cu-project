@@ -1035,6 +1035,12 @@ class NavMeshRouteExtension(omni.ext.IExt):
                 print(f"[navmesh_route] WARNING: Could not find POI data directory "
                       f"(__file__={__file__}, cwd={os.getcwd()})")
 
+            try:
+                from .scripts.navmesh_shortest_path import set_route_flag_data_root
+                set_route_flag_data_root(_DATA_DIR)
+            except Exception as _e:
+                print(f"[navmesh_route] route flag data root wiring failed: {_e}")
+
             def _load_poi_data(filename):
                 """Load source/data/<filename> -> {xform_id: {full entry dict}}."""
                 if not _DATA_DIR:

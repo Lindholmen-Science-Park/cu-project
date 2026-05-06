@@ -16,6 +16,7 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 - **Dual-mode NavMesh** (walking + wheelchair cached handles, instant mode switch, `navmesh_override` threading, orchestrator fan-out) → `navmesh-dual-mode.mdc`
 - **NavMesh dev overlays** (`younite.navmesh_dev_overlays_extension`, dev stream only: full active mesh USD overlay + walking/wheelchair stair diff; Dev Tools toggles, `navmeshDebug*` / `accessibilityDiff*` events, world-state keys, `navmesh_route_bridge`, `navmeshDualBakeComplete`) → `navmesh-dev-overlays.mdc`
 - **NavMesh path refinement** (XZ straightening, Laplacian smoothing, threaded pipeline, ground snap) → `navmesh-path-refinement.mdc`
+- **Route end flag** (cosmetic flag marker placed 50 cm before the polyline endpoint on every drawn FP sphere-trail route, asset-agnostic single-shot session-layer authoring, replaceable asset under `data/Assets/Flag/`, fallback green sphere when cache empty) → `route-end-flag.mdc`
 - **RouteComposer** (unified A→B planner across NavMesh islands + OSM, ComposedRoute with polyline + per-segment speeds, used by directions panel and bird-eye preview) → `route-composer.mdc`
 - **Waypoint routing** (corridor `nav_waypoint_*` graph, ring + branches, `plan_route()`, `plan_route_to_position` for POIs, via-points, `_best_ring_index` wall-ratio heuristic) → `waypoint-routing.mdc`
 - **Turn-by-turn navigation** (polyline guide, RDP simplification, turn detection, seat pill) → `navigation-turn-by-turn.mdc`
