@@ -84,6 +84,15 @@ for (const [path, url] of Object.entries(markerImgLocal)) {
   const filename = path.split('/').pop();
   if (filename) markerImages[filename] = url;
 }
+/* CU Figma exports (SVG) — use in interactions.json as "icon": "Pin_scandinavium.svg" etc. */
+const markerImgFigma = import.meta.glob('../../../cu/figma-export-icons/*.svg', {
+  eager: true,
+  import: 'default',
+}) as Record<string, string>;
+for (const [path, url] of Object.entries(markerImgFigma)) {
+  const filename = path.split('/').pop();
+  if (filename) markerImages[filename] = url;
+}
 
 type CardData = {
   key: string;

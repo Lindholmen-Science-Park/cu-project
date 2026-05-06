@@ -5,6 +5,7 @@ from pxr import UsdGeom, Gf
 
 from ..core_services.world_conventions import (
     PLAYER_CHARACTER_PATH,
+    WORLD_ROOT_PATH,
     find_spawn_point_prim,
 )
 
@@ -64,6 +65,26 @@ class TeleportService:
             return None, None
 
     def _read_spawn_point_transform(self, spawn_point_prim):
+        """Pose to apply to the player.
+
+        * **Direct child of ``/World``** (bird-eye, foyer, FP spawns, etc.):
+          read **authored local ops verbatim** — this preserves the exact
+          ``rotateXYZ`` / ``rotateYXZ`` triple the spawn was authored with
+          (matrix→Euler decomposition does not round-trip these reliably,
+          which previously broke ``PlayerSpawnPoint_02``).
+        * **Nested under another Xform** (e.g. NPC meet point parented under
+          ``/World/Red``): read the **composed world** transform via
+          ``UsdGeom.XformCache`` so the spawn follows the avatar's
+          rotation/translation through USD compose, with no per-frame work.
+        """
+        try:
+            parent_path = str(spawn_point_prim.GetParent().GetPath())
+        except Exception:
+            parent_path = ""
+
+        if parent_path != WORLD_ROOT_PATH:
+            return self._read_spawn_point_transform_world(spawn_point_prim)
+
         spawn_transform = UsdGeom.Xformable(spawn_point_prim)
         spawn_translate = Gf.Vec3d(0, 0, 0)
         spawn_rotate = Gf.Vec3d(0, 0, 0)
@@ -96,6 +117,36 @@ class TeleportService:
                     pass
 
         return spawn_translate, spawn_rotate, spawn_rotate_type
+
+    def _read_spawn_point_transform_world(self, spawn_point_prim):
+        """Composed world translate + **body yaw only** for nested spawn prims.
+
+        Used only when the spawn is parented somewhere other than ``/World`` (e.g.
+        an NPC meet point under ``/World/Red``). The player rig is upright and
+        only needs Y-axis body rotation — pitch/roll come from the camera + input
+        controller. We compute yaw directly from the spawn's **world forward
+        vector** (transform of local ``+Z``), which is robust to the avatar's
+        ``xformOp:orient`` quat (full XYZ-Euler decomposition can pick a triple
+        that isn't pure-Y, leaving the body in the wrong orientation).
+        """
+        import math
+
+        from pxr import Usd, UsdGeom
+
+        cache = UsdGeom.XformCache(Usd.TimeCode.Default())
+        m = cache.GetLocalToWorldTransform(spawn_point_prim)
+        wt = m.ExtractTranslation()
+        spawn_translate = Gf.Vec3d(float(wt[0]), float(wt[1]), float(wt[2]))
+
+        fwd = m.TransformDir(Gf.Vec3d(0.0, 0.0, 1.0))
+        fx, fz = float(fwd[0]), float(fwd[2])
+        if (fx * fx + fz * fz) < 1e-12:
+            yaw_deg = 0.0
+        else:
+            # Kit convention: yaw 0° looks down +Z, +X is 90° (atan2(x, z)).
+            yaw_deg = math.degrees(math.atan2(fx, fz))
+        spawn_rotate = Gf.Vec3d(0.0, yaw_deg, 0.0)
+        return spawn_translate, spawn_rotate, "rotateXYZ"
 
     def _apply_transform_to_player(self, player_path, player_prim, spawn_translate, spawn_rotate, spawn_rotate_type):
         import omni.usd as _omni_usd

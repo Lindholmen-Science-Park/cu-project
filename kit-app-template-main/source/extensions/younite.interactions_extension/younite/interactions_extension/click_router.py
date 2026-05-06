@@ -46,7 +46,6 @@ class ClickRouter:
         rotation_service,
         get_player_pos: Callable[[], Optional[tuple]],
         get_click_points_by_path: Callable[[], dict],
-        trigger_config_reload: Callable[[], None],
     ):
         self._actions = action_handler
         self._approach = approach_service
@@ -54,7 +53,6 @@ class ClickRouter:
         self._rotation = rotation_service
         self._get_player_pos = get_player_pos
         self._get_click_points_by_path = get_click_points_by_path
-        self._trigger_config_reload = trigger_config_reload
 
     # ------------------------------------------------------------------
     # Pick-response handler
@@ -69,12 +67,6 @@ class ClickRouter:
         try:
             if self._approach:
                 self._approach.cancel()
-        except Exception:
-            pass
-
-        # Give the loader a chance to pick up fresh config before we resolve.
-        try:
-            self._trigger_config_reload()
         except Exception:
             pass
 

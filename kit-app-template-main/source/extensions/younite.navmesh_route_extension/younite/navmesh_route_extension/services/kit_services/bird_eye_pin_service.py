@@ -49,6 +49,7 @@ _SPAWN_POINT_LABELS: Dict[str, str] = {
     "PlayerSpawnPoint_Foyer": "Foyer",
     "PlayerSpawnPoint_Arena": "Arena",
     "PlayerSpawnPoint_Start": "Start",
+    "PlayerSpawnPoint_Red": "Red",
 }
 
 _SPAWN_PREFIX = "PlayerSpawnPoint_"
@@ -288,10 +289,15 @@ class BirdEyePinService:
             return []
 
     def _iter_named_spawn_points(self) -> List[Tuple[str, Tuple[float, float, float]]]:
-        """Scan ``/World`` for ``PlayerSpawnPoint_*`` prims with friendly names."""
+        """Scan the ``/World`` subtree for ``PlayerSpawnPoint_*`` prims (with friendly names).
+
+        Walks descendants (not just direct children) so NPC meet points authored
+        as session-layer children of an avatar (e.g. ``/World/Red/PlayerSpawnPoint_Red``)
+        still register as bird-eye pin magnets.
+        """
         try:
             import omni.usd
-            from pxr import UsdGeom
+            from pxr import Usd, UsdGeom
 
             stage = omni.usd.get_context().get_stage()
             if not stage:
@@ -301,8 +307,12 @@ class BirdEyePinService:
                 return []
 
             out: List[Tuple[str, Tuple[float, float, float]]] = []
-            for child in world.GetChildren():
-                name = child.GetName()
+            for prim in Usd.PrimRange(world):
+                if not (prim and prim.IsValid()):
+                    continue
+                if not prim.IsA(UsdGeom.Xform):
+                    continue
+                name = prim.GetName()
                 if not name.startswith(_SPAWN_PREFIX):
                     continue
                 # Skip numbered spawns ("PlayerSpawnPoint_01", "_02") — those
@@ -310,7 +320,7 @@ class BirdEyePinService:
                 suffix = name[len(_SPAWN_PREFIX):]
                 if suffix.isdigit():
                     continue
-                xformable = UsdGeom.Xformable(child)
+                xformable = UsdGeom.Xformable(prim)
                 if not xformable:
                     continue
                 try:
