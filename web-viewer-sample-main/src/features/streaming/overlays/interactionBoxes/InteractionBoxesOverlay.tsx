@@ -569,7 +569,7 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
                 id: it.id,
                 title: localTitle,
                 spawnPoint: String(ui.spawnPoint || ''),
-                primPath: String(it.path || ''),
+                primPath: String(ui.routingPrimPath || it.path || ''),
                 isAccessible: ui.is_accessible === true || ui.is_accessible === 'true',
               }
             : undefined;

@@ -351,6 +351,7 @@
             "markerVariant": "pinOnly",
             "icon": "Pin_scandinavium.svg",
             "spawnPoint": "PlayerSpawnPoint_Red",
+            "routingPrimPath": "/World/Red/PlayerSpawnPoint_Red",
             "is_accessible": true
           }
         }
