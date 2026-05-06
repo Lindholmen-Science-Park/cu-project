@@ -8,16 +8,17 @@ Responsibilities:
   ``iconGroup`` fan-out across matching Xforms under ``/World``.
 * For ``iconGroup`` entries and NPCs with ``npcConfig.avatarAsset``, attach the
   payload + Collider via a session-layer override so avatar sublayers stay
-  minimal (bare Xforms only).
+  minimal (bare Xforms only). NPCs also get a ``PlayerSpawnPoint_*`` Xform
+  ~``npcSpawnMeters`` in front of the avatar for teleport / bird-eye magnets.
 * Parse the unified interaction-point format into a :class:`LoadedConfig`.
 
 The loader is deliberately side-effect-free with respect to the rest of the
 extension — it never touches the spatial / marker / projection services. The
 :class:`InteractionsExtension` consumes :class:`LoadedConfig` and applies it.
 
-Intentional USD side-effects: :meth:`_attach_payload_and_collider` authors
-session-layer overrides for ``iconGroup`` templates and NPC ``avatarAsset``
-entries (no persistence).
+Intentional USD side-effects: :meth:`_attach_payload_and_collider` and
+:meth:`_create_or_update_npc_spawn_point` author session-layer overrides for
+``iconGroup`` templates and NPC ``avatarAsset`` entries (no persistence).
 """
 from __future__ import annotations
 
@@ -28,8 +29,15 @@ from . import usd_helpers
 
 BoundsType = Tuple[Tuple[float, float, float], Tuple[float, float, float]]
 
-# Kit-only npcConfig keys (paths / collider tuning) — stripped from web payloads.
-_NPC_KIT_ONLY_KEYS = frozenset({"avatarAsset", "collider"})
+# Kit-only npcConfig keys (paths / collider / spawn tuning) — stripped from web payloads.
+_NPC_KIT_ONLY_KEYS = frozenset({
+    "avatarAsset",
+    "collider",
+    "npcSpawnMeters",
+    "spawnPointPrimName",
+    "skipNpcSpawn",
+    "npcSpawnForwardLocalZ",
+})
 
 
 # ---------------------------------------------------------------------------
@@ -177,6 +185,10 @@ class ConfigLoader:
 
             mtime = int(os.path.getmtime(path))
             same_file = int(self._cfg_mtime or 0) == mtime
+            # ``force`` only bypasses the 1-second throttle above; the same-file
+            # guard still applies so click_router-triggered force reloads stay free.
+            # Callers that need a re-attach pass (e.g. scene.loaded retry) must
+            # call ``reset()`` first to clear ``_cfg_mtime`` / ``_last_scene_key``.
             if same_file and scene_key == str(self._last_scene_key or "") and not theme_changed:
                 return None
             self._cfg_mtime = mtime
@@ -780,6 +792,103 @@ class ConfigLoader:
             collider_scale=(sx, sy, sz),
             purpose_label="npc",
         )
+        self._create_or_update_npc_spawn_point(prim_path, npc_cfg)
+
+    def _create_or_update_npc_spawn_point(self, avatar_prim_path: str, npc_cfg: dict) -> None:
+        """Session-layer ``<avatar>/PlayerSpawnPoint_<name>`` — child of the NPC.
+
+        Authored as a **child** of the avatar prim with **local** translate
+        ``(0, 0, ±distance_in_stage_units)`` and no rotate. USD compose then keeps
+        the spawn glued to the avatar — when ``RotationService`` rewrites the
+        avatar's ``xformOp:orient`` (e.g. on click → face player), the spawn's
+        composed world pose follows automatically. ``TeleportService`` reads the
+        composed world pose for nested spawns, so the player lands in front of
+        the NPC regardless of orientation.
+
+        ``npcSpawnForwardLocalZ`` (``1`` default = local **+Z**, RPM-style;
+        ``-1`` for **−Z** / camera-style rigs). Default ``npcSpawnMeters`` 1.0 m.
+        Removes any legacy flat ``/World/PlayerSpawnPoint_<name>`` from the
+        session layer so old runs don't leave stale siblings around.
+        """
+        if npc_cfg.get("skipNpcSpawn"):
+            return
+        try:
+            import re
+
+            import omni.usd
+            from pxr import Gf, Sdf, Usd, UsdGeom
+
+            stage = omni.usd.get_context().get_stage()
+            if not stage:
+                return
+            avatar_prim = stage.GetPrimAtPath(avatar_prim_path)
+            if not avatar_prim or not avatar_prim.IsValid():
+                return
+
+            name_hint = str(npc_cfg.get("spawnPointPrimName") or "").strip()
+            if name_hint:
+                spawn_leaf = name_hint.split("/")[-1].strip()
+                if not spawn_leaf.startswith("PlayerSpawnPoint_"):
+                    spawn_leaf = f"PlayerSpawnPoint_{spawn_leaf}"
+            else:
+                raw = str(npc_cfg.get("avatarName") or "NPC").strip()
+                suffix = re.sub(r"[^A-Za-z0-9_]+", "_", raw).strip("_") or "NPC"
+                spawn_leaf = f"PlayerSpawnPoint_{suffix}"
+
+            mpu = float(usd_helpers.get_stage_meters_per_unit(stage) or 0.01)
+            if mpu <= 0.0:
+                mpu = 0.01
+            dist_m = float(npc_cfg.get("npcSpawnMeters", 1.0) or 1.0)
+            step = dist_m / mpu
+
+            z_sign = float(npc_cfg.get("npcSpawnForwardLocalZ", 1.0) or 1.0)
+            if z_sign not in (-1.0, 1.0):
+                z_sign = 1.0
+
+            session_layer = stage.GetSessionLayer()
+
+            # Drop legacy flat /World sibling if a previous version of this code authored one.
+            legacy_path = f"/World/{spawn_leaf}"
+            try:
+                legacy_spec = session_layer.GetPrimAtPath(Sdf.Path(legacy_path))
+                if legacy_spec is not None:
+                    session_layer.RemovePrim(legacy_spec)
+            except Exception:
+                pass
+
+            parent_path = str(avatar_prim_path).rstrip("/")
+            nested_path = f"{parent_path}/{spawn_leaf}"
+
+            # ``CreatePrimInLayer`` defaults to ``SpecifierOver``; an *over* with no
+            # underlying ``def`` does not materialize on the composed stage. The spawn
+            # must be ``def Xform`` so ``find_spawn_point_prim`` can resolve it.
+            parent_spec = Sdf.CreatePrimInLayer(session_layer, Sdf.Path(parent_path))
+            if parent_spec is None:
+                return
+            spawn_spec = session_layer.GetPrimAtPath(Sdf.Path(nested_path))
+            if spawn_spec is None:
+                spawn_spec = Sdf.PrimSpec(parent_spec, spawn_leaf, Sdf.SpecifierDef, "Xform")
+            else:
+                spawn_spec.specifier = Sdf.SpecifierDef
+                if not spawn_spec.typeName:
+                    spawn_spec.typeName = "Xform"
+
+            with Usd.EditContext(stage, session_layer):
+                sp = stage.GetPrimAtPath(nested_path)
+                if not sp or not sp.IsValid():
+                    return
+                xf = UsdGeom.Xformable(sp)
+                xf.ClearXformOpOrder()
+                xf.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble).Set(
+                    Gf.Vec3d(0.0, 0.0, z_sign * step)
+                )
+                # No local rotate: the player rig's default forward is **−Z**, so
+                # if the spawn just inherits the avatar's orientation (spawn local
+                # +Z aligned with avatar's +Z), the player at the spawn faces
+                # ``-spawn_fwd = -avatar_fwd`` — i.e. *back at the avatar*. Adding
+                # a 180° here would double-flip and make the player face away.
+        except Exception as ex:
+            print(f"[interactions] npc spawn point failed for {avatar_prim_path}: {ex}")
 
     def _attach_payload_and_collider(
         self,

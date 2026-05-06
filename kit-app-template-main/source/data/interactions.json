@@ -333,6 +333,27 @@
           }
         }
       ]
+    },
+    {
+      "id": "map_marker_red",
+      "label": "Red",
+      "interactionType": "area",
+      "category": "mapMarker",
+      "scene": ["main_scene", "main_scene_light"],
+      "position": { "type": "xform", "primPath": "/World/Red/PlayerSpawnPoint_Red", "positionOffset": [0, 300, 0] },
+      "trigger": { "type": "proximity", "activation": "always" },
+      "behaviors": [
+        {
+          "type": "projectable",
+          "ui": {
+            "title": "Red",
+            "style": "mapMarker",
+            "icon": "Pin_scandinavium.svg",
+            "spawnPoint": "PlayerSpawnPoint_Red",
+            "is_accessible": true
+          }
+        }
+      ]
     }
   ]
 }

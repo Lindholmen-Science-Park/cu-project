@@ -158,7 +158,6 @@ class InteractionsExtension(omni.ext.IExt):
             rotation_service=self._rotation,
             get_player_pos=self._get_player_world_pos,
             get_click_points_by_path=lambda: self._click_points_by_path,
-            trigger_config_reload=self._force_reload_config,
         )
 
         # ---- Interaction state (populated by ConfigLoader) ----
@@ -369,6 +368,10 @@ class InteractionsExtension(omni.ext.IExt):
             _observe("navmeshRouteWaypoints", self._on_waypoints, order=10)
             _observe("devMediaRegistryRequest", self._on_dev_media_registry_request)
             _observe("devLocaleJsonWrite", self._on_dev_locale_json_write)
+            # Re-parse interactions.json after composition so NPC session-layer attaches
+            # (payload + child PlayerSpawnPoint_*) succeed even when the first parse
+            # ran before /World/<Avatar> was present.
+            _observe("scene.loaded", self._on_scene_loaded_retry_config)
         except Exception as e:
             print(f"[interactions] subscribe failed: {e}")
 
@@ -394,6 +397,21 @@ class InteractionsExtension(omni.ext.IExt):
         """Normalize a carb event payload into a plain Python dict."""
         from younite.messaging_core_extension.message_utils import normalize_event_payload
         return normalize_event_payload(getattr(evt, "payload", None) or {})
+
+    def _on_scene_loaded_retry_config(self, _evt=None) -> None:
+        """One-shot re-parse after stage composition so NPC session attaches happen.
+
+        ``ConfigLoader.reset()`` clears the mtime/scene-key cache so the next
+        ``maybe_reload`` actually re-parses — without this, the same-file guard
+        would skip the call. Click-time ``_force_reload_config`` keeps its cheap
+        throttle-bypass-only semantics so per-click reloads don't stall the frame.
+        """
+        try:
+            if self._config_loader is not None:
+                self._config_loader.reset()
+            self._force_reload_config()
+        except Exception:
+            pass
 
     def _on_pick_response(self, evt) -> None:
         """Viewport pick result — delegate to the click router."""

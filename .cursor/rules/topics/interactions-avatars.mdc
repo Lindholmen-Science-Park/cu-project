@@ -50,6 +50,30 @@ When a clickable with `interactionType: "npc"` is clicked, the prim smoothly rot
 
 The prim **must** have an `xformOp:orient` attribute for rotation to work.
 
+## Avatar-attached NPC spawn point
+
+When `npcConfig.avatarAsset` is set, Kit authors a `PlayerSpawnPoint_<Name>` Xform on the **session layer** as a **child of the avatar prim** (e.g. `/World/Red/PlayerSpawnPoint_Red`). This makes the spawn part of the avatar's transform subtree, so when `RotationService` rewrites the avatar's `xformOp:orient` (face-player on click), USD composition automatically updates the spawn's world pose — no per-frame bookkeeping needed.
+
+**Local transform (child of avatar)**:
+- Translate: `(0, 0, z_sign * step)` where `step = npcSpawnMeters / metersPerUnit`. Default `npcSpawnMeters = 1.0`; override per-NPC via `npcConfig.npcSpawnMeters`.
+- **No local rotate.** The player rig's default forward is **−Z**, so inheriting the avatar's orientation makes the player at the spawn face `-spawn_fwd = -avatar_fwd` — i.e. *back at the avatar*. Authoring a 180° here would double-flip and make the player face away.
+- `npcSpawnForwardLocalZ` (default `1`, RPM-style local **+Z** body forward; use `-1` for camera-style rigs facing **−Z**) controls only the **sign of the translate**, not rotation.
+
+**Authoring details** (`config_loader._create_or_update_npc_spawn_point`):
+- Created as `Sdf.SpecifierDef` with `typeName = "Xform"` — an *over* with no underlying def would not materialize on the composed stage and `find_spawn_point_prim` would fail to resolve it.
+- Any legacy flat `/World/PlayerSpawnPoint_<Name>` from earlier code paths is removed from the session layer to avoid stale siblings.
+- `skipNpcSpawn: true` opts an NPC out entirely; `spawnPointPrimName` overrides the leaf name.
+
+**Teleport read path** (`teleport_service._read_spawn_point_transform`) splits by parent:
+- **Spawns directly under `/World`** (e.g. `PlayerSpawnPoint_02` for bird-eye, `PlayerSpawnPoint_Foyer`): use the existing **local-op read** that preserves authored `rotateXYZ` / `rotateYXZ` triples exactly. This avoids Euler-decomposition ambiguity for hand-tuned overview cameras.
+- **Nested spawns** (any spawn whose parent is not `/World`, including all NPC spawns): use `_read_spawn_point_transform_world`, which calls `UsdGeom.XformCache.GetLocalToWorldTransform(spawn)`, then extracts world position from the matrix and **yaw only** via `math.atan2(fx, fz)` on `m.TransformDir(Gf.Vec3d(0,0,1))`. Yaw-only is intentional — the player body should never inherit pitch/roll from the avatar's quaternion.
+
+**Bird-eye pin discovery** (`bird_eye_pin_service._iter_named_spawn_points`) uses `Usd.PrimRange(world)` rather than `world.GetChildren()` so nested spawns under avatar prims are found alongside flat `/World/PlayerSpawnPoint_*` ones.
+
+**Composition timing — `scene.loaded` retry**: NPC spawn authoring requires the avatar prim to exist on the composed stage. The interactions extension subscribes to `scene.loaded` and runs a one-shot `_on_scene_loaded_retry_config` that calls `config_loader.reset()` + `_force_reload_config()` — re-parsing `interactions.json` after composition guarantees `/World/Red` etc. are present when `_create_or_update_npc_spawn_point` runs. This is the only path that bypasses the loader's "same file/scene" guard.
+
+**Runtime invariant — `interactions.json` is never reloaded mid-session.** The per-tick `ConfigLoader.maybe_reload(...)` mtime check is effectively a no-op after the first parse, and the click router does **not** trigger a reload on pick — that path was removed because forcing a re-parse on every click caused multi-second freezes (full session-layer re-author of all NPC spawns + payloads). If you ever need a hot-reload dev tool, gate it explicitly behind a debug command, not behind user input.
+
 ## Skeletal mesh gotchas
 
 Avatar prims (e.g. Ready Player Me models) use skeletal/skinned meshes:
@@ -128,11 +152,10 @@ Fully data-driven — no code changes needed:
 
 1. **Avatar asset**: place `.usda` model in `source/data/Assets/Avatars/` (path referenced from data root).
 2. **Avatar layer** (`avatars_layer.usda`): define **only** an Xform prim at the desired location (translate / orient / scale). Do **not** author `prepend payload` or `Collider` here — the interactions extension attaches both on the **session layer** when `interactions.json` loads (same mechanism as `iconGroup` + `iconAsset`).
-3. **interactions.json**: add a single entry with `npcConfig` that includes **`avatarAsset`**: a path relative to `source/data/` (e.g. `Assets/Avatars/Red.usda`). Optional **`collider`**: `{ "translate": [x,y,z], "scale": [x,y,z] }` in **stage units**; if omitted, humanoid defaults match the former authored Red box (`translate` `[0, 90, 0]`, `scale` `[30, 90, 20]`). Kit-only keys `avatarAsset` / `collider` are **not** sent to the web (`avatarChat.open`, `npcNearestUpdate`).
+3. **interactions.json**: add a single entry with `npcConfig` that includes **`avatarAsset`**: a path relative to `source/data/` (e.g. `Assets/Avatars/Red.usda`). Optional **`collider`**: `{ "translate": [x,y,z], "scale": [x,y,z] }` in **stage units**; if omitted, humanoid defaults match the former authored Red box (`translate` `[0, 90, 0]`, `scale` `[30, 90, 20]`). Kit-only keys (`avatarAsset`, `collider`, `npcSpawnMeters`, `spawnPointPrimName`, `skipNpcSpawn`, `npcSpawnForwardLocalZ`) are **not** sent to the web (`avatarChat.open`, `npcNearestUpdate`).
 4. **Portrait image**: place in `source/data/Assets/Avatars/` — frontend discovers it automatically via glob
-5. **Chat background** (optional): place SVG/PNG in `src/features/streaming/overlays/avatarChat/backgrounds/`
-
-Legacy: NPCs **without** `avatarAsset` still rely on payload + Collider authored under the Xform in USD (not recommended for new work).
+5. **NPC spawn (teleport / bird-eye magnet)** — see § Avatar-attached NPC spawn point below. Map markers / `teleportToSpawnpoint` can target the spawn either by its **prim name** (`PlayerSpawnPoint_Red`) or its **full prim path** (`/World/Red/PlayerSpawnPoint_Red`).
+6. **Chat background** (optional): place SVG/PNG in `src/features/streaming/overlays/avatarChat/backgrounds/`
 
 ### Example interactions.json entry for an NPC
 
