@@ -64,6 +64,7 @@ Historical bug: a direct `street level → dev → space → globe pin → bird_
 
 Key fields:
 - `"style": "mapMarker"` — selects the mapMarker renderer in `InteractionBoxesOverlay.tsx`
+- `"markerVariant": "pinOnly"` (optional) — render **only** the pin graphic (no white bubble, no label). Use for avatar-style markers where the Figma pin SVG is the full affordance; keep `"title"` for `aria-label` / sheet context.
 - `"icon"` — filename of the marker image in `source/data/map_markers/`
 - `"spawnPoint"` — spawn point prim name passed to `teleportToSpawnpoint` on click; Kit calls `switch_camera_view("firstPerson", spawn_point=...)` which teleports and switches to first-person mode in one call
 - No `radiusMeters` / `radius` in trigger — skips range gating, marker is always visible when in camera view

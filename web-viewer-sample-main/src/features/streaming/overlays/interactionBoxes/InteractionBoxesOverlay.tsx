@@ -325,6 +325,7 @@ function MapMarkerPin({
   const iconSrc = markerImages[c.ui?.icon] || '';
   const payload = c.mapMarkerPayload;
   const ui = c.ui as Record<string, any> | undefined;
+  const pinOnly = ui?.markerVariant === 'pinOnly';
   const findSeat = ui?.markerVariant === 'findSeat';
   const sheetSelected =
     findSeat && payload && selectedMapMarkerId != null && selectedMapMarkerId === payload.id;
@@ -336,7 +337,7 @@ function MapMarkerPin({
     selectedMapMarkerId !== payload.id;
   return (
     <SmoothedOverlayAnchor
-      className={`ibox-map-marker${findSeat ? ' ibox-map-marker--find-seat' : ''}${
+      className={`ibox-map-marker${pinOnly ? ' ibox-map-marker--pin-only' : ''}${findSeat ? ' ibox-map-marker--find-seat' : ''}${
         sheetSelected ? ' ibox-map-marker--find-seat-selected' : ''
       }${peerFaded ? ' ibox-map-marker--find-seat-peer' : ''}`}
       targetX={c.x}
@@ -355,13 +356,21 @@ function MapMarkerPin({
         onActivate(c);
       }}
     >
-      {/*
-        Adjacent label already announces the marker name, so the icon is
-        decorative (alt=""). This avoids duplicate "<title> <title>"
-        announcements in screen readers (WCAG 1.1.1).
-      */}
-      {iconSrc ? <img className="ibox-map-marker-icon" src={iconSrc} alt="" /> : null}
-      <span className="ibox-map-marker-label">{c.title}</span>
+      {pinOnly ? (
+        iconSrc ? (
+          <img className="ibox-map-marker-pin-only-icon" src={iconSrc} alt="" draggable={false} />
+        ) : null
+      ) : (
+        <>
+          {/*
+            Adjacent label already announces the marker name, so the icon is
+            decorative (alt=""). This avoids duplicate "<title> <title>"
+            announcements in screen readers (WCAG 1.1.1).
+          */}
+          {iconSrc ? <img className="ibox-map-marker-icon" src={iconSrc} alt="" /> : null}
+          <span className="ibox-map-marker-label">{c.title}</span>
+        </>
+      )}
     </SmoothedOverlayAnchor>
   );
 }
