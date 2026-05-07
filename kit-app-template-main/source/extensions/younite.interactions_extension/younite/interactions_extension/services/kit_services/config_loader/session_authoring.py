@@ -1,0 +1,191 @@
+"""Session-layer USD authoring: payloads, colliders, NPC spawn Xforms."""
+from __future__ import annotations
+
+from typing import Optional, Tuple
+
+from .... import usd_helpers
+
+
+def attach_payload_and_collider(
+    prim_path: str,
+    asset_rel_path: str,
+    *,
+    data_root,
+    collider_translate: Tuple[float, float, float],
+    collider_scale: Tuple[float, float, float],
+    purpose_label: str = "iconGroup",
+) -> None:
+    """Attach a payload reference + invisible Collider child via session-layer override."""
+    try:
+        import omni.usd
+        from pxr import Sdf, Usd, UsdGeom, UsdPhysics, Gf
+
+        stage = omni.usd.get_context().get_stage()
+        if stage is None:
+            return
+        prim = stage.GetPrimAtPath(prim_path)
+        if not prim or not prim.IsValid():
+            return
+
+        if not data_root:
+            return
+        abs_asset = (data_root / asset_rel_path).resolve()
+        asset_str = str(abs_asset).replace("\\", "/")
+
+        session_layer = stage.GetSessionLayer()
+
+        parent_spec = Sdf.CreatePrimInLayer(session_layer, Sdf.Path(prim_path))
+        if parent_spec is None:
+            print(
+                f"[interactions] {purpose_label}: cannot create primSpec on session layer for {prim_path}"
+            )
+            return
+
+        existing_assets = {str(item.assetPath) for item in
+                           list(parent_spec.payloadList.prependedItems) +
+                           list(parent_spec.payloadList.appendedItems)}
+        if asset_str not in existing_assets:
+            parent_spec.payloadList.prependedItems.append(Sdf.Payload(asset_str))
+
+        collider_path = Sdf.Path(prim_path).AppendChild("Collider")
+        collider_existing = stage.GetPrimAtPath(collider_path)
+        if collider_existing and collider_existing.IsValid():
+            return
+        if session_layer.GetPrimAtPath(collider_path) is not None:
+            return
+        Sdf.PrimSpec(parent_spec, "Collider", Sdf.SpecifierDef, "Cube")
+
+        with Usd.EditContext(stage, session_layer):
+            cube_prim = stage.GetPrimAtPath(collider_path)
+            if cube_prim and cube_prim.IsValid():
+                cube = UsdGeom.Cube(cube_prim)
+                cube.AddTranslateOp().Set(
+                    Gf.Vec3d(collider_translate[0], collider_translate[1], collider_translate[2])
+                )
+                cube.AddScaleOp().Set(
+                    Gf.Vec3f(collider_scale[0], collider_scale[1], collider_scale[2])
+                )
+                cube.CreateVisibilityAttr().Set(UsdGeom.Tokens.invisible)
+                try:
+                    collision = UsdPhysics.CollisionAPI.Apply(cube_prim)
+                    collision.CreateCollisionEnabledAttr().Set(True)
+                except Exception:
+                    pass
+                try:
+                    from pxr import PhysxSchema
+                    PhysxSchema.PhysxCollisionAPI.Apply(cube_prim)
+                except Exception:
+                    pass
+    except Exception as ex:
+        print(f"[interactions] {purpose_label}: attach_payload_and_collider failed for {prim_path}: {ex}")
+
+
+def attach_icon_payload(prim_path: str, asset_rel_path: str, *, data_root) -> None:
+    """Icon defaults: collider centered ~waist height for the speaker mesh."""
+    attach_payload_and_collider(
+        prim_path,
+        asset_rel_path,
+        data_root=data_root,
+        collider_translate=(0.0, 30.0, 0.0),
+        collider_scale=(20.0, 30.0, 20.0),
+    )
+
+
+def attach_npc_payload(prim_path: str, npc_cfg: dict, *, data_root) -> None:
+    """Session-layer character payload + invisible Collider (humanoid defaults)."""
+    asset_rel = str(npc_cfg.get("avatarAsset") or "").strip()
+    if not asset_rel:
+        return
+    tx, ty, tz = 0.0, 90.0, 0.0
+    sx, sy, sz = 30.0, 90.0, 20.0
+    cc = npc_cfg.get("collider")
+    if isinstance(cc, dict):
+        tr = cc.get("translate")
+        if isinstance(tr, (list, tuple)) and len(tr) >= 3:
+            tx, ty, tz = float(tr[0]), float(tr[1]), float(tr[2])
+        sc = cc.get("scale")
+        if isinstance(sc, (list, tuple)) and len(sc) >= 3:
+            sx, sy, sz = float(sc[0]), float(sc[1]), float(sc[2])
+    attach_payload_and_collider(
+        prim_path,
+        asset_rel,
+        data_root=data_root,
+        collider_translate=(tx, ty, tz),
+        collider_scale=(sx, sy, sz),
+        purpose_label="npc",
+    )
+    create_or_update_npc_spawn_point(prim_path, npc_cfg)
+
+
+def create_or_update_npc_spawn_point(avatar_prim_path: str, npc_cfg: dict) -> None:
+    """Session-layer ``<avatar>/PlayerSpawnPoint_*`` — child of the NPC."""
+    if npc_cfg.get("skipNpcSpawn"):
+        return
+    try:
+        import re
+
+        import omni.usd
+        from pxr import Gf, Sdf, Usd, UsdGeom
+
+        stage = omni.usd.get_context().get_stage()
+        if not stage:
+            return
+        avatar_prim = stage.GetPrimAtPath(avatar_prim_path)
+        if not avatar_prim or not avatar_prim.IsValid():
+            return
+
+        name_hint = str(npc_cfg.get("spawnPointPrimName") or "").strip()
+        if name_hint:
+            spawn_leaf = name_hint.split("/")[-1].strip()
+            if not spawn_leaf.startswith("PlayerSpawnPoint_"):
+                spawn_leaf = f"PlayerSpawnPoint_{spawn_leaf}"
+        else:
+            raw = str(npc_cfg.get("avatarName") or "NPC").strip()
+            suffix = re.sub(r"[^A-Za-z0-9_]+", "_", raw).strip("_") or "NPC"
+            spawn_leaf = f"PlayerSpawnPoint_{suffix}"
+
+        mpu = float(usd_helpers.get_stage_meters_per_unit(stage) or 0.01)
+        if mpu <= 0.0:
+            mpu = 0.01
+        dist_m = float(npc_cfg.get("npcSpawnMeters", 1.0) or 1.0)
+        step = dist_m / mpu
+
+        z_sign = float(npc_cfg.get("npcSpawnForwardLocalZ", 1.0) or 1.0)
+        if z_sign not in (-1.0, 1.0):
+            z_sign = 1.0
+
+        session_layer = stage.GetSessionLayer()
+
+        legacy_path = f"/World/{spawn_leaf}"
+        try:
+            legacy_spec = session_layer.GetPrimAtPath(Sdf.Path(legacy_path))
+            if legacy_spec is not None:
+                session_layer.RemovePrim(legacy_spec)
+        except Exception:
+            pass
+
+        parent_path = str(avatar_prim_path).rstrip("/")
+        nested_path = f"{parent_path}/{spawn_leaf}"
+
+        parent_spec = Sdf.CreatePrimInLayer(session_layer, Sdf.Path(parent_path))
+        if parent_spec is None:
+            return
+        spawn_spec = session_layer.GetPrimAtPath(Sdf.Path(nested_path))
+        if spawn_spec is None:
+            spawn_spec = Sdf.PrimSpec(parent_spec, spawn_leaf, Sdf.SpecifierDef, "Xform")
+        else:
+            spawn_spec.specifier = Sdf.SpecifierDef
+            if not spawn_spec.typeName:
+                spawn_spec.typeName = "Xform"
+
+        with Usd.EditContext(stage, session_layer):
+            sp = stage.GetPrimAtPath(nested_path)
+            if not sp or not sp.IsValid():
+                return
+            xf = UsdGeom.Xformable(sp)
+            xf.ClearXformOpOrder()
+            xf.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble).Set(
+                Gf.Vec3d(0.0, 0.0, z_sign * step)
+            )
+    except Exception as ex:
+        print(f"[interactions] npc spawn point failed for {avatar_prim_path}: {ex}")

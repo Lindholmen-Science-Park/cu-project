@@ -54,7 +54,7 @@ The user's mental model splits clicks and walking cleanly:
 - **Play is for motion** — the auto-advance FAB is the only way to walk *along* a route (to the next junction or dead-end).
 - **NavMesh always wins** when terrain has NavMesh underneath. The route is "the only walkable surface" only where NavMesh is absent (bridges, elevated walkways, plazas outside the bake, areas where PhysX doesn't resolve to a real prim — i.e. "world" hits).
 
-When `osmRouteOverlayVisible === true`, the web sets `intent: "osmRouteOverlayMarker"` on every pick request (`AppStream.tsx`), and `younite.interactions_extension/click_router.py` routes **every** hit (including ones with empty `pickPrimPath` — "world" background hits) through `younite.osm_route_overlay.click`. The orchestrator's normal `younite.navigation.requestPoint` is **not** fired at the click router; the OSM overlay service is the sole decision point and re-emits the nav request itself for the NavMesh fall-through case.
+When `osmRouteOverlayVisible === true`, the web sets `intent: "osmRouteOverlayMarker"` on every pick request (`AppStream.tsx`), and `younite.interactions_extension/services/kit_services/click_router.py` routes **every** hit (including ones with empty `pickPrimPath` — "world" background hits) through `younite.osm_route_overlay.click`. The orchestrator's normal `younite.navigation.requestPoint` is **not** fired at the click router; the OSM overlay service is the sole decision point and re-emits the nav request itself for the NavMesh fall-through case.
 
 `_on_osm_route_overlay_click` resolution (full decision table in the handler docstring):
 
@@ -198,7 +198,7 @@ Direct dispatch sidesteps all three by feeding the auto-mover the exact polyline
 - `parse_edge.py`, `polyline_math.py`, `player_pose.py` — small helpers
 - `younite.navmesh_route_extension/extension.py` — constructs `OsmRouteOverlayService(mode_cache, navmesh_route_service)`, starts/stops with the extension
 - `younite.navmesh_route_extension/config/extension.toml` — adds `younite.osm_navigation_extension` dependency for `OsmGraphService`
-- `younite.interactions_extension/click_router.py` — routes overlay-mesh hits to `younite.osm_route_overlay.click` and suppresses the orchestrator emit
+- `younite.interactions_extension/services/kit_services/click_router.py` — routes overlay-mesh hits to `younite.osm_route_overlay.click` and suppresses the orchestrator emit
 - `younite.messaging_core_extension/events_contracts.py` — `OSM_ROUTE_OVERLAY_SET` / `OSM_ROUTE_OVERLAY_STATUS` aliases (the `osmRouteOverlayAttached` Kit→web event goes via `register_outbound_events` at runtime — no contracts entry needed)
 
 **Frontend**:

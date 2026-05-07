@@ -60,7 +60,7 @@ The `_on_routes_to_pois_request` handler in `navmesh_route_extension/extension.p
 | `firstPerson` (or unknown / `lastFpPosValid` false) | `"/World/PlayerCharacter"` (USD prim path — service derives current position) |
 | `birdEye` and `lastFpPosValid` is true | `(lastFpPosX, lastFpPosY, lastFpPosZ)` tuple from `/younite/player/lastFp*` carb settings |
 
-This is the same `lastFp*` carb-setting block that `bird-eye-route.mdc` reads for `_resolve_bird_eye_start` and that `interactions_extension/projectables_loop.py` reads for the user-location arrow on the bird-eye stream — kept in one place because every "where was the player last grounded?" question needs the same answer.
+This is the same `lastFp*` carb-setting block that `bird-eye-route.mdc` reads for `_resolve_bird_eye_start` and that `interactions_extension/services/kit_services/projectables_loop.py` reads for the user-location arrow on the bird-eye stream — kept in one place because every "where was the player last grounded?" question needs the same answer.
 
 The exits-list handler (`_on_routes_to_exits_request`) currently still uses the default `/World/PlayerCharacter` ref because the exits sheet is FP-only; if exits are ever surfaced in the bird-eye search overlay too, route through the same helper.
 

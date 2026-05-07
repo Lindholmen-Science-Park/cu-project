@@ -242,7 +242,7 @@ Why: the scene-load init dispatches `navigationStateSet { autoMove: true, routeI
 
 A lemon-colored (`#DCFF7D`) arrow icon projected onto the bird's eye view showing where the player was in first person **and the direction they were facing**. Uses the existing interactions extension projectable overlay pipeline — no new event system needed.
 
-**Kit injection** (`interactions_extension/projectables_loop.py`, `_maybe_inject_player_marker`): when `/younite/player/lastFpPosValid` is true, reads the stored position from carb settings, projects it to screen coordinates, and inserts a `userLocation`-styled item at position 0 of the items array (renders first in DOM → behind other markers). Visibility gating (bird's eye only, hidden during directions preview) is handled web-side via `hiddenStyles`.
+**Kit injection** (`interactions_extension/services/kit_services/projectables_loop.py`, `_maybe_inject_player_marker`): when `/younite/player/lastFpPosValid` is true, reads the stored position from carb settings, projects it to screen coordinates, and inserts a `userLocation`-styled item at position 0 of the items array (renders first in DOM → behind other markers). Visibility gating (bird's eye only, hidden during directions preview) is handled web-side via `hiddenStyles`.
 
 To transfer the looking direction, the same method reconstructs the player's first-person forward vector by composing the stored `lastFpBodyRot[X/Y/Z]` **and** `lastFpCamRot[X/Y]` Euler angles. Important: in this kit's first-person controller the *body* rotation is typically `(0, 0, 0)` and the look yaw lives on the *camera* (`camRotY`) — using body rotation alone yields a constant arrow direction. Camera is parented under body, so world forward = `body_rot * cam_rot * (0, 0, -1)` (USD camera convention: -Z=forward, Y=up). The Y component of the resulting forward vector is dropped (yaw-only / horizontal heading; pitch is irrelevant for a top-down marker), then a short offset point (100 USD units along the X-Z forward) is projected to screen, and `ui.headingDeg` is emitted as the CSS `rotate()` angle between the two screen points (0° = screen-up, CW positive). Robust to any camera orientation since the heading is computed in screen space.
 
@@ -346,7 +346,7 @@ Each is a `def Xform` with `xformOp:translate`, rotation, and scale. Adding a ne
 | `viewTransition/` (web) | Fade overlay: types, controller hook, API, CSS, channel |
 | `CUControls.tsx` + `.css` | CU view toggle button (purple FP ↔ bird's eye) |
 | `InteractionBoxesOverlay.tsx` + `.css` | `userLocation` style renderer for player location marker |
-| `interactions_extension/extension.py` | Bird's eye player location marker injection (carb settings → projectable item) |
+| `interactions_extension/services/kit_services/projectables_loop.py` | Bird's eye player location marker injection (carb settings → projectable item) |
 | `worldStateHandlers.ts` | Handles `cameraViewType` and `lastFirstPersonPosition` from `worldStateSync` |
 
 ## Related

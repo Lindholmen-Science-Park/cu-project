@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from typing import Any, Callable, Dict, List, Optional
 
-from . import usd_helpers
+from ... import usd_helpers
 
 NAV_REQUEST_EVENT = "younite.navigation.requestPoint"
 OSM_ROUTE_OVERLAY_CLICK_EVENT = "younite.osm_route_overlay.click"

@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from typing import Callable, Optional, Tuple
 
-from . import usd_helpers
+from ... import usd_helpers
 
 
 class ProjectablesLoop:

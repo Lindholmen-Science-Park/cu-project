@@ -22,7 +22,7 @@ Each NPC avatar requires only **one entry** in `interactions.json` with `"intera
 
 Setting `"interactionType": "npc"` in `interactions.json` enables NPC-specific behavior:
 
-- **Auto-expansion**: entries with `npcConfig` are expanded into pointer + click synthetic points at config load time (`_expand_npc_entry`)
+- **Auto-expansion**: entries with `npcConfig` are expanded into pointer + click synthetic points at config load time (`expand_npc_entry` in `services/kit_services/config_loader/expansion.py`)
 - **Face-player on click**: when clicked, the prim smoothly rotates to face the player
 - **Approach before action**: when `"approach"` is set, the player walks to the NPC first; the NPC re-rotates on arrival, then actions fire (see general topic § Approach before action)
 - **Collider-box visibility**: the pointer overlay uses `is_collider_visible()` — projects 8 corners of the `Collider` child to NDC, shows the overlay if **any** corner is in the camera frustum (short-circuits on first visible corner)
@@ -59,7 +59,7 @@ When `npcConfig.avatarAsset` is set, Kit authors a `PlayerSpawnPoint_<Name>` Xfo
 - **No local rotate.** The player rig's default forward is **−Z**, so inheriting the avatar's orientation makes the player at the spawn face `-spawn_fwd = -avatar_fwd` — i.e. *back at the avatar*. Authoring a 180° here would double-flip and make the player face away.
 - `npcSpawnForwardLocalZ` (default `1`, RPM-style local **+Z** body forward; use `-1` for camera-style rigs facing **−Z**) controls only the **sign of the translate**, not rotation.
 
-**Authoring details** (`config_loader._create_or_update_npc_spawn_point`):
+**Authoring details** (`create_or_update_npc_spawn_point` in `services/kit_services/config_loader/session_authoring.py`, invoked from `attach_npc_payload` while parsing NPCs with `avatarAsset`):
 - Created as `Sdf.SpecifierDef` with `typeName = "Xform"` — an *over* with no underlying def would not materialize on the composed stage and `find_spawn_point_prim` would fail to resolve it.
 - Any legacy flat `/World/PlayerSpawnPoint_<Name>` from earlier code paths is removed from the session layer to avoid stale siblings.
 - `skipNpcSpawn: true` opts an NPC out entirely; `spawnPointPrimName` overrides the leaf name.
@@ -70,7 +70,7 @@ When `npcConfig.avatarAsset` is set, Kit authors a `PlayerSpawnPoint_<Name>` Xfo
 
 **Bird-eye pin discovery** (`bird_eye_pin_service.magnets.iter_named_spawn_points`; also re-exported as `bird_eye_pin_service._iter_named_spawn_points`) uses `Usd.PrimRange(world)` rather than `world.GetChildren()` so nested spawns under avatar prims are found alongside flat `/World/PlayerSpawnPoint_*` ones.
 
-**Composition timing — `scene.loaded` retry**: NPC spawn authoring requires the avatar prim to exist on the composed stage. The interactions extension subscribes to `scene.loaded` and runs a one-shot `_on_scene_loaded_retry_config` that calls `config_loader.reset()` + `_force_reload_config()` — re-parsing `interactions.json` after composition guarantees `/World/Red` etc. are present when `_create_or_update_npc_spawn_point` runs. This is the only path that bypasses the loader's "same file/scene" guard.
+**Composition timing — `scene.loaded` retry**: NPC spawn authoring requires the avatar prim to exist on the composed stage. The interactions extension subscribes to `scene.loaded` and runs a one-shot `_on_scene_loaded_retry_config` that calls `ConfigLoader.reset()` + `_force_reload_config()` — re-parsing `interactions.json` after composition guarantees `/World/Red` etc. are present when spawn authoring runs. This is the only path that bypasses the loader's "same file/scene" guard.
 
 **Runtime invariant — `interactions.json` is never reloaded mid-session.** The per-tick `ConfigLoader.maybe_reload(...)` mtime check is effectively a no-op after the first parse, and the click router does **not** trigger a reload on pick — that path was removed because forcing a re-parse on every click caused multi-second freezes (full session-layer re-author of all NPC spawns + payloads). If you ever need a hot-reload dev tool, gate it explicitly behind a debug command, not behind user input.
 

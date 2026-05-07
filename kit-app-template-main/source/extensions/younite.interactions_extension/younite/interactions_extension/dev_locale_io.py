@@ -6,7 +6,7 @@ from typing import Any, Dict, Optional, Tuple
 
 
 def resolve_interactions_config_path(settings) -> str:
-    """Match :class:`ConfigLoader.get_config_path` resolution."""
+    """Match the same path resolution as :meth:`ConfigLoader.get_config_path` in ``services/kit_services/config_loader/loader.py``."""
     try:
         if settings:
             p = str(settings.get("/exts/younite.interactions_extension/data_file") or "").strip()
