@@ -19,7 +19,7 @@ from .geom import prune_passed_via_points
 from .plan_to_position import plan_route_to_position
 from .plan_to_seat import plan_route
 
-# Historical private name used by bird_eye_pin_service / route_composer.
+# Historical private name used by bird_eye_pin_service.magnets / route_composer.
 _scan_waypoints = scan_waypoints
 
 __all__ = [

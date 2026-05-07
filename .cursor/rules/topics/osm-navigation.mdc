@@ -276,7 +276,7 @@ With terrain-baked roads, the translate is `(0, 0, 0)` and offset compensation i
 The existing production CU accessibility toggle (`By foot` / `Wheelchair`, wired through `NavMeshModeCache`) is automatically honoured on OSM legs — no separate production UI is needed:
 
 - `RouteComposer` resolves the active mode via `self._mode_cache.get_active_mode()` (`_active_osm_mode()` helper, defaults to `walking` if unavailable) and threads it into every `OsmLegPlanner.plan()` call site (navmesh→osm, osm→navmesh, cross-navmesh, osm→osm).
-- `bird_eye_pin_service._snap_to_osm()` reads the same mode when snapping a click to an OSM node, so outside-the-arena taps in wheelchair mode snap onto a wheelchair-reachable node and are routed over step-free paths.
+- `bird_eye_pin_service.osm.BirdEyePinOsmSnap.snap_click()` reads the same mode when snapping a click to an OSM node, so outside-the-arena taps in wheelchair mode snap onto a wheelchair-reachable node and are routed over step-free paths.
 - The dev-widget `osmNavigateSetMode` event only affects the standalone dev route; it does not override production CU state.
 
 ## Expanding this feature
