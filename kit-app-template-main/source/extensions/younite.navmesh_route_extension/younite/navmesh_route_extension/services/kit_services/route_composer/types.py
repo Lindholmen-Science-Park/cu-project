@@ -51,7 +51,7 @@ NAVMESH_SEGMENT_SPEED = 1.0
 SHORTCUT_SEGMENT_SPEED = 0.1
 
 # Walk-speed assumption for estimated_time_seconds. 1.3 m/s matches
-# route_measure_service.DEFAULT_WALK_SPEED_M_PER_S.
+# route_measure.constants.DEFAULT_WALK_SPEED_M_PER_S.
 DEFAULT_WALK_SPEED_M_PER_S = 1.3
 
 

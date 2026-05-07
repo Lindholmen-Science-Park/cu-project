@@ -6,7 +6,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 from younite.messaging_core_extension.message_utils import dispatch_to_events2
 
-from ..route_measure_service import RouteMeasure
+from ..route_measure import RouteMeasure
 from .constants import NAV_GUIDE_DESTINATION_KIND, NAV_GUIDE_ROUTE_IDS
 
 

@@ -7,7 +7,7 @@ description: Route measurement — distance and estimated time for navmesh paths
 Distance and estimated time for navmesh paths: base (no crowd costs) and actual (with area/crowd costs). Used for "move to x" measure and for the routes-to-exits widget.
 
 **Lives in**: `younite.navmesh_route_extension` (same extension as NavMesh routes; not a separate extension)  
-**Module**: `younite.navmesh_route_extension/.../services/kit_services/route_measure_service.py`
+**Package**: `younite.navmesh_route_extension/.../services/kit_services/route_measure/` — import `from ...route_measure import ...` or `from ...route_measure.route_measure_service import ...` (facade module re-exports the public API). Implementation is split across `compute_single.py`, `compute_multi.py`, `exits.py`, `shortcut_fallback.py`, `resolve.py`, `costs.py`, `constants.py`, `types.py`.
 
 **Does not use other extensions.** It only uses the same extension's `scripts/navmesh_shortest_path` (`calculate_path_points`, `path_length_cm`, `estimate_walk_time_seconds`).  
 `calculate_path_points` runs the **NavMesh query** (always) and the optional **validated XZ straightening** stage documented in `.cursor/rules/topics/navmesh-path-refinement.mdc` (currently OFF for every calculated route — gated by `ENABLE_VALIDATED_STRAIGHTEN_CALCULATED_ROUTES` in `route_engine/constants.py`; player point-and-click still straightens).  
@@ -36,7 +36,7 @@ Uses `routeId = "exit_nav"` (same pattern as seat navigation with `"seat_nav"`).
 - `movingToExitId` — exit key player is auto-moving toward (null = not moving)
 - `lastExitPrimPathRef` — cached prim path for resume after cancel
 
-## API (route_measure_service.py)
+## API (`route_measure/` package)
 
 - **`RouteMeasure`** — Dataclass: `distance_meters_base`, `estimated_time_seconds_base`, `distance_meters_actual`, `estimated_time_seconds_actual`, plus per-source deltas: `distance_meters_crowd_delta`, `estimated_time_seconds_crowd_delta`, `distance_meters_sound_delta`, `estimated_time_seconds_sound_delta`.
 - **`DEFAULT_WALK_SPEED_M_PER_S`** — 1.3; override for evacuation/exit if needed.
@@ -116,7 +116,7 @@ Additionally, when a `seat_nav` route is stopped, Kit also calls `stop_route("pl
 ## Who uses it
 
 - **RouteEngine / RouteInstance** (`services/kit_services/route_engine/`, same extension): drawn routes run `compose_with_measure()` (in `route_composer/measure.py`) when route measurement is enabled and `route_id ≠ "player"`. Per-source crowd / sound deltas are derived by orchestrating up to three composer calls — see `route-composer.mdc`.
-- **NavMeshRouteService** (same extension): calls `compute_routes_to_exits` for the exits widget — primary path still routed through the legacy `compute_route_measure` for speed, with a `RouteComposer.compose(enable_shortcuts=True)` fallback for entries that fail the direct measure when the dev "Use shortcuts" toggle is on (`viaShortcut: true` flag on the result). Dispatches `navmeshRouteMeasure` and `navmeshRoutesToExitsResult` via messaging.
+- **NavMeshRouteService** (same extension): calls `compute_routes_to_exits` (`route_measure/exits.py`) for the exits widget — primary path still routed through `compute_route_measure` (`route_measure/compute_single.py`) for speed, with a `RouteComposer.compose(enable_shortcuts=True)` fallback for entries that fail the direct measure when the dev "Use shortcuts" toggle is on (`viaShortcut: true` flag on the result). Dispatches `navmeshRouteMeasure` and `navmeshRoutesToExitsResult` via messaging.
 
 ## Cost category toggles
 

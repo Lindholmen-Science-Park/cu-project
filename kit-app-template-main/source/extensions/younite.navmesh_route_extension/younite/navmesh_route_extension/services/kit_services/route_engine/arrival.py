@@ -79,7 +79,7 @@ class RouteInstanceArrivalMixin:
 
         Returns True if the player has arrived at the destination (route stopped).
         """
-        from ..route_measure_service import DEFAULT_WALK_SPEED_M_PER_S
+        from ..route_measure import DEFAULT_WALK_SPEED_M_PER_S
 
         if self._cfg.route_id in ("player", "default"):
             return False

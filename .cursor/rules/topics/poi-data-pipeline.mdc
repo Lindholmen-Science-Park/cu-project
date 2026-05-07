@@ -7,7 +7,8 @@ globs:
   - "**/RestroomWidget*"
   - "**/QuietZoneWidget*"
   - "**/ExitsWidget*"
-  - "**/navmesh_route_extension/extension.py"
+  - "**/navmesh_route_extension/events/poi_state.py"
+  - "**/navmesh_route_extension/events/poi_routes.py"
 alwaysApply: false
 ---
 
@@ -86,34 +87,36 @@ All point-of-interest types (restrooms, quiet zones, exits) follow a single data
 | `cleaning_schedule` | `string` | Code: `"once_daily"`, `"twice_daily"` — mapped to i18n keys |
 | `is_accessible` | `boolean` | Mapped to `toiletInfoAccessibleYes` / `toiletInfoAccessibleNo` |
 
-## Kit backend (extension.py)
+## Kit backend (`events/` package)
 
-All POI logic lives in `younite.navmesh_route_extension/extension.py` inside the main `try` block.
+POI data loading and USD discovery helpers live in **`younite/navmesh_route_extension/events/poi_state.py`**. Carb event handlers for bulk routes, route-measure toggle, and **`poiTeleport`** live in **`events/poi_routes.py`**. Both are wired from **`events/__init__.py`** (`register_navmesh_route_events`): **`load_poi_state()`** runs **before** route-calculation subscriptions so `waypoint_route_ids` and POI lookups are always initialized (same startup order as the rest of the extension event wiring).
 
 ### POI_CONFIGS registry
 
+The registry dict is defined inside **`load_poi_state()`** in `poi_state.py` (then attached to the wire context as `ctx.poi_configs`):
+
 ```python
-POI_CONFIGS = {
+poi_configs = {
     "exit":       { "prefix": "exit_point_",  "route_id": "exit_nav",       "max_results": 10, "data_file": "exit_data.json" },
     "restroom":   { "prefix": "restroom_",    "route_id": "poi_nav",        "max_results": 10, "use_waypoints": True, "data_file": "restroom_data.json" },
     "quiet_zone": { "prefix": "quiet_zone_",  "route_id": "quiet_zone_nav", "max_results": 10, "use_waypoints": True, "data_file": "quiet_zone_data.json" },
 }
 ```
 
-### Data loading (`_load_poi_data`)
+### Data loading (`_load_poi_data_file` / `load_poi_state`)
 
-On startup, each config's `data_file` is loaded into `_cfg["_data_lookup"]` — a `{xform_id: entry_dict}` map. The data directory is found by `_find_data_dir()` which walks up from `__file__` looking for known anchors (`source`, `kit-app-template-main`), with a CWD fallback.
+For each config, `data_file` is read via **`_load_poi_data_file(data_dir, filename)`** into `cfg["_data_lookup"]` — a `{xform_id: entry_dict}` map. The data directory comes from **`find_data_dir()`**, which walks up from the **`navmesh_route_extension`** package root (the parent of the `events/` folder), using the same anchors as before (`source`, `kit-app-template-main`), with a CWD fallback.
 
-### Discovery (`_discover_pois`)
+### Discovery (`discover_pois`)
 
-Iterates direct children of `/World`, matches by `prefix`, then gates on `_data_lookup`:
+**`discover_pois(prefix, data_lookup=...)`** in `poi_state.py` iterates direct children of `/World`, matches by `prefix`, then gates on `data_lookup`:
 - Entry exists and `in_use: true` → included
 - Entry exists and `in_use: false` → skipped silently
 - No entry → logged as orphan warning, skipped
 
-### Enrichment (`_enrich_results`)
+### Enrichment (`enrich_results`)
 
-After route computation, attaches the full JSON entry as a `metadata` dict to each result. The web receives `metadata` on both `PoiResult` and `ExitResult` types.
+**`enrich_results(results, data_lookup)`** in `poi_state.py` attaches the full JSON entry as a `metadata` dict to each result after route computation. The web receives `metadata` on both `PoiResult` and `ExitResult` types.
 
 ### Events
 
@@ -137,7 +140,7 @@ After route computation, attaches the full JSON entry as a `metadata` dict to ea
 - **Route-ready + tracking screen (FP):** the sheet **“Get directions”** enters **restroom tracking** (hides the widget) while the stream overlay waits on **`navmeshRouteReady`**. The **Get directions** control is **`disabled`** until **`nav.routeReadyByRouteId['poi_nav'] === true`**, with **`title`** from **`t('search.poiWaitForRoute')`**, so the user cannot open tracking with no FAB. See **`bird-eye-route.mdc` § "FP search widgets"** and **`waypoint-routing.mdc`** (`_WALL_CHECK_RATIO`) for Kit-side degenerate-via failure modes.
 - **Display name**: `metadata.display_name` with fallback to `t('search.toiletSection', { n })`.
 - **Bird-eye click branch**: when `currentCamera === 'bird_eye'`, clicking a list item closes the widget and opens `MapMarkerPoiSheet` with `useNavmeshPoiTeleport: true` instead of running the FP "Take Me There" / "Move to" pair. The sheet's two actions ("Teleport me there" / "Get directions") then route through the unified bird-eye → FP flow described in `poi-teleport.mdc` and `bird-eye-route.mdc`. A flag pin is also shown at the POI's prim location via `birdEyePinShowAtPrim`.
-- **Distance/time prelist in bird-eye**: the per-item time / distance comes from `_resolve_player_ref_for_poi_lists()` on the Kit side, which falls back to `lastFpPos*` when the active view is bird-eye. See `route-measurement.mdc` → "Bird-eye player ref".
+- **Distance/time prelist in bird-eye**: the per-item time / distance uses **`_resolve_player_ref_for_poi_lists()`** in **`events/poi_routes.py`**, which falls back to `lastFpPos*` when the active view is bird-eye. See `route-measurement.mdc` → "Bird-eye player ref".
 
 ### QuietZoneWidget
 
@@ -172,12 +175,12 @@ i18n keys (in all 4 locales — EN/SV/FR/ES):
 
 1. **USD sublayer** — create `source/data/scenes/sublayers/<type>_layer.usda` with xForms named `<prefix>_01`, `<prefix>_02`, etc. Reference it from `main_scene.usda`.
 2. **JSON data file** — create `source/data/<type>_data.json` with entries matching the xForm IDs. Include at minimum `xform_id`, `in_use`, `display_name`.
-3. **Register in `POI_CONFIGS`** — add an entry with `prefix`, `route_id`, `max_results`, `data_file`, and optionally `use_waypoints: True`.
+3. **Register in `poi_configs` inside `load_poi_state()`** (`events/poi_state.py`) — add an entry with `prefix`, `route_id`, `max_results`, `data_file`, and optionally `use_waypoints: True`.
 4. **Web widget** — create the React component using `metadata` for display/filtering. Use `formatFee` / `formatCleaning` helpers if applicable.
 5. **Navigation hook** — add state + open/close handlers following the `usePoiNavigation.ts` or `useQuietZoneNavigation.ts` pattern.
 6. **Bird-eye flow (free)** — if the widget appears in the search overlay in bird-eye, mirror `RestroomWidget` / `QuietZoneWidget`: on click in `currentCamera === 'bird_eye'` close the list and call `nav.openMapMarkerSheet({ useNavmeshPoiTeleport: true, primPath, … })` plus `sendMessage('birdEyePinShowAtPrim', { primPath })`. Both teleport ("Teleport me there" → `poiTeleport`) and directions ("Get directions" → `mapMarkerDirectionsStart` with `endpointPath` + optional `startEndpointPath` on swap) work without any Kit-side change — the unified `start_pose` path in `_async_first_person_enter` handles the body-yaw alignment.
 
-No Kit-side code changes are needed beyond the `POI_CONFIGS` entry — discovery, enrichment, routing, **bird-eye sheet, navmesh-POI teleport and directions** are all generic across POI types.
+No Kit-side code changes are needed beyond that registry entry — discovery, enrichment, routing, **bird-eye sheet, navmesh-POI teleport and directions** are all generic across POI types.
 
 ## Related
 

@@ -190,7 +190,7 @@ If walkable but no entrance exists at all, falls back to `DEFAULT_ISLAND`.
 
 `_navmesh_leg(start, end, ctx)` wraps `navmesh_shortest_path.calculate_path_points` with:
 
-- `camera_area_costs=ctx.merged_costs` — camera + sound costs combined into one dict (route_measure_service used the same kwarg for both)
+- `camera_area_costs=ctx.merged_costs` — camera + sound costs combined into one dict (`route_measure.compute_single.compute_route_measure` still exposes separate `camera_area_costs` / `sound_area_costs` kwargs at the bulk-measure API; the composer merges for `_navmesh_leg`)
 - `apply_navmesh_validated_straighten=ctx.apply_navmesh_validated_straighten` — gated upstream by the `ENABLE_VALIDATED_STRAIGHTEN_CALCULATED_ROUTES` toggle in `route_engine/constants.py` (default **False**, so calculated routes pass `False` regardless of leg shape). Player point-and-click (`_player_compute_in_thread` in `route_engine/player_route.py`) is the only caller that currently passes `True`. See `.cursor/rules/topics/navmesh-path-refinement.mdc` § "Master switch" for the full contract and the wall-clip rationale.
 - `is_stale=ctx.is_stale` — passed straight through so the worker-thread player route can cancel before the heavy native call
 - `navmesh_override=<active cached mesh>` — respects the current mode (walking / wheelchair)
@@ -342,7 +342,7 @@ Returns `(ComposedRoute, measure_dict)`. The engine packs the dict into a `Route
 | `NAVMESH_TOLERANCE_CM` | 50.0 | XZ tolerance for "is this position on a NavMesh?" inside the composer (bird-eye pins use magnet distance separately) |
 | `OSM_SEGMENT_SPEED` | 5.0 | Per-segment speed multiplier for OSM crossings (≈15 m/s on top of the ~3 m/s base) |
 | `NAVMESH_SEGMENT_SPEED` | 1.0 | Per-segment speed multiplier for NavMesh segments (base speed) |
-| `DEFAULT_WALK_SPEED_M_PER_S` | 1.3 | Base walking speed for the ETA estimate; matches `route_measure_service.DEFAULT_WALK_SPEED_M_PER_S` |
+| `DEFAULT_WALK_SPEED_M_PER_S` | 1.3 | Base walking speed for the ETA estimate; matches `route_measure.constants.DEFAULT_WALK_SPEED_M_PER_S` |
 | `DEFAULT_ISLAND` | `"scandinavium"` | Legacy fallback for entrance waypoints without an island prefix |
 | `ENTRANCE_PREFIX` | `"nav_waypoint_entrance_"` | Entrance prim name prefix |
 | `RouteComposer._OSM_ENTRY_FORWARD_BIAS_CM` | 500.0 | Forward-bias distance for the OSM `nearest_node` probe (avoids 180° hooks at the bridge) |
@@ -400,7 +400,7 @@ If the feature wires into the route engine via `set_route_for_id`, just pass the
 - **NavMesh leg quality on cross-island** — only single-mesh validated straightening per leg. If a future cross-island route produces a visibly zigzag NavMesh leg, extend `_navmesh_leg` to also apply Laplacian smoothing.
 - **OSM graph selection** — one graph (Gothenburg) shared across calls. If new cities are added, expand `OsmGraphService` to select the relevant graph per island pair.
 - **Failure recovery** — any failed leg aborts the whole route. A fallback policy ("if the NavMesh leg to the entrance fails, try the next-nearest entrance") could be added once the multi-island dataset exposes which entrances actually reach which parts of an island.
-- **`compute_routes_to_exits` (one-shot bulk measure)** — primary path still calls `compute_route_measure` directly because it iterates over many endpoints in one request and benefits from a single-call API. **Shortcut-aware fallback**: when the dev "Use shortcuts" toggle is on (`enable_shortcuts=True`), every entry that returns `success=False` is retried via `RouteComposer.compose(enable_shortcuts=True)` so destinations behind stairs become discoverable in wheelchair mode through an elevator hop. See `shortcuts.mdc` § "POI / quiet / exit visibility (shortcut-aware fallback)" for caveats. If the exits widget needs OSM-aware measures in the future, fold it through `compose_with_measure`.
+- **`compute_routes_to_exits` (one-shot bulk measure)** — implemented in `route_measure/exits.py`; primary path still calls `compute_route_measure` (`route_measure/compute_single.py`) directly because it iterates over many endpoints in one request and benefits from a single-call API. **Shortcut-aware fallback**: when the dev "Use shortcuts" toggle is on (`enable_shortcuts=True`), every entry that returns `success=False` is retried via `RouteComposer.compose(enable_shortcuts=True)` so destinations behind stairs become discoverable in wheelchair mode through an elevator hop. See `shortcuts.mdc` § "POI / quiet / exit visibility (shortcut-aware fallback)" for caveats. If the exits widget needs OSM-aware measures in the future, fold it through `compose_with_measure`.
 
 ---
 

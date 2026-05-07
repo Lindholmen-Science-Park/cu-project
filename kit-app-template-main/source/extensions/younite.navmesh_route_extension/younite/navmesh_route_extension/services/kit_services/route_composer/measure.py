@@ -16,7 +16,7 @@ Why a separate module:
     * Lets the route engine call a single helper instead of running
       its own 1-3 compose cycles per recalc.
 
-Output mirrors :class:`route_measure_service.RouteMeasure` exactly so
+Output mirrors :class:`route_measure.types.RouteMeasure` exactly so
 the existing dispatch and UI code can consume the result unchanged.
 """
 from __future__ import annotations
@@ -36,7 +36,7 @@ from .types import (
 def _cost_active(costs: Optional[Dict[str, float]]) -> bool:
     """True if any cost value is meaningfully above the default 1.0.
 
-    Mirrors ``route_measure_service._any_cost_above_default`` so the
+    Mirrors :func:`route_measure.costs.any_cost_above_default` so the
     breakdown logic stays identical.
     """
     if not costs:
@@ -99,7 +99,7 @@ def compose_with_measure(
     """Compose ``start → end`` and return ``(route, measure_dict)``.
 
     ``measure_dict`` is shaped to feed
-    :class:`route_measure_service.RouteMeasure` directly, with these
+    :class:`route_measure.types.RouteMeasure` directly, with these
     keys (all optional, ``None`` when not applicable):
 
         distance_meters_base

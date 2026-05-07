@@ -346,7 +346,7 @@ When any route calculation fails (the async NavMesh path query returns no result
 - `reload()` -- called on shutdown to reset state (also clears bbox cache).
 
 ### Route measurement integration
-The `seat_nav` route goes through `set_route_for_id()` which creates a `_RouteInstance`. Since `routeId != "player"`, the `route_measure_service` computes distance and estimated time (base + crowd-adjusted) automatically. The measure is dispatched as `navmeshRouteMeasure` with `routeId: "seat_nav"`.
+The `seat_nav` route goes through `set_route_for_id()` which creates a `_RouteInstance`. Since `routeId != "player"`, the route engine (using types and helpers from the `route_measure` package) computes distance and estimated time (base + crowd-adjusted) automatically. The measure is dispatched as `navmeshRouteMeasure` with `routeId: "seat_nav"`.
 
 **Update cadence**: Between full recalcs, lightweight remaining-distance updates use **`LIGHTWEIGHT_MEASURE_INTERVAL_SEC`** from `route_engine/constants.py` (`_periodic_loop` in `route_engine/instance_base.py`; `_emit_lightweight_measure` in `route_engine/arrival.py` — project player onto stored polyline; no NavMesh re-query). During auto-move, full recalcs are suppressed -- only lightweight measures fire. When auto-move stops, a full recalc runs immediately. See `.cursor/rules/topics/route-measurement.mdc`.
 
@@ -570,7 +570,7 @@ The seat widget includes **"Avoid crowds"** and **"Avoid noise"** toggle buttons
 | `navmesh_route_extension/services/kit_services/seat_proto_override.py` | Single owner of the seat instancer's session-layer `protoIndices` opinion; merges fold / nav-visited / highlight overrides at three priority levels |
 | `navmesh_route_extension/services/kit_services/seat_fold_state.py` | Crowd-driven seat fold-state — occupied seats Down, empty seats Up; refreshes on `seatedCrowdLayoutChanged` and after seating-variant flip |
 | `navmesh_route_extension/services/kit_services/seated_crowd_highlight.py` | Hides the seated-crowd character on the highlighted seat by unioning its id into `invisibleIds` on the session layer; re-applies on `seatedCrowdLayoutChanged` |
-| `navmesh_route_extension/services/kit_services/route_measure_service.py` | Distance + estimated time calculation (shared with spot routes) |
+| `navmesh_route_extension/services/kit_services/route_measure/` | Distance + estimated time calculation (shared with spot routes); public API via package `__init__` and `route_measure/route_measure_service.py` |
 | **Player extension** | |
 | `usd_viewer_player_core_extension/extension.py` | `_on_auto_move_complete` -- `seat_nav` TeleportService snap before `autoMoveStatus`; gentle ground snap for other routes |
 | `inputs/point_click/auto_mover.py` | `PointClickAutoMover` -- `lightweight_arrival` -> `arrived`; no final translate after `stop(arrived)` |

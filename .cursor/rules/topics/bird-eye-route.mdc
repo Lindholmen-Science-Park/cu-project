@@ -136,7 +136,7 @@ The navmesh route extension's `services/kit_services/` folder is organized as:
 | `navmesh_bake_utils.py` | ~160 | Standalone async baking functions: `wait_for_navmesh_ready`, `change_agent_settings_and_rebake`, `rebake_navmesh` |
 | `bird_eye_route_projector.py` | ~130 | Projection-only: receives computed 3D path, applies RDP, projects per-frame |
 | `navmesh_bake_orchestrator.py` | ~560 | Bake orchestrator, area providers |
-| `route_measure_service.py` | ~317 | Route measurement (distance/time) |
+| `route_measure/` | (package) | Route measurement (distance/time): `compute_single`, `compute_multi`, `exits`, `shortcut_fallback`, etc.; import from `route_measure` or `route_measure.route_measure_service` |
 | `navigation_guide.py` | ~253 | Turn-by-turn guide, RDP algorithm |
 | `waypoint_router.py` | ~574 | Corridor waypoint graph |
 | `seat_lookup.py` | ~243 | Seat position lookup |

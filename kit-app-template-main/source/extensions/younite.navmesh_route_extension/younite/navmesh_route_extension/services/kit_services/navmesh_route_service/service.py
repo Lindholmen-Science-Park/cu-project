@@ -15,7 +15,7 @@ from ..navmesh_bake_utils import (
     rebake_navmesh as _rebake_navmesh,
 )
 from ..route_engine import RouteConfig, RouteInstance, _safe_prim_name
-from ..route_measure_service import (
+from ..route_measure import (
     RouteMeasure,
     compute_routes_to_exits as compute_routes_to_exits_impl,
     DEFAULT_WALK_SPEED_M_PER_S,

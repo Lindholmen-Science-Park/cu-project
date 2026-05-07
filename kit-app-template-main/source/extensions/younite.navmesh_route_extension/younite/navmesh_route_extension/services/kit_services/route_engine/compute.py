@@ -6,7 +6,7 @@ from typing import Dict, List, Optional, Tuple
 
 from ....scripts.navmesh_shortest_path import draw_path_curve, smooth_path_xz
 from ..route_composer import compose_with_measure, get_route_composer
-from ..route_measure_service import DEFAULT_WALK_SPEED_M_PER_S, RouteMeasure
+from ..route_measure import DEFAULT_WALK_SPEED_M_PER_S, RouteMeasure
 from .constants import ENABLE_VALIDATED_STRAIGHTEN_CALCULATED_ROUTES
 from .types import Vec3
 

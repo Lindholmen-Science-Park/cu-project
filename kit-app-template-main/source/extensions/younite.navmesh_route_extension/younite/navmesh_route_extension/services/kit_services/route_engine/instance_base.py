@@ -8,7 +8,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 import omni.usd
 
 from ....scripts.navmesh_shortest_path import remove_path_curve, resolve_position
-from ..route_measure_service import RouteMeasure
+from ..route_measure import RouteMeasure
 from .constants import (
     ARRIVAL_AABB_HALF_XZ_CM,
     ARRIVAL_AABB_HALF_Y_CM,

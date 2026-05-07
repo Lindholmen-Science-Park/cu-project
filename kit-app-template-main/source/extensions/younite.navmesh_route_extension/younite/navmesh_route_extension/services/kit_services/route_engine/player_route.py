@@ -10,7 +10,7 @@ import omni.kit.app as kit_app
 
 from ....scripts.navmesh_shortest_path import draw_path_curve, smooth_path_xz
 from ..route_composer import get_route_composer
-from ..route_measure_service import RouteMeasure
+from ..route_measure import RouteMeasure
 from .constants import PLAYER_PATH_CALC_TIMEOUT_SEC
 from .types import Vec3
 

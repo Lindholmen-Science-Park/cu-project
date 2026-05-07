@@ -148,7 +148,7 @@ Defined in `UPPER_SECTION_BRANCH` and `_BRANCH_OFF_RING` in `waypoint_router.py`
 | File | Role |
 |---|---|
 | `waypoint_router.py` | Three-tier graph (entrance + ring + branches), `plan_route()`, `plan_route_to_position()` |
-| `route_measure_service.py` | `_measure_multi_segment()` for waypoint-based distance estimation |
+| `route_measure/compute_multi.py` | `measure_multi_segment()` for waypoint-based distance estimation |
 | `navmesh_route_service/service.py` (`NavMeshRouteService`) | Multi-route manager; `set_route_for_id` + via-point inheritance; execution lives in `route_engine/` |
 | `extension.py` (`_on_seat_navigate`) | Reads `useWaypoints` + `section`, calls `plan_route`, passes `via_points` and **`corridor_section`** (same section letter when waypoints on) to `set_route_for_id` for composer / shortcut resume parity |
 | `extension.py` (`_on_calc`) | For any route_id in `_waypoint_route_ids`, calls `_compute_poi_waypoints` to compute waypoints |
