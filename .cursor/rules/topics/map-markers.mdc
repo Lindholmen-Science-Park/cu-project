@@ -19,7 +19,7 @@ The flag is set on scene-load init (which dispatches `navigationStateSet { autoM
 Historical bug: a direct `street level → dev → space → globe pin → bird_eye` sequence skipped every other bird-eye entry point and never cleared the flag, leaving markers and the user-location arrow invisible until the user manually toggled to first-person and back. Fixed by moving the clear into `handleCameraChange`. See `camera-teleport.mdc` § "Centralized bird-eye autoMove clear".
 
 **Config**: `source/data/interactions.json` (map marker entries with `"style": "mapMarker"`)
-**Marker images**: `source/data/map_markers/` (PNG files served to web via `@kit-map-markers` Vite alias)
+**Marker images**: `web-viewer-sample-main/src/features/cu/figma-export-icons/*.svg` — basenames referenced in `interactions.json` `ui.icon`; globbed at build time in `InteractionBoxesOverlay.tsx`
 **Spawn points**: `source/data/scenes/sublayers/player_spawnpoints_layer.usda`
 **Frontend**: `InteractionBoxesOverlay.tsx` (mapMarker style renderer), `InteractionBoxesOverlay.css`
 
@@ -35,16 +35,18 @@ Historical bug: a direct `street level → dev → space → globe pin → bird_
 
 ## interactions.json entry format
 
+Example (stadium entrance pin — SVG icon from CU Figma exports):
+
 ```json
 {
-  "id": "map_marker_entrance",
+  "id": "map_marker_stadium_entrance",
   "label": "Entrance",
   "interactionType": "area",
   "category": "mapMarker",
-  "scene": "main_scene",
+  "scene": ["main_scene", "main_scene_light"],
   "position": {
     "type": "xform",
-    "primName": "PlayerSpawnPoint_01",
+    "primName": "PlayerSpawnPoint_Entrance",
     "positionOffset": [0, 300, 0]
   },
   "trigger": { "type": "proximity", "activation": "always" },
@@ -53,19 +55,26 @@ Historical bug: a direct `street level → dev → space → globe pin → bird_
       "type": "projectable",
       "ui": {
         "title": "Entrance",
+        "titleI18nKey": "interactions.map_marker_stadium_entrance.title",
         "style": "mapMarker",
-        "icon": "entrance.png",
-        "spawnPoint": "PlayerSpawnPoint_01"
+        "icon": "Entrance.svg",
+        "spawnPoint": "PlayerSpawnPoint_Entrance",
+        "markerVariant": "entrance"
       }
     }
   ]
 }
 ```
 
+**Spawn without a pin**: default first-person spawn uses `PlayerSpawnPoint_01` from `world_conventions.py` / `CameraService`. There is **no** requirement to add a `mapMarker` interaction for every spawn Xform — omit the interaction if the pin should not appear (e.g. default `PlayerSpawnPoint_01` has no bird-eye marker).
+
 Key fields:
 - `"style": "mapMarker"` — selects the mapMarker renderer in `InteractionBoxesOverlay.tsx`
 - `"markerVariant": "pinOnly"` (optional) — render **only** the pin graphic (no white bubble, no label). Use for avatar-style markers where the Figma pin SVG is the full affordance; keep `"title"` for `aria-label` / sheet context.
-- `"icon"` — filename of the marker image in `source/data/map_markers/`
+- `"markerVariant": "findSeat"` — bird-eye cluster UX shared with Foyer / Find my seat: off-white bubble, peer fade when another marker sheet is open, lime highlight when this marker’s sheet is selected. `"markerVariant": "entrance"` uses the same cluster behavior plus entrance-specific root class for label rules.
+- `"title"` — English fallback string (also used if the i18n key is missing).
+- `"titleI18nKey"` (optional) — i18next key for the visible label (e.g. `interactions.map_marker_stadium_entrance.title`, or reuse `search.findSeat` for the arena pin). Translations live in `web-viewer-sample-main/src/i18n/locales/*.json`. If omitted, legacy `title_sv` / `title_fr` / … from Kit are still supported by `resolveLocalized`.
+- `"icon"` — basename of an SVG in `web-viewer-sample-main/src/features/cu/figma-export-icons/` (e.g. `Entrance.svg`, `arena.svg`, `Find seat.svg`, `Pin_scandinavium.svg`). Registered in `InteractionBoxesOverlay.tsx` via `import.meta.glob('.../figma-export-icons/*.svg')`.
 - `"spawnPoint"` — spawn point prim **leaf name** (e.g. `PlayerSpawnPoint_Foyer`) passed to `teleportToSpawnpoint` / bird-eye routing; Kit resolves nested paths such as `/World/Red/PlayerSpawnPoint_Red` when the spawn is not a direct child of `/World`.
 - `"routingPrimPath"` (optional) — full USD path used as the map-marker sheet / **Get directions** destination (`primPath` on the web). Use when `position` anchors the pin on one prim (e.g. avatar `/World/Red`) but walking routes should end at another (e.g. `.../PlayerSpawnPoint_Red`). If omitted, `primPath` defaults to the projectable `path` from Kit (same as the position prim).
 - No `radiusMeters` / `radius` in trigger — skips range gating, marker is always visible when in camera view
@@ -74,27 +83,24 @@ Key fields:
 ## Adding a new map marker
 
 1. **Spawn point**: Add a new `def Xform` to `player_spawnpoints_layer.usda` with the desired position/rotation
-2. **Marker image**: Add a PNG to `source/data/map_markers/` — the Vite glob import discovers it automatically
+2. **Marker image**: Add an SVG under `features/cu/figma-export-icons/` — referenced by basename in `interactions.json` `ui.icon`
 3. **interactions.json**: Add an entry following the format above, with matching `primName`, `icon`, and `spawnPoint`
 
-No code changes needed — the system is fully data-driven.
+Most markers are **data-only**. Shared label typography for CU bird-eye pins (Entrance + Foyer + Find my seat) is in `InteractionBoxesOverlay.css` (classes `ibox-map-marker--entrance`, `ibox-map-marker--cu-poi-label`); `InteractionBoxesOverlay.tsx` assigns `cu-poi-label` by interaction id for foyer/arena.
 
 ## Marker image serving
 
-Images in `source/data/map_markers/` are served to the web frontend via Vite:
-- `vite.config.ts`: `resolve.alias['@kit-map-markers']` → Kit map_markers directory
-- `vite.config.ts`: `server.fs.allow` includes the Kit data path
-- Frontend uses `import.meta.glob('@kit-map-markers/*.{png,jpg,webp}')` to discover images at build time
+Map marker icons are **SVG files** next to other CU Figma exports. `InteractionBoxesOverlay.tsx` uses `import.meta.glob('../../../cu/figma-export-icons/*.svg', { eager: true, import: 'default' })` and keys the resulting URLs by **filename** so `interactions.json` can use `"icon": "Entrance.svg"` etc. Vite bundles them at build time (not loaded from Kit at runtime).
 
 ## Key files
 
 | File | Purpose |
 |------|---------|
 | `source/data/interactions.json` | Map marker interaction point definitions |
-| `source/data/map_markers/*.png` | Marker icon images |
+| `web-viewer-sample-main/src/features/cu/figma-export-icons/*.svg` | Map marker (and other CU) icons — basename in `interactions.json` |
 | `source/data/scenes/sublayers/player_spawnpoints_layer.usda` | Spawn point Xform prims |
-| `InteractionBoxesOverlay.tsx` + `.css` | mapMarker style renderer + styling |
-| `vite.config.ts` | `@kit-map-markers` alias for image serving |
+| `InteractionBoxesOverlay.tsx` + `.css` | mapMarker renderer; `resolveLocalized` + `titleI18nKey` / `subtitleI18nKey` / `bodyI18nKey` |
+| `web-viewer-sample-main/src/i18n/locales/*.json` | Map marker titles via `interactions.map_marker_*` (or shared keys e.g. `search.findSeat`) |
 | `messaging.ts` | `sendMessage` helper used for teleport |
 
 ## Related

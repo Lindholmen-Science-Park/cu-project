@@ -265,25 +265,24 @@
       ]
     },
     {
-      "id": "map_marker_entrance",
-      "label": "Start",
+      "id": "map_marker_stadium_entrance",
+      "label": "Entrance",
       "interactionType": "area",
       "category": "mapMarker",
       "scene": ["main_scene", "main_scene_light"],
-      "position": { "type": "xform", "primName": "PlayerSpawnPoint_01", "positionOffset": [0, 300, 0] },
+      "position": { "type": "xform", "primName": "PlayerSpawnPoint_Entrance", "positionOffset": [0, 300, 0] },
       "trigger": { "type": "proximity", "activation": "always" },
       "behaviors": [
         {
           "type": "projectable",
           "ui": {
-            "title": "Start",
-            "title_sv": "Start",
-            "title_fr": "Départ",
-            "title_es": "Inicio",
+            "title": "Entrance",
+            "titleI18nKey": "interactions.map_marker_stadium_entrance.title",
             "style": "mapMarker",
-            "icon": "arena.png",
-            "spawnPoint": "PlayerSpawnPoint_01",
-            "markerVariant": "findSeat"
+            "icon": "Entrance.svg",
+            "spawnPoint": "PlayerSpawnPoint_Entrance",
+            "is_accessible": true,
+            "markerVariant": "entrance"
           }
         }
       ]
@@ -301,8 +300,9 @@
           "type": "projectable",
           "ui": {
             "title": "Foyer",
+            "titleI18nKey": "interactions.map_marker_foyer.title",
             "style": "mapMarker",
-            "icon": "foyer.png",
+            "icon": "arena.svg",
             "spawnPoint": "PlayerSpawnPoint_Foyer",
             "is_accessible": true,
             "markerVariant": "findSeat"
@@ -323,11 +323,9 @@
           "type": "projectable",
           "ui": {
             "title": "Find my seat",
-            "title_sv": "Hitta min plats",
-            "title_fr": "Trouver ma place",
-            "title_es": "Encontrar mi asiento",
+            "titleI18nKey": "search.findSeat",
             "style": "mapMarker",
-            "icon": "find_my_seat.png",
+            "icon": "Find seat.svg",
             "spawnPoint": "PlayerSpawnPoint_Arena",
             "markerVariant": "findSeat"
           }

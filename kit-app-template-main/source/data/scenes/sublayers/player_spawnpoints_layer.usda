@@ -38,6 +38,14 @@ over "World"
         double3 xformOp:translate = (-1972.5856781970579, 2285.4629807289966, -4444.121881314821)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
+
+    def Xform "PlayerSpawnPoint_Entrance"
+    {
+        float3 xformOp:rotateXYZ = (0, 225, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-3191.699462890625, 2289.593505859375, -6583.5830078125)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
 }
 
 over "OmniverseKit_Persp"

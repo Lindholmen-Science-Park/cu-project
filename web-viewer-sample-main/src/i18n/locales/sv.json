@@ -477,6 +477,12 @@
       "chapter_intro": "Introduktion",
       "chapter_tour_360": "360°-tur",
       "chapter_highlights": "Höjdpunkter"
+    },
+    "map_marker_stadium_entrance": {
+      "title": "Entré"
+    },
+    "map_marker_foyer": {
+      "title": "Foajé"
     }
   },
   "spatialSound": {

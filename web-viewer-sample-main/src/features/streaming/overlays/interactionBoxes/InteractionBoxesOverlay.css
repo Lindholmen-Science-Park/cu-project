@@ -449,6 +449,20 @@ img.ibox-speech-bottom-avatar {
   background: #ebebeb;
 }
 
+/* Bird’s-eye CU pins — Lexend SemiBold label; dark purple text (Entrance + Foyer + Find my seat) */
+.ibox-map-marker.ibox-map-marker--entrance .ibox-map-marker-label,
+.ibox-map-marker.ibox-map-marker--find-seat.ibox-map-marker--cu-poi-label .ibox-map-marker-label {
+  font-family: Lexend, system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.2;
+  letter-spacing: 0;
+  color: var(--Dark-Purple, #351a84);
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+}
+
 /* ── videoTrigger style ── */
 
 .ibox-video-trigger {

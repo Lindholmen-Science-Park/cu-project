@@ -477,6 +477,12 @@
       "chapter_intro": "Introduction",
       "chapter_tour_360": "Visite 360°",
       "chapter_highlights": "Points forts"
+    },
+    "map_marker_stadium_entrance": {
+      "title": "Entrée"
+    },
+    "map_marker_foyer": {
+      "title": "Foyer"
     }
   },
   "spatialSound": {
