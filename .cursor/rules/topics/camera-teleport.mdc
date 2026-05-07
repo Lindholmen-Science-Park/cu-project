@@ -301,10 +301,11 @@ Both call the same `_on_view_type_changed` callback which:
 
 | Prim | Purpose |
 |---|---|
-| `PlayerSpawnPoint_01` | Default first-person spawn (ground level) |
+| `PlayerSpawnPoint_01` | Default first-person spawn (ground level); optional bird-eye pin removed — spawn only |
 | `PlayerSpawnPoint_02` | Default bird's-eye spawn (high altitude, angled down) |
 | `PlayerSpawnPoint_Arena` | Named spawn — arena interior |
 | `PlayerSpawnPoint_Foyer` | Named spawn — foyer |
+| `PlayerSpawnPoint_Entrance` | Named spawn — stadium entrance (bird-eye map marker) |
 
 Each is a `def Xform` with `xformOp:translate`, rotation, and scale. Adding a new spawn point: add a new Xform to this layer, then reference its name in `interactions.json` (for map markers) or use it directly via `teleportToSpawnpoint` events.
 

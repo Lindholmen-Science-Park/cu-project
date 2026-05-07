@@ -66,25 +66,8 @@ export type UiInteractionBoxesUpdate = {
 import { computeVideoContentRect, type ContentRect } from '../overlayUtils';
 import { useSmoothedOverlayPosition } from '../useSmoothedOverlayPosition';
 
-const markerImgModules = import.meta.glob(
-  '../../../../../../kit-app-template-main/source/data/map_markers/*.{png,jpg,webp}',
-  { eager: true, import: 'default' },
-) as Record<string, string>;
-const markerImgLocal = import.meta.glob('./map-markers/*.{png,jpg,webp}', {
-  eager: true,
-  import: 'default',
-}) as Record<string, string>;
 const markerImages: Record<string, string> = {};
-for (const [path, url] of Object.entries(markerImgModules)) {
-  const filename = path.split('/').pop();
-  if (filename) markerImages[filename] = url;
-}
-/* Local overrides (e.g. find_my_seat.png) — drop-in replacements without touching Kit data. */
-for (const [path, url] of Object.entries(markerImgLocal)) {
-  const filename = path.split('/').pop();
-  if (filename) markerImages[filename] = url;
-}
-/* CU Figma exports (SVG) — use in interactions.json as "icon": "Pin_scandinavium.svg" etc. */
+/* Bird-eye map marker icons: CU Figma SVGs (`interactions.json` `ui.icon` basename). */
 const markerImgFigma = import.meta.glob('../../../cu/figma-export-icons/*.svg', {
   eager: true,
   import: 'default',
@@ -298,13 +281,14 @@ function isFindMySeatMapPin(
   if (ui?.markerVariant !== 'findSeat') return false;
   // Interaction id is authoritative — map marker icons may be swapped in data without changing behavior.
   if (interactionId === 'map_marker_arena') return true;
-  if (interactionId === 'map_marker_entrance') return false;
   const icon = String(ui?.icon || '').toLowerCase();
   const titleLower = markerTitle.trim().toLowerCase();
   const byTitle = titleLower === findSeatLabelLower;
   const byIcon =
     icon === 'find_my_seat.png' ||
     icon.endsWith('find_my_seat.png') ||
+    icon === 'find seat.svg' ||
+    icon.endsWith('find seat.svg') ||
     icon === 'arena.png' ||
     icon === 'arena' ||
     icon.endsWith('/arena.png') ||
@@ -327,24 +311,31 @@ function MapMarkerPin({
   const ui = c.ui as Record<string, any> | undefined;
   const pinOnly = ui?.markerVariant === 'pinOnly';
   const findSeat = ui?.markerVariant === 'findSeat';
+  /** Shares find-seat cluster chrome, peer fade, and sheet-selected lime with foyer / arena pins. */
+  const findSeatCluster = findSeat || ui?.markerVariant === 'entrance';
   const sheetSelected =
-    findSeat && payload && selectedMapMarkerId != null && selectedMapMarkerId === payload.id;
+    findSeatCluster && payload && selectedMapMarkerId != null && selectedMapMarkerId === payload.id;
   /** After opening a marker sheet, non-selected pins fade so the active one reads as lime. */
   const peerFaded =
-    findSeat &&
+    findSeatCluster &&
     payload &&
     selectedMapMarkerId != null &&
     selectedMapMarkerId !== payload.id;
+  const entranceVariant = ui?.markerVariant === 'entrance';
+  /** Same Lexend / dark-purple label as Entrance (Start pin unchanged). */
+  const cuPoiLexendLabel = c.id === 'map_marker_foyer' || c.id === 'map_marker_arena';
   return (
     <SmoothedOverlayAnchor
-      className={`ibox-map-marker${pinOnly ? ' ibox-map-marker--pin-only' : ''}${findSeat ? ' ibox-map-marker--find-seat' : ''}${
+      className={`ibox-map-marker${pinOnly ? ' ibox-map-marker--pin-only' : ''}${findSeatCluster ? ' ibox-map-marker--find-seat' : ''}${
         sheetSelected ? ' ibox-map-marker--find-seat-selected' : ''
-      }${peerFaded ? ' ibox-map-marker--find-seat-peer' : ''}`}
+      }${peerFaded ? ' ibox-map-marker--find-seat-peer' : ''}${entranceVariant ? ' ibox-map-marker--entrance' : ''}${
+        cuPoiLexendLabel ? ' ibox-map-marker--cu-poi-label' : ''
+      }`}
       targetX={c.x}
       targetY={c.y}
       role="button"
       tabIndex={0}
-      aria-pressed={findSeat ? sheetSelected : undefined}
+      aria-pressed={findSeatCluster ? sheetSelected : undefined}
       aria-label={c.title}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -434,19 +425,25 @@ export const InteractionBoxesOverlay: React.FC<InteractionBoxesOverlayProps> = (
   /**
    * Resolve a localized field from the interaction UI object.
    *
-   * Kit emits per-language overrides via the `<field>_<lang>` convention
-   * (e.g. `title_sv`, `subtitle_fr`, `body_es`, `severity_sv`). We cover the
-   * full set we surface in the UI here, with English (the bare field) as the
-   * fallback so untranslated fields still render rather than disappearing.
+   * 1. Optional `titleI18nKey` / `subtitleI18nKey` / `bodyI18nKey` — full i18next
+   *    key (e.g. `interactions.map_marker_stadium_entrance.title`, `search.findSeat`);
+   *    English fallback is the bare `title` / `subtitle` / `body` from Kit JSON.
+   * 2. Kit per-language overrides: `title_sv`, `subtitle_fr`, etc. (legacy).
    */
   const resolveLocalized = useCallback((ui: Record<string, any>, field: string): string | undefined => {
+    const i18nKeyField = `${field}I18nKey`;
+    const i18nKey = ui[i18nKeyField];
+    if (typeof i18nKey === 'string' && i18nKey.trim()) {
+      const def = ui[field] != null ? String(ui[field]) : '';
+      return String(t(i18nKey.trim(), def ? { defaultValue: def } : {}));
+    }
     const lang = (i18n.language || 'en').split('-')[0];
     if (lang && lang !== 'en') {
       const localized = ui[`${field}_${lang}`];
       if (localized) return String(localized);
     }
     return ui[field] != null ? String(ui[field]) : undefined;
-  }, [i18n.language]);
+  }, [i18n.language, t]);
 
   const handleSpeakToggle = useCallback(
     (cardKey: string, text: string, voiceProfile?: AvatarVoiceProfile) => {
