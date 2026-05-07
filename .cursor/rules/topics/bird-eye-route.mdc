@@ -102,7 +102,16 @@ This reuses the same corridor waypoint graph as first-person seat navigation. Se
 
 ## Kit projector
 
-**File**: `navmesh_route_extension/services/kit_services/bird_eye_route_projector.py`
+**Package**: `navmesh_route_extension/services/kit_services/bird_eye_route_projector/` — import surface unchanged (`from …bird_eye_route_projector import BirdEyeRouteProjector`). Internals are split for readability:
+
+| Module | Responsibility |
+|---|---|
+| `projector.py` | `BirdEyeRouteProjector` — channel state, update subscription, RDP via `navigation_guide.douglas_peucker_indices`, throttled `_on_update` |
+| `projection.py` | `project_waypoints_to_screen()` — active viewport, `world_to_ndc`, behind-camera cull, NDC → Kit pixels |
+| `overlay_dispatch.py` | `dispatch_bird_eye_route_overlay()` — `birdEyeRouteOverlay` payload via `dispatch_to_events2` |
+| `resolution.py` | `get_renderer_resolution()` — carb renderer width/height |
+| `constants.py` | `RDP_EPSILON_CM`, `UPDATE_INTERVAL_MS` |
+| `types.py` | `Vec3` |
 
 | Constant | Value | Purpose |
 |---|---|---|
@@ -113,7 +122,7 @@ This reuses the same corridor waypoint graph as first-person seat navigation. Se
 
 - **`on_route_computed(points_3d)`** — receives 3D waypoints from `navmeshRouteWaypoints` event, applies RDP simplification, stores for projection.
 - **`_on_update()`** — per-frame callback (throttled). Checks `viewType == "birdEye"`, projects waypoints to screen coords, dispatches overlay event.
-- **`_project_waypoints()`** — uses `viewport_api.world_to_ndc` for projection. Filters out points behind the camera using camera inverse transform.
+- **Projection** — `project_waypoints_to_screen()` in `projection.py` (called from `BirdEyeRouteProjector._project_waypoints`): uses `viewport_api.world_to_ndc`, filters points behind the camera via camera inverse transform.
 - **`clear_route()`** — wipes stored waypoints, dispatches empty overlay update.
 
 ### Projection pipeline
@@ -134,7 +143,7 @@ The navmesh route extension's `services/kit_services/` folder is organized as:
 | `route_engine/` | (package) | `RouteConfig` (`types.py`), `RouteInstance` (mixins: `compute.py`, `player_route.py`, `arrival.py`, `instance_base.py`) — pathfinding, measurement, arrival |
 | `navmesh_route_service/` | (package) | `service.py` — `NavMeshRouteService`; `constants.py` / `waypoint_dispatch.py` / `refs.py` — small helpers |
 | `navmesh_bake_utils.py` | ~160 | Standalone async baking functions: `wait_for_navmesh_ready`, `change_agent_settings_and_rebake`, `rebake_navmesh` |
-| `bird_eye_route_projector.py` | ~130 | Projection-only: receives computed 3D path, applies RDP, projects per-frame |
+| `bird_eye_route_projector/` | (package) | Bird-eye overlay: `projector.BirdEyeRouteProjector`, `projection`, `overlay_dispatch`, `resolution`, `constants` — receives computed 3D path, RDP, per-frame projection (no pathfinding) |
 | `navmesh_bake_orchestrator.py` | ~560 | Bake orchestrator, area providers |
 | `route_measure/` | (package) | Route measurement (distance/time): `compute_single`, `compute_multi`, `exits`, `shortcut_fallback`, etc.; import from `route_measure` or `route_measure.route_measure_service` |
 | `navigation_guide.py` | ~253 | Turn-by-turn guide, RDP algorithm |
@@ -263,7 +272,7 @@ Three buttons in the "Bird's Eye Routes" section (visible only when `currentCame
 | `route_engine/` | RouteConfig + RouteInstance — shared route calculation engine (see package `__init__.py`) |
 | `navmesh_route_service/` | `NavMeshRouteService` in `service.py` — multi-route manager, cost areas, event dispatch |
 | `navmesh_bake_utils.py` | Shared NavMesh baking utilities |
-| `bird_eye_route_projector.py` | RDP simplification, per-frame projection (no pathfinding) |
+| `bird_eye_route_projector/` | RDP simplification, per-frame projection, overlay dispatch (no pathfinding) |
 | `navmesh_route_extension/extension.py` | Event handlers, start/end resolution, waypoint computation, bird-eye wiring |
 | `BirdEyeRouteOverlay.tsx` + `.css` | SVG polyline rendering + endpoint bubbles |
 | `directions-icons/flag-pennant.svg` + `cu/figma-export-icons/MapPinSimpleArea.svg` | Bubble marker icons (flag for destination, dark-purple pin for start) |

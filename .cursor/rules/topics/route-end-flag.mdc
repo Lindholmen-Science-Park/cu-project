@@ -12,7 +12,7 @@ A flag-shaped marker that sits **50 cm before the true destination** of every dr
 ## Scope (FP-only, sphere-trail only)
 
 - The flag is authored from inside `draw_path_curve(...)`, so it shares the **exact same gate as the floating waypoint spheres** (`drawPath: true`). Any route that draws the FP sphere trail also gets the flag; routes that don't (point-and-click `player`/`default` default to `drawPath: false` per `navmesh-path-refinement.mdc`) get neither.
-- **Bird-eye SVG overlay is intentionally untouched.** That overlay lives browser-side (`BirdEyeRouteProjector`) and projects the same polyline to a 2D SVG `polyline`; the flag pipeline never runs through that path.
+- **Bird-eye SVG overlay is intentionally untouched.** That overlay lives browser-side (`BirdEyeRouteOverlay`); Kit's `BirdEyeRouteProjector` only supplies projected screen coordinates for the same polyline — the USD flag pipeline never runs through that path.
 
 ## Pipeline
 

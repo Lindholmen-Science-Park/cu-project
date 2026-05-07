@@ -32,13 +32,13 @@ younite.picking_extension — raycasts, emits younite.pick.result
        ▼
 BirdEyePinService._on_pick_result              (navmesh_route_extension)
        │
-       ├─ _nearest_magnet_with_xz_dist2()  — nearest nav_waypoint_* / PlayerSpawnPoint_*
+       ├─ magnets.nearest_magnet_with_xz_dist2() — nearest nav_waypoint_* / PlayerSpawnPoint_*
        │
        ├─ XZ distance ≤ MAX_MAGNET_SNAP_XZ_CM
        │       → _emit_magnet_pin() → projector.set_pin_marker(pos)
        │       → dispatch 'birdEyePinSheet' (magnet pos + label + isInsideNavmesh:true)
        │
-       └─ else → _handle_outside() → _snap_to_osm() (nearest OSM graph node)
+       └─ else → _handle_outside() → BirdEyePinOsmSnap.snap_click() (nearest OSM graph node)
                   → projector.set_pin_marker(snapped)
                   → dispatch 'birdEyePinSheet' (snapped pos + label + isInsideNavmesh:false)
        │
@@ -112,16 +112,16 @@ The branch is **suppressed once a route polyline is already drawn** on the bird-
 
 | Magnet | USD prim | Label source |
 |---|---|---|
-| Corridor waypoint | `nav_waypoint_*` (from `waypoint_router._scan_waypoints`) | `_waypoint_label()` — entrance suffix → "Entrance N", single-letter → "Section X", two-letter → "Near X / Y" |
-| Named spawn point | `/World/PlayerSpawnPoint_<Name>` (digit-suffixed are camera spawns, skipped) | `_SPAWN_POINT_LABELS` table, else humanized suffix |
+| Corridor waypoint | `nav_waypoint_*` (from `waypoint_router._scan_waypoints`) | `labels.waypoint_label()` — entrance suffix → "Entrance N", single-letter → "Section X", two-letter → "Near X / Y" |
+| Named spawn point | `/World/PlayerSpawnPoint_<Name>` (digit-suffixed are camera spawns, skipped) | `constants.SPAWN_POINT_LABELS`, else humanized suffix |
 
-`_nearest_magnet_with_xz_dist2()` returns the nearest magnet by **horizontal** distance from the 3D hit (roof clicks use the same plan-view column as ground). If that squared XZ distance is ≤ `MAX_MAGNET_SNAP_XZ_CM`², the pin lands **on** the magnet; otherwise the click is treated as outside (OSM snap). Adding waypoints shrinks dead zones inside that radius without navmesh queries.
+`magnets.nearest_magnet_with_xz_dist2()` returns the nearest magnet by **horizontal** distance from the 3D hit (roof clicks use the same plan-view column as ground). If that squared XZ distance is ≤ `MAX_MAGNET_SNAP_XZ_CM`², the pin lands **on** the magnet; otherwise the click is treated as outside (OSM snap). Adding waypoints shrinks dead zones inside that radius without navmesh queries.
 
 ### Outside (no nearby magnet) snap
 
-`_snap_to_osm()` runs `OsmGraphService.nearest_node(click - roadsOffset, mode=self._active_osm_mode(), component=main_component)` and re-applies the offset. The pin lands on the closest **mode-reachable** OSM graph node (using the node's authored Y so the flag sits on the road plane, not on a roof / lawn / waterway picked by the raycast).
+`BirdEyePinOsmSnap.snap_click()` (`bird_eye_pin_service/osm.py`) runs `OsmGraphService.nearest_node(click - roadsOffset, mode=<active OSM mode>, component=main_component)` and re-applies the offset. The pin lands on the closest **mode-reachable** OSM graph node (using the node's authored Y so the flag sits on the road plane, not on a roof / lawn / waterway picked by the raycast).
 
-`_active_osm_mode()` reads the production CU accessibility state from `NavMeshModeCache.get_active_mode()` and maps it directly onto the OSM mode (`walking` / `wheelchair`); the component id is resolved against the same mode-scoped labelling, so in wheelchair mode the pin cannot snap to a foot-only node that is unreachable from the main wheelchair-connected subgraph.
+Mode resolution reads the production CU accessibility state from `NavMeshModeCache.get_active_mode()` and maps it onto the OSM mode (`walking` / `wheelchair`); the component id is resolved against the same mode-scoped labelling, so in wheelchair mode the pin cannot snap to a foot-only node that is unreachable from the main wheelchair-connected subgraph.
 
 No OSM route is planned at pin time — route composition is entirely deferred to the `RouteComposer` when the user presses "Get directions". The composer resolves the same mode via its own `_active_osm_mode()` helper, so the snap and the composed route always agree on reachability.
 
@@ -233,15 +233,16 @@ All three channels have independent lifetimes (the pin sheet may still be open a
 | File | Role |
 |---|---|
 | `kit/.../bird_eye_zoom_service.py` | `focalLength` mutation on session layer |
-| `kit/.../bird_eye_pin_service.py` | Pick-result consumer; NavMesh containment; magnet scan; OSM snap; sheet dispatch |
-| `kit/.../bird_eye_route_projector.py` | Three-channel polyline / marker projection |
+| `kit/.../bird_eye_pin_service/` | Package — `service.BirdEyePinService` (Events 2.0 pick / teleport / dismiss); `magnets` (waypoint + spawn scan, nearest magnet); `osm.BirdEyePinOsmSnap`; `labels`, `constants`, `sheet`, `projector` |
+| `kit/.../bird_eye_route_projector/` | Package — `projector.BirdEyeRouteProjector`; `projection`, `overlay_dispatch`, `resolution`, `constants` (NavMesh + OSM + pin + start/end anchors) |
 | `kit/.../route_composer/` | Unified route planning package — see `route-composer.mdc` |
 | `kit/.../feature_commands_service/map_marker_directions.py` | `MapMarkerDirectionsHandler` — orchestrates compose-preview → FP-enter → teleport → `navigationStateSet`(useComposer=True) → overlay lift |
 | `kit/.../feature_commands_service/directions_utils.py` | `compose_route`, `yaw_from_polyline` helpers (preview + start rotation only) |
 | `kit/.../navmesh_route_extension/.../navmesh_route_service/service.py` | `NavMeshRouteService.set_route_for_id(use_composer=True)` — single entry point shared with seat_nav |
 | `kit/.../navmesh_route_extension/.../route_engine/compute.py` + `.../route_engine/player_route.py` | `_compute_path` — single composer-driven pathfinder for every non-player route; `_player_compute_in_thread` for point-and-click |
 | `kit/.../usd_viewer_player_core_extension/.../navigation_orchestrator_service.py` | `NavigationState.use_composer` propagated through `_apply_state` → `navmeshRouteCalculate` |
-| `kit/.../navmesh_route_extension/extension.py` | `BirdEyePinService` wiring + `_on_bird_eye_route_request` composer invocation |
+| `kit/.../navmesh_route_extension/extension_lifecycle.py` | Constructs `BirdEyePinService` on startup |
+| `kit/.../navmesh_route_extension/events/bird_eye_routes.py` | `_on_bird_eye_route_request` composer invocation + overlay hooks |
 | `web/.../AppStream.tsx` | Wheel / pinch zoom, `birdEyePin` pick branch |
 | `web/.../MapMarkerPoiSheet.tsx` | Teleport (inside only) / Get directions |
 | `web/.../MapMarkerDirectionsPanel.tsx` | `pin` variant preview + Start Navigation dispatch |
@@ -277,7 +278,7 @@ All three channels have independent lifetimes (the pin sheet may still be open a
 
 | File | Constant | Value | Purpose |
 |---|---|---|---|
-| `bird_eye_pin_service.py` | `MAX_MAGNET_SNAP_XZ_CM` | 2500.0 | Max horizontal distance from click to nearest waypoint/spawn for in-arena pin (25 m) |
+| `bird_eye_pin_service/constants.py` | `MAX_MAGNET_SNAP_XZ_CM` | 2500.0 | Max horizontal distance from click to nearest waypoint/spawn for in-arena pin (25 m) |
 | `route_composer/composer.py` | `NAVMESH_TOLERANCE_CM` | 50.0 | Mirror for the composer's "is this position on a NavMesh?" check |
 | `route_composer/composer.py` | `OSM_SEGMENT_SPEED` | 5.0 | Per-segment speed boost for OSM crossings |
 | `route_composer/composer.py` | `NAVMESH_SEGMENT_SPEED` | 1.0 | Base speed multiplier for NavMesh segments |
