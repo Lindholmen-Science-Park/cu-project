@@ -10,7 +10,8 @@ import seatNavPlayIcon from '@icons/seat-route/figma-5706-play.svg';
 import seatNavPauseIcon from '@icons/seat-route/figma-april-pause.svg';
 import StreamCloseXIcon from '@icons/seat-route/StreamCloseXIcon';
 import FlagPennantIcon from '@icons/seat-navigation/FlagPennantIcon';
-import { MediaMuteIcon, MediaVolumeOnIcon } from '../cu/controls/MediaPlayerControls';
+import SeatNavSpeakerMutedIcon from '@icons/seat-route/SeatNavSpeakerMutedIcon';
+import { MediaVolumeOnIcon } from '../cu/controls/MediaPlayerControls';
 import clockSvg from '@icons/seat-route/clock.svg';
 import distanceSvg from '@icons/seat-route/distance.svg';
 import mapPinSimpleAreaSvg from '@icons/seat-route/map-pin-simple-area.svg';
@@ -96,7 +97,7 @@ const AppStreamSeatOverlays: React.FC<AppStreamSeatOverlaysProps> = ({
                                         }}
                                     >
                                         {seatRouteStreamAudioMuted ? (
-                                            <MediaMuteIcon className="stream-seat-nav-info__speaker-icon" />
+                                            <SeatNavSpeakerMutedIcon />
                                         ) : (
                                             <MediaVolumeOnIcon className="stream-seat-nav-info__speaker-icon" />
                                         )}
@@ -150,7 +151,7 @@ const AppStreamSeatOverlays: React.FC<AppStreamSeatOverlaysProps> = ({
                                         }}
                                     >
                                         {seatRouteStreamAudioMuted ? (
-                                            <MediaMuteIcon className="stream-seat-nav-info__speaker-icon" />
+                                            <SeatNavSpeakerMutedIcon />
                                         ) : (
                                             <MediaVolumeOnIcon className="stream-seat-nav-info__speaker-icon" />
                                         )}
@@ -215,7 +216,7 @@ const AppStreamSeatOverlays: React.FC<AppStreamSeatOverlaysProps> = ({
                                             }}
                                         >
                                             {seatRouteStreamAudioMuted ? (
-                                                <MediaMuteIcon className="stream-seat-nav-info__speaker-icon" />
+                                                <SeatNavSpeakerMutedIcon />
                                             ) : (
                                                 <MediaVolumeOnIcon className="stream-seat-nav-info__speaker-icon" />
                                             )}
