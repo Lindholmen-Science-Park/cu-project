@@ -11043,7 +11043,158 @@ over "World"
             uniform token physics:approximation = "none"
             bool physics:collisionEnabled = 1
         }
-    }
 
+        over "ArenaStairs"
+        {
+            over "ArenaStairs"
+            {
+                over "ArenaStairs"
+                {
+                    over "Trappa_nedre_parkett001"
+                    {
+                        over "Trappa_nedre_parkett001" (
+                            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                        )
+                        {
+                            uniform token physics:approximation = "none"
+                            bool physics:collisionEnabled = 1
+                        }
+                    }
+
+                    over "Trappa_nedre_parkett002"
+                    {
+                        over "Trappa_nedre_parkett001" (
+                            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                        )
+                        {
+                            uniform token physics:approximation = "none"
+                            bool physics:collisionEnabled = 1
+                        }
+                    }
+
+                    over "Trappa_nedre_parkett003"
+                    {
+                        over "Trappa_nedre_parkett001" (
+                            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                        )
+                        {
+                            uniform token physics:approximation = "none"
+                            bool physics:collisionEnabled = 1
+                        }
+                    }
+
+                    over "Trappa_nedre_parkett004"
+                    {
+                        over "Trappa_nedre_parkett001" (
+                            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                        )
+                        {
+                            uniform token physics:approximation = "none"
+                            bool physics:collisionEnabled = 1
+                        }
+                    }
+
+                    over "Trappa_nedre_parkett005"
+                    {
+                        over "Trappa_nedre_parkett001" (
+                            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                        )
+                        {
+                            uniform token physics:approximation = "none"
+                            bool physics:collisionEnabled = 1
+                        }
+                    }
+
+                    over "Trappa_nedre_parkett006"
+                    {
+                        over "Trappa_nedre_parkett001" (
+                            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                        )
+                        {
+                            uniform token physics:approximation = "none"
+                            bool physics:collisionEnabled = 1
+                        }
+                    }
+
+                    over "Trappa_nedre_parkett007"
+                    {
+                        over "Trappa_nedre_parkett001" (
+                            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                        )
+                        {
+                            uniform token physics:approximation = "none"
+                            bool physics:collisionEnabled = 1
+                        }
+                    }
+
+                    over "Trappa_nedre_parkett008"
+                    {
+                        over "Trappa_nedre_parkett001" (
+                            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                        )
+                        {
+                            uniform token physics:approximation = "none"
+                            bool physics:collisionEnabled = 1
+                        }
+                    }
+
+                    over "Trappa_nedre_parkett009"
+                    {
+                        over "Trappa_nedre_parkett001" (
+                            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                        )
+                        {
+                            uniform token physics:approximation = "none"
+                            bool physics:collisionEnabled = 1
+                        }
+                    }
+
+                    over "Trappa_nedre_parkett010"
+                    {
+                        over "Trappa_nedre_parkett001" (
+                            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                        )
+                        {
+                            uniform token physics:approximation = "none"
+                            bool physics:collisionEnabled = 1
+                        }
+                    }
+
+                    over "Trappa_nedre_parkett011"
+                    {
+                        over "Trappa_nedre_parkett001" (
+                            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                        )
+                        {
+                            uniform token physics:approximation = "none"
+                            bool physics:collisionEnabled = 1
+                        }
+                    }
+
+                    over "Trappa_nedre_parkett012"
+                    {
+                        over "Trappa_nedre_parkett001" (
+                            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                        )
+                        {
+                            uniform token physics:approximation = "none"
+                            bool physics:collisionEnabled = 1
+                        }
+                    }
+
+                    over "Trappa_nedre_parkett013"
+                    {
+                        over "Trappa_nedre_parkett001" (
+                            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                        )
+                        {
+                            uniform token physics:approximation = "none"
+                            bool physics:collisionEnabled = 1
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
