@@ -1738,28 +1738,6 @@ body[data-theme='dark'] .cu-controls-menu-search-edge-btn.cu-controls-menu-searc
   filter: none !important;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .avatar-chat-mic-icon[src*='Microphone.svg'] {
-    content: url('/src/features/streaming/overlays/avatarChat/Microphone-dark.svg') !important;
-  }
-}
-
-:root[data-theme='dark'] .avatar-chat-mic-icon[src*='Microphone.svg'],
-body[data-theme='dark'] .avatar-chat-mic-icon[src*='Microphone.svg'] {
-  content: url('/src/features/streaming/overlays/avatarChat/Microphone-dark.svg') !important;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .cu-controls-menu-search-mic-btn .cu-controls-menu-search-edge-img[src*='Microphone.svg'] {
-    content: url('/src/features/cu/search-bar-icons/Microphone-dark.svg') !important;
-  }
-}
-
-:root[data-theme='dark'] .cu-controls-menu-search-mic-btn .cu-controls-menu-search-edge-img[src*='Microphone.svg'],
-body[data-theme='dark'] .cu-controls-menu-search-mic-btn .cu-controls-menu-search-edge-img[src*='Microphone.svg'] {
-  content: url('/src/features/cu/search-bar-icons/Microphone-dark.svg') !important;
-}
-
 /*
  * Ibox — lukitut mitat (Figma 5750-14021):
  * Kupla: padding 10px, radius 12px, border 1px rgba(216,207,255,0.3), tausta Dark Purple.

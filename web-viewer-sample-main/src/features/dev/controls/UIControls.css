@@ -730,6 +730,16 @@
 .speed-label { font-size: 11px; color: rgba(255, 255, 255, 0.7); font-style: italic; }
 .speed-title { color: #76b900 !important; }
 
+.controls-subtitle--camera-height-block {
+    margin-top: 10px;
+}
+
+.control-mode-btn--camera-height-reset {
+    margin-top: 4px;
+    font-size: 11px;
+    padding: 2px 10px;
+}
+
 /* Fog Controls */
 .fog-control { width: 100%; padding: 8px 0; }
 .fog-slider-container { display: flex; flex-direction: column; gap: 8px; width: 100%; }

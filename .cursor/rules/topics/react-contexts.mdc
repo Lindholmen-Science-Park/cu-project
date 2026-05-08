@@ -5,7 +5,8 @@ globs: web-viewer-sample-main/src/features/**/*.tsx,web-viewer-sample-main/src/f
 
 # React Context Architecture
 
-All shared web-side state lives in **9 domain-specific React Contexts** under
+All shared web-side state lives in **nine domain-specific React Contexts** plus
+**`StreamShellContext`** (spectator join only) under
 `web-viewer-sample-main/src/features/streaming/contexts/`. Six broad-domain
 contexts cover most of the app; three narrow feature contexts
 (`SpatialSoundContext`, `Video360Context`, `VideoBookSettingsContext`) hold
@@ -13,9 +14,46 @@ overlay-specific or session media preferences (the first two: entry, open flag,
 per-session onboarding; `VideoBookSettingsContext`: shared videobook / 360 /
 spatial caption size and related controls).
 
+## Repository layout vs runtime tree
+
+On disk, `features/streaming/` holds the **viewer shell** (WebRTC, provider
+stack, shared widgets/overlays). `features/cu/` and `features/dev/` are
+**mode-specific UI** imported by `CuViewLayer` and `DevViewLayer` — they are
+**not** above the context providers in the React tree. Runtime order is:
+**contexts → shared layers → CU or DEV view layer → leaf components.**
+
+App-wide **CU vs DEV mode** is `AppModeContext` (`src/context/AppModeContext.tsx`),
+mounted in `App.tsx`. It is **re-exported** from
+`features/streaming/contexts/index.ts` as `useAppMode` / `AppModeProvider` aliases
+so consumers can import mode next to domain hooks from one barrel when desired.
+
+## Kit-backed settings and World State Sync
+
+Anything that mirrors **Kit / world configuration** (camera height, weather,
+season, time, fog, navmesh mode, movement speed, physics, people visibility,
+camera view type, etc.) must live in **one field** on the appropriate domain
+context (`Environment`, `Control`, `Navigation`). Dev hamburger panels, CU quick
+settings, and CU full settings must **read and write that same field** — no
+parallel `useState` for the same knob.
+
+Reconnect and refresh: Kit is authoritative. See `world-state-sync.mdc` —
+`worldStateSync` updates the same context setters via `worldStateHandlers.ts`.
+Purely **browser** preferences (theme, CU text size, some audio UI) stay out of
+world sync as documented there.
+
 ## Provider Hierarchy
 
-Providers are nested in `StreamOnlyWindow` in this order (outer → inner):
+Providers are nested in `StreamOnlyWindow` in this order (outer → inner).
+**Outside** the domain stack, `StreamShellProvider` wraps the spectator join
+gate and the stream provider tree (see `contexts/StreamShellContext.tsx`).
+
+```
+StreamShellProvider         → spectator join (viewer mode only)
+  StreamProvider            → stream connection, loading phases
+    EnvironmentProvider     → cameras, weather, sound, fog, sky
+```
+
+Full nesting (inside `StreamShellProvider` after join):
 
 ```
 StreamProvider              → stream connection, loading phases
@@ -207,6 +245,15 @@ file with `useState` + `useCallback` + `useMemo` and the exported
 `Provider`/`use*`/`*Type`/`*Entry` is the whole shape. Nest the new
 provider as a sibling of `ChatProvider` (so `ChatContext` can register
 Kit interaction actions that call into it).
+
+## WebRTC canvas (`AppStream`)
+
+`AppStreamCore` (default export from `features/streaming/AppStream.tsx`) is the
+low-level WebRTC surface; it accepts the full prop bundle (used by legacy
+`connection/Window.tsx`). **`AppStreamConnected`** is the Goteverse entry: it
+reads `useStream` / `useEnvironment` / `useNavigation` / `useControl` / `useAppUI`
+and passes session fields from `AppProps` plus the Kit event bridge — mount it
+only under the provider stack (`StreamOnlyWindowInner`).
 
 ## Kit → React Event Bridge
 

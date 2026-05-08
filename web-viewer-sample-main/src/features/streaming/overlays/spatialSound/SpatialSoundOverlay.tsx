@@ -12,7 +12,7 @@ import {
     MediaPlayPauseButton,
 } from '../../../cu/controls/MediaPlayerControls';
 import VideoBookSettingsPanel from '../../../cu/videobook/VideoBookSettingsPanel';
-import headphonesSvg from '../../../cu/figma-export-icons/headphones.svg';
+import headphonesSvg from '@icons/map-markers/headphones.svg';
 import { useAmbisonicPlayer } from './useAmbisonicPlayer';
 import './SpatialSoundOverlay.css';
 

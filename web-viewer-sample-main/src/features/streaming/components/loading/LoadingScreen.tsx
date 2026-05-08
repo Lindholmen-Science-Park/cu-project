@@ -1,7 +1,7 @@
 import React from 'react';
 import LoadingSpinner from './LoadingSpinner';
 import LoadingFooter from './LoadingFooter';
-import decorativeArcs from '../../../../assets/loading/decorativeArcs.svg';
+import decorativeArcs from '@icons/loading/decorativeArcs.svg';
 import './LoadingScreen.css';
 
 export interface LoadingScreenProps {

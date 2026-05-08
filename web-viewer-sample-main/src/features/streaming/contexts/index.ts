@@ -1,3 +1,16 @@
+export {
+    StreamShellProvider,
+    useStreamShell,
+    type StreamShellContextType,
+} from './StreamShellContext';
+
+/** CU vs DEV chrome — defined in App.tsx tree; re-exported here for one import path with domain contexts. */
+export {
+    AppModeProvider,
+    useAppMode,
+    type AppMode,
+} from '../../../context/AppModeContext';
+
 export { StreamContext, StreamProvider, useStream, type StreamContextType } from './StreamContext';
 export { EnvironmentContext, EnvironmentProvider, useEnvironment, type EnvironmentContextType } from './EnvironmentContext';
 export { NavigationContext, NavigationProvider, useNavigation, type NavigationContextType } from './NavigationContext';

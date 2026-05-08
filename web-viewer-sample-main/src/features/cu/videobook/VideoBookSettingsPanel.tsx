@@ -87,7 +87,7 @@ function RangeWithDots(
 /**
  * Slow / "min" glyph for the playback-speed slider's left edge. Uses `currentColor` so
  * the path inherits the slider row's text colour (Dark Purple). Original SVG asset lives
- * at `assets/videobook-speed-min.svg` for reference / future re-use.
+ * at `@icons/media/videobook/videobook-speed-min.svg` for reference / future re-use.
  */
 function SpeedMinIcon() {
     return (

@@ -2,8 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useControl, useEnvironment, useNavigation, useStream } from '../../contexts';
 import { computeVideoContentRect, type ContentRect } from '../overlayUtils';
 import { useSmoothedOverlayPosition } from '../useSmoothedOverlayPosition';
-import flagPennantUrl from '../../widgets/directions-icons/flag-pennant.svg';
-import mapPinUrl from '../../../cu/figma-export-icons/MapPinSimpleArea.svg';
+import flagPennantUrl from '@icons/navigation/flag-pennant.svg';
+import mapPinUrl from '@icons/map-markers/MapPinSimpleArea.svg';
 import './BirdEyeRouteOverlay.css';
 
 const VIDEO_ID = 'remote-video';

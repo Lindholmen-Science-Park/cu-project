@@ -77,9 +77,11 @@ Handles `event_type === 'worldStateSync'` in the central event handler chain. Ma
 - `cameraViewType` → `CameraType` (`firstPerson→first_person`, `birdEye→bird_eye`)
 - Direct passthrough for: `cameraHeight`, `fogIntensity`, `cloudCoverage`, `cumulusEnabled`, `physicsState`, `navmeshMode`, `navmeshBaking`, `peopleVisible`
 
-### Lifted CU state
-
-`weather`, `season`, and `timeOfDayMinutes` state was lifted from `CuViewLayer` to `StreamOnlyWindow` so the event handler has access to their setters. `CuViewLayer` receives these as props and passes them through to `CUControls` → `PeoplePanel`.
+Those handlers update **`Environment`** / **`Control`** / **`Navigation`** context
+setters so CU **World 3D** settings, dev environment widgets, and
+`worldStateSync` reconnect snapshots all reflect the same fields — no parallel
+React state for the same Kit knob between dev panels, CU quick controls, and
+CU full settings.
 
 ### `EventStateSetters` additions
 

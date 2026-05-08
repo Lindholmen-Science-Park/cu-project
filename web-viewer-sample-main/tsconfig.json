@@ -18,7 +18,12 @@
         "strict": true,
         "noUnusedLocals": true,
         "noUnusedParameters": true,
-        "noFallthroughCasesInSwitch": true
+        "noFallthroughCasesInSwitch": true,
+
+        "baseUrl": ".",
+        "paths": {
+            "@icons/*": ["src/icons/*"]
+        }
     },
     "include": ["src", "src/assets"],
     "references": [{ "path": "./tsconfig.node.json" }]

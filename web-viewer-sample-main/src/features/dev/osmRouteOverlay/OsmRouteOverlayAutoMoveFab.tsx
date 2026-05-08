@@ -3,8 +3,8 @@ import { useNavigation } from '../../streaming/contexts/NavigationContext';
 import { useControl } from '../../streaming/contexts/ControlContext';
 import { useEnvironment } from '../../streaming/contexts/EnvironmentContext';
 import { sendMessage } from '../../streaming/messaging';
-import seatNavPlayIcon from '../../streaming/icons/figma-5706-play.svg';
-import seatNavPauseIcon from '../../streaming/icons/figma-april-pause.svg';
+import seatNavPlayIcon from '@icons/seat-route/figma-5706-play.svg';
+import seatNavPauseIcon from '@icons/seat-route/figma-april-pause.svg';
 
 /**
  * Floating Play/Pause action button for the OSM route overlay.

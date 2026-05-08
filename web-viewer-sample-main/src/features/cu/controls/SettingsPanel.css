@@ -835,7 +835,7 @@
     border: none;
     border-radius: 0;
     cursor: pointer;
-    background: transparent url("./settings-icons/slider-switch.svg") center / contain no-repeat;
+    background: transparent url('../../../icons/settings/slider-switch.svg') center / contain no-repeat;
     -webkit-tap-highlight-color: transparent;
     transition: transform 0.2s ease;
 }

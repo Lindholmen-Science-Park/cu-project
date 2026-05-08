@@ -1,12 +1,12 @@
 import React from 'react';
-import settingsTrack254 from '../../world3d-settings/track-254.svg';
-import settingsPersonWalk from '../../world3d-settings/person-walk.svg';
-import settingsPersonWalkExplore from '../../world3d-settings/person-walk-explore.svg';
-import settingsPersonWalkRight from '../../world3d-settings/person-walk-right.svg';
-import settingsMoonStars from '../../world3d-settings/moon-stars.svg';
-import settingsSunHorizon from '../../world3d-settings/sun-horizon.svg';
-import settingsWheelchairAccessible from '../../world3d-settings/wheelchair-accessible.svg';
-import eventCalendarIcon from './event_calendar_icon.svg';
+import settingsTrack254 from '@icons/weather-season/track-254.svg';
+import settingsPersonWalk from '@icons/weather-season/person-walk.svg';
+import settingsPersonWalkExplore from '@icons/weather-season/person-walk-explore.svg';
+import settingsPersonWalkRight from '@icons/weather-season/person-walk-right.svg';
+import settingsMoonStars from '@icons/weather-season/moon-stars.svg';
+import settingsSunHorizon from '@icons/weather-season/sun-horizon.svg';
+import settingsWheelchairAccessible from '@icons/weather-season/wheelchair-accessible.svg';
+import eventCalendarIcon from '@icons/settings/event_calendar_icon.svg';
 
 export interface SettingsEndIconSpec {
     src: string;

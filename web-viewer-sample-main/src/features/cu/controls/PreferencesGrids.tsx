@@ -1,16 +1,16 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import prefEscalator from './preferences-icons/pref-escalator.svg';
-import prefElevator from './preferences-icons/pref-elevator.svg';
-import prefToilet from './preferences-icons/pref-toilet.svg';
-import prefChanging from './preferences-icons/pref-changing.svg';
-import prefCalm from './preferences-icons/pref-calm.svg';
-import prefWheelchair from './preferences-icons/pref-wheelchair.svg';
-import prefCrowded from './preferences-icons/pref-crowded.svg';
-import prefStairs from './preferences-icons/pref-stairs.svg';
-import prefLoud from './preferences-icons/pref-loud.svg';
-import prefStrobe from './preferences-icons/pref-strobe.svg';
+import prefEscalator from '@icons/preferences/pref-escalator.svg';
+import prefElevator from '@icons/preferences/pref-elevator.svg';
+import prefToilet from '@icons/preferences/pref-toilet.svg';
+import prefChanging from '@icons/preferences/pref-changing.svg';
+import prefCalm from '@icons/preferences/pref-calm.svg';
+import prefWheelchair from '@icons/preferences/pref-wheelchair.svg';
+import prefCrowded from '@icons/preferences/pref-crowded.svg';
+import prefStairs from '@icons/preferences/pref-stairs.svg';
+import prefLoud from '@icons/preferences/pref-loud.svg';
+import prefStrobe from '@icons/preferences/pref-strobe.svg';
 
 const STORAGE_PREFER = 'cu_settings_prefer_choice';
 const STORAGE_AVOID = 'cu_settings_avoid_choices';

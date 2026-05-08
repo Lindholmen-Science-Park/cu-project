@@ -2,16 +2,16 @@ import React, { useState, useRef, useCallback } from 'react';
 import { SettingsLanguageId } from '../../types';
 import { SETTINGS_LANGUAGES } from '../../constants';
 import LanguageDropdown from '../../controls/LanguageDropdown';
-import aLetterSvg from '../../figma-export-icons/a_letter.svg';
+import aLetterSvg from '@icons/map-markers/a_letter.svg';
 import { useTranslation } from 'react-i18next';
 import { sendMessage } from '../../../streaming/messaging';
 import { useAppUI } from '../../../streaming/contexts';
 import { aiLanguageFor } from '../../../../services/aiLanguage';
 import './OnboardingOverlay.css';
 
-import screen1Url from '../../../streaming/overlays/avatarChat/backgrounds/screen1.png';
-import screen2Url from '../../../streaming/overlays/avatarChat/backgrounds/screen2.png';
-import screen3Url from '../../../streaming/overlays/avatarChat/backgrounds/screen3.png';
+import screen1Url from '@icons/chat/backgrounds/screen1.png';
+import screen2Url from '@icons/chat/backgrounds/screen2.png';
+import screen3Url from '@icons/chat/backgrounds/screen3.png';
 
 const SLIDE_AVATARS: { src: string; mirrored?: boolean }[] = [
     { src: screen1Url },

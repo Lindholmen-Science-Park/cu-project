@@ -1,12 +1,22 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { kitMarkerIconUrlByBasename } from '@icons/kitMarkersRegistry';
 import './InteractionBoxesOverlay.css';
 import '../../DarkMode.css';
 import { useAppUI, useChat, useControl, useEnvironment, useNavigation, useStream } from '../../contexts';
 import type { MapMarkerSheetData } from '../../hooks/navigationHandlers/useMapMarkerPoiNavigation';
-import interactivePointerSvg from './interactive-pointer.svg';
-import imageAvatarSvg from './image-avatar.svg';
-import userLocationSvg from '../../../cu/figma-export-icons/location_arrow.svg';
+import interactivePointerSvg from '@icons/interaction/interactive-pointer.svg';
+import imageAvatarSvg from '@icons/interaction/image-avatar.svg';
+import userLocationSvg from '@icons/map-markers/location_arrow.svg';
+import {
+  speakText,
+  parseVoiceProfile,
+  type AvatarVoiceProfile,
+  type SpeechController,
+} from '../../../../services/speechSynthesis';
+import TtsSpeakerIcon from '../TtsSpeakerIcon';
+import { computeVideoContentRect, type ContentRect } from '../overlayUtils';
+import { useSmoothedOverlayPosition } from '../useSmoothedOverlayPosition';
 
 /**
  * The location-arrow SVG (Figma export) points ~39.2° counter-clockwise of
@@ -16,13 +26,6 @@ import userLocationSvg from '../../../cu/figma-export-icons/location_arrow.svg';
  * makes the arrow tip align with the published heading.
  */
 const USER_LOCATION_ARROW_SVG_OFFSET_DEG = 39.2;
-import {
-  speakText,
-  parseVoiceProfile,
-  type AvatarVoiceProfile,
-  type SpeechController,
-} from '../../../../services/speechSynthesis';
-import TtsSpeakerIcon from '../TtsSpeakerIcon';
 
 /**
  * Map raw severity strings (from Kit/interactions.json) to a display label and
@@ -63,19 +66,8 @@ export type UiInteractionBoxesUpdate = {
   }>;
 };
 
-import { computeVideoContentRect, type ContentRect } from '../overlayUtils';
-import { useSmoothedOverlayPosition } from '../useSmoothedOverlayPosition';
-
-const markerImages: Record<string, string> = {};
-/* Bird-eye map marker icons: CU Figma SVGs (`interactions.json` `ui.icon` basename). */
-const markerImgFigma = import.meta.glob('../../../cu/figma-export-icons/*.svg', {
-  eager: true,
-  import: 'default',
-}) as Record<string, string>;
-for (const [path, url] of Object.entries(markerImgFigma)) {
-  const filename = path.split('/').pop();
-  if (filename) markerImages[filename] = url;
-}
+/* Bird-eye map marker icons: see `icons/map-markers` + `icons/kitMarkersRegistry.ts`. */
+const markerImages = kitMarkerIconUrlByBasename;
 
 type CardData = {
   key: string;

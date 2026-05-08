@@ -3,9 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { useControl, useEnvironment, useNavigation } from '../contexts';
 import { sendMessage } from '../messaging';
 import { beginViewTransition } from '../viewTransition';
-import closeXUrl from './restroom-icons/close-x.svg';
-import sheetSignpostUrl from './restroom-icons/sheet-signpost.svg';
-import sheetWheelchairDetailUrl from './restroom-icons/sheet-wheelchair-detail.svg';
+import closeXUrl from '@icons/restrooms/close-x.svg';
+import sheetSignpostUrl from '@icons/restrooms/sheet-signpost.svg';
+import sheetWheelchairDetailUrl from '@icons/restrooms/sheet-wheelchair-detail.svg';
 import './RestroomWidget.css';
 
 /**

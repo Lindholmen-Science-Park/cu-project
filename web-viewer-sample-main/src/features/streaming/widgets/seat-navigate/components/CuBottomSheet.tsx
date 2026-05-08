@@ -1,8 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import PanelCloseButton from '../../../../cu/controls/PanelCloseButton';
-import modeWalkIcon from '../../PersonSimpleWalk.svg';
-import modeWheelchairIcon from '../../Wheelchair.svg';
+import modeWalkIcon from '@icons/seat-navigation/PersonSimpleWalk.svg';
+import modeWheelchairIcon from '@icons/seat-navigation/Wheelchair.svg';
 
 interface CuBottomSheetProps {
     children: React.ReactNode;

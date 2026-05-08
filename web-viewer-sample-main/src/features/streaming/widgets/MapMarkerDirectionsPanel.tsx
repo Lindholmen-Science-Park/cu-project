@@ -3,14 +3,14 @@ import { useTranslation } from 'react-i18next';
 import { useControl, useEnvironment, useNavigation } from '../contexts';
 import { sendMessage } from '../messaging';
 import { beginViewTransition, subscribeViewTransitionKitReady } from '../viewTransition';
-import arrowLeftUrl from './directions-icons/arrow-left.svg';
-import closeUrl from './directions-icons/close.svg';
-import personWalkUrl from './directions-icons/person-walk.svg';
-import wheelchairUrl from './directions-icons/wheelchair.svg';
-import userLocationUrl from '../../cu/figma-export-icons/MapPinSimpleArea.svg';
-import flagPennantUrl from './directions-icons/flag-pennant.svg';
-import swapVertUrl from './directions-icons/swap-vert.svg';
-import navigationUrl from './directions-icons/navigation.svg';
+import arrowLeftUrl from '@icons/navigation/arrow-left.svg';
+import closeUrl from '@icons/navigation/close.svg';
+import personWalkUrl from '@icons/navigation/person-walk.svg';
+import wheelchairUrl from '@icons/navigation/wheelchair.svg';
+import userLocationUrl from '@icons/map-markers/MapPinSimpleArea.svg';
+import flagPennantUrl from '@icons/navigation/flag-pennant.svg';
+import swapVertUrl from '@icons/navigation/swap-vert.svg';
+import navigationUrl from '@icons/navigation/navigation.svg';
 import './MapMarkerDirectionsPanel.css';
 
 /**

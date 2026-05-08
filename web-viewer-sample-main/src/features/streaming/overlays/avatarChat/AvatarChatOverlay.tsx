@@ -2,10 +2,12 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { useTranslation } from 'react-i18next';
 import { flushSync } from 'react-dom';
 import './AvatarChatOverlay.css';
-import avatarChatMicSvg from './Microphone.svg';
-import avatarChatSendDarkSvg from './Send-dark.svg';
-import cuListSvg from '../../../cu/List.svg';
+import avatarChatMicSvg from '@icons/chat/Microphone.svg';
+import avatarChatMicDarkSvg from '@icons/chat/Microphone-dark.svg';
+import avatarChatSendDarkSvg from '@icons/chat/Send-dark.svg';
+import cuListSvg from '@icons/search-bar/List.svg';
 import PanelCloseButton from '../../../cu/controls/PanelCloseButton';
+import { useDocumentDarkMode } from '../../../cu/hooks/useDocumentDarkMode';
 import { useChat, useControl } from '../../contexts';
 import { sendMessage } from '../../messaging';
 import {
@@ -39,10 +41,10 @@ function resolveAvatarImage(filename: string | undefined): string | undefined {
 }
 
 const chatBgModules: Record<string, string> = {};
-const rawChatBgModules = import.meta.glob(
-    './backgrounds/*.{png,jpg,webp,svg}',
-    { eager: true, import: 'default' },
-);
+const rawChatBgModules = import.meta.glob('../../../../icons/chat/backgrounds/*.{png,jpg,webp,svg}', {
+    eager: true,
+    import: 'default',
+});
 for (const [path, url] of Object.entries(rawChatBgModules)) {
     const filename = path.split('/').pop();
     if (filename) chatBgModules[filename] = url as string;
@@ -168,7 +170,7 @@ const AvatarChatOverlayInner: React.FC = () => {
     const avatarMicStreamRef = useRef<MediaStream | null>(null);
     const [avatarMicRecording, setAvatarMicRecording] = useState(false);
     const [ttsPlayingMessageIndex, setTtsPlayingMessageIndex] = useState<number | null>(null);
-    const [isDarkMode, setIsDarkMode] = useState(false);
+    const isDarkMode = useDocumentDarkMode();
     /** Dark mode: Lemon press — luokka + flushSync, ei pelkkä :active (selain voi jättää :active jumiin). */
     const [pressedQuickActionId, setPressedQuickActionId] = useState<string | null>(null);
 
@@ -320,31 +322,6 @@ const AvatarChatOverlayInner: React.FC = () => {
         return () => {
             speechControllerRef.current?.cancel();
             speechControllerRef.current = null;
-        };
-    }, []);
-
-    useEffect(() => {
-        if (typeof window === 'undefined') return;
-
-        const media = window.matchMedia('(prefers-color-scheme: dark)');
-        const root = document.documentElement;
-        const body = document.body;
-        const computeDark = () => {
-            const forcedTheme = root.getAttribute('data-theme') ?? body.getAttribute('data-theme');
-            if (forcedTheme === 'dark') return true;
-            if (forcedTheme === 'light') return false;
-            return media.matches;
-        };
-        const sync = () => setIsDarkMode(computeDark());
-
-        sync();
-        media.addEventListener('change', sync);
-        const observer = new MutationObserver(sync);
-        observer.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
-        observer.observe(body, { attributes: true, attributeFilter: ['data-theme'] });
-        return () => {
-            media.removeEventListener('change', sync);
-            observer.disconnect();
         };
     }, []);
 
@@ -729,7 +706,13 @@ const AvatarChatOverlayInner: React.FC = () => {
                             }}
                         >
                             <img
-                                src={isDarkMode && canSend ? avatarChatSendDarkSvg : avatarChatMicSvg}
+                                src={
+                                    isDarkMode && canSend
+                                        ? avatarChatSendDarkSvg
+                                        : isDarkMode
+                                          ? avatarChatMicDarkSvg
+                                          : avatarChatMicSvg
+                                }
                                 alt=""
                                 width={20}
                                 height={20}

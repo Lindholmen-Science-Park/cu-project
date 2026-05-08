@@ -3,14 +3,14 @@ import { useTranslation } from 'react-i18next';
 import type { PoiResult } from '../types';
 import { useNavigation, useAppUI, useEnvironment } from '../contexts';
 import { sendMessage } from '../messaging';
-import demoCloseXUrl from './quiet-demo-icons/X.svg';
-import demoBellSlashUrl from './quiet-demo-icons/BellSlash.svg';
-import demoMapPinUrl from './quiet-demo-icons/MapPinSimpleArea.svg';
-import demoClockUrl from './quiet-demo-icons/Clock.svg';
-import sheetSignpostUrl from './restroom-icons/sheet-signpost.svg';
-import sheetFeeUrl from './restroom-icons/sheet-fee.svg';
-import sheetWheelchairDetailUrl from './restroom-icons/sheet-wheelchair-detail.svg';
-import sheetSprayUrl from './restroom-icons/sheet-spray.svg';
+import demoCloseXUrl from '@icons/quiet-zone/X.svg';
+import demoBellSlashUrl from '@icons/quiet-zone/BellSlash.svg';
+import demoMapPinUrl from '@icons/quiet-zone/MapPinSimpleArea.svg';
+import demoClockUrl from '@icons/quiet-zone/Clock.svg';
+import sheetSignpostUrl from '@icons/restrooms/sheet-signpost.svg';
+import sheetFeeUrl from '@icons/restrooms/sheet-fee.svg';
+import sheetWheelchairDetailUrl from '@icons/restrooms/sheet-wheelchair-detail.svg';
+import sheetSprayUrl from '@icons/restrooms/sheet-spray.svg';
 import './QuietZoneWidget.css';
 
 function formatDistanceMeters(d: number): string {

@@ -20,7 +20,7 @@ import {
 import VideoBookSettingsPanel from '../../../cu/videobook/VideoBookSettingsPanel';
 import { PLAYBACK_SPEED_STEPS } from '../../../cu/videobook/videoBookSettings';
 import { useVideoSphere } from './useVideoSphere';
-import onboardingGestureIcon from './onboarding-gesture.svg';
+import onboardingGestureIcon from '@icons/onboarding/onboarding-gesture.svg';
 import './Video360Overlay.css';
 
 /** Resolves a filename to its Vite-bundled URL via `@nucleus-videos`. */

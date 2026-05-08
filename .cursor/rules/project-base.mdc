@@ -33,6 +33,7 @@ goteverse_omniverse_study/
 │       │   ├── cu/          # CU (Control Unit) UI — panels, controls
 │       │   └── dev/         # Dev-only UI controls
 │       ├── services/        # Frontend service modules
+│       ├── icons/           # Central SVG/asset buckets + `@icons` alias (see § Frontend icons)
 │       ├── context/         # Additional React contexts
 │       ├── i18n/            # Localization files (EN/SV/FR/ES)
 │       ├── config/          # stream.config.json, etc.
@@ -208,6 +209,14 @@ Local `useState` is still appropriate for **strictly local, ephemeral UI** (e.g.
 #### Styling vs logic
 
 Keep **layout and visual styling out of component logic** for readability: use dedicated stylesheets (`.css`), CSS Modules, or clearly named co-located style files. **Avoid inline `style={{ ... }}`** except for values that are inherently dynamic (e.g. geometry from props, runtime measurements); even then, keep the inline surface minimal and prefer CSS variables or classes where possible.
+
+#### Frontend icons (SVG / assets)
+
+**Do not** scatter new `.svg` files under random feature folders. Add them under **`web-viewer-sample-main/src/icons/`** in an existing semantic subfolder (`map-markers/`, `chat/`, `navigation/`, `restrooms/`, `seat-route/`, `weather-season/`, etc.) or create a small new subfolder if none fits. Import with the Vite/TS alias **`@icons/...`** (see `vite.config.ts`) so paths stay short and agents can grep one tree.
+
+- **Kit-driven filenames** (`interactions.json` `ui.icon` basenames, bird-eye markers) live only in **`icons/map-markers/`** — never rename without updating Kit config. Bulk loading: **`icons/kitMarkersRegistry.ts`** (and **`icons/iconBubbleAvatars.ts`** for `*_avatar` globs).
+- **Reuse before inventing**: shared glyphs (e.g. media mute/volume) already live as React SVG components in **`features/cu/controls/MediaPlayerControls.tsx`** (`MediaVolumeOnIcon`, `MediaMuteIcon`, etc.).
+- **Token efficiency**: one canonical asset root + `@icons` reduces blind repo-wide `.svg` hunts; prefer extending `src/icons/` over co-locating duplicates next to a single consumer.
 
 ---
 

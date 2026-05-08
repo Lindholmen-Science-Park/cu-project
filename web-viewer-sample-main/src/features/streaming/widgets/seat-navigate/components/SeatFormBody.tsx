@@ -5,8 +5,8 @@ import {
     CU_STADIUM_SECTION_LETTERS,
     CU_WHEELCHAIR_SECTION_LETTERS,
 } from '../constants';
-import SignpostIcon from '../icons/SignpostIcon';
-import FlagPennantIcon from '../icons/FlagPennantIcon';
+import SignpostIcon from '@icons/seat-navigation/SignpostIcon';
+import FlagPennantIcon from '@icons/seat-navigation/FlagPennantIcon';
 import RouteMeasureDisplay from './RouteMeasureDisplay';
 import SeatChoiceDropdown from './SeatChoiceDropdown';
 

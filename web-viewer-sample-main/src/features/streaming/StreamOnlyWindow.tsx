@@ -2,14 +2,13 @@
  * SPDX-FileCopyrightText: Copyright (c) 2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: LicenseRef-NvidiaProprietary
  */
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useEffect, useMemo, useRef, useCallback } from 'react';
 import type { AppMode } from '../../context/AppModeContext';
 import { useTranslation } from 'react-i18next';
 
-import AppStream from './AppStream';
+import { AppStreamConnected } from './AppStream';
 import './DarkMode.css';
 import { AppProps } from './connection/Window';
-import StreamConfig from '../../config/stream.config.json';
 import { registerViewTransitionBegin, useViewTransitionController } from './viewTransition';
 import LoadingOverlay from './components/LoadingOverlay';
 import PlacementButtons from './components/PlacementButtons';
@@ -27,6 +26,8 @@ import {
     SpatialSoundProvider,
     Video360Provider,
     VideoBookSettingsProvider,
+    StreamShellProvider,
+    useStreamShell,
 } from './contexts';
 import { useAppMode } from '../../context/AppModeContext';
 
@@ -36,50 +37,31 @@ import DevViewLayer from './DevViewLayer';
 import CuViewLayer from './CuViewLayer';
 import GlobeViewOverlay from './overlays/globeView/GlobeViewOverlay';
 import { peekGeoFromUrl, stripGeoQueryParamsFromWindowUrl, parseExploreGeoBridgePayload } from './geoTeleport';
+import SpectatorJoinGate from './components/SpectatorJoinGate';
+import './StreamOnlyWindow.css';
 
 /**
- * Outer shell: wraps the provider stack.
- * The viewer-join gate is handled here because it's above the context tree.
+ * Outer shell: spectator join gate + provider stack entry.
  */
 const StreamOnlyWindow: React.FC<AppProps> = (props) => {
     const isViewer = props.isViewer ?? false;
-    const [viewerJoined, setViewerJoined] = useState(false);
-    const { t } = useTranslation();
+    return (
+        <StreamShellProvider isViewer={isViewer}>
+            <StreamOnlyWindowBody appProps={props} />
+        </StreamShellProvider>
+    );
+};
+
+const StreamOnlyWindowBody: React.FC<{ appProps: AppProps }> = ({ appProps }) => {
+    const isViewer = appProps.isViewer ?? false;
+    const { viewerJoined, setViewerJoined } = useStreamShell();
 
     if (isViewer && !viewerJoined) {
-        return (
-            <div style={{
-                position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh',
-                display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center',
-                backgroundColor: '#1a1a1a', color: '#ffffff',
-            }}>
-                <div style={{ fontSize: '14px', color: '#76b900', fontWeight: '600', letterSpacing: '2px', textTransform: 'uppercase', marginBottom: '8px' }}>
-                    {t('streaming.spectatorMode')}
-                </div>
-                <div style={{ fontSize: '24px', fontWeight: '500', marginBottom: '32px' }}>
-                    {t('streaming.readyToJoin')}
-                </div>
-                <button
-                    onClick={() => setViewerJoined(true)}
-                    style={{
-                        padding: '14px 40px', backgroundColor: '#76b900', color: 'white',
-                        border: 'none', borderRadius: '4px', fontSize: '18px',
-                        cursor: 'pointer', fontWeight: '600', transition: 'background-color 0.2s',
-                    }}
-                    onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#8dd200')}
-                    onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#76b900')}
-                >
-                    {t('streaming.joinSession')}
-                </button>
-                <div style={{ fontSize: '13px', color: '#888', marginTop: '16px' }}>
-                    {t('streaming.viewOnlyDescription')}
-                </div>
-            </div>
-        );
+        return <SpectatorJoinGate onJoin={() => setViewerJoined(true)} />;
     }
 
     return (
-        <StreamProvider userId={props.userId} onStreamFailed={props.onStreamFailed} isViewer={isViewer}>
+        <StreamProvider userId={appProps.userId} onStreamFailed={appProps.onStreamFailed} isViewer={isViewer}>
         <EnvironmentProvider>
         <NavigationProvider>
         <ControlProvider>
@@ -88,7 +70,7 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
         <VideoBookSettingsProvider>
         <ChatProvider>
         <AppUIProvider isViewer={isViewer}>
-            <StreamOnlyWindowInner appProps={props} />
+            <StreamOnlyWindowInner appProps={appProps} />
         </AppUIProvider>
         </ChatProvider>
         </VideoBookSettingsProvider>
@@ -401,113 +383,8 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    const seatNavigationOverlayProps = useMemo(() => {
-        if (appUI.seatStreamOverlayActive) {
-            // Bird-eye seat-directions swap mode: the seat is the route
-            // ORIGIN, not the destination — the player is walking back to
-            // their previous FP position. We use the presence of
-            // `seatRouteDisplayLabel` (set to "Current position" only in the
-            // swap path) as the swap signal so:
-            //   - the header label reads "Current position" instead of the seat
-            //   - the turn-by-turn approach pill reads "x m to destination"
-            //     instead of "x m to your seat" (Kit still tags the route as
-            //     `destinationKind: 'seat'` because it's the same route id).
-            const isSeatSwap = nav.seatRouteDisplayLabel != null;
-            return {
-                isMoving: !!nav.movingToSeatId,
-                seatLabel: nav.activeSeatRouteId!,
-                displayLabel: nav.seatRouteDisplayLabel ?? undefined,
-                onPlay: nav.handleSeatMoveStart,
-                onStop: nav.handleSeatMoveStop,
-                onDismiss: nav.handleSeatRouteDismiss,
-                routeMeasure: nav.routeMeasureByRouteId['seat_nav'],
-                routeMeasureEnabled: nav.routeMeasureEnabled,
-                approachUsesGenericLabel: isSeatSwap,
-            };
-        }
-        if (appUI.restroomStreamOverlayActive) {
-            let displayLabel = t('search.findToilet');
-            const aid = nav.activePoiRouteId;
-            if (aid && nav.poiRouteDisplayLabel) {
-                displayLabel = nav.poiRouteDisplayLabel;
-            } else if (aid) {
-                for (let i = 0; i < nav.restroomResults.length; i++) {
-                    const r = nav.restroomResults[i];
-                    const primPath = typeof r.poiRef === 'string' ? r.poiRef : '';
-                    const key = (r.poiId || primPath || `poi_${i}`) as string;
-                    if (key === aid) {
-                        displayLabel = r.metadata?.display_name ?? t('search.toiletSection', { n: i + 1 });
-                        break;
-                    }
-                }
-            }
-            return {
-                isMoving: !!nav.movingToPoiId,
-                seatLabel: aid || 'poi',
-                displayLabel,
-                onPlay: nav.handlePoiMoveStart,
-                onStop: nav.handlePoiMoveStop,
-                onDismiss: nav.handleRestroomWidgetClose,
-                routeMeasure: nav.routeMeasureByRouteId['poi_nav'],
-                routeMeasureEnabled: nav.routeMeasureEnabled,
-            };
-        }
-        if (appUI.quietStreamOverlayActive) {
-            let displayLabel = t('search.findQuietArea');
-            const qid = nav.activeQuietZoneRouteId;
-            if (qid) {
-                for (let i = 0; i < nav.quietZoneResults.length; i++) {
-                    const r = nav.quietZoneResults[i];
-                    const primPath = typeof r.poiRef === 'string' ? r.poiRef : '';
-                    const key = (r.poiId || primPath || `poi_${i}`) as string;
-                    if (key === qid) {
-                        displayLabel = r.metadata?.display_name ?? t('search.quietAreaPlaceholder', { n: i + 1 });
-                        break;
-                    }
-                }
-            }
-            return {
-                isMoving: !!nav.movingToQuietZoneId,
-                seatLabel: qid || 'quiet_zone',
-                displayLabel,
-                onPlay: nav.handleQuietZoneMoveStart,
-                onStop: nav.handleQuietZoneMoveStop,
-                onDismiss: nav.handleQuietZoneWidgetClose,
-                routeMeasure: nav.routeMeasureByRouteId['quiet_zone_nav'],
-                routeMeasureEnabled: nav.routeMeasureEnabled,
-            };
-        }
-        return null;
-    }, [
-        appUI.seatStreamOverlayActive,
-        appUI.restroomStreamOverlayActive,
-        appUI.quietStreamOverlayActive,
-        t,
-        nav.movingToSeatId,
-        nav.activeSeatRouteId,
-        nav.seatRouteDisplayLabel,
-        nav.handleSeatMoveStart,
-        nav.handleSeatMoveStop,
-        nav.handleSeatRouteDismiss,
-        nav.routeMeasureByRouteId,
-        nav.routeMeasureEnabled,
-        nav.movingToPoiId,
-        nav.activePoiRouteId,
-        nav.poiRouteDisplayLabel,
-        nav.restroomResults,
-        nav.handlePoiMoveStart,
-        nav.handlePoiMoveStop,
-        nav.handleRestroomWidgetClose,
-        nav.movingToQuietZoneId,
-        nav.activeQuietZoneRouteId,
-        nav.quietZoneResults,
-        nav.handleQuietZoneMoveStart,
-        nav.handleQuietZoneMoveStop,
-        nav.handleQuietZoneWidgetClose,
-    ]);
-
     return (
-        <div style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', padding: 0, margin: 0, overflow: 'hidden' }}>
+        <div className="stream-only-window">
             {/* WCAG 2.4.1 — skip past the chrome straight to the main viewer */}
             <a href="#main-content" className="skip-to-content">
                 {t('app.skipToContent')}
@@ -521,8 +398,11 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
                 id="main-content"
                 aria-label={t('app.mainLandmark')}
                 tabIndex={-1}
-                style={{ display: 'contents' }}
-            ><div id="streamonly-wrapper" style={{ width: '100vw', height: '100vh', visibility: stream.streamReady ? 'visible' : 'hidden', position: 'absolute', top: 0, left: 0 }}>
+                className="stream-only-window__main"
+            ><div
+                id="streamonly-wrapper"
+                className={`stream-only-wrapper ${stream.streamReady ? 'stream-only-wrapper--visible' : 'stream-only-wrapper--hidden'}`}
+            >
                 <SharedWidgetLayer />
 
                 <SharedOverlayLayer
@@ -533,63 +413,10 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
                     <DevViewLayer />
                 )}
 
-                <AppStream
+                <AppStreamConnected
                     key={stream.appStreamKey}
-                    isViewer={appUI.isViewer}
-                    sessionId={StreamConfig.source === 'local' ? '' : appProps.sessionId}
-                    backendUrl={StreamConfig.source === 'local' ? '' : appProps.backendUrl}
-                    signalingserver={StreamConfig.source === 'local' ? StreamConfig.local.server : appProps.signalingserver}
-                    signalingport={StreamConfig.source === 'local' ? StreamConfig.local.signalingPort : appProps.signalingport}
-                    mediaserver={StreamConfig.source === 'local' ? StreamConfig.local.server : appProps.mediaserver}
-                    mediaport={StreamConfig.source === 'local' ? (StreamConfig.local.mediaPort || 0) : appProps.mediaport}
-                    accessToken={appProps.accessToken}
-                    onStarted={stream.handleStreamStarted}
-                    style={{ width: '100%', height: '100%', padding: 0, margin: 0 }}
-                    onLoggedIn={(userId) => console.log(`User logged in: ${userId}`)}
+                    appProps={appProps}
                     handleCustomEvent={combinedHandleCustomEvent}
-                    onStreamFailed={stream.handleStreamFailed}
-                    nextClickPlacesMarker={ctrl.nextClickPlacesMarker}
-                    nextClickPlacesIncident={ctrl.nextClickPlacesIncident}
-                    nextClickPlacesCamera={ctrl.nextClickPlacesCamera}
-                    osmNavigateActive={nav.osmNavigateOpen && !!nav.osmSelectedPoiId}
-                    osmRouteOverlayActive={
-                        !!nav.osmRouteOverlayVisible &&
-                        ctrl.controlMode === 'pointClick' &&
-                        env.currentCamera !== 'bird_eye' &&
-                        env.currentCamera !== 'space'
-                    }
-                    isBirdEye={env.currentCamera === 'bird_eye'}
-                    birdEyeRouteActive={
-                        !!ctrl.birdEyeRoutePoints &&
-                        (((ctrl.birdEyeRoutePoints.points?.length ?? 0) > 0) ||
-                            ((ctrl.birdEyeRoutePoints.osmPoints?.length ?? 0) > 0))
-                    }
-                    incidentSizePreset={ctrl.incidentSizePreset}
-                    incidentShape={ctrl.incidentShape}
-                    onMarkerClickConsumed={ctrl.handleMarkerClickConsumed}
-                    onIncidentClickConsumed={ctrl.handleIncidentClickConsumed}
-                    onCameraClickConsumed={ctrl.handleCameraClickConsumed}
-                    pointClickEnabled={ctrl.controlMode === 'pointClick'}
-                    activeFixedCamera={env.activeFixedCamera}
-                    onLoadingStatus={stream.setLoadingText}
-                    seatNavigationOverlay={seatNavigationOverlayProps}
-                    seatArrivalCelebrationVisible={appUI.seatArrivalCelebrationVisible}
-                    seatArrivalLabel={appUI.seatArrivalLabel}
-                    onArrivalDismiss={appUI.dismissArrivalCelebration}
-                    poiArrivalVisible={appUI.poiArrivalVisible}
-                    poiArrivalLabel={appUI.poiArrivalLabel}
-                    onPoiArrivalDismiss={appUI.dismissPoiArrival}
-                    invertTouchLook={appUI.invertTouchLook}
-                    usdEditIntent={
-                        ctrl.usdEditMode
-                            ? ctrl.usdEditSubMode === 'vertices'
-                                ? (ctrl.usdEditPhase === 'selectMesh' || ctrl.nextClickSelectsVertex) ? 'vertexEdit' : null
-                                : ctrl.usdEditSubMode === 'markers'
-                                    ? 'usdEditMarker'
-                                    : (ctrl.usdEditPhase === 'selectPrim' || ctrl.nextClickSelectsPrim) ? 'usdEditTransform' : null
-                            : null
-                    }
-                    vertexDragActive={ctrl.vertexDragEnabled && ctrl.selectedVertexInfo !== null}
                 />
 
                 {appMode === 'cu' && <CuViewLayer />}

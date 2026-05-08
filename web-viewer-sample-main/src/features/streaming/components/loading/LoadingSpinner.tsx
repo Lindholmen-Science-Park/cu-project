@@ -1,5 +1,5 @@
 import React from 'react';
-import spinner from '../../../../assets/loading/spinner.gif';
+import spinner from '@icons/loading/spinner.gif';
 
 interface LoadingSpinnerProps {
     size?: number;

@@ -3,18 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useAppUI, useControl, useStream, useSpatialSound, useVideo360 } from '../../contexts';
 import './IconBubbleOverlay.css';
 import type { NearestIconInfo } from '../../hooks/useControlHandlers';
-
-const iconImageModules = import.meta.glob(
-    '../../../cu/figma-export-icons/*_avatar.{svg,png,jpg,webp}',
-    { eager: true, import: 'default' },
-) as Record<string, string>;
-
-function resolveIconImage(filename: string): string | null {
-    for (const [path, url] of Object.entries(iconImageModules)) {
-        if (path.endsWith(`/${filename}`)) return url;
-    }
-    return null;
-}
+import { resolveIconBubbleAvatarUrl } from '@icons/iconBubbleAvatars';
 
 const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) => {
     const { t } = useTranslation();
@@ -55,7 +44,7 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
     const pillCtaLayout = isIpadVideoBookBubble || isSpatialSoundBubble || isVr360Bubble;
 
     const iconSrc = useMemo(
-        () => resolveIconImage(cfg.iconImage || ''),
+        () => resolveIconBubbleAvatarUrl(cfg.iconImage || ''),
         [cfg.iconImage],
     );
 

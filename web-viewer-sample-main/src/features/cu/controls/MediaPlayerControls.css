@@ -122,7 +122,7 @@
  * background show through where the letters live, so a Dark-Purple mask on a
  * white button reads as "purple chip with white CC inside" exactly per Figma.
  *
- * `../figma-export-icons/ClosedCaptioning.svg` is the same asset both the
+ * `@icons/map-markers/ClosedCaptioning.svg` is the same asset both the
  * videobook and 360° overlay used previously.
  */
 .mpc-cc-icon {
@@ -130,8 +130,8 @@
     width: 20px;
     height: 20px;
     background-color: currentColor;
-    -webkit-mask: url('../figma-export-icons/ClosedCaptioning.svg') center / contain no-repeat;
-    mask: url('../figma-export-icons/ClosedCaptioning.svg') center / contain no-repeat;
+    -webkit-mask: url('../../../icons/map-markers/ClosedCaptioning.svg') center / contain no-repeat;
+    mask: url('../../../icons/map-markers/ClosedCaptioning.svg') center / contain no-repeat;
 }
 
 .mpc-btn--cc.mpc-btn--active {

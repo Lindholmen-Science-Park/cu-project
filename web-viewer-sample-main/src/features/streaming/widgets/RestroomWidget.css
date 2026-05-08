@@ -278,14 +278,14 @@
     margin: 0;
     border: none;
     border-radius: 0;
-    background: transparent url('./restroom-icons/filter-checkbox-unchecked.svg') center / contain no-repeat;
+    background: transparent url('../../../icons/restrooms/filter-checkbox-unchecked.svg') center / contain no-repeat;
     cursor: pointer;
     position: relative;
     transition: opacity 0.12s ease;
 }
 
 .cu-restroom-widget__filter-check:checked {
-    background-image: url('./restroom-icons/filter-checkbox-checked.svg');
+    background-image: url('../../../icons/restrooms/filter-checkbox-checked.svg');
 }
 
 .cu-restroom-widget__filter-check:focus-visible {

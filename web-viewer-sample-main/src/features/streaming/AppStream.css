@@ -204,7 +204,8 @@ body[data-theme='dark'] .stream-seat-nav-info__turns-text {
     color: var(--Dark-Purple, #351a84);
 }
 
-/* Dark purple speaker — same 40×40 frame as close (Figma pair) */
+/* Dark purple speaker — same 40×40 frame as close (Figma pair).
+ * Glyph uses `currentColor` (same icons as `MediaMuteButton` in media overlays). */
 .stream-seat-nav-info__speaker {
     flex-shrink: 0;
     box-sizing: border-box;
@@ -220,6 +221,7 @@ body[data-theme='dark'] .stream-seat-nav-info__turns-text {
     border-radius: 80px;
     border: 1px solid var(--Dark-Purple, #351a84);
     background: var(--Dark-Purple, #351a84);
+    color: var(--Off-white, #f6f6f6);
     box-shadow: 0 2px 3px 0 rgba(0, 0, 0, 0.25);
     cursor: pointer;
     transition:
@@ -234,23 +236,27 @@ body[data-theme='dark'] .stream-seat-nav-info__turns-text {
     background: transparent;
     border: 1px solid var(--Dark-Purple, #351a84);
     box-shadow: none;
+    color: var(--Dark-Purple, #351a84);
 }
 
-.stream-seat-nav-info__speaker:hover {
-    background: #4a258f;
-    border-color: #4a258f;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.22);
-    transform: scale(1.03);
-}
+/* Touch devices synthesize sticky :hover after tap — without this, muted keeps the
+   filled-purple “hover” look and never matches the outline pill next to Close.
+ * Require real hover capability + fine pointer (mouse/trackpad), not primary touch. */
+@media (hover: hover) and (pointer: fine) {
+    .stream-seat-nav-info__speaker:hover {
+        background: #4a258f;
+        border-color: #4a258f;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.22);
+        transform: scale(1.03);
+        color: var(--Off-white, #f6f6f6);
+    }
 
-.stream-seat-nav-info__speaker--muted:hover {
-    background: var(--Dark-Purple, #351a84);
-    border-color: var(--Dark-Purple, #351a84);
-    box-shadow: 0 2px 3px 0 rgba(0, 0, 0, 0.25);
-}
-
-.stream-seat-nav-info__speaker--muted:hover .stream-seat-nav-info__speaker-icon {
-    filter: brightness(0) invert(1);
+    .stream-seat-nav-info__speaker--muted:hover {
+        background: var(--Dark-Purple, #351a84);
+        border-color: var(--Dark-Purple, #351a84);
+        box-shadow: 0 2px 3px 0 rgba(0, 0, 0, 0.25);
+        color: var(--Off-white, #f6f6f6);
+    }
 }
 
 .stream-seat-nav-info__speaker:active {
@@ -279,6 +285,7 @@ body[data-theme='dark'] .stream-seat-nav-info__turns-text {
     object-fit: contain;
     pointer-events: none;
     user-select: none;
+    fill: currentColor;
 }
 
 /* Close — 40×40, Off-white (Figma) */
@@ -548,4 +555,12 @@ body[data-theme='dark'] .stream-seat-nav-info__metrics-block .cu-seat-panel__mea
 .stream-seat-nav-overlay__btn:focus-visible {
     outline: 2px solid rgba(53, 26, 132, 0.45);
     outline-offset: 3px;
+}
+
+/* Full-bleed canvas inside #streamonly-wrapper (avoid inline sizing on the stream root). */
+.stream-main-div.stream-canvas-fill {
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    margin: 0;
 }

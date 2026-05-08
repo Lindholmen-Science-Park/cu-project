@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import citiversesLogo from '../../../../assets/loading/citiverses-logo.svg';
-import euCofunded from '../../../../assets/loading/eu-cofunded.png';
+import citiversesLogo from '@icons/loading/citiverses-logo.svg';
+import euCofunded from '@icons/loading/eu-cofunded.png';
 import './LoadingFooter.css';
 
 /**

@@ -26,7 +26,7 @@ const CameraHeightSlider: React.FC = () => {
 
     return (
         <>
-            <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Camera Height</h4>
+            <h4 className="controls-subtitle controls-subtitle--camera-height-block">Camera Height</h4>
             <div className="speed-control">
                 <div className="speed-slider-container">
                     <input
@@ -45,8 +45,8 @@ const CameraHeightSlider: React.FC = () => {
                 </div>
                 {value !== DEFAULT_HEIGHT && (
                     <button
-                        className="control-mode-btn"
-                        style={{ marginTop: 4, fontSize: 11, padding: '2px 10px' }}
+                        type="button"
+                        className="control-mode-btn control-mode-btn--camera-height-reset"
                         onClick={handleReset}
                     >
                         Reset to default ({DEFAULT_HEIGHT} cm)

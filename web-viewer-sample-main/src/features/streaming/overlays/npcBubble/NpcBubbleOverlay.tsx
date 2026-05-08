@@ -2,7 +2,7 @@ import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppUI, useChat, useControl, useStream } from '../../contexts';
 import './NpcBubbleOverlay.css';
-import imageAvatarSvg from '../interactionBoxes/image-avatar.svg';
+import imageAvatarSvg from '@icons/interaction/image-avatar.svg';
 import type { NearestNpcInfo } from '../../hooks/useControlHandlers';
 import { speakText, type SpeechController } from '../../../../services/speechSynthesis';
 import TtsSpeakerIcon from '../TtsSpeakerIcon';

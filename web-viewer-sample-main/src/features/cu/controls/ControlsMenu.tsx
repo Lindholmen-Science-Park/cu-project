@@ -11,13 +11,15 @@ import {
 import { useVoiceSearch } from '../hooks/useVoiceSearch';
 import overviewMapGif from '../menu-icons/OverviewMap.gif';
 import settingsMenuGif from '../menu-icons/Settings.gif';
-import searchAssistantAvatarUrl from '../search-assistant-avatar.svg';
-import chatsSvg from '../figma-export-icons/Chats.svg';
-import searchBarMicSvg from '../search-bar-icons/Microphone.svg';
-import searchBarSearchSvg from '../search-bar-icons/Search.svg';
-import listSvg from '../List.svg';
+import searchAssistantAvatarUrl from '@icons/search-bar/search-assistant-avatar.svg';
+import searchBarMicSvg from '@icons/search-bar/Microphone.svg';
+import searchBarMicDarkSvg from '@icons/search-bar/Microphone-dark.svg';
+import searchBarSearchSvg from '@icons/search-bar/Search.svg';
+import listSvg from '@icons/search-bar/List.svg';
+import chatsSvg from '@icons/map-markers/Chats.svg';
 import PanelCloseButton from './PanelCloseButton';
 import { useChat, useAppUI, useNavigation, useEnvironment } from '../../streaming/contexts';
+import { useDocumentDarkMode } from '../hooks/useDocumentDarkMode';
 import './ControlsMenu.css';
 
 interface ControlsMenuProps {
@@ -35,7 +37,7 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
     const appUI = useAppUI();
     const nav = useNavigation();
     const env = useEnvironment();
-
+    const isDarkMode = useDocumentDarkMode();
     const onSearchChipNavigate = appUI.handleSearchChipNavigate;
     const onSendToAI = chat.handleSearchSendToAI;
     const hasActiveConversation = chat.conversation.hasConversation(chat.welcomeAvatarChatConfig.avatarId);
@@ -560,7 +562,7 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                             </svg>
                         ) : (
                             <img
-                                src={searchBarMicSvg}
+                                src={isDarkMode ? searchBarMicDarkSvg : searchBarMicSvg}
                                 alt=""
                                 width={20}
                                 height={20}

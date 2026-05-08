@@ -1,12 +1,12 @@
 import React from 'react';
 
-import sunHorizonRaw from './world3d-settings/sun-horizon.svg?raw';
-import weatherRainRaw from './world3d-settings/weather-rain.svg?raw';
-import weatherFogRaw from './world3d-settings/weather-fog.svg?raw';
-import seasonSnowflakeRaw from './world3d-settings/season-snowflake.svg?raw';
-import seasonSunRaw from './world3d-settings/season-sun.svg?raw';
-import seasonTulipRaw from './world3d-settings/season-tulip.svg?raw';
-import seasonLeafRaw from './world3d-settings/season-leaf.svg?raw';
+import sunHorizonRaw from '@icons/weather-season/sun-horizon.svg?raw';
+import weatherRainRaw from '@icons/weather-season/weather-rain.svg?raw';
+import weatherFogRaw from '@icons/weather-season/weather-fog.svg?raw';
+import seasonSnowflakeRaw from '@icons/weather-season/season-snowflake.svg?raw';
+import seasonSunRaw from '@icons/weather-season/season-sun.svg?raw';
+import seasonTulipRaw from '@icons/weather-season/season-tulip.svg?raw';
+import seasonLeafRaw from '@icons/weather-season/season-leaf.svg?raw';
 
 const iconClass = 'cu-weather-btn-icon';
 

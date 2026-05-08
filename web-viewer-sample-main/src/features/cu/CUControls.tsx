@@ -11,8 +11,8 @@ import '../streaming/DarkMode.css';
 import { useStream, useNavigation, useControl, useAppUI, useEnvironment } from '../streaming/contexts';
 import { beginViewTransition } from '../streaming/viewTransition';
 import { sendMessage } from '../streaming/messaging';
-import toggleFirstPersonSvg from './figma-export-icons/toggleFirstPerson.svg';
-import toggleOverviewSvg from './figma-export-icons/toggleOverview.svg';
+import toggleFirstPersonSvg from '@icons/map-markers/toggleFirstPerson.svg';
+import toggleOverviewSvg from '@icons/map-markers/toggleOverview.svg';
 
 const PeopleIcon: React.FC = () => (
     <svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 23 23" fill="none" className="cu-icon-btn-svg" aria-hidden>
