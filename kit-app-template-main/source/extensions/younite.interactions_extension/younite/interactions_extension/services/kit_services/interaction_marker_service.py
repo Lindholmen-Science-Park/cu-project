@@ -1,8 +1,11 @@
 """3D tetrahedron markers above interactive prims — glowing, rotating, bobbing.
 
-Supports two modes:
+Supports three modes:
   - "npc"  : single downward pyramid above the Collider top
   - "icon" : two pyramids (top + bottom) around prim center, plus prim self-rotation
+  - "coin" : no marker geometry; just animates a ``xformOp:rotate{X|Y|Z}:spin`` op
+            authored on ``<prim_path>/CoinModel`` so a POI coin rotates around
+            its arrow axis (see ``poi-coins.mdc``).
 """
 
 from __future__ import annotations
@@ -20,6 +23,7 @@ _BOB_AMPLITUDE = 4.0
 _BOB_PERIOD = 2.5
 _ROTATION_PERIOD = 4.0
 _ICON_SELF_ROTATION_PERIOD = 12.0
+_COIN_SPIN_PERIOD = 6.0  # seconds per full spin around the arrow axis
 
 _GLOW_COLOR = (0.3, 1.0, 0.0)
 _EMISSIVE_MULTIPLIER = 2.0
@@ -123,6 +127,35 @@ class InteractionMarkerService:
                         self._create_icon_markers(stage, prim_path, material)
         except Exception as e:
             print(f"[interactions] marker creation failed: {e}")
+
+    def register_coin_spinners(self, paths_axes: list) -> None:
+        """Register POI coin spinners as ``mode='coin'`` entries.
+
+        ``paths_axes`` is a list of ``(coin_xform_prim_path, spin_axis)``
+        tuples. The spin op (``xformOp:rotate{X|Y|Z}:spin``) on
+        ``<coin_xform_prim_path>/CoinModel`` is authored elsewhere by
+        :func:`session_authoring.attach_coin_payload`; this method just
+        records what to drive in :meth:`update`. No geometry is created.
+        """
+        for entry in paths_axes:
+            try:
+                prim_path, axis = entry[0], entry[1]
+            except Exception:
+                continue
+            if not prim_path or prim_path in self._markers:
+                continue
+            axis = (axis or "z").lower().strip()
+            if axis == "x":
+                attr_name = "xformOp:rotateX:spin"
+            elif axis == "y":
+                attr_name = "xformOp:rotateY:spin"
+            else:
+                attr_name = "xformOp:rotateZ:spin"
+            self._markers[prim_path] = {
+                "mode": "coin",
+                "coin_model_path": f"{prim_path}/CoinModel",
+                "spin_attr": attr_name,
+            }
 
     # ------------------------------------------------------------------
     # Creation helpers
@@ -304,6 +337,7 @@ class InteractionMarkerService:
             bob_y = _BOB_AMPLITUDE * math.sin(2.0 * math.pi * t / _BOB_PERIOD)
             rot_deg = (t / _ROTATION_PERIOD) * 360.0
             icon_rot_deg = (t / _ICON_SELF_ROTATION_PERIOD) * 360.0
+            coin_spin_deg = (t / _COIN_SPIN_PERIOD) * 360.0
 
             session = stage.GetSessionLayer()
             with Usd.EditContext(stage, session):
@@ -313,6 +347,8 @@ class InteractionMarkerService:
                         self._update_npc(stage, info, bob_y, rot_deg)
                     elif mode == "icon":
                         self._update_icon(stage, info, bob_y, rot_deg, icon_rot_deg)
+                    elif mode == "coin":
+                        self._update_coin(stage, info, coin_spin_deg)
         except Exception:
             pass
 
@@ -327,6 +363,28 @@ class InteractionMarkerService:
         if len(ops) >= 2:
             ops[0].Set(Gf.Vec3d(info["base_x"], info["base_y"] + bob_y, info["base_z"]))
             ops[1].Set(rot_deg % 360.0)
+
+    @staticmethod
+    def _update_coin(stage, info, spin_deg):
+        """Animate the ``xformOp:rotate{X|Y|Z}:spin`` op on ``CoinModel``.
+
+        The spin op was authored as the **outermost** xformOp by
+        :func:`session_authoring.attach_coin_payload`, so writing here
+        rotates the corrected coin geometry around its arrow axis in
+        CoinModel local space — the arrow tip stays put while the disk
+        spins like a wheel on the arrow shaft.
+        """
+        coin_model_path = info.get("coin_model_path", "")
+        spin_attr_name = info.get("spin_attr", "")
+        if not coin_model_path or not spin_attr_name:
+            return
+        prim = stage.GetPrimAtPath(coin_model_path)
+        if not prim or not prim.IsValid():
+            return
+        attr = prim.GetAttribute(spin_attr_name)
+        if not attr or not attr.IsValid():
+            return
+        attr.Set(float(spin_deg % 360.0))
 
     @staticmethod
     def _update_icon(stage, info, bob_y, rot_deg, icon_rot_deg):

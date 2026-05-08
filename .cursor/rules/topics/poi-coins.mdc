@@ -1,0 +1,203 @@
+---
+description: POI coins (round-sign 3D markers) — data-driven floating coin tokens placed near restrooms / kiosks / exits / etc., proximity speech-bubble label, click-to-open info card, dynamic coin-asset registry. Read when adding new coin types, new coin xForms, or changing the click info card.
+globs:
+  - "**/coins_layer.usda"
+  - "**/coins_registry.json"
+  - "**/coins_loader.py"
+  - "**/PoiInfoCard.*"
+  - "**/CoinPoiOverlay.*"
+alwaysApply: false
+---
+
+# POI Coins (round signs)
+
+3D coin tokens floating near points of interest (restrooms, kiosks, cafes, exits, ticket office, etc.). Each coin uses a per-type 3D model, surfaces a bottom-screen **IconBubble pill** (same pill UX as spatial-sound and 360° video icons) showing the POI's name + a coin-type icon when the player is within range, and on click opens an **info-only** detail card showing the linked POI's metadata (fee, accessibility, cleaning schedule, seat count, etc.).
+
+The whole feature plugs into the existing **`younite.interactions_extension`** as a new `iconGroup` template variant — no extension wiring, no separate Kit code, no new outbound events.
+
+## Naming convention
+
+Coin xForms in `source/data/scenes/sublayers/coins_layer.usda` (already a sublayer of `main_scene.usda`):
+
+```
+coin_<poi_xform_id>_<coin_type>
+```
+
+| Token | Source | Example |
+|---|---|---|
+| `<poi_xform_id>` | `xform_id` field in any `*_data.json` (`restroom_05`, `quiet_zone_02`, `exit_point_03`, …) | `restroom_05` |
+| `<coin_type>` | Key in `coins_registry.json` | `unisex` |
+
+Full xForm name examples:
+- `coin_restroom_05_unisex` -> linked to `restroom_05`, uses `coin_toilet_unisex.usd`
+- `coin_restroom_03_accessible` -> linked to `restroom_03`, uses `coin_toilet_accessible.usd` (when added)
+- `coin_exit_point_02_emergency` -> linked to `exit_point_02`, uses `coin_emergency_exit.usd` (when added)
+
+POI ids may contain underscores (`restroom_05`); the splitter does **longest-prefix match** against the union of `xform_id`s loaded from all POI data files, so the trailing token is always the coin type.
+
+Bad / orphan xForms (no matching POI id, or POI marked `in_use: false`, or unknown coin_type) are logged with `[interactions] coins: ...` and skipped — they will not crash startup but will not display either.
+
+## Coin-type registry
+
+`source/data/coins_registry.json` — central map of coin-type code -> 3D asset:
+
+```json
+{
+    "version": 1,
+    "coinTypes": {
+        "unisex":     { "asset": "Assets/Coins/coin_toilet_unisex.usd",   "labelIcon": "toilet_unisex.svg", "modelRotation": [0, 90, 0] },
+        "accessible": { "asset": "Assets/Coins/coin_toilet_accessible.usd", "labelIcon": "toilet_accessible.svg" },
+        "kiosk":      { "asset": "Assets/Coins/coin_kiosk.usd",           "labelIcon": "kiosk.svg" }
+    }
+}
+```
+
+| Field | Required | Meaning |
+|---|---|---|
+| `asset` | yes | Path relative to `source/data/` (matches the convention used by `iconAsset` for spatial-sound headphones, etc.). |
+| `labelIcon` | yes | Basename of the SVG/PNG shown inside the bottom-pill IconBubble next to the POI name. Resolved from `web-viewer-sample-main/src/icons/Coins/` (and falls back to `icons/map-markers/`). The shipped `icon_unisex.svg` is a 32×32 self-contained mark with its own dark-purple circular background. |
+| `modelRotation` | no, default `[0, 90, 0]` | XYZ degrees applied on a session-layer `CoinModel` child xForm holding the asset. Fixed asset-axis correction so the parent (user-authored) xForm rotation expresses **arrow direction in world space**. Tune per coin type if a new asset is authored along a different forward axis. |
+| `spinAxis` | no, default `"z"` | One of `"x"` / `"y"` / `"z"` — the **CoinModel-local** axis along which the arrow points **after `modelRotation` has been applied**. The marker service spins the coin around this axis (period: 6 s) so the arrow tip stays fixed while the disk rotates like a wheel on the arrow shaft. For the unisex coin (asset arrow along +X, `modelRotation` 270° around Y) the corrected arrow lies along +Z, hence `"z"`. To derive `spinAxis` for a new asset: rotate the asset's authored arrow direction by `modelRotation` and pick the axis it lands on. |
+
+**Adding a new coin type**: drop the `.usd` asset into `source/data/Assets/Coins/`, add one line to `coins_registry.json`, name a coin xForm with `_<your_type>` suffix. No code changes.
+
+## Kit pipeline
+
+```mermaid
+flowchart TD
+  Layer["coins_layer.usda<br/>coin_restroom_05_unisex Xform"] --> Loader[coins_loader.expand_coin_group_entry]
+  Registry["coins_registry.json"] --> Loader
+  POIData["restroom_data.json + quiet_zone_data.json + exit_data.json"] --> Loader
+  Loader -->|"attach_coin_payload"| SessionLayer[Session-layer payload + Cube Collider]
+  Loader -->|"synth icon entry (mediaType: coinPoi)"| ExpandIcon["expansion.expand_icon_entry()<br/>(shared with spatialSound / video360)"]
+  ExpandIcon --> Parse[ConfigLoader._parse]
+  Parse --> IconReg["icon_registry → NearestEntityTracker"]
+  Parse --> Click["click_points_by_path (coinPoi.open)"]
+  IconReg -->|"nearestIcon event"| Bubble[IconBubbleOverlay bottom-pill]
+  Bubble -->|"pill click"| Web2
+  Click -->|"3D click + approach"| Action["interactionTriggered<br/>action: coinPoi.open"]
+  Action --> Web2[ChatContext handler]
+  Web2 -->|"set ctrl.coinPoiPayload + open"| Overlay[CoinPoiOverlay -> PoiInfoCard]
+```
+
+### `interactions.json` template (single entry covers all coins)
+
+```json
+{
+    "id": "coin_pois",
+    "interactionType": "iconGroup",
+    "scene": ["main_scene", "main_scene_light"],
+    "primNamePattern": "coin_*",
+    "trigger": { "type": "proximity", "radiusMeters": 4, "activation": "always" },
+    "position": { "type": "xform", "positionOffset": [0, 80, 0] },
+    "approach": { "distanceMeters": 2.0 },
+    "iconConfig": { "kind": "coin" }
+}
+```
+
+The `kind: "coin"` flag in `iconConfig` is the dispatch key in `ConfigLoader._expand_icon_group_entry` — it routes the entry to `coins_loader.expand_coin_group_entry()` instead of the standard spatial-sound / video / videobook icon expansion.
+
+### `coins_loader.expand_coin_group_entry`
+
+For each xForm matched by `primNamePattern: "coin_*"`:
+
+1. **Parse name** -> `(poi_xform_id, coin_type)` via longest-prefix match.
+2. **Validate**: POI id present in data, `in_use: true`, coin_type present in registry. Otherwise log + skip.
+3. **Attach asset + Collider + spin op** via `session_authoring.attach_coin_payload()`. The asset goes on a session-layer `CoinModel` child xForm carrying the registry's `modelRotation` (so the user-authored parent xForm rotation maps to **world arrow direction**). A second `xformOp:rotate{X|Y|Z}:spin` op is authored as the **outermost** transform in `CoinModel`'s `xformOpOrder` (i.e. **first** in the list — first-in-list = outermost in USD) so the per-frame spin animation (`InteractionMarkerService` mode `"coin"`, 6 s period) rotates the corrected geometry in CoinModel-local space around the arrow axis without disturbing the arrow's world direction. The invisible `Cube "Collider"` lives on the parent xForm so the click-router parent-walk still matches the registered click prim path.
+4. **Synthesise a single icon-flavored entry** (`interactionType: "icon"`) with `iconConfig.mediaType: "coinPoi"` and the POI metadata flattened into `iconConfig` (`title`, `iconImage = labelIcon`, `poiType`, `xformId`, `coinType`, `displayName`, `labelIcon`, `metadata`). Pass it through `expansion.expand_icon_entry()` — the same auto-expansion used by spatial-sound / 360° video / video-book icons. That step:
+   - Registers the entry in `icon_registry`, so the existing **`NearestEntityTracker`** dispatches `nearestIcon` events when the player enters/leaves range.
+   - Generates the click sub-point that fires `coinPoi.open` with the iconConfig as payload (the new `mt == "coinPoi"` branch in `expand_icon_entry`).
+   - Generates the standard `interactivePointer` projectable, which is filtered out for icon-typed entries by `loader.py` — coins don't show an in-world floating pointer because the 3D coin model is the visual marker.
+   - **Opts the coin prim out of the standard icon-marker treatment** (the green top/bottom pyramids and the per-frame Y self-rotation that `InteractionMarkerService` applies to spatial-sound / 360° video / video-book icons). The opt-out lives in `loader.py`'s `icon_marker_paths` builder: any entry whose `iconConfig.mediaType == "coinPoi"` is routed to `coin_marker_paths` instead and registered with `InteractionMarkerService.register_coin_spinners(...)`. The dedicated mode `"coin"` only animates the `xformOp:rotate{X|Y|Z}:spin` op on `CoinModel`; it never overwrites the parent xForm's authored rotateXYZ (which encodes the arrow direction) and never authors any pyramid geometry.
+
+The full POI metadata is **embedded in the iconConfig payload** so both the bottom-pill click handler and the `coinPoi.open` action handler render the info card without an extra Kit round-trip.
+
+### Files
+
+| File | Role |
+|---|---|
+| `source/extensions/younite.interactions_extension/younite/interactions_extension/services/kit_services/config_loader/coins_loader.py` | Coin name parsing, registry + POI data loading, per-coin synthesis + payload attach |
+| `source/extensions/younite.interactions_extension/younite/interactions_extension/services/kit_services/config_loader/loader.py` | Single-line dispatch hook in `_expand_icon_group_entry` for `iconConfig.kind == "coin"` |
+| `source/data/coins_registry.json` | Coin type -> asset map |
+| `source/data/scenes/sublayers/coins_layer.usda` | Bare anchor xForms |
+| `source/data/Assets/Coins/coin_toilet_unisex.usd` | First coin model (more arrive over time) |
+
+## Web pipeline
+
+Two entry points lead to the same `PoiInfoCard`:
+
+**A. 3D click on the coin** (or its invisible Collider child) — standard interaction action path:
+
+```
+[click in 3D] -> picking_extension -> interactions click_router
+   -> ActionHandlerService._run_web_action -> dispatch_event("interactionTriggered", { action: "coinPoi.open", payload })
+[useCustomEventHandler -> useInteractionActions registry]
+   -> ChatContext registered handler
+   -> ctrl.setCoinPoiPayload(payload); ctrl.setCoinPoiOpen(true)
+[CuViewLayer mounts CoinPoiOverlay -> renders PoiInfoCard]
+```
+
+**B. Bottom-pill `IconBubbleOverlay` click** — when the player is within the icon's `radiusMeters`, Kit dispatches `nearestIcon` with the iconConfig and the pill renders the POI name + coin icon (resolved from `web-viewer-sample-main/src/icons/Coins/`). Tapping the pill skips the Kit round-trip and writes the iconConfig directly into `ControlContext`'s coinPoi slice (`mediaType: "coinPoi"` branch in `IconBubbleOverlay.handleClick`). Same overlay opens.
+
+### State on `ControlContext`
+
+Mirrors the videobook / video player pattern (see `react-contexts.mdc`):
+
+| Field | Type | Purpose |
+|---|---|---|
+| `coinPoiOpen` | `boolean` | Card visibility |
+| `coinPoiPayload` | `CoinPoiPayload \| null` | `{ poiType, xformId, coinType, primPath?, displayName?, labelIcon?, metadata }` |
+| `setCoinPoiOpen`, `setCoinPoiPayload` | setters | |
+
+Defined in `web-viewer-sample-main/src/features/streaming/hooks/useControlHandlers.ts` (`CoinPoiPayload` exported from the same file).
+
+### `coinPoi.open` action handler (ChatContext)
+
+Registered alongside `videobook.open` / `spatialSound.open` etc. — pure thin shim that copies the payload onto `ControlContext`. ChatContext sits **outside** AppUIContext but inside ControlContext, so it can read/write the slice via `useControl()` (same pattern videobook uses). See `web-viewer-sample-main/src/features/streaming/contexts/ChatContext.tsx`.
+
+### `PoiInfoCard.tsx` (info-only)
+
+`web-viewer-sample-main/src/features/cu/widgets/PoiInfoCard.tsx`
+
+- Bottom-sheet layout cribbed from the existing `RestroomWidget` detail sheet — same handle, head, info rows, close button, animation, accessibility shape (`role=dialog`, `aria-modal`, `Escape` to close, focus-visible on close button).
+- **No** action buttons (no Take Me There / Get directions). The user has already physically arrived at the POI by clicking the coin in 3D — navigation would be redundant.
+- Renders a **per-poiType subset** of info rows:
+   - **`restroom`**: fee, accessibility, cleaning schedule, toilet seats
+   - **`quiet_zone`**: fee, accessibility, cleaning schedule
+   - **`exit`**: title only
+- Uses the same shared `formatFee` / `formatCleaning` semantics as the widget detail sheets (kept inlined for now — the helpers are tiny pure functions).
+
+### `CoinPoiOverlay.tsx`
+
+`web-viewer-sample-main/src/features/cu/overlays/CoinPoiOverlay.tsx`
+
+Thin wrapper that reads the slice from `ControlContext` and mounts `PoiInfoCard`. Mounted from `CuViewLayer.tsx`.
+
+## Adding a new POI type that supports coins
+
+Coins work for any POI category that already follows the data-driven pipeline (`poi-data-pipeline.mdc`):
+
+1. Existing data file (`<type>_data.json`) defines the `xform_id`s.
+2. Add a coin xForm under `coins_layer.usda` named `coin_<xform_id>_<coin_type>`.
+3. Make sure `_POI_DATA_FILES` in `coins_loader.py` includes the new type's data file.
+4. The new POI type's metadata appears in the info card automatically — but `PoiInfoCard.tsx` only renders rows for known shapes; extend its row branches if the new type has type-specific fields you want to surface.
+
+## Adding a new coin type / model
+
+1. Drop `.usd` asset into `source/data/Assets/Coins/`.
+2. Add an entry to `source/data/coins_registry.json`.
+3. Name a coin xForm with the new suffix (e.g. `coin_restroom_03_accessible`).
+4. No code or extension changes.
+
+## Out of scope (current cut)
+
+- "Coins only appear during wayfinding" gating — design copy hints at this; coins are currently always visible while close (consistent with how spatial-sound icons behave). Easy to add later via a `routeActive` gate on the proximity entry or by toggling the session-layer payload off.
+- Coin-attached "arrow pointing at the POI" auto-orientation — manual today: rotate the coin xForm in `coins_layer.usda` and the asset-axis correction (`coins_registry.json` `modelRotation`) takes care of the asset's local-axis offset so the world arrow points where the xForm faces. A future enhancement could yaw the coin toward its linked POI prim at attach time without per-xForm authoring.
+- Reusing the info card for non-coin entry points (e.g. as the bird-eye click sheet for restrooms) — possible future cleanup, not done in this cut to avoid touching the existing `RestroomWidget` / `QuietZoneWidget` detail sheets.
+
+## Related topics
+
+- **Interactions framework** (proximity, click, projectables, action registry, iconGroup template): `interactions.mdc`
+- **POI data pipeline** (where `restroom_data.json` etc. come from, `xform_id` schema, adding new POI types): `poi-data-pipeline.mdc`
+- **React contexts** (`ControlContext` panel-payload pattern, where `coinPoiOpen` lives): `react-contexts.mdc`
+- **USD sublayers** (`coins_layer.usda` is referenced from `main_scene.usda`): `sublayers.mdc`

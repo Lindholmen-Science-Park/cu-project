@@ -25,6 +25,7 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
     const isIpadVideoBookBubble = String(cfg.iconId || '') === 'ipad' && cfg.mediaType !== 'spatialSound';
     const isSpatialSoundBubble = cfg.mediaType === 'spatialSound';
     const isVr360Bubble = cfg.mediaType === 'video360';
+    const isCoinPoiBubble = cfg.mediaType === 'coinPoi';
 
     const spatialBubbleLine1 = t('interactions.icon_headphones.bubbleLine1');
     const spatialLine2 = resolveConfigLine(cfg.soundTitle ?? cfg.title);
@@ -41,7 +42,11 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
     const ipadBubbleAriaLabel =
         isIpadVideoBookBubble && cfg.title ? `${ipadBubbleLine1} ${ipadTitle}` : undefined;
 
-    const pillCtaLayout = isIpadVideoBookBubble || isSpatialSoundBubble || isVr360Bubble;
+    /** POI coin proximity pill: single line with the linked POI's display name. */
+    const coinTitle = String(cfg.title || cfg.displayName || '');
+    const coinBubbleAriaLabel = isCoinPoiBubble && coinTitle ? coinTitle : undefined;
+
+    const pillCtaLayout = isIpadVideoBookBubble || isSpatialSoundBubble || isVr360Bubble || isCoinPoiBubble;
 
     const iconSrc = useMemo(
         () => resolveIconBubbleAvatarUrl(cfg.iconImage || ''),
@@ -49,6 +54,21 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
     );
 
     const handleClick = () => {
+        if (cfg.mediaType === 'coinPoi') {
+            ctrl.setCoinPoiPayload({
+                poiType: String(cfg.poiType || ''),
+                xformId: String(cfg.xformId || ''),
+                coinType: String(cfg.coinType || ''),
+                primPath: cfg.primPath ? String(cfg.primPath) : undefined,
+                displayName: cfg.displayName ? String(cfg.displayName) : (coinTitle || undefined),
+                labelIcon: cfg.labelIcon ? String(cfg.labelIcon) : undefined,
+                metadata: (cfg.metadata && typeof cfg.metadata === 'object')
+                    ? (cfg.metadata as Record<string, unknown>)
+                    : {},
+            });
+            ctrl.setCoinPoiOpen(true);
+            return;
+        }
         if (cfg.mediaType === 'spatialSound') {
             spatialSound.open({
                 id: String(cfg.iconId || ''),
@@ -92,7 +112,7 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
             <button
                 type="button"
                 className={`icon-bubble-btn${pillCtaLayout ? ' icon-bubble-btn--videobook-cta' : ''}`}
-                aria-label={ipadBubbleAriaLabel ?? spatialBubbleAriaLabel ?? vrBubbleAriaLabel}
+                aria-label={ipadBubbleAriaLabel ?? spatialBubbleAriaLabel ?? vrBubbleAriaLabel ?? coinBubbleAriaLabel}
                 onClick={handleClick}
             >
                 <span className={`icon-bubble-avatar-wrap${isIpadVideoBookBubble ? ' icon-bubble-avatar-wrap--videobook' : ''}`} aria-hidden>
@@ -117,6 +137,8 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
                         <span className="icon-bubble-text-line">{vrBubbleLine1}</span>
                         <span className="icon-bubble-text-line">{vrLine2}</span>
                     </span>
+                ) : isCoinPoiBubble ? (
+                    <span className="icon-bubble-text">{coinTitle}</span>
                 ) : (
                     <span className="icon-bubble-text">{bubbleText}</span>
                 )}

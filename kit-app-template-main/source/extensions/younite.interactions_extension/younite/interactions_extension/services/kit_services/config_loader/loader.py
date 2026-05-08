@@ -10,6 +10,7 @@ import re
 from typing import Any, List, Optional, Set
 
 from .... import usd_helpers
+from . import coins_loader
 from . import expansion as exp
 from . import session_authoring as sess
 from .constants import (
@@ -317,6 +318,20 @@ class ConfigLoader:
             if it == "npc" and pp not in result.npc_marker_paths:
                 result.npc_marker_paths.append(pp)
             elif it == "icon" and isinstance(pt.get("iconConfig"), dict) and pp not in result.icon_marker_paths:
+                # POI coins (mediaType: coinPoi) opt out of the standard
+                # icon marker treatment (no top/bottom pyramids, no
+                # per-frame Y self-rotation that would override the
+                # authored arrow direction). They register instead with
+                # the marker service in mode ``"coin"`` to animate the
+                # ``xformOp:rotate{X|Y|Z}:spin`` op authored by
+                # ``session_authoring.attach_coin_payload``, so the coin
+                # spins around its arrow axis without rotating the arrow.
+                icon_cfg = pt.get("iconConfig") or {}
+                if icon_cfg.get("mediaType") == "coinPoi":
+                    spin_axis = str(icon_cfg.get("spinAxis") or "z").lower().strip()
+                    if (pp, spin_axis) not in result.coin_marker_paths:
+                        result.coin_marker_paths.append((pp, spin_axis))
+                    continue
                 result.icon_marker_paths.append(pp)
 
         try:
@@ -341,6 +356,12 @@ class ConfigLoader:
         pattern = str(pt.get("primNamePattern") or "").strip()
         if not pattern or not isinstance(icon_cfg, dict):
             return []
+
+        # Coin POIs use the iconGroup template but resolve their per-coin
+        # asset + metadata from a registry + the existing POI data files.
+        # See coins_loader.py for the naming convention and expansion rules.
+        if str(icon_cfg.get("kind") or "").strip() == "coin":
+            return coins_loader.expand_coin_group_entry(pt, data_root=self._data_root())
 
         matches = usd_helpers.find_xforms_by_glob(pattern)
         if not matches:

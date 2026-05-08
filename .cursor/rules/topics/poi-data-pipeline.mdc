@@ -184,6 +184,7 @@ No Kit-side code changes are needed beyond that registry entry — discovery, en
 
 ## Related
 
+- **POI coins** (3D round-sign markers placed near POIs via `coin_<xform_id>_<coin_type>` xForms, dynamic `coins_registry.json` for assets, info-only click card): `poi-coins.mdc`
 - **Route measurement** (distance/time, exit routing, bird-eye `lastFpPos*` fallback for POI lists): `route-measurement.mdc`
 - **POI teleportation** (instant jump to any POI; the three teleport APIs and which one each flow uses): `poi-teleport.mdc`
 - **Bird-eye route overlay** (`MapMarkerDirectionsPanel`, `useNavmeshPoiTeleport`, `startEndpointPath`, `birdEyePinShowAtPrim`): `bird-eye-route.mdc`

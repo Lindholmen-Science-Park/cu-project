@@ -63,6 +63,11 @@ class _ConfigHandler:
                 self._marker_service.create_markers(cfg.icon_marker_paths, mode="icon")
             except Exception as e:
                 print(f"[interactions] Icon marker error: {e}")
+        if cfg.coin_marker_paths:
+            try:
+                self._marker_service.register_coin_spinners(cfg.coin_marker_paths)
+            except Exception as e:
+                print(f"[interactions] Coin spinner registration error: {e}")
 
         self._sync_to_web()
 

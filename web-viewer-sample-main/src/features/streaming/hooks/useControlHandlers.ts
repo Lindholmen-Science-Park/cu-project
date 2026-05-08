@@ -13,6 +13,16 @@ import { UiInteractionBoxesUpdate } from '../overlays/interactionBoxes/Interacti
 import { AvatarChatConfig } from '../overlays/avatarChat/AvatarChatOverlay';
 import { VideoConfig } from '../overlays/videoPlayer/VideoPlayerOverlay';
 import type { VideoBookEntry } from '../../cu/videobook/VideoBookOverlay';
+
+export interface CoinPoiPayload {
+    poiType: string;
+    xformId: string;
+    coinType: string;
+    primPath?: string;
+    displayName?: string;
+    labelIcon?: string;
+    metadata?: Record<string, unknown>;
+}
 import type { KitRegistryItem } from '../../dev/mediaAdmin/mediaRegistryUtils';
 import type { IotAirQualityStation } from '../../../types/iotAirQuality';
 import type { IotBikeShareStation } from '../../../types/iotBikeShare';
@@ -110,6 +120,8 @@ export function useControlHandlers() {
     const [nearestIcon, setNearestIcon] = useState<NearestIconInfo | null>(null);
     const [videobookOpen, setVideobookOpen] = useState(false);
     const [videobookEntry, setVideobookEntry] = useState<VideoBookEntry | null>(null);
+    const [coinPoiOpen, setCoinPoiOpen] = useState(false);
+    const [coinPoiPayload, setCoinPoiPayload] = useState<CoinPoiPayload | null>(null);
     /** True when opened from icon bubble → show hero splash before frosted chapter menu. */
     const [videobookShowEntrySplash, setVideobookShowEntrySplash] = useState(false);
     const [birdEyeRoutePoints, setBirdEyeRoutePoints] = useState<BirdEyeRouteData | null>(null);
@@ -543,6 +555,8 @@ export function useControlHandlers() {
         videobookOpen, setVideobookOpen,
         videobookEntry, setVideobookEntry,
         videobookShowEntrySplash, setVideobookShowEntrySplash,
+        coinPoiOpen, setCoinPoiOpen,
+        coinPoiPayload, setCoinPoiPayload,
         birdEyeRoutePoints, setBirdEyeRoutePoints,
         usdEditMode, usdEditSubMode, usdEditPhase, setUsdEditPhase,
         selectedVertexInfo, setSelectedVertexInfo,

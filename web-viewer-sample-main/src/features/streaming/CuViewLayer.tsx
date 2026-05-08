@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { CU_SETTINGS_TEXT_SIZE_KEY, THEME_STORAGE_KEY } from '../cu/constants';
 import CUControls from '../cu/CUControls';
 import OnboardingOverlay from '../cu/overlays/onboarding/OnboardingOverlay';
+import CoinPoiOverlay from '../cu/overlays/CoinPoiOverlay';
 import { useControl, useStream, useChat, useAppUI, useSpatialSound } from './contexts';
 
 const CuViewLayer: React.FC = () => {
@@ -44,6 +45,8 @@ const CuViewLayer: React.FC = () => {
             {appUI.onboardingVisible && stream.streamReady && !stream.sceneLoading && (
                 <OnboardingOverlay />
             )}
+
+            <CoinPoiOverlay />
         </>
     );
 };

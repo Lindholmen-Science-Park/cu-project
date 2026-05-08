@@ -38,3 +38,9 @@ class LoadedConfig:
     icon_registry: dict = field(default_factory=dict)
     npc_marker_paths: list = field(default_factory=list)
     icon_marker_paths: list = field(default_factory=list)
+    # POI coins: list of ``(coin_xform_prim_path, spin_axis)`` tuples where
+    # ``spin_axis`` is the name of the ``xformOp:rotate{X|Y|Z}:spin`` op
+    # authored on ``<coin_xform_prim_path>/CoinModel`` by
+    # :func:`session_authoring.attach_coin_payload`. The marker service
+    # animates that op per frame in mode ``"coin"``.
+    coin_marker_paths: List[Tuple[str, str]] = field(default_factory=list)

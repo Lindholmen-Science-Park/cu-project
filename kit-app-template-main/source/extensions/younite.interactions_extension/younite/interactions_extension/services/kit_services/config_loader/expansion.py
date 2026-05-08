@@ -96,6 +96,8 @@ def expand_icon_entry(pt: dict) -> List[dict]:
         action_name = "spatialSound.open"
     elif mt == "video360":
         action_name = "video360.open"
+    elif mt == "coinPoi":
+        action_name = "coinPoi.open"
     else:
         action_name = "videobook.open"
 

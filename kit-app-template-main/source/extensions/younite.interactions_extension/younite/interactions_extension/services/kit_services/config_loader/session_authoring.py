@@ -91,6 +91,152 @@ def attach_icon_payload(prim_path: str, asset_rel_path: str, *, data_root) -> No
     )
 
 
+def attach_coin_payload(
+    prim_path: str,
+    asset_rel_path: str,
+    *,
+    data_root,
+    model_rotation_xyz=(0.0, 90.0, 0.0),
+    spin_axis: str = "z",
+) -> None:
+    """Attach a POI coin asset on a session-layer ``CoinModel`` child xForm.
+
+    Why a child wrapper: the coin asset's "arrow forward" is baked along
+    one local axis but the user-authored coin xForm rotation expresses
+    *where* they want the arrow to point. The wrapper holds a fixed
+    asset-axis correction (``model_rotation_xyz``) so the parent xForm
+    stays free for the author and the registry / asset can be swapped
+    without re-authoring every coin xForm.
+
+    A standard invisible ``Cube "Collider"`` is added on the **parent**
+    coin xForm (not the wrapper) so the existing click-router parent-walk
+    keeps matching the registered click prim path.
+    """
+    try:
+        import omni.usd
+        from pxr import Sdf, Usd, UsdGeom, UsdPhysics, Gf
+
+        stage = omni.usd.get_context().get_stage()
+        if stage is None or not data_root:
+            return
+        prim = stage.GetPrimAtPath(prim_path)
+        if not prim or not prim.IsValid():
+            return
+
+        abs_asset = (data_root / asset_rel_path).resolve()
+        asset_str = str(abs_asset).replace("\\", "/")
+
+        session_layer = stage.GetSessionLayer()
+
+        parent_spec = Sdf.CreatePrimInLayer(session_layer, Sdf.Path(prim_path))
+        if parent_spec is None:
+            print(f"[interactions] coin: cannot create primSpec on session layer for {prim_path}")
+            return
+
+        model_path = Sdf.Path(prim_path).AppendChild("CoinModel")
+        model_spec = session_layer.GetPrimAtPath(model_path)
+        if model_spec is None:
+            model_spec = Sdf.PrimSpec(parent_spec, "CoinModel", Sdf.SpecifierDef, "Xform")
+        else:
+            model_spec.specifier = Sdf.SpecifierDef
+            if not model_spec.typeName:
+                model_spec.typeName = "Xform"
+
+        existing_assets = {
+            str(item.assetPath)
+            for item in list(model_spec.payloadList.prependedItems)
+            + list(model_spec.payloadList.appendedItems)
+        }
+        if asset_str not in existing_assets:
+            model_spec.payloadList.prependedItems.append(Sdf.Payload(asset_str))
+
+        with Usd.EditContext(stage, session_layer):
+            model_prim = stage.GetPrimAtPath(model_path)
+            if model_prim and model_prim.IsValid():
+                xf = UsdGeom.Xformable(model_prim)
+                rot_value = Gf.Vec3f(
+                    float(model_rotation_xyz[0]),
+                    float(model_rotation_xyz[1]),
+                    float(model_rotation_xyz[2]),
+                )
+                # The asset payload contributes its own xformOps onto
+                # CoinModel (defaultPrim "World" usually authors
+                # translate/rotateXYZ/scale). Author a session-layer
+                # opinion on the existing rotateXYZ op when present;
+                # otherwise add a fresh op. Either way the session
+                # layer wins composition, so the parent xForm rotation
+                # remains the per-instance "where the arrow points"
+                # knob and this op is just the asset-axis correction.
+                existing_rot_op = None
+                for op in xf.GetOrderedXformOps():
+                    if op.GetOpType() == UsdGeom.XformOp.TypeRotateXYZ:
+                        existing_rot_op = op
+                        break
+                if existing_rot_op is not None:
+                    existing_rot_op.Set(rot_value)
+                else:
+                    xf.AddRotateXYZOp().Set(rot_value)
+
+                # Per-frame spin op. The arrow's world direction must be
+                # preserved while the coin rotates around the arrow axis,
+                # so we add a rotateX/Y/Z op that lives in **CoinModel
+                # local space** (i.e. AFTER `model_rotation_xyz` has
+                # corrected the asset axes). In USD, the **first** entry
+                # in `xformOpOrder` is the **outermost** transform — it
+                # is composed onto points last and therefore rotates the
+                # already-corrected geometry within CoinModel-local. We
+                # author the op with a `:spin` suffix so it never
+                # collides with an asset-authored op of the same axis.
+                axis = (spin_axis or "z").lower().strip()
+                if axis == "x":
+                    spin_op = xf.AddRotateXOp(opSuffix="spin")
+                    spin_attr_name = "xformOp:rotateX:spin"
+                elif axis == "y":
+                    spin_op = xf.AddRotateYOp(opSuffix="spin")
+                    spin_attr_name = "xformOp:rotateY:spin"
+                else:
+                    spin_op = xf.AddRotateZOp(opSuffix="spin")
+                    spin_attr_name = "xformOp:rotateZ:spin"
+                spin_op.Set(0.0)
+
+                # AddRotate*Op appends to xformOpOrder; we want spin to
+                # be the OUTERMOST op (applied last to the corrected
+                # mesh), which means it must be FIRST in the list.
+                order_attr = xf.GetXformOpOrderAttr()
+                current_order = list(order_attr.Get() or [])
+                if spin_attr_name in current_order:
+                    current_order.remove(spin_attr_name)
+                new_order = [spin_attr_name] + current_order
+                order_attr.Set(new_order)
+
+        collider_path = Sdf.Path(prim_path).AppendChild("Collider")
+        collider_existing = stage.GetPrimAtPath(collider_path)
+        if collider_existing and collider_existing.IsValid():
+            return
+        if session_layer.GetPrimAtPath(collider_path) is not None:
+            return
+        Sdf.PrimSpec(parent_spec, "Collider", Sdf.SpecifierDef, "Cube")
+
+        with Usd.EditContext(stage, session_layer):
+            cube_prim = stage.GetPrimAtPath(collider_path)
+            if cube_prim and cube_prim.IsValid():
+                cube = UsdGeom.Cube(cube_prim)
+                cube.AddTranslateOp().Set(Gf.Vec3d(0.0, 30.0, 0.0))
+                cube.AddScaleOp().Set(Gf.Vec3f(20.0, 30.0, 20.0))
+                cube.CreateVisibilityAttr().Set(UsdGeom.Tokens.invisible)
+                try:
+                    UsdPhysics.CollisionAPI.Apply(cube_prim).CreateCollisionEnabledAttr().Set(True)
+                except Exception:
+                    pass
+                try:
+                    from pxr import PhysxSchema
+                    PhysxSchema.PhysxCollisionAPI.Apply(cube_prim)
+                except Exception:
+                    pass
+    except Exception as ex:
+        print(f"[interactions] coin: attach_coin_payload failed for {prim_path}: {ex}")
+
+
 def attach_npc_payload(prim_path: str, npc_cfg: dict, *, data_root) -> None:
     """Session-layer character payload + invisible Collider (humanoid defaults)."""
     asset_rel = str(npc_cfg.get("avatarAsset") or "").strip()

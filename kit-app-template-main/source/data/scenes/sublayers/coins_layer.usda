@@ -1,35 +1,40 @@
 #usda 1.0
+(
+    customLayerData = {
+        string comment = "POI coin (round-sign) anchor xforms. Naming convention: coin_<poi_xform_id>_<coin_type>. The coin USD asset and the POI metadata (display name, fee, accessibility, etc.) are wired up at runtime by the interactions extension (see coins_loader.py + coins_registry.json). Edit the trailing _<coin_type> token to change the visual coin model; edit the <poi_xform_id> portion to point at a different POI data entry."
+    }
+)
 
 over "World"
 {
-    def Xform "coin_toilet_unisex_01"
+    def Xform "coin_restroom_05_unisex"
     {
-        double3 xformOp:rotateXYZ = (0, 0, 0)
-        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:rotateXYZ = (0, -90, 0)
+        double3 xformOp:scale = (0.25, 0.25, 0.25)
         double3 xformOp:translate = (-3644.69775390625, 2474.064368634931, 247.06503295898438)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
-    def Xform "coin_toilet_unisex_02"
+    def Xform "coin_restroom_06_unisex"
     {
-        double3 xformOp:rotateXYZ = (0, 0, 0)
-        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:rotateXYZ = (0, -85, 0)
+        double3 xformOp:scale = (0.25, 0.25, 0.25)
         double3 xformOp:translate = (-3543.87744140625, 2479.9077922399156, 1375.2840576171875)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
-    def Xform "coin_toilet_unisex_03"
+    def Xform "coin_restroom_07_unisex"
     {
         double3 xformOp:rotateXYZ = (0, 0, 0)
-        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:scale = (0.25, 0.25, 0.25)
         double3 xformOp:translate = (4051.401611328125, 2474.7758676789285, 1070.4921875)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 
-    def Xform "coin_toilet_unisex_04"
+    def Xform "coin_restroom_08_unisex"
     {
-        double3 xformOp:rotateXYZ = (0, 0, 0)
-        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:rotateXYZ = (0, 90, 0)
+        double3 xformOp:scale = (0.25, 0.25, 0.25)
         double3 xformOp:translate = (3957.0390625, 2488.219850442134, -51.84648513793945)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }

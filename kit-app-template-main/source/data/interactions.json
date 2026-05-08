@@ -240,6 +240,19 @@
       }
     },
     {
+      "_comment": "POI coins (round signs). Each xForm under /World/coin_<poi_id>_<coin_type> attaches the registry coin asset (coins_registry.json), surfaces the linked POI as a bottom-pill IconBubble (mediaType: coinPoi) when the player is nearby, and on click dispatches `coinPoi.open` to open the info-only PoiInfoCard. See coins_loader.py and topics/poi-coins.mdc.",
+      "id": "coin_pois",
+      "interactionType": "iconGroup",
+      "scene": ["main_scene", "main_scene_light"],
+      "primNamePattern": "coin_*",
+      "trigger": { "type": "proximity", "radiusMeters": 4, "activation": "always" },
+      "position": { "type": "xform", "positionOffset": [0, 80, 0] },
+      "approach": { "distanceMeters": 2.0 },
+      "iconConfig": {
+        "kind": "coin"
+      }
+    },
+    {
       "id": "video_trigger_01_card",
       "label": "Watch Video",
       "interactionType": "object",

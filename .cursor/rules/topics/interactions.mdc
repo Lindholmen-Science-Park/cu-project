@@ -285,6 +285,7 @@ younite/interactions_extension/
 ## Related topics
 
 - NPC avatars (face-player, chat overlay, avatar images): `.cursor/rules/topics/interactions-avatars.mdc`
+- POI coins (round-sign 3D markers using a coin-flavored `iconGroup` template and the `coinPoi.open` action): `.cursor/rules/topics/poi-coins.mdc`
 - Video playback (videoTrigger overlay, video player, Kit catalog): `.cursor/rules/topics/video-playback.mdc`
 - Picking extension: `younite.picking_extension` — PhysX + RTX raycasting
 - Messaging: `younite.messaging_core_extension` — `interactionTriggered` event dispatch to web

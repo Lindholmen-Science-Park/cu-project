@@ -160,6 +160,29 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         return () => { interactionActions.unregister('spatialSound.open'); };
     }, [interactionActions, spatialSound.open]);
 
+    // Register coinPoi.open interaction — POI coins (round signs) clicked
+    // in 3D. Payload carries the linked POI's metadata so the info card can
+    // render fee / accessibility / cleaning / seats without an extra Kit
+    // round-trip. See `.cursor/rules/topics/poi-coins.mdc`.
+    useEffect(() => {
+        interactionActions.register('coinPoi.open', (_interactableId: string, payload: any) => {
+            if (!payload) return;
+            ctrl.setCoinPoiPayload({
+                poiType: String(payload.poiType || ''),
+                xformId: String(payload.xformId || ''),
+                coinType: String(payload.coinType || ''),
+                primPath: payload.primPath ? String(payload.primPath) : undefined,
+                displayName: payload.displayName ? String(payload.displayName) : undefined,
+                labelIcon: payload.labelIcon ? String(payload.labelIcon) : undefined,
+                metadata: (payload.metadata && typeof payload.metadata === 'object')
+                    ? payload.metadata as Record<string, unknown>
+                    : {},
+            });
+            ctrl.setCoinPoiOpen(true);
+        });
+        return () => { interactionActions.unregister('coinPoi.open'); };
+    }, [interactionActions, ctrl.setCoinPoiPayload, ctrl.setCoinPoiOpen]);
+
     // Register video360.open interaction (3D click on a video_360_* Xform)
     useEffect(() => {
         interactionActions.register('video360.open', (_interactableId: string, payload: any) => {
