@@ -12,6 +12,7 @@ import StreamCloseXIcon from '@icons/seat-route/StreamCloseXIcon';
 import FlagPennantIcon from '@icons/seat-navigation/FlagPennantIcon';
 import { MediaMuteIcon, MediaVolumeOnIcon } from '../cu/controls/MediaPlayerControls';
 import clockSvg from '@icons/seat-route/clock.svg';
+import distanceSvg from '@icons/seat-route/distance.svg';
 import mapPinSimpleAreaSvg from '@icons/seat-route/map-pin-simple-area.svg';
 import arrowElbowUpRightSvg from '@icons/seat-route/arrow-elbow-up-right.svg';
 import seatArrivalCelebrationImg from './assets/seat-arrival-celebration.png';
@@ -271,7 +272,7 @@ const AppStreamSeatOverlays: React.FC<AppStreamSeatOverlaysProps> = ({
                                                     </div>
                                                     <div className="stream-seat-nav-info__metric-row">
                                                         <img
-                                                            src={mapPinSimpleAreaSvg}
+                                                            src={distanceSvg}
                                                             alt=""
                                                             className="stream-seat-nav-info__metric-icon"
                                                             width={16}
