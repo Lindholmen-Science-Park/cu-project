@@ -164,6 +164,11 @@ def expand_coin_group_entry(
 
     expanded: List[dict] = []
     for prim_path, leaf_name in matches:
+        # ``find_xforms_by_glob`` uses ``fnmatch``, which is case-insensitive on
+        # Windows — ``coin_*`` falsely matches prims like ``Coin_inner`` under
+        # authored coin assets. Only treat lowercase ``coin_`` anchors.
+        if not leaf_name.startswith(_COIN_NAME_PREFIX):
+            continue
         parsed = _split_coin_name(leaf_name, xform_ids_sorted)
         if parsed is None:
             print(

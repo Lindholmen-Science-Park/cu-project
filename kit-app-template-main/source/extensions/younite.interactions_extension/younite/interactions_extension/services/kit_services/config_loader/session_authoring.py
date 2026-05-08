@@ -189,14 +189,24 @@ def attach_coin_payload(
                 # collides with an asset-authored op of the same axis.
                 axis = (spin_axis or "z").lower().strip()
                 if axis == "x":
-                    spin_op = xf.AddRotateXOp(opSuffix="spin")
                     spin_attr_name = "xformOp:rotateX:spin"
                 elif axis == "y":
-                    spin_op = xf.AddRotateYOp(opSuffix="spin")
                     spin_attr_name = "xformOp:rotateY:spin"
                 else:
-                    spin_op = xf.AddRotateZOp(opSuffix="spin")
                     spin_attr_name = "xformOp:rotateZ:spin"
+
+                spin_op = None
+                for op in xf.GetOrderedXformOps():
+                    if str(op.GetOpName()) == spin_attr_name:
+                        spin_op = op
+                        break
+                if spin_op is None:
+                    if axis == "x":
+                        spin_op = xf.AddRotateXOp(opSuffix="spin")
+                    elif axis == "y":
+                        spin_op = xf.AddRotateYOp(opSuffix="spin")
+                    else:
+                        spin_op = xf.AddRotateZOp(opSuffix="spin")
                 spin_op.Set(0.0)
 
                 # AddRotate*Op appends to xformOpOrder; we want spin to
