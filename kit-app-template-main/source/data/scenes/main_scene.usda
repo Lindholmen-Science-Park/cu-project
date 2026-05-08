@@ -141,7 +141,8 @@
         @./sublayers/iot_air_quality_layer.usda@,
         @./sublayers/iot_bike_share_layer.usda@,
         @./sublayers/iot_osm_pois_layer.usda@,
-        @./sublayers/nav_shortcuts_layer.usda@
+        @./sublayers/nav_shortcuts_layer.usda@,
+        @./sublayers/coins_layer.usda@
     ]
     timeCodesPerSecond = 60
     upAxis = "Y"
