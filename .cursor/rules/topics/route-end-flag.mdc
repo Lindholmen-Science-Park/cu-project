@@ -4,7 +4,7 @@ description: End-of-route flag marker — green emissive USD asset placed 50 cm 
 
 # End-of-route flag (FP sphere trail marker)
 
-A flag-shaped marker that sits **50 cm before the true destination** of every drawn navigation polyline (seat / restroom / quiet-zone / exit / map-marker directions). Pure cosmetic: it does **not** affect routing, the auto-mover, segment speeds, or arrival detection — it only reads the polyline that has already been computed.
+A flag-shaped marker that sits a short distance **before the true destination** of every drawn navigation polyline (seat / restroom / quiet-zone / exit / map-marker directions). Pure cosmetic: it does **not** affect routing, the auto-mover, segment speeds, or arrival detection — it only reads the polyline that has already been computed.
 
 **Code**: `route_end_flag.py` in `scripts/navmesh_shortest_path/` (see `navmesh-shortest-path-package.mdc`). Visualization calls `update_route_end_flag` from `path_visualization.draw_path_curve`.
 **Asset**: `kit-app-template-main/source/data/Assets/Flag/flag.usd`
@@ -28,7 +28,7 @@ extension on_startup
 draw_path_curve(points_gf, …) — per-route, after _resample_path / _place_spheres
    └─ update_route_end_flag(stage, group_path, points_gf)
         ├─ _world_pos_before_path_end(points_gf, FLAG_ROUTE_END_OFFSET_CM)
-        ├─ _route_flag_yaw_deg_toward(anchor → endpoint)
+        ├─ _route_flag_yaw_deg_toward(anchor → endpoint) + FLAG_ROUTE_END_YAW_OFFSET_DEG
         └─ _author_route_flag_from_cache(...)          # session-layer, single frame
              ├─ Usd.EditContext(stage, session)
              ├─ DefinePrim(flag_path, "Xform") + translate / rotate-Y / uniform-scale
@@ -41,12 +41,13 @@ Single-shot, single-frame, no USD reference, no async compose follow-up. This av
 
 | Constant | Default | Purpose |
 |---|---|---|
-| `FLAG_ROUTE_END_OFFSET_CM` | `50.0` | Distance walked back along the polyline from the true endpoint. |
-| `FLAG_ROUTE_END_TARGET_HEIGHT_CM` | `100.0` | Visual height in cm. Uniform scale = target / native bbox Y. |
-| `FLAG_ROUTE_END_Y_LIFT_CM` | `22.0` | Lift above the anchor sample on the path (independent of `SPHERE_Y_OFFSET`). |
+| `FLAG_ROUTE_END_OFFSET_CM` | `35.0` | Distance walked back along the polyline from the true endpoint. |
+| `FLAG_ROUTE_END_TARGET_HEIGHT_CM` | `100.0` | Scaled visual height in cm (uniform scale = target / native bbox Y). |
+| `FLAG_ROUTE_END_TOP_ABOVE_ANCHOR_CM` | `200.0` | Approximate world Y from path anchor to flag top (cm). Base Y = `anchor.y + TOP − TARGET`. |
 | `FLAG_ROUTE_END_ROT_X_DEG` | `0.0` | X-axis tilt — set to `90.0` if the asset is exported Z-up. |
+| `FLAG_ROUTE_END_YAW_OFFSET_DEG` | `180.0` | Added to the computed yaw (faces the opposite way along the path tangent). |
 
-The flag yaw rotates so the asset's local **+Z** points from the anchor toward the actual destination.
+The base yaw aims the asset's local **+Z** from the anchor toward the actual destination; the offset rotates that (default 180°) so art direction can flip which way the mesh “points”.
 
 ## Fallback (cache empty)
 
@@ -72,11 +73,11 @@ If a designer wants the asset's own materials to render, that requires a small e
 
 The pipeline is **asset-agnostic** — drop a new `flag.usd` (or `flag.usdc`) at `kit-app-template-main/source/data/Assets/Flag/` and restart Kit. The cache is rebuilt once at extension startup, not per route.
 
-Asset assumptions the new file should satisfy (otherwise tweak the asset or the four tunables above):
+Asset assumptions the new file should satisfy (otherwise tweak the asset or the tunables above):
 
 1. **Default prim** (or `/World`) is the asset root.
 2. **Y-up**, **`metersPerUnit = 0.01`** (cm).
-3. **Origin at the base** so it sits just above the path sample at `anchor.y + FLAG_ROUTE_END_Y_LIFT_CM` (see code for interaction with `SPHERE_Y_OFFSET` on the sphere trail).
+3. **Origin at the base** so vertical placement matches `anchor.y + FLAG_ROUTE_END_TOP_ABOVE_ANCHOR_CM − FLAG_ROUTE_END_TARGET_HEIGHT_CM` (see code for interaction with `SPHERE_Y_OFFSET` on the sphere trail).
 4. **Faces +Z** in its local frame.
 5. **Native `UsdGeomMesh` geometry** — `PointInstancer`, `SkelRoot`, NURBS, etc. are skipped by the cache walker.
 

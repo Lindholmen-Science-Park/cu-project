@@ -26,10 +26,13 @@ ROUTE_END_FLAG_BAKED_PRIM_LEGACY = "route_end_flag_baked"
 ROUTE_END_BEACON_PRIM = "route_end_beacon"
 
 _FLAG_ASSET_PRIM = "/World"
+# Scaled visual height (uniform scale = TARGET / native bbox Y). Do not increase this to “raise” the flag.
 FLAG_ROUTE_END_TARGET_HEIGHT_CM = 100.0
+# World-space: top of flag ≈ anchor.y + this (cm). Base Y = anchor.y + TOP − TARGET (asset origin at base).
+FLAG_ROUTE_END_TOP_ABOVE_ANCHOR_CM = 200.0
 FLAG_ROUTE_END_ROT_X_DEG = 0.0
-FLAG_ROUTE_END_OFFSET_CM = 50.0
-FLAG_ROUTE_END_Y_LIFT_CM = 22.0
+FLAG_ROUTE_END_YAW_OFFSET_DEG = 180.0
+FLAG_ROUTE_END_OFFSET_CM = 35.0
 
 ROUTE_FLAG_FILENAMES = ("flag.usd", "flag.usdc")
 

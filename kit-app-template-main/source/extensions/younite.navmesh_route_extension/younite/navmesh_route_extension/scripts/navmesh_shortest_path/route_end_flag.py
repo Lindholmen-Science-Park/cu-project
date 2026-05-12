@@ -15,7 +15,8 @@ from .constants import (
     FLAG_ROUTE_END_OFFSET_CM,
     FLAG_ROUTE_END_ROT_X_DEG,
     FLAG_ROUTE_END_TARGET_HEIGHT_CM,
-    FLAG_ROUTE_END_Y_LIFT_CM,
+    FLAG_ROUTE_END_TOP_ABOVE_ANCHOR_CM,
+    FLAG_ROUTE_END_YAW_OFFSET_DEG,
     ROUTE_END_BEACON_PRIM,
     ROUTE_END_FLAG_BAKED_PRIM_LEGACY,
     ROUTE_END_FLAG_PLACEHOLDER_PRIM,
@@ -434,9 +435,11 @@ def update_route_end_flag(stage, group_path: str, path_polyline: Sequence) -> bo
         float(anchor[2]),
         float(dest[0]),
         float(dest[2]),
-    )
+    ) + float(FLAG_ROUTE_END_YAW_OFFSET_DEG)
     tx = float(anchor[0])
-    ty = float(anchor[1]) + float(FLAG_ROUTE_END_Y_LIFT_CM)
+    ty = float(anchor[1]) + float(FLAG_ROUTE_END_TOP_ABOVE_ANCHOR_CM) - float(
+        FLAG_ROUTE_END_TARGET_HEIGHT_CM
+    )
     tz = float(anchor[2])
 
     mat_path = f"{group_path}/{ROUTE_FLAG_MAT}"
