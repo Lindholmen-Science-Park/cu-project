@@ -1,10 +1,58 @@
 {
-    "_comment": "Coin-type registry. Each coin xForm in coins_layer.usda named coin_<poi_id>_<coin_type> resolves <coin_type> through this map. `asset` is relative to source/data/. `modelRotation` is a fixed XYZ-degree rotation applied to the asset on a session-layer `CoinModel` child xForm so the parent xForm's authored rotation drives the arrow direction. `spinAxis` (one of 'x'/'y'/'z') names the **CoinModel-local** axis along which the arrow points AFTER `modelRotation` has been applied; the per-frame coin spin animation rotates around that axis so the arrow tip stays fixed while the coin rotates like a wheel on the arrow shaft. For the unisex asset (arrow along +X in asset space, modelRotation 270 deg around Y) the corrected arrow lies along +Z, so spinAxis = 'z'. See .cursor/rules/topics/poi-coins.mdc.",
+    "_comment": "Coin-type registry. Each coin xForm in coins_layer.usda named coin_<poi_id>_<coin_type> resolves <coin_type> through this map. `asset` is relative to source/data/. `modelRotation` is a fixed XYZ-degree rotation applied to the asset on a session-layer `CoinModel` child xForm so the parent xForm's authored rotation drives the arrow direction. `spinAxis` (one of 'x'/'y'/'z') names the **CoinModel-local** axis along which the arrow points AFTER `modelRotation` has been applied; the per-frame coin spin animation rotates around that axis so the arrow tip stays fixed while the coin rotates like a wheel on the arrow shaft. Toilet-family `.usdc` assets in `other_coins/` share the same axis convention as `coin_toilet_unisex.usd` until tuned per asset. See .cursor/rules/topics/poi-coins.mdc.",
     "version": 1,
     "coinTypes": {
         "unisex": {
             "asset": "Assets/Coins/coin_toilet_unisex.usd",
             "labelIcon": "icon_unisex.svg",
+            "modelRotation": [0, 270, 0],
+            "spinAxis": "z"
+        },
+        "men": {
+            "asset": "Assets/Coins/other_coins/coin_men_toilet.usdc",
+            "labelIcon": "icon_men.svg",
+            "modelRotation": [0, 270, 0],
+            "spinAxis": "z"
+        },
+        "women": {
+            "asset": "Assets/Coins/other_coins/coin_women_toilet.usdc",
+            "labelIcon": "icon_women.svg",
+            "modelRotation": [0, 270, 0],
+            "spinAxis": "z"
+        },
+        "accessible": {
+            "asset": "Assets/Coins/other_coins/coin_accessible_toilet.usdc",
+            "labelIcon": "icon_accessible.svg",
+            "modelRotation": [0, 270, 0],
+            "spinAxis": "z"
+        },
+        "changing_table": {
+            "asset": "Assets/Coins/other_coins/coin_changing_table.usdc",
+            "labelIcon": "icon_changing_table.svg",
+            "modelRotation": [0, 270, 0],
+            "spinAxis": "z"
+        },
+        "kiosk": {
+            "asset": "Assets/Coins/other_coins/coin_kiosk.usdc",
+            "labelIcon": "icon_kioski.svg",
+            "modelRotation": [0, 270, 0],
+            "spinAxis": "z"
+        },
+        "elevator": {
+            "asset": "Assets/Coins/other_coins/coin_elevator.usdc",
+            "labelIcon": "icon_elevator.svg",
+            "modelRotation": [0, 270, 0],
+            "spinAxis": "z"
+        },
+        "emergency_exit": {
+            "asset": "Assets/Coins/other_coins/coin_emergency_exit.usdc",
+            "labelIcon": "icon_emergency_exit.svg",
+            "modelRotation": [0, 270, 0],
+            "spinAxis": "z"
+        },
+        "ticket_office": {
+            "asset": "Assets/Coins/other_coins/coin_ticket_office.usdc",
+            "labelIcon": "icon_ticket_office.svg",
             "modelRotation": [0, 270, 0],
             "spinAxis": "z"
         }
