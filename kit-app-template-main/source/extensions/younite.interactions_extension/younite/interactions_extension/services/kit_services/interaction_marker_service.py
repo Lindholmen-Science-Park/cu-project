@@ -136,7 +136,14 @@ class InteractionMarkerService:
         ``<coin_xform_prim_path>/CoinModel`` is authored elsewhere by
         :func:`session_authoring.attach_coin_payload`; this method just
         records what to drive in :meth:`update`. No geometry is created.
+
+        Any prior ``mode='coin'`` registrations are cleared first so a
+        config reload with ``spinEnabled: false`` (empty ``paths_axes``)
+        stops driving spin ops instead of leaving stale entries.
         """
+        drop = [k for k, v in self._markers.items() if v.get("mode") == "coin"]
+        for k in drop:
+            del self._markers[k]
         for entry in paths_axes:
             try:
                 prim_path, axis = entry[0], entry[1]

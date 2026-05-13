@@ -1,6 +1,7 @@
 {
-    "_comment": "Coin-type registry. Each coin xForm in coins_layer.usda named coin_<poi_id>_<coin_type> resolves <coin_type> through this map. `asset` is relative to source/data/. `modelRotation` is a fixed XYZ-degree rotation applied to the asset on a session-layer `CoinModel` child xForm so the parent xForm's authored rotation drives the arrow direction. `spinAxis` (one of 'x'/'y'/'z') names the **CoinModel-local** axis along which the arrow points AFTER `modelRotation` has been applied; the per-frame coin spin animation rotates around that axis so the arrow tip stays fixed while the coin rotates like a wheel on the arrow shaft. Toilet-family `.usdc` assets in `other_coins/` share the same axis convention as `coin_toilet_unisex.usd` until tuned per asset. See .cursor/rules/topics/poi-coins.mdc.",
+    "_comment": "Coin-type registry. Each coin xForm in coins_layer.usda named coin_<poi_id>_<coin_type> resolves <coin_type> through this map. `asset` is relative to source/data/. `modelRotation` is a fixed XYZ-degree rotation applied to the asset on a session-layer `CoinModel` child xForm so the parent xForm's authored rotation drives the arrow direction. `spinAxis` (one of 'x'/'y'/'z', or 'none' to disable spin) names the **CoinModel-local** axis along which the arrow points AFTER `modelRotation` has been applied; when spin is enabled, the per-frame animation rotates around that axis. Root or per-type `spinEnabled` (default true) turns the animation off without removing `spinAxis` metadata. See .cursor/rules/topics/poi-coins.mdc.",
     "version": 1,
+    "spinEnabled": false,
     "coinTypes": {
         "unisex": {
             "asset": "Assets/Coins/coin_toilet_unisex.usd",

@@ -98,6 +98,7 @@ def attach_coin_payload(
     data_root,
     model_rotation_xyz=(0.0, 90.0, 0.0),
     spin_axis: str = "z",
+    spin_enabled: bool = True,
 ) -> None:
     """Attach a POI coin asset on a session-layer ``CoinModel`` child xForm.
 
@@ -177,47 +178,48 @@ def attach_coin_payload(
                 else:
                     xf.AddRotateXYZOp().Set(rot_value)
 
-                # Per-frame spin op. The arrow's world direction must be
-                # preserved while the coin rotates around the arrow axis,
-                # so we add a rotateX/Y/Z op that lives in **CoinModel
-                # local space** (i.e. AFTER `model_rotation_xyz` has
-                # corrected the asset axes). In USD, the **first** entry
-                # in `xformOpOrder` is the **outermost** transform — it
-                # is composed onto points last and therefore rotates the
-                # already-corrected geometry within CoinModel-local. We
-                # author the op with a `:spin` suffix so it never
-                # collides with an asset-authored op of the same axis.
-                axis = (spin_axis or "z").lower().strip()
-                if axis == "x":
-                    spin_attr_name = "xformOp:rotateX:spin"
-                elif axis == "y":
-                    spin_attr_name = "xformOp:rotateY:spin"
-                else:
-                    spin_attr_name = "xformOp:rotateZ:spin"
-
-                spin_op = None
-                for op in xf.GetOrderedXformOps():
-                    if str(op.GetOpName()) == spin_attr_name:
-                        spin_op = op
-                        break
-                if spin_op is None:
+                if spin_enabled:
+                    # Per-frame spin op. The arrow's world direction must be
+                    # preserved while the coin rotates around the arrow axis,
+                    # so we add a rotateX/Y/Z op that lives in **CoinModel
+                    # local space** (i.e. AFTER `model_rotation_xyz` has
+                    # corrected the asset axes). In USD, the **first** entry
+                    # in `xformOpOrder` is the **outermost** transform — it
+                    # is composed onto points last and therefore rotates the
+                    # already-corrected geometry within CoinModel-local. We
+                    # author the op with a `:spin` suffix so it never
+                    # collides with an asset-authored op of the same axis.
+                    axis = (spin_axis or "z").lower().strip()
                     if axis == "x":
-                        spin_op = xf.AddRotateXOp(opSuffix="spin")
+                        spin_attr_name = "xformOp:rotateX:spin"
                     elif axis == "y":
-                        spin_op = xf.AddRotateYOp(opSuffix="spin")
+                        spin_attr_name = "xformOp:rotateY:spin"
                     else:
-                        spin_op = xf.AddRotateZOp(opSuffix="spin")
-                spin_op.Set(0.0)
+                        spin_attr_name = "xformOp:rotateZ:spin"
 
-                # AddRotate*Op appends to xformOpOrder; we want spin to
-                # be the OUTERMOST op (applied last to the corrected
-                # mesh), which means it must be FIRST in the list.
-                order_attr = xf.GetXformOpOrderAttr()
-                current_order = list(order_attr.Get() or [])
-                if spin_attr_name in current_order:
-                    current_order.remove(spin_attr_name)
-                new_order = [spin_attr_name] + current_order
-                order_attr.Set(new_order)
+                    spin_op = None
+                    for op in xf.GetOrderedXformOps():
+                        if str(op.GetOpName()) == spin_attr_name:
+                            spin_op = op
+                            break
+                    if spin_op is None:
+                        if axis == "x":
+                            spin_op = xf.AddRotateXOp(opSuffix="spin")
+                        elif axis == "y":
+                            spin_op = xf.AddRotateYOp(opSuffix="spin")
+                        else:
+                            spin_op = xf.AddRotateZOp(opSuffix="spin")
+                    spin_op.Set(0.0)
+
+                    # AddRotate*Op appends to xformOpOrder; we want spin to
+                    # be the OUTERMOST op (applied last to the corrected
+                    # mesh), which means it must be FIRST in the list.
+                    order_attr = xf.GetXformOpOrderAttr()
+                    current_order = list(order_attr.Get() or [])
+                    if spin_attr_name in current_order:
+                        current_order.remove(spin_attr_name)
+                    new_order = [spin_attr_name] + current_order
+                    order_attr.Set(new_order)
 
         collider_path = Sdf.Path(prim_path).AppendChild("Collider")
         collider_existing = stage.GetPrimAtPath(collider_path)

@@ -44,20 +44,27 @@ Bad / orphan xForms (no matching POI id, or POI marked `in_use: false`, or unkno
 ```json
 {
     "version": 1,
+    "spinEnabled": true,
     "coinTypes": {
-        "unisex":     { "asset": "Assets/Coins/coin_toilet_unisex.usd",   "labelIcon": "toilet_unisex.svg", "modelRotation": [0, 90, 0] },
-        "accessible": { "asset": "Assets/Coins/coin_toilet_accessible.usd", "labelIcon": "toilet_accessible.svg" },
-        "kiosk":      { "asset": "Assets/Coins/coin_kiosk.usd",           "labelIcon": "kiosk.svg" }
+        "unisex": {
+            "asset": "Assets/Coins/coin_toilet_unisex.usd",
+            "labelIcon": "toilet_unisex.svg",
+            "modelRotation": [0, 270, 0],
+            "spinAxis": "z",
+            "spinEnabled": true
+        }
     }
 }
 ```
 
 | Field | Required | Meaning |
 |---|---|---|
+| `spinEnabled` (root) | no, default `true` | Global default for **per-frame coin spin** (see below). Set to `false` to stop all coins from animating unless a type overrides with its own `spinEnabled: true`. |
 | `asset` | yes | Path relative to `source/data/` (matches the convention used by `iconAsset` for spatial-sound headphones, etc.). |
 | `labelIcon` | yes | Basename of the SVG/PNG shown inside the bottom-pill IconBubble next to the POI name. Resolved from `web-viewer-sample-main/src/icons/Coins/` (and falls back to `icons/map-markers/`). The shipped `icon_unisex.svg` is a 32×32 self-contained mark with its own dark-purple circular background. |
 | `modelRotation` | no, default `[0, 90, 0]` | XYZ degrees applied on a session-layer `CoinModel` child xForm holding the asset. Fixed asset-axis correction so the parent (user-authored) xForm rotation expresses **arrow direction in world space**. Tune per coin type if a new asset is authored along a different forward axis. |
-| `spinAxis` | no, default `"z"` | One of `"x"` / `"y"` / `"z"` — the **CoinModel-local** axis along which the arrow points **after `modelRotation` has been applied**. The marker service spins the coin around this axis (period: 6 s) so the arrow tip stays fixed while the disk rotates like a wheel on the arrow shaft. For the unisex coin (asset arrow along +X, `modelRotation` 270° around Y) the corrected arrow lies along +Z, hence `"z"`. To derive `spinAxis` for a new asset: rotate the asset's authored arrow direction by `modelRotation` and pick the axis it lands on. |
+| `spinAxis` | no, default `"z"` | When spin is enabled: one of `"x"` / `"y"` / `"z"` — the **CoinModel-local** axis along which the arrow points **after `modelRotation` has been applied**. The marker service spins the coin around this axis (period: 6 s) so the arrow tip stays fixed while the disk rotates like a wheel on the arrow shaft. Use `"none"` or `"off"` on a type to disable spin for that type regardless of the root default. For the unisex coin (asset arrow along +X, `modelRotation` 270° around Y) the corrected arrow lies along +Z, hence `"z"`. To derive `spinAxis` for a new asset: rotate the asset's authored arrow direction by `modelRotation` and pick the axis it lands on. |
+| `spinEnabled` (per type) | no | Overrides the root default for that coin type only (e.g. root `false` + one type `true` spins just that type). |
 
 **Adding a new coin type**: drop the `.usd` asset into `source/data/Assets/Coins/`, add one line to `coins_registry.json`, name a coin xForm with `_<your_type>` suffix. No code changes.
 
@@ -103,12 +110,12 @@ For each xForm matched by `primNamePattern: "coin_*"`:
 
 1. **Parse name** -> `(poi_xform_id, coin_type)` via longest-prefix match.
 2. **Validate**: POI id present in data, `in_use: true`, coin_type present in registry. Otherwise log + skip.
-3. **Attach asset + Collider + spin op** via `session_authoring.attach_coin_payload()`. The asset goes on a session-layer `CoinModel` child xForm carrying the registry's `modelRotation` (so the user-authored parent xForm rotation maps to **world arrow direction**). A second `xformOp:rotate{X|Y|Z}:spin` op is authored as the **outermost** transform in `CoinModel`'s `xformOpOrder` (i.e. **first** in the list — first-in-list = outermost in USD) so the per-frame spin animation (`InteractionMarkerService` mode `"coin"`, 6 s period) rotates the corrected geometry in CoinModel-local space around the arrow axis without disturbing the arrow's world direction. The invisible `Cube "Collider"` lives on the parent xForm so the click-router parent-walk still matches the registered click prim path.
-4. **Synthesise a single icon-flavored entry** (`interactionType: "icon"`) with `iconConfig.mediaType: "coinPoi"` and the POI metadata flattened into `iconConfig` (`title`, `iconImage = labelIcon`, `poiType`, `xformId`, `coinType`, `displayName`, `labelIcon`, `metadata`). Pass it through `expansion.expand_icon_entry()` — the same auto-expansion used by spatial-sound / 360° video / video-book icons. That step:
+3. **Attach asset + Collider** via `session_authoring.attach_coin_payload()`. The asset goes on a session-layer `CoinModel` child xForm carrying the registry's `modelRotation` (so the user-authored parent xForm rotation maps to **world arrow direction**). When spin is enabled (resolved `spinEnabled` + `spinAxis` not `none`/`off`), a `xformOp:rotate{X|Y|Z}:spin` op is authored as the **outermost** transform in `CoinModel`'s `xformOpOrder` (i.e. **first** in the list — first-in-list = outermost in USD) so `InteractionMarkerService` mode `"coin"` (6 s period) can rotate the corrected geometry in CoinModel-local space around the arrow axis without disturbing the arrow's world direction. When spin is disabled, that spin op is not authored. The invisible `Cube "Collider"` lives on the parent xForm so the click-router parent-walk still matches the registered click prim path.
+4. **Synthesise a single icon-flavored entry** (`interactionType: "icon"`) with `iconConfig.mediaType: "coinPoi"` and the POI metadata flattened into `iconConfig` (`title`, `iconImage = labelIcon`, `poiType`, `xformId`, `coinType`, `displayName`, `labelIcon`, `spinAxis`, `spinEnabled`, `metadata`). Pass it through `expansion.expand_icon_entry()` — the same auto-expansion used by spatial-sound / 360° video / video-book icons. That step:
    - Registers the entry in `icon_registry`, so the existing **`NearestEntityTracker`** dispatches `nearestIcon` events when the player enters/leaves range.
    - Generates the click sub-point that fires `coinPoi.open` with the iconConfig as payload (the new `mt == "coinPoi"` branch in `expand_icon_entry`).
    - Generates the standard `interactivePointer` projectable, which is filtered out for icon-typed entries by `loader.py` — coins don't show an in-world floating pointer because the 3D coin model is the visual marker.
-   - **Opts the coin prim out of the standard icon-marker treatment** (the green top/bottom pyramids and the per-frame Y self-rotation that `InteractionMarkerService` applies to spatial-sound / 360° video / video-book icons). The opt-out lives in `loader.py`'s `icon_marker_paths` builder: any entry whose `iconConfig.mediaType == "coinPoi"` is routed to `coin_marker_paths` instead and registered with `InteractionMarkerService.register_coin_spinners(...)`. The dedicated mode `"coin"` only animates the `xformOp:rotate{X|Y|Z}:spin` op on `CoinModel`; it never overwrites the parent xForm's authored rotateXYZ (which encodes the arrow direction) and never authors any pyramid geometry.
+   - **Opts the coin prim out of the standard icon-marker treatment** (the green top/bottom pyramids and the per-frame Y self-rotation that `InteractionMarkerService` applies to spatial-sound / 360° video / video-book icons). The opt-out lives in `loader.py`'s `icon_marker_paths` builder: any entry whose `iconConfig.mediaType == "coinPoi"` is routed to `coin_marker_paths` **only when** `iconConfig.spinEnabled` is true; otherwise the coin is not registered for spin. `register_coin_spinners` clears all prior `mode="coin"` registrations on each config apply, then repopulates from `coin_marker_paths` (possibly empty), so toggling `spinEnabled` off in JSON stops animation after interactions reload without leaving stale spinners. The dedicated mode `"coin"` only animates the `xformOp:rotate{X|Y|Z}:spin` op on `CoinModel`; it never overwrites the parent xForm's authored rotateXYZ (which encodes the arrow direction) and never authors any pyramid geometry.
 
 The full POI metadata is **embedded in the iconConfig payload** so both the bottom-pill click handler and the `coinPoi.open` action handler render the info card without an extra Kit round-trip.
 
@@ -116,8 +123,11 @@ The full POI metadata is **embedded in the iconConfig payload** so both the bott
 
 | File | Role |
 |---|---|
-| `source/extensions/younite.interactions_extension/younite/interactions_extension/services/kit_services/config_loader/coins_loader.py` | Coin name parsing, registry + POI data loading, per-coin synthesis + payload attach |
-| `source/extensions/younite.interactions_extension/younite/interactions_extension/services/kit_services/config_loader/loader.py` | Single-line dispatch hook in `_expand_icon_group_entry` for `iconConfig.kind == "coin"` |
+| `source/extensions/younite.interactions_extension/younite/interactions_extension/services/kit_services/config_loader/coins_loader.py` | Coin name parsing, registry + POI data loading, per-coin synthesis + payload attach (`spinEnabled` / `spinAxis` resolution) |
+| `source/extensions/younite.interactions_extension/younite/interactions_extension/services/kit_services/config_loader/session_authoring.py` | `attach_coin_payload` — session `CoinModel` + payload + optional spin op + Collider |
+| `source/extensions/younite.interactions_extension/younite/interactions_extension/services/kit_services/config_loader/loader.py` | Dispatch for `iconConfig.kind == "coin"`; builds `coin_marker_paths` gated on `spinEnabled` |
+| `source/extensions/younite.interactions_extension/younite/interactions_extension/services/kit_services/interaction_marker_service.py` | `register_coin_spinners` / per-frame `"coin"` mode spin driver |
+| `source/extensions/younite.interactions_extension/younite/interactions_extension/services/kit_services/extension_handlers/config_handler.py` | Always reapplies `register_coin_spinners` on config load so empty `coin_marker_paths` clears spinners |
 | `source/data/coins_registry.json` | Coin type -> asset map |
 | `source/data/scenes/sublayers/coins_layer.usda` | Bare anchor xForms |
 | `source/data/Assets/Coins/coin_toilet_unisex.usd` | First coin model (more arrive over time) |

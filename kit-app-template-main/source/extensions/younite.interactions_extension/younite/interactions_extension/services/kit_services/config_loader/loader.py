@@ -329,7 +329,9 @@ class ConfigLoader:
                 icon_cfg = pt.get("iconConfig") or {}
                 if icon_cfg.get("mediaType") == "coinPoi":
                     spin_axis = str(icon_cfg.get("spinAxis") or "z").lower().strip()
-                    if (pp, spin_axis) not in result.coin_marker_paths:
+                    if spin_axis not in ("x", "y", "z"):
+                        spin_axis = "z"
+                    if icon_cfg.get("spinEnabled", True) and (pp, spin_axis) not in result.coin_marker_paths:
                         result.coin_marker_paths.append((pp, spin_axis))
                     continue
                 result.icon_marker_paths.append(pp)

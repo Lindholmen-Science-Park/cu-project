@@ -53,23 +53,42 @@ def _load_json(abs_path: str) -> Optional[dict]:
         return None
 
 
-def _load_coin_registry(data_root) -> Dict[str, Dict[str, Any]]:
-    """Load ``coins_registry.json`` → ``{coin_type: {asset, labelIcon, ...}}``."""
+def _coerce_spin_enabled(value: Any, *, default: bool = True) -> bool:
+    """JSON-friendly truthiness for ``spinEnabled`` flags."""
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return bool(value)
+    if isinstance(value, str):
+        s = value.strip().lower()
+        if s in ("false", "0", "no", "off", "none"):
+            return False
+        if s in ("true", "1", "yes", "on"):
+            return True
+        return default
+    return default
+
+
+def _load_coin_registry(data_root) -> Tuple[Dict[str, Dict[str, Any]], bool]:
+    """Load ``coins_registry.json`` → ``(coin_types, default_spin_enabled)``."""
     if not data_root:
-        return {}
+        return {}, True
     path = str((data_root / "coins_registry.json").resolve())
     if not os.path.isfile(path):
-        return {}
+        return {}, True
     raw = _load_json(path) or {}
     types = raw.get("coinTypes")
     if not isinstance(types, dict):
-        return {}
+        return {}, _coerce_spin_enabled(raw.get("spinEnabled"), default=True)
     out: Dict[str, Dict[str, Any]] = {}
     for k, v in types.items():
         if not isinstance(k, str) or not isinstance(v, dict):
             continue
         out[k.strip()] = dict(v)
-    return out
+    default_spin = _coerce_spin_enabled(raw.get("spinEnabled"), default=True)
+    return out, default_spin
 
 
 def _load_poi_index(
@@ -140,7 +159,7 @@ def expand_coin_group_entry(
             print(f"[interactions] coin iconGroup '{pt.get('id')}': no Xforms match pattern '{pattern}'")
         return []
 
-    registry = _load_coin_registry(data_root)
+    registry, registry_spin_default = _load_coin_registry(data_root)
     if not registry:
         print("[interactions] coins: coins_registry.json missing or empty — coin xForms ignored")
         return []
@@ -190,9 +209,13 @@ def expand_coin_group_entry(
             continue
 
         asset_rel = str(coin_def.get("asset") or "").strip()
-        spin_axis = str(coin_def.get("spinAxis") or "z").lower().strip()
-        if spin_axis not in ("x", "y", "z"):
-            spin_axis = "z"
+        spin_axis_raw = str(coin_def.get("spinAxis") or "z").lower().strip()
+        spin_enabled = _coerce_spin_enabled(
+            coin_def.get("spinEnabled"), default=registry_spin_default
+        )
+        if spin_axis_raw in ("none", "off"):
+            spin_enabled = False
+        spin_axis = spin_axis_raw if spin_axis_raw in ("x", "y", "z") else "z"
         if asset_rel and data_root:
             mr = coin_def.get("modelRotation")
             if isinstance(mr, (list, tuple)) and len(mr) >= 3:
@@ -205,6 +228,7 @@ def expand_coin_group_entry(
                 data_root=data_root,
                 model_rotation_xyz=model_rotation,
                 spin_axis=spin_axis,
+                spin_enabled=spin_enabled,
             )
 
         poi_type = poi_types.get(poi_id, "")
@@ -240,6 +264,7 @@ def expand_coin_group_entry(
                 "displayName": display_name,
                 "labelIcon": str(coin_def.get("labelIcon") or ""),
                 "spinAxis": spin_axis,
+                "spinEnabled": spin_enabled,
                 "metadata": dict(entry),
             },
         }
