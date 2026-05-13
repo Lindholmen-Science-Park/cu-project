@@ -329,6 +329,9 @@
     "navApproachGeneric": "{{meters}} m to destination"
   },
   "videobook": {
+    "chaptersLabel": "Chapters",
+    "backToVideo": "Back to video",
+    "backToVideoLabel": "Player",
     "autoplay": "Autoplay",
     "autoplayEnable": "Enable autoplay — play full video",
     "autoplayDisable": "Disable autoplay — stop at chapter end",

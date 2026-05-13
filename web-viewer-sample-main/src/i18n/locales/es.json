@@ -329,6 +329,9 @@
     "navApproachGeneric": "{{meters}} m hasta el destino"
   },
   "videobook": {
+    "chaptersLabel": "Capítulos",
+    "backToVideo": "Volver al vídeo",
+    "backToVideoLabel": "Reproductor",
     "autoplay": "Reproducción automática",
     "autoplayEnable": "Activar reproducción automática — vídeo completo",
     "autoplayDisable": "Desactivar reproducción automática — parar al final del capítulo",

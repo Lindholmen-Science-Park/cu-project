@@ -12,7 +12,9 @@ import {
     MediaPlayPauseButton,
 } from '../../cu/controls/MediaPlayerControls';
 import '../CUControls.css';
+import './VideoBookOverlay.css';
 import './VideoBookPlayer.css';
+import { VideoBookFloatingChipIcon } from './VideoBookChipIcons';
 
 const nucleusVideoModules: Record<string, string> = {};
 const rawNucleusVideos = import.meta.glob(
@@ -110,28 +112,6 @@ interface VideoBookPlayerProps {
      * scale the cue text via attribute selectors without re-renders or inline styles.
      */
     captionSizeIndex?: number;
-}
-
-/** Videobook / chapters — 32×32 asset (scaled glyph, single fill). */
-function VbpChaptersVideobookIcon() {
-    return (
-        <svg
-            className="vbp-chapters-btn__icon"
-            xmlns="http://www.w3.org/2000/svg"
-            width="32"
-            height="32"
-            viewBox="0 0 32 32"
-            fill="none"
-            aria-hidden
-        >
-            <path
-                fillRule="evenodd"
-                clipRule="evenodd"
-                d="M26.333 2.66699C26.5982 2.66699 26.8525 2.77242 27.04 2.95996C27.2276 3.1475 27.333 3.40178 27.333 3.66699V23.667C27.3329 23.9321 27.2275 24.1866 27.04 24.374C26.8525 24.5614 26.5981 24.667 26.333 24.667H9.33301C8.80269 24.6671 8.29394 24.8779 7.91895 25.2529C7.54408 25.628 7.33301 26.1367 7.33301 26.667H24.333C24.5982 26.667 24.8525 26.7724 25.04 26.96C25.2276 27.1475 25.333 27.4018 25.333 27.667C25.3329 27.9321 25.2275 28.1866 25.04 28.374C24.8525 28.5614 24.5981 28.667 24.333 28.667H6.33301C6.06791 28.6669 5.81344 28.5615 5.62598 28.374C5.43852 28.1866 5.33309 27.9321 5.33301 27.667V6.66699C5.33301 5.60613 5.75474 4.58804 6.50488 3.83789C7.25494 3.08792 8.27234 2.66708 9.33301 2.66699H26.333ZM14.1953 8C14.0444 7.99736 13.8952 8.03391 13.7637 8.10547C13.6334 8.17596 13.5248 8.27886 13.4492 8.40332C13.3737 8.52771 13.3333 8.66923 13.333 8.81348V17.8525C13.3332 17.997 13.3736 18.1391 13.4492 18.2637C13.5249 18.3881 13.6334 18.4911 13.7637 18.5615C13.8952 18.6331 14.0444 18.6687 14.1953 18.666C14.3463 18.6633 14.4942 18.6222 14.623 18.5459L22.2637 14.0264C22.387 13.9543 22.4889 13.8519 22.5596 13.7305C22.6301 13.6092 22.6673 13.4722 22.667 13.333C22.6673 13.1938 22.6301 13.0569 22.5596 12.9355C22.489 12.8142 22.3869 12.7127 22.2637 12.6406L14.623 8.12109C14.4942 8.04482 14.3463 8.0027 14.1953 8Z"
-                fill="#351A84"
-            />
-        </svg>
-    );
 }
 
 function formatTime(seconds: number): string {
@@ -715,11 +695,15 @@ const VideoBookPlayer: React.FC<VideoBookPlayerProps> = ({
                     />
                     <button
                         type="button"
-                        className="vbp-chapters-btn"
+                        className="vbook-floating-btn vbook-floating-btn--videobook vbook-floating-btn--videobook-inline"
                         onClick={(e) => { e.stopPropagation(); onBack(); }}
-                        aria-label={t('videobook.showChapters', 'Show chapters')}
+                        aria-label={t('videobook.openChapters', 'Open chapters')}
+                        title={t('videobook.openChapters', 'Open chapters')}
                     >
-                        <VbpChaptersVideobookIcon />
+                        <VideoBookFloatingChipIcon />
+                        <span className="vbook-floating-btn-label" aria-hidden="true">
+                            {t('videobook.chaptersLabel', 'Chapters')}
+                        </span>
                     </button>
                 </div>
             </div>

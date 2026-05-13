@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useControl, useVideoBookSettings } from '../../streaming/contexts';
 import PanelCloseButton from '../controls/PanelCloseButton';
 import VideoBookPlayer, { type PickedChapterSegment } from './VideoBookPlayer';
+import { VideoBookFloatingBackToVideoIcon, VideoBookFloatingChipIcon } from './VideoBookChipIcons';
 import VideoBookSettingsPanel from './VideoBookSettingsPanel';
 import '../CUControls.css';
 import './VideoBookOverlay.css';
@@ -36,32 +37,6 @@ function VideoBookHeroIcon({ className = 'vbook-hero-icon' }: { className?: stri
                 d="M39.5 4C39.8978 4 40.2792 4.15815 40.5605 4.43945C40.8419 4.72076 41 5.10217 41 5.5V35.5C41 35.8978 40.8419 36.2792 40.5605 36.5605C40.2792 36.8419 39.8978 37 39.5 37H14C13.2044 37 12.4415 37.3163 11.8789 37.8789C11.3163 38.4415 11 39.2043 11 40H36.5C36.8978 40 37.2792 40.1581 37.5605 40.4395C37.8419 40.7208 38 41.1022 38 41.5C38 41.8978 37.8419 42.2792 37.5605 42.5605C37.2792 42.8419 36.8978 43 36.5 43H9.5C9.10218 43 8.72076 42.8419 8.43945 42.5605C8.15815 42.2792 8 41.8978 8 41.5V10C8 8.4087 8.63259 6.88303 9.75781 5.75781C10.883 4.63259 12.4087 4 14 4H39.5ZM21.2939 12C21.0674 11.9959 20.843 12.0508 20.6455 12.1582C20.4502 12.2639 20.2873 12.4179 20.1738 12.6045C20.0603 12.7913 20.0004 13.0041 20 13.2207V26.7783C20.0003 26.9949 20.0604 27.2078 20.1738 27.3945C20.2873 27.5813 20.45 27.736 20.6455 27.8418C20.843 27.9492 21.0674 28.0041 21.2939 28C21.5203 27.9959 21.7415 27.9327 21.9346 27.8184L33.3955 21.0391C33.5803 20.9311 33.7329 20.7786 33.8389 20.5967C33.9448 20.4146 34.0005 20.2089 34 20C34.0005 19.7911 33.9448 19.5854 33.8389 19.4033C33.733 19.2213 33.5803 19.069 33.3955 18.9609L21.9346 12.1807C21.7415 12.0664 21.5203 12.0041 21.2939 12Z"
                 fill="currentColor"
             />
-        </svg>
-    );
-}
-
-/** Floating chip: phone frame + centered play circle (design spec) */
-function VideoBookFloatingChipIcon() {
-    return (
-        <svg
-            className="vbook-floating-videobook-icon"
-            xmlns="http://www.w3.org/2000/svg"
-            width="18"
-            height="28"
-            viewBox="0 0 18 28"
-            fill="none"
-            aria-hidden
-        >
-            <path
-                d="M15 0H3C2.20435 0 1.44129 0.316071 0.87868 0.87868C0.316071 1.44129 0 2.20435 0 3V25C0 25.7956 0.316071 26.5587 0.87868 27.1213C1.44129 27.6839 2.20435 28 3 28H15C15.7956 28 16.5587 27.6839 17.1213 27.1213C17.6839 26.5587 18 25.7956 18 25V3C18 2.20435 17.6839 1.44129 17.1213 0.87868C16.5587 0.316071 15.7956 0 15 0ZM3 2H15C15.2652 2 15.5196 2.10536 15.7071 2.29289C15.8946 2.48043 16 2.73478 16 3V4H2V3C2 2.73478 2.10536 2.48043 2.29289 2.29289C2.48043 2.10536 2.73478 2 3 2ZM15 26H3C2.73478 26 2.48043 25.8946 2.29289 25.7071C2.10536 25.5196 2 25.2652 2 25V24H16V25C16 25.2652 15.8946 25.5196 15.7071 25.7071C15.5196 25.8946 15.2652 26 15 26Z"
-                fill="currentColor"
-            />
-            <svg x="2.3335" y="7.3335" width="13.333" height="13.333" viewBox="0 0 14 14" fill="none" preserveAspectRatio="xMidYMid meet">
-                <path
-                    d="M6.66667 1.25C5.59535 1.25 4.5481 1.56768 3.65733 2.16287C2.76656 2.75806 2.0723 3.60403 1.66232 4.5938C1.25235 5.58356 1.14508 6.67268 1.35408 7.72341C1.56309 8.77414 2.07897 9.73929 2.83651 10.4968C3.59404 11.2544 4.5592 11.7702 5.60993 11.9793C6.66066 12.1883 7.74977 12.081 8.73954 11.671C9.7293 11.261 10.5753 10.5668 11.1705 9.676C11.7657 8.78524 12.0833 7.73798 12.0833 6.66667C12.0818 5.23054 11.5106 3.85367 10.4952 2.83818C9.47966 1.82269 8.10279 1.25152 6.66667 1.25ZM8.77865 7.00937L6.07032 8.88437C6.00779 8.92761 5.93463 8.95291 5.85875 8.95755C5.78288 8.96219 5.70718 8.94598 5.63986 8.91068C5.57253 8.87538 5.51615 8.82234 5.47681 8.7573C5.43747 8.69225 5.41667 8.61768 5.41667 8.54167V4.79167C5.41667 4.71565 5.43747 4.64108 5.47681 4.57604C5.51615 4.51099 5.57253 4.45795 5.63986 4.42265C5.70718 4.38735 5.78288 4.37114 5.85875 4.37578C5.93463 4.38042 6.00779 4.40572 6.07032 4.44896L8.77865 6.32396C8.83408 6.36229 8.87939 6.4135 8.91069 6.47319C8.94198 6.53288 8.95833 6.59927 8.95833 6.66667C8.95833 6.73406 8.94198 6.80045 8.91069 6.86014C8.87939 6.91983 8.83408 6.97104 8.77865 7.00937Z"
-                    fill="#D8CFFF"
-                />
-            </svg>
         </svg>
     );
 }
@@ -175,14 +150,6 @@ const VideoBookOverlayInner: React.FC = () => {
         [localizedEntry, setAutoplayEnabled],
     );
 
-    /** Start at 0 with continuous playback (chapter stops off until user toggles via the settings panel). */
-    const handleAutoplay = useCallback(() => {
-        setPickedChapterSegment(null);
-        setAutoplayEnabled(true);
-        setStartAtSeconds(0);
-        setActiveView('playing');
-    }, [setAutoplayEnabled]);
-
     const handleFloatingSettings = useCallback(() => {
         setSettingsOpen(true);
     }, []);
@@ -193,6 +160,11 @@ const VideoBookOverlayInner: React.FC = () => {
 
     const handlePlayerBack = useCallback(() => {
         setActiveView('menu');
+    }, []);
+
+    /** Chip click while the chapter library is open: return to the player without resetting playback state. */
+    const handleMenuBackToVideo = useCallback(() => {
+        setActiveView('playing');
     }, []);
 
     if (!localizedEntry) return null;
@@ -249,6 +221,9 @@ const VideoBookOverlayInner: React.FC = () => {
                         title={t('videobook.openChapters', 'Open chapters')}
                     >
                         <VideoBookFloatingChipIcon />
+                        <span className="vbook-floating-btn-label" aria-hidden="true">
+                            {t('videobook.chaptersLabel', 'Chapters')}
+                        </span>
                     </button>
                 </div>
             </div>
@@ -308,15 +283,18 @@ const VideoBookOverlayInner: React.FC = () => {
                 </button>
                 <button
                     type="button"
-                    className="vbook-floating-btn vbook-floating-btn--videobook"
+                    className="vbook-floating-btn vbook-floating-btn--videobook vbook-floating-btn--videobook-back"
                     onClick={(e) => {
                         e.stopPropagation();
-                        handleAutoplay();
+                        handleMenuBackToVideo();
                     }}
-                    aria-label={t('videobook.autoplay')}
-                    title={t('videobook.autoplay')}
+                    aria-label={t('videobook.backToVideo', 'Back to video')}
+                    title={t('videobook.backToVideo', 'Back to video')}
                 >
-                    <VideoBookFloatingChipIcon />
+                    <VideoBookFloatingBackToVideoIcon />
+                    <span className="vbook-floating-btn-label" aria-hidden="true">
+                        {t('videobook.backToVideoLabel', 'Player')}
+                    </span>
                 </button>
             </div>
 

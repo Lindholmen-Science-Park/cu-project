@@ -119,7 +119,7 @@
     align-items: flex-start;
     justify-content: flex-end;
     /* Match .vbook-floating-stack top inset; respect notch */
-    padding: max(48px, env(safe-area-inset-top, 0px)) var(--page-edge-right, 16px) 0 var(--page-edge-left, 16px);
+    padding: max(40px, env(safe-area-inset-top, 0px)) var(--page-edge-right, 16px) 0 var(--page-edge-left, 16px);
     pointer-events: none;
     opacity: 0;
     transition: opacity 0.3s ease;
@@ -133,7 +133,7 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 10px;
+    gap: 16px;
     pointer-events: auto;
 }
 
@@ -153,42 +153,7 @@
 
 /* Middle (settings): now provided by `MediaSettingsButton`/`mpc-btn--settings`. */
 
-/* Bottom: lavender squircle + videobook glyph (hero asset) */
-.vbp-chapters-btn {
-    width: 48px;
-    height: 48px;
-    border-radius: 14px;
-    border: none;
-    background: #d8cfff;
-    color: var(--Dark-Purple, #351a84);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
-    transition: background 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
-    padding: 0;
-    -webkit-tap-highlight-color: transparent;
-}
-
-.vbp-chapters-btn__icon {
-    display: block;
-    width: 32px;
-    height: 32px;
-    flex-shrink: 0;
-    aspect-ratio: 1 / 1;
-}
-
-.vbp-chapters-btn:hover {
-    background: #cab9f5;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
-    transform: scale(1.05);
-}
-
-.vbp-chapters-btn:active {
-    transform: scale(0.93);
-}
-
+/* Bottom: chapter chip — same lavender squircle as `vbook-floating-btn--videobook` (see VideoBookOverlay.css) */
 /* Bottom controls */
 .vbp-controls {
     position: fixed;
@@ -350,7 +315,7 @@
 
 /* Focus-visible for the chapter-skip buttons */
 .vbp-ctrl-btn:focus-visible,
-.vbp-chapters-btn:focus-visible {
+.vbp-top-bar-right .vbook-floating-btn:focus-visible {
     outline: 2px solid #DCFF7D;
     outline-offset: 2px;
 }

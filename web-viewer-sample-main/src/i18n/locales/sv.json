@@ -329,6 +329,9 @@
     "navApproachGeneric": "{{meters}} m kvar till målet"
   },
   "videobook": {
+    "chaptersLabel": "Kapitel",
+    "backToVideo": "Tillbaka till video",
+    "backToVideoLabel": "Spelare",
     "autoplay": "Automatisk uppspelning",
     "autoplayEnable": "Slå på autoplay — hela videon",
     "autoplayDisable": "Stäng av autoplay — stanna vid kapitelslut",
