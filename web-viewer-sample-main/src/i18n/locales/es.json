@@ -521,11 +521,14 @@
     "mute": "Silenciar",
     "unmute": "Activar sonido",
     "openSettings": "Abrir ajustes de vídeo",
-    "onboarding": {
-      "title": "¿Cómo funciona?",
-      "description": "Puedes rotar tu dispositivo o hacer clic y arrastrar en tu pantalla (arriba/abajo e izquierda/derecha) para mirar alrededor dentro del vídeo 360°.",
-      "descriptionDesktop": "Haz clic y arrastra en tu pantalla (arriba/abajo e izquierda/derecha) para mirar alrededor dentro del vídeo 360°.",
-      "startButton": "Iniciar la experiencia ahora"
+    "intro": {
+      "swipeHelp1": "Desliza para mirar alrededor. Puedes tocar",
+      "swipeHelp2": "para activar el modo Gyro."
+    },
+    "gyro": {
+      "label": "Gyro",
+      "enable": "Activar el modo Gyro",
+      "disable": "Desactivar el modo Gyro"
     }
   },
   "avatar": {

@@ -521,11 +521,14 @@
     "mute": "Tyst",
     "unmute": "Slå på ljud",
     "openSettings": "Öppna videoinställningar",
-    "onboarding": {
-      "title": "Hur fungerar det?",
-      "description": "Du kan rotera enheten eller klicka och dra på skärmen (upp/ned och vänster/höger) för att titta runt i 360°-videon.",
-      "descriptionDesktop": "Klicka och dra på skärmen (upp/ned och vänster/höger) för att titta runt i 360°-videon.",
-      "startButton": "Starta upplevelsen nu"
+    "intro": {
+      "swipeHelp1": "Svep för att titta runt. Du kan trycka",
+      "swipeHelp2": "för att aktivera Gyro-läge."
+    },
+    "gyro": {
+      "label": "Gyro",
+      "enable": "Aktivera Gyro-läge",
+      "disable": "Stäng av Gyro-läge"
     }
   },
   "avatar": {

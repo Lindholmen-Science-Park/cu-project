@@ -33,7 +33,10 @@ const CAMERA_READY_TIMEOUT_MS = 1200;
 
 export function Video360Provider({ children }: { children: React.ReactNode }) {
     const [entry, setEntry] = useState<Video360Entry | null>(null);
-    const [hasOnboarded, setHasOnboarded] = useState(false);
+    // Onboarding card was removed in favour of the cinematic intro splash;
+    // keep `hasOnboarded` so `open()` always takes the teleport-gated path
+    // (used for synchronised mount with `playerEnterXformView`).
+    const [hasOnboarded, setHasOnboarded] = useState(true);
 
     const pendingPrimPathRef = useRef<string | null>(null);
     const cancelPendingRef = useRef<(() => void) | null>(null);
