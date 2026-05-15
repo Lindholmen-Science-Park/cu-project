@@ -14,5 +14,15 @@
         "xform_id": "kiosk_03",
         "in_use": true,
         "display_name": "Kiosk"
+    },
+    {
+        "xform_id": "kiosk_04",
+        "in_use": true,
+        "display_name": "Kiosk"
+    },
+    {
+        "xform_id": "kiosk_06",
+        "in_use": true,
+        "display_name": "Kiosk"
     }
 ]
