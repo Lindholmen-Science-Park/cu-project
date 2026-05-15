@@ -6,10 +6,15 @@ the nearest entity changes. The same class drives both NPC and icon
 proximity; construction parameters select the event name, payload key
 (``npcConfig`` vs ``iconConfig``), and the registry field name that holds the
 config dict (``npc_config`` vs ``icon_config``).
+
+For the **icon** tracker only, optional ``coin_poi_max_visible_m`` reuses the
+same per-entry distance computed in :meth:`update` to show/hide
+``mediaType: "coinPoi"`` prims via the payload orchestrator — no second
+distance pass.
 """
 from __future__ import annotations
 
-from typing import Callable, Optional, Tuple
+from typing import Callable, Optional
 
 from ... import usd_helpers
 
@@ -24,12 +29,15 @@ class NearestEntityTracker:
         payload_key: str,
         registry_cfg_field: str,
         get_player_pos: Callable[[], Optional[Tuple[float, float, float]]],
+        coin_poi_max_visible_m: Optional[float] = None,
     ):
         self._event_name = event_name
         self._payload_key = payload_key
         self._registry_cfg_field = registry_cfg_field
         self._get_player_pos = get_player_pos
         self._last_nearest_id: str = ""
+        self._coin_poi_max_visible_m = coin_poi_max_visible_m
+        self._coin_visibility_last: dict = {}
 
     # ------------------------------------------------------------------
     # Public API
@@ -42,18 +50,28 @@ class NearestEntityTracker:
         re-evaluates against the new registry without a spurious clear.
         """
         self._last_nearest_id = ""
+        self._coin_visibility_last.clear()
 
     def clear_and_dispatch(self) -> None:
-        """If a nearest is currently set, clear it and dispatch ``nearest: null``."""
+        """If a nearest is currently set, clear it and dispatch ``nearest: null``.
+
+        Also clears coin visibility bookkeeping so the next :meth:`update`
+        re-submits orchestrator ops after interaction suspend (e.g. auto-move).
+        """
         if self._last_nearest_id:
             self._last_nearest_id = ""
             self._dispatch(None)
+        self._coin_visibility_last.clear()
 
     def update(self, registry: dict) -> None:
+        coin_vis_pending: list = []
+
         if not registry:
             if self._last_nearest_id:
                 self._last_nearest_id = ""
                 self._dispatch(None)
+            if self._coin_poi_max_visible_m is not None:
+                self._coin_visibility_last.clear()
             return
 
         player_pos = self._get_player_pos()
@@ -95,6 +113,17 @@ class NearestEntityTracker:
             dz = float(world[2]) - float(player_pos[2])
             dist_m = ((dx * dx + dy * dy + dz * dz) ** 0.5) * meters_per_unit
 
+            r_cfg = entry.get(self._registry_cfg_field)
+            cfg_dict = r_cfg if isinstance(r_cfg, dict) else {}
+            if (
+                self._coin_poi_max_visible_m is not None
+                and self._registry_cfg_field == "icon_config"
+                and cfg_dict.get("mediaType") == "coinPoi"
+            ):
+                visible = dist_m <= float(self._coin_poi_max_visible_m)
+                if self._coin_visibility_last.get(prim_path) != visible:
+                    coin_vis_pending.append((prim_path, visible))
+
             radius_m = entry.get("radius_meters")
             if radius_m is not None and dist_m > float(radius_m):
                 continue
@@ -103,6 +132,22 @@ class NearestEntityTracker:
                 nearest_dist = dist_m
                 nearest_id = entity_id
                 nearest_cfg = entry.get(self._registry_cfg_field)
+
+        if coin_vis_pending:
+            try:
+                from younite.payload_orchestrator_core_extension import batch_show_hide, Priority
+
+                ok = batch_show_hide(
+                    coin_vis_pending,
+                    Priority.MEDIUM,
+                    source="interactions_coin_cull",
+                    group="coin_cull",
+                )
+            except Exception:
+                ok = False
+            if ok:
+                for prim_path, visible in coin_vis_pending:
+                    self._coin_visibility_last[prim_path] = visible
 
         if nearest_id == self._last_nearest_id:
             return

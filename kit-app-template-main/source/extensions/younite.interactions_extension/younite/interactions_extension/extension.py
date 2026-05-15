@@ -112,6 +112,7 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
             payload_key="iconConfig",
             registry_cfg_field="icon_config",
             get_player_pos=self._get_player_world_pos,
+            coin_poi_max_visible_m=50.0,
         )
 
         self._projectables_loop = ProjectablesLoop(
