@@ -1032,36 +1032,9 @@
     outline-offset: 2px;
 }
 
-.cu-controls-menu-search-mic-btn {
-    display: flex;
-    width: 40px;
-    height: 40px;
-    min-width: 40px;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    gap: 10px;
-    aspect-ratio: 1 / 1;
-    border-radius: 80px;
-    border: 1px solid var(--Dark-Purple, #351A84);
-    background: transparent;
-    box-shadow: none;
-}
-
-.cu-controls-menu-search-edge-btn.cu-controls-menu-search-mic-btn:hover {
-    background: var(--Dark-Purple, #351a84);
-    border-color: var(--Dark-Purple, #351a84);
-    color: var(--Off-white, #f6f6f6);
-}
-
-.cu-controls-menu-search-edge-btn.cu-controls-menu-search-mic-btn:hover .cu-controls-menu-search-edge-img {
-    filter: brightness(0) invert(1);
-}
-
-.cu-controls-menu-search-edge-btn.cu-controls-menu-search-mic-btn:active {
-    background: var(--Dark-Purple, #351a84);
-    border-color: var(--Dark-Purple, #351a84);
-    color: var(--Off-white, #f6f6f6);
+/* MicButton in CU search dock — layout only (chrome from MicButton.css) */
+.cu-controls-menu-search-mic {
+    flex-shrink: 0;
 }
 
 @keyframes cu-controls-menu-search-send-in {

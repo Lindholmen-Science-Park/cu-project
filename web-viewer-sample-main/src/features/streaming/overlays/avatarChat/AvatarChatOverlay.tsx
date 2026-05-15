@@ -2,8 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { useTranslation } from 'react-i18next';
 import { flushSync } from 'react-dom';
 import './AvatarChatOverlay.css';
-import avatarChatMicSvg from '@icons/chat/Microphone.svg';
-import avatarChatMicDarkSvg from '@icons/chat/Microphone-dark.svg';
+import { MicButton } from '../../../../components/mic/MicButton';
 import avatarChatSendDarkSvg from '@icons/chat/Send-dark.svg';
 import cuListSvg from '@icons/search-bar/List.svg';
 import PanelCloseButton from '../../../cu/controls/PanelCloseButton';
@@ -688,38 +687,41 @@ const AvatarChatOverlayInner: React.FC = () => {
                                 </button>
                             ) : null}
                         </form>
-                        <button
-                            type="button"
-                            className={`avatar-chat-mic-btn avatar-chat-mic-btn--outside-form${avatarMicRecording ? ' avatar-chat-mic-btn--recording' : ''}${isDarkMode && canSend ? ' avatar-chat-mic-btn--send' : ''}`}
-                            title={isDarkMode && canSend ? t('common.send') : t('avatar.voiceInput')}
-                            aria-label={isDarkMode && canSend ? t('avatar.sendMessage') : t('avatar.voiceInput')}
-                            aria-pressed={isDarkMode && canSend ? undefined : avatarMicRecording}
-                            onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                if (isDarkMode && canSend) {
+                        {isDarkMode && canSend ? (
+                            <button
+                                type="button"
+                                className="avatar-chat-dock-send-fab"
+                                title={t('common.send')}
+                                aria-label={t('avatar.sendMessage')}
+                                onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
                                     handleSend();
-                                    return;
-                                }
-                                if (avatarMicRecording) stopAvatarVoiceInput();
-                                else startAvatarVoiceInput();
-                            }}
-                        >
-                            <img
-                                src={
-                                    isDarkMode && canSend
-                                        ? avatarChatSendDarkSvg
-                                        : isDarkMode
-                                          ? avatarChatMicDarkSvg
-                                          : avatarChatMicSvg
-                                }
-                                alt=""
-                                width={20}
-                                height={20}
-                                draggable={false}
-                                className="avatar-chat-mic-icon"
+                                }}
+                            >
+                                <img
+                                    src={avatarChatSendDarkSvg}
+                                    alt=""
+                                    width={20}
+                                    height={20}
+                                    draggable={false}
+                                    className="avatar-chat-dock-send-fab__icon"
+                                />
+                            </button>
+                        ) : (
+                            <MicButton
+                                className="avatar-chat-mic-outside"
+                                title={t('avatar.voiceInput')}
+                                aria-label={t('avatar.voiceInput')}
+                                pressed={avatarMicRecording}
+                                onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    if (avatarMicRecording) stopAvatarVoiceInput();
+                                    else startAvatarVoiceInput();
+                                }}
                             />
-                        </button>
+                        )}
                     </div>
                 </div>
             </div>

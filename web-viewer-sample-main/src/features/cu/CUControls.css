@@ -155,6 +155,7 @@
 
 /* View toggle (FP ↔ bird's eye) — purple square-ish button per Figma */
 .cu-view-toggle-btn {
+    position: relative;
     display: flex;
     flex-direction: column;
     width: 48px;
@@ -166,7 +167,7 @@
     aspect-ratio: 1 / 1;
     border-radius: 12px;
     border: 1px solid rgba(33, 23, 64, 0.30);
-    background: #D8CFFF;
+    background-color: #D8CFFF;
     box-shadow: 0 1px 6px 0 rgba(0, 0, 0, 0.30);
     box-sizing: border-box;
     cursor: pointer;
@@ -175,7 +176,7 @@
 }
 
 .cu-view-toggle-btn:hover {
-    background: #cbc0ff;
+    background-color: #cbc0ff;
     box-shadow: 0 2px 8px 0 rgba(0, 0, 0, 0.22);
     transform: scale(1.03);
 }
@@ -184,7 +185,30 @@
     transform: scale(0.96);
 }
 
-.cu-view-toggle-icon {
+/* Explore state: icon anchored like Figma; label stays at bottom */
+.cu-view-toggle-btn--explore {
+    align-items: stretch;
+}
+
+.cu-view-toggle-btn--explore .cu-view-toggle-label {
+    margin-top: auto;
+    align-self: center;
+}
+
+.cu-view-toggle-icon--explore {
+    position: absolute;
+    left: 12px;
+    top: 7px;
+    width: 24px;
+    height: 24px;
+    aspect-ratio: 1 / 1;
+    flex-shrink: 0;
+    box-sizing: border-box;
+    color: #351a84;
+    pointer-events: none;
+}
+
+.cu-view-toggle-icon--overview {
     display: block;
     width: 22px;
     height: 20px;
@@ -194,9 +218,9 @@
 
 .cu-view-toggle-label {
     display: block;
-    color: var(--Dark-Purple, #351A84);
+    color: var(--Dark-Purple, #351a84);
     text-align: center;
-    font-family: Lexend, system-ui, sans-serif;
+    font-family: Lexend, sans-serif;
     font-size: 9px;
     font-style: normal;
     font-weight: 600;

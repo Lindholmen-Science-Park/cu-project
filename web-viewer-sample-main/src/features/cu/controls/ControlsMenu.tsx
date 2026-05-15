@@ -12,14 +12,12 @@ import { useVoiceSearch } from '../hooks/useVoiceSearch';
 import overviewMapGif from '../menu-icons/OverviewMap.gif';
 import settingsMenuGif from '../menu-icons/Settings.gif';
 import searchAssistantAvatarUrl from '@icons/search-bar/search-assistant-avatar.svg';
-import searchBarMicSvg from '@icons/search-bar/Microphone.svg';
-import searchBarMicDarkSvg from '@icons/search-bar/Microphone-dark.svg';
 import searchBarSearchSvg from '@icons/search-bar/Search.svg';
 import listSvg from '@icons/search-bar/List.svg';
 import chatsSvg from '@icons/map-markers/Chats.svg';
 import PanelCloseButton from './PanelCloseButton';
+import { MicButton } from '../../../components/mic/MicButton';
 import { useChat, useAppUI, useNavigation, useEnvironment } from '../../streaming/contexts';
-import { useDocumentDarkMode } from '../hooks/useDocumentDarkMode';
 import './ControlsMenu.css';
 
 interface ControlsMenuProps {
@@ -37,7 +35,6 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
     const appUI = useAppUI();
     const nav = useNavigation();
     const env = useEnvironment();
-    const isDarkMode = useDocumentDarkMode();
     const onSearchChipNavigate = appUI.handleSearchChipNavigate;
     const onSendToAI = chat.handleSearchSendToAI;
     const hasActiveConversation = chat.conversation.hasConversation(chat.welcomeAvatarChatConfig.avatarId);
@@ -478,76 +475,17 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                             />
                         </div>
                     </div>
-                    <button
-                        type="button"
-                        className={`cu-controls-menu-search-edge-btn ${
-                            dockSearchHasText
-                                ? 'cu-controls-menu-search-send-btn'
-                                : 'cu-controls-menu-search-mic-btn'
-                        }`}
-                        title={dockSearchHasText
-                            ? t('common.send')
-                            : voiceSearch.isListening
-                                ? t('controls.voiceSearchListening')
-                                : t('controls.voiceSearchHold')}
-                        aria-label={dockSearchHasText
-                            ? t('controls.sendSearch')
-                            : voiceSearch.isListening
-                                ? t('controls.voiceSearchListening')
-                                : t('controls.voiceSearchHold')}
-                        aria-pressed={dockSearchHasText ? undefined : voiceSearch.isListening}
-                        onMouseDown={(e) => {
-                            if (dockSearchHasText) e.preventDefault();
-                        }}
-                        onPointerDown={(e) => {
-                            if (dockSearchHasText) return;
-                            // Push-to-talk: pointer interactions only. Keyboard
-                            // activations come through onClick (detail === 0).
-                            if (e.pointerType === '') return;
-                            e.preventDefault();
-                            e.stopPropagation();
-                            if (!isSearchOverlayOpen) {
-                                flushSync(() => setIsSearchOverlayOpen(true));
-                                queueMicrotask(() => voiceSearch.start());
-                            } else {
-                                voiceSearch.start();
-                            }
-                        }}
-                        onPointerUp={(e) => {
-                            if (dockSearchHasText) return;
-                            if (e.pointerType === '') return;
-                            e.preventDefault();
-                            e.stopPropagation();
-                            voiceSearch.stop();
-                        }}
-                        onPointerCancel={(e) => {
-                            if (dockSearchHasText) return;
-                            e.preventDefault();
-                            e.stopPropagation();
-                            voiceSearch.stop();
-                        }}
-                        onClick={(e) => {
-                            if (dockSearchHasText) {
-                                handleDockSendClick(e);
-                                return;
-                            }
-                            e.preventDefault();
-                            e.stopPropagation();
-                            // Keyboard-activated click (Enter/Space) — pointer
-                            // events synthesise click with detail > 0, so this
-                            // path lets keyboard users toggle voice search per
-                            // WCAG 2.1.1 (Keyboard).
-                            if (e.detail === 0) {
-                                if (!isSearchOverlayOpen) {
-                                    flushSync(() => setIsSearchOverlayOpen(true));
-                                    queueMicrotask(() => voiceSearch.toggle());
-                                } else {
-                                    voiceSearch.toggle();
-                                }
-                            }
-                        }}
-                    >
-                        {dockSearchHasText ? (
+                    {dockSearchHasText ? (
+                        <button
+                            type="button"
+                            className="cu-controls-menu-search-edge-btn cu-controls-menu-search-send-btn"
+                            title={t('common.send')}
+                            aria-label={t('controls.sendSearch')}
+                            onMouseDown={(e) => {
+                                e.preventDefault();
+                            }}
+                            onClick={handleDockSendClick}
+                        >
                             <svg
                                 className="cu-controls-menu-search-send-icon"
                                 viewBox="0 0 23 23"
@@ -560,17 +498,53 @@ const ControlsMenu: React.FC<ControlsMenuProps> = ({
                                     fill="currentColor"
                                 />
                             </svg>
-                        ) : (
-                            <img
-                                src={isDarkMode ? searchBarMicDarkSvg : searchBarMicSvg}
-                                alt=""
-                                width={20}
-                                height={20}
-                                draggable={false}
-                                className="cu-controls-menu-search-edge-img"
-                            />
-                        )}
-                    </button>
+                        </button>
+                    ) : (
+                        <MicButton
+                            className="cu-controls-menu-search-mic"
+                            title={voiceSearch.isListening
+                                ? t('controls.voiceSearchListening')
+                                : t('controls.voiceSearchHold')}
+                            aria-label={voiceSearch.isListening
+                                ? t('controls.voiceSearchListening')
+                                : t('controls.voiceSearchHold')}
+                            pressed={voiceSearch.isListening}
+                            onPointerDown={(e) => {
+                                if (e.pointerType === '') return;
+                                e.preventDefault();
+                                e.stopPropagation();
+                                if (!isSearchOverlayOpen) {
+                                    flushSync(() => setIsSearchOverlayOpen(true));
+                                    queueMicrotask(() => voiceSearch.start());
+                                } else {
+                                    voiceSearch.start();
+                                }
+                            }}
+                            onPointerUp={(e) => {
+                                if (e.pointerType === '') return;
+                                e.preventDefault();
+                                e.stopPropagation();
+                                voiceSearch.stop();
+                            }}
+                            onPointerCancel={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                voiceSearch.stop();
+                            }}
+                            onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                if (e.detail === 0) {
+                                    if (!isSearchOverlayOpen) {
+                                        flushSync(() => setIsSearchOverlayOpen(true));
+                                        queueMicrotask(() => voiceSearch.toggle());
+                                    } else {
+                                        voiceSearch.toggle();
+                                    }
+                                }
+                            }}
+                        />
+                    )}
                 </div>
             </div>
         </div>

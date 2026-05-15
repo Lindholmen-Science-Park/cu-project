@@ -11,8 +11,24 @@ import '../streaming/DarkMode.css';
 import { useStream, useNavigation, useControl, useAppUI, useEnvironment } from '../streaming/contexts';
 import { beginViewTransition } from '../streaming/viewTransition';
 import { sendMessage } from '../streaming/messaging';
-import toggleFirstPersonSvg from '@icons/map-markers/toggleFirstPerson.svg';
 import toggleOverviewSvg from '@icons/map-markers/toggleOverview.svg';
+
+const ViewToggleExploreIcon: React.FC = () => (
+    <svg
+        className="cu-view-toggle-icon cu-view-toggle-icon--explore"
+        xmlns="http://www.w3.org/2000/svg"
+        width="24"
+        height="24"
+        viewBox="0 0 24 24"
+        fill="none"
+        aria-hidden
+    >
+        <path
+            d="M12.0006 2.73758C12.0006 2.17065 12.228 1.62694 12.6329 1.22607C13.0378 0.825187 13.5869 0.599976 14.1595 0.599976C14.7321 0.599976 15.2812 0.825187 15.6861 1.22607C16.091 1.62694 16.3184 2.17065 16.3184 2.73758C16.3184 3.30451 16.091 3.84822 15.6861 4.24909C15.2812 4.64997 14.7321 4.87518 14.1595 4.87518C13.5869 4.87518 13.0378 4.64997 12.6329 4.24909C12.228 3.84822 12.0006 3.30451 12.0006 2.73758ZM10.4938 9.47549C10.4488 9.4933 10.4084 9.51111 10.3634 9.52893L10.0036 9.68479C9.26593 10.0099 8.69921 10.6289 8.44284 11.386L8.3259 11.7333C8.07402 12.4815 7.25993 12.8823 6.50431 12.6329C5.74868 12.3835 5.34389 11.5775 5.59576 10.8293L5.7127 10.4819C6.22545 8.96335 7.35888 7.72532 8.83414 7.07514L9.19396 6.91927C10.1295 6.50956 11.1415 6.2958 12.167 6.2958C14.173 6.2958 15.9811 7.4893 16.7502 9.31962L17.4429 10.9629L18.4054 11.4394C19.116 11.7912 19.4039 12.6463 19.0485 13.3499C18.6932 14.0535 17.8297 14.3385 17.119 13.9867L15.9136 13.3944C15.4503 13.1629 15.086 12.7799 14.8881 12.3034L14.4563 11.2791L13.5883 14.196L15.8147 16.6008C16.0575 16.8636 16.2285 17.1798 16.3184 17.5271L17.3529 21.6287C17.5463 22.3902 17.0785 23.1651 16.3049 23.3566C15.5313 23.548 14.7532 23.0849 14.5598 22.3189L13.5703 18.3955L10.3904 14.962C9.7247 14.245 9.47732 13.243 9.7292 12.3034L10.4893 9.47549H10.4938ZM7.89411 18.3243L9.01855 15.5454C9.113 15.679 9.22095 15.8037 9.33339 15.9284L11.164 17.9057L10.5118 19.5178C10.4039 19.785 10.2419 20.0299 10.035 20.2348L7.25993 22.9825C6.69771 23.5391 5.78467 23.5391 5.22245 22.9825C4.66023 22.4258 4.66023 21.5218 5.22245 20.9651L7.89411 18.3243Z"
+            fill="currentColor"
+        />
+    </svg>
+);
 
 const PeopleIcon: React.FC = () => (
     <svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 23 23" fill="none" className="cu-icon-btn-svg" aria-hidden>
@@ -168,25 +184,33 @@ const CUControls: React.FC = () => {
             {!hideCuChrome && !isPeopleOpen && (
                 <button
                     type="button"
-                    className="cu-view-toggle-btn"
+                    className={
+                        env.currentCamera === 'bird_eye'
+                            ? 'cu-view-toggle-btn cu-view-toggle-btn--explore'
+                            : 'cu-view-toggle-btn'
+                    }
                     onClick={handleViewToggle}
                     title={env.currentCamera === 'bird_eye'
-                        ? t('controls.enterFirstPerson')
+                        ? t('controls.enterExploreView')
                         : t('controls.enterOverview')}
                     aria-label={env.currentCamera === 'bird_eye'
-                        ? t('controls.enterFirstPerson')
+                        ? t('controls.enterExploreView')
                         : t('controls.enterOverview')}
                     aria-pressed={env.currentCamera !== 'bird_eye'}
                 >
-                    <img
-                        className="cu-view-toggle-icon"
-                        src={env.currentCamera === 'bird_eye' ? toggleFirstPersonSvg : toggleOverviewSvg}
-                        alt=""
-                        draggable={false}
-                    />
+                    {env.currentCamera === 'bird_eye' ? (
+                        <ViewToggleExploreIcon />
+                    ) : (
+                        <img
+                            className="cu-view-toggle-icon cu-view-toggle-icon--overview"
+                            src={toggleOverviewSvg}
+                            alt=""
+                            draggable={false}
+                        />
+                    )}
                     <span className="cu-view-toggle-label" aria-hidden="true">
                         {env.currentCamera === 'bird_eye'
-                            ? t('controls.viewToggleFirstPerson')
+                            ? t('controls.explore')
                             : t('controls.viewToggleOverview')}
                     </span>
                 </button>
