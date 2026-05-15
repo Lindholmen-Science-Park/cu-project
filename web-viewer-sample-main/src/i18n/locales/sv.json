@@ -115,9 +115,9 @@
     "walkingMode": "Gång",
     "closeMovementMenu": "Stäng rörelsemeny",
     "enterFirstPerson": "Aktivera förstapersonsvy",
+    "enterExploreView": "Aktivera utforskarvy",
     "enterOverview": "Aktivera översiktsvy",
     "viewToggleOverview": "Översikt",
-    "viewToggleFirstPerson": "Förstaperson",
     "voiceSearchHold": "Röstsökning (håll för att tala)",
     "voiceSearchListening": "Röstsökning lyssnar, släpp för att stoppa",
     "voiceSearchToggle": "Växla röstsökning"
