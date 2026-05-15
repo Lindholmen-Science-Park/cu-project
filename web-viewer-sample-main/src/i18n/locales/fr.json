@@ -115,9 +115,9 @@
     "walkingMode": "Marche",
     "closeMovementMenu": "Fermer le menu de déplacement",
     "enterFirstPerson": "Activer la vue à la première personne",
+    "enterExploreView": "Activer la vue exploration",
     "enterOverview": "Activer la vue d'ensemble",
     "viewToggleOverview": "Vue d'ensemble",
-    "viewToggleFirstPerson": "Première personne",
     "voiceSearchHold": "Recherche vocale (maintenir pour parler)",
     "voiceSearchListening": "Recherche vocale active, relâcher pour arrêter",
     "voiceSearchToggle": "Activer/désactiver la recherche vocale"

@@ -115,9 +115,9 @@
     "walkingMode": "Walking",
     "closeMovementMenu": "Close movement menu",
     "enterFirstPerson": "Enter first person view",
+    "enterExploreView": "Enter explore view",
     "enterOverview": "Enter overview",
     "viewToggleOverview": "Overview",
-    "viewToggleFirstPerson": "First person",
     "voiceSearchHold": "Voice search (hold to talk)",
     "voiceSearchListening": "Voice search listening, release to stop",
     "voiceSearchToggle": "Toggle voice search"
