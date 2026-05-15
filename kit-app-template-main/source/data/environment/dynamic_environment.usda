@@ -76,6 +76,9 @@ def Xform "Environment"
             prepend apiSchemas = ["ShadowAPI"]
         )
         {
+            # CumulusLight.usd references ./textures/office2.hdr (often missing when
+            # the package is not resolved next to the layer). Point IBL at a shipped EXR.
+            asset inputs:texture:file = @./textures/color_0C0C0C.exr@
             float inputs:intensity = 0.9
             bool inputs:shadow:enable = false
             float3 xformOp:rotateZYX = (270, 0, 0)

@@ -3,9 +3,8 @@
 Supports three modes:
   - "npc"  : single downward pyramid above the Collider top
   - "icon" : two pyramids (top + bottom) around prim center, plus prim self-rotation
-  - "coin" : no marker geometry; just animates a ``xformOp:rotate{X|Y|Z}:spin`` op
-            authored on ``<prim_path>/CoinModel`` so a POI coin rotates around
-            its arrow axis (see ``poi-coins.mdc``).
+  - "coin" : reserved for optional ``xformOp:rotate*:spin`` drive (POI coins no
+            longer register here — spin stays at 0 from ``attach_coin_payload``).
 """
 
 from __future__ import annotations

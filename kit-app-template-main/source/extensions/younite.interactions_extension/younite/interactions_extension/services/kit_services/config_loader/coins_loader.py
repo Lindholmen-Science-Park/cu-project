@@ -1,12 +1,39 @@
 """POI coin (round-sign) iconGroup expansion.
 
-Naming convention for coin xForms in ``coins_layer.usda``::
+Coin **rendering** is driven entirely by the xForm name in
+``coins_layer.usda`` plus ``coins_registry.json`` — the POI JSON files
+(``restroom_data.json``, ``kiosk_data.json``, …) are **optional metadata**
+for the UI info card and never gate whether a coin appears in the world.
+A coin with no matching JSON row still renders (same UX as a bare exit
+coin); it just opens an info card with the leaf name as title and no
+extra rows. ``in_use: false`` likewise no longer hides the coin — it is
+metadata for the toilet/quiet-zone state, not a render gate.
 
-    coin_<poi_xform_id>_<coin_type>
+Naming for coin xForms in ``coins_layer.usda`` (see :func:`_resolve_coin_name`):
 
-Where ``poi_xform_id`` matches an ``xform_id`` declared in any of the
-registered POI data files (``restroom_data.json``, ``quiet_zone_data.json``,
-``exit_data.json``) and ``coin_type`` is a key in ``coins_registry.json``.
+1. **Variant** — ``coin_<poi_id_hint>_<coin_type>`` where ``<coin_type>``
+   is a key in ``coins_registry.json``. Longest-suffix match handles
+   multi-word types like ``changing_table`` and ``emergency_exit``.
+   Examples: ``coin_restroom_02_accessible``,
+   ``coin_restroom_12_changing_table``, ``coin_anywhere_unisex``.
+
+2. **Simple** — ``coin_<category>_<digits>`` where ``<category>`` is a
+   key in :data:`_CATEGORY_TO_COIN_TYPE`. The leading category token
+   maps directly to a registry coin_type. Examples: ``coin_kiosk_01``
+   (→ ``kiosk``), ``coin_elevator_02`` (→ ``elevator``),
+   ``coin_ticket_office_01`` (→ ``ticket_office``), ``coin_exit_point_05``
+   (→ ``emergency_exit``).
+
+   Exit coins use ``coin_exit_point_*`` (paired with floor anchors
+   ``exit_point_*`` in ``exit_points_layer.usda``); JSON ``xform_id``
+   remains ``exit_point_*``.
+
+The ``<poi_id_hint>`` portion (whatever sits before the registry suffix
+in the variant form, or the full ``<category>_<digits>`` in the simple
+form) is looked up in the union of POI data files. If a row matches,
+its dict is forwarded as ``iconConfig.metadata`` and surfaces in
+:file:`PoiInfoCard.tsx`; if no row matches, ``metadata`` is ``{}`` and
+the coin still renders.
 
 For each valid coin xForm the loader synthesises a single ``icon``-shaped
 entry with ``iconConfig.mediaType = "coinPoi"``. The standard
@@ -14,9 +41,7 @@ entry with ``iconConfig.mediaType = "coinPoi"``. The standard
 that dispatches the ``coinPoi.open`` web action, and the entry is
 registered in the icon registry so the existing ``nearestIcon`` tracker
 drives the bottom-pill :file:`IconBubbleOverlay` (same UX as spatial-sound
-and 360° video icons). The POI metadata travels inside ``iconConfig``
-itself, so the click payload reaches the web side without an extra Kit
-round-trip.
+and 360° video icons).
 
 Side-effects: attaches the registry coin asset as a payload + invisible
 ``Cube "Collider"`` child on the coin xForm via the shared
@@ -33,15 +58,37 @@ from . import expansion as exp
 from . import session_authoring as sess
 
 
-# Same map the POI route extension uses to load metadata files. Kept local
-# so this loader does not import navmesh_route_extension.
+# POI metadata files merged into a single ``xform_id -> entry`` lookup.
+# **Optional** — coins render with empty metadata when no row matches.
+# Kept local so this loader does not import navmesh_route_extension.
 _POI_DATA_FILES: Dict[str, str] = {
     "restroom": "restroom_data.json",
     "quiet_zone": "quiet_zone_data.json",
     "exit": "exit_data.json",
+    "ticket_office": "ticket_office_data.json",
+    "kiosk": "kiosk_data.json",
+    "elevator": "elevator_data.json",
 }
 
 _COIN_NAME_PREFIX = "coin_"
+
+# Simple-form ``coin_<category>_<digits>`` resolution table.
+#
+# Maps the leading category token (everything before the trailing
+# ``_<digits>``) to its ``coins_registry.json`` coin_type. Lets
+# ``coin_kiosk_01`` / ``coin_exit_point_05`` etc. resolve their asset
+# from the xform name alone — no JSON row required.
+#
+# ``restroom`` and ``quiet_zone`` are intentionally absent: those POI
+# categories support multiple coin variants per location (unisex /
+# women / accessible / changing_table) and **must** use the explicit
+# variant form ``coin_<poi_id>_<coin_type>``.
+_CATEGORY_TO_COIN_TYPE: Dict[str, str] = {
+    "kiosk": "kiosk",
+    "elevator": "elevator",
+    "ticket_office": "ticket_office",
+    "exit_point": "emergency_exit",
+}
 
 
 def _load_json(abs_path: str) -> Optional[dict]:
@@ -99,23 +146,52 @@ def _load_poi_index(
     return entries, types
 
 
-def _split_coin_name(
-    leaf_name: str, known_xform_ids: List[str]
+def _resolve_coin_name(
+    leaf_name: str,
+    registry: Dict[str, Dict[str, Any]],
 ) -> Optional[Tuple[str, str]]:
-    """Split ``coin_<poi_id>_<coin_type>`` into ``(poi_id, coin_type)``.
+    """Resolve ``coin_*`` leaf name to ``(poi_id_hint, coin_type)`` from
+    the name alone — POI JSON data is **not consulted** here.
 
-    POI ids may themselves contain underscores (``restroom_05``) so we match
-    by **longest prefix** against the union of known POI xform ids.
+    Two patterns, tried in order:
+
+    1. **Variant** — ``coin_<poi_id_hint>_<coin_type>``: longest-suffix
+       match against ``registry`` keys handles multi-word types like
+       ``changing_table`` and ``emergency_exit``. The leading portion is
+       returned as a hint for optional metadata lookup.
+
+    2. **Simple** — ``coin_<category>_<digits>``: leading token must
+       resolve through :data:`_CATEGORY_TO_COIN_TYPE`. The full
+       ``<category>_<digits>`` becomes the metadata-lookup hint.
+
+    Returns ``None`` if neither pattern resolves to a registry coin_type.
+    Whether a matching POI row exists is irrelevant — that is checked at
+    the call site purely to decorate the UI info card.
     """
     if not leaf_name.startswith(_COIN_NAME_PREFIX):
         return None
     rest = leaf_name[len(_COIN_NAME_PREFIX):]
-    for xid in known_xform_ids:
-        prefix = f"{xid}_"
-        if rest.startswith(prefix):
-            coin_type = rest[len(prefix):]
-            if coin_type:
-                return xid, coin_type
+    if not rest:
+        return None
+
+    # Variant: longest-suffix match against registry keys.
+    for ct in sorted(registry.keys(), key=len, reverse=True):
+        suffix = "_" + ct
+        if rest.endswith(suffix):
+            prefix = rest[: -len(suffix)]
+            if prefix:
+                return prefix, ct
+
+    # Simple: trailing ``_<digits>`` and a known POI category prefix.
+    last_us = rest.rfind("_")
+    if last_us > 0:
+        trailing = rest[last_us + 1:]
+        prefix = rest[:last_us]
+        if trailing.isdigit():
+            ct = _CATEGORY_TO_COIN_TYPE.get(prefix)
+            if ct and ct in registry:
+                return rest, ct
+
     return None
 
 
@@ -134,7 +210,17 @@ def expand_coin_group_entry(
     if not pattern:
         return []
 
-    matches = usd_helpers.find_xforms_by_glob(pattern)
+    # Comma-separated globs (e.g. ``coin_*,foo_*``) are merged de-duplicated by
+    # prim path. ``coin_*`` includes ``coin_exit_point_*`` exit emergency prims.
+    raw_patterns = [p.strip() for p in pattern.split(",") if p.strip()]
+    seen_paths: set = set()
+    matches: List[Tuple[str, str]] = []
+    for p in raw_patterns:
+        for prim_path, leaf_name in usd_helpers.find_xforms_by_glob(p):
+            if prim_path in seen_paths:
+                continue
+            seen_paths.add(prim_path)
+            matches.append((prim_path, leaf_name))
     if not matches:
         if usd_helpers.stage_has_world_children():
             print(f"[interactions] coin iconGroup '{pt.get('id')}': no Xforms match pattern '{pattern}'")
@@ -145,14 +231,9 @@ def expand_coin_group_entry(
         print("[interactions] coins: coins_registry.json missing or empty — coin xForms ignored")
         return []
 
+    # POI metadata is OPTIONAL — coins render regardless. The lookups
+    # below decorate the UI info card when a JSON row matches.
     poi_entries, poi_types = _load_poi_index(data_root)
-    if not poi_entries:
-        print("[interactions] coins: no POI data files found — coin xForms ignored")
-        return []
-
-    # Sort xform ids by length desc so longest-prefix wins for names like
-    # `restroom_05_unisex` where `restroom_05` is the POI id.
-    xform_ids_sorted = sorted(poi_entries.keys(), key=len, reverse=True)
 
     base_trigger = dict(pt.get("trigger") or {})
     if not base_trigger:
@@ -169,25 +250,27 @@ def expand_coin_group_entry(
         # authored coin assets. Only treat lowercase ``coin_`` anchors.
         if not leaf_name.startswith(_COIN_NAME_PREFIX):
             continue
-        parsed = _split_coin_name(leaf_name, xform_ids_sorted)
+        parsed = _resolve_coin_name(leaf_name, registry)
         if parsed is None:
             print(
                 f"[interactions] coins: '{leaf_name}' does not match "
-                f"coin_<poi_id>_<coin_type> against any known POI id, skipping"
+                f"coin_<poi_id>_<coin_type> nor coin_<category>_<digits>, "
+                f"skipping (registry keys: {list(registry.keys())})"
             )
             continue
         poi_id, coin_type = parsed
 
-        entry = poi_entries.get(poi_id) or {}
-        if entry.get("in_use") is False:
-            continue
         coin_def = registry.get(coin_type)
         if not coin_def:
-            print(
-                f"[interactions] coins: '{leaf_name}' uses unknown coin_type "
-                f"'{coin_type}' (registry keys: {list(registry.keys())}), skipping"
-            )
+            # Defensive: _resolve_coin_name only returns coin_types in
+            # the registry, but guards against future divergence.
             continue
+
+        # POI JSON row is OPTIONAL — empty dict means the coin still
+        # renders, the info card just shows the leaf name as title.
+        # ``in_use: false`` is metadata for the toilet/quiet-zone state,
+        # not a render gate; the web side decides how to surface it.
+        entry = poi_entries.get(poi_id) or {}
 
         asset_rel = str(coin_def.get("asset") or "").strip()
         spin_axis = str(coin_def.get("spinAxis") or "z").lower().strip()
@@ -199,11 +282,20 @@ def expand_coin_group_entry(
                 model_rotation = (float(mr[0]), float(mr[1]), float(mr[2]))
             else:
                 model_rotation = (0.0, 90.0, 0.0)
+            ms = coin_def.get("modelScale")
+            if isinstance(ms, (int, float)):
+                s = float(ms)
+                model_scale = (s, s, s)
+            elif isinstance(ms, (list, tuple)) and len(ms) >= 3:
+                model_scale = (float(ms[0]), float(ms[1]), float(ms[2]))
+            else:
+                model_scale = (0.25, 0.25, 0.25)
             sess.attach_coin_payload(
                 prim_path,
                 asset_rel,
                 data_root=data_root,
                 model_rotation_xyz=model_rotation,
+                model_scale_xyz=model_scale,
                 spin_axis=spin_axis,
             )
 

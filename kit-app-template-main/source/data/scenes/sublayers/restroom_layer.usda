@@ -73,5 +73,13 @@ over "World"
         double3 xformOp:translate = (3971.008056640625, 2371.801025390625, -56.26007505168867)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
+
+    def Xform "restroom_10"
+    {
+        float3 xformOp:rotateXYZ = (0, 180, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-3144.9013671875, 2374.801025390625, -1751.876220703125)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
 }
 

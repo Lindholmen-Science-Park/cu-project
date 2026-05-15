@@ -124,5 +124,50 @@
 		"fee": 0,
 		"toilet_seats": 6,
 		"cleaning_schedule": "once_daily"
+	},
+	{
+		"_comment": "POI row for coin_restroom_10_women — edit copy/section when content is final.",
+		"xform_id": "restroom_10",
+		"in_use": true,
+		"display_name": "Women's toilet",
+		"section": "N",
+		"for_men": false,
+		"for_women": true,
+		"is_unisex": false,
+		"is_accessible": false,
+		"has_changing_table": false,
+		"fee": 0,
+		"toilet_seats": 4,
+		"cleaning_schedule": "once_daily"
+	},
+	{
+		"_comment": "POI row for coin_restroom_11_women.",
+		"xform_id": "restroom_11",
+		"in_use": true,
+		"display_name": "Women's toilet",
+		"section": "N",
+		"for_men": false,
+		"for_women": true,
+		"is_unisex": false,
+		"is_accessible": false,
+		"has_changing_table": false,
+		"fee": 0,
+		"toilet_seats": 4,
+		"cleaning_schedule": "once_daily"
+	},
+	{
+		"_comment": "POI row for coin_restroom_12_changing_table + coin_restroom_12_accessible (variant suffix picks coin type).",
+		"xform_id": "restroom_12",
+		"in_use": true,
+		"display_name": "Accessible toilet & changing table",
+		"section": "N",
+		"for_men": true,
+		"for_women": true,
+		"is_unisex": true,
+		"is_accessible": true,
+		"has_changing_table": true,
+		"fee": 0,
+		"toilet_seats": 2,
+		"cleaning_schedule": "once_daily"
 	}
 ]

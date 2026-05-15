@@ -15,27 +15,50 @@ alwaysApply: false
 
 The whole feature plugs into the existing **`younite.interactions_extension`** as a new `iconGroup` template variant — no extension wiring, no separate Kit code, no new outbound events.
 
+**Rendering is name-driven.** A coin appears whenever its xform name resolves through `coins_registry.json` (see naming below). POI JSON rows (`restroom_data.json`, `kiosk_data.json`, …) are **optional metadata** for the info card and never gate rendering. `in_use: false` is metadata for the toilet/quiet-zone state (e.g. out of order); the coin keeps rendering and the web side decides how to surface the flag.
+
 ## Naming convention
 
-Coin xForms in `source/data/scenes/sublayers/coins_layer.usda` (already a sublayer of `main_scene.usda`):
+Coin xForms in `source/data/scenes/sublayers/coins_layer.usda` (already a sublayer of `main_scene.usda`). Two forms are supported by `_resolve_coin_name` in `coins_loader.py` — both consult **only** the xform name + the registry, never the POI JSON.
+
+### 1. Variant form — `coin_<poi_id_hint>_<coin_type>`
+
+The trailing token must equal a key in `coins_registry.json`. Resolution uses **longest-suffix match** so multi-word coin types (`changing_table`, `emergency_exit`) win over their single-word substrings.
 
 ```
-coin_<poi_xform_id>_<coin_type>
+coin_restroom_02_accessible      → asset: accessible
+coin_restroom_12_changing_table  → asset: changing_table   (beats _table)
+coin_restroom_05_unisex          → asset: unisex
+coin_anywhere_unisex             → asset: unisex (renders even with no 'anywhere' POI row)
 ```
 
-| Token | Source | Example |
-|---|---|---|
-| `<poi_xform_id>` | `xform_id` field in any `*_data.json` (`restroom_05`, `quiet_zone_02`, `exit_point_03`, …) | `restroom_05` |
-| `<coin_type>` | Key in `coins_registry.json` | `unisex` |
+Use this form for any POI category where one location can have multiple coin variants (restrooms = unisex / women / accessible / changing_table; quiet zones similar).
 
-Full xForm name examples:
-- `coin_restroom_05_unisex` -> linked to `restroom_05`, uses `coin_toilet_unisex.usd`
-- `coin_restroom_03_accessible` -> linked to `restroom_03`, uses `coin_toilet_accessible.usd` (when added)
-- `coin_exit_point_02_emergency` -> linked to `exit_point_02`, uses `coin_emergency_exit.usd` (when added)
+### 2. Simple form — `coin_<category>_<digits>`
 
-POI ids may contain underscores (`restroom_05`); the splitter does **longest-prefix match** against the union of `xform_id`s loaded from all POI data files, so the trailing token is always the coin type.
+Trailing token is digits; the leading category token must be a key in `_CATEGORY_TO_COIN_TYPE` (in `coins_loader.py`). Current map:
 
-Bad / orphan xForms (no matching POI id, or POI marked `in_use: false`, or unknown coin_type) are logged with `[interactions] coins: ...` and skipped — they will not crash startup but will not display either.
+| Category prefix | Registry coin_type |
+|---|---|
+| `kiosk` | `kiosk` |
+| `elevator` | `elevator` |
+| `ticket_office` | `ticket_office` |
+| `exit_point` | `emergency_exit` |
+
+```
+coin_kiosk_01           → asset: kiosk
+coin_elevator_02        → asset: elevator
+coin_ticket_office_01   → asset: ticket_office
+coin_exit_point_05      → asset: emergency_exit  (note: 'exit_point' → 'emergency_exit')
+```
+
+`restroom` and `quiet_zone` are intentionally **not** in `_CATEGORY_TO_COIN_TYPE` — they always need the explicit variant form because one location can host multiple coin variants.
+
+### Optional metadata lookup
+
+After resolution, the loader looks up the resolved hint (`<poi_id_hint>` for variant, full `<category>_<digits>` for simple) in the union of POI data files. If a row exists it becomes `iconConfig.metadata` and `PoiInfoCard` renders the per-`poiType` rows. If no row exists the coin still renders; the info card just shows the leaf name as title.
+
+Bad / unparseable xForms (trailing token is neither a registry key nor digits, or the category prefix is unknown) are logged as `[interactions] coins: ...` and skipped — they will not crash startup but will not display either.
 
 ## Coin-type registry
 
@@ -45,9 +68,27 @@ Bad / orphan xForms (no matching POI id, or POI marked `in_use: false`, or unkno
 {
     "version": 1,
     "coinTypes": {
-        "unisex":     { "asset": "Assets/Coins/coin_toilet_unisex.usd",   "labelIcon": "toilet_unisex.svg", "modelRotation": [0, 90, 0] },
-        "accessible": { "asset": "Assets/Coins/coin_toilet_accessible.usd", "labelIcon": "toilet_accessible.svg" },
-        "kiosk":      { "asset": "Assets/Coins/coin_kiosk.usd",           "labelIcon": "kiosk.svg" }
+        "unisex": {
+            "asset": "Assets/Coins/coin_toilet_unisex.usd",
+            "labelIcon": "icon_unisex.svg",
+            "modelRotation": [0, 270, 0],
+            "modelScale": 0.25,
+            "spinAxis": "z"
+        },
+        "accessible": {
+            "asset": "Assets/Coins/other_coins/coin_accessible_toilet.usdc",
+            "labelIcon": "icon_accessible.svg",
+            "modelRotation": [-90, 270, 0],
+            "modelScale": 0.25,
+            "spinAxis": "z"
+        },
+        "emergency_exit": {
+            "asset": "Assets/Coins/other_coins/coin_emergency_exit.usdc",
+            "labelIcon": "icon_emergency_exit.svg",
+            "modelRotation": [-90, 270, 0],
+            "modelScale": 0.25,
+            "spinAxis": "z"
+        }
     }
 }
 ```
@@ -56,10 +97,17 @@ Bad / orphan xForms (no matching POI id, or POI marked `in_use: false`, or unkno
 |---|---|---|
 | `asset` | yes | Path relative to `source/data/` (matches the convention used by `iconAsset` for spatial-sound headphones, etc.). |
 | `labelIcon` | yes | Basename of the SVG/PNG shown inside the bottom-pill IconBubble next to the POI name. Resolved from `web-viewer-sample-main/src/icons/Coins/` (and falls back to `icons/map-markers/`). The shipped `icon_unisex.svg` is a 32×32 self-contained mark with its own dark-purple circular background. |
-| `modelRotation` | no, default `[0, 90, 0]` | XYZ degrees applied on a session-layer `CoinModel` child xForm holding the asset. Fixed asset-axis correction so the parent (user-authored) xForm rotation expresses **arrow direction in world space**. Tune per coin type if a new asset is authored along a different forward axis. |
+| `modelRotation` | no, default `[0, 90, 0]` | XYZ degrees applied on a session-layer `CoinModel` child xForm via the asset's existing `xformOp:rotateXYZ` (overrides) or a fresh op (added). Fixed asset-axis correction so the parent (user-authored) xForm rotation expresses **arrow direction in world space**. Tune per coin type if a new asset is authored along a different forward axis. **Up-axis matters**: Y-up assets (e.g. `coin_toilet_unisex.usd`) typically use `[0, 270, 0]`; Z-up `.usdc` assets under `other_coins/` use `[-90, 270, 0]` to bring their +Z up to the scene's +Y first. |
+| `modelScale` | no, default `[0.25, 0.25, 0.25]` | Uniform number or XYZ list. Authored as a **suffixed** `xformOp:scale:registry` op on `CoinModel`, which **multiplies** with the asset's authored `xformOp:scale` (it does not override). This decouples the registry from per-asset bake-in scales: a single `0.25` produces the same final visual size whether the asset bakes in scale `1` (unisex `.usd`) or `100` (every `.usdc` under `other_coins/`). **Do not** use a plain `xformOp:scale` op here — overriding the composed asset scale shrinks `.usdc` coins by ~400× and they vanish from view. |
 | `spinAxis` | no, default `"z"` | One of `"x"` / `"y"` / `"z"` — the **CoinModel-local** axis along which the arrow points **after `modelRotation` has been applied**. The marker service spins the coin around this axis (period: 6 s) so the arrow tip stays fixed while the disk rotates like a wheel on the arrow shaft. For the unisex coin (asset arrow along +X, `modelRotation` 270° around Y) the corrected arrow lies along +Z, hence `"z"`. To derive `spinAxis` for a new asset: rotate the asset's authored arrow direction by `modelRotation` and pick the axis it lands on. |
 
-**Adding a new coin type**: drop the `.usd` asset into `source/data/Assets/Coins/`, add one line to `coins_registry.json`, name a coin xForm with `_<your_type>` suffix. No code changes.
+### Anchor xForm rules (`coins_layer.usda`)
+
+- **Translate + rotate only**, no `xformOp:scale` on the anchor — `modelScale` on `CoinModel` is the single size knob.
+- `xformOp:rotateXYZ` on the anchor expresses **arrow direction in world space** (the registry's `modelRotation` corrects asset-axis offsets so this stays meaningful per-instance).
+- For exit coins, anchor sits ~150 cm above the floor `exit_point_*` in `exit_points_layer.usda` (Y + 150 in scene units).
+
+See **Workflows** at the bottom for step-by-step recipes (add a coin, mark a POI out-of-order, add a new coin type, add a new POI category).
 
 ## Kit pipeline
 
@@ -101,14 +149,20 @@ The `kind: "coin"` flag in `iconConfig` is the dispatch key in `ConfigLoader._ex
 
 For each xForm matched by `primNamePattern: "coin_*"`:
 
-1. **Parse name** -> `(poi_xform_id, coin_type)` via longest-prefix match.
-2. **Validate**: POI id present in data, `in_use: true`, coin_type present in registry. Otherwise log + skip.
-3. **Attach asset + Collider + spin op** via `session_authoring.attach_coin_payload()`. The asset goes on a session-layer `CoinModel` child xForm carrying the registry's `modelRotation` (so the user-authored parent xForm rotation maps to **world arrow direction**). A second `xformOp:rotate{X|Y|Z}:spin` op is authored as the **outermost** transform in `CoinModel`'s `xformOpOrder` (i.e. **first** in the list — first-in-list = outermost in USD) so the per-frame spin animation (`InteractionMarkerService` mode `"coin"`, 6 s period) rotates the corrected geometry in CoinModel-local space around the arrow axis without disturbing the arrow's world direction. The invisible `Cube "Collider"` lives on the parent xForm so the click-router parent-walk still matches the registered click prim path.
+1. **Resolve name** → `(poi_id_hint, coin_type)` via `_resolve_coin_name(leaf_name, registry)`. Variant form (longest-suffix match against registry keys) is tried first, then simple form (`_CATEGORY_TO_COIN_TYPE` lookup with trailing digits). Failure logs and skips. **No JSON consulted** at this step — name + registry are sufficient.
+2. **Attach asset + Collider + scale + spin op** via `session_authoring.attach_coin_payload()`:
+   - Asset goes on a session-layer `CoinModel` child xForm.
+   - **`xformOp:rotateXYZ`** carries the registry's `modelRotation` (override on the asset's authored op, or fresh op if none). The user-authored anchor xForm rotation expresses **arrow direction in world space**.
+   - **`xformOp:scale:registry`** (suffixed!) carries `modelScale` — multiplies with the asset's `xformOp:scale` so the same registry value works for both `.usd` (asset scale 1) and `.usdc` (asset scale 100) coins.
+   - **`xformOp:rotate{X|Y|Z}:spin`** is authored at value `0` for an optional spin animation (currently disabled — coins are static; the `InteractionMarkerService` does not register coin spinners).
+   - `xformOpOrder` is rebuilt with `[":spin", ":registry", …asset_ops]` in front so spin and registry-scale are the OUTERMOST ops (applied last to the corrected, asset-scaled mesh).
+   - Invisible `Cube "Collider"` lives on the **parent** anchor xForm so the click-router parent-walk still matches the registered click prim path. Collider scale uses `(20·sx, 30·sy, 20·sz)` so picking stays roughly proportional to `modelScale` (note: this does **not** account for the asset's intrinsic bake-in scale, so click area can feel small for `.usdc` coins — a known minor quirk, not blocking).
+3. **Look up optional metadata**: `entry = poi_entries.get(poi_id_hint) or {}`. Empty dict if no JSON row matches — coin still renders, info card just shows leaf name as title.
 4. **Synthesise a single icon-flavored entry** (`interactionType: "icon"`) with `iconConfig.mediaType: "coinPoi"` and the POI metadata flattened into `iconConfig` (`title`, `iconImage = labelIcon`, `poiType`, `xformId`, `coinType`, `displayName`, `labelIcon`, `metadata`). Pass it through `expansion.expand_icon_entry()` — the same auto-expansion used by spatial-sound / 360° video / video-book icons. That step:
    - Registers the entry in `icon_registry`, so the existing **`NearestEntityTracker`** dispatches `nearestIcon` events when the player enters/leaves range.
    - Generates the click sub-point that fires `coinPoi.open` with the iconConfig as payload (the new `mt == "coinPoi"` branch in `expand_icon_entry`).
    - Generates the standard `interactivePointer` projectable, which is filtered out for icon-typed entries by `loader.py` — coins don't show an in-world floating pointer because the 3D coin model is the visual marker.
-   - **Opts the coin prim out of the standard icon-marker treatment** (the green top/bottom pyramids and the per-frame Y self-rotation that `InteractionMarkerService` applies to spatial-sound / 360° video / video-book icons). The opt-out lives in `loader.py`'s `icon_marker_paths` builder: any entry whose `iconConfig.mediaType == "coinPoi"` is routed to `coin_marker_paths` instead and registered with `InteractionMarkerService.register_coin_spinners(...)`. The dedicated mode `"coin"` only animates the `xformOp:rotate{X|Y|Z}:spin` op on `CoinModel`; it never overwrites the parent xForm's authored rotateXYZ (which encodes the arrow direction) and never authors any pyramid geometry.
+   - **Opts the coin prim out of the standard icon-marker treatment** (the green top/bottom pyramids and the per-frame Y self-rotation that `InteractionMarkerService` applies to spatial-sound / 360° video / video-book icons). The opt-out lives in `loader.py`'s `icon_marker_paths` builder: any entry whose `iconConfig.mediaType == "coinPoi"` is **skipped** entirely (no `icon_marker_paths`, no `coin_marker_paths`). The result: coins never get pyramid geometry and never get a per-frame rotation that would override the authored arrow direction.
 
 The full POI metadata is **embedded in the iconConfig payload** so both the bottom-pill click handler and the `coinPoi.open` action handler render the info card without an extra Kit round-trip.
 
@@ -173,21 +227,38 @@ Registered alongside `videobook.open` / `spatialSound.open` etc. — pure thin s
 
 Thin wrapper that reads the slice from `ControlContext` and mounts `PoiInfoCard`. Mounted from `CuViewLayer.tsx`.
 
-## Adding a new POI type that supports coins
+## Workflows
 
-Coins work for any POI category that already follows the data-driven pipeline (`poi-data-pipeline.mdc`):
+### Add a coin to an existing POI
 
-1. Existing data file (`<type>_data.json`) defines the `xform_id`s.
-2. Add a coin xForm under `coins_layer.usda` named `coin_<xform_id>_<coin_type>`.
-3. Make sure `_POI_DATA_FILES` in `coins_loader.py` includes the new type's data file.
-4. The new POI type's metadata appears in the info card automatically — but `PoiInfoCard.tsx` only renders rows for known shapes; extend its row branches if the new type has type-specific fields you want to surface.
+Just add the xForm. No JSON edit. Coin renders immediately on hot-reload.
 
-## Adding a new coin type / model
+```
+coin_restroom_03_women      ← uses 'women' asset; metadata pulled from restroom_03 row
+coin_kiosk_04               ← uses 'kiosk' asset; renders even if kiosk_04 row doesn't exist yet
+coin_exit_point_11          ← uses 'emergency_exit' asset; renders without an exit_point_11 row
+```
 
-1. Drop `.usd` asset into `source/data/Assets/Coins/`.
-2. Add an entry to `source/data/coins_registry.json`.
-3. Name a coin xForm with the new suffix (e.g. `coin_restroom_03_accessible`).
-4. No code or extension changes.
+### Mark a POI as out-of-order
+
+Set `"in_use": false` on the JSON row. The coin **keeps rendering** — `in_use` is metadata for the toilet/quiet-zone state, not a render gate. The web side (`PoiInfoCard.tsx`) decides whether to grey it out, show a banner, etc.
+
+### Add a brand-new coin type / model
+
+1. Drop the asset into `source/data/Assets/Coins/`.
+2. Add an entry to `source/data/coins_registry.json` (mind `modelRotation` — Y-up `[0, 270, 0]` vs Z-up `[-90, 270, 0]`).
+3. Drop a label icon SVG into `web-viewer-sample-main/src/icons/Coins/`.
+4. Name a coin xForm with the new suffix (variant form: `coin_<anything>_<your_type>`).
+5. No code changes.
+
+### Add a brand-new POI category (e.g. cafés, info desks) that should support simple-form coins
+
+1. Add the asset + registry entry, e.g. `"cafe": { "asset": "...", "labelIcon": "icon_cafe.svg", … }`.
+2. Add `"cafe": "cafe"` to `_CATEGORY_TO_COIN_TYPE` in `coins_loader.py`.
+3. (Optional) add a `cafe_data.json` file and register it in `_POI_DATA_FILES` for UI metadata; extend `PoiInfoCard.tsx` for any type-specific rows.
+4. Name xForms `coin_cafe_01`, `coin_cafe_02`, …
+
+`restroom` and `quiet_zone` are intentionally **not** in `_CATEGORY_TO_COIN_TYPE` because one location can host multiple coin variants — they always require the explicit variant form `coin_<id>_<type>`.
 
 ## Out of scope (current cut)
 

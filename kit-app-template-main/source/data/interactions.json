@@ -240,7 +240,7 @@
       }
     },
     {
-      "_comment": "POI coins (round signs). Each xForm under /World/coin_<poi_id>_<coin_type> attaches the registry coin asset (coins_registry.json), surfaces the linked POI as a bottom-pill IconBubble (mediaType: coinPoi) when the player is nearby, and on click dispatches `coinPoi.open` to open the info-only PoiInfoCard. See coins_loader.py and topics/poi-coins.mdc.",
+      "_comment": "POI coins (round signs). Prims coin_* in coins_layer (exit: coin_exit_point_* above floor exit_point_*). USD Edit Show Markers hides coin prims via iconGroup. See coins_loader.py.",
       "id": "coin_pois",
       "interactionType": "iconGroup",
       "scene": ["main_scene", "main_scene_light"],

@@ -328,9 +328,9 @@ class ConfigLoader:
                 # spins around its arrow axis without rotating the arrow.
                 icon_cfg = pt.get("iconConfig") or {}
                 if icon_cfg.get("mediaType") == "coinPoi":
-                    spin_axis = str(icon_cfg.get("spinAxis") or "z").lower().strip()
-                    if (pp, spin_axis) not in result.coin_marker_paths:
-                        result.coin_marker_paths.append((pp, spin_axis))
+                    # POI coins: no per-frame spin (``attach_coin_payload`` leaves
+                    # ``xformOp:rotate*:spin`` at 0; we do not register with the
+                    # marker service so ``InteractionMarkerService`` never overwrites it).
                     continue
                 result.icon_marker_paths.append(pp)
 

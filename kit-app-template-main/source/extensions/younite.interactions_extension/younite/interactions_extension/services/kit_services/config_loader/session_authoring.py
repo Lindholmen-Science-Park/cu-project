@@ -97,6 +97,7 @@ def attach_coin_payload(
     *,
     data_root,
     model_rotation_xyz=(0.0, 90.0, 0.0),
+    model_scale_xyz=(0.25, 0.25, 0.25),
     spin_axis: str = "z",
 ) -> None:
     """Attach a POI coin asset on a session-layer ``CoinModel`` child xForm.
@@ -108,9 +109,21 @@ def attach_coin_payload(
     stays free for the author and the registry / asset can be swapped
     without re-authoring every coin xForm.
 
+    ``model_scale_xyz`` is applied on ``CoinModel`` (not the anchor xForm)
+    so ``coins_layer`` anchors stay translate + rotate only; tune size in
+    ``coins_registry.json`` via ``modelScale``. It is authored as a
+    suffixed ``xformOp:scale:registry`` op so it **multiplies with**
+    rather than overrides any ``xformOp:scale`` baked into the asset's
+    defaultPrim — Y-up ``coin_toilet_unisex.usd`` has scale ``1`` while
+    every Z-up ``other_coins/*.usdc`` bakes in scale ``100``, so a
+    single ``modelScale: 0.25`` keeps both at the same final visual
+    size (``0.25 × 1`` and ``0.25 × 100`` respectively).
+
     A standard invisible ``Cube "Collider"`` is added on the **parent**
     coin xForm (not the wrapper) so the existing click-router parent-walk
-    keeps matching the registered click prim path.
+    keeps matching the registered click prim path. Collider size is
+    scaled by ``model_scale_xyz`` so picking stays consistent when the
+    anchor no longer carries a scale op.
     """
     try:
         import omni.usd
@@ -149,6 +162,10 @@ def attach_coin_payload(
         }
         if asset_str not in existing_assets:
             model_spec.payloadList.prependedItems.append(Sdf.Payload(asset_str))
+
+        sx = float(model_scale_xyz[0])
+        sy = float(model_scale_xyz[1])
+        sz = float(model_scale_xyz[2])
 
         with Usd.EditContext(stage, session_layer):
             model_prim = stage.GetPrimAtPath(model_path)
@@ -209,15 +226,45 @@ def attach_coin_payload(
                         spin_op = xf.AddRotateZOp(opSuffix="spin")
                 spin_op.Set(0.0)
 
-                # AddRotate*Op appends to xformOpOrder; we want spin to
-                # be the OUTERMOST op (applied last to the corrected
-                # mesh), which means it must be FIRST in the list.
+                # Registry scale op. Suffixed (`xformOp:scale:registry`)
+                # so it MULTIPLIES with the asset's authored
+                # `xformOp:scale` instead of overriding it. Different
+                # coin assets bake in very different native scales —
+                # Y-up `coin_toilet_unisex.usd` has scale 1, but every
+                # Z-up `.usdc` under `other_coins/` bakes in scale 100.
+                # Overriding the composed `xformOp:scale` shrinks the
+                # `.usdc` coins by ~400x and they vanish from view.
+                scale_attr_name = "xformOp:scale:registry"
+                scale_op = None
+                for op in xf.GetOrderedXformOps():
+                    if str(op.GetOpName()) == scale_attr_name:
+                        scale_op = op
+                        break
+                if scale_op is None:
+                    scale_op = xf.AddScaleOp(opSuffix="registry")
+                scale_op.Set(Gf.Vec3f(sx, sy, sz))
+
+                # AddRotate*Op / AddScaleOp append to xformOpOrder; we
+                # want spin and the registry scale to be the OUTERMOST
+                # ops (applied last to the corrected, asset-scaled
+                # mesh), which means they must be FIRST in the list.
                 order_attr = xf.GetXformOpOrderAttr()
                 current_order = list(order_attr.Get() or [])
-                if spin_attr_name in current_order:
-                    current_order.remove(spin_attr_name)
-                new_order = [spin_attr_name] + current_order
-                order_attr.Set(new_order)
+                if not current_order:
+                    # Payload / composed ops may not mirror xformOpOrder on
+                    # this prim yet — never replace with spin-only (that
+                    # drops all geometry transforms).
+                    current_order = [
+                        str(o.GetOpName())
+                        for o in xf.GetOrderedXformOps()
+                        if o.GetOpType() != UsdGeom.XformOp.TypeInvalid
+                    ]
+                for known in (spin_attr_name, scale_attr_name):
+                    while known in current_order:
+                        current_order.remove(known)
+                new_order = [spin_attr_name, scale_attr_name] + current_order
+                if len(new_order) > 2:
+                    order_attr.Set(new_order)
 
         collider_path = Sdf.Path(prim_path).AppendChild("Collider")
         collider_existing = stage.GetPrimAtPath(collider_path)
@@ -231,8 +278,8 @@ def attach_coin_payload(
             cube_prim = stage.GetPrimAtPath(collider_path)
             if cube_prim and cube_prim.IsValid():
                 cube = UsdGeom.Cube(cube_prim)
-                cube.AddTranslateOp().Set(Gf.Vec3d(0.0, 30.0, 0.0))
-                cube.AddScaleOp().Set(Gf.Vec3f(20.0, 30.0, 20.0))
+                cube.AddTranslateOp().Set(Gf.Vec3d(0.0, 30.0 * sy, 0.0))
+                cube.AddScaleOp().Set(Gf.Vec3f(20.0 * sx, 30.0 * sy, 20.0 * sz))
                 cube.CreateVisibilityAttr().Set(UsdGeom.Tokens.invisible)
                 try:
                     UsdPhysics.CollisionAPI.Apply(cube_prim).CreateCollisionEnabledAttr().Set(True)

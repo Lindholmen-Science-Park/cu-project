@@ -1,0 +1,13 @@
+[
+    {
+        "_comment": "POI rows for coin_elevator_* — coin_type from prim suffix (elevator).",
+        "xform_id": "elevator_01",
+        "in_use": true,
+        "display_name": "Elevator"
+    },
+    {
+        "xform_id": "elevator_02",
+        "in_use": true,
+        "display_name": "Elevator"
+    }
+]

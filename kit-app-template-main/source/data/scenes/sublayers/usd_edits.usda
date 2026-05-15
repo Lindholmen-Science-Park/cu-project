@@ -2,9 +2,5 @@
 
 over "World"
 {
-    over "coin_restroom_07_unisex"
-    {
-        double3 xformOp:rotateXYZ = (0, 90, 0)
-    }
 }
 

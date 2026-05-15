@@ -244,6 +244,9 @@ class MarkerService:
     def _load_icon_group_patterns(self) -> list:
         """Read every ``iconGroup.primNamePattern`` from interactions.json.
 
+        Comma-separated patterns (e.g. ``coin_*,exit_point_*``) are split into
+        separate fnmatch globs so marker mode matches each prim name correctly.
+
         These Xforms (e.g. ``spatial_sound_*``, ``video_360_*``) are authored
         as empty markers in their respective sublayers, but the interactions
         extension attaches a payload (headphones / VR goggles / ...) plus an
@@ -291,8 +294,14 @@ class MarkerService:
             if entry.get("interactionType") != "iconGroup":
                 continue
             pat = str(entry.get("primNamePattern") or "").strip()
-            if pat and pat not in patterns:
-                patterns.append(pat)
+            if not pat:
+                continue
+            # ``coins_loader`` / ``interactions.json`` may use comma-separated
+            # globs (e.g. ``coin_*,exit_point_*``). Each segment must be its own
+            # fnmatch pattern — a single string with a comma matches nothing.
+            for segment in (s.strip() for s in pat.split(",")):
+                if segment and segment not in patterns:
+                    patterns.append(segment)
         return patterns
 
     def find_leaf_markers(self) -> list:
