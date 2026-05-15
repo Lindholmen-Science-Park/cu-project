@@ -169,6 +169,7 @@ export function useControlHandlers() {
     const [markerPlacementArmed, setMarkerPlacementArmed] = useState(false);
     const [selectedMarkerInfo, setSelectedMarkerInfo] = useState<{ primPath: string; primName: string; x: number; y: number; z: number; rotX: number; rotY: number; rotZ: number; layerDisplayName?: string } | null>(null);
     const [editOriginalLayer, setEditOriginalLayer] = useState(false);
+    const [markerCopyIncludeFullDiagnostic, setMarkerCopyIncludeFullDiagnostic] = useState(false);
 
     const handleControlModeChange = useCallback((mode: ControlMode) => {
         if (mode === controlMode) return;
@@ -363,6 +364,7 @@ export function useControlHandlers() {
             setNextClickSelectsPrim(false);
             setVertexDragEnabled(false);
             clearMeasureState();
+            setMarkerCopyIncludeFullDiagnostic(false);
             sendMessage('usdEdit.exitEditMode', {});
         }
     }, [usdEditMode, usdEditSubMode, clearMeasureState]);
@@ -458,6 +460,12 @@ export function useControlHandlers() {
     const handleRemoveMarker = useCallback(() => {
         sendMessage('usdEdit.removeMarker', {});
     }, []);
+
+    const handleCopyMarkerWorldTransform = useCallback(() => {
+        sendMessage('usdEdit.copyMarkerWorldTransform', {
+            includeFullDiagnostic: markerCopyIncludeFullDiagnostic,
+        });
+    }, [markerCopyIncludeFullDiagnostic]);
 
     const handleUsdEditSave = useCallback(() => {
         sendMessage('usdEdit.save', {});
@@ -570,6 +578,7 @@ export function useControlHandlers() {
         markerPlacementArmed, setMarkerPlacementArmed,
         selectedMarkerInfo, setSelectedMarkerInfo,
         editOriginalLayer, setEditOriginalLayer,
+        markerCopyIncludeFullDiagnostic, setMarkerCopyIncludeFullDiagnostic,
         nextClickSelectsVertex, setNextClickSelectsVertex,
         nextClickSelectsPrim, setNextClickSelectsPrim,
         vertexDragEnabled, setVertexDragEnabled,
@@ -596,6 +605,7 @@ export function useControlHandlers() {
         handleSelectPrimClick, handlePrimSelectConsumed,
         handleVertexEditNudge, handleTransformNudgeTranslate, handleTransformNudgeRotate,
         handleArmMarkerPlacement, handleShowMarkersToggle, handleMarkerNudgeTranslate, handleMarkerNudgeRotate, handleRemoveMarker,
+        handleCopyMarkerWorldTransform,
         handleUsdEditSave, handleUsdEditResetSession, handleUsdEditHardReset,
         usdEditSaveStatus, setUsdEditSaveStatus,
         mediaAdminOpen, setMediaAdminOpen,

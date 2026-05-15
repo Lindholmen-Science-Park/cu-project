@@ -76,7 +76,7 @@ All topic files live in `.cursor/rules/topics/`. Read the relevant file before w
 - **POI coins (round signs)** (3D coin tokens near POIs via `iconGroup` template + `coins_loader.py`; xForm name `coin_<poi_id>_<coin_type>`; `coins_registry.json` -> coin asset; click dispatches `coinPoi.open` -> info-only `PoiInfoCard`; data-driven, no code changes for new coin types) → `poi-coins.mdc`
 - **Incidents** (NavMesh-blocking obstacles, shape selection, size presets) → `incidents.mdc`
 - **Maintenance bots** (incident orchestrator, bot spawning, travel time dispatch, deferred rebake) → `maintenance-bots.mdc`
-- **USD editing** (vertex nudging, prim transforms, markers, distance measurement, edit sublayer) → `usd-editing.mdc`
+- **USD editing** (vertex nudging, prim transforms, markers, pose clipboard minimal/full, distance measurement, edit sublayer) → `usd-editing.mdc`
 
 ## Infrastructure & Streaming
 
